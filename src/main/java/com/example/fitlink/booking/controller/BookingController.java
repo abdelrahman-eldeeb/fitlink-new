@@ -1,0 +1,49 @@
+package com.example.fitlink.booking.controller;
+
+import com.example.fitlink.booking.dto.BookingDtos.AttachCalendarEventRequest;
+import com.example.fitlink.booking.dto.BookingDtos.BookingResponse;
+import com.example.fitlink.booking.dto.BookingDtos.CreateBookingRequest;
+import com.example.fitlink.booking.service.BookingService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/bookings")
+@RequiredArgsConstructor
+public class BookingController {
+
+    private final BookingService bookingService;
+
+    /** US-05a */
+    @PostMapping
+    public ResponseEntity<BookingResponse> createBooking(@RequestBody CreateBookingRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(bookingService.createBooking(request));
+    }
+
+    /** US-05b — backend calls this once the Google Calendar event exists. */
+    @PatchMapping("/{bookingId}/calendar-event")
+    public ResponseEntity<BookingResponse> attachCalendarEvent(
+            @PathVariable Long bookingId,
+            @RequestBody AttachCalendarEventRequest request) {
+        return ResponseEntity.ok(bookingService.attachCalendarEvent(bookingId, request));
+    }
+
+    @GetMapping("/{bookingId}")
+    public ResponseEntity<BookingResponse> getById(@PathVariable Long bookingId) {
+        return ResponseEntity.ok(bookingService.getById(bookingId));
+    }
+
+    @GetMapping("/client/{clientProfileId}")
+    public ResponseEntity<List<BookingResponse>> listForClient(@PathVariable Long clientProfileId) {
+        return ResponseEntity.ok(bookingService.listForClient(clientProfileId));
+    }
+
+    @GetMapping("/coach/{coachProfileId}")
+    public ResponseEntity<List<BookingResponse>> listForCoach(@PathVariable Long coachProfileId) {
+        return ResponseEntity.ok(bookingService.listForCoach(coachProfileId));
+    }
+}

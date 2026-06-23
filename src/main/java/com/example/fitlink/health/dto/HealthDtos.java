@@ -1,0 +1,58 @@
+package com.example.fitlink.health.dto;
+
+import java.time.LocalDateTime;
+
+/** See ARCHITECTURE.md for why DTOs are separate from entities and why
+ *  they're nested records inside one class per domain. */
+public final class HealthDtos {
+
+    private HealthDtos() {
+    }
+
+    /**
+     * US-09a — weightKg and heightCm are the only mandatory fields
+     * (validated in HealthMetricServiceImpl, not here - records can't
+     * enforce "not null" themselves). There is deliberately no bmi field
+     * here - the client never sends it, the server always computes it.
+     * activityLevel is one of ActivityLevel's enum names as a string
+     * ("SEDENTARY", "LIGHTLY_ACTIVE", ...); fitnessGoal and medicalInfo
+     * are free text.
+     */
+    public record LogHealthMetricRequest(
+            Double weightKg,
+            Double heightCm,
+            String fitnessGoal,
+            String activityLevel,
+            String medicalInfo
+    ) {
+    }
+
+    /** US-09b — one point on the progress chart. bmi here IS the
+     *  server-computed value, safe to display directly. */
+    public record HealthMetricResponse(
+            Long id,
+            Double weightKg,
+            Double heightCm,
+            Double bmi,
+            String fitnessGoal,
+            String activityLevel,
+            String medicalInfo,
+            LocalDateTime recordedAt
+    ) {
+    }
+
+    /** US-09a — noteType is "INJURY" or "MEDICAL". */
+    public record AddHealthNoteRequest(
+            String noteType,
+            String description
+    ) {
+    }
+
+    public record HealthNoteResponse(
+            Long id,
+            String noteType,
+            String description,
+            LocalDateTime recordedAt
+    ) {
+    }
+}

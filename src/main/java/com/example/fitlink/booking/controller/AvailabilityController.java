@@ -1,0 +1,38 @@
+package com.example.fitlink.booking.controller;
+
+import com.example.fitlink.booking.dto.BookingDtos.AvailabilitySlotResponse;
+import com.example.fitlink.booking.dto.BookingDtos.CreateAvailabilitySlotRequest;
+import com.example.fitlink.booking.service.AvailabilityService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/coaches/{coachProfileId}/availability")
+@RequiredArgsConstructor
+public class AvailabilityController {
+
+    private final AvailabilityService availabilityService;
+
+    /** US-05a — coach manually opens a slot. */
+    @PostMapping
+    public ResponseEntity<AvailabilitySlotResponse> createSlot(
+            @PathVariable Long coachProfileId,
+            @RequestBody CreateAvailabilitySlotRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(availabilityService.createSlot(coachProfileId, request));
+    }
+
+    /** US-05a — client views open slots before booking. */
+    @GetMapping
+    public ResponseEntity<List<AvailabilitySlotResponse>> listOpenSlots(
+            @PathVariable Long coachProfileId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate) {
+        return ResponseEntity.ok(availabilityService.listOpenSlots(coachProfileId, fromDate));
+    }
+}

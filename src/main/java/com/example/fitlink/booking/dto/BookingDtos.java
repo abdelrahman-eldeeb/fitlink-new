@@ -1,0 +1,57 @@
+package com.example.fitlink.booking.dto;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+
+/** See ARCHITECTURE.md for why DTOs are separate from entities and why
+ *  they're nested records inside one class per domain. */
+public final class BookingDtos {
+
+    private BookingDtos() {
+    }
+
+    /** US-05a — coach manually opens a slot. */
+    public record CreateAvailabilitySlotRequest(
+            LocalDate slotDate,
+            LocalTime startTime,
+            LocalTime endTime
+    ) {
+    }
+
+    public record AvailabilitySlotResponse(
+            Long id,
+            LocalDate slotDate,
+            LocalTime startTime,
+            LocalTime endTime
+    ) {
+    }
+
+    /** US-05a — client books an open slot. */
+    public record CreateBookingRequest(
+            Long clientProfileId,
+            Long availabilitySlotId,
+            String sessionType, // "IN_PERSON" or "ONLINE"
+            java.math.BigDecimal price
+    ) {
+    }
+
+    public record BookingResponse(
+            Long id,
+            Long clientProfileId,
+            Long coachProfileId,
+            String sessionType,
+            String status,
+            LocalDateTime scheduledStart,
+            LocalDateTime scheduledEnd,
+            java.math.BigDecimal price,
+            String googleCalendarEventId
+    ) {
+    }
+
+    /** US-05b — backend calls Google Calendar then stores the resulting event id. */
+    public record AttachCalendarEventRequest(
+            String googleCalendarEventId
+    ) {
+    }
+}

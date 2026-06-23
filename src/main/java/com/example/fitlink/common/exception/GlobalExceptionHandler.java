@@ -1,0 +1,54 @@
+package com.example.fitlink.common.exception;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/**
+ * @RestControllerAdvice means: "watch every @RestController in the app, and
+ * if any of their methods throws an exception, route it here instead of
+ * letting it crash with a raw stack trace." This is the ONLY place HTTP
+ * status codes get decided for errors - no controller needs its own
+ * try/catch blocks.
+ *
+ * Each @ExceptionHandler method below "catches" one specific exception type
+ * thrown anywhere in any service. Spring picks the most specific match -
+ * e.g. a ResourceNotFoundException goes to handleNotFound(), not
+ * handleUnexpected(), even though Exception.class would technically also
+ * match it.
+ */
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    /** Any service throwing ResourceNotFoundException -> HTTP 404. */
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNotFound(ResourceNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ErrorResponse.of(404, "NOT_FOUND", ex.getMessage()));
+    }
+
+    /** Any service throwing ConflictException -> HTTP 409 (valid request, but
+     *  conflicts with current state - e.g. "this slot is already booked"). */
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ErrorResponse> handleConflict(ConflictException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.of(409, "CONFLICT", ex.getMessage()));
+    }
+
+    /** Malformed input (e.g. an enum string that doesn't match any value) -> HTTP 400. */
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponse> handleBadRequest(IllegalArgumentException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.of(400, "BAD_REQUEST", ex.getMessage()));
+    }
+
+    /** Catch-all safety net: anything we didn't anticipate -> HTTP 500.
+     *  Deliberately doesn't leak ex.getMessage() to the client here -
+     *  unexpected errors might contain internal details we don't want exposed. */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex) {
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(ErrorResponse.of(500, "INTERNAL_ERROR", "Something went wrong."));
+    }
+}

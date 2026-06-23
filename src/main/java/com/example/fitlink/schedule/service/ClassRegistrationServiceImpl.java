@@ -1,0 +1,106 @@
+package com.example.fitlink.schedule.service;
+
+import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.schedule.model.ClassRegistration;
+import com.example.fitlink.schedule.model.ClassSchedule;
+import com.example.fitlink.schedule.model.RegistrationStatus;
+import com.example.fitlink.schedule.repository.ClassRegistrationRepository;
+import com.example.fitlink.schedule.repository.ClassScheduleRepository;
+import com.example.fitlink.user.model.ClientProfile;
+import com.example.fitlink.user.repository.ClientProfileRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
+
+/**
+ * US-08 - the real-time slot counter logic. register() and cancel() are
+ * mirror images of each other: one decrements availableSlots and marks a
+ * row REGISTERED, the other increments it back and flips the row to
+ * CANCELLED. Both are @Transactional because they touch two tables
+ * (ClassSchedule's counter AND ClassRegistration's row) that must stay in
+ * sync - if one save failed, we'd end up with a wrong slot count.
+ *
+ * There is at most ONE ClassRegistration row per (class, client) pair -
+ * enforced by a DB unique constraint - so every path below looks up any
+ * existing row first and reuses it instead of inserting a fresh one,
+ * rather than ever having two rows for the same client/class.
+ */
+@Service
+@RequiredArgsConstructor
+public class ClassRegistrationServiceImpl implements ClassRegistrationService {
+
+    private final ClassRegistrationRepository classRegistrationRepository;
+    private final ClassScheduleRepository classScheduleRepository;
+    private final ClientProfileRepository clientProfileRepository;
+
+    @Override
+    @Transactional
+    public void register(Long classScheduleId, Long clientProfileId) {
+        ClassSchedule classSchedule = classScheduleRepository.findById(classScheduleId)
+                .orElseThrow(() -> new ResourceNotFoundException("Class schedule not found: " + classScheduleId));
+        ClientProfile client = clientProfileRepository.findById(clientProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Client profile not found: " + clientProfileId));
+
+        Optional<ClassRegistration> existing = classRegistrationRepository
+                .findByClassScheduleIdAndClientId(classScheduleId, clientProfileId);
+
+        // Only an ACTIVE registration blocks a second attempt - a client
+        // with a CANCELLED or FULL row from before is free to try again.
+        if (existing.filter(r -> r.getStatus() == RegistrationStatus.REGISTERED).isPresent()) {
+            throw new ConflictException("Client is already registered for this class.");
+        }
+
+        if (classSchedule.getAvailableSlots() <= 0) {
+            // Record the failed attempt as FULL instead of just throwing
+            // with nothing persisted - reuse the existing row for this
+            // client+class pair if one exists (the unique constraint only
+            // allows one), otherwise create it fresh.
+            ClassRegistration attempt = existing.orElseGet(() -> ClassRegistration.builder()
+                    .classSchedule(classSchedule)
+                    .client(client)
+                    .build());
+            attempt.setStatus(RegistrationStatus.FULL);
+            classRegistrationRepository.save(attempt);
+
+            throw new ConflictException("This class is fully booked.");
+        }
+
+        // The actual "real-time availability" the client app reads - this
+        // number reaching 0 is what makes the class show as full everywhere.
+        classSchedule.setAvailableSlots(classSchedule.getAvailableSlots() - 1);
+        classScheduleRepository.save(classSchedule);
+
+        ClassRegistration registration = existing.orElseGet(() -> ClassRegistration.builder()
+                .classSchedule(classSchedule)
+                .client(client)
+                .build());
+        registration.setStatus(RegistrationStatus.REGISTERED);
+        classRegistrationRepository.save(registration);
+    }
+
+    @Override
+    @Transactional
+    public void cancel(Long classScheduleId, Long clientProfileId) {
+        ClassRegistration registration = classRegistrationRepository
+                .findByClassScheduleIdAndClientId(classScheduleId, clientProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Registration not found."));
+
+        if (registration.getStatus() != RegistrationStatus.REGISTERED) {
+            throw new ConflictException("Registration is not in a cancellable state.");
+        }
+
+        // Mark cancelled rather than deleting - keeps a record that this
+        // client WAS registered and backed out, useful for attendance/
+        // no-show tracking later.
+        registration.setStatus(RegistrationStatus.CANCELLED);
+        classRegistrationRepository.save(registration);
+
+        // Give the slot back so another client can take it.
+        ClassSchedule classSchedule = registration.getClassSchedule();
+        classSchedule.setAvailableSlots(classSchedule.getAvailableSlots() + 1);
+        classScheduleRepository.save(classSchedule);
+    }
+}

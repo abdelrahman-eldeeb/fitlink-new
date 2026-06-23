@@ -1,0 +1,96 @@
+package com.example.fitlink.gym.service;
+
+import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.gym.dto.GymDtos.CreateGymPositionRequest;
+import com.example.fitlink.gym.dto.GymDtos.GymPositionResponse;
+import com.example.fitlink.gym.model.ApplicationStatus;
+import com.example.fitlink.gym.model.Gym;
+import com.example.fitlink.gym.model.GymPosition;
+import com.example.fitlink.gym.model.PositionStatus;
+import com.example.fitlink.gym.repository.CoachApplicationRepository;
+import com.example.fitlink.gym.repository.GymPositionRepository;
+import com.example.fitlink.gym.repository.GymRepository;
+import com.example.fitlink.specialty.model.Specialty;
+import com.example.fitlink.specialty.repository.SpecialtyRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+/** US-03c: gym posts/manages positions. US-03b: coaches browse them. */
+@Service
+@RequiredArgsConstructor
+public class GymPositionServiceImpl implements GymPositionService {
+
+    private final GymPositionRepository gymPositionRepository;
+    private final GymRepository gymRepository;
+    private final SpecialtyRepository specialtyRepository;
+    private final CoachApplicationRepository coachApplicationRepository;
+
+    @Override
+    @Transactional
+    public GymPositionResponse createPosition(Long gymId, CreateGymPositionRequest request) {
+        Gym gym = gymRepository.findById(gymId)
+                .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + gymId));
+
+        // specialtyId is optional on the request - only look it up if one
+        // was actually provided, otherwise leave the position unspecialized.
+        Specialty specialty = request.specialtyId() == null ? null
+                : specialtyRepository.findById(request.specialtyId())
+                .orElseThrow(() -> new ResourceNotFoundException("Specialty not found: " + request.specialtyId()));
+
+        GymPosition position = gymPositionRepository.save(GymPosition.builder()
+                .gym(gym)
+                .title(request.title())
+                .specialty(specialty)
+                .description(request.description())
+                .status(PositionStatus.OPEN)
+                // Default to 1 if the gym didn't specify - the common case
+                // of "I need one coach," not a multi-slot posting.
+                .requiredCount(request.requiredCount() == null ? 1 : request.requiredCount())
+                .build());
+
+        return toResponse(position);
+    }
+
+    @Override
+    public List<GymPositionResponse> listOpenPositions() {
+        return gymPositionRepository.findByStatus(PositionStatus.OPEN).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Override
+    public List<GymPositionResponse> listForGym(Long gymId) {
+        return gymPositionRepository.findByGymId(gymId).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public void closePosition(Long positionId) {
+        GymPosition position = gymPositionRepository.findById(positionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Position not found: " + positionId));
+        position.setStatus(PositionStatus.CLOSED);
+        gymPositionRepository.save(position);
+    }
+
+    private GymPositionResponse toResponse(GymPosition position) {
+        // acceptedCount lets the gym/admin see "2 of 4 filled" at a glance
+        // without a separate endpoint.
+        long acceptedCount = coachApplicationRepository
+                .countByGymPositionIdAndStatus(position.getId(), ApplicationStatus.ACCEPTED);
+
+        return new GymPositionResponse(
+                position.getId(),
+                position.getTitle(),
+                position.getGym().getBusinessName(),
+                position.getSpecialty() == null ? null : position.getSpecialty().getName(),
+                position.getStatus().name(),
+                position.getRequiredCount(),
+                acceptedCount
+        );
+    }
+}

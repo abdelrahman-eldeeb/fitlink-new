@@ -1,0 +1,19 @@
+package com.example.fitlink.workout.service;
+
+import com.example.fitlink.workout.dto.WorkoutDtos.ApplyTemplateRequest;
+import com.example.fitlink.workout.dto.WorkoutDtos.CreateTemplateRequest;
+import com.example.fitlink.workout.dto.WorkoutDtos.TemplateResponse;
+import com.example.fitlink.workout.dto.WorkoutDtos.WorkoutPlanResponse;
+
+import java.util.List;
+
+public interface WorkoutTemplateService {
+
+    /** US-07b — coach saves a reusable plan template, not tied to any client. */
+    TemplateResponse createTemplate(Long coachProfileId, CreateTemplateRequest request);
+
+    List<TemplateResponse> listForCoach(Long coachProfileId);
+
+    /** US-07b — clones the template's exercises into a brand new WorkoutPlan for the client. */
+    WorkoutPlanResponse applyTemplateToClient(Long coachProfileId, ApplyTemplateRequest request);
+}
