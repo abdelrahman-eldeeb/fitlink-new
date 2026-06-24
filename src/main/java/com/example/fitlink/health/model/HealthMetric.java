@@ -8,11 +8,12 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.LocalDateTime;
 
 /**
- * A single timestamped health entry logged by a client (US-09a). Only
- * weightKg and heightCm are mandatory - everything else is optional context.
- * bmi is NEVER set by the client; it's calculated server-side from
- * weight/height every time a metric is logged (see HealthMetricServiceImpl)
- * so it can never drift out of sync with the values it's derived from.
+ * A single timestamped health entry logged by a client (US-09a/b). Only
+ * weightKg and heightCm are mandatory on the request - bmr is NEVER set by
+ * the client; it's calculated server-side via the Mifflin-St Jeor equation
+ * (see HealthMetricServiceImpl.computeBmr()), which also requires the
+ * client's age (from User.dateOfBirth) and gender (from ClientProfile.gender)
+ * - both must already be set on the profile before a metric can be logged.
  */
 @Entity
 @Table(name = "health_metrics")
@@ -31,16 +32,17 @@ public class HealthMetric {
     @JoinColumn(name = "client_profile_id", nullable = false)
     private ClientProfile client;
 
-    // Mandatory - nullable=false because BMI cannot be computed without it.
+    // Mandatory - nullable=false because BMR cannot be computed without it.
     @Column(name = "weight_kg", nullable = false)
     private Double weightKg;
 
     @Column(name = "height_cm", nullable = false)
     private Double heightCm;
 
-    // Computed, not client-supplied - see HealthMetricServiceImpl.computeBmi().
-    @Column(name = "bmi", nullable = false)
-    private Double bmi;
+    /** Basal Metabolic Rate in kcal/day, Mifflin-St Jeor equation. Computed,
+     *  not client-supplied - see HealthMetricServiceImpl.computeBmr(). */
+    @Column(name = "bmr", nullable = false)
+    private Integer bmr;
 
     @Column(name = "fitness_goal", length = 200)
     private String fitnessGoal;

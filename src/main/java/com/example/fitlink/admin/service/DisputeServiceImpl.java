@@ -68,6 +68,7 @@ public class DisputeServiceImpl implements DisputeService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<DisputeResponse> listOpen() {
         return disputeRepository.findByStatus(DisputeStatus.OPEN).stream()
                 .map(this::toResponse)

@@ -12,8 +12,10 @@ public final class HealthDtos {
     /**
      * US-09a — weightKg and heightCm are the only mandatory fields
      * (validated in HealthMetricServiceImpl, not here - records can't
-     * enforce "not null" themselves). There is deliberately no bmi field
-     * here - the client never sends it, the server always computes it.
+     * enforce "not null" themselves). There is deliberately no bmr field
+     * here - the client never sends it, the server always computes it via
+     * Mifflin-St Jeor, which also needs the client's age and gender already
+     * set on their profile (see HealthMetricServiceImpl).
      * activityLevel is one of ActivityLevel's enum names as a string
      * ("SEDENTARY", "LIGHTLY_ACTIVE", ...); fitnessGoal and medicalInfo
      * are free text.
@@ -29,11 +31,13 @@ public final class HealthDtos {
 
     /** US-09b — one point on the progress chart. bmi here IS the
      *  server-computed value, safe to display directly. */
+    /** US-09b — one point on the progress chart. bmr here IS the
+     *  server-computed value (Mifflin-St Jeor), safe to display directly. */
     public record HealthMetricResponse(
             Long id,
             Double weightKg,
             Double heightCm,
-            Double bmi,
+            Integer bmr,
             String fitnessGoal,
             String activityLevel,
             String medicalInfo,

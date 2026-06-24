@@ -58,6 +58,7 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ClassScheduleResponse> listUpcomingForGym(Long gymId, LocalDate fromDate) {
         LocalDate from = fromDate == null ? LocalDate.now() : fromDate;
         return classScheduleRepository
@@ -68,6 +69,7 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public ClassScheduleResponse getById(Long classScheduleId) {
         return toResponse(findClassSchedule(classScheduleId));
     }

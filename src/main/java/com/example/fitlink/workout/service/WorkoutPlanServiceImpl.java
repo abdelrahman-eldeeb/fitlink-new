@@ -70,7 +70,13 @@ public class WorkoutPlanServiceImpl implements WorkoutPlanService {
         return toResponse(workoutPlanRepository.save(plan));
     }
 
+    /** This is the exact method that threw "Cannot lazily initialize
+     *  collection of role WorkoutPlan.exercises" - toResponse() below reads
+     *  plan.getExercises(), a lazy @OneToMany collection, and with
+     *  open-in-view=false there's no fallback session to fetch it once the
+     *  repository call above returns. */
     @Override
+    @Transactional(readOnly = true)
     public WorkoutPlanResponse getActivePlanForClient(Long clientProfileId) {
         WorkoutPlan plan = workoutPlanRepository.findByClientIdAndIsActiveTrue(clientProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException(

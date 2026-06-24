@@ -26,11 +26,13 @@ public class UserServiceImpl implements UserService {
     private final ClientProfileRepository clientProfileRepository;
 
     @Override
+    @Transactional(readOnly = true)
     public UserResponse getUser(Long userId) {
         return toUserResponse(findUser(userId));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public ClientProfileResponse getClientProfile(Long userId) {
         ClientProfile profile = clientProfileRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client profile not found for user " + userId));
@@ -59,6 +61,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<UserResponse> listAll() {
         // findAll() returns every User; .stream().map(...).toList() converts
         // each entity to its DTO shape before it ever reaches a controller.

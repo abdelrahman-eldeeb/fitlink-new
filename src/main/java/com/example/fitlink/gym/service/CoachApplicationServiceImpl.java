@@ -148,6 +148,7 @@ public class CoachApplicationServiceImpl implements CoachApplicationService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<CoachApplicationResponse> listForPosition(Long gymPositionId) {
         return coachApplicationRepository.findByGymPositionId(gymPositionId).stream()
                 .map(this::toResponse)
@@ -155,6 +156,7 @@ public class CoachApplicationServiceImpl implements CoachApplicationService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<CoachApplicationResponse> listForCoach(Long coachProfileId) {
         return coachApplicationRepository.findByCoachId(coachProfileId).stream()
                 .map(this::toResponse)

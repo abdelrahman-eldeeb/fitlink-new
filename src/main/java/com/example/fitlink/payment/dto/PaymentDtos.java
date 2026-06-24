@@ -21,6 +21,7 @@ public final class PaymentDtos {
             Long bookingId,
             BigDecimal amount,
             BigDecimal gymPayoutAmount,
+            BigDecimal coachPayoutAmount,
             String status
     ) {
     }

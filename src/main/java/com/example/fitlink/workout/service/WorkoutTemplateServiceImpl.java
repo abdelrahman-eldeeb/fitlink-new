@@ -60,7 +60,10 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
         return toResponse(workoutTemplateRepository.save(template));
     }
 
+    /** Same issue as WorkoutPlanServiceImpl.getActivePlanForClient() -
+     *  toResponse() reads template.getExercises(), a lazy collection. */
     @Override
+    @Transactional(readOnly = true)
     public List<TemplateResponse> listForCoach(Long coachProfileId) {
         return workoutTemplateRepository.findByCoachIdOrderByCreatedAtDesc(coachProfileId).stream()
                 .map(this::toResponse)

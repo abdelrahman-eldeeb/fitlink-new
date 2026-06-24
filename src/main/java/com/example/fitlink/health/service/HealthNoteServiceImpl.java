@@ -48,6 +48,7 @@ public class HealthNoteServiceImpl implements HealthNoteService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<HealthNoteResponse> listForClient(Long clientProfileId) {
         return healthNoteRepository.findByClientIdOrderByRecordedAtDesc(clientProfileId).stream()
                 .map(this::toResponse)

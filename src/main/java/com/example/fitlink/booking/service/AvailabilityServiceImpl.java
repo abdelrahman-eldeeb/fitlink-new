@@ -44,6 +44,7 @@ public class AvailabilityServiceImpl implements AvailabilityService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<AvailabilitySlotResponse> listOpenSlots(Long coachProfileId, LocalDate fromDate) {
         LocalDate from = fromDate == null ? LocalDate.now() : fromDate;
         return availabilitySlotRepository

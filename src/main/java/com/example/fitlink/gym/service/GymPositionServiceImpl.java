@@ -54,7 +54,13 @@ public class GymPositionServiceImpl implements GymPositionService {
         return toResponse(position);
     }
 
+    /** readOnly=true is required, not optional - toResponse() below reads
+     *  position.getGym().getBusinessName() and .getSpecialty().getName(),
+     *  both lazy @ManyToOne fields. With open-in-view=false, the session
+     *  closes the instant the repository call returns unless this whole
+     *  method (mapping included) runs inside one transaction. */
     @Override
+    @Transactional(readOnly = true)
     public List<GymPositionResponse> listOpenPositions() {
         return gymPositionRepository.findByStatus(PositionStatus.OPEN).stream()
                 .map(this::toResponse)
@@ -62,6 +68,7 @@ public class GymPositionServiceImpl implements GymPositionService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<GymPositionResponse> listForGym(Long gymId) {
         return gymPositionRepository.findByGymId(gymId).stream()
                 .map(this::toResponse)

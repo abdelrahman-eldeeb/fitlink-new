@@ -99,6 +99,7 @@ public class BookingServiceImpl implements BookingService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<BookingResponse> listForClient(Long clientProfileId) {
         return bookingRepository.findByClientIdOrderByScheduledStartDesc(clientProfileId).stream()
                 .map(this::toResponse)
@@ -106,6 +107,7 @@ public class BookingServiceImpl implements BookingService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<BookingResponse> listForCoach(Long coachProfileId) {
         return bookingRepository.findByCoachIdOrderByScheduledStartDesc(coachProfileId).stream()
                 .map(this::toResponse)
@@ -113,6 +115,7 @@ public class BookingServiceImpl implements BookingService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public BookingResponse getById(Long bookingId) {
         return toResponse(findBooking(bookingId));
     }

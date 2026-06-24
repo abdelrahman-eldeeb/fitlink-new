@@ -15,15 +15,21 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 /**
- * US-09a/b. The two things worth understanding here:
- * 1. weight/height are the only required fields - enforced manually below
- *    since DTO records can't validate themselves.
- * 2. BMI is always computed server-side (computeBmi()), never trusted from
- *    the client - this guarantees it's always mathematically consistent
- *    with the weight/height it's displayed alongside.
+ * US-09a/b. Three things worth understanding here:
+ * 1. weight/height are the only required fields on the request itself -
+ *    enforced manually below since DTO records can't validate themselves.
+ * 2. BMR is always computed server-side (computeBmr()) via the Mifflin-St
+ *    Jeor equation, never trusted from the client.
+ * 3. Unlike weight/height, age and gender DON'T come from this request at
+ *    all - age is derived from User.dateOfBirth and gender from
+ *    ClientProfile.gender. Both must already be set on the profile (via
+ *    UserController/profile endpoints) before a metric can be logged, or
+ *    this throws a clear error instead of silently computing a wrong BMR.
  */
 @Service
 @RequiredArgsConstructor
@@ -42,13 +48,34 @@ public class HealthMetricServiceImpl implements HealthMetricService {
         ClientProfile client = clientProfileRepository.findById(clientProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client profile not found: " + clientProfileId));
 
+        // client.getUser() is a lazy @OneToOne, but this method is
+        // @Transactional so the session is still open when we read
+        // dateOfBirth - this isn't a .getId()-only access, it needs the
+        // proxy fully initialized.
+        LocalDate dateOfBirth = client.getUser().getDateOfBirth();
+        if (dateOfBirth == null) {
+            throw new ConflictException(
+                    "Date of birth must be set on your profile before logging a health metric " +
+                    "(BMR requires age) - update it via PATCH /api/users/{userId}/profile first.");
+        }
+
+        String gender = client.getGender();
+        if (gender == null || gender.isBlank()) {
+            throw new ConflictException(
+                    "Gender must be set on your client profile before logging a health metric " +
+                    "(BMR requires gender) - update it via PATCH /api/users/{userId}/client-profile first.");
+        }
+
+        double age = computeAge(dateOfBirth);
+        int bmr = computeBmr(request.weightKg(), request.heightCm(), age, gender);
+
         ActivityLevel activityLevel = parseActivityLevel(request.activityLevel());
 
         HealthMetric metric = healthMetricRepository.save(HealthMetric.builder()
                 .client(client)
                 .weightKg(request.weightKg())
                 .heightCm(request.heightCm())
-                .bmi(computeBmi(request.weightKg(), request.heightCm()))
+                .bmr(bmr)
                 .fitnessGoal(request.fitnessGoal())
                 .activityLevel(activityLevel)
                 .medicalInfo(request.medicalInfo())
@@ -58,25 +85,45 @@ public class HealthMetricServiceImpl implements HealthMetricService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<HealthMetricResponse> getProgressSeries(Long clientProfileId) {
         return healthMetricRepository.findByClientIdOrderByRecordedAtAsc(clientProfileId).stream()
                 .map(this::toResponse)
                 .toList();
     }
 
+    /** Age in fractional years - days since birth divided by 365.25, not
+     *  just whole calendar years, so the BMR matches the Mifflin-St Jeor
+     *  formula's expected precision (e.g. 20.8 years, not rounded to 20 or 21). */
+    private double computeAge(LocalDate dateOfBirth) {
+        long daysSinceBirth = ChronoUnit.DAYS.between(dateOfBirth, LocalDate.now());
+        return daysSinceBirth / 365.25;
+    }
+
     /**
-     * Standard BMI formula: weight(kg) / height(m)^2. heightCm comes in as
-     * centimeters and gets converted to meters first (divide by 100).
-     * BigDecimal + HALF_UP rounding to 1 decimal place, consistent with how
-     * every other money/measurement calculation in this codebase avoids
-     * raw double arithmetic for anything that gets displayed to a user.
+     * Mifflin-St Jeor equation:
+     *   Men:   BMR = (10 × weight_kg) + (6.25 × height_cm) − (5 × age) + 5
+     *   Women: BMR = (10 × weight_kg) + (6.25 × height_cm) − (5 × age) − 161
+     * BigDecimal + HALF_UP rounding to a whole kcal value, consistent with
+     * how every other measurement calculation in this codebase avoids raw
+     * double arithmetic for anything displayed to a user.
      */
-    private double computeBmi(double weightKg, double heightCm) {
-        BigDecimal heightM = BigDecimal.valueOf(heightCm).divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
-        BigDecimal heightSquared = heightM.multiply(heightM);
-        return BigDecimal.valueOf(weightKg)
-                .divide(heightSquared, 1, RoundingMode.HALF_UP)
-                .doubleValue();
+    private int computeBmr(double weightKg, double heightCm, double age, String gender) {
+        BigDecimal base = BigDecimal.valueOf(10).multiply(BigDecimal.valueOf(weightKg))
+                .add(BigDecimal.valueOf(6.25).multiply(BigDecimal.valueOf(heightCm)))
+                .subtract(BigDecimal.valueOf(5).multiply(BigDecimal.valueOf(age)));
+
+        BigDecimal bmr;
+        if (gender.equalsIgnoreCase("male")) {
+            bmr = base.add(BigDecimal.valueOf(5));
+        } else if (gender.equalsIgnoreCase("female")) {
+            bmr = base.subtract(BigDecimal.valueOf(161));
+        } else {
+            throw new ConflictException("Gender must be 'male' or 'female' to compute BMR - "
+                    + "update your client profile with a recognized value first.");
+        }
+
+        return bmr.setScale(0, RoundingMode.HALF_UP).intValue();
     }
 
     // activityLevel is optional, so a null/blank string is fine - only an
@@ -98,7 +145,7 @@ public class HealthMetricServiceImpl implements HealthMetricService {
                 m.getId(),
                 m.getWeightKg(),
                 m.getHeightCm(),
-                m.getBmi(),
+                m.getBmr(),
                 m.getFitnessGoal(),
                 m.getActivityLevel() == null ? null : m.getActivityLevel().name(),
                 m.getMedicalInfo(),

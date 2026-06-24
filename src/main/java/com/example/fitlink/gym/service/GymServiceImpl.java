@@ -60,11 +60,13 @@ public class GymServiceImpl implements GymService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public GymResponse getGym(Long gymId) {
         return toResponse(findGym(gymId));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<GymResponse> searchByCity(String city) {
         // Only APPROVED gyms are ever shown to clients - a gym pending
         // review never appears in search results.

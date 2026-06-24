@@ -30,7 +30,12 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
     private final CoachProfileRepository coachProfileRepository;
     private final GymRepository gymRepository;
 
+    /** toCoachResponse() reads coach.getSpecialties() (lazy collection) and
+     *  coach.getUser().getFullName() (lazy single-valued association) -
+     *  both need this method's whole body, including the mapping, to run
+     *  inside one transaction since open-in-view=false. */
     @Override
+    @Transactional(readOnly = true)
     public List<CoachProfileResponse> listPendingCoaches() {
         return coachProfileRepository.findByApprovalStatus(ApprovalStatus.PENDING).stream()
                 .map(this::toCoachResponse)
@@ -71,6 +76,7 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<GymResponse> listPendingGyms() {
         return gymRepository.findByApprovalStatus(ApprovalStatus.PENDING).stream()
                 .map(this::toGymResponse)

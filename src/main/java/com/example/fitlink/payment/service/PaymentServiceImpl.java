@@ -18,9 +18,12 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 
-/** US-06 - charges the client for a session. No platform commission split
- *  anymore (the platform earns via subscriptions, not transaction fees) -
- *  the only math here is the optional gym/coach revenue share. */
+/**
+ * US-06 - charges the client the full price; no platform commission (the
+ * platform earns via subscriptions, not transaction fees). The only math
+ * here is splitting that full amount between coach and gym - the client
+ * always pays 100%, the split only decides where that 100% lands.
+ */
 @Service
 @RequiredArgsConstructor
 public class PaymentServiceImpl implements PaymentService {
@@ -40,17 +43,24 @@ public class PaymentServiceImpl implements PaymentService {
 
         BigDecimal amount = booking.getPrice();
         BigDecimal gymPayoutAmount = computeGymPayout(booking.getCoach(), amount);
+        // Coach gets whatever's left after the gym's cut - the full amount
+        // if independent (gymPayoutAmount is null, nothing to subtract).
+        BigDecimal coachPayoutAmount = gymPayoutAmount == null
+                ? amount
+                : amount.subtract(gymPayoutAmount);
 
         // No platform commission - the platform is funded by coach/gym subscriptions.
-        // The only split that can happen is coach -> affiliated gym, per their own
-        // verbal agreement (gymRevenueSharePercentage), nothing platform-related.
-        // In production this is where PaymobClient.charge(...) is called; the
-        // transaction id below is its response, persisted as-is.
+        // The client's full payment is divided ONLY between coach and gym, per
+        // their own verbal agreement (gymRevenueSharePercentage) - nothing ever
+        // goes to the platform from this transaction. In production this is
+        // where PaymobClient.charge(...) is called; the transaction id below
+        // is its response, persisted as-is.
         Payment payment = paymentRepository.save(Payment.builder()
                 .booking(booking)
                 .client(booking.getClient())
                 .amount(amount)
                 .gymPayoutAmount(gymPayoutAmount)
+                .coachPayoutAmount(coachPayoutAmount)
                 .paymobTransactionId(request.paymobTransactionId())
                 .status(PaymentStatus.COMPLETED)
                 .paidAt(LocalDateTime.now())
@@ -60,6 +70,7 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PaymentResponse getByBookingId(Long bookingId) {
         Payment payment = paymentRepository.findByBookingId(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("No payment found for booking: " + bookingId));
@@ -87,6 +98,7 @@ public class PaymentServiceImpl implements PaymentService {
                 payment.getBooking().getId(),
                 payment.getAmount(),
                 payment.getGymPayoutAmount(),
+                payment.getCoachPayoutAmount(),
                 payment.getStatus().name()
         );
     }

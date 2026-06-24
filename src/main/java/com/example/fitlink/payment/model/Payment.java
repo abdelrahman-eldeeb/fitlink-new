@@ -10,9 +10,11 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * A Paymob transaction for a booked session (US-06). With the platform now
- * funded by coach/gym subscriptions rather than per-transaction commission,
- * the full amount is simply the price the client was charged - no split.
+ * A Paymob transaction for a booked session (US-06). The platform is funded
+ * by coach/gym subscriptions, not per-transaction commission, so the client's
+ * full amount is split only between coach and gym - never the platform.
+ * Independent coaches keep 100% (coachPayoutAmount = amount, gymPayoutAmount
+ * = null). Affiliated coaches split per their agreed gymRevenueSharePercentage.
  */
 @Entity
 @Table(name = "payments")
@@ -35,12 +37,20 @@ public class Payment {
     @JoinColumn(name = "client_profile_id", nullable = false)
     private ClientProfile client;
 
+    /** The full price the client pays - always 100% of the booking price,
+     *  regardless of how it's subsequently split between coach and gym. */
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal amount;
 
     /** Null if the coach was independent for this booking; otherwise the gym's cut. */
     @Column(name = "gym_payout_amount", precision = 10, scale = 2)
     private BigDecimal gymPayoutAmount;
+
+    /** Always set - equals amount when independent (coach keeps everything),
+     *  or amount minus gymPayoutAmount when affiliated. Explicit rather than
+     *  left for the client app to compute from the other two fields. */
+    @Column(name = "coach_payout_amount", nullable = false, precision = 10, scale = 2)
+    private BigDecimal coachPayoutAmount;
 
     @Column(name = "paymob_transaction_id", length = 100)
     private String paymobTransactionId;
