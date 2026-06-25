@@ -1,6 +1,7 @@
 package com.example.fitlink.user.controller;
 
 import com.example.fitlink.user.dto.UserDtos.CoachProfileResponse;
+import com.example.fitlink.user.dto.UserDtos.UpdateCoachSpecialtiesRequest;
 import com.example.fitlink.user.service.CoachService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -33,5 +34,15 @@ public class CoachController {
     @GetMapping("/{coachProfileId}")
     public ResponseEntity<CoachProfileResponse> getCoach(@PathVariable Long coachProfileId) {
         return ResponseEntity.ok(coachService.getByCoachProfileId(coachProfileId));
+    }
+
+    /** Sets which specialties this coach offers - PUT (not PATCH) because
+     *  it replaces the whole set, not a partial update. Needed before
+     *  GET /search?specialtyId=... can ever return this coach. */
+    @PutMapping("/{coachProfileId}/specialties")
+    public ResponseEntity<CoachProfileResponse> updateSpecialties(
+            @PathVariable Long coachProfileId,
+            @RequestBody UpdateCoachSpecialtiesRequest request) {
+        return ResponseEntity.ok(coachService.updateSpecialties(coachProfileId, request));
     }
 }

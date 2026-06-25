@@ -74,6 +74,15 @@ public final class UserDtos {
     ) {
     }
 
+    /** US-03a — coach sets which specialties they offer, so client search
+     *  by specialtyId has something to actually match against. Replaces the
+     *  full set each call (not additive) - simpler semantics than separate
+     *  add/remove endpoints for a small list like this. */
+    public record UpdateCoachSpecialtiesRequest(
+            List<Long> specialtyIds
+    ) {
+    }
+
     public record CoachProfileResponse(
             Long id,
             Long userId,
