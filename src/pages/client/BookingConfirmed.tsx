@@ -1,0 +1,67 @@
+import { useEffect, useState } from 'react'
+import { useParams, Link } from 'react-router-dom'
+import { Button } from '../../components/Button'
+import { Spinner } from '../../components/Spinner'
+import { bookingsApi } from '../../api/bookings'
+import { coachesApi } from '../../api/coaches'
+import type { BookingResponse } from '../../types'
+
+export function ClientBookingConfirmed() {
+  const { bookingId } = useParams()
+  const [booking, setBooking] = useState<BookingResponse | null>(null)
+  const [coachName, setCoachName] = useState('')
+
+  useEffect(() => {
+    if (!bookingId) return
+    bookingsApi.getById(Number(bookingId)).then(async (b) => {
+      setBooking(b)
+      const coach = await coachesApi.getById(b.coachProfileId)
+      setCoachName(coach.fullName)
+    })
+  }, [bookingId])
+
+  if (!booking) return <Spinner />
+
+  return (
+    <div className="flex flex-col h-full px-6 pt-16 pb-8">
+      <div className="flex-1 flex flex-col items-center text-center">
+        <div className="w-16 h-16 rounded-full border-2 border-teal-600 flex items-center justify-center text-3xl text-teal-600 mb-5">
+          ✓
+        </div>
+        <h1 className="text-xl font-bold text-ink-900">Booking Confirmed!</h1>
+        <p className="text-sm text-ink-500 mt-1">You're all set. See you at your session.</p>
+
+        <div className="w-full bg-ink-100 rounded-card p-4 mt-6 text-left">
+          <p className="font-semibold text-ink-900">{coachName}</p>
+          <p className="text-sm text-ink-500">
+            {booking.sessionType === 'IN_PERSON' ? 'In Person' : 'Online'} session
+          </p>
+          <p className="text-sm text-ink-700 mt-2">
+            {new Date(booking.scheduledStart).toLocaleDateString(undefined, {
+              weekday: 'long',
+              month: 'long',
+              day: 'numeric',
+            })}
+          </p>
+          <p className="text-sm text-ink-700">
+            {new Date(booking.scheduledStart).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+          </p>
+          <p className="text-sm font-semibold text-teal-700 mt-2">EGP {booking.price.toFixed(2)}</p>
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <Link to="/client/bookings">
+          <Button variant="outline" fullWidth>
+            View My Bookings
+          </Button>
+        </Link>
+        <Link to="/client/home">
+          <Button variant="ghost" fullWidth>
+            Back to Home
+          </Button>
+        </Link>
+      </div>
+    </div>
+  )
+}

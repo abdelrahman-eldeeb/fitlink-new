@@ -1,0 +1,384 @@
+// Every interface here mirrors a Java record in the backend's *Dtos.java
+// files field-for-field. If a backend DTO gains/loses a field, this file
+// is the only place that needs to change on the frontend to match.
+
+// ---------------------------------------------------------------------
+// user domain
+// ---------------------------------------------------------------------
+export type UserRole = 'CLIENT' | 'COACH' | 'GYM_MANAGER' | 'ADMIN'
+export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+
+export interface UserResponse {
+  id: number
+  email: string
+  fullName: string
+  role: UserRole
+  status: 'ACTIVE' | 'SUSPENDED'
+  dateOfBirth: string | null // ISO date "YYYY-MM-DD"
+}
+
+export interface ClientProfileResponse {
+  id: number
+  userId: number
+  gender: string | null
+}
+
+export interface CoachProfileResponse {
+  id: number
+  userId: number
+  fullName: string
+  bio: string | null
+  experienceYears: number | null
+  experienceDescription: string | null
+  isIndependent: boolean
+  offersOnline: boolean
+  city: string | null
+  approvalStatus: ApprovalStatus
+  pendingRejectionReason: string | null
+  specialtyNames: string[]
+  gymRevenueSharePercentage: number | null
+  certificationPdfStatus: string | null   // null if no cert was uploaded
+  certificationPdfRejection: string | null
+}
+
+export interface RegisterClientRequest {
+  googleId: string | null
+  password: string
+  email: string
+  fullName: string
+  phoneNumber: string
+  profileImageUrl: string | null
+  dateOfBirth: string  // "YYYY-MM-DD"
+  gender: 'male' | 'female'
+}
+
+export interface RegisterCoachRequest {
+  googleId: string | null
+  password: string
+  email: string
+  fullName: string
+  phoneNumber: string
+  profileImageUrl: string | null
+  dateOfBirth: string
+  gender: 'male' | 'female'
+  bio: string | null
+  experienceYears: number | null
+  experienceDescription: string | null
+  certificationPdf: string | null  // base64
+  isIndependent: boolean
+  offersOnline: boolean
+  city: string | null
+}
+
+export interface LoginRequest {
+  googleId: string
+}
+
+export interface PasswordLoginRequest {
+  email: string
+  password: string
+}
+
+export interface UpdateBasicProfileRequest {
+  dateOfBirth: string // "YYYY-MM-DD"
+}
+
+export interface UpdateClientProfileRequest {
+  gender: string
+}
+
+export interface UpdateCoachSpecialtiesRequest {
+  specialtyIds: number[]
+}
+
+// ---------------------------------------------------------------------
+// specialty domain
+// ---------------------------------------------------------------------
+export interface Specialty {
+  id: number
+  name: string
+  isActive: boolean
+}
+
+// ---------------------------------------------------------------------
+// gym domain
+// ---------------------------------------------------------------------
+export interface GymResponse {
+  id: number
+  businessName: string
+  buildingNumber: string | null
+  streetName: string | null
+  area: string | null
+  address: string | null
+  city: string
+  governorate: string | null
+  googleMapsUrl: string | null
+  approvalStatus: ApprovalStatus
+  pendingRejectionReason: string | null
+}
+
+export interface UpdateGymRequest {
+  businessName: string | null
+  buildingNumber: string | null
+  streetName: string | null
+  area: string | null
+  city: string | null
+  governorate: string | null
+  googleMapsUrl: string | null
+}
+
+export interface RegisterGymRequest {
+  googleId: string | null
+  password: string
+  email: string
+  fullName: string
+  phoneNumber: string
+  dateOfBirth: string
+  gender: 'male' | 'female'
+  businessName: string
+  registrationNumber: string
+  buildingNumber: string
+  streetName: string
+  area: string
+  city: string
+  governorate: string
+  googleMapsUrl: string | null
+  latitude: number | null
+  longitude: number | null
+}
+
+export type PositionStatus = 'OPEN' | 'CLOSED'
+export type ApplicationStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED'
+
+export interface GymPositionResponse {
+  id: number
+  title: string
+  gymName: string
+  specialtyName: string | null
+  status: PositionStatus
+  requiredCount: number
+  acceptedCount: number
+}
+
+export interface CreateGymPositionRequest {
+  title: string
+  specialtyId: number | null
+  description: string | null
+  requiredCount: number
+}
+
+export interface CoachApplicationResponse {
+  id: number
+  gymPositionId: number
+  coachProfileId: number
+  status: ApplicationStatus
+}
+
+export interface ReviewApplicationRequest {
+  decision: 'ACCEPTED' | 'REJECTED'
+}
+
+// ---------------------------------------------------------------------
+// booking domain
+// ---------------------------------------------------------------------
+export type SessionType = 'IN_PERSON' | 'ONLINE'
+export type BookingStatus = 'CONFIRMED' | 'CANCELLED' | 'COMPLETED'
+
+export interface AvailabilitySlotResponse {
+  id: number
+  slotDate: string // "YYYY-MM-DD"
+  startTime: string // "HH:mm:ss"
+  endTime: string
+}
+
+export interface CreateAvailabilitySlotRequest {
+  slotDate: string
+  startTime: string
+  endTime: string
+}
+
+export interface BookingResponse {
+  id: number
+  clientProfileId: number
+  coachProfileId: number
+  sessionType: SessionType
+  status: BookingStatus
+  scheduledStart: string // ISO datetime
+  scheduledEnd: string
+  price: number
+  googleCalendarEventId: string | null
+}
+
+export interface CreateBookingRequest {
+  clientProfileId: number
+  availabilitySlotId: number
+  sessionType: SessionType
+  price: number
+}
+
+export interface AttachCalendarEventRequest {
+  googleCalendarEventId: string
+}
+
+// ---------------------------------------------------------------------
+// payment domain
+// ---------------------------------------------------------------------
+export type PaymentStatus = 'PENDING' | 'COMPLETED' | 'FAILED' | 'REFUNDED'
+
+export interface PaymentResponse {
+  id: number
+  bookingId: number
+  amount: number
+  gymPayoutAmount: number | null
+  coachPayoutAmount: number
+  status: PaymentStatus
+}
+
+export interface InitiatePaymentRequest {
+  bookingId: number
+  paymobTransactionId: string
+}
+
+// ---------------------------------------------------------------------
+// workout domain
+// ---------------------------------------------------------------------
+export interface ExerciseItem {
+  name: string
+  sets: number | null
+  reps: number | null
+  restSeconds: number | null
+  notes: string | null
+  orderIndex: number
+}
+
+export interface WorkoutPlanResponse {
+  id: number
+  name: string
+  notes: string | null
+  isActive: boolean
+  exercises: ExerciseItem[]
+}
+
+export interface CreateWorkoutPlanRequest {
+  clientProfileId: number
+  name: string
+  notes: string | null
+  exercises: ExerciseItem[]
+}
+
+export interface TemplateResponse {
+  id: number
+  name: string
+  exercises: ExerciseItem[]
+}
+
+export interface CreateTemplateRequest {
+  name: string
+  exercises: ExerciseItem[]
+}
+
+export interface ApplyTemplateRequest {
+  templateId: number
+  clientProfileId: number
+}
+
+// ---------------------------------------------------------------------
+// schedule domain
+// ---------------------------------------------------------------------
+export interface ClassScheduleResponse {
+  id: number
+  className: string
+  classDate: string
+  startTime: string
+  endTime: string
+  totalSlots: number
+  availableSlots: number
+}
+
+export interface CreateClassScheduleRequest {
+  className: string
+  classDate: string
+  startTime: string
+  endTime: string
+  totalSlots: number
+  coachProfileId: number | null
+}
+
+export interface RegisterForClassRequest {
+  clientProfileId: number
+}
+
+// ---------------------------------------------------------------------
+// health domain
+// ---------------------------------------------------------------------
+export type ActivityLevel = 'SEDENTARY' | 'LIGHTLY_ACTIVE' | 'MODERATELY_ACTIVE' | 'VERY_ACTIVE' | 'EXTRA_ACTIVE'
+export type NoteType = 'INJURY' | 'MEDICAL'
+
+export interface LogHealthMetricRequest {
+  weightKg: number
+  heightCm: number
+  fitnessGoal: string | null
+  activityLevel: ActivityLevel | null
+  medicalInfo: string | null
+}
+
+export interface HealthMetricResponse {
+  id: number
+  weightKg: number
+  heightCm: number
+  bmr: number
+  fitnessGoal: string | null
+  activityLevel: ActivityLevel | null
+  medicalInfo: string | null
+  recordedAt: string
+}
+
+export interface AddHealthNoteRequest {
+  noteType: NoteType
+  description: string
+  pdfAttachment: string | null  // base64
+}
+
+export interface HealthNoteResponse {
+  id: number
+  noteType: NoteType
+  description: string
+  pdfAttachment: string | null
+  pdfStatus: string | null
+  pdfRejection: string | null
+  recordedAt: string
+}
+
+// ---------------------------------------------------------------------
+// admin domain
+// ---------------------------------------------------------------------
+export interface RejectRequest {
+  reason: string
+}
+
+export interface SetGymRevenueShareRequest {
+  percentage: number
+}
+
+export interface RaiseDisputeRequest {
+  bookingId: number
+  raisedByUserId: number
+  reason: string
+}
+
+export interface ResolveDisputeRequest {
+  resolutionNotes: string
+  refundIssued: boolean
+}
+
+export type DisputeStatus = 'OPEN' | 'RESOLVED' | 'REJECTED'
+
+export interface DisputeResponse {
+  id: number
+  bookingId: number
+  reason: string
+  status: DisputeStatus
+  resolutionNotes: string | null
+  refundIssued: boolean
+  resolvedAt: string | null
+}

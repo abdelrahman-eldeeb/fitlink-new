@@ -1,0 +1,89 @@
+import { useEffect, useState } from 'react'
+import { TopHeader } from '../../components/TopHeader'
+import { Card } from '../../components/Card'
+import { Button } from '../../components/Button'
+import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { EmptyState } from '../../components/EmptyState'
+import { PromptModal } from '../../components/PromptModal'
+import { disputesApi } from '../../api/admin'
+import { ApiError } from '../../api/client'
+import type { DisputeResponse } from '../../types'
+
+type ResolveTarget = { disputeId: number; refundIssued: boolean } | null
+
+export function AdminDisputes() {
+  const [disputes, setDisputes] = useState<DisputeResponse[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [busyId, setBusyId] = useState<number | null>(null)
+  // Replaces window.prompt() - same fragility as the coach/gym reject bug.
+  const [resolving, setResolving] = useState<ResolveTarget>(null)
+
+  function load() {
+    disputesApi.listOpen().then(setDisputes).finally(() => setLoading(false))
+  }
+  useEffect(load, [])
+
+  async function handleResolve(resolutionNotes: string) {
+    if (!resolving) return
+    setBusyId(resolving.disputeId)
+    setError(null)
+    try {
+      await disputesApi.resolve(resolving.disputeId, { resolutionNotes, refundIssued: resolving.refundIssued })
+      load()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not resolve.')
+    } finally {
+      setBusyId(null)
+      setResolving(null)
+    }
+  }
+
+  if (loading) return <Spinner />
+
+  return (
+    <div>
+      <TopHeader title="Disputes" subtitle="Open cases needing review" showBack={false} />
+      <div className="px-5">
+        {error && <ErrorBanner message={error} />}
+        {disputes.length === 0 ? (
+          <EmptyState icon="⚖️" title="No open disputes" />
+        ) : (
+          <div className="space-y-3 mt-3">
+            {disputes.map((d) => (
+              <Card key={d.id}>
+                <p className="text-xs text-ink-500">Booking #{d.bookingId}</p>
+                <p className="text-sm text-ink-900 mt-1">{d.reason}</p>
+                <div className="flex gap-2 mt-3">
+                  <Button
+                    className="flex-1 h-10"
+                    disabled={busyId === d.id}
+                    onClick={() => setResolving({ disputeId: d.id, refundIssued: true })}
+                  >
+                    Resolve + Refund
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="flex-1 h-10"
+                    disabled={busyId === d.id}
+                    onClick={() => setResolving({ disputeId: d.id, refundIssued: false })}
+                  >
+                    Resolve, No Refund
+                  </Button>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <PromptModal
+        open={resolving !== null}
+        title="Resolution notes"
+        label="Notes"
+        onCancel={() => setResolving(null)}
+        onConfirm={handleResolve}
+      />
+    </div>
+  )
+}

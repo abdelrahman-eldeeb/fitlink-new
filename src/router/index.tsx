@@ -1,0 +1,135 @@
+import { createBrowserRouter, RouterProvider } from 'react-router-dom'
+import { ProtectedRoute } from '../components/ProtectedRoute'
+
+import { Welcome } from '../pages/auth/Welcome'
+import { Login } from '../pages/auth/Login'
+import { RegisterClient } from '../pages/auth/RegisterClient'
+import { RegisterCoach } from '../pages/auth/RegisterCoach'
+import { RegisterGym } from '../pages/auth/RegisterGym'
+
+import { ClientLayout } from '../layouts/ClientLayout'
+import { ClientHome } from '../pages/client/Home'
+import { ClientExplore } from '../pages/client/Explore'
+import { ClientCoachDetail } from '../pages/client/CoachDetail'
+import { ClientBookSlot } from '../pages/client/BookSlot'
+import { ClientConfirmBooking } from '../pages/client/ConfirmBooking'
+import { ClientPay } from '../pages/client/Pay'
+import { ClientBookingConfirmed } from '../pages/client/BookingConfirmed'
+import { ClientMyBookings } from '../pages/client/MyBookings'
+import { ClientGymDetail } from '../pages/client/GymDetail'
+import { ClientHealth } from '../pages/client/Health'
+import { ClientProfile } from '../pages/client/Profile'
+
+import { CoachLayout } from '../layouts/CoachLayout'
+import { CoachHome } from '../pages/coach/Home'
+import { CoachAvailability } from '../pages/coach/Availability'
+import { CoachMyBookings } from '../pages/coach/MyBookings'
+import { CoachClientWorkoutPlan } from '../pages/coach/ClientWorkoutPlan'
+import { CoachTemplates } from '../pages/coach/Templates'
+import { CoachJobBoard } from '../pages/coach/JobBoard'
+import { CoachInvitations } from '../pages/coach/Invitations'
+import { CoachProfile } from '../pages/coach/Profile'
+
+import { GymLayout } from '../layouts/GymLayout'
+import { GymHome } from '../pages/gym/Home'
+import { GymPositions } from '../pages/gym/Positions'
+import { GymBrowseCoaches } from '../pages/gym/BrowseCoaches'
+import { GymInvitations } from '../pages/gym/Invitations'
+import { GymClasses } from '../pages/gym/Classes'
+import { GymProfile } from '../pages/gym/Profile'
+
+import { AdminLayout } from '../layouts/AdminLayout'
+import { AdminDashboard } from '../pages/admin/Dashboard'
+import { AdminDocuments } from '../pages/admin/Documents'
+import { AdminUsers } from '../pages/admin/Users'
+import { AdminCoaches } from '../pages/admin/Coaches'
+import { AdminGyms } from '../pages/admin/Gyms'
+import { AdminDisputes } from '../pages/admin/Disputes'
+
+const router = createBrowserRouter([
+  { path: '/', element: <Welcome /> },
+  { path: '/welcome', element: <Welcome /> },
+  { path: '/login', element: <Login /> },
+  { path: '/register/client', element: <RegisterClient /> },
+  { path: '/register/coach', element: <RegisterCoach /> },
+  { path: '/register/gym', element: <RegisterGym /> },
+
+  {
+    path: '/client',
+    element: (
+      <ProtectedRoute role="CLIENT">
+        <ClientLayout />
+      </ProtectedRoute>
+    ),
+    children: [
+      { path: 'home', element: <ClientHome /> },
+      { path: 'explore', element: <ClientExplore /> },
+      { path: 'coach/:coachProfileId', element: <ClientCoachDetail /> },
+      { path: 'coach/:coachProfileId/book', element: <ClientBookSlot /> },
+      { path: 'coach/:coachProfileId/confirm', element: <ClientConfirmBooking /> },
+      { path: 'pay/:bookingId', element: <ClientPay /> },
+      { path: 'booking-confirmed/:bookingId', element: <ClientBookingConfirmed /> },
+      { path: 'bookings', element: <ClientMyBookings /> },
+      { path: 'gym/:gymId', element: <ClientGymDetail /> },
+      { path: 'health', element: <ClientHealth /> },
+      { path: 'profile', element: <ClientProfile /> },
+    ],
+  },
+
+  {
+    path: '/coach',
+    element: (
+      <ProtectedRoute role="COACH">
+        <CoachLayout />
+      </ProtectedRoute>
+    ),
+    children: [
+      { path: 'home', element: <CoachHome /> },
+      { path: 'availability', element: <CoachAvailability /> },
+      { path: 'bookings', element: <CoachMyBookings /> },
+      { path: 'clients/:clientProfileId/plan', element: <CoachClientWorkoutPlan /> },
+      { path: 'templates', element: <CoachTemplates /> },
+      { path: 'jobs', element: <CoachJobBoard /> },
+      { path: 'invitations', element: <CoachInvitations /> },
+      { path: 'profile', element: <CoachProfile /> },
+    ],
+  },
+
+  {
+    path: '/gym',
+    element: (
+      <ProtectedRoute role="GYM_MANAGER">
+        <GymLayout />
+      </ProtectedRoute>
+    ),
+    children: [
+      { path: 'home', element: <GymHome /> },
+      { path: 'positions', element: <GymPositions /> },
+      { path: 'browse-coaches', element: <GymBrowseCoaches /> },
+      { path: 'invitations', element: <GymInvitations /> },
+      { path: 'classes', element: <GymClasses /> },
+      { path: 'profile', element: <GymProfile /> },
+    ],
+  },
+
+  {
+    path: '/admin',
+    element: (
+      <ProtectedRoute role="ADMIN">
+        <AdminLayout />
+      </ProtectedRoute>
+    ),
+    children: [
+      { path: 'dashboard', element: <AdminDashboard /> },
+      { path: 'users', element: <AdminUsers /> },
+      { path: 'documents', element: <AdminDocuments /> },
+      { path: 'coaches', element: <AdminCoaches /> },
+      { path: 'gyms', element: <AdminGyms /> },
+      { path: 'disputes', element: <AdminDisputes /> },
+    ],
+  },
+])
+
+export function AppRouter() {
+  return <RouterProvider router={router} />
+}

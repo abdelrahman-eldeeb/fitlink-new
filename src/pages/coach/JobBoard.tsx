@@ -1,0 +1,138 @@
+import { useEffect, useState } from 'react'
+import { TopHeader } from '../../components/TopHeader'
+import { Card } from '../../components/Card'
+import { Button } from '../../components/Button'
+import { Badge, statusTone } from '../../components/Badge'
+import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { EmptyState } from '../../components/EmptyState'
+import { useAuth } from '../../context/AuthContext'
+import { gymsApi } from '../../api/gyms'
+import { specialtiesApi } from '../../api/specialties'
+import { ApiError } from '../../api/client'
+import type { CoachApplicationResponse, GymPositionResponse, Specialty } from '../../types'
+
+export function CoachJobBoard() {
+  const { profileId } = useAuth()
+  const [positions, setPositions] = useState<GymPositionResponse[]>([])
+  const [applications, setApplications] = useState<CoachApplicationResponse[]>([])
+  const [specialties, setSpecialties] = useState<Specialty[]>([])
+  // US-03b: "search for gyms with open positions" - this used to be a
+  // flat, unfiltered list. Now real filters, matching the same pattern
+  // as client coach search.
+  const [city, setCity] = useState('')
+  const [specialtyId, setSpecialtyId] = useState<number | ''>('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [applyingId, setApplyingId] = useState<number | null>(null)
+
+  function loadApplications() {
+    if (profileId) gymsApi.listApplicationsForCoach(profileId).then(setApplications)
+  }
+
+  async function runSearch() {
+    setLoading(true)
+    try {
+      const result = await gymsApi.searchOpenPositions({
+        city: city || undefined,
+        specialtyId: specialtyId ? Number(specialtyId) : undefined,
+      })
+      setPositions(result)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    runSearch()
+    loadApplications()
+    specialtiesApi.listActive().then(setSpecialties).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileId])
+
+  async function handleApply(positionId: number) {
+    if (!profileId) return
+    setApplyingId(positionId)
+    setError(null)
+    try {
+      await gymsApi.applyToPosition(positionId, profileId)
+      loadApplications()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not apply.')
+    } finally {
+      setApplyingId(null)
+    }
+  }
+
+  function applicationFor(positionId: number) {
+    return applications.find((a) => a.gymPositionId === positionId)
+  }
+
+  return (
+    <div>
+      <TopHeader title="Job Board" subtitle="Search open gym positions" showBack={false} />
+      <div className="px-5">
+        <div className="flex gap-2 mb-3">
+          <input
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            placeholder="City (e.g. Alexandria)"
+            className="flex-1 h-11 px-4 rounded-pill border border-ink-300 text-sm outline-none focus:border-teal-500"
+          />
+          <select
+            value={specialtyId}
+            onChange={(e) => setSpecialtyId(e.target.value ? Number(e.target.value) : '')}
+            className="h-11 px-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-teal-500"
+          >
+            <option value="">Any specialty</option>
+            {specialties.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <Button fullWidth className="h-10 mb-4" onClick={runSearch}>
+          Search
+        </Button>
+
+        {error && <ErrorBanner message={error} />}
+
+        {loading ? (
+          <Spinner />
+        ) : positions.length === 0 ? (
+          <EmptyState icon="🏋️" title="No matching positions" description="Try a different city or specialty." />
+        ) : (
+          <div className="space-y-3">
+            {positions.map((p) => {
+              const myApp = applicationFor(p.id)
+              return (
+                <Card key={p.id}>
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <p className="font-semibold text-ink-900">{p.title}</p>
+                      <p className="text-xs text-ink-500">{p.gymName}</p>
+                      {p.specialtyName && <p className="text-xs text-ink-500">{p.specialtyName}</p>}
+                    </div>
+                    <span className="text-xs text-ink-500">{p.acceptedCount}/{p.requiredCount} filled</span>
+                  </div>
+                  {myApp ? (
+                    <Badge tone={statusTone(myApp.status)}>{myApp.status}</Badge>
+                  ) : (
+                    <Button
+                      fullWidth
+                      className="mt-3 h-10"
+                      disabled={applyingId === p.id}
+                      onClick={() => handleApply(p.id)}
+                    >
+                      {applyingId === p.id ? 'Applying…' : 'Apply'}
+                    </Button>
+                  )}
+                </Card>
+              )
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

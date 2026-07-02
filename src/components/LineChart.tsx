@@ -1,0 +1,71 @@
+interface LineChartProps {
+  points: { label: string; value: number }[]
+  unit?: string
+  color?: string
+}
+
+/**
+ * US-09b needs "a chart," not a charting library - this draws a simple
+ * SVG line chart with no dependencies at all. Deliberately avoiding
+ * adding recharts/chart.js here: the project just went through a painful
+ * round of npm dependency-resolution issues (Vite/plugin-react), and a
+ * few dozen lines of plain SVG math fully covers what this story asks
+ * for without introducing another package that could break the same way.
+ */
+export function LineChart({ points, unit = '', color = '#0D9488' }: LineChartProps) {
+  if (points.length === 0) {
+    return <p className="text-sm text-ink-500 text-center py-8">No data yet.</p>
+  }
+
+  const width = 320
+  const height = 160
+  const padding = 32
+
+  const values = points.map((p) => p.value)
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  // Avoid a degenerate 0-height range when every point is identical -
+  // pad the range so the line still renders as a flat line, not crash
+  // on a divide-by-zero.
+  const range = max - min === 0 ? 1 : max - min
+
+  function toX(index: number) {
+    if (points.length === 1) return width / 2
+    return padding + (index / (points.length - 1)) * (width - padding * 2)
+  }
+  function toY(value: number) {
+    return height - padding - ((value - min) / range) * (height - padding * 2)
+  }
+
+  const pathD = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${toX(i)} ${toY(p.value)}`).join(' ')
+
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-40">
+      {/* Horizontal gridlines at min/mid/max for a sense of scale */}
+      {[min, (min + max) / 2, max].map((v, i) => (
+        <g key={i}>
+          <line x1={padding} y1={toY(v)} x2={width - padding} y2={toY(v)} stroke="#F1F5F9" strokeWidth={1} />
+          <text x={2} y={toY(v) + 3} fontSize={9} fill="#64748B">
+            {Math.round(v)}
+            {unit}
+          </text>
+        </g>
+      ))}
+
+      <path d={pathD} fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+
+      {points.map((p, i) => (
+        <circle key={i} cx={toX(i)} cy={toY(p.value)} r={3} fill={color} />
+      ))}
+
+      {/* First and last x-axis labels only - showing every label on a
+          small mobile chart gets cramped and unreadable. */}
+      <text x={toX(0)} y={height - 4} fontSize={9} fill="#64748B" textAnchor="start">
+        {points[0].label}
+      </text>
+      <text x={toX(points.length - 1)} y={height - 4} fontSize={9} fill="#64748B" textAnchor="end">
+        {points[points.length - 1].label}
+      </text>
+    </svg>
+  )
+}
