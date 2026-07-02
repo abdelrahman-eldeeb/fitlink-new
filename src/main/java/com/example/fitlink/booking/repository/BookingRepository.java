@@ -10,4 +10,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     List<Booking> findByClientIdOrderByScheduledStartDesc(Long clientProfileId);
 
     List<Booking> findByCoachIdOrderByScheduledStartDesc(Long coachProfileId);
+
+    /** Used by WorkoutPlanService to enforce online-sessions-only rule. */
+    boolean existsByCoachIdAndClientIdAndSessionType(
+            Long coachProfileId, Long clientProfileId, String sessionType);
 }

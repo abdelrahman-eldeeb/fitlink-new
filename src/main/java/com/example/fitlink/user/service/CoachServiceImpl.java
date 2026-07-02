@@ -44,6 +44,14 @@ public class CoachServiceImpl implements CoachService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public CoachProfileResponse getByUserId(Long userId) {
+        CoachProfile coach = coachProfileRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Coach profile not found for user: " + userId));
+        return toResponse(coach);
+    }
+
+    @Override
     @Transactional
     public CoachProfileResponse updateSpecialties(Long coachProfileId, UpdateCoachSpecialtiesRequest request) {
         CoachProfile coach = coachProfileRepository.findById(coachProfileId)
@@ -65,19 +73,39 @@ public class CoachServiceImpl implements CoachService {
     // coach.getSpecialties() returns Specialty entities; the response DTO
     // only needs their names as plain strings - this is exactly the kind
     // of "don't leak the entity" conversion the DTO layer exists for.
+    @Override
+    @Transactional
+    public CoachProfileResponse acknowledgeRejection(Long coachProfileId) {
+        CoachProfile coach = coachProfileRepository.findById(coachProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Coach profile not found: " + coachProfileId));
+        coach.setRejectionSeen(true);
+        return toResponse(coachProfileRepository.save(coach));
+    }
+
     private CoachProfileResponse toResponse(CoachProfile coach) {
         List<String> specialtyNames = coach.getSpecialties().stream().map(Specialty::getName).toList();
+        // Only surface the rejection reason if it hasn't been seen yet —
+        // once the modal is dismissed and PATCH .../acknowledge-rejection is
+        // called, this field returns null and the modal never shows again.
+        String pendingRejectionReason = (coach.getApprovalStatus() == com.example.fitlink.common.model.ApprovalStatus.REJECTED
+                && Boolean.FALSE.equals(coach.getRejectionSeen()))
+                ? coach.getRejectionReason() : null;
         return new CoachProfileResponse(
                 coach.getId(),
                 coach.getUser().getId(),
                 coach.getUser().getFullName(),
                 coach.getBio(),
+                coach.getExperienceYears(),
+                coach.getExperienceDescription(),
                 coach.getIsIndependent(),
                 coach.getOffersOnline(),
                 coach.getCity(),
                 coach.getApprovalStatus().name(),
+                pendingRejectionReason,
                 specialtyNames,
-                coach.getGymRevenueSharePercentage()
+                coach.getGymRevenueSharePercentage(),
+                coach.getCertificationPdf() != null ? coach.getCertificationPdfStatus() : null,
+                coach.getCertificationPdfRejection()
         );
     }
 }

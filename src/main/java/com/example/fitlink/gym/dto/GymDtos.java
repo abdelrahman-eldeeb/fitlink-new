@@ -1,45 +1,60 @@
 package com.example.fitlink.gym.dto;
 
-/** See ARCHITECTURE.md for why DTOs are separate from entities and why
- *  they're nested records inside one class per domain. */
+import java.util.List;
+
 public final class GymDtos {
+    private GymDtos() {}
 
-    private GymDtos() {
-    }
-
-    /** US-01c — registers both the manager User and the Gym business entity. */
     public record RegisterGymRequest(
             String googleId,
+            String password,
             String email,
             String fullName,
             String phoneNumber,
+            java.time.LocalDate dateOfBirth,
+            String gender,
             String businessName,
             String registrationNumber,
-            String address,
+            String buildingNumber,
+            String streetName,
+            String area,
             String city,
+            String governorate,
+            String googleMapsUrl,
             Double latitude,
             Double longitude
-    ) {
-    }
+    ) {}
 
     public record GymResponse(
             Long id,
             String businessName,
+            String buildingNumber,
+            String streetName,
+            String area,
+            String address,
             String city,
-            String approvalStatus
-    ) {
-    }
+            String governorate,
+            String googleMapsUrl,
+            String approvalStatus,
+            String pendingRejectionReason
+    ) {}
 
-    /** US-03c — gym posts an open coaching position. requiredCount lets a
-     *  gym ask for multiple coaches under one posting (e.g. 4 S&C trainers);
-     *  null defaults to 1 in the service layer. */
+    public record UpdateGymRequest(
+            String businessName,
+            String buildingNumber,
+            String streetName,
+            String area,
+            String city,
+            String governorate,
+            String googleMapsUrl
+    ) {}
+
     public record CreateGymPositionRequest(
             String title,
             Long specialtyId,
             String description,
             Integer requiredCount
-    ) {
-    }
+    ) {}
 
     public record GymPositionResponse(
             Long id,
@@ -49,20 +64,16 @@ public final class GymDtos {
             String status,
             Integer requiredCount,
             long acceptedCount
-    ) {
-    }
+    ) {}
 
-    /** US-03c — gym accepts or rejects a pending application. */
-    public record ReviewApplicationRequest(
-            String decision // "ACCEPTED" or "REJECTED"
-    ) {
-    }
+    public record ReviewApplicationRequest(String decision) {}
 
     public record CoachApplicationResponse(
             Long id,
             Long gymPositionId,
             Long coachProfileId,
             String status
-    ) {
-    }
+    ) {}
+
+    public record SetGymRevenueShareRequest(java.math.BigDecimal percentage) {}
 }

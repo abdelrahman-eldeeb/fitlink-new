@@ -1,5 +1,6 @@
 package com.example.fitlink.workout.service;
 
+import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
@@ -28,6 +29,7 @@ import java.util.List;
 public class WorkoutPlanServiceImpl implements WorkoutPlanService {
 
     private final WorkoutPlanRepository workoutPlanRepository;
+    private final BookingRepository bookingRepository;
     private final CoachProfileRepository coachProfileRepository;
     private final ClientProfileRepository clientProfileRepository;
 
@@ -39,6 +41,17 @@ public class WorkoutPlanServiceImpl implements WorkoutPlanService {
         ClientProfile client = clientProfileRepository.findById(request.clientProfileId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Client profile not found: " + request.clientProfileId()));
+
+        // Workout plans are for online sessions only - verify the coach has
+        // at least one confirmed ONLINE booking with this client.
+        boolean hasOnlineSession = bookingRepository
+                .existsByCoachIdAndClientIdAndSessionType(
+                        coachProfileId, request.clientProfileId(), "ONLINE");
+        if (!hasOnlineSession) {
+            throw new com.example.fitlink.common.exception.ConflictException(
+                    "Workout plans can only be assigned for online session clients. " +
+                    "This client has no confirmed online sessions with you.");
+        }
 
         // Deactivate any existing active plan so the client always has exactly one.
         workoutPlanRepository.findByClientIdAndIsActiveTrue(client.getId())

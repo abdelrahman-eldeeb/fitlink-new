@@ -75,6 +75,15 @@ public class DisputeServiceImpl implements DisputeService {
                 .toList();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public DisputeResponse getByBookingId(Long bookingId) {
+        return disputeRepository.findByBookingId(bookingId)
+                .map(this::toResponse)
+                .orElseThrow(() -> new com.example.fitlink.common.exception.ResourceNotFoundException(
+                        "No dispute found for booking: " + bookingId));
+    }
+
     private DisputeResponse toResponse(Dispute dispute) {
         return new DisputeResponse(
                 dispute.getId(),
@@ -82,7 +91,8 @@ public class DisputeServiceImpl implements DisputeService {
                 dispute.getReason(),
                 dispute.getStatus().name(),
                 dispute.getResolutionNotes(),
-                dispute.getRefundIssued()
+                dispute.getRefundIssued(),
+                dispute.getResolvedAt() == null ? null : dispute.getResolvedAt().toString()
         );
     }
 }

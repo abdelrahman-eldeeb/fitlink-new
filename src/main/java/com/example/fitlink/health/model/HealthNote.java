@@ -37,6 +37,19 @@ public class HealthNote {
     @Column(nullable = false, length = 1000)
     private String description;
 
+    /** Optional base64-encoded PDF - lab reports, doctor's letters, etc. */
+    @Column(name = "pdf_attachment", columnDefinition = "TEXT")
+    private String pdfAttachment;
+
+    /** PENDING until admin explicitly approves or rejects. The attachment
+     *  is shown to the client in PENDING/APPROVED; hidden when REJECTED. */
+    @Column(name = "pdf_status", length = 10)
+    @Builder.Default
+    private String pdfStatus = "PENDING";
+
+    @Column(name = "pdf_rejection", length = 300)
+    private String pdfRejection;
+
     @CreationTimestamp
     @Column(name = "recorded_at", updatable = false)
     private LocalDateTime recordedAt;

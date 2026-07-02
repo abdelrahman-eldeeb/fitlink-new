@@ -14,4 +14,7 @@ public interface DisputeService {
     DisputeResponse resolve(Long disputeId, ResolveDisputeRequest request);
 
     List<DisputeResponse> listOpen();
+
+    /** Client polls this to find out if their dispute was resolved. */
+    DisputeResponse getByBookingId(Long bookingId);
 }

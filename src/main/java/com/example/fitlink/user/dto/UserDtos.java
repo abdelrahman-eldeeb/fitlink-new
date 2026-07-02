@@ -18,26 +18,53 @@ public final class UserDtos {
     }
 
     /** US-01a — client self-registers via Google, active immediately. */
+    /** US-01a — client self-registers, active immediately. password is
+     *  mandatory (min 8 chars, validated in AuthServiceImpl); googleId is
+     *  optional metadata that enables the "Continue with Google" quick
+     *  login path on top of the password that's always set. */
     public record RegisterClientRequest(
             String googleId,
-            String email,
-            String fullName,
-            String phoneNumber,
-            String profileImageUrl
-    ) {
-    }
-
-    /** US-01b — coach registers via Google, lands in PENDING approval. */
-    public record RegisterCoachRequest(
-            String googleId,
+            String password,
             String email,
             String fullName,
             String phoneNumber,
             String profileImageUrl,
+            java.time.LocalDate dateOfBirth,  // mandatory, must be 16+
+            String gender                      // 'male' or 'female'
+    ) {
+    }
+
+    /** US-01b — coach registers with experience and optional certification PDF. */
+    public record RegisterCoachRequest(
+            String googleId,
+            String password,
+            String email,
+            String fullName,
+            String phoneNumber,
+            String profileImageUrl,
+            java.time.LocalDate dateOfBirth,
+            String gender,
             String bio,
+            Integer experienceYears,
+            String experienceDescription,
+            String certificationPdf,   // base64-encoded PDF, optional
             Boolean isIndependent,
             Boolean offersOnline,
             String city
+    ) {
+    }
+
+    /** Returning-user sign-in via Google - same googleId for any role. */
+    public record LoginRequest(
+            String googleId
+    ) {
+    }
+
+    /** Returning-user sign-in via email + password - the alternative to
+     *  LoginRequest when the account doesn't have (or isn't using) Google. */
+    public record PasswordLoginRequest(
+            String email,
+            String password
     ) {
     }
 
@@ -88,12 +115,18 @@ public final class UserDtos {
             Long userId,
             String fullName,
             String bio,
+            Integer experienceYears,
+            String experienceDescription,
             Boolean isIndependent,
             Boolean offersOnline,
             String city,
             String approvalStatus,
+            String pendingRejectionReason,
             List<String> specialtyNames,
-            java.math.BigDecimal gymRevenueSharePercentage
+            java.math.BigDecimal gymRevenueSharePercentage,
+            /** null if no cert was uploaded; otherwise PENDING/APPROVED/REJECTED */
+            String certificationPdfStatus,
+            String certificationPdfRejection
     ) {
     }
 }

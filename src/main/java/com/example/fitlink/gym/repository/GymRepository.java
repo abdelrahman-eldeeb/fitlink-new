@@ -5,12 +5,15 @@ import com.example.fitlink.gym.model.Gym;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface GymRepository extends JpaRepository<Gym, Long> {
 
+    Optional<Gym> findByManagerId(Long managerId);
+
+    boolean existsByRegistrationNumber(String registrationNumber);
+
     List<Gym> findByApprovalStatus(ApprovalStatus status);
 
-    // Combines two conditions with AND just by chaining them in the method
-    // name: WHERE city = ? AND approval_status = ?
     List<Gym> findByCityAndApprovalStatus(String city, ApprovalStatus status);
 }

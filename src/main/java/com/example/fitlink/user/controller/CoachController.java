@@ -36,6 +36,12 @@ public class CoachController {
         return ResponseEntity.ok(coachService.getByCoachProfileId(coachProfileId));
     }
 
+    /** Resolves a logged-in coach's own coachProfileId from their userId. */
+    @GetMapping("/by-user/{userId}")
+    public ResponseEntity<CoachProfileResponse> getByUserId(@PathVariable Long userId) {
+        return ResponseEntity.ok(coachService.getByUserId(userId));
+    }
+
     /** Sets which specialties this coach offers - PUT (not PATCH) because
      *  it replaces the whole set, not a partial update. Needed before
      *  GET /search?specialtyId=... can ever return this coach. */
@@ -44,5 +50,10 @@ public class CoachController {
             @PathVariable Long coachProfileId,
             @RequestBody UpdateCoachSpecialtiesRequest request) {
         return ResponseEntity.ok(coachService.updateSpecialties(coachProfileId, request));
+    }
+
+    @PatchMapping("/{coachProfileId}/acknowledge-rejection")
+    public ResponseEntity<CoachProfileResponse> acknowledgeRejection(@PathVariable Long coachProfileId) {
+        return ResponseEntity.ok(coachService.acknowledgeRejection(coachProfileId));
     }
 }

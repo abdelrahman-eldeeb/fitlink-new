@@ -1,0 +1,89 @@
+package com.example.fitlink.invitation.service;
+
+import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.gym.model.Gym;
+import com.example.fitlink.gym.model.GymPosition;
+import com.example.fitlink.gym.repository.GymPositionRepository;
+import com.example.fitlink.gym.repository.GymRepository;
+import com.example.fitlink.invitation.dto.InvitationDtos.*;
+import com.example.fitlink.invitation.model.GymInvitation;
+import com.example.fitlink.invitation.model.InvitationStatus;
+import com.example.fitlink.invitation.repository.GymInvitationRepository;
+import com.example.fitlink.user.model.CoachProfile;
+import com.example.fitlink.user.repository.CoachProfileRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class GymInvitationService {
+
+    private final GymInvitationRepository invitationRepo;
+    private final GymRepository gymRepo;
+    private final CoachProfileRepository coachProfileRepo;
+    private final GymPositionRepository gymPositionRepo;
+
+    @Transactional
+    public InvitationResponse send(Long gymId, SendInvitationRequest req) {
+        Gym gym = gymRepo.findById(gymId)
+                .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + gymId));
+        CoachProfile coach = coachProfileRepo.findById(req.coachProfileId())
+                .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + req.coachProfileId()));
+
+        if (coach.getAffiliatedGym() != null) {
+            throw new ConflictException("This coach is already affiliated with a gym.");
+        }
+
+        GymPosition position = req.positionId() == null ? null
+                : gymPositionRepo.findById(req.positionId())
+                .orElseThrow(() -> new ResourceNotFoundException("Position not found: " + req.positionId()));
+
+        GymInvitation inv = invitationRepo.save(GymInvitation.builder()
+                .gym(gym)
+                .coach(coach)
+                .position(position)
+                .message(req.message())
+                // Include gym manager's contact info automatically so coach
+                // knows exactly who to follow up with.
+                .contactEmail(gym.getManager().getEmail())
+                .contactPhone(gym.getManager().getPhoneNumber())
+                .status(InvitationStatus.PENDING)
+                .build());
+
+        return toResponse(inv);
+    }
+
+    @Transactional
+    public InvitationResponse respond(Long invitationId, RespondInvitationRequest req) {
+        GymInvitation inv = invitationRepo.findById(invitationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Invitation not found: " + invitationId));
+        inv.setStatus(InvitationStatus.valueOf(req.decision().toUpperCase()));
+        inv.setRespondedAt(LocalDateTime.now());
+        return toResponse(invitationRepo.save(inv));
+    }
+
+    @Transactional(readOnly = true)
+    public List<InvitationResponse> listForGym(Long gymId) {
+        return invitationRepo.findByGymId(gymId).stream().map(this::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<InvitationResponse> listForCoach(Long coachProfileId) {
+        return invitationRepo.findByCoachId(coachProfileId).stream().map(this::toResponse).toList();
+    }
+
+    private InvitationResponse toResponse(GymInvitation inv) {
+        return new InvitationResponse(
+                inv.getId(), inv.getGym().getId(), inv.getGym().getBusinessName(),
+                inv.getCoach().getId(), inv.getCoach().getUser().getFullName(),
+                inv.getMessage(), inv.getContactEmail(), inv.getContactPhone(),
+                inv.getStatus().name(),
+                inv.getSentAt() == null ? null : inv.getSentAt().toString()
+        );
+    }
+}

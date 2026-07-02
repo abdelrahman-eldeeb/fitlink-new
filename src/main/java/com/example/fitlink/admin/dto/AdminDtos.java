@@ -39,7 +39,10 @@ public final class AdminDtos {
             String reason,
             String status,
             String resolutionNotes,
-            Boolean refundIssued
+            Boolean refundIssued,
+            /** Non-null once resolved. Client polls GET /api/disputes/booking/{bookingId}
+             *  to check for resolution - when resolvedAt is present, they know. */
+            String resolvedAt
     ) {
     }
 }

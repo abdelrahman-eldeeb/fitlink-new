@@ -15,4 +15,7 @@ public interface ClassScheduleService {
     List<ClassScheduleResponse> listUpcomingForGym(Long gymId, LocalDate fromDate);
 
     ClassScheduleResponse getById(Long classScheduleId);
+
+    /** Gym/coach edits capacity after the class is created. */
+    ClassScheduleResponse updateTotalSlots(Long classScheduleId, int totalSlots);
 }

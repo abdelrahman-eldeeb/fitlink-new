@@ -58,4 +58,12 @@ public class ClassScheduleController {
         classRegistrationService.cancel(classScheduleId, clientProfileId);
         return ResponseEntity.noContent().build();
     }
+
+    /** Gym manager or coach edits the total number of slots for a class. */
+    @PatchMapping("/api/classes/{classScheduleId}/slots")
+    public ResponseEntity<ClassScheduleResponse> updateSlots(
+            @PathVariable Long classScheduleId,
+            @RequestParam int totalSlots) {
+        return ResponseEntity.ok(classScheduleService.updateTotalSlots(classScheduleId, totalSlots));
+    }
 }

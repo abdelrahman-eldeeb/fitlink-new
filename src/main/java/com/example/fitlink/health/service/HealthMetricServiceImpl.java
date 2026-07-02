@@ -48,6 +48,14 @@ public class HealthMetricServiceImpl implements HealthMetricService {
         ClientProfile client = clientProfileRepository.findById(clientProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client profile not found: " + clientProfileId));
 
+        // Once per day — the DB also has a unique index as backup, but
+        // checking here gives a clean error message, not a SQL violation.
+        boolean alreadyLoggedToday = healthMetricRepository
+                .existsByClientIdAndRecordedAtDate(clientProfileId, java.time.LocalDate.now());
+        if (alreadyLoggedToday) {
+            throw new ConflictException("You have already logged a health metric today. Try again tomorrow.");
+        }
+
         // client.getUser() is a lazy @OneToOne, but this method is
         // @Transactional so the session is still open when we read
         // dateOfBirth - this isn't a .getId()-only access, it needs the

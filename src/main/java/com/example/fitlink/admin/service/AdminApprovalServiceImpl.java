@@ -121,6 +121,6 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
     }
 
     private GymResponse toGymResponse(Gym gym) {
-        return new GymResponse(gym.getId(), gym.getBusinessName(), gym.getCity(), gym.getApprovalStatus().name());
+        return new GymResponse(gym.getId(), gym.getBusinessName(), gym.getAddress(), gym.getCity(), gym.getApprovalStatus().name());
     }
 }

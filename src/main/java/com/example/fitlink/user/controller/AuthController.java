@@ -1,5 +1,7 @@
 package com.example.fitlink.user.controller;
 
+import com.example.fitlink.user.dto.UserDtos.LoginRequest;
+import com.example.fitlink.user.dto.UserDtos.PasswordLoginRequest;
 import com.example.fitlink.user.dto.UserDtos.RegisterClientRequest;
 import com.example.fitlink.user.dto.UserDtos.RegisterCoachRequest;
 import com.example.fitlink.user.dto.UserDtos.UserResponse;
@@ -37,5 +39,21 @@ public class AuthController {
     @PostMapping("/register/coach")
     public ResponseEntity<UserResponse> registerCoach(@RequestBody RegisterCoachRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.registerCoach(request));
+    }
+
+    /** Returning-user sign-in for any role (client, coach, gym manager,
+     *  admin) - frontend calls this with whatever googleId the OAuth flow
+     *  returned. 404 (via ResourceNotFoundException) means "not registered
+     *  yet," which the frontend should treat as "go to registration." */
+    @PostMapping("/login")
+    public ResponseEntity<UserResponse> login(@RequestBody LoginRequest request) {
+        return ResponseEntity.ok(authService.login(request.googleId()));
+    }
+
+    /** The email+password alternative to login() above - same idea, just a
+     *  different lookup key when the account isn't using Google. */
+    @PostMapping("/login/password")
+    public ResponseEntity<UserResponse> loginWithPassword(@RequestBody PasswordLoginRequest request) {
+        return ResponseEntity.ok(authService.loginWithPassword(request.email(), request.password()));
     }
 }

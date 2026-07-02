@@ -42,6 +42,7 @@ public class HealthNoteServiceImpl implements HealthNoteService {
                 .client(client)
                 .noteType(noteType)
                 .description(request.description())
+                .pdfAttachment(request.pdfAttachment())
                 .build());
 
         return toResponse(note);
@@ -56,7 +57,11 @@ public class HealthNoteServiceImpl implements HealthNoteService {
     }
 
     private HealthNoteResponse toResponse(HealthNote note) {
-        return new HealthNoteResponse(note.getId(), note.getNoteType().name(), note.getDescription(),
+        return new HealthNoteResponse(
+                note.getId(), note.getNoteType().name(), note.getDescription(),
+                note.getPdfAttachment(),
+                note.getPdfAttachment() != null ? note.getPdfStatus() : null,
+                note.getPdfRejection(),
                 note.getRecordedAt());
     }
 }

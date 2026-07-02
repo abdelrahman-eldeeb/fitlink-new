@@ -11,4 +11,17 @@ public interface AuthService {
 
     /** US-01b — coach is created with a PENDING CoachProfile awaiting US-10a review. */
     UserResponse registerCoach(RegisterCoachRequest request);
+
+    /** Closes a real gap: registration is one-time, but nothing previously
+     *  let a returning user sign back in. The frontend's Google OAuth flow
+     *  calls this with whatever googleId Google returns - if it matches an
+     *  existing account, that account logs in; otherwise the frontend
+     *  should fall back to registration. */
+    UserResponse login(String googleId);
+
+    /** Alternative to login() for accounts that registered with a password
+     *  instead of (or in addition to) Google. Throws on either a wrong
+     *  email OR a wrong password - never reveals which one was wrong, so
+     *  an attacker can't use the error to enumerate valid emails. */
+    UserResponse loginWithPassword(String email, String password);
 }

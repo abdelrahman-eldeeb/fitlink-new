@@ -1,17 +1,14 @@
 package com.example.fitlink.gym.service;
 
-import com.example.fitlink.gym.dto.GymDtos.GymResponse;
-import com.example.fitlink.gym.dto.GymDtos.RegisterGymRequest;
+import com.example.fitlink.gym.dto.GymDtos.*;
 
 import java.util.List;
 
 public interface GymService {
-
-    /** US-01c — creates the manager User and the Gym business entity together. */
     GymResponse registerGym(RegisterGymRequest request);
-
     GymResponse getGym(Long gymId);
-
-    /** US-03a — client discovery by city, approved gyms only. */
+    GymResponse updateGym(Long gymId, UpdateGymRequest request);
+    GymResponse acknowledgeRejection(Long gymId);
+    GymResponse getByManagerId(Long managerId);
     List<GymResponse> searchByCity(String city);
 }

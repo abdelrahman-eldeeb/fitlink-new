@@ -61,8 +61,8 @@ public class GymPositionServiceImpl implements GymPositionService {
      *  method (mapping included) runs inside one transaction. */
     @Override
     @Transactional(readOnly = true)
-    public List<GymPositionResponse> listOpenPositions() {
-        return gymPositionRepository.findByStatus(PositionStatus.OPEN).stream()
+    public List<GymPositionResponse> searchOpenPositions(String city, Long specialtyId) {
+        return gymPositionRepository.search(city, specialtyId).stream()
                 .map(this::toResponse)
                 .toList();
     }

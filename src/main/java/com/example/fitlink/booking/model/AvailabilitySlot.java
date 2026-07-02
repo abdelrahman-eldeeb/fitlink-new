@@ -43,6 +43,12 @@ public class AvailabilitySlot {
     @Builder.Default
     private Boolean isBooked = false;
 
+    /** How many clients can book this slot simultaneously. Default 1 (individual).
+     *  Set from WorkingHours.maxClientsPerSlot when auto-generating. */
+    @Column(name = "max_clients", nullable = false)
+    @Builder.Default
+    private Integer maxClients = 1;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

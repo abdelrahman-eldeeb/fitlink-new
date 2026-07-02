@@ -36,13 +36,23 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // The id Google's OAuth returns - this is how we recognize a returning
-    // user on sign-in without ever storing or checking a password.
-    @Column(name = "google_id", nullable = false, length = 128)
+    // The id Google's OAuth returns - nullable now, since an account can be
+    // created with a password instead. Postgres allows multiple NULLs in a
+    // UNIQUE column (NULL is never "equal" to another NULL), so this stays
+    // compatible with the existing unique constraint below.
+    @Column(name = "google_id", length = 128)
     private String googleId;
 
     @Column(nullable = false, length = 255)
     private String email;
+
+    // Always set for any NEW account (mandatory in AuthServiceImpl/
+    // GymServiceImpl) - stays nullable at the DB level only so older rows
+    // created before this rule existed don't violate a NOT NULL
+    // constraint. Always a BCrypt hash, never the plaintext password, and
+    // never returned in any response DTO (UserResponse has no field for it).
+    @Column(name = "password_hash", length = 255)
+    private String passwordHash;
 
     @Column(name = "full_name", nullable = false, length = 150)
     private String fullName;
@@ -56,7 +66,13 @@ public class User {
     // Lives here (not on ClientProfile) because any role might want to set
     // it, not just clients.
     @Column(name = "date_of_birth")
+    @Column(name = "date_of_birth")
     private java.time.LocalDate dateOfBirth;
+
+    /** Stored on User (not just ClientProfile) since all roles need it for BMR
+     *  and age validation at registration. 'male' or 'female'. */
+    @Column(length = 10)
+    private String gender;
 
     // @Enumerated(EnumType.STRING) stores the enum as its name ("CLIENT",
     // "COACH", ...) in the DB column, not as a number. Numbers would break

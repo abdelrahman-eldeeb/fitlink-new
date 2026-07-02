@@ -83,6 +83,31 @@ public class CoachProfile {
     @Column(name = "rejection_reason", length = 500)
     private String rejectionReason;
 
+    /** Set to true once the coach has seen their rejection reason on first login.
+     *  After this, the rejection modal is never shown again. */
+    @Column(name = "rejection_seen", nullable = false)
+    @Builder.Default
+    private Boolean rejectionSeen = false;
+
+    @Column(name = "experience_years")
+    private Integer experienceYears;
+
+    @Column(name = "experience_description", length = 500)
+    private String experienceDescription;
+
+    /** Base64-encoded certification PDF, stored for admin review. */
+    @Column(name = "certification_pdf", columnDefinition = "TEXT")
+    private String certificationPdf;
+
+    /** PENDING until admin explicitly approves or rejects. Visible to owner
+     *  and admin in PENDING/APPROVED; hidden everywhere when REJECTED. */
+    @Column(name = "certification_pdf_status", length = 10)
+    @Builder.Default
+    private String certificationPdfStatus = "PENDING";
+
+    @Column(name = "certification_pdf_rejection", length = 300)
+    private String certificationPdfRejection;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

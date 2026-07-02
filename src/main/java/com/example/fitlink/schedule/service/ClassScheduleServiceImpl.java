@@ -70,8 +70,25 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
 
     @Override
     @Transactional(readOnly = true)
+    @Override
+    @Transactional(readOnly = true)
     public ClassScheduleResponse getById(Long classScheduleId) {
         return toResponse(findClassSchedule(classScheduleId));
+    }
+
+    @Override
+    @Transactional
+    public ClassScheduleResponse updateTotalSlots(Long classScheduleId, int totalSlots) {
+        ClassSchedule cs = findClassSchedule(classScheduleId);
+        int booked = cs.getTotalSlots() - cs.getAvailableSlots();
+        if (totalSlots < booked) {
+            throw new com.example.fitlink.common.exception.ConflictException(
+                    "Cannot reduce capacity below the number of already-registered clients (" + booked + ").");
+        }
+        // Adjust available slots by the same delta so booked count stays consistent.
+        cs.setAvailableSlots(cs.getAvailableSlots() + (totalSlots - cs.getTotalSlots()));
+        cs.setTotalSlots(totalSlots);
+        return toResponse(classScheduleRepository.save(cs));
     }
 
     private ClassSchedule findClassSchedule(Long classScheduleId) {

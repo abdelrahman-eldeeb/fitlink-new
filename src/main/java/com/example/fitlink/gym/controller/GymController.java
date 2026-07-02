@@ -2,6 +2,7 @@ package com.example.fitlink.gym.controller;
 
 import com.example.fitlink.gym.dto.GymDtos.GymResponse;
 import com.example.fitlink.gym.dto.GymDtos.RegisterGymRequest;
+import com.example.fitlink.gym.dto.GymDtos.UpdateGymRequest;
 import com.example.fitlink.gym.service.GymService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -26,6 +27,23 @@ public class GymController {
     @GetMapping("/{gymId}")
     public ResponseEntity<GymResponse> getGym(@PathVariable Long gymId) {
         return ResponseEntity.ok(gymService.getGym(gymId));
+    }
+
+    /** US-02 — gym manager edits their own profile. */
+    @PatchMapping("/{gymId}")
+    public ResponseEntity<GymResponse> updateGym(@PathVariable Long gymId, @RequestBody UpdateGymRequest request) {
+        return ResponseEntity.ok(gymService.updateGym(gymId, request));
+    }
+
+    @PatchMapping("/{gymId}/acknowledge-rejection")
+    public ResponseEntity<GymResponse> acknowledgeRejection(@PathVariable Long gymId) {
+        return ResponseEntity.ok(gymService.acknowledgeRejection(gymId));
+    }
+
+    /** Resolves a logged-in gym manager's own gymId from their userId. */
+    @GetMapping("/by-manager/{managerId}")
+    public ResponseEntity<GymResponse> getByManagerId(@PathVariable Long managerId) {
+        return ResponseEntity.ok(gymService.getByManagerId(managerId));
     }
 
     /** US-03a */

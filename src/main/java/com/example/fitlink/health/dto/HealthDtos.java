@@ -48,7 +48,8 @@ public final class HealthDtos {
     /** US-09a — noteType is "INJURY" or "MEDICAL". */
     public record AddHealthNoteRequest(
             String noteType,
-            String description
+            String description,
+            String pdfAttachment  // optional base64-encoded PDF
     ) {
     }
 
@@ -56,6 +57,10 @@ public final class HealthDtos {
             Long id,
             String noteType,
             String description,
+            String pdfAttachment,
+            /** null if no PDF was uploaded; PENDING/APPROVED/REJECTED otherwise */
+            String pdfStatus,
+            String pdfRejection,
             LocalDateTime recordedAt
     ) {
     }

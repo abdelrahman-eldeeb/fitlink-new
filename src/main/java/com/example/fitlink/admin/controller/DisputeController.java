@@ -34,4 +34,10 @@ public class DisputeController {
     public ResponseEntity<List<DisputeResponse>> listOpen() {
         return ResponseEntity.ok(disputeService.listOpen());
     }
+
+    /** Client checks this after raising a dispute to see if it's been resolved. */
+    @GetMapping("/booking/{bookingId}")
+    public ResponseEntity<DisputeResponse> getByBooking(@PathVariable Long bookingId) {
+        return ResponseEntity.ok(disputeService.getByBookingId(bookingId));
+    }
 }

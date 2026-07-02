@@ -41,17 +41,29 @@ public class Gym {
     @Column(name = "registration_number", nullable = false, length = 100)
     private String registrationNumber;
 
-    @Column(nullable = false, length = 255)
-    private String address;
+    // Structured address
+    @Column(name = "building_number", length = 50)
+    private String buildingNumber;
+
+    @Column(name = "street_name", length = 200)
+    private String streetName;
+
+    @Column(name = "area", length = 200)
+    private String area;
+
+    @Column(length = 500)
+    private String address; // legacy display field
 
     @Column(nullable = false, length = 100)
     private String city;
 
-    // GPS coordinates, used for map display and "gyms near me" distance
-    // calculations. Nullable for now since not every gym registration flow
-    // necessarily captures them yet.
-    private Double latitude;
+    @Column(length = 100)
+    private String governorate;
 
+    @Column(name = "google_maps_url", length = 500)
+    private String googleMapsUrl;
+
+    private Double latitude;
     private Double longitude;
 
     @Enumerated(EnumType.STRING)
@@ -61,6 +73,10 @@ public class Gym {
 
     @Column(name = "rejection_reason", length = 500)
     private String rejectionReason;
+
+    @Column(name = "rejection_seen", nullable = false)
+    @Builder.Default
+    private Boolean rejectionSeen = false;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

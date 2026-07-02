@@ -29,10 +29,15 @@ public class GymPositionController {
         return ResponseEntity.ok(gymPositionService.listForGym(gymId));
     }
 
-    /** US-03b — coach browses every currently open position across all gyms. */
+    /** US-03b — coach searches open positions by gym city and/or specialty,
+     *  e.g. GET /api/positions/open?city=Alexandria&specialtyId=2. Both
+     *  optional - omit either or both to browse everything, same pattern
+     *  as CoachController.search(). */
     @GetMapping("/api/positions/open")
-    public ResponseEntity<List<GymPositionResponse>> listOpenPositions() {
-        return ResponseEntity.ok(gymPositionService.listOpenPositions());
+    public ResponseEntity<List<GymPositionResponse>> searchOpenPositions(
+            @RequestParam(required = false) String city,
+            @RequestParam(required = false) Long specialtyId) {
+        return ResponseEntity.ok(gymPositionService.searchOpenPositions(city, specialtyId));
     }
 
     @PatchMapping("/api/positions/{positionId}/close")
