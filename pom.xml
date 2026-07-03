@@ -4,13 +4,10 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <!-- spring-boot-starter-parent gives every dependency below a managed,
-         mutually-compatible version automatically - that's why most
-         dependencies further down have no <version> tag. -->
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.3.0</version>
+        <version>3.4.1</version>
         <relativePath/>
     </parent>
 
@@ -20,45 +17,39 @@
     <packaging>jar</packaging>
 
     <name>fitlink</name>
-    <description>FitLink - fitness marketplace connecting clients, coaches, and gyms</description>
+    <description>FitLink - fitness marketplace</description>
 
     <properties>
         <java.version>21</java.version>
     </properties>
 
     <dependencies>
-        <!-- Pulls in everything needed for REST controllers: embedded Tomcat,
-             Spring MVC, Jackson (JSON serialization). -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
-        <!-- Pulls in Hibernate + Spring Data JPA: this is what lets our
-             repository interfaces (e.g. UserRepository extends JpaRepository)
-             work without us writing any SQL by hand. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
         </dependency>
 
-        <!-- Enables @Valid / bean validation annotations on request DTOs. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
-        <!-- The actual JDBC driver used to talk to Postgres at runtime.
-             scope=runtime means it's not needed to compile, only to run. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
         </dependency>
 
-        <!-- Lombok generates getters/setters/constructors/builders at compile
-             time from annotations like @Getter, @Builder, @RequiredArgsConstructor
-             so we don't hand-write that boilerplate in every entity/service. -->
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
@@ -78,7 +69,6 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
-                    <!-- Lombok is compile-only; don't bundle it in the fat jar. -->
                     <excludes>
                         <exclude>
                             <groupId>org.projectlombok</groupId>
