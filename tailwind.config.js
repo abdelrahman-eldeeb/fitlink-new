@@ -4,14 +4,20 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Matches the provided mockup: teal accent, near-black text on white
+        // FitLink brand — matches the teal-cyan in the FL logo and mockup UI
         teal: {
-          50: '#EEFBF8',
-          100: '#D4F5EE',
-          500: '#14B8A6',
-          600: '#0D9488',
-          700: '#0F766E',
+          50:  '#E0FAFA',
+          100: '#B3F2F4',
+          200: '#80E9ED',
+          300: '#4DDFEA',
+          400: '#26D5E4',
+          500: '#00C4CC',  // primary brand colour (logo background)
+          600: '#00ACB3',  // button fill / active states
+          700: '#009099',
+          800: '#007378',
+          900: '#005558',
         },
+        // Near-black text palette used throughout
         ink: {
           900: '#0F172A',
           700: '#334155',
@@ -24,8 +30,12 @@ export default {
         sans: ['Inter', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
-        card: '20px',
+        card: '16px',
         pill: '999px',
+      },
+      boxShadow: {
+        card: '0 2px 12px rgba(0,0,0,0.07)',
+        'card-md': '0 4px 20px rgba(0,0,0,0.10)',
       },
     },
   },

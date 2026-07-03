@@ -10,15 +10,14 @@ import { adminApi } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import type { GymResponse } from '../../types'
 
+type ModalMode = { type: 'reject'; gymId: number } | null
+
 export function AdminGyms() {
   const [pending, setPending] = useState<GymResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<number | null>(null)
-  // Replaces window.prompt() - see PromptModal.tsx for why: a native
-  // dialog that's blocked or unavailable returns null with zero visible
-  // feedback, which looks exactly like "the Reject button does nothing."
-  const [rejectingGymId, setRejectingGymId] = useState<number | null>(null)
+  const [modal, setModal] = useState<ModalMode>(null)
 
   function load() {
     adminApi.listPendingGyms().then(setPending).finally(() => setLoading(false))
@@ -27,6 +26,7 @@ export function AdminGyms() {
 
   async function approve(gymId: number) {
     setBusyId(gymId)
+    setError(null)
     try {
       await adminApi.approveGym(gymId)
       load()
@@ -37,18 +37,18 @@ export function AdminGyms() {
     }
   }
 
-  async function handleReject(reason: string) {
-    if (rejectingGymId === null) return
-    setBusyId(rejectingGymId)
+  async function handleModalConfirm(reason: string) {
+    if (!modal) return
+    setBusyId(modal.gymId)
     setError(null)
     try {
-      await adminApi.rejectGym(rejectingGymId, { reason })
+      await adminApi.rejectGym(modal.gymId, { reason })
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not reject.')
     } finally {
       setBusyId(null)
-      setRejectingGymId(null)
+      setModal(null)
     }
   }
 
@@ -60,27 +60,47 @@ export function AdminGyms() {
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
         {pending.length === 0 ? (
-          <EmptyState icon="🏢" title="Nothing pending" />
+          <EmptyState
+            icon="🏢"
+            title="Nothing pending"
+            description="All gym registrations have been reviewed."
+          />
         ) : (
           <div className="space-y-3 mt-3">
             {pending.map((g) => (
               <Card key={g.id}>
-                <div className="flex justify-between items-start mb-3">
+                <div className="flex justify-between items-start mb-2">
                   <div>
                     <p className="font-semibold text-ink-900">{g.businessName}</p>
-                    <p className="text-xs text-ink-500">{g.city}</p>
+                    <p className="text-xs text-ink-500">
+                      {[g.area, g.city, g.governorate].filter(Boolean).join(', ')}
+                    </p>
+                    {g.googleMapsUrl && (
+                      <a
+                        href={g.googleMapsUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs text-teal-600 font-medium"
+                      >
+                        View on Maps →
+                      </a>
+                    )}
                   </div>
                   <Badge tone={statusTone(g.approvalStatus)}>{g.approvalStatus}</Badge>
                 </div>
                 <div className="flex gap-2">
-                  <Button className="flex-1 h-10" disabled={busyId === g.id} onClick={() => approve(g.id)}>
+                  <Button
+                    className="flex-1 h-10"
+                    disabled={busyId === g.id}
+                    onClick={() => approve(g.id)}
+                  >
                     Approve
                   </Button>
                   <Button
                     variant="outline"
                     className="flex-1 h-10"
                     disabled={busyId === g.id}
-                    onClick={() => setRejectingGymId(g.id)}
+                    onClick={() => setModal({ type: 'reject', gymId: g.id })}
                   >
                     Reject
                   </Button>
@@ -92,11 +112,11 @@ export function AdminGyms() {
       </div>
 
       <PromptModal
-        open={rejectingGymId !== null}
+        open={modal !== null}
         title="Reason for rejection"
-        label="Reason"
-        onCancel={() => setRejectingGymId(null)}
-        onConfirm={handleReject}
+        label="Reason (shown to the gym manager)"
+        onCancel={() => setModal(null)}
+        onConfirm={handleModalConfirm}
       />
     </div>
   )

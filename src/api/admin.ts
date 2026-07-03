@@ -22,15 +22,25 @@ export const adminApi = {
     api.patch<CoachProfileResponse>(`/api/admin/coaches/${coachProfileId}/gym-revenue-share`, req),
 
   listPendingGyms: () => api.get<GymResponse[]>('/api/admin/gyms/pending'),
-  approveGym: (gymId: number) => api.patch<GymResponse>(`/api/admin/gyms/${gymId}/approve`),
+  approveGym: (gymId: number) =>
+    api.patch<GymResponse>(`/api/admin/gyms/${gymId}/approve`),
   rejectGym: (gymId: number, req: RejectRequest) =>
     api.patch<GymResponse>(`/api/admin/gyms/${gymId}/reject`, req),
 }
 
 export const disputesApi = {
-  raise: (req: RaiseDisputeRequest) => api.post<DisputeResponse>('/api/disputes', req),
+  raise: (req: RaiseDisputeRequest) =>
+    api.post<DisputeResponse>('/api/disputes', req),
+
   resolve: (disputeId: number, req: ResolveDisputeRequest) =>
     api.patch<DisputeResponse>(`/api/disputes/${disputeId}/resolve`, req),
-  listOpen: () => api.get<DisputeResponse[]>('/api/disputes/open'),
-  getByBookingId: (bookingId: number) => api.get<DisputeResponse>(`/api/disputes/booking/${bookingId}`),
+
+  listOpen: () =>
+    api.get<DisputeResponse[]>('/api/disputes/open'),
+
+  // Used by MyBookings to show resolution status.
+  // Returns 404 (ApiError) if no dispute exists for this booking — callers
+  // should catch or use Promise.allSettled, not treat it as an error.
+  getByBookingId: (bookingId: number) =>
+    api.get<DisputeResponse>(`/api/disputes/booking/${bookingId}`),
 }

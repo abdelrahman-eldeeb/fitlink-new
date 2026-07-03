@@ -8,9 +8,6 @@ import type { UserResponse } from '../types'
 
 interface AuthState {
   user: UserResponse | null
-  // The id every other endpoint actually needs - clientProfileId for a
-  // client, coachProfileId for a coach, gymId for a gym manager, null for
-  // admin (admin endpoints only ever need userId, never a profile id).
   profileId: number | null
   googleId: string | null
   loading: boolean
@@ -18,36 +15,56 @@ interface AuthState {
 
 interface AuthContextValue extends AuthState {
   loginOrCheckSession: () => Promise<UserResponse | null>
-  // Resolves profileId for you, then sets the session - what Login.tsx and
-  // every Register*.tsx page should call instead of doing the
-  // resolveProfileId dance themselves.
   completeSession: (user: UserResponse) => Promise<void>
   setSession: (user: UserResponse, profileId: number | null, googleId: string) => void
   logout: () => void
 }
 
-const STORAGE_KEY = 'fitlink_google_id'
+// Two storage keys: Google device-id for auto-login; session keys to
+// persist any login (password OR Google) across page refreshes.
+const GOOGLE_ID_KEY    = 'fitlink_google_id'
+const SESSION_USER_KEY = 'fitlink_session_user'
+const SESSION_PID_KEY  = 'fitlink_session_pid'
 
-const AuthContext = createContext<AuthContextValue | null>(null)
-
-/**
- * There's no real Google OAuth client wired up yet (that needs a real
- * Google Cloud project + client id, outside the scope of this build) - so
- * this simulates exactly the part of the flow the backend actually cares
- * about: a stable googleId that identifies "this device" across visits.
- * In production, swap getOrCreateGoogleId() for the real OAuth SDK's
- * returned id token subject - nothing else in this file or the backend
- * needs to change, since the backend only ever sees a googleId string
- * either way.
- */
 function getOrCreateGoogleId(): string {
-  let id = localStorage.getItem(STORAGE_KEY)
+  let id = localStorage.getItem(GOOGLE_ID_KEY)
   if (!id) {
     id = `dev-${crypto.randomUUID()}`
-    localStorage.setItem(STORAGE_KEY, id)
+    localStorage.setItem(GOOGLE_ID_KEY, id)
   }
   return id
 }
+
+// Bug fix: previously only the googleId was persisted, so password-only
+// users (whose account has googleId = null) were logged out on every
+// refresh because loginOrCheckSession() called authApi.login({googleId})
+// which returned 404 — no account matched that device id.
+// Now the authenticated user + profileId are stored in localStorage and
+// restored on mount without any API call.
+function saveSession(user: UserResponse, profileId: number | null) {
+  localStorage.setItem(SESSION_USER_KEY, JSON.stringify(user))
+  localStorage.setItem(SESSION_PID_KEY, profileId === null ? '' : String(profileId))
+}
+
+function loadSavedSession(): { user: UserResponse; profileId: number | null } | null {
+  try {
+    const raw = localStorage.getItem(SESSION_USER_KEY)
+    if (!raw) return null
+    const user = JSON.parse(raw) as UserResponse
+    const pidRaw = localStorage.getItem(SESSION_PID_KEY)
+    const profileId = pidRaw ? (Number(pidRaw) || null) : null
+    return { user, profileId }
+  } catch {
+    return null
+  }
+}
+
+function clearSavedSession() {
+  localStorage.removeItem(SESSION_USER_KEY)
+  localStorage.removeItem(SESSION_PID_KEY)
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null)
 
 async function resolveProfileId(user: UserResponse): Promise<number | null> {
   switch (user.role) {
@@ -78,14 +95,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function loginOrCheckSession(): Promise<UserResponse | null> {
     const googleId = getOrCreateGoogleId()
+
+    // Step 1: restore localStorage session — this is what keeps password
+    // users logged in across refreshes. Skip Google API call entirely if
+    // a session already exists.
+    const saved = loadSavedSession()
+    if (saved) {
+      setState({ user: saved.user, profileId: saved.profileId, googleId, loading: false })
+      return saved.user
+    }
+
+    // Step 2: no stored session — try Google auto-login for users who
+    // originally registered with Google and never stored a session yet.
     try {
       const user = await authApi.login({ googleId })
       const profileId = await resolveProfileId(user)
+      saveSession(user, profileId)
       setState({ user, profileId, googleId, loading: false })
       return user
     } catch (err) {
-      // 404 = no account yet for this googleId - that's expected for a
-      // brand new device, not an error to surface to the user.
       if (err instanceof ApiError && err.status === 404) {
         setState({ user: null, profileId: null, googleId, loading: false })
         return null
@@ -95,20 +123,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function setSession(user: UserResponse, profileId: number | null, googleId: string) {
+    saveSession(user, profileId)
     setState({ user, profileId, googleId, loading: false })
   }
 
-  // Used by Login.tsx (both Google retry and password login) and every
-  // Register*.tsx page - resolves the role-specific profileId then stores
-  // the session, so callers never need to know HOW that resolution works
-  // per role.
   async function completeSession(user: UserResponse) {
     const profileId = await resolveProfileId(user)
+    saveSession(user, profileId)
     setState({ user, profileId, googleId: state.googleId, loading: false })
   }
 
   function logout() {
-    localStorage.removeItem(STORAGE_KEY)
+    localStorage.removeItem(GOOGLE_ID_KEY)
+    clearSavedSession()
     setState({ user: null, profileId: null, googleId: null, loading: false })
   }
 

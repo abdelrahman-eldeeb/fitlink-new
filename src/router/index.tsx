@@ -3,6 +3,8 @@ import { ProtectedRoute } from '../components/ProtectedRoute'
 
 import { Welcome } from '../pages/auth/Welcome'
 import { Login } from '../pages/auth/Login'
+import { ForgotPassword } from '../pages/auth/ForgotPassword'
+import { ResetPassword } from '../pages/auth/ResetPassword'
 import { RegisterClient } from '../pages/auth/RegisterClient'
 import { RegisterCoach } from '../pages/auth/RegisterCoach'
 import { RegisterGym } from '../pages/auth/RegisterGym'
@@ -42,6 +44,7 @@ import { AdminLayout } from '../layouts/AdminLayout'
 import { AdminDashboard } from '../pages/admin/Dashboard'
 import { AdminDocuments } from '../pages/admin/Documents'
 import { AdminUsers } from '../pages/admin/Users'
+import { AdminCreateAdmin } from '../pages/admin/CreateAdmin'
 import { AdminCoaches } from '../pages/admin/Coaches'
 import { AdminGyms } from '../pages/admin/Gyms'
 import { AdminDisputes } from '../pages/admin/Disputes'
@@ -50,6 +53,8 @@ const router = createBrowserRouter([
   { path: '/', element: <Welcome /> },
   { path: '/welcome', element: <Welcome /> },
   { path: '/login', element: <Login /> },
+  { path: '/forgot-password', element: <ForgotPassword /> },
+  { path: '/reset-password', element: <ResetPassword /> },
   { path: '/register/client', element: <RegisterClient /> },
   { path: '/register/coach', element: <RegisterCoach /> },
   { path: '/register/gym', element: <RegisterGym /> },
@@ -123,6 +128,7 @@ const router = createBrowserRouter([
       { path: 'dashboard', element: <AdminDashboard /> },
       { path: 'users', element: <AdminUsers /> },
       { path: 'documents', element: <AdminDocuments /> },
+      { path: 'create-admin', element: <AdminCreateAdmin /> },
       { path: 'coaches', element: <AdminCoaches /> },
       { path: 'gyms', element: <AdminGyms /> },
       { path: 'disputes', element: <AdminDisputes /> },

@@ -2,6 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
 html, body, #root {
   height: 100%;
 }
@@ -9,31 +11,36 @@ html, body, #root {
 body {
   font-family: 'Inter', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  background: #F8FAFC;
 }
 
-/* Centers the app as a phone-width column on desktop, full-width on mobile -
-   the mockup is a mobile app, so the whole UI is designed for that frame
-   even when viewed on a wider browser window. */
+/* Phone-width column on desktop, full-width on mobile */
 .app-shell {
   max-width: 430px;
   margin: 0 auto;
   min-height: 100vh;
+  min-height: 100dvh;
   background: white;
   position: relative;
   display: flex;
   flex-direction: column;
+  overflow-x: hidden;
 }
 
-/* Visible keyboard focus everywhere - accessibility floor, not optional. */
+/* Focus ring using brand teal */
 :focus-visible {
-  outline: 2px solid #14B8A6;
+  outline: 2px solid #00C4CC;
   outline-offset: 2px;
+}
+
+/* Smooth scroll globally */
+* {
+  scroll-behavior: smooth;
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

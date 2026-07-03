@@ -9,6 +9,10 @@ import { paymentsApi } from '../../api/payments'
 import { ApiError } from '../../api/client'
 import type { BookingResponse } from '../../types'
 
+function formatEGP(price: number | string): string {
+  return `EGP ${parseFloat(String(price)).toFixed(2)}`
+}
+
 export function ClientPay() {
   const { bookingId } = useParams()
   const navigate = useNavigate()
@@ -25,10 +29,6 @@ export function ClientPay() {
     setPaying(true)
     setError(null)
     try {
-      // No real Paymob SDK wired up yet - this transaction id is a
-      // placeholder standing in for whatever Paymob's checkout would
-      // actually return. The backend doesn't care what the string is,
-      // it just stores it.
       await paymentsApi.pay({
         bookingId: booking.id,
         paymobTransactionId: `dev-txn-${Date.now()}`,
@@ -51,17 +51,17 @@ export function ClientPay() {
         <Card>
           <div className="flex justify-between items-center">
             <span className="text-sm text-ink-500">Total due</span>
-            <span className="text-2xl font-bold text-teal-700">EGP {booking.price.toFixed(2)}</span>
+            <span className="text-2xl font-bold text-teal-700">{formatEGP(booking.price)}</span>
           </div>
         </Card>
         <p className="text-xs text-ink-500 px-1">
-          Paid through Paymob. No commission is taken by the platform - this goes straight to your
-          coach (and their gym, if applicable, per their own agreement).
+          Paid through Paymob. No commission is taken by the platform — this goes
+          straight to your coach (and their gym, if applicable, per their agreement).
         </p>
       </div>
       <div className="px-5 pb-6 pt-3 border-t border-ink-100">
         <Button fullWidth disabled={paying} onClick={handlePay}>
-          {paying ? 'Processing…' : `Pay EGP ${booking.price.toFixed(2)}`}
+          {paying ? 'Processing…' : `Pay ${formatEGP(booking.price)}`}
         </Button>
       </div>
     </div>

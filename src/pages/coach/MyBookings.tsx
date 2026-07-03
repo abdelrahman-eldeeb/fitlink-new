@@ -9,6 +9,10 @@ import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
 import type { BookingResponse } from '../../types'
 
+function formatEGP(price: number | string): string {
+  return `EGP ${parseFloat(String(price)).toFixed(2)}`
+}
+
 export function CoachMyBookings() {
   const { profileId } = useAuth()
   const [bookings, setBookings] = useState<BookingResponse[]>([])
@@ -33,14 +37,20 @@ export function CoachMyBookings() {
               <Card key={b.id}>
                 <div className="flex justify-between items-start mb-1">
                   <p className="font-semibold text-ink-900">
-                    {new Date(b.scheduledStart).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+                    {new Date(b.scheduledStart).toLocaleDateString(undefined, {
+                      weekday: 'short', month: 'short', day: 'numeric',
+                    })}
                   </p>
                   <Badge tone={statusTone(b.status)}>{b.status}</Badge>
                 </div>
                 <p className="text-sm text-ink-500">
-                  {new Date(b.scheduledStart).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                  {new Date(b.scheduledStart).toLocaleTimeString(undefined, {
+                    hour: '2-digit', minute: '2-digit',
+                  })}
                   {' · '}
-                  {b.sessionType === 'IN_PERSON' ? 'In Person' : 'Online'} · EGP {b.price.toFixed(2)}
+                  {b.sessionType === 'IN_PERSON' ? 'In Person' : 'Online'}
+                  {' · '}
+                  {formatEGP(b.price)}
                 </p>
                 <Link
                   to={`/coach/clients/${b.clientProfileId}/plan`}

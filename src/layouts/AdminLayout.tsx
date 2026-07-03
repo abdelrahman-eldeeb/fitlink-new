@@ -1,19 +1,20 @@
 import { Outlet } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
+import { HomeIcon, UsersIcon, DocumentIcon, ShieldCheckIcon, BuildingIcon, ScaleIcon } from '../components/Icons'
 
 const ADMIN_NAV = [
-  { to: '/admin/dashboard', label: 'Overview', icon: '🏠' },
-  { to: '/admin/users', label: 'Users', icon: '👤' },
-  { to: '/admin/documents', label: 'Docs', icon: '📄' },
-  { to: '/admin/coaches', label: 'Coaches', icon: '🧑‍🏫' },
-  { to: '/admin/gyms', label: 'Gyms', icon: '🏢' },
-  { to: '/admin/disputes', label: 'Disputes', icon: '⚖️' },
+  { to: '/admin/dashboard', label: 'Overview',  icon: (a: boolean) => <HomeIcon active={a} /> },
+  { to: '/admin/users',     label: 'Users',     icon: (a: boolean) => <UsersIcon active={a} /> },
+  { to: '/admin/documents', label: 'Docs',      icon: (a: boolean) => <DocumentIcon active={a} /> },
+  { to: '/admin/coaches',   label: 'Coaches',   icon: (a: boolean) => <ShieldCheckIcon active={a} /> },
+  { to: '/admin/gyms',      label: 'Gyms',      icon: (a: boolean) => <BuildingIcon active={a} /> },
+  { to: '/admin/disputes',  label: 'Disputes',  icon: (a: boolean) => <ScaleIcon active={a} /> },
 ]
 
 export function AdminLayout() {
   return (
     <div className="app-shell">
-      <div className="flex-1 pb-2">
+      <div className="flex-1 pb-2 overflow-y-auto">
         <Outlet />
       </div>
       <BottomNav items={ADMIN_NAV} />

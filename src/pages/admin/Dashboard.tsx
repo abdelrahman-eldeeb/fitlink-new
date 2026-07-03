@@ -102,6 +102,12 @@ export function AdminDashboard() {
             <span>→</span>
           </Card>
         </Link>
+        <Link to="/admin/create-admin">
+          <Card className="flex justify-between items-center">
+            <span className="font-medium text-ink-900">Create Admin Account</span>
+            <span>→</span>
+          </Card>
+        </Link>
       </div>
 
       <Card className="mt-4">
