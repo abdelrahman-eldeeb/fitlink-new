@@ -10,11 +10,15 @@ import java.util.List;
 
 public interface HealthMetricRepository extends JpaRepository<HealthMetric, Long> {
 
-    List<HealthMetric> findByClientIdOrderByRecordedAtAsc(Long clientProfileId);
+    @Query("SELECT m FROM HealthMetric m WHERE m.client.id = :clientProfileId ORDER BY m.recordedAt ASC")
+    List<HealthMetric> findByClientIdOrderByRecordedAtAsc(@Param("clientProfileId") Long clientProfileId);
 
-    /** Checks the DB-level once-per-day constraint before hitting it. */
-    @Query("SELECT COUNT(m) > 0 FROM HealthMetric m " +
-           "WHERE m.client.id = :clientId AND CAST(m.recordedAt AS date) = :date")
+    @Query("""
+            SELECT CASE WHEN COUNT(m) > 0 THEN true ELSE false END
+            FROM HealthMetric m
+            WHERE m.client.id = :clientId
+              AND CAST(m.recordedAt AS date) = :date
+            """)
     boolean existsByClientIdAndRecordedAtDate(
             @Param("clientId") Long clientId,
             @Param("date") LocalDate date);

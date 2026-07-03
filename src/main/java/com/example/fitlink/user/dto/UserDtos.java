@@ -60,11 +60,20 @@ public final class UserDtos {
     ) {
     }
 
-    /** Returning-user sign-in via email + password - the alternative to
-     *  LoginRequest when the account doesn't have (or isn't using) Google. */
+    /** Returning-user sign-in via email + password. */
     public record PasswordLoginRequest(
             String email,
             String password
+    ) {
+    }
+
+    /** Admin-only - creates another admin account directly, skipping the
+     *  normal registration/approval flow. */
+    public record CreateAdminRequest(
+            String email,
+            String password,
+            String fullName,
+            String phoneNumber
     ) {
     }
 

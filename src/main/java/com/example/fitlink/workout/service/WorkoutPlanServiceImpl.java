@@ -1,5 +1,6 @@
 package com.example.fitlink.workout.service;
 
+import com.example.fitlink.booking.model.SessionType;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.user.model.ClientProfile;
@@ -46,7 +47,7 @@ public class WorkoutPlanServiceImpl implements WorkoutPlanService {
         // at least one confirmed ONLINE booking with this client.
         boolean hasOnlineSession = bookingRepository
                 .existsByCoachIdAndClientIdAndSessionType(
-                        coachProfileId, request.clientProfileId(), "ONLINE");
+                        coachProfileId, request.clientProfileId(), SessionType.ONLINE);
         if (!hasOnlineSession) {
             throw new com.example.fitlink.common.exception.ConflictException(
                     "Workout plans can only be assigned for online session clients. " +

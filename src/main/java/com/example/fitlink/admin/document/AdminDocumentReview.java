@@ -1,11 +1,11 @@
 package com.example.fitlink.admin.document;
 
+import com.example.fitlink.certification.model.CoachCertification;
+import com.example.fitlink.certification.repository.CoachCertificationRepository;
+import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.health.model.HealthNote;
 import com.example.fitlink.health.repository.HealthNoteRepository;
-import com.example.fitlink.user.model.CoachProfile;
-import com.example.fitlink.user.repository.CoachProfileRepository;
-import com.example.fitlink.common.exception.ResourceNotFoundException;
-import com.example.fitlink.common.exception.ConflictException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -16,16 +16,15 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-// ─── DTOs ────────────────────────────────────────────────────────────────────
+// ─── DTOs ─────────────────────────────────────────────────────────────────────
 
 record PendingDocumentResponse(
         Long id,
         String documentType,          // "COACH_CERTIFICATION" | "HEALTH_NOTE_PDF"
-        Long entityId,                // coachProfileId or noteId
-        String entityName,            // "Karim Hassan — certification" or "INJURY note #42"
-        String status,                // PENDING / APPROVED / REJECTED
-        String rejectionReason,
-        boolean hasPdf                // always true here, but guard for safety
+        Long entityId,
+        String entityName,
+        String status,
+        String rejectionReason
 ) {}
 
 record DocumentDetailResponse(
@@ -35,46 +34,48 @@ record DocumentDetailResponse(
         String entityName,
         String status,
         String rejectionReason,
-        String pdfBase64             // full base64 string for in-browser viewing
+        String pdfBase64
 ) {}
 
 record ReviewDocumentRequest(
-        String decision,             // APPROVED or REJECTED
-        String reason                // required when rejecting
+        String decision,
+        String reason
 ) {}
 
-// ─── Service ─────────────────────────────────────────────────────────────────
+// ─── Service ──────────────────────────────────────────────────────────────────
 
 @Service
 @RequiredArgsConstructor
 class AdminDocumentService {
 
-    private final CoachProfileRepository coachProfileRepository;
-    private final HealthNoteRepository healthNoteRepository;
+    private final CoachCertificationRepository certRepository;
+    private final HealthNoteRepository noteRepository;
 
     @Transactional(readOnly = true)
     List<PendingDocumentResponse> listAll(String statusFilter) {
         List<PendingDocumentResponse> result = new ArrayList<>();
 
-        coachProfileRepository.findAll().stream()
-                .filter(c -> c.getCertificationPdf() != null)
-                .filter(c -> statusFilter == null || c.getCertificationPdfStatus().equals(statusFilter))
-                .forEach(c -> result.add(new PendingDocumentResponse(
-                        c.getId(), "COACH_CERTIFICATION", c.getId(),
-                        c.getUser().getFullName() + " — certification",
-                        c.getCertificationPdfStatus(),
-                        c.getCertificationPdfRejection(), true)));
+        // Coach certifications (multi-cert table)
+        List<CoachCertification> certs = (statusFilter == null)
+                ? certRepository.findAllByOrderByUploadedAtDesc()
+                : certRepository.findByStatusOrderByUploadedAtDesc(statusFilter);
 
-        healthNoteRepository.findAll().stream()
+        certs.forEach(c -> result.add(new PendingDocumentResponse(
+                c.getId(), "COACH_CERTIFICATION", c.getId(),
+                c.getCoach().getUser().getFullName() + " — " + c.getTitle(),
+                c.getStatus(), c.getRejectionReason())));
+
+        // Health note PDFs
+        noteRepository.findAll().stream()
                 .filter(n -> n.getPdfAttachment() != null)
                 .filter(n -> statusFilter == null || n.getPdfStatus().equals(statusFilter))
                 .forEach(n -> result.add(new PendingDocumentResponse(
                         n.getId(), "HEALTH_NOTE_PDF", n.getId(),
-                        n.getNoteType().name() + " note #" + n.getId(),
-                        n.getPdfStatus(),
-                        n.getPdfRejection(), true)));
+                        n.getClient().getUser().getFullName()
+                                + " — " + n.getNoteType().name() + " note",
+                        n.getPdfStatus(), n.getPdfRejection())));
 
-        // Pending first, then by id descending
+        // Pending first, then newest first
         result.sort(Comparator
                 .comparing((PendingDocumentResponse d) -> d.status().equals("PENDING") ? 0 : 1)
                 .thenComparing(d -> -d.id()));
@@ -82,74 +83,66 @@ class AdminDocumentService {
     }
 
     @Transactional(readOnly = true)
-    DocumentDetailResponse getCertDetail(Long coachProfileId) {
-        CoachProfile c = findCoach(coachProfileId);
-        if (c.getCertificationPdf() == null)
-            throw new ConflictException("This coach has no certification PDF.");
+    DocumentDetailResponse getCertDetail(Long certId) {
+        CoachCertification c = certRepository.findById(certId)
+                .orElseThrow(() -> new ResourceNotFoundException("Certification not found: " + certId));
         return new DocumentDetailResponse(
                 c.getId(), "COACH_CERTIFICATION", c.getId(),
-                c.getUser().getFullName() + " — certification",
-                c.getCertificationPdfStatus(), c.getCertificationPdfRejection(),
-                c.getCertificationPdf());
+                c.getCoach().getUser().getFullName() + " — " + c.getTitle(),
+                c.getStatus(), c.getRejectionReason(), c.getPdfData());
     }
 
     @Transactional(readOnly = true)
     DocumentDetailResponse getNoteDetail(Long noteId) {
-        HealthNote n = findNote(noteId);
+        HealthNote n = noteRepository.findById(noteId)
+                .orElseThrow(() -> new ResourceNotFoundException("Health note not found: " + noteId));
         if (n.getPdfAttachment() == null)
             throw new ConflictException("This health note has no PDF attachment.");
         return new DocumentDetailResponse(
                 n.getId(), "HEALTH_NOTE_PDF", n.getId(),
-                n.getNoteType().name() + " note #" + n.getId(),
-                n.getPdfStatus(), n.getPdfRejection(),
-                n.getPdfAttachment());
+                n.getClient().getUser().getFullName()
+                        + " — " + n.getNoteType().name() + " note",
+                n.getPdfStatus(), n.getPdfRejection(), n.getPdfAttachment());
     }
 
     @Transactional
-    PendingDocumentResponse reviewCertification(Long coachProfileId, ReviewDocumentRequest req) {
-        CoachProfile c = findCoach(coachProfileId);
+    PendingDocumentResponse reviewCert(Long certId, ReviewDocumentRequest req) {
+        CoachCertification c = certRepository.findById(certId)
+                .orElseThrow(() -> new ResourceNotFoundException("Certification not found: " + certId));
         applyDecision(req);
-        c.setCertificationPdfStatus(req.decision().toUpperCase());
-        c.setCertificationPdfRejection("REJECTED".equals(req.decision().toUpperCase()) ? req.reason() : null);
-        coachProfileRepository.save(c);
+        c.setStatus(req.decision().toUpperCase());
+        c.setRejectionReason("REJECTED".equalsIgnoreCase(req.decision()) ? req.reason() : null);
+        certRepository.save(c);
         return new PendingDocumentResponse(c.getId(), "COACH_CERTIFICATION", c.getId(),
-                c.getUser().getFullName() + " — certification",
-                c.getCertificationPdfStatus(), c.getCertificationPdfRejection(), true);
+                c.getCoach().getUser().getFullName() + " — " + c.getTitle(),
+                c.getStatus(), c.getRejectionReason());
     }
 
     @Transactional
-    PendingDocumentResponse reviewHealthNote(Long noteId, ReviewDocumentRequest req) {
-        HealthNote n = findNote(noteId);
+    PendingDocumentResponse reviewNote(Long noteId, ReviewDocumentRequest req) {
+        HealthNote n = noteRepository.findById(noteId)
+                .orElseThrow(() -> new ResourceNotFoundException("Health note not found: " + noteId));
         applyDecision(req);
         n.setPdfStatus(req.decision().toUpperCase());
-        n.setPdfRejection("REJECTED".equals(req.decision().toUpperCase()) ? req.reason() : null);
-        healthNoteRepository.save(n);
+        n.setPdfRejection("REJECTED".equalsIgnoreCase(req.decision()) ? req.reason() : null);
+        noteRepository.save(n);
         return new PendingDocumentResponse(n.getId(), "HEALTH_NOTE_PDF", n.getId(),
                 n.getNoteType().name() + " note #" + n.getId(),
-                n.getPdfStatus(), n.getPdfRejection(), true);
+                n.getPdfStatus(), n.getPdfRejection());
     }
 
     private void applyDecision(ReviewDocumentRequest req) {
         if (req.decision() == null ||
-                (!req.decision().equalsIgnoreCase("APPROVED") && !req.decision().equalsIgnoreCase("REJECTED")))
+                (!req.decision().equalsIgnoreCase("APPROVED")
+                        && !req.decision().equalsIgnoreCase("REJECTED")))
             throw new ConflictException("Decision must be APPROVED or REJECTED.");
-        if (req.decision().equalsIgnoreCase("REJECTED") &&
-                (req.reason() == null || req.reason().isBlank()))
+        if (req.decision().equalsIgnoreCase("REJECTED")
+                && (req.reason() == null || req.reason().isBlank()))
             throw new ConflictException("A reason is required when rejecting a document.");
-    }
-
-    private CoachProfile findCoach(Long id) {
-        return coachProfileRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Coach profile not found: " + id));
-    }
-
-    private HealthNote findNote(Long id) {
-        return healthNoteRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Health note not found: " + id));
     }
 }
 
-// ─── Controller ──────────────────────────────────────────────────────────────
+// ─── Controller ───────────────────────────────────────────────────────────────
 
 @RestController
 @RequestMapping("/api/admin/documents")
@@ -158,40 +151,33 @@ class AdminDocumentController {
 
     private final AdminDocumentService documentService;
 
-    /**
-     * Lists all uploaded documents, optionally filtered by status.
-     * GET /api/admin/documents          → all
-     * GET /api/admin/documents?status=PENDING
-     */
     @GetMapping
     public ResponseEntity<List<PendingDocumentResponse>> list(
             @RequestParam(required = false) String status) {
         return ResponseEntity.ok(documentService.listAll(status));
     }
 
-    /** Returns the full base64 PDF for in-browser viewing (coach certification). */
-    @GetMapping("/certification/{coachProfileId}")
-    public ResponseEntity<DocumentDetailResponse> getCertDetail(@PathVariable Long coachProfileId) {
-        return ResponseEntity.ok(documentService.getCertDetail(coachProfileId));
+    @GetMapping("/certification/{certId}")
+    public ResponseEntity<DocumentDetailResponse> getCert(@PathVariable Long certId) {
+        return ResponseEntity.ok(documentService.getCertDetail(certId));
     }
 
-    /** Returns the full base64 PDF for in-browser viewing (health note attachment). */
     @GetMapping("/health-note/{noteId}")
-    public ResponseEntity<DocumentDetailResponse> getNoteDetail(@PathVariable Long noteId) {
+    public ResponseEntity<DocumentDetailResponse> getNote(@PathVariable Long noteId) {
         return ResponseEntity.ok(documentService.getNoteDetail(noteId));
     }
 
-    @PatchMapping("/certification/{coachProfileId}/review")
+    @PatchMapping("/certification/{certId}/review")
     public ResponseEntity<PendingDocumentResponse> reviewCert(
-            @PathVariable Long coachProfileId,
+            @PathVariable Long certId,
             @RequestBody ReviewDocumentRequest request) {
-        return ResponseEntity.ok(documentService.reviewCertification(coachProfileId, request));
+        return ResponseEntity.ok(documentService.reviewCert(certId, request));
     }
 
     @PatchMapping("/health-note/{noteId}/review")
     public ResponseEntity<PendingDocumentResponse> reviewNote(
             @PathVariable Long noteId,
             @RequestBody ReviewDocumentRequest request) {
-        return ResponseEntity.ok(documentService.reviewHealthNote(noteId, request));
+        return ResponseEntity.ok(documentService.reviewNote(noteId, request));
     }
 }

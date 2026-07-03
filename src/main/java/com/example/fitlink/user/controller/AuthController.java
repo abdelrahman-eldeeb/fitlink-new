@@ -2,6 +2,7 @@ package com.example.fitlink.user.controller;
 
 import com.example.fitlink.user.dto.UserDtos.LoginRequest;
 import com.example.fitlink.user.dto.UserDtos.PasswordLoginRequest;
+import com.example.fitlink.user.dto.UserDtos.CreateAdminRequest;
 import com.example.fitlink.user.dto.UserDtos.RegisterClientRequest;
 import com.example.fitlink.user.dto.UserDtos.RegisterCoachRequest;
 import com.example.fitlink.user.dto.UserDtos.UserResponse;
@@ -55,5 +56,12 @@ public class AuthController {
     @PostMapping("/login/password")
     public ResponseEntity<UserResponse> loginWithPassword(@RequestBody PasswordLoginRequest request) {
         return ResponseEntity.ok(authService.loginWithPassword(request.email(), request.password()));
+    }
+
+    /** Admin-only endpoint to create another admin account directly.
+     *  No approval flow, no DOB/gender required - just email + password. */
+    @PostMapping("/admin/admins")
+    public ResponseEntity<UserResponse> createAdmin(@RequestBody CreateAdminRequest request) {
+        return ResponseEntity.ok(authService.createAdmin(request));
     }
 }

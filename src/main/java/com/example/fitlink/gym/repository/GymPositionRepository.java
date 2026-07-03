@@ -12,14 +12,9 @@ public interface GymPositionRepository extends JpaRepository<GymPosition, Long> 
 
     List<GymPosition> findByStatus(PositionStatus status);
 
-    /** US-03c — gym manages its own posted positions. */
-    List<GymPosition> findByGymId(Long gymId);
+    @Query("SELECT p FROM GymPosition p WHERE p.gym.id = :gymId")
+    List<GymPosition> findByGymId(@Param("gymId") Long gymId);
 
-    /**
-     * US-03b — coach searches open positions by gym city and/or specialty,
-     * same conditional-filter pattern as CoachProfileRepository.search().
-     * Either filter may be null to skip that condition.
-     */
     @Query("""
             SELECT p FROM GymPosition p
             WHERE p.status = com.example.fitlink.gym.model.PositionStatus.OPEN

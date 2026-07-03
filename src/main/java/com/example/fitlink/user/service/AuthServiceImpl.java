@@ -111,6 +111,26 @@ public class AuthServiceImpl implements AuthService {
         return toUserResponse(user);
     }
 
+    @Override
+    @Transactional
+    public UserResponse createAdmin(UserDtos.CreateAdminRequest request) {
+        assertEmailNotTaken(request.email());
+        assertValidPassword(request.password());
+        if (request.phoneNumber() != null && !request.phoneNumber().isBlank()) {
+            assertValidPhone(request.phoneNumber());
+        }
+        // No DOB/gender requirement for admin accounts - they're created
+        // by existing admins, not self-registered through the public flow.
+        User admin = userRepository.save(User.builder()
+                .email(request.email())
+                .passwordHash(passwordEncoder.encode(request.password()))
+                .fullName(request.fullName())
+                .phoneNumber(request.phoneNumber())
+                .role(UserRole.ADMIN)
+                .build());
+        return toUserResponse(admin);
+    }
+
     // -------------------------------------------------------------
     // Shared validation — all three registration paths go through this
     // -------------------------------------------------------------

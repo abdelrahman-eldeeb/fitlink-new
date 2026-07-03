@@ -2,13 +2,21 @@ package com.example.fitlink.schedule.repository;
 
 import com.example.fitlink.schedule.model.ClassSchedule;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
 
 public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Long> {
 
-    /** US-08 — clients browse a gym's upcoming classes with real-time slot counts. */
+    @Query("""
+            SELECT cs FROM ClassSchedule cs
+            WHERE cs.gym.id = :gymId
+              AND cs.classDate >= :fromDate
+            ORDER BY cs.classDate ASC, cs.startTime ASC
+            """)
     List<ClassSchedule> findByGymIdAndClassDateGreaterThanEqualOrderByClassDateAscStartTimeAsc(
-            Long gymId, LocalDate fromDate);
+            @Param("gymId") Long gymId,
+            @Param("fromDate") LocalDate fromDate);
 }

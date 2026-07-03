@@ -24,4 +24,7 @@ public interface AuthService {
      *  email OR a wrong password - never reveals which one was wrong, so
      *  an attacker can't use the error to enumerate valid emails. */
     UserResponse loginWithPassword(String email, String password);
+
+    /** Admin-only — creates another admin directly, no approval needed. */
+    UserResponse createAdmin(UserDtos.CreateAdminRequest request);
 }

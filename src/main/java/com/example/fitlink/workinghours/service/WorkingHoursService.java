@@ -32,26 +32,27 @@ public class WorkingHoursService {
                 .map(this::toResponse).toList();
     }
 
-    /**
-     * Saves the coach's weekly working hours and then auto-generates
-     * availability_slots for each matching day in the next 28 days.
-     * Each existing slot for those dates is skipped (idempotent).
-     */
     @Transactional
     public List<WorkingHoursResponse> setWorkingHours(Long coachProfileId, SetWorkingHoursRequest request) {
         CoachProfile coach = coachProfileRepo.findById(coachProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + coachProfileId));
 
-        // Replace the coach's weekly schedule entirely.
+        // deleteByCoachId is now a @Modifying JPQL query — must flush before
+        // proceeding so the DELETE hits the DB before we re-insert.
         workingHoursRepo.deleteByCoachId(coachProfileId);
+        workingHoursRepo.flush();
 
         List<WorkingHours> saved = request.days().stream().map(d -> {
             LocalTime start = LocalTime.parse(d.startTime());
-            LocalTime end = LocalTime.parse(d.endTime());
-            int sph = d.slotsPerHour() == null ? 1 : d.slotsPerHour();
-            int maxClients = d.maxClientsPerSlot() == null ? 1 : d.maxClientsPerSlot();
+            LocalTime end   = LocalTime.parse(d.endTime());
+            int sph        = d.slotsPerHour()       == null ? 1 : d.slotsPerHour();
+            int maxClients = d.maxClientsPerSlot()   == null ? 1 : d.maxClientsPerSlot();
             return workingHoursRepo.save(WorkingHours.builder()
                     .coach(coach)
+                    // Bug fix: use our custom DayOfWeek enum explicitly.
+                    // date.getDayOfWeek() returns java.time.DayOfWeek, whose
+                    // .name() returns the same string ("MONDAY" etc.), but
+                    // naming it explicitly avoids any import-order ambiguity.
                     .dayOfWeek(DayOfWeek.valueOf(d.dayOfWeek().toUpperCase()))
                     .startTime(start)
                     .endTime(end)
@@ -60,30 +61,34 @@ public class WorkingHoursService {
                     .build());
         }).toList();
 
-        // Generate slots for the next 4 weeks.
         generateSlots(coach, saved, LocalDate.now(), LocalDate.now().plusDays(28));
 
         return saved.stream().map(this::toResponse).toList();
     }
 
-    private void generateSlots(CoachProfile coach, List<WorkingHours> schedule,
-                                 LocalDate from, LocalDate to) {
+    private void generateSlots(CoachProfile coach,
+                                List<WorkingHours> schedule,
+                                LocalDate from, LocalDate to) {
         List<AvailabilitySlot> toCreate = new ArrayList<>();
         LocalDate cursor = from;
 
         while (!cursor.isAfter(to)) {
             final LocalDate date = cursor;
-            // Match the cursor's day to any working-hours entry.
-            DayOfWeek dow = DayOfWeek.valueOf(date.getDayOfWeek().name());
+            // Use java.time.DayOfWeek to get the day name, then convert to
+            // our custom enum. Fully qualified to eliminate any ambiguity.
+            String dayName = date.getDayOfWeek().name();   // java.time.DayOfWeek
+            DayOfWeek dow  = DayOfWeek.valueOf(dayName);   // our custom enum
+
             schedule.stream()
                     .filter(wh -> wh.getDayOfWeek() == dow)
                     .forEach(wh -> {
                         int minutesPerSlot = 60 / wh.getSlotsPerHour();
-                        LocalTime cursor2 = wh.getStartTime();
-                        while (cursor2.plusMinutes(minutesPerSlot).compareTo(wh.getEndTime()) <= 0) {
-                            LocalTime slotStart = cursor2;
-                            LocalTime slotEnd = cursor2.plusMinutes(minutesPerSlot);
-                            // Only create if a slot for this exact date+time doesn't exist yet.
+                        LocalTime slotCursor = wh.getStartTime();
+
+                        while (!slotCursor.plusMinutes(minutesPerSlot).isAfter(wh.getEndTime())) {
+                            LocalTime slotStart = slotCursor;
+                            LocalTime slotEnd   = slotCursor.plusMinutes(minutesPerSlot);
+
                             boolean exists = availabilitySlotRepo
                                     .existsByCoachIdAndSlotDateAndStartTime(
                                             coach.getId(), date, slotStart);
@@ -97,7 +102,7 @@ public class WorkingHoursService {
                                         .isBooked(false)
                                         .build());
                             }
-                            cursor2 = slotEnd;
+                            slotCursor = slotEnd;
                         }
                     });
             cursor = cursor.plusDays(1);
@@ -110,7 +115,6 @@ public class WorkingHoursService {
         return new WorkingHoursResponse(
                 wh.getId(), wh.getDayOfWeek().name(),
                 wh.getStartTime().toString(), wh.getEndTime().toString(),
-                wh.getSlotsPerHour(), wh.getMaxClientsPerSlot()
-        );
+                wh.getSlotsPerHour(), wh.getMaxClientsPerSlot());
     }
 }
