@@ -1,5 +1,6 @@
 package com.example.fitlink.user.service;
 
+import com.example.fitlink.user.dto.UserDtos;
 import com.example.fitlink.user.dto.UserDtos.RegisterClientRequest;
 import com.example.fitlink.user.dto.UserDtos.RegisterCoachRequest;
 import com.example.fitlink.user.dto.UserDtos.UserResponse;

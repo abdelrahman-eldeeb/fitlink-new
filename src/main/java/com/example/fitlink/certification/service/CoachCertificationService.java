@@ -85,7 +85,7 @@ class CoachCertificationService {
 @RestController
 @RequestMapping("/api/coaches/{coachProfileId}/certifications")
 @RequiredArgsConstructor
-public class CoachCertificationController {
+class CoachCertificationController {
 
     private final CoachCertificationService certService;
 

@@ -70,8 +70,6 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
 
     @Override
     @Transactional(readOnly = true)
-    @Override
-    @Transactional(readOnly = true)
     public ClassScheduleResponse getById(Long classScheduleId) {
         return toResponse(findClassSchedule(classScheduleId));
     }

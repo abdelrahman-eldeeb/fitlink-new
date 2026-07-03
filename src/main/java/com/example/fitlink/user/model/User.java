@@ -66,7 +66,6 @@ public class User {
     // Lives here (not on ClientProfile) because any role might want to set
     // it, not just clients.
     @Column(name = "date_of_birth")
-    @Column(name = "date_of_birth")
     private java.time.LocalDate dateOfBirth;
 
     /** Stored on User (not just ClientProfile) since all roles need it for BMR

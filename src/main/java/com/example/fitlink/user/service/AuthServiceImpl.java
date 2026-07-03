@@ -3,6 +3,7 @@ package com.example.fitlink.user.service;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.model.ApprovalStatus;
+import com.example.fitlink.user.dto.UserDtos;
 import com.example.fitlink.user.dto.UserDtos.*;
 import com.example.fitlink.user.model.*;
 import com.example.fitlink.user.repository.*;
