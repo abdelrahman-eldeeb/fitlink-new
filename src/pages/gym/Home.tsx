@@ -5,7 +5,36 @@ import { gymsApi } from '../../api/gyms'
 import { Card } from '../../components/Card'
 import { Badge, statusTone } from '../../components/Badge'
 import { Spinner } from '../../components/Spinner'
+import {
+  UsersIcon,
+  GridIcon,
+  EnvelopeIcon,
+  BuildingIcon,
+  CalendarIcon,
+} from '../../components/Icons'
 import type { GymResponse } from '../../types'
+
+function QuickAction({
+  to,
+  label,
+  children,
+}: {
+  to: string
+  label: string
+  children: React.ReactNode
+}) {
+  return (
+    <Link
+      to={to}
+      className="flex flex-col items-center gap-2 p-3 rounded-card bg-white shadow-card hover:shadow-card-md transition-shadow"
+    >
+      <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center">
+        {children}
+      </div>
+      <span className="text-[10px] font-medium text-ink-700 text-center leading-tight">{label}</span>
+    </Link>
+  )
+}
 
 export function GymHome() {
   const { profileId } = useAuth()
@@ -15,47 +44,66 @@ export function GymHome() {
   useEffect(() => {
     if (!profileId) return
     gymsApi.getById(profileId).then(setGym)
-    gymsApi.listPositionsForGym(profileId).then((p) => setOpenPositions(p.filter((x) => x.status === 'OPEN').length))
+    gymsApi.listPositionsForGym(profileId).then((p) =>
+      setOpenPositions(p.filter((x) => x.status === 'OPEN').length)
+    )
   }, [profileId])
 
   if (!gym) return <Spinner />
 
   return (
-    <div className="px-5 pt-6">
-      <p className="text-sm text-ink-500">Gym Dashboard</p>
-      <div className="flex items-center gap-2 mt-1">
-        <h1 className="text-xl font-bold text-ink-900">{gym.businessName}</h1>
-        <Badge tone={statusTone(gym.approvalStatus)}>{gym.approvalStatus}</Badge>
+    <div className="pb-4">
+      <div className="px-5 pt-6 pb-2">
+        <p className="text-sm text-ink-500">Gym Dashboard</p>
+        <div className="flex items-center gap-2 mt-1">
+          <h1 className="text-xl font-bold text-ink-900">{gym.businessName}</h1>
+          <Badge tone={statusTone(gym.approvalStatus)}>{gym.approvalStatus}</Badge>
+        </div>
       </div>
 
       {gym.approvalStatus !== 'APPROVED' && (
-        <Card className="mt-4 border-amber-200 bg-amber-50">
-          <p className="text-sm font-semibold text-amber-700">Awaiting admin approval</p>
-          <p className="text-xs text-amber-700 mt-1">Your gym won't appear in client search until approved.</p>
-        </Card>
+        <div className="px-5 mt-2">
+          <Card className="border-amber-200 bg-amber-50">
+            <p className="text-sm font-semibold text-amber-700">Awaiting admin approval</p>
+            <p className="text-xs text-amber-700 mt-1">
+              Your gym won't appear in client search until approved.
+            </p>
+          </Card>
+        </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 mt-5">
+      {/* Stats */}
+      <div className="px-5 grid grid-cols-2 gap-3 mt-5">
         <Card>
           <p className="text-2xl font-bold text-ink-900">{openPositions}</p>
           <p className="text-xs text-ink-500">Open Positions</p>
         </Card>
         <Card>
-          <p className="text-2xl font-bold text-ink-900">{gym.city}</p>
+          <p className="text-2xl font-bold text-teal-600 truncate">{gym.city}</p>
           <p className="text-xs text-ink-500">Location</p>
         </Card>
       </div>
 
-      <p className="font-semibold text-ink-900 mt-6 mb-3">Quick Actions</p>
-      <div className="grid grid-cols-2 gap-3">
-        <Link to="/gym/positions" className="flex flex-col items-center gap-1.5 p-4 rounded-card border border-ink-100 text-center">
-          <span className="text-xl">🧑‍🏫</span>
-          <span className="text-xs font-medium text-ink-700">Post a Position</span>
-        </Link>
-        <Link to="/gym/classes" className="flex flex-col items-center gap-1.5 p-4 rounded-card border border-ink-100 text-center">
-          <span className="text-xl">🗂️</span>
-          <span className="text-xs font-medium text-ink-700">Schedule a Class</span>
-        </Link>
+      {/* Quick Actions */}
+      <div className="px-5 mt-6">
+        <p className="font-bold text-ink-900 mb-3">Quick Actions</p>
+        <div className="grid grid-cols-3 gap-3">
+          <QuickAction to="/gym/positions" label="Post Position">
+            <UsersIcon active size={22} />
+          </QuickAction>
+          <QuickAction to="/gym/classes" label="Schedule Class">
+            <CalendarIcon active size={22} />
+          </QuickAction>
+          <QuickAction to="/gym/invitations" label="Invite Coach">
+            <EnvelopeIcon active size={22} />
+          </QuickAction>
+          <QuickAction to="/gym/browse-coaches" label="Browse Coaches">
+            <GridIcon active size={22} />
+          </QuickAction>
+          <QuickAction to="/gym/profile" label="Gym Profile">
+            <BuildingIcon active size={22} />
+          </QuickAction>
+        </div>
       </div>
     </div>
   )

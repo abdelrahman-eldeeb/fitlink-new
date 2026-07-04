@@ -14,28 +14,23 @@ body {
   background: #F8FAFC;
 }
 
-/* Phone-width column on desktop, full-width on mobile */
+/* Fixed-height shell so the bottom nav is ALWAYS visible regardless of
+   how long the page content is. The inner content div scrolls; the nav
+   stays pinned. Fixes the "nav disappears on coaches tab" bug. */
 .app-shell {
   max-width: 430px;
   margin: 0 auto;
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100dvh;
   background: white;
   position: relative;
   display: flex;
   flex-direction: column;
-  overflow-x: hidden;
+  overflow: hidden;
 }
 
-/* Focus ring using brand teal */
 :focus-visible {
   outline: 2px solid #00C4CC;
   outline-offset: 2px;
-}
-
-/* Smooth scroll globally */
-* {
-  scroll-behavior: smooth;
 }
 
 @media (prefers-reduced-motion: reduce) {
