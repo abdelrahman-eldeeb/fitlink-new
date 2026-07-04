@@ -19,4 +19,8 @@ public interface BookingService {
     List<BookingResponse> listForCoach(Long coachProfileId);
 
     BookingResponse getById(Long bookingId);
+
+    BookingResponse cancelBooking(Long bookingId);
+
+    BookingResponse completeBooking(Long bookingId);
 }

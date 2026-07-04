@@ -46,4 +46,14 @@ public class BookingController {
     public ResponseEntity<List<BookingResponse>> listForCoach(@PathVariable Long coachProfileId) {
         return ResponseEntity.ok(bookingService.listForCoach(coachProfileId));
     }
+
+    @PatchMapping("/{bookingId}/cancel")
+    public ResponseEntity<BookingResponse> cancel(@PathVariable Long bookingId) {
+        return ResponseEntity.ok(bookingService.cancelBooking(bookingId));
+    }
+
+    @PatchMapping("/{bookingId}/complete")
+    public ResponseEntity<BookingResponse> complete(@PathVariable Long bookingId) {
+        return ResponseEntity.ok(bookingService.completeBooking(bookingId));
+    }
 }

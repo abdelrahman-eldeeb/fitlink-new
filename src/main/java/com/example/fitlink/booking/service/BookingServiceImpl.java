@@ -125,6 +125,35 @@ public class BookingServiceImpl implements BookingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found: " + bookingId));
     }
 
+    @Override
+    @Transactional
+    public BookingResponse cancelBooking(Long bookingId) {
+        Booking booking = findBooking(bookingId);
+        if (booking.getStatus() != BookingStatus.CONFIRMED) {
+            throw new ConflictException("Only confirmed bookings can be cancelled.");
+        }
+        if (booking.getScheduledStart().isBefore(LocalDateTime.now())) {
+            throw new ConflictException("Cannot cancel a booking that has already started.");
+        }
+        booking.setStatus(BookingStatus.CANCELLED);
+        // Free up the slot so another client can book it
+        AvailabilitySlot slot = booking.getAvailabilitySlot();
+        slot.setIsBooked(false);
+        availabilitySlotRepository.save(slot);
+        return toResponse(bookingRepository.save(booking));
+    }
+
+    @Override
+    @Transactional
+    public BookingResponse completeBooking(Long bookingId) {
+        Booking booking = findBooking(bookingId);
+        if (booking.getStatus() != BookingStatus.CONFIRMED) {
+            throw new ConflictException("Only confirmed bookings can be marked as completed.");
+        }
+        booking.setStatus(BookingStatus.COMPLETED);
+        return toResponse(bookingRepository.save(booking));
+    }
+
     private BookingResponse toResponse(Booking booking) {
         return new BookingResponse(
                 booking.getId(),

@@ -3,6 +3,8 @@ package com.example.fitlink.user.service;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.model.ApprovalStatus;
+import com.example.fitlink.certification.model.CoachCertification;
+import com.example.fitlink.certification.repository.CoachCertificationRepository;
 import com.example.fitlink.user.dto.UserDtos;
 import com.example.fitlink.user.dto.UserDtos.*;
 import com.example.fitlink.user.model.*;
@@ -23,6 +25,7 @@ public class AuthServiceImpl implements AuthService {
     private final UserRepository userRepository;
     private final ClientProfileRepository clientProfileRepository;
     private final CoachProfileRepository coachProfileRepository;
+    private final CoachCertificationRepository coachCertificationRepository;
     private final PasswordEncoder passwordEncoder;
 
     // Egyptian mobile number format: starts with 01, then 0/1/2/5, then 8 digits
@@ -77,7 +80,7 @@ public class AuthServiceImpl implements AuthService {
                 .role(UserRole.COACH)
                 .build());
 
-        coachProfileRepository.save(CoachProfile.builder()
+        CoachProfile coach = coachProfileRepository.save(CoachProfile.builder()
                 .user(user)
                 .bio(request.bio())
                 .isIndependent(request.isIndependent() == null || request.isIndependent())
@@ -85,9 +88,19 @@ public class AuthServiceImpl implements AuthService {
                 .city(request.city())
                 .experienceYears(request.experienceYears())
                 .experienceDescription(request.experienceDescription())
-                .certificationPdf(request.certificationPdf())
                 .approvalStatus(ApprovalStatus.PENDING)
                 .build());
+
+        // If the coach uploaded a certification PDF during registration,
+        // save it in the coach_certifications table (not on coach_profiles).
+        if (request.certificationPdf() != null && !request.certificationPdf().isBlank()) {
+            coachCertificationRepository.save(CoachCertification.builder()
+                    .coach(coach)
+                    .title("Registration Certification")
+                    .pdfData(request.certificationPdf())
+                    .status("PENDING")
+                    .build());
+        }
 
         return toUserResponse(user);
     }
