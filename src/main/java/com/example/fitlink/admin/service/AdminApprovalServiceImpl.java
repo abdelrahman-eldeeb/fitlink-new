@@ -112,15 +112,46 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
     }
 
     private CoachProfileResponse toCoachResponse(CoachProfile coach) {
-        List<String> specialtyNames = coach.getSpecialties().stream().map(Specialty::getName).toList();
+        List<String> specialtyNames = coach.getSpecialties().stream()
+                .map(Specialty::getName).toList();
+        String pendingRejection = (coach.getApprovalStatus() == com.example.fitlink.common.model.ApprovalStatus.REJECTED
+                && Boolean.FALSE.equals(coach.getRejectionSeen()))
+                ? coach.getRejectionReason() : null;
         return new CoachProfileResponse(
-                coach.getId(), coach.getUser().getId(), coach.getUser().getFullName(), coach.getBio(),
-                coach.getIsIndependent(), coach.getOffersOnline(), coach.getCity(),
-                coach.getApprovalStatus().name(), specialtyNames, coach.getGymRevenueSharePercentage()
+                coach.getId(),
+                coach.getUser().getId(),
+                coach.getUser().getFullName(),
+                coach.getBio(),
+                coach.getExperienceYears(),
+                coach.getExperienceDescription(),
+                coach.getIsIndependent(),
+                coach.getOffersOnline(),
+                coach.getCity(),
+                coach.getApprovalStatus().name(),
+                pendingRejection,
+                specialtyNames,
+                coach.getGymRevenueSharePercentage(),
+                null,  // certificationPdfStatus — in coach_certifications table now
+                null   // certificationPdfRejection
         );
     }
 
     private GymResponse toGymResponse(Gym gym) {
-        return new GymResponse(gym.getId(), gym.getBusinessName(), gym.getAddress(), gym.getCity(), gym.getApprovalStatus().name());
+        String pendingRejection = (gym.getApprovalStatus() == com.example.fitlink.common.model.ApprovalStatus.REJECTED
+                && Boolean.FALSE.equals(gym.getRejectionSeen()))
+                ? gym.getRejectionReason() : null;
+        return new GymResponse(
+                gym.getId(),
+                gym.getBusinessName(),
+                gym.getBuildingNumber(),
+                gym.getStreetName(),
+                gym.getArea(),
+                gym.getAddress(),
+                gym.getCity(),
+                gym.getGovernorate(),
+                gym.getGoogleMapsUrl(),
+                gym.getApprovalStatus().name(),
+                pendingRejection
+        );
     }
 }

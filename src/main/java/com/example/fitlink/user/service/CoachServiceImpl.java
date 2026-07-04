@@ -104,8 +104,8 @@ public class CoachServiceImpl implements CoachService {
                 pendingRejectionReason,
                 specialtyNames,
                 coach.getGymRevenueSharePercentage(),
-                coach.getCertificationPdf() != null ? coach.getCertificationPdfStatus() : null,
-                coach.getCertificationPdfRejection()
+                null,  // certificationPdfStatus — looked up per-cert via CoachCertificationRepository
+                null   // certificationPdfRejection
         );
     }
 }
