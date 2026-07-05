@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface ClassRegistrationRepository extends JpaRepository<ClassRegistration, Long> {
@@ -12,9 +13,16 @@ public interface ClassRegistrationRepository extends JpaRepository<ClassRegistra
     @Query("""
             SELECT r FROM ClassRegistration r
             WHERE r.classSchedule.id = :classScheduleId
-              AND r.client.id = :clientProfileId
+              AND r.client.id        = :clientProfileId
             """)
     Optional<ClassRegistration> findByClassScheduleIdAndClientId(
             @Param("classScheduleId") Long classScheduleId,
             @Param("clientProfileId") Long clientProfileId);
+
+    @Query("""
+            SELECT r FROM ClassRegistration r
+            WHERE r.client.id = :clientProfileId
+            ORDER BY r.classSchedule.classDate DESC, r.classSchedule.startTime DESC
+            """)
+    List<ClassRegistration> findByClientId(@Param("clientProfileId") Long clientProfileId);
 }
