@@ -1,68 +1,76 @@
-import { useParams, useNavigate, useLocation } from 'react-router-dom'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { ErrorBanner } from '../../components/Spinner'
+import { Spinner } from '../../components/Spinner'
 import { useAuth } from '../../context/AuthContext'
 import { schedulesApi } from '../../api/schedules'
+import { gymsApi } from '../../api/gyms'
 import { ApiError } from '../../api/client'
-
-interface ClassPayState {
-  className:  string
-  gymName:    string
-  classDate:  string
-  startTime:  string
-  endTime:    string
-  priceEgp:   number
-}
+import type { ClassScheduleResponse, GymResponse } from '../../types'
 
 export function ClientClassPay() {
   const { classScheduleId } = useParams()
   const navigate  = useNavigate()
-  const location  = useLocation()
   const { profileId } = useAuth()
 
-  const state = location.state as ClassPayState | null
-  const [paying,  setPaying]  = useState(false)
-  const [error,   setError]   = useState<string | null>(null)
+  const [classSchedule, setClassSchedule] = useState<ClassScheduleResponse | null>(null)
+  const [gym, setGym] = useState<GymResponse | null>(null)
+  const [paying, setPaying]   = useState(false)
+  const [error,  setError]    = useState<string | null>(null)
 
-  if (!state || !classScheduleId || !profileId) {
-    return <ErrorBanner message="Missing class details — go back and try again." />
-  }
-
-  const price = state.priceEgp
+  // Fetch class details directly — no dependency on navigation state
+  useEffect(() => {
+    if (!classScheduleId) return
+    schedulesApi.getById(Number(classScheduleId))
+      .then(async (c) => {
+        setClassSchedule(c)
+        // gymId is available on ClassScheduleResponse
+        if ((c as any).gymId) {
+          gymsApi.getById((c as any).gymId).then(setGym).catch(() => {})
+        }
+      })
+      .catch(() => setError('Class not found.'))
+  }, [classScheduleId])
 
   async function handlePay() {
+    if (!profileId || !classScheduleId) return
     setPaying(true); setError(null)
     try {
-      // Simulate Paymob → then register the client
-      await schedulesApi.register(Number(classScheduleId), { clientProfileId: profileId! })
-      navigate('/client/bookings', {
-        replace: true,
-        state: { toast: `Registered for ${state.className} ✓` },
-      })
+      await schedulesApi.register(Number(classScheduleId), { clientProfileId: profileId })
+      navigate('/client/bookings', { replace: true })
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Payment failed.')
+      setError(err instanceof ApiError ? err.message : 'Payment failed — try again.')
     } finally {
       setPaying(false)
     }
   }
 
+  if (!classSchedule) return <Spinner />
+
+  const price = parseFloat(String((classSchedule as any).priceEgp ?? 0))
+
   return (
     <div className="flex flex-col min-h-screen">
       <TopHeader title="Class Payment" />
-      <div className="px-5 flex-1 space-y-4">
-        {error && <ErrorBanner message={error} />}
+      <div className="px-5 flex-1 space-y-4 pb-4">
+
+        {error && (
+          <div className="bg-red-50 border border-red-100 text-red-700 text-sm rounded-xl px-4 py-3">
+            {error}
+          </div>
+        )}
 
         <Card>
-          <p className="font-semibold text-ink-900">{state.className}</p>
-          <p className="text-sm text-ink-500 mt-0.5">{state.gymName}</p>
+          <p className="font-semibold text-ink-900">{classSchedule.className}</p>
+          {gym && <p className="text-sm text-ink-500 mt-0.5">{gym.businessName}</p>}
           <p className="text-sm text-ink-500">
-            {new Date(state.classDate).toLocaleDateString(undefined, {
+            {new Date(classSchedule.classDate).toLocaleDateString(undefined, {
               weekday: 'short', month: 'short', day: 'numeric',
             })}
-            {' · '}{state.startTime} – {state.endTime}
+            {' · '}
+            {String(classSchedule.startTime).slice(0, 5)} – {String(classSchedule.endTime).slice(0, 5)}
           </p>
           <div className="flex justify-between items-center mt-3 pt-3 border-t border-ink-100">
             <span className="text-sm text-ink-500">Total due</span>
