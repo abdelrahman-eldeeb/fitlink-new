@@ -16,32 +16,28 @@ public interface CoachProfileRepository extends JpaRepository<CoachProfile, Long
     List<CoachProfile> findByApprovalStatus(ApprovalStatus status);
 
     /**
-     * US-03a — client discovery by location, specialty, and online availability.
-     * Any filter parameter may be null to skip that condition.
-     *
-     * Why @Query instead of a derived method name like the others above?
-     * Because the logic here is conditional ("only filter by city if a
-     * city was actually passed in") - that can't be expressed by a method
-     * name alone, so we drop down to JPQL (Java Persistence Query Language -
-     * SQL-like, but written against entity field names instead of column
-     * names, e.g. "c.approvalStatus" not "approval_status").
-     *
-     * LEFT JOIN c.specialties s walks the many-to-many join table so we can
-     * filter by specialty without requiring a coach to have one.
+     * Case-insensitive partial match on coach name OR city.
+     * A blank/null search returns all approved coaches.
+     * specialtyId = null skips the specialty filter.
+     * onlineOnly = true restricts to coaches who offer online sessions.
      */
     @Query("""
             SELECT DISTINCT c FROM CoachProfile c
-            LEFT JOIN c.specialties s
-            WHERE c.approvalStatus = com.example.fitlink.common.model.ApprovalStatus.APPROVED
-              AND (:city IS NULL OR c.city = :city)
-              AND (:onlineOnly = FALSE OR c.offersOnline = TRUE)
-              AND (:specialtyId IS NULL OR s.id = :specialtyId)
+            WHERE c.approvalStatus = 'APPROVED'
+              AND (
+                :search IS NULL OR :search = ''
+                OR LOWER(c.user.fullName) LIKE LOWER(CONCAT('%', :search, '%'))
+                OR LOWER(c.city)          LIKE LOWER(CONCAT('%', :search, '%'))
+              )
+              AND (
+                :specialtyId IS NULL
+                OR EXISTS (SELECT 1 FROM c.specialties s WHERE s.id = :specialtyId)
+              )
+              AND (:onlineOnly = false OR c.offersOnline = true)
+            ORDER BY c.user.fullName ASC
             """)
-    // @Param binds each method parameter to the :namedPlaceholder of the
-    // same name in the query string above.
     List<CoachProfile> search(
-            @Param("city") String city,
-            @Param("onlineOnly") boolean onlineOnly,
-            @Param("specialtyId") Long specialtyId
-    );
+            @Param("search")      String  search,
+            @Param("specialtyId") Long    specialtyId,
+            @Param("onlineOnly")  boolean onlineOnly);
 }
