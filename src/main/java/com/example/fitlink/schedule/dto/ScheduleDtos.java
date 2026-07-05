@@ -1,5 +1,6 @@
 package com.example.fitlink.schedule.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
@@ -12,7 +13,8 @@ public final class ScheduleDtos {
             LocalTime startTime,
             LocalTime endTime,
             int totalSlots,
-            Long coachProfileId
+            Long coachProfileId,
+            BigDecimal priceEgp           // ← new: set by gym at creation time
     ) {}
 
     public record ClassScheduleResponse(
@@ -22,20 +24,20 @@ public final class ScheduleDtos {
             LocalTime startTime,
             LocalTime endTime,
             int totalSlots,
-            int availableSlots
+            int availableSlots,
+            BigDecimal priceEgp           // ← new: shown in client browse + bookings
     ) {}
 
     public record RegisterForClassRequest(Long clientProfileId) {}
 
-    /** Returned from GET /api/clients/{id}/class-registrations */
     public record ClientClassRegistrationResponse(
             Long id,
             Long classScheduleId,
             String className,
-            String classDate,       // "YYYY-MM-DD"
-            String startTime,       // "HH:mm"
-            String endTime,         // "HH:mm"
+            String classDate,
+            String startTime,
+            String endTime,
             String gymName,
-            String status           // REGISTERED | CANCELLED
+            String status
     ) {}
 }

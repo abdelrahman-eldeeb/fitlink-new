@@ -44,7 +44,7 @@ public class GymServiceImpl implements GymService {
                 .build());
 
         Gym gym = gymRepository.save(Gym.builder()
-                .managerId(manager.getId())
+                .manager(manager)
                 .businessName(request.businessName())
                 .registrationNumber(request.registrationNumber())
                 .buildingNumber(request.buildingNumber())

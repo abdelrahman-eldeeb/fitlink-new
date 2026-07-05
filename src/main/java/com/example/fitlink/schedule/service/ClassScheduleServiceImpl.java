@@ -10,8 +10,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.List;
 
 @Service
@@ -34,7 +34,8 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
                 .startTime(request.startTime())
                 .endTime(request.endTime())
                 .totalSlots(request.totalSlots())
-                .availableSlots(request.totalSlots()) // starts fully open
+                .availableSlots(request.totalSlots())
+                .priceEgp(request.priceEgp() != null ? request.priceEgp() : BigDecimal.ZERO)
                 .build());
 
         return toResponse(schedule);
@@ -60,12 +61,9 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
         ClassSchedule schedule = findSchedule(classScheduleId);
         int diff = totalSlots - schedule.getTotalSlots();
         schedule.setTotalSlots(totalSlots);
-        // Keep available slots proportional — don't go below 0
         schedule.setAvailableSlots(Math.max(0, schedule.getAvailableSlots() + diff));
         return toResponse(classScheduleRepository.save(schedule));
     }
-
-    // ── helpers ───────────────────────────────────────────────────────────────
 
     ClassSchedule findSchedule(Long classScheduleId) {
         return classScheduleRepository.findById(classScheduleId)
@@ -81,7 +79,8 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
                 s.getStartTime(),
                 s.getEndTime(),
                 s.getTotalSlots(),
-                s.getAvailableSlots()
+                s.getAvailableSlots(),
+                s.getPriceEgp() != null ? s.getPriceEgp() : BigDecimal.ZERO
         );
     }
 }
