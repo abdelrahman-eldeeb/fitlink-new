@@ -1,25 +1,31 @@
 import { api } from './client'
+import type { SessionTypeResponse } from '../types'
 
-export interface SessionTypeResponse { id: number; name: string; category: string }
-export interface PricingResponse { sessionTypeId: number; sessionTypeName: string; priceEgp: number }
-export interface PricingEntry { sessionTypeId: number; priceEgp: number }
+export interface PricingResponse {
+  sessionTypeId: number
+  sessionTypeName: string
+  priceEgp: number
+}
 
 export const sessionTypesApi = {
-  listAll: (category?: 'COACH' | 'GYM') =>
-    api.get<SessionTypeResponse[]>(`/api/session-types${category ? `?category=${category}` : ''}`),
-
-  create: (name: string, category: 'COACH' | 'GYM') =>
-    api.post<SessionTypeResponse>('/api/admin/session-types', { name, category }),
+  listActive: (category?: 'COACH' | 'GYM') => {
+    const qs = category ? `?category=${category}` : ''
+    return api.get<SessionTypeResponse[]>(`/api/session-types${qs}`)
+  },
 
   getCoachPricing: (coachProfileId: number) =>
     api.get<PricingResponse[]>(`/api/coaches/${coachProfileId}/pricing`),
 
-  setCoachPricing: (coachProfileId: number, entries: PricingEntry[]) =>
+  // Backend uses PUT and expects { entries: [...] } — not POST with { pricing: [...] }
+  saveCoachPricing: (coachProfileId: number, entries: { sessionTypeId: number; priceEgp: number }[]) =>
     api.put<PricingResponse[]>(`/api/coaches/${coachProfileId}/pricing`, { entries }),
 
   getGymPricing: (gymId: number) =>
     api.get<PricingResponse[]>(`/api/gyms/${gymId}/pricing`),
 
-  setGymPricing: (gymId: number, entries: PricingEntry[]) =>
+  saveGymPricing: (gymId: number, entries: { sessionTypeId: number; priceEgp: number }[]) =>
     api.put<PricingResponse[]>(`/api/gyms/${gymId}/pricing`, { entries }),
+
+  getCoachPricingForBooking: (coachProfileId: number) =>
+    api.get<PricingResponse[]>(`/api/coaches/${coachProfileId}/pricing`),
 }

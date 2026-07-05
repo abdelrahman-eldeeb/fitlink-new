@@ -2,176 +2,191 @@ import { useEffect, useState } from 'react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { ErrorBanner, Spinner } from '../../components/Spinner'
-import { EmptyState } from '../../components/EmptyState'
+import { Spinner, ErrorBanner } from '../../components/Spinner'
 import { useAuth } from '../../context/AuthContext'
-import { workingHoursApi, WorkingDayEntry, WorkingHoursResponse } from '../../api/workingHours'
 import { bookingsApi } from '../../api/bookings'
-import { ApiError } from '../../api/client'
-import type { AvailabilitySlotResponse } from '../../types'
-
-const DAYS = ['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY']
-const DAY_LABELS: Record<string,string> = {
-  MONDAY:'Mon',TUESDAY:'Tue',WEDNESDAY:'Wed',THURSDAY:'Thu',
-  FRIDAY:'Fri',SATURDAY:'Sat',SUNDAY:'Sun',
-}
+import { sessionTypesApi } from '../../api/sessionTypes'
+import type { PricingResponse } from '../../api/sessionTypes'
+import type { AvailabilitySlotResponse, SessionTypeResponse } from '../../types'
 
 export function CoachAvailability() {
   const { profileId } = useAuth()
-  const [workingHours, setWorkingHours] = useState<WorkingHoursResponse[]>([])
-  const [upcomingSlots, setUpcomingSlots] = useState<AvailabilitySlotResponse[]>([])
+  const [slots, setSlots] = useState<AvailabilitySlotResponse[]>([])
   const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
+  const [toast, setToast] = useState<string | null>(null)
 
-  // Local edit state per day - null means "not working that day"
-  const [schedule, setSchedule] = useState<Record<string, { start: string; end: string; sph: number; max: number } | null>>(
-    Object.fromEntries(DAYS.map(d => [d, null]))
-  )
+  const [slotDate, setSlotDate]     = useState('')
+  const [startTime, setStartTime]   = useState('')
+  const [endTime, setEndTime]       = useState('')
+  const [addingSlot, setAddingSlot] = useState(false)
 
-  function load() {
+  const [sessionTypes, setSessionTypes] = useState<SessionTypeResponse[]>([])
+  const [prices, setPrices]             = useState<Record<number, string>>({})
+  const [savingPrices, setSavingPrices] = useState(false)
+
+  function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
+
+  async function loadAll() {
     if (!profileId) return
-    Promise.all([
-      workingHoursApi.get(profileId),
-      bookingsApi.listOpenSlots(profileId),
-    ]).then(([wh, slots]) => {
-      setWorkingHours(wh)
-      setUpcomingSlots(slots)
-      // Populate the form with current saved hours
-      const newSchedule: typeof schedule = Object.fromEntries(DAYS.map(d => [d, null]))
-      wh.forEach(w => {
-        newSchedule[w.dayOfWeek] = {
-          start: w.startTime.slice(0,5),
-          end: w.endTime.slice(0,5),
-          sph: w.slotsPerHour,
-          max: w.maxClientsPerSlot,
-        }
-      })
-      setSchedule(newSchedule)
-    }).finally(() => setLoading(false))
-  }
-
-  useEffect(load, [profileId])
-
-  async function handleSave() {
-    if (!profileId) return
-    setSaving(true)
-    setError(null)
+    setLoading(true)
     try {
-      const days: WorkingDayEntry[] = Object.entries(schedule)
-        .filter(([, v]) => v !== null)
-        .map(([day, v]) => ({
-          dayOfWeek: day,
-          startTime: v!.start,
-          endTime: v!.end,
-          slotsPerHour: v!.sph,
-          maxClientsPerSlot: v!.max,
-        }))
-      await workingHoursApi.set(profileId, days)
-      setSaved(true)
-      setTimeout(() => setSaved(false), 2500)
-      load()
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not save working hours.')
-    } finally {
-      setSaving(false)
-    }
+      const [slotList, types, existing] = await Promise.all([
+        bookingsApi.listOpenSlots(profileId),
+        sessionTypesApi.listActive('COACH'),
+        sessionTypesApi.getCoachPricing(profileId).catch(() => [] as PricingResponse[]),
+      ])
+      setSlots(slotList)
+      setSessionTypes(types)
+      const map: Record<number, string> = {}
+      types.forEach(t => {
+        const found = existing.find(p => p.sessionTypeId === t.id)
+        map[t.id] = found ? String(found.priceEgp) : ''
+      })
+      setPrices(map)
+    } finally { setLoading(false) }
   }
 
-  function toggleDay(day: string, checked: boolean) {
-    setSchedule(prev => ({
-      ...prev,
-      [day]: checked ? { start: '09:00', end: '17:00', sph: 1, max: 1 } : null,
-    }))
+  useEffect(() => { loadAll() }, [profileId])
+
+  async function handleAddSlot() {
+    if (!profileId || !slotDate || !startTime || !endTime) return
+    setAddingSlot(true); setError(null)
+    try {
+      await bookingsApi.createSlot(profileId, { slotDate, startTime, endTime })
+      setSlotDate(''); setStartTime(''); setEndTime('')
+      showToast('Slot added.')
+      await loadAll()
+    } catch (e: any) { setError(e?.message || 'Could not add slot.') }
+    finally { setAddingSlot(false) }
   }
 
-  if (loading) return <Spinner />
+  async function handleSavePricing() {
+    if (!profileId) return
+    setSavingPrices(true)
+    try {
+      const entries = sessionTypes
+        .filter(t => prices[t.id] && parseFloat(prices[t.id]) > 0)
+        .map(t => ({ sessionTypeId: t.id, priceEgp: parseFloat(prices[t.id]) }))
+      await sessionTypesApi.saveCoachPricing(profileId, entries)
+      showToast('Pricing saved ✓')
+    } catch (e: any) { setError(e?.message || 'Could not save pricing.') }
+    finally { setSavingPrices(false) }
+  }
 
   return (
     <div>
-      <TopHeader title="Availability" subtitle="Set working hours — slots are auto-generated" showBack={false} />
-      <div className="px-5 space-y-4 pb-6">
+      <TopHeader title="Availability & Pricing" showBack={false} />
+      <div className="px-5 space-y-6 pb-8">
+
+        {toast && (
+          <div className="bg-teal-50 border border-teal-100 text-teal-700 text-sm rounded-xl px-4 py-3">
+            {toast}
+          </div>
+        )}
         {error && <ErrorBanner message={error} />}
 
-        <Card>
-          <p className="font-semibold text-ink-900 mb-3">Weekly working hours</p>
-          <div className="space-y-3">
-            {DAYS.map(day => {
-              const val = schedule[day]
-              return (
-                <div key={day}>
-                  <label className="flex items-center gap-2 text-sm font-medium text-ink-900 mb-1">
+        {/* Session Pricing */}
+        {sessionTypes.length > 0 && (
+          <section>
+            <p className="font-bold text-ink-900 mb-3">Session Pricing</p>
+            <Card>
+              <p className="text-xs text-ink-500 mb-3">
+                Set your price per session type. Clients will see this before booking.
+              </p>
+              <div className="space-y-3">
+                {sessionTypes.map(t => (
+                  <div key={t.id} className="flex items-center gap-3">
+                    <span className="text-sm text-ink-700 flex-1">{t.name}</span>
+                    <span className="text-xs text-ink-400">EGP</span>
                     <input
-                      type="checkbox"
-                      checked={val !== null}
-                      onChange={(e) => toggleDay(day, e.target.checked)}
-                      className="w-4 h-4"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={prices[t.id] ?? ''}
+                      onChange={e => setPrices(p => ({ ...p, [t.id]: e.target.value }))}
+                      placeholder="0.00"
+                      className="w-24 h-9 px-2 text-right rounded-xl border border-ink-200 text-sm
+                                 outline-none focus:border-teal-500"
                     />
-                    {DAY_LABELS[day]}
-                  </label>
-                  {val && (
-                    <div className="grid grid-cols-2 gap-2 pl-6">
-                      <div>
-                        <label className="text-xs text-ink-500">Start</label>
-                        <input type="time" value={val.start}
-                          onChange={(e) => setSchedule(p => ({...p,[day]:{...p[day]!,start:e.target.value}}))}
-                          className="w-full h-9 px-2 rounded-lg border border-ink-300 text-sm outline-none" />
-                      </div>
-                      <div>
-                        <label className="text-xs text-ink-500">End</label>
-                        <input type="time" value={val.end}
-                          onChange={(e) => setSchedule(p => ({...p,[day]:{...p[day]!,end:e.target.value}}))}
-                          className="w-full h-9 px-2 rounded-lg border border-ink-300 text-sm outline-none" />
-                      </div>
-                      <div>
-                        <label className="text-xs text-ink-500">Slots/hour</label>
-                        <select value={val.sph}
-                          onChange={(e) => setSchedule(p => ({...p,[day]:{...p[day]!,sph:Number(e.target.value)}}))}
-                          className="w-full h-9 px-2 rounded-lg border border-ink-300 text-sm outline-none">
-                          <option value={1}>1 (60 min)</option>
-                          <option value={2}>2 (30 min)</option>
-                          <option value={3}>3 (20 min)</option>
-                          <option value={4}>4 (15 min)</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="text-xs text-ink-500">Max clients/slot</label>
-                        <input type="number" min={1} value={val.max}
-                          onChange={(e) => setSchedule(p => ({...p,[day]:{...p[day]!,max:Number(e.target.value)}}))}
-                          className="w-full h-9 px-2 rounded-lg border border-ink-300 text-sm outline-none" />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-          <Button fullWidth className="mt-4" disabled={saving} onClick={handleSave}>
-            {saved ? 'Saved ✓ — slots generated for next 4 weeks' : saving ? 'Saving…' : 'Save & Generate Slots'}
-          </Button>
-        </Card>
+                  </div>
+                ))}
+              </div>
+              <Button fullWidth className="mt-4" disabled={savingPrices} onClick={handleSavePricing}>
+                {savingPrices ? 'Saving…' : 'Save Pricing'}
+              </Button>
+            </Card>
+          </section>
+        )}
 
-        <div>
-          <p className="font-semibold text-ink-900 mb-2">Upcoming open slots</p>
-          {upcomingSlots.length === 0 ? (
-            <EmptyState icon="🗓️" title="No open slots" description="Set your working hours above to generate them." />
+        {/* Add Slot */}
+        <section>
+          <p className="font-bold text-ink-900 mb-3">Add Availability Slot</p>
+          <Card>
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-medium text-ink-700 mb-1 block">Date</label>
+                <input
+                  type="date"
+                  value={slotDate}
+                  onChange={e => setSlotDate(e.target.value)}
+                  min={new Date().toISOString().slice(0, 10)}
+                  className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none
+                             focus:border-teal-500"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-medium text-ink-700 mb-1 block">Start</label>
+                  <input type="time" value={startTime} onChange={e => setStartTime(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none
+                               focus:border-teal-500" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-ink-700 mb-1 block">End</label>
+                  <input type="time" value={endTime} onChange={e => setEndTime(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none
+                               focus:border-teal-500" />
+                </div>
+              </div>
+              <Button
+                fullWidth
+                disabled={addingSlot || !slotDate || !startTime || !endTime}
+                onClick={handleAddSlot}
+              >
+                {addingSlot ? 'Adding…' : 'Add Slot'}
+              </Button>
+            </div>
+          </Card>
+        </section>
+
+        {/* Upcoming Slots */}
+        <section>
+          <p className="font-bold text-ink-900 mb-3">Upcoming Slots</p>
+          {loading ? <Spinner /> : slots.length === 0 ? (
+            <p className="text-sm text-ink-500">No open slots — add one above.</p>
           ) : (
             <div className="space-y-2">
-              {upcomingSlots.slice(0,10).map(s => (
-                <Card key={s.id} className="flex justify-between items-center">
-                  <span className="text-sm font-medium text-ink-900">
-                    {new Date(s.slotDate).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}
+              {slots.map(s => (
+                <Card key={s.id} className="flex justify-between items-center py-3">
+                  <div>
+                    <p className="text-sm font-medium text-ink-900">
+                      {new Date(s.slotDate).toLocaleDateString(undefined, {
+                        weekday: 'short', month: 'short', day: 'numeric',
+                      })}
+                    </p>
+                    <p className="text-xs text-ink-500">
+                      {s.startTime.slice(0, 5)} – {s.endTime.slice(0, 5)}
+                    </p>
+                  </div>
+                  <span className="text-xs font-medium text-teal-600 bg-teal-50 px-2 py-1 rounded-full">
+                    Open
                   </span>
-                  <span className="text-sm text-ink-500">{s.startTime.slice(0,5)}–{s.endTime.slice(0,5)}</span>
                 </Card>
               ))}
-              {upcomingSlots.length > 10 && (
-                <p className="text-xs text-ink-500 text-center">+{upcomingSlots.length-10} more slots</p>
-              )}
             </div>
           )}
-        </div>
+        </section>
       </div>
     </div>
   )
