@@ -1,24 +1,27 @@
 import { api } from './client'
-import type { CoachProfileResponse, UpdateCoachSpecialtiesRequest } from '../types'
+import type { CoachProfileResponse } from '../types'
 
 export const coachesApi = {
-  search: (params: { city?: string; onlineOnly?: boolean; specialtyId?: number }) => {
-    const qs = new URLSearchParams()
-    if (params.city) qs.set('city', params.city)
-    if (params.onlineOnly !== undefined) qs.set('onlineOnly', String(params.onlineOnly))
-    if (params.specialtyId) qs.set('specialtyId', String(params.specialtyId))
-    return api.get<CoachProfileResponse[]>(`/api/coaches/search?${qs.toString()}`)
-  },
-
   getById: (coachProfileId: number) =>
     api.get<CoachProfileResponse>(`/api/coaches/${coachProfileId}`),
 
   getByUserId: (userId: number) =>
-    api.get<CoachProfileResponse>(`/api/coaches/by-user/${userId}`),
+    api.get<CoachProfileResponse>(`/api/coaches/user/${userId}`),
 
-  updateSpecialties: (coachProfileId: number, req: UpdateCoachSpecialtiesRequest) =>
-    api.put<CoachProfileResponse>(`/api/coaches/${coachProfileId}/specialties`, req),
+  search: (params: {
+    search?: string
+    specialtyId?: number | null
+    onlineOnly?: boolean
+  }) => {
+    const q = new URLSearchParams()
+    if (params.search)      q.set('search', params.search)
+    if (params.specialtyId) q.set('specialtyId', String(params.specialtyId))
+    if (params.onlineOnly)  q.set('onlineOnly', 'true')
+    return api.get<CoachProfileResponse[]>(`/api/coaches/search?${q}`)
+  },
 
-  acknowledgeRejection: (coachProfileId: number) =>
-    api.patch<CoachProfileResponse>(`/api/coaches/${coachProfileId}/acknowledge-rejection`),
+  updateSpecialties: (coachProfileId: number, specialtyIds: number[]) =>
+    api.put<CoachProfileResponse>(`/api/coaches/${coachProfileId}/specialties`, {
+      specialtyIds,
+    }),
 }
