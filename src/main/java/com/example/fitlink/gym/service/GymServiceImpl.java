@@ -44,10 +44,9 @@ public class GymServiceImpl implements GymService {
                 .build());
 
         Gym gym = gymRepository.save(Gym.builder()
-                .managerUserId(manager.getId())
+                .managerId(manager.getId())
                 .businessName(request.businessName())
                 .registrationNumber(request.registrationNumber())
-                .address(request.address())
                 .buildingNumber(request.buildingNumber())
                 .streetName(request.streetName())
                 .area(request.area())
@@ -92,7 +91,6 @@ public class GymServiceImpl implements GymService {
     public GymResponse updateGym(Long gymId, UpdateGymRequest request) {
         Gym gym = findGym(gymId);
         if (request.businessName() != null) gym.setBusinessName(request.businessName());
-        if (request.address() != null)      gym.setAddress(request.address());
         if (request.city() != null)         gym.setCity(request.city());
         return toResponse(gymRepository.save(gym));
     }
