@@ -87,7 +87,7 @@ public class ClassScheduleController {
                                 r.getClassSchedule().getStartTime().toString().substring(0, 5),
                                 r.getClassSchedule().getEndTime().toString().substring(0, 5),
                                 r.getClassSchedule().getGym().getBusinessName(),
-                                r.getStatus().name()
+                                String.valueOf(r.getStatus())  // works for String or enum
                         ))
                         .toList();
 
