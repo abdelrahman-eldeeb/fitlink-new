@@ -2,11 +2,12 @@ import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { ProtectedRoute } from '../components/ProtectedRoute'
 
 import { Welcome } from '../pages/auth/Welcome'
+import { Login } from '../pages/auth/Login'
+import { ForgotPassword } from '../pages/auth/ForgotPassword'
+import { ResetPassword } from '../pages/auth/ResetPassword'
 import { RegisterClient } from '../pages/auth/RegisterClient'
 import { RegisterCoach } from '../pages/auth/RegisterCoach'
 import { RegisterGym } from '../pages/auth/RegisterGym'
-import { ForgotPassword } from '../pages/auth/ForgotPassword'
-import { ResetPassword } from '../pages/auth/ResetPassword'
 
 import { ClientLayout } from '../layouts/ClientLayout'
 import { ClientHome } from '../pages/client/Home'
@@ -16,7 +17,7 @@ import { ClientBookSlot } from '../pages/client/BookSlot'
 import { ClientConfirmBooking } from '../pages/client/ConfirmBooking'
 import { ClientPay } from '../pages/client/Pay'
 import { ClientBookingConfirmed } from '../pages/client/BookingConfirmed'
-import { ClientClassPay } from '../pages/client/ClassPay'          // ← new
+import { ClientClassPay } from '../pages/client/ClassPay'
 import { ClientMyBookings } from '../pages/client/MyBookings'
 import { ClientGymDetail } from '../pages/client/GymDetail'
 import { ClientHealth } from '../pages/client/Health'
@@ -42,21 +43,21 @@ import { GymProfile } from '../pages/gym/Profile'
 
 import { AdminLayout } from '../layouts/AdminLayout'
 import { AdminDashboard } from '../pages/admin/Dashboard'
-import { AdminUsers } from '../pages/admin/Users'
 import { AdminCoaches } from '../pages/admin/Coaches'
 import { AdminGyms } from '../pages/admin/Gyms'
 import { AdminDocuments } from '../pages/admin/Documents'
 import { AdminDisputes } from '../pages/admin/Disputes'
-import { CreateAdmin } from '../pages/admin/CreateAdmin'
+import { AdminCreateAdmin } from '../pages/admin/CreateAdmin'
 
 const router = createBrowserRouter([
   { path: '/', element: <Welcome /> },
   { path: '/welcome', element: <Welcome /> },
+  { path: '/login', element: <Login /> },
+  { path: '/forgot-password', element: <ForgotPassword /> },
+  { path: '/reset-password', element: <ResetPassword /> },
   { path: '/register/client', element: <RegisterClient /> },
   { path: '/register/coach', element: <RegisterCoach /> },
   { path: '/register/gym', element: <RegisterGym /> },
-  { path: '/forgot-password', element: <ForgotPassword /> },
-  { path: '/reset-password', element: <ResetPassword /> },
 
   {
     path: '/client',
@@ -66,18 +67,18 @@ const router = createBrowserRouter([
       </ProtectedRoute>
     ),
     children: [
-      { path: 'home',                              element: <ClientHome /> },
-      { path: 'explore',                           element: <ClientExplore /> },
-      { path: 'coach/:coachProfileId',             element: <ClientCoachDetail /> },
-      { path: 'coach/:coachProfileId/book',        element: <ClientBookSlot /> },
-      { path: 'coach/:coachProfileId/confirm',     element: <ClientConfirmBooking /> },
-      { path: 'pay/:bookingId',                    element: <ClientPay /> },
-      { path: 'booking-confirmed/:bookingId',      element: <ClientBookingConfirmed /> },
-      { path: 'class-pay/:classScheduleId',        element: <ClientClassPay /> },   // ← new
-      { path: 'bookings',                          element: <ClientMyBookings /> },
-      { path: 'gym/:gymId',                        element: <ClientGymDetail /> },
-      { path: 'health',                            element: <ClientHealth /> },
-      { path: 'profile',                           element: <ClientProfile /> },
+      { path: 'home',                          element: <ClientHome /> },
+      { path: 'explore',                       element: <ClientExplore /> },
+      { path: 'coach/:coachProfileId',         element: <ClientCoachDetail /> },
+      { path: 'coach/:coachProfileId/book',    element: <ClientBookSlot /> },
+      { path: 'coach/:coachProfileId/confirm', element: <ClientConfirmBooking /> },
+      { path: 'pay/:bookingId',                element: <ClientPay /> },
+      { path: 'booking-confirmed/:bookingId',  element: <ClientBookingConfirmed /> },
+      { path: 'class-pay/:classScheduleId',    element: <ClientClassPay /> },
+      { path: 'bookings',                      element: <ClientMyBookings /> },
+      { path: 'gym/:gymId',                    element: <ClientGymDetail /> },
+      { path: 'health',                        element: <ClientHealth /> },
+      { path: 'profile',                       element: <ClientProfile /> },
     ],
   },
 
@@ -89,14 +90,14 @@ const router = createBrowserRouter([
       </ProtectedRoute>
     ),
     children: [
-      { path: 'home',                              element: <CoachHome /> },
-      { path: 'availability',                      element: <CoachAvailability /> },
-      { path: 'bookings',                          element: <CoachMyBookings /> },
-      { path: 'clients/:clientProfileId/plan',     element: <CoachClientWorkoutPlan /> },
-      { path: 'templates',                         element: <CoachTemplates /> },
-      { path: 'jobs',                              element: <CoachJobBoard /> },
-      { path: 'invitations',                       element: <CoachInvitations /> },
-      { path: 'profile',                           element: <CoachProfile /> },
+      { path: 'home',                            element: <CoachHome /> },
+      { path: 'availability',                    element: <CoachAvailability /> },
+      { path: 'bookings',                        element: <CoachMyBookings /> },
+      { path: 'clients/:clientProfileId/plan',   element: <CoachClientWorkoutPlan /> },
+      { path: 'templates',                       element: <CoachTemplates /> },
+      { path: 'jobs',                            element: <CoachJobBoard /> },
+      { path: 'invitations',                     element: <CoachInvitations /> },
+      { path: 'profile',                         element: <CoachProfile /> },
     ],
   },
 
@@ -125,13 +126,12 @@ const router = createBrowserRouter([
       </ProtectedRoute>
     ),
     children: [
-      { path: 'dashboard',  element: <AdminDashboard /> },
-      { path: 'users',      element: <AdminUsers /> },
-      { path: 'coaches',    element: <AdminCoaches /> },
-      { path: 'gyms',       element: <AdminGyms /> },
-      { path: 'documents',  element: <AdminDocuments /> },
-      { path: 'disputes',   element: <AdminDisputes /> },
-      { path: 'create-admin', element: <CreateAdmin /> },
+      { path: 'dashboard',    element: <AdminDashboard /> },
+      { path: 'coaches',      element: <AdminCoaches /> },
+      { path: 'gyms',         element: <AdminGyms /> },
+      { path: 'documents',    element: <AdminDocuments /> },
+      { path: 'disputes',     element: <AdminDisputes /> },
+      { path: 'create-admin', element: <AdminCreateAdmin /> },
     ],
   },
 ])

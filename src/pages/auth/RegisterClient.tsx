@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { FLLogo } from '../../components/Logo'
+import { TopHeader } from '../../components/TopHeader'
 import { TextField, SelectField } from '../../components/Fields'
 import { PasswordField } from '../../components/PasswordField'
 import { Button } from '../../components/Button'
@@ -42,56 +42,21 @@ export function RegisterClient() {
   }
 
   return (
-    <div className="app-shell">
-      {/* Header */}
-      <div className="flex flex-col items-center pt-10 pb-6">
-        <FLLogo size={48} className="mb-3" />
-        <h1 className="text-xl font-bold text-ink-900">Join as a Client</h1>
-        <p className="text-sm text-ink-500 mt-1">Find coaches, book sessions, track progress</p>
-      </div>
-
-      {error && <div className="px-5"><ErrorBanner message={error} /></div>}
-
-      <form onSubmit={handleSubmit} className="px-5 space-y-4 flex-1 pb-6">
-        <TextField
-          label="Full name"
-          required
-          value={fullName}
-          onChange={(e) => setFullName(e.target.value)}
-        />
-        <TextField
-          label="Email"
-          type="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <TextField
-          label="Phone number"
-          required
-          value={phoneNumber}
-          onChange={(e) => setPhoneNumber(e.target.value)}
-          placeholder="01XXXXXXXXX"
-        />
-        <TextField
-          label="Date of birth"
-          type="date"
-          required
-          value={dateOfBirth}
-          onChange={(e) => setDateOfBirth(e.target.value)}
-        />
-        <SelectField
-          label="Gender"
-          required
-          value={gender}
-          onChange={(e) => setGender(e.target.value as 'male' | 'female')}
-        >
-          <option value="">Select gender</option>
+    <div className="max-w-[430px] mx-auto min-h-screen bg-white overflow-y-auto">
+      <TopHeader title="Join as a Client" showBack />
+      {error && <ErrorBanner message={error} />}
+      <form onSubmit={handleSubmit} className="px-5 pt-2 space-y-4 pb-10">
+        <TextField label="Full name" required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Full Name" />
+        <TextField label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <TextField label="Phone number" required value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="01012345678" />
+        <TextField label="Date of birth" type="date" required value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
+        <SelectField label="Gender" required value={gender} onChange={(e) => setGender(e.target.value as 'male' | 'female')}>
+          <option value="">Select gender…</option>
           <option value="male">Male</option>
           <option value="female">Female</option>
         </SelectField>
         <PasswordField label="Password" required value={password} onChange={setPassword} />
-        <div className="pt-2">
+        <div className="pt-4">
           <Button type="submit" fullWidth disabled={submitting}>
             {submitting ? 'Creating account…' : 'Create account'}
           </Button>

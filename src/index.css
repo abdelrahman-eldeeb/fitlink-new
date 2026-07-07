@@ -6,6 +6,7 @@
 
 html, body, #root {
   height: 100%;
+  height: 100dvh;
 }
 
 body {
@@ -14,9 +15,10 @@ body {
   background: #F8FAFC;
 }
 
-/* Fixed-height shell so the bottom nav is ALWAYS visible regardless of
-   how long the page content is. The inner content div scrolls; the nav
-   stays pinned. Fixes the "nav disappears on coaches tab" bug. */
+/* Fixed-height shell: nav is ALWAYS pinned at the bottom.
+   The content div gets flex-1 + overflow-y-auto so it scrolls
+   inside the fixed-height shell rather than pushing the nav off screen.
+   This is why coaches tab (long list) was losing the nav but gyms wasn't. */
 .app-shell {
   max-width: 430px;
   margin: 0 auto;

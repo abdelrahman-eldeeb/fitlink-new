@@ -14,7 +14,7 @@ export interface UserResponse {
   fullName: string
   role: UserRole
   status: 'ACTIVE' | 'SUSPENDED'
-  dateOfBirth: string | null // ISO date "YYYY-MM-DD"
+  dateOfBirth: string | null
 }
 
 export interface ClientProfileResponse {
@@ -37,34 +37,25 @@ export interface CoachProfileResponse {
   pendingRejectionReason: string | null
   specialtyNames: string[]
   gymRevenueSharePercentage: number | null
-  certificationPdfStatus: string | null   // null if no cert was uploaded
+  certificationPdfStatus: string | null
   certificationPdfRejection: string | null
 }
 
 export interface RegisterClientRequest {
-  googleId: string | null
-  password: string
+  googleId: string
   email: string
   fullName: string
-  phoneNumber: string
+  phoneNumber: string | null
   profileImageUrl: string | null
-  dateOfBirth: string  // "YYYY-MM-DD"
-  gender: 'male' | 'female'
 }
 
 export interface RegisterCoachRequest {
-  googleId: string | null
-  password: string
+  googleId: string
   email: string
   fullName: string
-  phoneNumber: string
+  phoneNumber: string | null
   profileImageUrl: string | null
-  dateOfBirth: string
-  gender: 'male' | 'female'
   bio: string | null
-  experienceYears: number | null
-  experienceDescription: string | null
-  certificationPdf: string | null  // base64
   isIndependent: boolean
   offersOnline: boolean
   city: string | null
@@ -72,19 +63,6 @@ export interface RegisterCoachRequest {
 
 export interface LoginRequest {
   googleId: string
-}
-
-export interface PasswordLoginRequest {
-  email: string
-  password: string
-}
-
-export interface UpdateBasicProfileRequest {
-  dateOfBirth: string // "YYYY-MM-DD"
-}
-
-export interface UpdateClientProfileRequest {
-  gender: string
 }
 
 export interface UpdateCoachSpecialtiesRequest {
@@ -98,6 +76,12 @@ export interface Specialty {
   id: number
   name: string
   isActive: boolean
+}
+
+export interface SessionTypeResponse {
+  id: number
+  name: string
+  category: string
 }
 
 // ---------------------------------------------------------------------
@@ -115,36 +99,6 @@ export interface GymResponse {
   googleMapsUrl: string | null
   approvalStatus: ApprovalStatus
   pendingRejectionReason: string | null
-}
-
-export interface UpdateGymRequest {
-  businessName: string | null
-  buildingNumber: string | null
-  streetName: string | null
-  area: string | null
-  city: string | null
-  governorate: string | null
-  googleMapsUrl: string | null
-}
-
-export interface RegisterGymRequest {
-  googleId: string | null
-  password: string
-  email: string
-  fullName: string
-  phoneNumber: string
-  dateOfBirth: string
-  gender: 'male' | 'female'
-  businessName: string
-  registrationNumber: string
-  buildingNumber: string
-  streetName: string
-  area: string
-  city: string
-  governorate: string
-  googleMapsUrl: string | null
-  latitude: number | null
-  longitude: number | null
 }
 
 export type PositionStatus = 'OPEN' | 'CLOSED'
@@ -186,8 +140,8 @@ export type BookingStatus = 'CONFIRMED' | 'CANCELLED' | 'COMPLETED'
 
 export interface AvailabilitySlotResponse {
   id: number
-  slotDate: string // "YYYY-MM-DD"
-  startTime: string // "HH:mm:ss"
+  slotDate: string
+  startTime: string
   endTime: string
 }
 
@@ -203,7 +157,7 @@ export interface BookingResponse {
   coachProfileId: number
   sessionType: SessionType
   status: BookingStatus
-  scheduledStart: string // ISO datetime
+  scheduledStart: string
   scheduledEnd: string
   price: number
   googleCalendarEventId: string | null
@@ -212,7 +166,7 @@ export interface BookingResponse {
 export interface CreateBookingRequest {
   clientProfileId: number
   availabilitySlotId: number
-  sessionType: SessionType
+  sessionType: string
   price: number
 }
 
@@ -293,6 +247,7 @@ export interface ClassScheduleResponse {
   endTime: string
   totalSlots: number
   availableSlots: number
+  priceEgp: number | null        // ← added: set by gym when scheduling
 }
 
 export interface CreateClassScheduleRequest {
@@ -302,6 +257,7 @@ export interface CreateClassScheduleRequest {
   endTime: string
   totalSlots: number
   coachProfileId: number | null
+  priceEgp?: number              // ← added: optional, defaults to 0
 }
 
 export interface RegisterForClassRequest {
@@ -311,7 +267,13 @@ export interface RegisterForClassRequest {
 // ---------------------------------------------------------------------
 // health domain
 // ---------------------------------------------------------------------
-export type ActivityLevel = 'SEDENTARY' | 'LIGHTLY_ACTIVE' | 'MODERATELY_ACTIVE' | 'VERY_ACTIVE' | 'EXTRA_ACTIVE'
+export type ActivityLevel =
+  | 'SEDENTARY'
+  | 'LIGHTLY_ACTIVE'
+  | 'MODERATELY_ACTIVE'
+  | 'VERY_ACTIVE'
+  | 'EXTRA_ACTIVE'
+
 export type NoteType = 'INJURY' | 'MEDICAL'
 
 export interface LogHealthMetricRequest {
@@ -336,16 +298,12 @@ export interface HealthMetricResponse {
 export interface AddHealthNoteRequest {
   noteType: NoteType
   description: string
-  pdfAttachment: string | null  // base64
 }
 
 export interface HealthNoteResponse {
   id: number
   noteType: NoteType
   description: string
-  pdfAttachment: string | null
-  pdfStatus: string | null
-  pdfRejection: string | null
   recordedAt: string
 }
 
