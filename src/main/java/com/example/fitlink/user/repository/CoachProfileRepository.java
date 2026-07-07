@@ -17,27 +17,30 @@ public interface CoachProfileRepository extends JpaRepository<CoachProfile, Long
 
     /**
      * Case-insensitive partial match on coach name OR city.
-     * A blank/null search returns all approved coaches.
-     * specialtyId = null skips the specialty filter.
-     * onlineOnly = true restricts to coaches who offer online sessions.
+     * searchPattern must be pre-built with % wildcards, e.g. "%omar%".
+     * Passing the pattern from Java (not inside JPQL CONCAT) avoids
+     * Hibernate 6 issues with LOWER(CONCAT(...)) in LIKE expressions.
+     * Explicit JOIN on user avoids implicit path traversal bugs in LIKE.
      */
     @Query("""
             SELECT DISTINCT c FROM CoachProfile c
+            JOIN c.user u
             WHERE c.approvalStatus = 'APPROVED'
               AND (
-                :search IS NULL OR :search = ''
-                OR LOWER(c.user.fullName) LIKE LOWER(CONCAT('%', :search, '%'))
-                OR LOWER(c.city)          LIKE LOWER(CONCAT('%', :search, '%'))
+                :search = ''
+                OR LOWER(u.fullName) LIKE :pattern
+                OR LOWER(c.city)     LIKE :pattern
               )
               AND (
                 :specialtyId IS NULL
                 OR EXISTS (SELECT 1 FROM c.specialties s WHERE s.id = :specialtyId)
               )
               AND (:onlineOnly = false OR c.offersOnline = true)
-            ORDER BY c.user.fullName ASC
+            ORDER BY u.fullName ASC
             """)
     List<CoachProfile> search(
             @Param("search")      String  search,
+            @Param("pattern")     String  pattern,
             @Param("specialtyId") Long    specialtyId,
             @Param("onlineOnly")  boolean onlineOnly);
 }

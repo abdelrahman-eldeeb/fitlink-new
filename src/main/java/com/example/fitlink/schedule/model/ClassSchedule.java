@@ -1,20 +1,17 @@
 package com.example.fitlink.schedule.model;
 
 import com.example.fitlink.gym.model.Gym;
+import com.example.fitlink.sessiontype.model.SessionType;
 import com.example.fitlink.user.model.CoachProfile;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
-/**
- * A gym class with a fixed slot capacity set by the gym (US-08).
- * availableSlots decrements as ClassRegistration rows are created and is
- * the figure shown to clients as real-time availability.
- */
 @Entity
 @Table(name = "class_schedules")
 @Getter
@@ -32,10 +29,9 @@ public class ClassSchedule {
     @JoinColumn(name = "gym_id", nullable = false)
     private Gym gym;
 
-    /** Optional - a class may be unstaffed/self-led. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "coach_profile_id")
-    private CoachProfile coach;
+    private CoachProfile coachProfile;
 
     @Column(name = "class_name", nullable = false, length = 150)
     private String className;
@@ -50,10 +46,18 @@ public class ClassSchedule {
     private LocalTime endTime;
 
     @Column(name = "total_slots", nullable = false)
-    private Integer totalSlots;
+    private int totalSlots;
 
     @Column(name = "available_slots", nullable = false)
-    private Integer availableSlots;
+    private int availableSlots;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "session_type_id")
+    private SessionType sessionType;
+
+    /** Set by the gym when scheduling the class. Null = free / price TBD. */
+    @Column(name = "price_egp", precision = 10, scale = 2)
+    private BigDecimal priceEgp;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

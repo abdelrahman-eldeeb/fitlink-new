@@ -44,8 +44,11 @@ public class CoachServiceImpl implements CoachService {
     @Override
     @Transactional(readOnly = true)
     public List<CoachProfileResponse> search(String search, Long specialtyId, boolean onlineOnly) {
+        String trimmed = search == null ? "" : search.trim();
+        // Build the LIKE pattern in Java — avoids Hibernate 6 CONCAT-in-LIKE issues
+        String pattern = "%" + trimmed.toLowerCase() + "%";
         return coachProfileRepository
-                .search(search == null ? "" : search.trim(), specialtyId, onlineOnly)
+                .search(trimmed, pattern, specialtyId, onlineOnly)
                 .stream()
                 .map(this::toResponse)
                 .toList();

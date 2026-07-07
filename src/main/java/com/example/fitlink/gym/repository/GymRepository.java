@@ -15,19 +15,17 @@ public interface GymRepository extends JpaRepository<Gym, Long> {
 
     List<Gym> findByApprovalStatus(ApprovalStatus status);
 
-    /**
-     * Case-insensitive partial match on gym name OR city.
-     * Blank search returns all approved gyms.
-     */
     @Query("""
             SELECT g FROM Gym g
             WHERE g.approvalStatus = 'APPROVED'
               AND (
-                :search IS NULL OR :search = ''
-                OR LOWER(g.businessName) LIKE LOWER(CONCAT('%', :search, '%'))
-                OR LOWER(g.city)         LIKE LOWER(CONCAT('%', :search, '%'))
+                :search = ''
+                OR LOWER(g.businessName) LIKE :pattern
+                OR LOWER(g.city)         LIKE :pattern
               )
             ORDER BY g.businessName ASC
             """)
-    List<Gym> search(@Param("search") String search);
+    List<Gym> search(
+            @Param("search")  String search,
+            @Param("pattern") String pattern);
 }

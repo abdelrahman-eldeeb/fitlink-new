@@ -82,7 +82,9 @@ public class GymServiceImpl implements GymService {
     @Override
     @Transactional(readOnly = true)
     public List<GymResponse> search(String search) {
-        return gymRepository.search(search == null ? "" : search.trim())
+        String trimmed = search == null ? "" : search.trim();
+        String pattern = "%" + trimmed.toLowerCase() + "%";
+        return gymRepository.search(trimmed, pattern)
                 .stream().map(this::toResponse).toList();
     }
 
