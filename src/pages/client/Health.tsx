@@ -1,8 +1,4 @@
 import { useEffect, useState } from 'react'
-import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid,
-  Tooltip, ResponsiveContainer,
-} from 'recharts'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -14,57 +10,70 @@ import { healthApi } from '../../api/health'
 import { ApiError } from '../../api/client'
 import type { HealthMetricResponse, HealthNoteResponse, ActivityLevel, NoteType } from '../../types'
 
-// ── Weight chart ──────────────────────────────────────────────────────────────
+// ── Lightweight SVG weight chart (no recharts / d3 dependency) ────────────────
 
 function WeightChart({ metrics }: { metrics: HealthMetricResponse[] }) {
-  if (metrics.length < 2) return null        // need at least 2 points for a line
+  if (metrics.length < 2) return null
 
-  const data = [...metrics]
-    .sort((a, b) => new Date(a.recordedAt).getTime() - new Date(b.recordedAt).getTime())
-    .map(m => ({
-      date: new Date(m.recordedAt).toLocaleDateString(undefined, {
-        month: 'short', day: 'numeric',
-      }),
-      weight: m.weightKg,
-    }))
+  const sorted = [...metrics].sort(
+    (a, b) => new Date(a.recordedAt).getTime() - new Date(b.recordedAt).getTime()
+  )
 
-  const weights = data.map(d => d.weight)
-  const min = Math.floor(Math.min(...weights) - 2)
-  const max = Math.ceil(Math.max(...weights) + 2)
+  const W = 320, H = 140, PAD = { top: 12, right: 12, bottom: 28, left: 36 }
+  const innerW = W - PAD.left - PAD.right
+  const innerH = H - PAD.top - PAD.bottom
+
+  const weights = sorted.map(m => m.weightKg)
+  const minW = Math.min(...weights) - 1
+  const maxW = Math.max(...weights) + 1
+
+  const xScale = (i: number) => PAD.left + (i / (sorted.length - 1)) * innerW
+  const yScale = (w: number) => PAD.top + innerH - ((w - minW) / (maxW - minW)) * innerH
+
+  const points = sorted.map((m, i) => `${xScale(i)},${yScale(m.weightKg)}`).join(' ')
 
   return (
     <Card>
-      <p className="font-semibold text-ink-900 mb-4">Weight Over Time</p>
-      <ResponsiveContainer width="100%" height={180}>
-        <LineChart data={data} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-          <XAxis
-            dataKey="date"
-            tick={{ fontSize: 11, fill: '#94A3B8' }}
-            tickLine={false}
-            axisLine={false}
-          />
-          <YAxis
-            domain={[min, max]}
-            tick={{ fontSize: 11, fill: '#94A3B8' }}
-            tickLine={false}
-            axisLine={false}
-            tickFormatter={v => `${v}`}
-          />
-          <Tooltip
-            contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,.1)' }}
-            formatter={(v: number) => [`${v} kg`, 'Weight']}
-          />
-          <Line
-            type="monotone"
-            dataKey="weight"
-            stroke="#00C4CC"
-            strokeWidth={2.5}
-            dot={{ r: 4, fill: '#00C4CC', strokeWidth: 0 }}
-            activeDot={{ r: 6 }}
-          />
-        </LineChart>
-      </ResponsiveContainer>
+      <p className="font-semibold text-ink-900 mb-3">Weight Over Time</p>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 140 }}>
+        {/* Grid lines */}
+        {[0, 0.5, 1].map(t => {
+          const y = PAD.top + innerH * (1 - t)
+          const val = minW + t * (maxW - minW)
+          return (
+            <g key={t}>
+              <line x1={PAD.left} y1={y} x2={W - PAD.right} y2={y}
+                    stroke="#F1F5F9" strokeWidth="1" />
+              <text x={PAD.left - 4} y={y + 4} textAnchor="end"
+                    fontSize="10" fill="#94A3B8">{val.toFixed(0)}</text>
+            </g>
+          )
+        })}
+
+        {/* Line */}
+        <polyline points={points} fill="none" stroke="#00C4CC" strokeWidth="2.5"
+                  strokeLinejoin="round" strokeLinecap="round" />
+
+        {/* Dots + date labels */}
+        {sorted.map((m, i) => {
+          const x = xScale(i); const y = yScale(m.weightKg)
+          const label = new Date(m.recordedAt).toLocaleDateString(undefined, {
+            month: 'short', day: 'numeric',
+          })
+          return (
+            <g key={i}>
+              <circle cx={x} cy={y} r="4" fill="#00C4CC" />
+              {(i === 0 || i === sorted.length - 1 || sorted.length <= 6) && (
+                <text x={x} y={H - 4} textAnchor="middle" fontSize="9" fill="#94A3B8">
+                  {label}
+                </text>
+              )}
+              {/* Weight tooltip on dot */}
+              <title>{m.weightKg} kg — {label}</title>
+            </g>
+          )
+        })}
+      </svg>
     </Card>
   )
 }
