@@ -1,7 +1,6 @@
 package com.example.fitlink.booking.service;
 
-import com.example.fitlink.booking.dto.BookingDtos.AvailabilitySlotResponse;
-import com.example.fitlink.booking.dto.BookingDtos.CreateAvailabilitySlotRequest;
+import com.example.fitlink.booking.dto.BookingDtos.*;
 import com.example.fitlink.booking.model.AvailabilitySlot;
 import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
 import com.example.fitlink.common.exception.ConflictException;
@@ -13,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 
 @Service
@@ -20,25 +20,31 @@ import java.util.List;
 public class AvailabilityServiceImpl implements AvailabilityService {
 
     private final AvailabilitySlotRepository availabilitySlotRepository;
-    private final CoachProfileRepository coachProfileRepository;
+    private final CoachProfileRepository     coachProfileRepository;
 
     @Override
     @Transactional
-    public AvailabilitySlotResponse createSlot(Long coachProfileId, CreateAvailabilitySlotRequest request) {
+    public AvailabilitySlotResponse createSlot(Long coachProfileId,
+                                               CreateAvailabilitySlotRequest request) {
         CoachProfile coach = coachProfileRepository.findById(coachProfileId)
-                .orElseThrow(() -> new ResourceNotFoundException("Coach profile not found: " + coachProfileId));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Coach not found: " + coachProfileId));
 
-        if (!request.endTime().isAfter(request.startTime())) {
-            throw new ConflictException("Slot end time must be after start time.");
+        if (availabilitySlotRepository.existsByCoachIdAndSlotDateAndStartTime(
+                coachProfileId, request.slotDate(), request.startTime())) {
+            throw new ConflictException(
+                    "A slot already exists for this coach at " + request.slotDate()
+                            + " " + request.startTime());
         }
 
-        AvailabilitySlot slot = availabilitySlotRepository.save(AvailabilitySlot.builder()
-                .coach(coach)
-                .slotDate(request.slotDate())
-                .startTime(request.startTime())
-                .endTime(request.endTime())
-                .isBooked(false)
-                .build());
+        AvailabilitySlot slot = availabilitySlotRepository.save(
+                AvailabilitySlot.builder()
+                        .coach(coach)
+                        .slotDate(request.slotDate())
+                        .startTime(request.startTime())
+                        .endTime(request.endTime())
+                        .isBooked(false)
+                        .build());
 
         return toResponse(slot);
     }
@@ -46,16 +52,26 @@ public class AvailabilityServiceImpl implements AvailabilityService {
     @Override
     @Transactional(readOnly = true)
     public List<AvailabilitySlotResponse> listOpenSlots(Long coachProfileId, LocalDate fromDate) {
-        LocalDate from = fromDate == null ? LocalDate.now() : fromDate;
+        // Use the later of fromDate and today so we never return already-past dates.
+        // Within today, also filter by current time so past slots disappear in real time.
+        LocalDate effectiveDate = fromDate != null && fromDate.isAfter(LocalDate.now())
+                ? fromDate
+                : LocalDate.now();
         return availabilitySlotRepository
-                .findByCoachIdAndIsBookedFalseAndSlotDateGreaterThanEqualOrderBySlotDateAscStartTimeAsc(
-                        coachProfileId, from)
+                .findUpcomingOpenSlots(coachProfileId, effectiveDate, LocalTime.now())
                 .stream()
                 .map(this::toResponse)
                 .toList();
     }
 
-    private AvailabilitySlotResponse toResponse(AvailabilitySlot slot) {
-        return new AvailabilitySlotResponse(slot.getId(), slot.getSlotDate(), slot.getStartTime(), slot.getEndTime());
+    // ── helpers ───────────────────────────────────────────────────────────────
+
+    private AvailabilitySlotResponse toResponse(AvailabilitySlot s) {
+        return new AvailabilitySlotResponse(
+                s.getId(),
+                s.getSlotDate(),
+                s.getStartTime(),
+                s.getEndTime()
+        );
     }
 }

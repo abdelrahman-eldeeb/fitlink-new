@@ -36,7 +36,6 @@ public interface CoachProfileRepository extends JpaRepository<CoachProfile, Long
                 OR EXISTS (SELECT 1 FROM c.specialties s WHERE s.id = :specialtyId)
               )
               AND (:onlineOnly = false OR c.offersOnline = true)
-            ORDER BY u.fullName ASC
             """)
     List<CoachProfile> search(
             @Param("search")      String  search,

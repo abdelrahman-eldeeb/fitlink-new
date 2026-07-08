@@ -12,16 +12,27 @@ import java.util.List;
 
 public interface AvailabilitySlotRepository extends JpaRepository<AvailabilitySlot, Long> {
 
+    /**
+     * Returns open slots that haven't started yet:
+     * - Any future date, OR
+     * - Today but startTime >= currentTime (slot disappears the moment it starts).
+     *
+     * Example: at 22:01 the 22:00 slot is gone; at exactly 22:00 it still shows.
+     */
     @Query("""
             SELECT s FROM AvailabilitySlot s
-            WHERE s.coach.id      = :coachProfileId
-              AND s.isBooked      = false
-              AND s.slotDate      >= :fromDate
+            WHERE s.coach.id  = :coachProfileId
+              AND s.isBooked  = false
+              AND (
+                s.slotDate > :today
+                OR (s.slotDate = :today AND s.startTime >= :currentTime)
+              )
             ORDER BY s.slotDate ASC, s.startTime ASC
             """)
-    List<AvailabilitySlot> findByCoachIdAndIsBookedFalseAndSlotDateGreaterThanEqualOrderBySlotDateAscStartTimeAsc(
+    List<AvailabilitySlot> findUpcomingOpenSlots(
             @Param("coachProfileId") Long coachProfileId,
-            @Param("fromDate") LocalDate fromDate);
+            @Param("today")          LocalDate today,
+            @Param("currentTime")    LocalTime currentTime);
 
     @Query("""
             SELECT CASE WHEN COUNT(s) > 0 THEN true ELSE false END
@@ -32,15 +43,9 @@ public interface AvailabilitySlotRepository extends JpaRepository<AvailabilitySl
             """)
     boolean existsByCoachIdAndSlotDateAndStartTime(
             @Param("coachProfileId") Long coachProfileId,
-            @Param("slotDate") LocalDate slotDate,
-            @Param("startTime") LocalTime startTime);
+            @Param("slotDate")       LocalDate slotDate,
+            @Param("startTime")      LocalTime startTime);
 
-    /**
-     * Frees a slot when a booking is cancelled. Uses native SQL so it works
-     * regardless of whether Booking maps the slot as a @OneToOne entity or a
-     * plain Long availability_slot_id column — both produce the same FK value
-     * in the bookings table.
-     */
     @Modifying
     @Query(value = "UPDATE availability_slots SET is_booked = false " +
                    "WHERE id = (SELECT availability_slot_id FROM bookings WHERE id = :bookingId)",

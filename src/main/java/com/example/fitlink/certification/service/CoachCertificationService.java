@@ -2,110 +2,90 @@ package com.example.fitlink.certification.service;
 
 import com.example.fitlink.certification.model.CoachCertification;
 import com.example.fitlink.certification.repository.CoachCertificationRepository;
-import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.CoachProfileRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
-// ─── DTOs ─────────────────────────────────────────────────────────────────────
-
-record AddCertificationRequest(String title, String pdfData) {}
-
-record CertificationResponse(
-        Long id,
-        Long coachProfileId,
-        String title,
-        String status,
-        String rejectionReason,
-        String uploadedAt
-) {}
-
-// ─── Service ──────────────────────────────────────────────────────────────────
-
-@Service
+@org.springframework.stereotype.Service
 @RequiredArgsConstructor
-class CoachCertificationService {
+class CoachCertificationServiceImpl {
 
-    private final CoachCertificationRepository certRepository;
-    private final CoachProfileRepository coachProfileRepository;
+    private final CoachCertificationRepository repo;
 
     @Transactional(readOnly = true)
-    List<CertificationResponse> listForCoach(Long coachProfileId) {
-        return certRepository.findByCoachIdOrderByUploadedAtDesc(coachProfileId)
-                .stream().map(this::toResponse).toList();
+    List<CertificationResponse> list(Long coachProfileId, boolean approvedOnly) {
+        return repo.findByCoachId(coachProfileId).stream()
+                .filter(c -> !approvedOnly || "APPROVED".equals(c.getStatus()))
+                .map(this::toResponse)
+                .toList();
     }
 
     @Transactional
-    CertificationResponse add(Long coachProfileId, AddCertificationRequest request) {
-        if (request.pdfData() == null || request.pdfData().isBlank())
-            throw new ConflictException("PDF data is required.");
-
-        CoachProfile coach = coachProfileRepository.findById(coachProfileId)
-                .orElseThrow(() -> new ResourceNotFoundException("Coach profile not found: " + coachProfileId));
-
-        CoachCertification cert = certRepository.save(CoachCertification.builder()
-                .coach(coach)
-                .title(request.title() != null && !request.title().isBlank()
-                        ? request.title() : "Certification")
-                .pdfData(request.pdfData())
-                .status("PENDING")
-                .build());
-
-        return toResponse(cert);
+    CertificationResponse add(Long coachProfileId, CreateCertificationRequest req, CoachProfile coach) {
+        return toResponse(repo.save(CoachCertification.builder()
+                .coach(coach).title(req.title()).pdfData(req.pdfData()).status("PENDING").build()));
     }
 
     @Transactional
-    void delete(Long coachProfileId, Long certId) {
-        CoachCertification cert = certRepository.findById(certId)
+    void delete(Long certId, Long coachProfileId) {
+        CoachCertification cert = repo.findById(certId)
                 .orElseThrow(() -> new ResourceNotFoundException("Certification not found: " + certId));
-        // Guard: coach can only delete their own certs
         if (!cert.getCoach().getId().equals(coachProfileId))
-            throw new ConflictException("This certification does not belong to this coach.");
-        certRepository.delete(cert);
+            throw new ResourceNotFoundException("Certification does not belong to this coach.");
+        repo.delete(cert);
     }
 
-    private CertificationResponse toResponse(CoachCertification c) {
-        return new CertificationResponse(
-                c.getId(), c.getCoach().getId(), c.getTitle(),
-                c.getStatus(), c.getRejectionReason(),
-                c.getUploadedAt() == null ? null : c.getUploadedAt().toString());
+    CertificationResponse toResponse(CoachCertification c) {
+        return new CertificationResponse(c.getId(), c.getCoach().getId(), c.getTitle(),
+                c.getStatus(), c.getRejectionReason(), c.getUploadedAt().toString(), c.getPdfData());
     }
 }
 
-// ─── Controller ───────────────────────────────────────────────────────────────
+record CertificationResponse(
+        Long id, Long coachProfileId, String title, String status,
+        String rejectionReason, String uploadedAt,
+        String pdfData   // full data URL — PDF or image
+) {}
+
+record CreateCertificationRequest(String title, String pdfData) {}
 
 @RestController
 @RequestMapping("/api/coaches/{coachProfileId}/certifications")
 @RequiredArgsConstructor
 class CoachCertificationController {
 
-    private final CoachCertificationService certService;
+    private final CoachCertificationServiceImpl service;
+    private final CoachProfileRepository coachProfileRepository;
 
     @GetMapping
-    public ResponseEntity<List<CertificationResponse>> list(@PathVariable Long coachProfileId) {
-        return ResponseEntity.ok(certService.listForCoach(coachProfileId));
+    @Transactional(readOnly = true)
+    public ResponseEntity<List<CertificationResponse>> list(
+            @PathVariable Long coachProfileId,
+            @RequestParam(required = false, defaultValue = "false") boolean approvedOnly) {
+        return ResponseEntity.ok(service.list(coachProfileId, approvedOnly));
     }
 
     @PostMapping
+    @Transactional
     public ResponseEntity<CertificationResponse> add(
             @PathVariable Long coachProfileId,
-            @RequestBody AddCertificationRequest request) {
-        return ResponseEntity.ok(certService.add(coachProfileId, request));
+            @RequestBody CreateCertificationRequest request) {
+        CoachProfile coach = coachProfileRepository.findById(coachProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + coachProfileId));
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.add(coachProfileId, request, coach));
     }
 
     @DeleteMapping("/{certId}")
-    public ResponseEntity<Void> delete(
-            @PathVariable Long coachProfileId,
-            @PathVariable Long certId) {
-        certService.delete(coachProfileId, certId);
+    @Transactional
+    public ResponseEntity<Void> delete(@PathVariable Long coachProfileId, @PathVariable Long certId) {
+        service.delete(certId, coachProfileId);
         return ResponseEntity.noContent().build();
     }
 }

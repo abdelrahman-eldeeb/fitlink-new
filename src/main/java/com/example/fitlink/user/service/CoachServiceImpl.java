@@ -1,6 +1,7 @@
 package com.example.fitlink.user.service;
 
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.common.model.ApprovalStatus;
 import com.example.fitlink.specialty.model.Specialty;
 import com.example.fitlink.specialty.repository.SpecialtyRepository;
 import com.example.fitlink.user.dto.UserDtos.CoachProfileResponse;
@@ -11,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -20,7 +22,7 @@ import java.util.stream.Collectors;
 public class CoachServiceImpl implements CoachService {
 
     private final CoachProfileRepository coachProfileRepository;
-    private final SpecialtyRepository specialtyRepository;
+    private final SpecialtyRepository    specialtyRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -31,25 +33,20 @@ public class CoachServiceImpl implements CoachService {
     @Override
     @Transactional(readOnly = true)
     public CoachProfileResponse getByUserId(Long userId) {
-        CoachProfile coach = coachProfileRepository.findByUserId(userId)
+        return toResponse(coachProfileRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Coach profile not found for user: " + userId));
-        return toResponse(coach);
+                        "Coach profile not found for user: " + userId)));
     }
 
-    /**
-     * Case-insensitive partial match on full name OR city.
-     * search = null/blank → return all approved coaches.
-     */
     @Override
     @Transactional(readOnly = true)
     public List<CoachProfileResponse> search(String search, Long specialtyId, boolean onlineOnly) {
         String trimmed = search == null ? "" : search.trim();
-        // Build the LIKE pattern in Java — avoids Hibernate 6 CONCAT-in-LIKE issues
         String pattern = "%" + trimmed.toLowerCase() + "%";
         return coachProfileRepository
                 .search(trimmed, pattern, specialtyId, onlineOnly)
                 .stream()
+                .sorted(Comparator.comparing(c -> c.getUser().getFullName()))
                 .map(this::toResponse)
                 .toList();
     }
@@ -61,29 +58,42 @@ public class CoachServiceImpl implements CoachService {
         CoachProfile coach = findCoach(coachProfileId);
         Set<Specialty> specialties = request.specialtyIds().stream()
                 .map(id -> specialtyRepository.findById(id)
-                        .orElseThrow(() -> new ResourceNotFoundException(
-                                "Specialty not found: " + id)))
+                        .orElseThrow(() -> new ResourceNotFoundException("Specialty not found: " + id)))
                 .collect(Collectors.toSet());
         coach.setSpecialties(specialties);
         return toResponse(coachProfileRepository.save(coach));
     }
 
-    // ── helpers ───────────────────────────────────────────────────────────────
+    @Override
+    @Transactional
+    public CoachProfileResponse acknowledgeRejection(Long coachProfileId) {
+        CoachProfile coach = findCoach(coachProfileId);
+        coach.setRejectionSeen(true);
+        return toResponse(coachProfileRepository.save(coach));
+    }
+
+    // ── helpers ────────────────────────────────────────────────────────────────
 
     private CoachProfile findCoach(Long coachProfileId) {
         return coachProfileRepository.findById(coachProfileId)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Coach not found: " + coachProfileId));
+                .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + coachProfileId));
     }
 
-    private CoachProfileResponse toResponse(CoachProfile coach) {
-        List<String> specialtyNames = coach.getSpecialties().stream()
-                .map(Specialty::getName).sorted().toList();
+    public CoachProfileResponse toResponse(CoachProfile coach) {
+        List<String> specialtyNames = coach.getSpecialties() == null ? List.of() :
+                coach.getSpecialties().stream().map(Specialty::getName).sorted().toList();
 
-        String pendingRejection = (coach.getApprovalStatus() ==
-                com.example.fitlink.common.model.ApprovalStatus.REJECTED
+        String pendingRejection = (coach.getApprovalStatus() == ApprovalStatus.REJECTED
                 && Boolean.FALSE.equals(coach.getRejectionSeen()))
                 ? coach.getRejectionReason() : null;
+
+        // Gym affiliation display: prefer the linked platform gym name, fall back to free-text
+        String affiliatedGymDisplay = null;
+        if (coach.getAffiliatedGym() != null) {
+            affiliatedGymDisplay = coach.getAffiliatedGym().getBusinessName();
+        } else if (coach.getAffiliatedGymName() != null && !coach.getAffiliatedGymName().isBlank()) {
+            affiliatedGymDisplay = coach.getAffiliatedGymName();
+        }
 
         return new CoachProfileResponse(
                 coach.getId(),
@@ -99,8 +109,10 @@ public class CoachServiceImpl implements CoachService {
                 pendingRejection,
                 specialtyNames,
                 coach.getGymRevenueSharePercentage(),
-                null,  // certificationPdfStatus — now in coach_certifications table
-                null   // certificationPdfRejection
+                null,   // certificationPdfStatus — now in coach_certifications
+                null,   // certificationPdfRejection
+                coach.getUser().getDateOfBirth(),
+                affiliatedGymDisplay
         );
     }
 }

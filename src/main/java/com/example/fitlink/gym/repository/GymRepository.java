@@ -23,7 +23,6 @@ public interface GymRepository extends JpaRepository<Gym, Long> {
                 OR LOWER(g.businessName) LIKE :pattern
                 OR LOWER(g.city)         LIKE :pattern
               )
-            ORDER BY g.businessName ASC
             """)
     List<Gym> search(
             @Param("search")  String search,
