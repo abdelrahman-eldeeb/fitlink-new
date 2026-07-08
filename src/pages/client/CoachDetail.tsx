@@ -98,9 +98,22 @@ export function ClientCoachDetail() {
     navigate(`/client/coach/${id}/confirm`, { state: { slot } })
   }
 
+  // Group slots by date for the date-picker UI
+  const slotsByDate = slots.reduce<Record<string, AvailabilitySlotResponse[]>>((acc, s) => {
+    const d = String(s.slotDate)
+    ;(acc[d] = acc[d] ?? []).push(s)
+    return acc
+  }, {})
+
+  const availableDates = Object.keys(slotsByDate).sort()
+  const [selectedDate, setSelectedDate] = useState<string | null>(
+    availableDates[0] ?? null
+  )
+
+  const slotsForDate = selectedDate ? (slotsByDate[selectedDate] ?? []) : []
+
   return (
     <>
-      {/* Cert modal (full-screen overlay with back button) */}
       {viewingCert && (
         <CertModal cert={viewingCert} onClose={() => setViewingCert(null)} />
       )}
@@ -109,7 +122,6 @@ export function ClientCoachDetail() {
         <TopHeader title={coach.fullName} showBack />
         <div className="px-5 space-y-4 pb-8">
 
-          {/* Avatar + name + city */}
           <Card className="flex items-center gap-4">
             <div className="w-16 h-16 rounded-full bg-teal-100 flex items-center justify-center
                             text-2xl font-bold text-teal-700 flex-shrink-0">
@@ -124,40 +136,27 @@ export function ClientCoachDetail() {
                     Online available
                   </span>
                 )}
-                {coach.isIndependent
-                  ? (
-                    <span className="text-xs bg-ink-100 text-ink-600 px-2 py-0.5 rounded-pill">
-                      Independent
-                    </span>
-                  ) : (
-                    <span className="text-xs bg-ink-100 text-ink-600 px-2 py-0.5 rounded-pill">
-                      Gym affiliated
-                    </span>
-                  )
-                }
+                <span className="text-xs bg-ink-100 text-ink-600 px-2 py-0.5 rounded-pill">
+                  {coach.isIndependent ? 'Independent' : 'Gym affiliated'}
+                </span>
               </div>
             </div>
           </Card>
 
-          {/* Profile details */}
           <Card>
             <p className="font-semibold text-ink-900 mb-2">About</p>
-            <InfoRow label="Date of birth"      value={coach.dateOfBirth
+            <InfoRow label="Date of birth" value={coach.dateOfBirth
               ? new Date(coach.dateOfBirth).toLocaleDateString(undefined, {
-                  year: 'numeric', month: 'long', day: 'numeric'
-                })
-              : null}
-            />
-            <InfoRow label="City"               value={coach.city} />
-            <InfoRow label="Experience"         value={
+                  year: 'numeric', month: 'long', day: 'numeric' })
+              : null} />
+            <InfoRow label="City"              value={coach.city} />
+            <InfoRow label="Experience"        value={
               coach.experienceYears != null
                 ? `${coach.experienceYears} year${coach.experienceYears !== 1 ? 's' : ''}`
-                : null
-            } />
-            <InfoRow label="Gym affiliation"    value={coach.affiliatedGymDisplay} />
+                : null} />
+            <InfoRow label="Gym affiliation"   value={coach.affiliatedGymDisplay} />
           </Card>
 
-          {/* Bio */}
           {coach.bio && (
             <Card>
               <p className="font-semibold text-ink-900 mb-2">Bio</p>
@@ -165,7 +164,6 @@ export function ClientCoachDetail() {
             </Card>
           )}
 
-          {/* Experience description */}
           {coach.experienceDescription && (
             <Card>
               <p className="font-semibold text-ink-900 mb-2">Experience</p>
@@ -173,7 +171,6 @@ export function ClientCoachDetail() {
             </Card>
           )}
 
-          {/* Specialties */}
           {coach.specialtyNames.length > 0 && (
             <Card>
               <p className="font-semibold text-ink-900 mb-2">Specialties</p>
@@ -188,19 +185,15 @@ export function ClientCoachDetail() {
             </Card>
           )}
 
-          {/* Certifications — clickable, open in-app modal */}
           {certs.length > 0 && (
             <Card>
               <p className="font-semibold text-ink-900 mb-3">Certifications</p>
               <div className="space-y-2">
                 {certs.map(cert => (
-                  <button
-                    key={cert.id}
-                    onClick={() => setViewingCert(cert)}
+                  <button key={cert.id} onClick={() => setViewingCert(cert)}
                     className="w-full flex items-center justify-between p-3 rounded-xl
                                border border-ink-100 hover:border-teal-300 hover:bg-teal-50
-                               transition-colors text-left"
-                  >
+                               transition-colors text-left">
                     <div className="flex items-center gap-2">
                       <span className="text-base">
                         {cert.pdfData.startsWith('data:image/') ? '🖼️' : '📄'}
@@ -217,36 +210,53 @@ export function ClientCoachDetail() {
             </Card>
           )}
 
-          {/* Available slots */}
+          {/* ── Book a session ── */}
           <div>
-            <p className="font-semibold text-ink-900 mb-3">
-              Available Slots {slots.length > 0 && `(${slots.length})`}
-            </p>
-            {slots.length === 0 ? (
+            <p className="font-semibold text-ink-900 mb-3">Book a Session</p>
+
+            {availableDates.length === 0 ? (
               <p className="text-sm text-ink-500">No open slots at the moment.</p>
             ) : (
-              <div className="space-y-2">
-                {slots.map(slot => (
-                  <Card key={slot.id} className="flex justify-between items-center">
-                    <div>
+              <>
+                {/* Date chips */}
+                <div className="flex gap-2 overflow-x-auto pb-2 mb-3 -mx-1 px-1">
+                  {availableDates.map(d => {
+                    const label = new Date(d).toLocaleDateString(undefined, {
+                      weekday: 'short', month: 'short', day: 'numeric',
+                    })
+                    const isSelected = d === selectedDate
+                    return (
+                      <button
+                        key={d}
+                        onClick={() => setSelectedDate(d)}
+                        className={`flex-shrink-0 px-4 py-2 rounded-pill text-sm font-semibold
+                                    border transition-colors ${
+                          isSelected
+                            ? 'bg-teal-600 text-white border-teal-600'
+                            : 'border-ink-200 text-ink-700 bg-white'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {/* Slots for selected date */}
+                <div className="space-y-2">
+                  {slotsForDate.map(slot => (
+                    <Card key={slot.id} className="flex justify-between items-center">
                       <p className="text-sm font-medium text-ink-900">
-                        {new Date(slot.slotDate).toLocaleDateString(undefined, {
-                          weekday: 'short', month: 'short', day: 'numeric',
-                        })}
-                      </p>
-                      <p className="text-xs text-ink-500">
                         {String(slot.startTime).slice(0, 5)} – {String(slot.endTime).slice(0, 5)}
                       </p>
-                    </div>
-                    <Button
-                      className="h-9 px-4 text-sm"
-                      onClick={() => handleBookSlot(slot)}
-                    >
-                      Book
-                    </Button>
-                  </Card>
-                ))}
-              </div>
+                      <Button className="h-9 px-4 text-sm"
+                        onClick={() => handleBookSlot(slot)}>
+                        Book
+                      </Button>
+                    </Card>
+                  ))}
+                </div>
+              </>
             )}
           </div>
 
