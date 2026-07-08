@@ -39,6 +39,8 @@ export interface CoachProfileResponse {
   gymRevenueSharePercentage: number | null
   certificationPdfStatus: string | null
   certificationPdfRejection: string | null
+  dateOfBirth: string | null              // shown on client-facing coach profile
+  affiliatedGymDisplay: string | null    // gym name (platform or "Other"), null if independent
 }
 
 export interface RegisterClientRequest {

@@ -32,7 +32,7 @@ export function Welcome() {
         <FLLogo size={72} className="mb-5" />
         <h1 className="text-3xl font-extrabold text-ink-900 tracking-tight">FitLink</h1>
         <p className="text-ink-500 mt-3 text-sm max-w-xs leading-relaxed">
-          Connect with certified coaches and premium gyms across Alexandria.
+          Connect with certified coaches and premium gyms.
           Book sessions, track progress, transform your lifestyle.
         </p>
       </div>

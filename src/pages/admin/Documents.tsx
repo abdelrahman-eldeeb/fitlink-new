@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
-import { Button } from '../../components/Button'
 import { Badge } from '../../components/Badge'
 import { Spinner, ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
@@ -43,14 +42,25 @@ const docApi = {
     ),
 }
 
+// Builds a viewable data URL from whatever format is stored:
+// - New format: full data URL already e.g. "data:image/jpeg;base64,..."
+// - Legacy format: bare base64 → assume PDF
+function toDataUrl(raw: string): string {
+  return raw.startsWith('data:') ? raw : `data:application/pdf;base64,${raw}`
+}
+
+function isImage(raw: string): boolean {
+  return raw.startsWith('data:image/')
+}
+
 type FilterTab = 'PENDING' | 'ALL'
 
 export function AdminDocuments() {
-  const [docs, setDocs] = useState<PendingDocument[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [busyId, setBusyId] = useState<string | null>(null)
-  const [filter, setFilter] = useState<FilterTab>('PENDING')
+  const [docs, setDocs]           = useState<PendingDocument[]>([])
+  const [loading, setLoading]     = useState(true)
+  const [error, setError]         = useState<string | null>(null)
+  const [busyId, setBusyId]       = useState<string | null>(null)
+  const [filter, setFilter]       = useState<FilterTab>('PENDING')
   const [rejectingDoc, setRejectingDoc] = useState<PendingDocument | null>(null)
 
   function load() {
@@ -63,21 +73,31 @@ export function AdminDocuments() {
 
   useEffect(load, [filter])
 
-  async function viewPdf(doc: PendingDocument) {
+  async function viewDocument(doc: PendingDocument) {
     const key = `${doc.documentType}-${doc.entityId}`
     setBusyId(key)
     try {
       const detail = await docApi.getDetail(doc.documentType, doc.entityId)
-      // Open in a new tab as a data URL — works in all modern browsers for PDFs
-      const win = window.open()
+      const url  = toDataUrl(detail.pdfBase64)
+      const img  = isImage(url)
+      const win  = window.open()
       if (win) {
-        win.document.write(
-          `<iframe src="data:application/pdf;base64,${detail.pdfBase64}"
-             style="width:100%;height:100vh;border:none"></iframe>`
-        )
+        if (img) {
+          // Image: render directly so admin can see the certificate photo
+          win.document.write(
+            `<body style="margin:0;background:#111;display:flex;justify-content:center;align-items:flex-start;min-height:100vh">
+               <img src="${url}" style="max-width:100%;height:auto;display:block" />
+             </body>`
+          )
+        } else {
+          // PDF: embed in iframe
+          win.document.write(
+            `<iframe src="${url}" style="width:100%;height:100vh;border:none"></iframe>`
+          )
+        }
       }
     } catch (err) {
-      setError('Could not load PDF.')
+      setError('Could not load document.')
     } finally {
       setBusyId(null)
     }
@@ -85,8 +105,7 @@ export function AdminDocuments() {
 
   async function approve(doc: PendingDocument) {
     const key = `${doc.documentType}-${doc.entityId}`
-    setBusyId(key)
-    setError(null)
+    setBusyId(key); setError(null)
     try {
       const updated = await docApi.review(doc.documentType, doc.entityId, 'APPROVED')
       setDocs(prev => prev.map(d =>
@@ -94,9 +113,7 @@ export function AdminDocuments() {
       ))
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not approve.')
-    } finally {
-      setBusyId(null)
-    }
+    } finally { setBusyId(null) }
   }
 
   async function handleReject(reason: string) {
@@ -104,8 +121,7 @@ export function AdminDocuments() {
     const doc = rejectingDoc
     setRejectingDoc(null)
     const key = `${doc.documentType}-${doc.entityId}`
-    setBusyId(key)
-    setError(null)
+    setBusyId(key); setError(null)
     try {
       const updated = await docApi.review(doc.documentType, doc.entityId, 'REJECTED', reason)
       setDocs(prev => prev.map(d =>
@@ -113,9 +129,7 @@ export function AdminDocuments() {
       ))
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not reject.')
-    } finally {
-      setBusyId(null)
-    }
+    } finally { setBusyId(null) }
   }
 
   const pending = docs.filter(d => d.status === 'PENDING').length
@@ -132,29 +146,22 @@ export function AdminDocuments() {
 
         <div className="flex gap-2 mb-4">
           {(['PENDING', 'ALL'] as FilterTab[]).map(f => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
+            <button key={f} onClick={() => setFilter(f)}
               className={`flex-1 h-10 rounded-pill text-sm font-semibold ${
                 filter === f ? 'bg-teal-600 text-white' : 'bg-ink-100 text-ink-500'
-              }`}
-            >
+              }`}>
               {f === 'PENDING' ? 'Pending' : 'All'}
             </button>
           ))}
         </div>
 
-        {loading ? (
-          <Spinner />
-        ) : docs.length === 0 ? (
-          <EmptyState
-            icon="📄"
-            title={filter === 'PENDING' ? 'No documents pending' : 'No documents uploaded yet'}
-          />
+        {loading ? <Spinner /> : docs.length === 0 ? (
+          <EmptyState icon="📄"
+            title={filter === 'PENDING' ? 'No documents pending' : 'No documents uploaded yet'} />
         ) : (
           <div className="space-y-3">
             {docs.map(doc => {
-              const key = `${doc.documentType}-${doc.entityId}`
+              const key    = `${doc.documentType}-${doc.entityId}`
               const isBusy = busyId === key
               return (
                 <Card key={key}>
@@ -163,8 +170,8 @@ export function AdminDocuments() {
                       <p className="font-semibold text-ink-900">{doc.entityName}</p>
                       <p className="text-xs text-ink-500">
                         {doc.documentType === 'COACH_CERTIFICATION'
-                          ? 'Coach Certification PDF'
-                          : 'Health Note Attachment PDF'}
+                          ? 'Coach Certification'
+                          : 'Health Note Attachment'}
                       </p>
                     </div>
                     <Badge tone={statusTone(doc.status) as any}>{doc.status}</Badge>
@@ -176,30 +183,21 @@ export function AdminDocuments() {
                     </div>
                   )}
 
-                  <div className="flex gap-2 flex-wrap">
-                    <button
-                      onClick={() => viewPdf(doc)}
-                      disabled={isBusy}
-                      className="text-xs font-semibold text-teal-700 underline"
-                    >
-                      {isBusy && busyId === key ? 'Loading…' : 'View PDF'}
+                  <div className="flex gap-3 flex-wrap">
+                    <button onClick={() => viewDocument(doc)} disabled={isBusy}
+                      className="text-xs font-semibold text-teal-700 underline">
+                      {isBusy ? 'Loading…' : 'View document'}
                     </button>
 
                     {doc.status !== 'APPROVED' && (
-                      <button
-                        onClick={() => approve(doc)}
-                        disabled={isBusy}
-                        className="text-xs font-semibold text-teal-700"
-                      >
+                      <button onClick={() => approve(doc)} disabled={isBusy}
+                        className="text-xs font-semibold text-teal-700">
                         ✓ Approve
                       </button>
                     )}
                     {doc.status !== 'REJECTED' && (
-                      <button
-                        onClick={() => setRejectingDoc(doc)}
-                        disabled={isBusy}
-                        className="text-xs font-semibold text-red-600"
-                      >
+                      <button onClick={() => setRejectingDoc(doc)} disabled={isBusy}
+                        className="text-xs font-semibold text-red-600">
                         ✗ Reject
                       </button>
                     )}
@@ -211,13 +209,10 @@ export function AdminDocuments() {
         )}
       </div>
 
-      <PromptModal
-        open={rejectingDoc !== null}
-        title="Reject document"
+      <PromptModal open={rejectingDoc !== null} title="Reject document"
         label="Reason (shown to the uploader)"
         onCancel={() => setRejectingDoc(null)}
-        onConfirm={handleReject}
-      />
+        onConfirm={handleReject} />
     </div>
   )
 }
