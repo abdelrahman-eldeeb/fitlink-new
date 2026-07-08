@@ -1,15 +1,12 @@
 package com.example.fitlink.admin.service;
 
-import com.example.fitlink.admin.dto.AdminDtos.RejectRequest;
-import com.example.fitlink.admin.dto.AdminDtos.SetGymRevenueShareRequest;
-import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.model.ApprovalStatus;
 import com.example.fitlink.gym.dto.GymDtos.GymResponse;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.gym.repository.GymRepository;
 import com.example.fitlink.specialty.model.Specialty;
-import com.example.fitlink.user.dto.UserDtos.CoachProfileResponse;
+import com.example.fitlink.user.dto.UserDtos.*;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.CoachProfileRepository;
 import lombok.RequiredArgsConstructor;
@@ -20,138 +17,98 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
-/**
- * US-10a - the gatekeeper for coaches and gyms going live on the platform.
- * Nothing else in the codebase flips a CoachProfile/Gym from PENDING to
- * APPROVED except the two approve* methods here.
- */
 public class AdminApprovalServiceImpl implements AdminApprovalService {
 
     private final CoachProfileRepository coachProfileRepository;
-    private final GymRepository gymRepository;
+    private final GymRepository          gymRepository;
 
-    /** toCoachResponse() reads coach.getSpecialties() (lazy collection) and
-     *  coach.getUser().getFullName() (lazy single-valued association) -
-     *  both need this method's whole body, including the mapping, to run
-     *  inside one transaction since open-in-view=false. */
-    @Override
-    @Transactional(readOnly = true)
+    @Override @Transactional(readOnly = true)
     public List<CoachProfileResponse> listPendingCoaches() {
-        return coachProfileRepository.findByApprovalStatus(ApprovalStatus.PENDING).stream()
-                .map(this::toCoachResponse)
-                .toList();
+        return coachProfileRepository.findByApprovalStatus(ApprovalStatus.PENDING)
+                .stream().map(this::toCoachResponse).toList();
     }
 
-    @Override
-    @Transactional
+    @Override @Transactional
     public CoachProfileResponse approveCoach(Long coachProfileId) {
-        CoachProfile coach = findCoach(coachProfileId);
-        coach.setApprovalStatus(ApprovalStatus.APPROVED);
-        coach.setRejectionReason(null);
-        return toCoachResponse(coachProfileRepository.save(coach));
+        CoachProfile c = findCoach(coachProfileId);
+        c.setApprovalStatus(ApprovalStatus.APPROVED); c.setRejectionReason(null);
+        return toCoachResponse(coachProfileRepository.save(c));
     }
 
-    @Override
-    @Transactional
+    @Override @Transactional
     public CoachProfileResponse rejectCoach(Long coachProfileId, RejectRequest request) {
-        CoachProfile coach = findCoach(coachProfileId);
-        coach.setApprovalStatus(ApprovalStatus.REJECTED);
-        coach.setRejectionReason(request.reason());
-        return toCoachResponse(coachProfileRepository.save(coach));
+        CoachProfile c = findCoach(coachProfileId);
+        c.setApprovalStatus(ApprovalStatus.REJECTED);
+        c.setRejectionReason(request.reason()); c.setRejectionSeen(false);
+        return toCoachResponse(coachProfileRepository.save(c));
     }
 
-    /** Admin types in whatever % was verbally agreed between the gym and
-     *  this specific coach - there's no platform-wide formula. Guarded so
-     *  you can't set a share for a coach who isn't even affiliated with a
-     *  gym, which would be a meaningless number with nothing to apply to. */
-    @Override
-    @Transactional
-    public CoachProfileResponse setGymRevenueShare(Long coachProfileId, SetGymRevenueShareRequest request) {
-        CoachProfile coach = findCoach(coachProfileId);
-        if (coach.getAffiliatedGym() == null) {
-            throw new ConflictException("Coach is not affiliated with a gym - nothing to split.");
-        }
-        coach.setGymRevenueSharePercentage(request.percentage());
-        return toCoachResponse(coachProfileRepository.save(coach));
+    @Override @Transactional
+    public CoachProfileResponse setGymRevenueShare(Long coachProfileId, SetGymRevenueShareRequest req) {
+        CoachProfile c = findCoach(coachProfileId);
+        c.setGymRevenueSharePercentage(req.percentage());
+        return toCoachResponse(coachProfileRepository.save(c));
     }
 
-    @Override
-    @Transactional(readOnly = true)
+    @Override @Transactional(readOnly = true)
     public List<GymResponse> listPendingGyms() {
-        return gymRepository.findByApprovalStatus(ApprovalStatus.PENDING).stream()
-                .map(this::toGymResponse)
-                .toList();
+        return gymRepository.findByApprovalStatus(ApprovalStatus.PENDING)
+                .stream().map(this::toGymResponse).toList();
     }
 
-    @Override
-    @Transactional
+    @Override @Transactional
     public GymResponse approveGym(Long gymId) {
-        Gym gym = findGym(gymId);
-        gym.setApprovalStatus(ApprovalStatus.APPROVED);
-        gym.setRejectionReason(null);
-        return toGymResponse(gymRepository.save(gym));
+        Gym g = findGym(gymId); g.setApprovalStatus(ApprovalStatus.APPROVED); g.setRejectionReason(null);
+        return toGymResponse(gymRepository.save(g));
     }
 
-    @Override
-    @Transactional
+    @Override @Transactional
     public GymResponse rejectGym(Long gymId, RejectRequest request) {
-        Gym gym = findGym(gymId);
-        gym.setApprovalStatus(ApprovalStatus.REJECTED);
-        gym.setRejectionReason(request.reason());
-        return toGymResponse(gymRepository.save(gym));
+        Gym g = findGym(gymId);
+        g.setApprovalStatus(ApprovalStatus.REJECTED); g.setRejectionReason(request.reason()); g.setRejectionSeen(false);
+        return toGymResponse(gymRepository.save(g));
     }
 
-    private CoachProfile findCoach(Long coachProfileId) {
-        return coachProfileRepository.findById(coachProfileId)
-                .orElseThrow(() -> new ResourceNotFoundException("Coach profile not found: " + coachProfileId));
+    private CoachProfile findCoach(Long id) {
+        return coachProfileRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + id));
     }
 
-    private Gym findGym(Long gymId) {
-        return gymRepository.findById(gymId)
-                .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + gymId));
+    private Gym findGym(Long id) {
+        return gymRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + id));
     }
 
-    private CoachProfileResponse toCoachResponse(CoachProfile coach) {
-        List<String> specialtyNames = coach.getSpecialties().stream()
-                .map(Specialty::getName).toList();
-        String pendingRejection = (coach.getApprovalStatus() == com.example.fitlink.common.model.ApprovalStatus.REJECTED
-                && Boolean.FALSE.equals(coach.getRejectionSeen()))
-                ? coach.getRejectionReason() : null;
+    private CoachProfileResponse toCoachResponse(CoachProfile c) {
+        List<String> specialtyNames = c.getSpecialties() == null ? List.of() :
+                c.getSpecialties().stream().map(Specialty::getName).toList();
+
+        String pendingRejection = (c.getApprovalStatus() == ApprovalStatus.REJECTED
+                && Boolean.FALSE.equals(c.getRejectionSeen())) ? c.getRejectionReason() : null;
+
+        String affiliatedGymDisplay = c.getAffiliatedGym() != null
+                ? c.getAffiliatedGym().getBusinessName()
+                : (c.getAffiliatedGymName() != null && !c.getAffiliatedGymName().isBlank()
+                   ? c.getAffiliatedGymName() : null);
+
         return new CoachProfileResponse(
-                coach.getId(),
-                coach.getUser().getId(),
-                coach.getUser().getFullName(),
-                coach.getBio(),
-                coach.getExperienceYears(),
-                coach.getExperienceDescription(),
-                coach.getIsIndependent(),
-                coach.getOffersOnline(),
-                coach.getCity(),
-                coach.getApprovalStatus().name(),
-                pendingRejection,
-                specialtyNames,
-                coach.getGymRevenueSharePercentage(),
-                null,  // certificationPdfStatus — in coach_certifications table now
-                null   // certificationPdfRejection
+                c.getId(), c.getUser().getId(), c.getUser().getFullName(), c.getBio(),
+                c.getExperienceYears(), c.getExperienceDescription(),
+                c.getIsIndependent(), c.getOffersOnline(), c.getCity(),
+                c.getApprovalStatus().name(), pendingRejection, specialtyNames,
+                c.getGymRevenueSharePercentage(),
+                null, null,                       // certPdfStatus, certPdfRejection (moved to coach_certifications)
+                c.getUser().getDateOfBirth(),      // ← new
+                affiliatedGymDisplay               // ← new
         );
     }
 
-    private GymResponse toGymResponse(Gym gym) {
-        String pendingRejection = (gym.getApprovalStatus() == com.example.fitlink.common.model.ApprovalStatus.REJECTED
-                && Boolean.FALSE.equals(gym.getRejectionSeen()))
-                ? gym.getRejectionReason() : null;
-        return new GymResponse(
-                gym.getId(),
-                gym.getBusinessName(),
-                gym.getBuildingNumber(),
-                gym.getStreetName(),
-                gym.getArea(),
-                gym.getAddress(),
-                gym.getCity(),
-                gym.getGovernorate(),
-                gym.getGoogleMapsUrl(),
-                gym.getApprovalStatus().name(),
-                pendingRejection
-        );
+    private GymResponse toGymResponse(Gym g) {
+        String pendingRejection = (g.getApprovalStatus() == ApprovalStatus.REJECTED
+                && Boolean.FALSE.equals(g.getRejectionSeen())) ? g.getRejectionReason() : null;
+        return new GymResponse(g.getId(), g.getBusinessName(), g.getBuildingNumber(),
+                g.getStreetName(), g.getArea(), g.getAddress(), g.getCity(),
+                g.getGovernorate(), g.getGoogleMapsUrl(), g.getApprovalStatus().name(),
+                pendingRejection);
     }
 }
