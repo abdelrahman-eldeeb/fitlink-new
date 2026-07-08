@@ -73,9 +73,8 @@ export function ClientCoachDetail() {
   const [slots, setSlots]   = useState<AvailabilitySlotResponse[]>([])
   const [certs, setCerts]   = useState<CertificationResponse[]>([])
   const [loading, setLoading] = useState(true)
-
-  // Which cert is open in the modal
   const [viewingCert, setViewingCert] = useState<CertificationResponse | null>(null)
+  const [selectedDate, setSelectedDate] = useState<string | null>(null)
 
   useEffect(() => {
     if (!coachProfileId) return
@@ -86,6 +85,9 @@ export function ClientCoachDetail() {
       certificationsApi.listApproved(id).catch(() => [] as CertificationResponse[]),
     ]).then(([c, s, cv]) => {
       setCoach(c); setSlots(s); setCerts(cv)
+      // Set the first available date as default once slots are loaded
+      const dates = [...new Set(s.map(sl => String(sl.slotDate)))].sort()
+      if (dates.length > 0) setSelectedDate(dates[0])
     }).finally(() => setLoading(false))
   }, [coachProfileId])
 
@@ -106,9 +108,6 @@ export function ClientCoachDetail() {
   }, {})
 
   const availableDates = Object.keys(slotsByDate).sort()
-  const [selectedDate, setSelectedDate] = useState<string | null>(
-    availableDates[0] ?? null
-  )
 
   const slotsForDate = selectedDate ? (slotsByDate[selectedDate] ?? []) : []
 
