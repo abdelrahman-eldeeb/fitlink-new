@@ -1,12 +1,14 @@
 package com.example.fitlink.admin.service;
 
+import com.example.fitlink.admin.dto.AdminDtos.RejectRequest;
+import com.example.fitlink.admin.dto.AdminDtos.SetGymRevenueShareRequest;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.model.ApprovalStatus;
 import com.example.fitlink.gym.dto.GymDtos.GymResponse;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.gym.repository.GymRepository;
 import com.example.fitlink.specialty.model.Specialty;
-import com.example.fitlink.user.dto.UserDtos.*;
+import com.example.fitlink.user.dto.UserDtos.CoachProfileResponse;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.CoachProfileRepository;
 import lombok.RequiredArgsConstructor;
@@ -65,9 +67,12 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
     @Override @Transactional
     public GymResponse rejectGym(Long gymId, RejectRequest request) {
         Gym g = findGym(gymId);
-        g.setApprovalStatus(ApprovalStatus.REJECTED); g.setRejectionReason(request.reason()); g.setRejectionSeen(false);
+        g.setApprovalStatus(ApprovalStatus.REJECTED);
+        g.setRejectionReason(request.reason()); g.setRejectionSeen(false);
         return toGymResponse(gymRepository.save(g));
     }
+
+    // ── helpers ───────────────────────────────────────────────────────────────
 
     private CoachProfile findCoach(Long id) {
         return coachProfileRepository.findById(id)
@@ -97,9 +102,9 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
                 c.getIsIndependent(), c.getOffersOnline(), c.getCity(),
                 c.getApprovalStatus().name(), pendingRejection, specialtyNames,
                 c.getGymRevenueSharePercentage(),
-                null, null,                       // certPdfStatus, certPdfRejection (moved to coach_certifications)
-                c.getUser().getDateOfBirth(),      // ← new
-                affiliatedGymDisplay               // ← new
+                null, null,
+                c.getUser().getDateOfBirth(),
+                affiliatedGymDisplay
         );
     }
 
