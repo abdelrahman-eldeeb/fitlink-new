@@ -37,16 +37,17 @@ public class BookingServiceImpl implements BookingService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Slot not found: " + request.availabilitySlotId()));
 
-        if (Boolean.TRUE.equals(slot.getIsBooked())) {
+        if (Boolean.TRUE.equals(slot.getIsBooked()))
             throw new ConflictException("This slot is already booked.");
-        }
 
-        Long coachId   = slot.getCoach().getId();
-        Long clientId  = client.getId();
+        Long coachId  = slot.getCoach().getId();
+        Long clientId = client.getId();
 
         // ── Rule 1: one session per day per coach ─────────────────────────────
-        if (bookingRepository.existsByClientIdAndCoachIdOnDate(
-                clientId, coachId, slot.getSlotDate())) {
+        LocalDateTime dayStart = slot.getSlotDate().atStartOfDay();
+        LocalDateTime dayEnd   = dayStart.plusDays(1);
+        if (bookingRepository.existsByClientIdAndCoachIdBetween(
+                clientId, coachId, dayStart, dayEnd)) {
             throw new ConflictException(
                     "You already have a booking with this coach on " + slot.getSlotDate()
                     + ". Only one session per day is allowed.");
@@ -65,10 +66,11 @@ public class BookingServiceImpl implements BookingService {
         slot.setIsBooked(true);
         availabilitySlotRepository.save(slot);
 
+        // ── git Booking entity uses field name "slot", not "availabilitySlot" ──
         Booking booking = bookingRepository.save(Booking.builder()
                 .client(client)
                 .coach(slot.getCoach())
-                .availabilitySlot(slot)
+                .slot(slot)                  // matches git entity: private AvailabilitySlot slot
                 .sessionType(sessionType)
                 .status(BookingStatus.CONFIRMED)
                 .scheduledStart(LocalDateTime.of(slot.getSlotDate(), slot.getStartTime()))

@@ -5,7 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface BookingRepository extends JpaRepository<Booking, Long> {
@@ -16,37 +16,47 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Query("SELECT b FROM Booking b WHERE b.coach.id = :coachId ORDER BY b.scheduledStart DESC")
     List<Booking> findByCoachIdOrderByScheduledStartDesc(@Param("coachId") Long coachId);
 
+    /**
+     * Used by WorkoutPlanServiceImpl — kept as String to avoid breaking that caller.
+     * Passes "ONLINE" as a literal; Hibernate maps it to the enum value stored in DB.
+     */
     @Query("""
             SELECT CASE WHEN COUNT(b) > 0 THEN true ELSE false END
             FROM Booking b
-            WHERE b.client.id = :clientId
-              AND b.coach.id  = :coachId
-              AND b.sessionType IN (com.example.fitlink.booking.model.SessionType.IN_PERSON,
-                                   com.example.fitlink.booking.model.SessionType.INDIVIDUAL,
-                                   com.example.fitlink.booking.model.SessionType.ONLINE,
-                                   com.example.fitlink.booking.model.SessionType.ASSESSMENT_IN_PERSON,
-                                   com.example.fitlink.booking.model.SessionType.ASSESSMENT_ONLINE)
+            WHERE b.coach.id   = :coachId
+              AND b.client.id  = :clientId
+              AND b.sessionType = :sessionType
             """)
     boolean existsByCoachIdAndClientIdAndSessionType(
-            @Param("coachId")   Long coachId,
-            @Param("clientId")  Long clientId,
-            @Param("sessionType") com.example.fitlink.booking.model.SessionType sessionType);
+            @Param("coachId")      Long   coachId,
+            @Param("clientId")     Long   clientId,
+            @Param("sessionType")  String sessionType);
 
-    /** Rule: one session per day per coach per client. */
+    /**
+     * One-session-per-day rule: check the full day range with LocalDateTime
+     * so we avoid CAST() which is non-standard JPQL.
+     * dayStart = slotDate.atStartOfDay(), dayEnd = dayStart.plusDays(1)
+     */
     @Query("""
             SELECT CASE WHEN COUNT(b) > 0 THEN true ELSE false END
             FROM Booking b
-            WHERE b.client.id = :clientId
-              AND b.coach.id  = :coachId
-              AND CAST(b.scheduledStart AS date) = :slotDate
-              AND b.status   <> 'CANCELLED'
+            WHERE b.client.id        = :clientId
+              AND b.coach.id         = :coachId
+              AND b.scheduledStart  >= :dayStart
+              AND b.scheduledStart   < :dayEnd
+              AND b.status          <> 'CANCELLED'
             """)
-    boolean existsByClientIdAndCoachIdOnDate(
-            @Param("clientId") Long clientId,
-            @Param("coachId")  Long coachId,
-            @Param("slotDate") LocalDate slotDate);
+    boolean existsByClientIdAndCoachIdBetween(
+            @Param("clientId")  Long          clientId,
+            @Param("coachId")   Long          coachId,
+            @Param("dayStart")  LocalDateTime dayStart,
+            @Param("dayEnd")    LocalDateTime dayEnd);
 
-    /** Assessment rule: only available if client has NO completed session with this coach. */
+    /**
+     * Assessment-only-for-new-clients rule.
+     * Comparing b.status to the string literal 'COMPLETED' works with
+     * @Enumerated(EnumType.STRING) in Hibernate 6.
+     */
     @Query("""
             SELECT CASE WHEN COUNT(b) > 0 THEN true ELSE false END
             FROM Booking b
