@@ -194,6 +194,8 @@ export function ClientMyBookings() {
       await load()
     } catch { showToast('Could not submit issue.') }
   }
+
+  async function handleRaiseDispute(reason: string) {
     if (!user || disputeBookingId === null) return
     const id = disputeBookingId
     setDisputeBookingId(null)

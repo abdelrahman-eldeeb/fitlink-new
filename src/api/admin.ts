@@ -1,5 +1,32 @@
 import { api } from './client'
-import type { DisputeResponse } from '../types'
+import type { CoachProfileResponse, GymResponse, DisputeResponse } from '../types'
+
+// ── Admin approval ────────────────────────────────────────────────────────────
+
+export const adminApi = {
+  listPendingCoaches: () =>
+    api.get<CoachProfileResponse[]>('/api/admin/coaches/pending'),
+
+  approveCoach: (id: number) =>
+    api.post<CoachProfileResponse>(`/api/admin/coaches/${id}/approve`),
+
+  rejectCoach: (id: number, req: { reason: string }) =>
+    api.post<CoachProfileResponse>(`/api/admin/coaches/${id}/reject`, req),
+
+  setGymRevenueShare: (coachId: number, percentage: number) =>
+    api.patch<CoachProfileResponse>(`/api/admin/coaches/${coachId}/revenue-share`, { percentage }),
+
+  listPendingGyms: () =>
+    api.get<GymResponse[]>('/api/admin/gyms/pending'),
+
+  approveGym: (id: number) =>
+    api.post<GymResponse>(`/api/admin/gyms/${id}/approve`),
+
+  rejectGym: (id: number, req: { reason: string }) =>
+    api.post<GymResponse>(`/api/admin/gyms/${id}/reject`, req),
+}
+
+// ── Disputes ──────────────────────────────────────────────────────────────────
 
 export const disputesApi = {
   getByBookingId: (bookingId: number) =>
@@ -14,7 +41,6 @@ export const disputesApi = {
     raisedByUserId: number
     reason: string
   }) => {
-    // Route to the correct endpoint based on which id is provided
     if (req.classRegistrationId) {
       return api.post<DisputeResponse>(
         `/api/class-registrations/${req.classRegistrationId}/dispute`,
@@ -31,4 +57,7 @@ export const disputesApi = {
     api.patch<DisputeResponse>(`/api/admin/disputes/${disputeId}/resolve`, {
       resolutionNotes, refundIssued,
     }),
+
+  listOpen: () =>
+    api.get<DisputeResponse[]>('/api/disputes/open'),
 }
