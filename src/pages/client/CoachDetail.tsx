@@ -9,7 +9,6 @@ import { useAuth } from '../../context/AuthContext'
 import { coachesApi } from '../../api/coaches'
 import { bookingsApi } from '../../api/bookings'
 import { certificationsApi, CertificationResponse } from '../../api/certifications'
-import { certificationsApi, CertificationResponse } from '../../api/certifications'
 import type { CoachProfileResponse, AvailabilitySlotResponse } from '../../types'
 
 // ── Document viewer modal ─────────────────────────────────────────────────────
