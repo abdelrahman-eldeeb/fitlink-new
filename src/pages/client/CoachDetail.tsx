@@ -9,12 +9,13 @@ import { useAuth } from '../../context/AuthContext'
 import { coachesApi } from '../../api/coaches'
 import { bookingsApi } from '../../api/bookings'
 import { certificationsApi, CertificationResponse } from '../../api/certifications'
+import { certificationsApi, CertificationResponse } from '../../api/certifications'
 import type { CoachProfileResponse, AvailabilitySlotResponse } from '../../types'
 
 // ── Document viewer modal ─────────────────────────────────────────────────────
 
 function CertModal({ cert, onClose }: { cert: CertificationResponse; onClose: () => void }) {
-  const isImage = cert.pdfData.startsWith('data:image/')
+  const isImage = cert?.pdfData?.startsWith('data:image/') ?? false
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-white">
@@ -31,19 +32,13 @@ function CertModal({ cert, onClose }: { cert: CertificationResponse; onClose: ()
 
       {/* Document */}
       <div className="flex-1 overflow-auto bg-ink-50 flex items-start justify-center">
-        {isImage ? (
-          <img
-            src={cert.pdfData}
-            alt={cert.title}
-            className="max-w-full h-auto"
-          />
+        {isImage && cert.pdfData ? (
+          <img src={cert.pdfData} alt={cert.title} className="max-w-full h-auto" />
+        ) : cert.pdfData ? (
+          <iframe src={cert.pdfData} title={cert.title}
+            className="w-full h-full border-none" style={{ minHeight: '80vh' }} />
         ) : (
-          <iframe
-            src={cert.pdfData}
-            title={cert.title}
-            className="w-full h-full border-none"
-            style={{ minHeight: '80vh' }}
-          />
+          <p className="text-sm text-ink-500 mt-8">Document not available.</p>
         )}
       </div>
     </div>
@@ -76,6 +71,11 @@ export function ClientCoachDetail() {
   const [viewingCert, setViewingCert] = useState<CertificationResponse | null>(null)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
 
+  // Session-type modal state
+  const [bookingSlot, setBookingSlot]             = useState<AvailabilitySlotResponse | null>(null)
+  const [hasCompletedSession, setHasCompletedSession] = useState(false)
+  const [sameDayError, setSameDayError]           = useState<string | null>(null)
+
   useEffect(() => {
     if (!coachProfileId) return
     const id = Number(coachProfileId)
@@ -83,9 +83,13 @@ export function ClientCoachDetail() {
       coachesApi.getById(id),
       bookingsApi.listOpenSlots(id),
       certificationsApi.listApproved(id).catch(() => [] as CertificationResponse[]),
-    ]).then(([c, s, cv]) => {
+      profileId ? bookingsApi.listForClient(profileId).catch(() => []) : Promise.resolve([]),
+    ]).then(([c, s, cv, clientBookings]) => {
       setCoach(c); setSlots(s); setCerts(cv)
-      // Set the first available date as default once slots are loaded
+      const completed = (clientBookings as any[]).some(
+        (b: any) => b.coachProfileId === id && b.status === 'COMPLETED'
+      )
+      setHasCompletedSession(completed)
       const dates = [...new Set(s.map(sl => String(sl.slotDate)))].sort()
       if (dates.length > 0) setSelectedDate(dates[0])
     }).finally(() => setLoading(false))
@@ -96,8 +100,33 @@ export function ClientCoachDetail() {
 
   const id = Number(coachProfileId)
 
+  const SESSION_TYPES = [
+    { value: 'INDIVIDUAL',           label: 'Individual',           desc: '1-on-1 in-person session',     assessment: false },
+    { value: 'ONLINE',               label: 'Online',               desc: 'Remote coaching session',       assessment: false },
+    { value: 'ASSESSMENT_IN_PERSON', label: 'Assessment (In Person)', desc: 'Initial in-person fitness assessment', assessment: true },
+    { value: 'ASSESSMENT_ONLINE',    label: 'Assessment (Online)',  desc: 'Initial online fitness assessment',  assessment: true },
+  ]
+
   function handleBookSlot(slot: AvailabilitySlotResponse) {
-    navigate(`/client/coach/${id}/confirm`, { state: { slot } })
+    setSameDayError(null)
+    // Same-day check: does this client already have a booking on this date with this coach?
+    const slotDate = String(slot.slotDate)
+    const alreadyBookedToday = (slots as any).__clientBookings?.some(
+      (b: any) => b.coachProfileId === id
+        && b.status !== 'CANCELLED'
+        && new Date(b.scheduledStart).toISOString().slice(0, 10) === slotDate
+    )
+    if (alreadyBookedToday) {
+      setSameDayError('You already have a session with this coach on this day.')
+      return
+    }
+    setBookingSlot(slot)
+  }
+
+  function handleSelectSessionType(type: string, label: string) {
+    const slot = bookingSlot!
+    setBookingSlot(null)
+    navigate(`/client/coach/${id}/confirm`, { state: { slot, sessionType: type, sessionLabel: label } })
   }
 
   // Group slots by date for the date-picker UI
@@ -115,6 +144,53 @@ export function ClientCoachDetail() {
     <>
       {viewingCert && (
         <CertModal cert={viewingCert} onClose={() => setViewingCert(null)} />
+      )}
+
+      {/* Session type selection modal */}
+      {bookingSlot && (
+        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-6">
+          <div className="bg-white rounded-card w-full p-6 shadow-xl">
+            <p className="font-bold text-ink-900 mb-1">Choose session type</p>
+            <p className="text-sm text-ink-500 mb-4">
+              {new Date(bookingSlot.slotDate).toLocaleDateString(undefined, {
+                weekday: 'short', month: 'short', day: 'numeric',
+              })}
+              {' · '}{String(bookingSlot.startTime).slice(0,5)} – {String(bookingSlot.endTime).slice(0,5)}
+            </p>
+            <div className="space-y-2">
+              {SESSION_TYPES.map(t => {
+                const disabled = t.assessment && hasCompletedSession
+                return (
+                  <button key={t.value} disabled={disabled}
+                    onClick={() => handleSelectSessionType(t.value, t.label)}
+                    className={`w-full flex items-start gap-3 p-3 rounded-xl border-2 text-left
+                                transition-colors ${
+                      disabled
+                        ? 'border-ink-100 bg-ink-50 opacity-50 cursor-not-allowed'
+                        : 'border-ink-200 hover:border-teal-500 hover:bg-teal-50'
+                    }`}>
+                    <div className="flex-1">
+                      <p className={`text-sm font-semibold ${disabled ? 'text-ink-400' : 'text-ink-900'}`}>
+                        {t.label}
+                      </p>
+                      <p className="text-xs text-ink-500">{t.desc}</p>
+                      {disabled && (
+                        <p className="text-xs text-amber-600 mt-0.5">
+                          Only available for first-time clients
+                        </p>
+                      )}
+                    </div>
+                    {!disabled && <span className="text-teal-600 text-sm mt-0.5">→</span>}
+                  </button>
+                )
+              })}
+            </div>
+            <button onClick={() => setBookingSlot(null)}
+              className="w-full text-xs text-ink-500 py-3 mt-2">
+              Cancel
+            </button>
+          </div>
+        </div>
       )}
 
       <div>
@@ -195,7 +271,7 @@ export function ClientCoachDetail() {
                                transition-colors text-left">
                     <div className="flex items-center gap-2">
                       <span className="text-base">
-                        {cert.pdfData.startsWith('data:image/') ? '🖼️' : '📄'}
+                        {cert?.pdfData?.startsWith('data:image/') ?? false ? '🖼️' : '📄'}
                       </span>
                       <p className="text-sm font-medium text-ink-900">{cert.title}</p>
                     </div>
@@ -212,6 +288,13 @@ export function ClientCoachDetail() {
           {/* ── Book a session ── */}
           <div>
             <p className="font-semibold text-ink-900 mb-3">Book a Session</p>
+
+            {sameDayError && (
+              <div className="bg-amber-50 border border-amber-100 text-amber-700 text-xs
+                              rounded-xl px-4 py-3 mb-3">
+                {sameDayError}
+              </div>
+            )}
 
             {availableDates.length === 0 ? (
               <p className="text-sm text-ink-500">No open slots at the moment.</p>

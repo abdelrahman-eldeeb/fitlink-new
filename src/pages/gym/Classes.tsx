@@ -9,38 +9,60 @@ import { useAuth } from '../../context/AuthContext'
 import { schedulesApi } from '../../api/schedules'
 import type { ClassScheduleResponse } from '../../types'
 
+// ── helpers ───────────────────────────────────────────────────────────────────
+
+function todayStr()       { return new Date().toISOString().slice(0, 10) }
+function currentTimeStr() {
+  const n = new Date()
+  return `${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`
+}
+
+// ── Component ─────────────────────────────────────────────────────────────────
+
 export function GymClasses() {
   const { profileId } = useAuth()
   const [classes, setClasses] = useState<ClassScheduleResponse[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
+  const [error,   setError]   = useState<string | null>(null)
+  const [toast,   setToast]   = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
 
-  // Form fields
-  const [className, setClassName]   = useState('')
-  const [classDate, setClassDate]   = useState('')
-  const [startTime, setStartTime]   = useState('')
-  const [endTime, setEndTime]       = useState('')
+  const [className,  setClassName]  = useState('')
+  const [classDate,  setClassDate]  = useState('')
+  const [startTime,  setStartTime]  = useState('')
+  const [endTime,    setEndTime]    = useState('')
   const [totalSlots, setTotalSlots] = useState('10')
-  const [priceEgp, setPriceEgp]     = useState('')   // ← new: class price
+  const [priceEgp,   setPriceEgp]   = useState('')
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
 
   async function load() {
     if (!profileId) return
     setLoading(true)
-    try {
-      const list = await schedulesApi.listUpcoming(profileId)
-      setClasses(list)
-    } finally { setLoading(false) }
+    schedulesApi.listUpcoming(profileId).then(setClasses).finally(() => setLoading(false))
   }
 
   useEffect(() => { load() }, [profileId])
 
+  // Minimum time is current time when class is today, otherwise unrestricted
+  const isToday    = classDate === todayStr()
+  const minTime    = isToday ? currentTimeStr() : '00:00'
+
   async function handleCreate() {
-    if (!profileId || !className || !classDate || !startTime || !endTime || !totalSlots) return
-    setCreating(true); setError(null)
+    if (!profileId || !className || !classDate || !startTime || !endTime) return
+    setError(null)
+
+    // Past-time guard: block if class is today and start time has already passed
+    if (isToday && startTime <= currentTimeStr()) {
+      setError(`Start time must be after the current time (${currentTimeStr()}).`)
+      return
+    }
+    if (endTime <= startTime) {
+      setError('End time must be after start time.')
+      return
+    }
+
+    setCreating(true)
     try {
       await schedulesApi.createClass(profileId, {
         className,
@@ -51,7 +73,6 @@ export function GymClasses() {
         coachProfileId: null,
         priceEgp: priceEgp ? parseFloat(priceEgp) : 0,
       })
-      // Reset form
       setClassName(''); setClassDate(''); setStartTime('')
       setEndTime(''); setTotalSlots('10'); setPriceEgp('')
       showToast('Class scheduled ✓')
@@ -82,76 +103,52 @@ export function GymClasses() {
             <div className="space-y-3">
               <div>
                 <label className="text-xs font-medium text-ink-700 mb-1 block">Class name</label>
-                <input
-                  value={className}
-                  onChange={e => setClassName(e.target.value)}
+                <input value={className} onChange={e => setClassName(e.target.value)}
                   placeholder="e.g. HIIT, Yoga, Spinning"
-                  className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none
-                             focus:border-teal-500"
-                />
+                  className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
               </div>
-
               <div>
                 <label className="text-xs font-medium text-ink-700 mb-1 block">Date</label>
-                <input
-                  type="date"
-                  value={classDate}
-                  onChange={e => setClassDate(e.target.value)}
-                  min={new Date().toISOString().slice(0, 10)}
-                  className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none
-                             focus:border-teal-500"
-                />
+                <input type="date" value={classDate} onChange={e => {
+                    setClassDate(e.target.value)
+                    // Clear times when date changes so stale past-times aren't silently kept
+                    setStartTime(''); setEndTime('')
+                  }}
+                  min={todayStr()}
+                  className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
               </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-medium text-ink-700 mb-1 block">Start</label>
-                  <input type="time" value={startTime} onChange={e => setStartTime(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none
-                               focus:border-teal-500" />
+                  <label className="text-xs font-medium text-ink-700 mb-1 block">
+                    Start{isToday && <span className="text-ink-400"> (after {currentTimeStr()})</span>}
+                  </label>
+                  <input type="time" value={startTime} min={minTime}
+                    onChange={e => setStartTime(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
                 </div>
                 <div>
                   <label className="text-xs font-medium text-ink-700 mb-1 block">End</label>
-                  <input type="time" value={endTime} onChange={e => setEndTime(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none
-                               focus:border-teal-500" />
+                  <input type="time" value={endTime}
+                    min={startTime || minTime}
+                    onChange={e => setEndTime(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
                 </div>
               </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-medium text-ink-700 mb-1 block">Total slots</label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={totalSlots}
-                    onChange={e => setTotalSlots(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none
-                               focus:border-teal-500"
-                  />
+                  <input type="number" min="1" value={totalSlots} onChange={e => setTotalSlots(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-ink-700 mb-1 block">
-                    Price (EGP)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={priceEgp}
-                    onChange={e => setPriceEgp(e.target.value)}
-                    placeholder="0.00"
-                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none
-                               focus:border-teal-500"
-                  />
+                  <label className="text-xs font-medium text-ink-700 mb-1 block">Price (EGP)</label>
+                  <input type="number" min="0" step="0.01" value={priceEgp}
+                    onChange={e => setPriceEgp(e.target.value)} placeholder="0.00"
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
                 </div>
               </div>
-
-              <Button
-                fullWidth
-                disabled={creating || !className || !classDate || !startTime || !endTime}
-                onClick={handleCreate}
-              >
+              <Button fullWidth disabled={creating || !className || !classDate || !startTime || !endTime}
+                onClick={handleCreate}>
                 {creating ? 'Scheduling…' : 'Schedule Class'}
               </Button>
             </div>
@@ -177,7 +174,7 @@ export function GymClasses() {
                     {new Date(c.classDate).toLocaleDateString(undefined, {
                       weekday: 'short', month: 'short', day: 'numeric',
                     })}
-                    {' · '}{String(c.startTime).slice(0, 5)} – {String(c.endTime).slice(0, 5)}
+                    {' · '}{String(c.startTime).slice(0,5)} – {String(c.endTime).slice(0,5)}
                   </p>
                   {c.priceEgp != null && parseFloat(String(c.priceEgp)) > 0 && (
                     <p className="text-sm font-semibold text-teal-700 mt-1">

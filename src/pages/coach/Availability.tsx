@@ -9,21 +9,31 @@ import { sessionTypesApi } from '../../api/sessionTypes'
 import type { PricingResponse } from '../../api/sessionTypes'
 import type { AvailabilitySlotResponse, SessionTypeResponse } from '../../types'
 
+// ── helpers ───────────────────────────────────────────────────────────────────
+
+function todayStr()       { return new Date().toISOString().slice(0, 10) }
+function currentTimeStr() {
+  const n = new Date()
+  return `${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`
+}
+
+// ── Component ─────────────────────────────────────────────────────────────────
+
 export function CoachAvailability() {
   const { profileId } = useAuth()
-  const [slots, setSlots] = useState<AvailabilitySlotResponse[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
+  const [slots, setSlots]           = useState<AvailabilitySlotResponse[]>([])
+  const [loading, setLoading]       = useState(true)
+  const [error, setError]           = useState<string | null>(null)
+  const [toast, setToast]           = useState<string | null>(null)
 
   const [slotDate, setSlotDate]     = useState('')
   const [startTime, setStartTime]   = useState('')
   const [endTime, setEndTime]       = useState('')
   const [addingSlot, setAddingSlot] = useState(false)
 
-  const [sessionTypes, setSessionTypes] = useState<SessionTypeResponse[]>([])
-  const [prices, setPrices]             = useState<Record<number, string>>({})
-  const [savingPrices, setSavingPrices] = useState(false)
+  const [sessionTypes, setSessionTypes]   = useState<SessionTypeResponse[]>([])
+  const [prices, setPrices]               = useState<Record<number, string>>({})
+  const [savingPrices, setSavingPrices]   = useState(false)
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
 
@@ -49,9 +59,25 @@ export function CoachAvailability() {
 
   useEffect(() => { loadAll() }, [profileId])
 
+  // Minimum time is now if the selected date is today
+  const isToday = slotDate === todayStr()
+  const minTime = isToday ? currentTimeStr() : '00:00'
+
   async function handleAddSlot() {
     if (!profileId || !slotDate || !startTime || !endTime) return
-    setAddingSlot(true); setError(null)
+    setError(null)
+
+    // Past-time guard
+    if (isToday && startTime <= currentTimeStr()) {
+      setError(`Start time must be after the current time (${currentTimeStr()}).`)
+      return
+    }
+    if (endTime <= startTime) {
+      setError('End time must be after start time.')
+      return
+    }
+
+    setAddingSlot(true)
     try {
       await bookingsApi.createSlot(profileId, { slotDate, startTime, endTime })
       setSlotDate(''); setStartTime(''); setEndTime('')
@@ -99,16 +125,11 @@ export function CoachAvailability() {
                   <div key={t.id} className="flex items-center gap-3">
                     <span className="text-sm text-ink-700 flex-1">{t.name}</span>
                     <span className="text-xs text-ink-400">EGP</span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
+                    <input type="number" min="0" step="0.01"
                       value={prices[t.id] ?? ''}
                       onChange={e => setPrices(p => ({ ...p, [t.id]: e.target.value }))}
                       placeholder="0.00"
-                      className="w-24 h-9 px-2 text-right rounded-xl border border-ink-200 text-sm
-                                 outline-none focus:border-teal-500"
-                    />
+                      className="w-24 h-9 px-2 text-right rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
                   </div>
                 ))}
               </div>
@@ -126,34 +147,30 @@ export function CoachAvailability() {
             <div className="space-y-3">
               <div>
                 <label className="text-xs font-medium text-ink-700 mb-1 block">Date</label>
-                <input
-                  type="date"
-                  value={slotDate}
-                  onChange={e => setSlotDate(e.target.value)}
-                  min={new Date().toISOString().slice(0, 10)}
-                  className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none
-                             focus:border-teal-500"
-                />
+                <input type="date" value={slotDate}
+                  onChange={e => { setSlotDate(e.target.value); setStartTime(''); setEndTime('') }}
+                  min={todayStr()}
+                  className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-medium text-ink-700 mb-1 block">Start</label>
-                  <input type="time" value={startTime} onChange={e => setStartTime(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none
-                               focus:border-teal-500" />
+                  <label className="text-xs font-medium text-ink-700 mb-1 block">
+                    Start{isToday && <span className="text-ink-400"> (after {currentTimeStr()})</span>}
+                  </label>
+                  <input type="time" value={startTime} min={minTime}
+                    onChange={e => setStartTime(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
                 </div>
                 <div>
                   <label className="text-xs font-medium text-ink-700 mb-1 block">End</label>
-                  <input type="time" value={endTime} onChange={e => setEndTime(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none
-                               focus:border-teal-500" />
+                  <input type="time" value={endTime}
+                    min={startTime || minTime}
+                    onChange={e => setEndTime(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
                 </div>
               </div>
-              <Button
-                fullWidth
-                disabled={addingSlot || !slotDate || !startTime || !endTime}
-                onClick={handleAddSlot}
-              >
+              <Button fullWidth disabled={addingSlot || !slotDate || !startTime || !endTime}
+                onClick={handleAddSlot}>
                 {addingSlot ? 'Adding…' : 'Add Slot'}
               </Button>
             </div>
@@ -176,7 +193,7 @@ export function CoachAvailability() {
                       })}
                     </p>
                     <p className="text-xs text-ink-500">
-                      {s.startTime.slice(0, 5)} – {s.endTime.slice(0, 5)}
+                      {s.startTime.slice(0,5)} – {s.endTime.slice(0,5)}
                     </p>
                   </div>
                   <span className="text-xs font-medium text-teal-600 bg-teal-50 px-2 py-1 rounded-full">

@@ -7,15 +7,15 @@ export interface CertificationResponse {
   status: 'PENDING' | 'APPROVED' | 'REJECTED'
   rejectionReason: string | null
   uploadedAt: string
-  pdfData: string   // full data URL (data:application/pdf or data:image/*)
+  pdfData?: string   // only present when backend returns it (approved certs for clients)
 }
 
 export const certificationsApi = {
-  /** All certs for a coach (used by the coach themselves). */
+  /** Coach sees all their own certs (all statuses, no pdfData in list). */
   list: (coachProfileId: number) =>
     api.get<CertificationResponse[]>(`/api/coaches/${coachProfileId}/certifications`),
 
-  /** Only APPROVED certs — used by the client-facing profile view. */
+  /** Client sees only APPROVED certs with pdfData for viewing. */
   listApproved: (coachProfileId: number) =>
     api.get<CertificationResponse[]>(
       `/api/coaches/${coachProfileId}/certifications?approvedOnly=true`
@@ -23,7 +23,8 @@ export const certificationsApi = {
 
   add: (coachProfileId: number, title: string, pdfData: string) =>
     api.post<CertificationResponse>(`/api/coaches/${coachProfileId}/certifications`, {
-      title, pdfData,
+      title,
+      pdfData,
     }),
 
   delete: (coachProfileId: number, certId: number) =>
