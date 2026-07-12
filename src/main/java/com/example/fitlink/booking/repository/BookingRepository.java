@@ -17,16 +17,16 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     List<Booking> findByCoachIdOrderByScheduledStartDesc(@Param("coachId") Long coachId);
 
     /**
-     * Used by WorkoutPlanServiceImpl — kept as String to avoid breaking that caller.
-     * Passes "ONLINE" as a literal; Hibernate maps it to the enum value stored in DB.
+     * Used by WorkoutPlanServiceImpl which passes "ONLINE" as a plain String.
+     * Native SQL bypasses Hibernate 6's enum-type inference on the JPQL
+     * b.sessionType = :sessionType comparison (which would reject a String param).
      */
-    @Query("""
-            SELECT CASE WHEN COUNT(b) > 0 THEN true ELSE false END
-            FROM Booking b
-            WHERE b.coach.id   = :coachId
-              AND b.client.id  = :clientId
-              AND b.sessionType = :sessionType
-            """)
+    @Query(value = "SELECT CASE WHEN COUNT(*) > 0 THEN TRUE ELSE FALSE END " +
+                   "FROM bookings " +
+                   "WHERE coach_profile_id = :coachId " +
+                   "  AND client_profile_id = :clientId " +
+                   "  AND session_type = :sessionType",
+           nativeQuery = true)
     boolean existsByCoachIdAndClientIdAndSessionType(
             @Param("coachId")      Long   coachId,
             @Param("clientId")     Long   clientId,

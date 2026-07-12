@@ -70,7 +70,7 @@ public class BookingServiceImpl implements BookingService {
         Booking booking = bookingRepository.save(Booking.builder()
                 .client(client)
                 .coach(slot.getCoach())
-                .slot(slot)                  // matches git entity: private AvailabilitySlot slot
+                .availabilitySlot(slot)      // entity field is named availabilitySlot (from entity-fix.zip)
                 .sessionType(sessionType)
                 .status(BookingStatus.CONFIRMED)
                 .scheduledStart(LocalDateTime.of(slot.getSlotDate(), slot.getStartTime()))
