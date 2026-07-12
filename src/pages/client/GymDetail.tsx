@@ -33,7 +33,9 @@ export function ClientGymDetail() {
   async function loadClasses() {
     if (!gymId) return
     const list = await schedulesApi.listUpcoming(Number(gymId)).catch(() => [])
-    setClasses(list)
+    // Filter out classes whose start time has already passed
+    const now = new Date()
+    setClasses(list.filter(c => new Date(`${c.classDate}T${String(c.startTime).slice(0,5)}`) > now))
   }
 
   useEffect(() => {

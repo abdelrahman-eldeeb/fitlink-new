@@ -25,7 +25,9 @@ function isFuture(str: string) { return new Date(str) > new Date() }
 function classEnd(r: ClientClassRegistration)   { return `${r.classDate}T${r.endTime}` }
 function classStart(r: ClientClassRegistration) { return `${r.classDate}T${r.startTime}` }
 
-const DONE_KEY = 'fitlink_session_done'
+const DONE_KEY       = 'fitlink_session_done'
+const CLASS_DONE_KEY = 'fitlink_class_done'
+
 function getDone(): Set<number> {
   try { return new Set(JSON.parse(localStorage.getItem(DONE_KEY) ?? '[]')) }
   catch { return new Set() }
@@ -33,6 +35,14 @@ function getDone(): Set<number> {
 function markDone(id: number) {
   const s = getDone(); s.add(id)
   localStorage.setItem(DONE_KEY, JSON.stringify([...s]))
+}
+function getClassDone(): Set<number> {
+  try { return new Set(JSON.parse(localStorage.getItem(CLASS_DONE_KEY) ?? '[]')) }
+  catch { return new Set() }
+}
+function markClassDone(id: number) {
+  const s = getClassDone(); s.add(id)
+  localStorage.setItem(CLASS_DONE_KEY, JSON.stringify([...s]))
 }
 
 // ── Filter types ──────────────────────────────────────────────────────────────
@@ -46,7 +56,8 @@ export function ClientMyBookings() {
   const { profileId, user } = useAuth()
   const [bookings, setBookings]   = useState<BookingResponse[]>([])
   const [classRegs, setClassRegs] = useState<ClientClassRegistration[]>([])
-  const [disputes, setDisputes]   = useState<Record<number, DisputeResponse>>({})
+  const [bookingDisputes, setBookingDisputes] = useState<Record<number, DisputeResponse>>({})
+  const [classDisputes,   setClassDisputes]   = useState<Record<number, DisputeResponse>>({})
   const [loading, setLoading]     = useState(true)
   const [busyId, setBusyId]       = useState<string | null>(null)
   const [toast, setToast]         = useState<string | null>(null)
@@ -57,6 +68,8 @@ export function ClientMyBookings() {
 
   // Modals
   const [promptBooking, setPromptBooking]           = useState<BookingResponse | null>(null)
+  const [promptClass,   setPromptClass]             = useState<ClientClassRegistration | null>(null)
+  const [disputeClassReg, setDisputeClassReg]       = useState<ClientClassRegistration | null>(null)
   const [disputeBookingId, setDisputeBookingId]     = useState<number | null>(null)
   const [cancelBookingId, setCancelBookingId]       = useState<number | null>(null)
   const [cancelClassReg, setCancelClassReg]         = useState<ClientClassRegistration | null>(null)
@@ -73,19 +86,36 @@ export function ClientMyBookings() {
       setBookings(list)
       setClassRegs(regs)
 
+      // Load disputes for confirmed bookings
       const settled = await Promise.allSettled(
         list.filter(b => b.status === 'CONFIRMED')
-          .map(b => disputesApi.getByBookingId(b.id).then(d => ({ bookingId: b.id, dispute: d })))
+          .map(b => disputesApi.getByBookingId(b.id).then(d => ({ id: b.id, dispute: d })))
       )
-      const map: Record<number, DisputeResponse> = {}
-      settled.forEach(r => { if (r.status === 'fulfilled') map[r.value.bookingId] = r.value.dispute })
-      setDisputes(map)
+      const bMap: Record<number, DisputeResponse> = {}
+      settled.forEach(r => { if (r.status === 'fulfilled') bMap[r.value.id] = r.value.dispute })
+      setBookingDisputes(bMap)
+
+      // Load disputes for registered class registrations
+      const classSettled = await Promise.allSettled(
+        regs.filter(r => r.status === 'REGISTERED')
+          .map(r => disputesApi.getByClassRegId(r.id).then(d => ({ id: r.id, dispute: d })))
+      )
+      const cMap: Record<number, DisputeResponse> = {}
+      classSettled.forEach(r => { if (r.status === 'fulfilled') cMap[r.value.id] = r.value.dispute })
+      setClassDisputes(cMap)
 
       const done = getDone()
       const needsPrompt = list.find(
         b => b.status === 'CONFIRMED' && isPast(b.scheduledEnd) && !done.has(b.id)
       )
       if (needsPrompt) setPromptBooking(needsPrompt)
+
+      // Class popup: fires when a class has ended and hasn't been acknowledged
+      const classDone = getClassDone()
+      const needsClassPrompt = regs.find(
+        r => r.status === 'REGISTERED' && isPast(classEnd(r)) && !classDone.has(r.id)
+      )
+      if (needsClassPrompt) setPromptClass(needsClassPrompt)
     } finally { setLoading(false) }
   }
 
@@ -114,7 +144,7 @@ export function ClientMyBookings() {
       return r.status === 'REGISTERED' && isPast(classStart(r)) && isFuture(classEnd(r))
     } else {
       // Completed: class has fully ended OR was cancelled
-      return r.status === 'CANCELLED' || isPast(classEnd(r))
+      return r.status === 'CANCELLED' || (isPast(classEnd(r)) && getClassDone().has(r.id))
     }
   })
 
@@ -152,7 +182,18 @@ export function ClientMyBookings() {
     finally { setBusyId(null) }
   }
 
-  async function handleRaiseDispute(reason: string) {
+  async function handleRaiseClassDispute(reason: string) {
+    if (!user || !disputeClassReg) return
+    const reg = disputeClassReg
+    setDisputeClassReg(null)
+    markClassDone(reg.id)
+    setPromptClass(null)
+    try {
+      await disputesApi.raise({ classRegistrationId: reg.id, raisedByUserId: user.id, reason })
+      showToast('Issue reported — admin will review it.')
+      await load()
+    } catch { showToast('Could not submit issue.') }
+  }
     if (!user || disputeBookingId === null) return
     const id = disputeBookingId
     setDisputeBookingId(null)
@@ -211,7 +252,7 @@ export function ClientMyBookings() {
           ) : (
             <div className="space-y-3">
               {filteredSessions.map(b => {
-                const dispute = disputes[b.id]
+                const dispute = bookingDisputes[b.id]
                 const past    = isPast(b.scheduledEnd)
                 const future  = isFuture(b.scheduledStart)
                 const done    = getDone()
@@ -292,28 +333,57 @@ export function ClientMyBookings() {
             />
           ) : (
             <div className="space-y-3">
-              {filteredClasses.map(r => (
-                <Card key={r.id}>
-                  <div className="flex justify-between items-start mb-1">
-                    <p className="font-semibold text-ink-900">{r.className}</p>
-                    <Badge tone={r.status === 'REGISTERED' ? 'teal' : 'amber'}>{r.status}</Badge>
-                  </div>
-                  <p className="text-sm text-ink-500">
-                    {new Date(r.classDate).toLocaleDateString(undefined, {
-                      weekday: 'short', month: 'short', day: 'numeric',
-                    })}
-                    {' · '}{r.startTime} – {r.endTime}
-                  </p>
-                  <p className="text-xs text-ink-400 mt-0.5">{r.gymName}</p>
+              {filteredClasses.map(r => {
+                const classDispute = classDisputes[r.id]
+                return (
+                  <Card key={r.id}>
+                    <div className="flex justify-between items-start mb-1">
+                      <p className="font-semibold text-ink-900">{r.className}</p>
+                      {classDispute && !classDispute.resolvedAt
+                        ? <Badge tone="amber">Awaiting Admin Review</Badge>
+                        : <Badge tone={r.status === 'REGISTERED' ? 'teal' : 'amber'}>{r.status}</Badge>
+                      }
+                    </div>
+                    <p className="text-sm text-ink-500">
+                      {new Date(r.classDate).toLocaleDateString(undefined, {
+                        weekday: 'short', month: 'short', day: 'numeric',
+                      })}
+                      {' · '}{r.startTime} – {r.endTime}
+                    </p>
+                    <p className="text-xs text-ink-400 mt-0.5">{r.gymName}</p>
 
-                  {r.status === 'REGISTERED' && isFuture(classStart(r)) && (
-                    <button onClick={() => setCancelClassReg(r)}
-                      className="text-xs text-red-600 font-semibold mt-2 block">
-                      Cancel registration
-                    </button>
-                  )}
-                </Card>
-              ))}
+                    {classDispute?.resolvedAt && (
+                      <div className={`mt-2 rounded-xl p-3 text-xs ${
+                        classDispute.refundIssued
+                          ? 'bg-teal-50 border border-teal-100'
+                          : 'bg-amber-50 border border-amber-100'
+                      }`}>
+                        <p className={`font-semibold ${classDispute.refundIssued ? 'text-teal-700' : 'text-amber-700'}`}>
+                          Admin: {classDispute.refundIssued ? 'Refund issued ✓' : 'No refund'}
+                        </p>
+                        {classDispute.resolutionNotes && (
+                          <p className="text-ink-700 mt-1">{classDispute.resolutionNotes}</p>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex gap-3 mt-2">
+                      {r.status === 'REGISTERED' && isFuture(classStart(r)) && (
+                        <button onClick={() => setCancelClassReg(r)}
+                          className="text-xs text-red-600 font-semibold">
+                          Cancel registration
+                        </button>
+                      )}
+                      {isPast(classEnd(r)) && !classDispute && (
+                        <button onClick={() => setDisputeClassReg(r)}
+                          className="text-xs text-red-600 font-semibold">
+                          Report a problem
+                        </button>
+                      )}
+                    </div>
+                  </Card>
+                )
+              })}
             </div>
           )
         )}
@@ -348,6 +418,41 @@ export function ClientMyBookings() {
           </div>
         </div>
       )}
+
+      {/* "How was your class?" popup — fires after class ends */}
+      {promptClass && (
+        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
+          <div className="bg-white rounded-card w-full p-6 shadow-xl">
+            <p className="font-bold text-ink-900 text-center mb-1">How was your class?</p>
+            <p className="text-sm text-ink-500 text-center mb-5">
+              {promptClass.className} · {promptClass.gymName}
+            </p>
+            <div className="space-y-3">
+              <Button fullWidth onClick={() => {
+                markClassDone(promptClass.id)
+                setPromptClass(null)
+              }}>
+                ✓ Done
+              </Button>
+              <Button fullWidth variant="outline" onClick={() => {
+                setDisputeClassReg(promptClass)
+                setPromptClass(null)
+              }}>
+                Report an issue
+              </Button>
+              <button className="w-full text-xs text-ink-500 py-2"
+                onClick={() => setPromptClass(null)}>
+                Remind me later
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <PromptModal open={disputeClassReg !== null} title="Report a class problem"
+        label="What went wrong with this class?"
+        onCancel={() => setDisputeClassReg(null)}
+        onConfirm={handleRaiseClassDispute} />
 
       <PromptModal open={disputeBookingId !== null} title="Report a problem"
         label="What went wrong?" onCancel={() => setDisputeBookingId(null)}

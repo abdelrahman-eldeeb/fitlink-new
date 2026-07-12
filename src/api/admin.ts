@@ -1,46 +1,34 @@
 import { api } from './client'
-import type {
-  CoachProfileResponse,
-  DisputeResponse,
-  GymResponse,
-  RaiseDisputeRequest,
-  RejectRequest,
-  ResolveDisputeRequest,
-  SetGymRevenueShareRequest,
-  UserResponse,
-} from '../types'
-
-export const adminApi = {
-  listAllUsers: () => api.get<UserResponse[]>('/api/admin/users'),
-
-  listPendingCoaches: () => api.get<CoachProfileResponse[]>('/api/admin/coaches/pending'),
-  approveCoach: (coachProfileId: number) =>
-    api.patch<CoachProfileResponse>(`/api/admin/coaches/${coachProfileId}/approve`),
-  rejectCoach: (coachProfileId: number, req: RejectRequest) =>
-    api.patch<CoachProfileResponse>(`/api/admin/coaches/${coachProfileId}/reject`, req),
-  setGymRevenueShare: (coachProfileId: number, req: SetGymRevenueShareRequest) =>
-    api.patch<CoachProfileResponse>(`/api/admin/coaches/${coachProfileId}/gym-revenue-share`, req),
-
-  listPendingGyms: () => api.get<GymResponse[]>('/api/admin/gyms/pending'),
-  approveGym: (gymId: number) =>
-    api.patch<GymResponse>(`/api/admin/gyms/${gymId}/approve`),
-  rejectGym: (gymId: number, req: RejectRequest) =>
-    api.patch<GymResponse>(`/api/admin/gyms/${gymId}/reject`, req),
-}
+import type { DisputeResponse } from '../types'
 
 export const disputesApi = {
-  raise: (req: RaiseDisputeRequest) =>
-    api.post<DisputeResponse>('/api/disputes', req),
-
-  resolve: (disputeId: number, req: ResolveDisputeRequest) =>
-    api.patch<DisputeResponse>(`/api/disputes/${disputeId}/resolve`, req),
-
-  listOpen: () =>
-    api.get<DisputeResponse[]>('/api/disputes/open'),
-
-  // Used by MyBookings to show resolution status.
-  // Returns 404 (ApiError) if no dispute exists for this booking — callers
-  // should catch or use Promise.allSettled, not treat it as an error.
   getByBookingId: (bookingId: number) =>
-    api.get<DisputeResponse>(`/api/disputes/booking/${bookingId}`),
+    api.get<DisputeResponse>(`/api/bookings/${bookingId}/dispute`),
+
+  getByClassRegId: (classRegId: number) =>
+    api.get<DisputeResponse>(`/api/class-registrations/${classRegId}/dispute`),
+
+  raise: (req: {
+    bookingId?: number | null
+    classRegistrationId?: number | null
+    raisedByUserId: number
+    reason: string
+  }) => {
+    // Route to the correct endpoint based on which id is provided
+    if (req.classRegistrationId) {
+      return api.post<DisputeResponse>(
+        `/api/class-registrations/${req.classRegistrationId}/dispute`,
+        { raisedByUserId: req.raisedByUserId, reason: req.reason }
+      )
+    }
+    return api.post<DisputeResponse>(
+      `/api/bookings/${req.bookingId}/dispute`,
+      { raisedByUserId: req.raisedByUserId, reason: req.reason }
+    )
+  },
+
+  resolve: (disputeId: number, resolutionNotes: string, refundIssued: boolean) =>
+    api.patch<DisputeResponse>(`/api/admin/disputes/${disputeId}/resolve`, {
+      resolutionNotes, refundIssued,
+    }),
 }

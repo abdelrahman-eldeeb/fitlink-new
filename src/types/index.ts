@@ -335,7 +335,8 @@ export type DisputeStatus = 'OPEN' | 'RESOLVED' | 'REJECTED'
 
 export interface DisputeResponse {
   id: number
-  bookingId: number
+  bookingId: number | null
+  classRegistrationId: number | null
   reason: string
   status: DisputeStatus
   resolutionNotes: string | null
