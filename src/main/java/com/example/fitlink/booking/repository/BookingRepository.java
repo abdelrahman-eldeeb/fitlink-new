@@ -1,6 +1,7 @@
 package com.example.fitlink.booking.repository;
 
 import com.example.fitlink.booking.model.Booking;
+import com.example.fitlink.booking.model.SessionType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,20 +18,19 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     List<Booking> findByCoachIdOrderByScheduledStartDesc(@Param("coachId") Long coachId);
 
     /**
-     * Used by WorkoutPlanServiceImpl which passes "ONLINE" as a plain String.
-     * Native SQL bypasses Hibernate 6's enum-type inference on the JPQL
-     * b.sessionType = :sessionType comparison (which would reject a String param).
+     * Spring Data JPA automatically calls .name() on the SessionType enum
+     * when passing it to a native SQL query, so the DB string comparison works.
      */
     @Query(value = "SELECT CASE WHEN COUNT(*) > 0 THEN TRUE ELSE FALSE END " +
-                   "FROM bookings " +
-                   "WHERE coach_profile_id = :coachId " +
-                   "  AND client_profile_id = :clientId " +
-                   "  AND session_type = :sessionType",
-           nativeQuery = true)
+            "FROM bookings " +
+            "WHERE coach_profile_id = :coachId " +
+            "  AND client_profile_id = :clientId " +
+            "  AND session_type = :#{#sessionType.name()}",
+            nativeQuery = true)
     boolean existsByCoachIdAndClientIdAndSessionType(
-            @Param("coachId")      Long   coachId,
-            @Param("clientId")     Long   clientId,
-            @Param("sessionType")  String sessionType);
+            @Param("coachId")      Long        coachId,
+            @Param("clientId")     Long        clientId,
+            @Param("sessionType")  SessionType sessionType);
 
     /**
      * One-session-per-day rule: check the full day range with LocalDateTime
