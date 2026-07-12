@@ -149,7 +149,13 @@ export function ClientCoachDetail() {
       {bookingSlot && (
         <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-6">
           <div className="bg-white rounded-card w-full p-6 shadow-xl">
-            <p className="font-bold text-ink-900 mb-1">Choose session type</p>
+            <div className="flex items-center gap-3 mb-4">
+              <button onClick={() => setBookingSlot(null)}
+                className="text-sm font-semibold text-teal-600">
+                ← Back
+              </button>
+              <p className="font-bold text-ink-900">Choose session type</p>
+            </div>
             <p className="text-sm text-ink-500 mb-4">
               {new Date(bookingSlot.slotDate).toLocaleDateString(undefined, {
                 weekday: 'short', month: 'short', day: 'numeric',
@@ -184,10 +190,6 @@ export function ClientCoachDetail() {
                 )
               })}
             </div>
-            <button onClick={() => setBookingSlot(null)}
-              className="w-full text-xs text-ink-500 py-3 mt-2">
-              Cancel
-            </button>
           </div>
         </div>
       )}

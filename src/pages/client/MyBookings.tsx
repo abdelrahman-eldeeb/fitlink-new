@@ -38,7 +38,7 @@ function markDone(id: number) {
 // ── Filter types ──────────────────────────────────────────────────────────────
 
 type TypeTab   = 'sessions' | 'classes'
-type StatusTab = 'upcoming' | 'completed'
+type StatusTab = 'upcoming' | 'pending' | 'completed'
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
@@ -96,11 +96,13 @@ export function ClientMyBookings() {
   const filteredSessions = bookings.filter(b => {
     if (statusTab === 'upcoming') {
       return b.status === 'CONFIRMED' && isFuture(b.scheduledStart)
+    } else if (statusTab === 'pending') {
+      // Ongoing (started but not ended) OR past-but-unfinalized
+      return b.status === 'CONFIRMED' && isPast(b.scheduledStart)
     } else {
-      // completed = past confirmed, explicitly completed, or cancelled
       return b.status === 'COMPLETED' ||
              b.status === 'CANCELLED' ||
-             (b.status === 'CONFIRMED' && isPast(b.scheduledEnd))
+             (b.status === 'CONFIRMED' && isPast(b.scheduledEnd) && getDone().has(b.id))
     }
   })
 
@@ -183,14 +185,14 @@ export function ClientMyBookings() {
 
         {/* Status toggle: Upcoming | Completed */}
         <div className="flex gap-2 mb-4">
-          {(['upcoming', 'completed'] as StatusTab[]).map(s => (
+          {(['upcoming', 'pending', 'completed'] as StatusTab[]).map(s => (
             <button key={s} onClick={() => setStatusTab(s)}
-              className={`flex-1 h-9 rounded-pill text-sm font-medium border transition-colors ${
+              className={`flex-1 h-9 rounded-pill text-xs font-medium border transition-colors ${
                 statusTab === s
                   ? 'bg-teal-600 text-white border-teal-600'
                   : 'border-ink-200 text-ink-600'
               }`}>
-              {s === 'upcoming' ? 'Upcoming' : 'Completed'}
+              {s === 'upcoming' ? 'Upcoming' : s === 'pending' ? 'Pending' : 'Completed'}
             </button>
           ))}
         </div>
@@ -199,8 +201,8 @@ export function ClientMyBookings() {
           filteredSessions.length === 0 ? (
             <EmptyState
               icon={<CalendarIcon active size={28} />}
-              title={statusTab === 'upcoming' ? 'No upcoming sessions' : 'No completed sessions'}
-              description={statusTab === 'upcoming' ? 'Book a coach to get started.' : ''}
+              title={statusTab === 'upcoming' ? 'No upcoming sessions' : statusTab === 'pending' ? 'No pending sessions' : 'No completed sessions'}
+              description={statusTab === 'upcoming' ? 'Book a coach to get started.' : statusTab === 'pending' ? 'Sessions awaiting review will appear here.' : ''}
             />
           ) : (
             <div className="space-y-3">
@@ -218,7 +220,10 @@ export function ClientMyBookings() {
                           weekday: 'short', month: 'short', day: 'numeric',
                         })}
                       </p>
-                      <Badge tone={statusTone(b.status)}>{b.status}</Badge>
+                      {dispute && !dispute.resolvedAt
+                        ? <Badge tone="amber">Awaiting Admin Review</Badge>
+                        : <Badge tone={statusTone(b.status)}>{b.status}</Badge>
+                      }
                     </div>
                     <p className="text-sm text-ink-500">
                       {new Date(b.scheduledStart).toLocaleTimeString(undefined, {
@@ -326,6 +331,7 @@ export function ClientMyBookings() {
                 {busyId === `complete-${promptBooking.id}` ? 'Saving…' : '✓ Mark as completed'}
               </Button>
               <Button fullWidth variant="outline" onClick={() => {
+                markDone(promptBooking.id)
                 setPromptBooking(null); setDisputeBookingId(promptBooking.id)
               }}>
                 Report an issue
