@@ -109,7 +109,11 @@ export function ClientMyBookings() {
   const filteredClasses = classRegs.filter(r => {
     if (statusTab === 'upcoming') {
       return r.status === 'REGISTERED' && isFuture(classStart(r))
+    } else if (statusTab === 'pending') {
+      // Ongoing: class has started but not yet ended
+      return r.status === 'REGISTERED' && isPast(classStart(r)) && isFuture(classEnd(r))
     } else {
+      // Completed: class has fully ended OR was cancelled
       return r.status === 'CANCELLED' || isPast(classEnd(r))
     }
   })
@@ -220,7 +224,7 @@ export function ClientMyBookings() {
                           weekday: 'short', month: 'short', day: 'numeric',
                         })}
                       </p>
-                      {dispute && !dispute.resolvedAt
+                      {dispute && dispute.status === 'OPEN'
                         ? <Badge tone="amber">Awaiting Admin Review</Badge>
                         : <Badge tone={statusTone(b.status)}>{b.status}</Badge>
                       }
@@ -283,7 +287,7 @@ export function ClientMyBookings() {
           filteredClasses.length === 0 ? (
             <EmptyState
               icon={<UsersIcon active size={28} />}
-              title={statusTab === 'upcoming' ? 'No upcoming classes' : 'No completed classes'}
+              title={statusTab === 'upcoming' ? 'No upcoming classes' : statusTab === 'pending' ? 'No ongoing classes' : 'No completed classes'}
               description={statusTab === 'upcoming' ? 'Register for a gym class to get started.' : ''}
             />
           ) : (

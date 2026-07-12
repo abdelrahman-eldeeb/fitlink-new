@@ -25,6 +25,8 @@ const SESSION_TYPE_LABELS: Record<string, string> = {
   IN_PERSON:            'In Person',
 }
 
+type PayMethod = 'VISA' | 'CASH'
+
 export function ClientConfirmBooking() {
   const { coachProfileId } = useParams()
   const navigate = useNavigate()
@@ -38,6 +40,7 @@ export function ClientConfirmBooking() {
 
   const [price, setPrice]             = useState<number | null>(null)
   const [loadingPrice, setLoadingPrice] = useState(true)
+  const [payMethod, setPayMethod]     = useState<PayMethod>('VISA')
   const [submitting, setSubmitting]   = useState(false)
   const [error, setError]             = useState<string | null>(null)
 
@@ -65,15 +68,33 @@ export function ClientConfirmBooking() {
   async function handleConfirm() {
     setSubmitting(true); setError(null)
     try {
-      const booking = await bookingsApi.createBooking({
-        clientProfileId: profileId!,
-        availabilitySlotId: slot.id,
-        sessionType,
-        price: price ?? 0,
-      })
-      navigate(`/client/pay/${booking.id}`, { replace: true })
+      if (payMethod === 'CASH') {
+        // Cash: create booking now — no payment needed
+        const booking = await bookingsApi.createBooking({
+          clientProfileId: profileId!,
+          availabilitySlotId: slot.id,
+          sessionType,
+          price: price ?? 0,
+        })
+        navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
+      } else {
+        // Visa: go to payment page FIRST — booking is created only after payment succeeds
+        navigate(`/client/pay/pending`, {
+          replace: true,
+          state: {
+            pendingBooking: {
+              clientProfileId: profileId,
+              availabilitySlotId: slot.id,
+              sessionType,
+              price: price ?? 0,
+            },
+            displayPrice: price ?? 0,
+            sessionLabel,
+          },
+        })
+      }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not create booking.')
+      setError(err instanceof ApiError ? err.message : 'Could not book.')
     } finally { setSubmitting(false) }
   }
 
@@ -101,11 +122,31 @@ export function ClientConfirmBooking() {
             <p className="text-sm text-amber-700">Price not set by coach — confirm directly.</p>
           )}
         </Card>
+        <Card>
+          <p className="text-xs font-medium text-ink-600 mb-3">Payment method</p>
+          <div className="flex gap-3">
+            {(['VISA', 'CASH'] as PayMethod[]).map(m => (
+              <button key={m} onClick={() => setPayMethod(m)}
+                className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
+                            transition-colors ${
+                  payMethod === m ? 'border-teal-600 bg-teal-50' : 'border-ink-200'
+                }`}>
+                <span className="text-xl">{m === 'VISA' ? '💳' : '💵'}</span>
+                <span className={`text-sm font-semibold ${payMethod === m ? 'text-teal-700' : 'text-ink-900'}`}>
+                  {m === 'VISA' ? 'Visa' : 'Cash'}
+                </span>
+                <span className="text-xs text-ink-500">
+                  {m === 'VISA' ? 'Pay online now' : 'Pay at session'}
+                </span>
+              </button>
+            ))}
+          </div>
+        </Card>
       </div>
 
       <div className="px-5 pb-6 pt-3 border-t border-ink-100">
         <Button fullWidth disabled={submitting || loadingPrice} onClick={handleConfirm}>
-          {submitting ? 'Booking…' : 'Proceed to Payment'}
+          {submitting ? 'Booking…' : payMethod === 'CASH' ? 'Book (Pay by Cash)' : 'Proceed to Payment'}
         </Button>
       </div>
     </div>
