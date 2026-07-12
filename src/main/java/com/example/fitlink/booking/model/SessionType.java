@@ -1,7 +1,9 @@
 package com.example.fitlink.booking.model;
 
-/** Delivery mode of a coaching session, used in US-03a search and US-05a booking. */
 public enum SessionType {
-    IN_PERSON,
-    ONLINE
+    IN_PERSON,           // kept for backward compat with existing bookings
+    ONLINE,
+    INDIVIDUAL,          // 1-on-1 in-person (replaces IN_PERSON for new bookings)
+    ASSESSMENT_IN_PERSON,
+    ASSESSMENT_ONLINE
 }

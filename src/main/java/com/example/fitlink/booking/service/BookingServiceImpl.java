@@ -22,32 +22,54 @@ import java.util.List;
 @RequiredArgsConstructor
 public class BookingServiceImpl implements BookingService {
 
-    private final BookingRepository bookingRepository;
-    private final AvailabilitySlotRepository availabilitySlotRepository;
-    private final ClientProfileRepository clientProfileRepository;
+    private final BookingRepository           bookingRepository;
+    private final AvailabilitySlotRepository  availabilitySlotRepository;
+    private final ClientProfileRepository     clientProfileRepository;
 
     @Override
     @Transactional
     public BookingResponse createBooking(CreateBookingRequest request) {
         ClientProfile client = clientProfileRepository.findById(request.clientProfileId())
-                .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + request.clientProfileId()));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Client not found: " + request.clientProfileId()));
 
         AvailabilitySlot slot = availabilitySlotRepository.findById(request.availabilitySlotId())
-                .orElseThrow(() -> new ResourceNotFoundException("Slot not found: " + request.availabilitySlotId()));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Slot not found: " + request.availabilitySlotId()));
 
         if (Boolean.TRUE.equals(slot.getIsBooked())) {
             throw new ConflictException("This slot is already booked.");
         }
 
+        Long coachId   = slot.getCoach().getId();
+        Long clientId  = client.getId();
+
+        // ── Rule 1: one session per day per coach ─────────────────────────────
+        if (bookingRepository.existsByClientIdAndCoachIdOnDate(
+                clientId, coachId, slot.getSlotDate())) {
+            throw new ConflictException(
+                    "You already have a booking with this coach on " + slot.getSlotDate()
+                    + ". Only one session per day is allowed.");
+        }
+
+        // ── Rule 2: assessment only for first-time clients ────────────────────
+        SessionType sessionType = SessionType.valueOf(request.sessionType());
+        if ((sessionType == SessionType.ASSESSMENT_IN_PERSON
+                || sessionType == SessionType.ASSESSMENT_ONLINE)
+                && bookingRepository.hasCompletedSessionWithCoach(clientId, coachId)) {
+            throw new ConflictException(
+                    "Assessment sessions are only available for clients who have not yet "
+                    + "completed a session with this coach.");
+        }
+
         slot.setIsBooked(true);
         availabilitySlotRepository.save(slot);
 
-        // request.sessionType() is a String in the DTO — valueOf converts it to the enum.
         Booking booking = bookingRepository.save(Booking.builder()
                 .client(client)
                 .coach(slot.getCoach())
                 .availabilitySlot(slot)
-                .sessionType(SessionType.valueOf(request.sessionType()))
+                .sessionType(sessionType)
                 .status(BookingStatus.CONFIRMED)
                 .scheduledStart(LocalDateTime.of(slot.getSlotDate(), slot.getStartTime()))
                 .scheduledEnd(LocalDateTime.of(slot.getSlotDate(), slot.getEndTime()))
@@ -89,15 +111,12 @@ public class BookingServiceImpl implements BookingService {
     @Transactional
     public BookingResponse cancelBooking(Long bookingId) {
         Booking booking = findBooking(bookingId);
-        if (booking.getStatus() != BookingStatus.CONFIRMED) {
+        if (booking.getStatus() != BookingStatus.CONFIRMED)
             throw new ConflictException("Only confirmed bookings can be cancelled.");
-        }
-        if (booking.getScheduledStart().isBefore(LocalDateTime.now())) {
+        if (booking.getScheduledStart().isBefore(LocalDateTime.now()))
             throw new ConflictException("Cannot cancel a booking that has already started.");
-        }
         booking.setStatus(BookingStatus.CANCELLED);
         bookingRepository.save(booking);
-        // Free the slot via native SQL — safe regardless of lazy-loading state.
         availabilitySlotRepository.unBookByBookingId(bookingId);
         return toResponse(booking);
     }
@@ -106,14 +125,11 @@ public class BookingServiceImpl implements BookingService {
     @Transactional
     public BookingResponse completeBooking(Long bookingId) {
         Booking booking = findBooking(bookingId);
-        if (booking.getStatus() != BookingStatus.CONFIRMED) {
+        if (booking.getStatus() != BookingStatus.CONFIRMED)
             throw new ConflictException("Only confirmed bookings can be marked as completed.");
-        }
         booking.setStatus(BookingStatus.COMPLETED);
         return toResponse(bookingRepository.save(booking));
     }
-
-    // ── helpers ───────────────────────────────────────────────────────────────
 
     private Booking findBooking(Long bookingId) {
         return bookingRepository.findById(bookingId)
