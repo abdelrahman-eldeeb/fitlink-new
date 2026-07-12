@@ -11,9 +11,14 @@ import java.util.Optional;
 
 public interface DisputeRepository extends JpaRepository<Dispute, Long> {
 
+    /** Used by DisputeServiceImpl.listOpen() */
     List<Dispute> findByStatus(DisputeStatus status);
 
-    /** booking is a @ManyToOne Booking entity — traversal via @Query. */
+    /** Session booking disputes */
     @Query("SELECT d FROM Dispute d WHERE d.booking.id = :bookingId")
     Optional<Dispute> findByBookingId(@Param("bookingId") Long bookingId);
+
+    /** Gym class registration disputes */
+    @Query("SELECT d FROM Dispute d WHERE d.classRegistration.id = :classRegId")
+    Optional<Dispute> findByClassRegistrationId(@Param("classRegId") Long classRegId);
 }
