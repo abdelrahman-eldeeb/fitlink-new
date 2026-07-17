@@ -1,9 +1,12 @@
 import { api } from './client'
-import type { CoachProfileResponse, GymResponse, DisputeResponse } from '../types'
+import type { CoachProfileResponse, GymResponse, DisputeResponse, UserResponse } from '../types'
 
 // ── Admin approval ────────────────────────────────────────────────────────────
 
 export const adminApi = {
+  listAllUsers: () =>
+    api.get<UserResponse[]>('/api/admin/users'),
+
   listPendingCoaches: () =>
     api.get<CoachProfileResponse[]>('/api/admin/coaches/pending'),
 
