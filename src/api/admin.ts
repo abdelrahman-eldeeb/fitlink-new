@@ -5,7 +5,7 @@ import type { CoachProfileResponse, GymResponse, DisputeResponse, UserResponse }
 
 export const adminApi = {
   listAllUsers: () =>
-    api.get<UserResponse[]>('/api/admin/users'),
+    api.get<UserResponse[]>('/api/users'),
 
   listPendingCoaches: () =>
     api.get<CoachProfileResponse[]>('/api/admin/coaches/pending'),
