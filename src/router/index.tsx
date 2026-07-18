@@ -43,6 +43,7 @@ import { GymProfile } from '../pages/gym/Profile'
 
 import { AdminLayout } from '../layouts/AdminLayout'
 import { AdminDashboard } from '../pages/admin/Dashboard'
+import { AdminUsers } from '../pages/admin/Users'
 import { AdminCoaches } from '../pages/admin/Coaches'
 import { AdminGyms } from '../pages/admin/Gyms'
 import { AdminDocuments } from '../pages/admin/Documents'
@@ -127,6 +128,7 @@ const router = createBrowserRouter([
     ),
     children: [
       { path: 'dashboard',    element: <AdminDashboard /> },
+      { path: 'users',        element: <AdminUsers /> },
       { path: 'coaches',      element: <AdminCoaches /> },
       { path: 'gyms',         element: <AdminGyms /> },
       { path: 'documents',    element: <AdminDocuments /> },
