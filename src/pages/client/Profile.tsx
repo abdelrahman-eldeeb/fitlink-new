@@ -1,12 +1,24 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TopHeader } from '../../components/TopHeader'
 import { ChartIcon, CalendarIcon, ChevronRightIcon } from '../../components/Icons'
 import { useAuth } from '../../context/AuthContext'
+import { usersApi } from '../../api/users'
+
+function formatEGP(amount: number) {
+  return `EGP ${amount.toFixed(2)}`
+}
 
 export function ClientProfile() {
   const { user, logout } = useAuth()
+  const [creditBalance, setCreditBalance] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (!user) return
+    usersApi.getClientProfile(user.id).then(p => setCreditBalance(p.creditBalance)).catch(() => {})
+  }, [user])
 
   return (
     <div className="pb-6">
@@ -23,6 +35,16 @@ export function ClientProfile() {
             <p className="text-sm text-ink-500 truncate">{user?.email}</p>
           </div>
         </Card>
+
+        {/* My Credit */}
+        {creditBalance !== null && creditBalance > 0 && (
+          <Card className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-ink-500">My Credit</p>
+              <p className="text-lg font-bold text-teal-700">{formatEGP(creditBalance)}</p>
+            </div>
+          </Card>
+        )}
 
         {/* My sections */}
         <div className="space-y-2">

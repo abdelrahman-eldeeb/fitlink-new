@@ -62,4 +62,7 @@ export const disputesApi = {
 
   listOpen: () =>
     api.get<DisputeResponse[]>('/api/disputes/open'),
+
+  redeem: (disputeId: number) =>
+    api.patch<DisputeResponse>(`/api/disputes/${disputeId}/redeem`),
 }

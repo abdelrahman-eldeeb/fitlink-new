@@ -126,16 +126,18 @@ export function ClientMyBookings() {
   const filteredSessions = bookings.filter(b => {
     const dispute = bookingDisputes[b.id]
     const awaitingReview = !!dispute && dispute.status === 'OPEN'
+    const disputeResolved = !!dispute && !!dispute.resolvedAt
     if (statusTab === 'upcoming') {
       return b.status === 'CONFIRMED' && isFuture(b.scheduledStart)
     } else if (statusTab === 'pending') {
       // Ongoing (started but not ended), past-but-unfinalized, or awaiting admin review
-      return awaitingReview || (b.status === 'CONFIRMED' && isPast(b.scheduledStart))
+      return awaitingReview || (b.status === 'CONFIRMED' && isPast(b.scheduledStart) && !disputeResolved)
     } else {
-      // Awaiting admin review stays in Pending until the dispute is resolved
+      // A resolved dispute (refund or not) always counts as completed
       return !awaitingReview && (
         b.status === 'COMPLETED' ||
         b.status === 'CANCELLED' ||
+        disputeResolved ||
         (b.status === 'CONFIRMED' && isPast(b.scheduledEnd) && getDone().has(b.id))
       )
     }
@@ -144,14 +146,15 @@ export function ClientMyBookings() {
   const filteredClasses = classRegs.filter(r => {
     const classDispute = classDisputes[r.id]
     const awaitingReview = !!classDispute && !classDispute.resolvedAt
+    const disputeResolved = !!classDispute && !!classDispute.resolvedAt
     if (statusTab === 'upcoming') {
       return r.status === 'REGISTERED' && isFuture(classStart(r))
     } else if (statusTab === 'pending') {
       // Ongoing (started but not ended), or awaiting admin review
       return awaitingReview || (r.status === 'REGISTERED' && isPast(classStart(r)) && isFuture(classEnd(r)))
     } else {
-      // Completed: class has fully ended OR was cancelled, and not awaiting admin review
-      return !awaitingReview && (r.status === 'CANCELLED' || (isPast(classEnd(r)) && getClassDone().has(r.id)))
+      // Completed: class has fully ended OR was cancelled, or a resolved dispute (refund or not)
+      return !awaitingReview && (r.status === 'CANCELLED' || disputeResolved || (isPast(classEnd(r)) && getClassDone().has(r.id)))
     }
   })
 
@@ -211,6 +214,16 @@ export function ClientMyBookings() {
       await disputesApi.raise({ bookingId: id, raisedByUserId: user.id, reason })
       showToast('Issue reported.'); await load()
     } catch { showToast('Could not submit issue.') }
+  }
+
+  async function handleRedeem(disputeId: number) {
+    setBusyId(`redeem-${disputeId}`)
+    try {
+      await disputesApi.redeem(disputeId)
+      showToast('Refund added to My Credit ✓')
+      await load()
+    } catch (e: any) { showToast(e?.message || 'Could not redeem refund.') }
+    finally { setBusyId(null) }
   }
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -305,6 +318,15 @@ export function ClientMyBookings() {
                         {dispute.resolutionNotes && (
                           <p className="text-ink-700 mt-1">{dispute.resolutionNotes}</p>
                         )}
+                        {dispute.refundIssued && !dispute.redeemed && (
+                          <Button fullWidth className="h-9 mt-2" disabled={busyId === `redeem-${dispute.id}`}
+                            onClick={() => handleRedeem(dispute.id)}>
+                            {busyId === `redeem-${dispute.id}` ? 'Redeeming…' : 'Redeem to My Credit'}
+                          </Button>
+                        )}
+                        {dispute.refundIssued && dispute.redeemed && (
+                          <p className="text-teal-700 font-semibold mt-2">✓ Redeemed to My Credit</p>
+                        )}
                       </div>
                     )}
                     {dispute && !dispute.resolvedAt && (
@@ -372,6 +394,15 @@ export function ClientMyBookings() {
                         </p>
                         {classDispute.resolutionNotes && (
                           <p className="text-ink-700 mt-1">{classDispute.resolutionNotes}</p>
+                        )}
+                        {classDispute.refundIssued && !classDispute.redeemed && (
+                          <Button fullWidth className="h-9 mt-2" disabled={busyId === `redeem-${classDispute.id}`}
+                            onClick={() => handleRedeem(classDispute.id)}>
+                            {busyId === `redeem-${classDispute.id}` ? 'Redeeming…' : 'Redeem to My Credit'}
+                          </Button>
+                        )}
+                        {classDispute.refundIssued && classDispute.redeemed && (
+                          <p className="text-teal-700 font-semibold mt-2">✓ Redeemed to My Credit</p>
                         )}
                       </div>
                     )}

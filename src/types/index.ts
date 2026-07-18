@@ -21,6 +21,7 @@ export interface ClientProfileResponse {
   id: number
   userId: number
   gender: string | null
+  creditBalance: number
 }
 
 export interface CoachProfileResponse {
@@ -399,5 +400,6 @@ export interface DisputeResponse {
   status: DisputeStatus
   resolutionNotes: string | null
   refundIssued: boolean
+  redeemed: boolean
   resolvedAt: string | null
 }
