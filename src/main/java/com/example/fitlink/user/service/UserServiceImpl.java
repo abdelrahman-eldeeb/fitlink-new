@@ -36,7 +36,7 @@ public class UserServiceImpl implements UserService {
     public ClientProfileResponse getClientProfile(Long userId) {
         ClientProfile profile = clientProfileRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client profile not found for user " + userId));
-        return new ClientProfileResponse(profile.getId(), userId, profile.getGender());
+        return new ClientProfileResponse(profile.getId(), userId, profile.getGender(), profile.getCreditBalance());
     }
 
     @Override

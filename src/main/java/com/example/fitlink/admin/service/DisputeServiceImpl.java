@@ -5,12 +5,16 @@ import com.example.fitlink.admin.model.Dispute;
 import com.example.fitlink.admin.model.DisputeStatus;
 import com.example.fitlink.admin.repository.DisputeRepository;
 import com.example.fitlink.booking.repository.BookingRepository;
+import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.user.model.ClientProfile;
+import com.example.fitlink.user.repository.ClientProfileRepository;
 import com.example.fitlink.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -18,9 +22,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class DisputeServiceImpl implements DisputeService {
 
-    private final DisputeRepository  disputeRepository;
-    private final BookingRepository  bookingRepository;
-    private final UserRepository     userRepository;
+    private final DisputeRepository       disputeRepository;
+    private final BookingRepository       bookingRepository;
+    private final UserRepository          userRepository;
+    private final ClientProfileRepository clientProfileRepository;
 
     @Override
     @Transactional
@@ -69,6 +74,37 @@ public class DisputeServiceImpl implements DisputeService {
                         "No dispute found for booking: " + bookingId));
     }
 
+    @Override
+    @Transactional
+    public DisputeResponse redeem(Long disputeId) {
+        Dispute d = disputeRepository.findById(disputeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Dispute not found: " + disputeId));
+
+        if (!Boolean.TRUE.equals(d.getRefundIssued())) {
+            throw new ConflictException("This dispute has no refund to redeem.");
+        }
+        if (Boolean.TRUE.equals(d.getRedeemed())) {
+            throw new ConflictException("This refund has already been redeemed.");
+        }
+
+        ClientProfile client;
+        BigDecimal amount;
+        if (d.getBooking() != null) {
+            client = d.getBooking().getClient();
+            amount = d.getBooking().getPrice();
+        } else {
+            client = d.getClassRegistration().getClient();
+            amount = d.getClassRegistration().getClassSchedule().getPriceEgp();
+        }
+        if (amount == null) amount = BigDecimal.ZERO;
+
+        client.setCreditBalance(client.getCreditBalance().add(amount));
+        clientProfileRepository.save(client);
+
+        d.setRedeemed(true);
+        return toResponse(disputeRepository.save(d));
+    }
+
     // ── helper ────────────────────────────────────────────────────────────────
 
     public DisputeResponse toResponse(Dispute d) {
@@ -80,6 +116,7 @@ public class DisputeServiceImpl implements DisputeService {
                 d.getStatus().name(),
                 d.getResolutionNotes(),
                 d.getRefundIssued(),
+                d.getRedeemed(),
                 d.getResolvedAt() != null ? d.getResolvedAt().toString() : null
         );
     }

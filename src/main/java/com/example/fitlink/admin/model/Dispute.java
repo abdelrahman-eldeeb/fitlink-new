@@ -47,6 +47,11 @@ public class Dispute {
     @Builder.Default
     private Boolean refundIssued = false;
 
+    /** True once the client has redeemed an issued refund to their credit balance. */
+    @Column(nullable = false)
+    @Builder.Default
+    private Boolean redeemed = false;
+
     @Column(name = "resolved_at")
     private LocalDateTime resolvedAt;
 

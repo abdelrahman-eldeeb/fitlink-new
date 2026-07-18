@@ -29,6 +29,7 @@ public final class AdminDtos {
             String  status,
             String  resolutionNotes,
             Boolean refundIssued,
+            Boolean redeemed,
             String  resolvedAt
     ) {}
 }

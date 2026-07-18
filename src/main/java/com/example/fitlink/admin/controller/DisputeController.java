@@ -53,6 +53,11 @@ public class DisputeController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    @PatchMapping("/api/disputes/{disputeId}/redeem")
+    public ResponseEntity<DisputeResponse> redeem(@PathVariable Long disputeId) {
+        return ResponseEntity.ok(disputeService.redeem(disputeId));
+    }
+
     // ── New: class registration disputes ─────────────────────────────────────
 
     @PostMapping("/api/class-registrations/{classRegId}/dispute")
@@ -92,6 +97,7 @@ public class DisputeController {
                 d.getStatus() != null ? d.getStatus().name() : null,
                 d.getResolutionNotes(),
                 d.getRefundIssued(),
+                d.getRedeemed(),
                 d.getResolvedAt() != null ? d.getResolvedAt().toString() : null
         );
     }

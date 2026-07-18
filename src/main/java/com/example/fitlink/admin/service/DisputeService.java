@@ -17,4 +17,7 @@ public interface DisputeService {
 
     /** Client polls this to find out if their dispute was resolved. */
     DisputeResponse getByBookingId(Long bookingId);
+
+    /** Credits the refund amount to the client's balance; only valid once, on a refunded dispute. */
+    DisputeResponse redeem(Long disputeId);
 }

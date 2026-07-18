@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -37,6 +38,11 @@ public class ClientProfile {
 
     @Column(length = 10)
     private String gender;
+
+    /** Balance from resolved disputes where the client redeemed a refund to credit. */
+    @Column(name = "credit_balance", nullable = false, precision = 10, scale = 2)
+    @Builder.Default
+    private BigDecimal creditBalance = BigDecimal.ZERO;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
