@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
+import { Button } from '../../components/Button'
 import { Spinner } from '../../components/Spinner'
+import { useAuth } from '../../context/AuthContext'
 import { adminApi } from '../../api/admin'
 import type { UserResponse } from '../../types'
 
 export function AdminDashboard() {
+  const { logout } = useAuth()
   const [users, setUsers]   = useState<UserResponse[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -58,6 +61,10 @@ export function AdminDashboard() {
             </Link>
           ))}
         </div>
+
+        <Button variant="ghost" fullWidth onClick={logout}>
+          Sign Out
+        </Button>
       </div>
     </div>
   )
