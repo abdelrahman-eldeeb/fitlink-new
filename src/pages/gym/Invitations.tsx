@@ -33,7 +33,7 @@ export function GymInvitations() {
   useEffect(load, [profileId])
 
   async function searchCoaches() {
-    const result = await coachesApi.search({ city: searchCity || undefined })
+    const result = await coachesApi.search({ search: searchCity || undefined })
     // Only show coaches NOT already affiliated with a gym
     setCoaches(result.filter(c => c.isIndependent))
   }

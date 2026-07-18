@@ -45,26 +45,50 @@ export interface CoachProfileResponse {
 
 export interface RegisterClientRequest {
   googleId: string
+  password: string
   email: string
   fullName: string
   phoneNumber: string | null
   profileImageUrl: string | null
+  dateOfBirth: string
+  gender: string
 }
 
 export interface RegisterCoachRequest {
   googleId: string
+  password: string
   email: string
   fullName: string
   phoneNumber: string | null
   profileImageUrl: string | null
+  dateOfBirth: string
+  gender: string
   bio: string | null
+  experienceYears: number | null
+  experienceDescription: string | null
+  certificationPdf: string | null
   isIndependent: boolean
   offersOnline: boolean
   city: string | null
+  affiliatedGymId: number | null
+  affiliatedGymName: string | null
 }
 
 export interface LoginRequest {
   googleId: string
+}
+
+export interface PasswordLoginRequest {
+  email: string
+  password: string
+}
+
+export interface UpdateBasicProfileRequest {
+  dateOfBirth: string | null
+}
+
+export interface UpdateClientProfileRequest {
+  gender: string | null
 }
 
 export interface UpdateCoachSpecialtiesRequest {
@@ -101,6 +125,36 @@ export interface GymResponse {
   googleMapsUrl: string | null
   approvalStatus: ApprovalStatus
   pendingRejectionReason: string | null
+}
+
+export interface RegisterGymRequest {
+  googleId: string
+  password: string
+  email: string
+  fullName: string
+  phoneNumber: string
+  dateOfBirth: string
+  gender: string
+  businessName: string
+  registrationNumber: string
+  buildingNumber: string
+  streetName: string
+  area: string
+  city: string
+  governorate: string
+  googleMapsUrl: string | null
+  latitude: number | null
+  longitude: number | null
+}
+
+export interface UpdateGymRequest {
+  businessName: string
+  buildingNumber: string
+  streetName: string
+  area: string
+  city: string
+  governorate: string
+  googleMapsUrl: string | null
 }
 
 export type PositionStatus = 'OPEN' | 'CLOSED'
@@ -300,12 +354,16 @@ export interface HealthMetricResponse {
 export interface AddHealthNoteRequest {
   noteType: NoteType
   description: string
+  pdfAttachment?: string
 }
 
 export interface HealthNoteResponse {
   id: number
   noteType: NoteType
   description: string
+  pdfAttachment: string | null
+  pdfStatus: string | null
+  pdfRejection: string | null
   recordedAt: string
 }
 

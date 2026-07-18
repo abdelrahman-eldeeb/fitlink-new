@@ -13,7 +13,6 @@ export function AdminCreateAdmin() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [fullName, setFullName] = useState('')
-  const [phoneNumber, setPhoneNumber] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [done, setDone] = useState(false)
@@ -23,12 +22,9 @@ export function AdminCreateAdmin() {
     setSubmitting(true)
     setError(null)
     try {
-      await adminAccountsApi.createAdmin({
-        email, password, fullName,
-        phoneNumber: phoneNumber || null,
-      })
+      await adminAccountsApi.createAdmin({ email, password, fullName })
       setDone(true)
-      setEmail(''); setPassword(''); setFullName(''); setPhoneNumber('')
+      setEmail(''); setPassword(''); setFullName('')
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not create admin.')
     } finally {
@@ -60,12 +56,6 @@ export function AdminCreateAdmin() {
             required
             value={email}
             onChange={e => setEmail(e.target.value)}
-          />
-          <TextField
-            label="Phone number (optional)"
-            value={phoneNumber}
-            onChange={e => setPhoneNumber(e.target.value)}
-            placeholder="01012345678"
           />
           <PasswordField
             label="Password"

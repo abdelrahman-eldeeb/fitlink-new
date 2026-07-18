@@ -6,11 +6,22 @@ import type {
   GymResponse,
   CreateGymPositionRequest,
   ReviewApplicationRequest,
+  RegisterGymRequest,
+  UpdateGymRequest,
 } from '../types'
 
 export const gymsApi = {
+  register: (req: RegisterGymRequest) =>
+    api.post<GymResponse>('/api/gyms/register', req),
+
   getById: (gymId: number) =>
     api.get<GymResponse>(`/api/gyms/${gymId}`),
+
+  updateGym: (gymId: number, req: UpdateGymRequest) =>
+    api.patch<GymResponse>(`/api/gyms/${gymId}`, req),
+
+  acknowledgeRejection: (gymId: number) =>
+    api.patch<GymResponse>(`/api/gyms/${gymId}/acknowledge-rejection`),
 
   getByManagerId: (userId: number) =>
     api.get<GymResponse>(`/api/gyms/manager/${userId}`),

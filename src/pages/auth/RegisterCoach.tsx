@@ -81,7 +81,7 @@ export function RegisterCoach() {
     try {
       const certificationPdf = certFile ? await readFileAsDataUrl(certFile) : null
       const user = await authApi.registerCoach({
-        googleId,
+        googleId: googleId!,
         password,
         email,
         fullName,
@@ -210,7 +210,7 @@ export function RegisterCoach() {
             <button type="button"
               onClick={() => {
                 setIsOtherGym(v => !v)
-                setSelectedGym(null); setGymSearch(''); setGymResults('')
+                setSelectedGym(null); setGymSearch(''); setGymResults([])
               }}
               className="text-xs font-semibold text-teal-600">
               {isOtherGym

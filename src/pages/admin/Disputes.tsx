@@ -29,7 +29,7 @@ export function AdminDisputes() {
     setBusyId(resolving.disputeId)
     setError(null)
     try {
-      await disputesApi.resolve(resolving.disputeId, { resolutionNotes, refundIssued: resolving.refundIssued })
+      await disputesApi.resolve(resolving.disputeId, resolutionNotes, resolving.refundIssued)
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not resolve.')

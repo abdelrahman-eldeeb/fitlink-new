@@ -51,7 +51,7 @@ export function RegisterGym() {
     setError(null)
     try {
       await gymsApi.register({
-        googleId, password, email, fullName, phoneNumber,
+        googleId: googleId!, password, email, fullName, phoneNumber,
         dateOfBirth, gender,
         businessName, registrationNumber,
         buildingNumber, streetName, area, city, governorate,

@@ -24,4 +24,7 @@ export const coachesApi = {
     api.put<CoachProfileResponse>(`/api/coaches/${coachProfileId}/specialties`, {
       specialtyIds,
     }),
+
+  acknowledgeRejection: (coachProfileId: number) =>
+    api.patch<CoachProfileResponse>(`/api/coaches/${coachProfileId}/acknowledge-rejection`),
 }

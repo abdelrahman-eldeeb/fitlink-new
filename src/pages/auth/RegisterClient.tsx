@@ -28,7 +28,7 @@ export function RegisterClient() {
     setError(null)
     try {
       const user = await authApi.registerClient({
-        googleId, password, email, fullName,
+        googleId: googleId!, password, email, fullName,
         phoneNumber, profileImageUrl: null,
         dateOfBirth, gender,
       })

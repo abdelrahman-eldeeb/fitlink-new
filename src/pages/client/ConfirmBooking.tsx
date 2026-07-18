@@ -72,8 +72,8 @@ export function ClientConfirmBooking() {
         // Cash: create booking now — no payment needed
         const booking = await bookingsApi.createBooking({
           clientProfileId: profileId!,
-          availabilitySlotId: slot.id,
-          sessionType,
+          availabilitySlotId: slot!.id,
+          sessionType: sessionType!,
           price: price ?? 0,
         })
         navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
@@ -84,7 +84,7 @@ export function ClientConfirmBooking() {
           state: {
             pendingBooking: {
               clientProfileId: profileId,
-              availabilitySlotId: slot.id,
+              availabilitySlotId: slot!.id,
               sessionType,
               price: price ?? 0,
             },

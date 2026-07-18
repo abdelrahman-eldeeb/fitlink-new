@@ -66,9 +66,7 @@ export function CoachProfile() {
     setSaving(true)
     setError(null)
     try {
-      const updated = await coachesApi.updateSpecialties(profileId, {
-        specialtyIds: Array.from(selected),
-      })
+      const updated = await coachesApi.updateSpecialties(profileId, Array.from(selected))
       setProfile(updated)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save specialties.')

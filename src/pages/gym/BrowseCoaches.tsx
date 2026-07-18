@@ -28,7 +28,7 @@ export function GymBrowseCoaches() {
     setLoading(true)
     try {
       const result = await coachesApi.search({
-        city: city || undefined,
+        search: city || undefined,
         specialtyId: specialtyId ? Number(specialtyId) : undefined,
       })
       setCoaches(result)

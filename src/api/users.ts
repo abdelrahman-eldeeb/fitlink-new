@@ -2,7 +2,7 @@ import { api } from './client'
 import type { ClientProfileResponse, UpdateBasicProfileRequest, UpdateClientProfileRequest, UserResponse } from '../types'
 
 export const usersApi = {
-  getUser: (userId: number) => api.get<UserResponse>(`/api/users/${userId}`),
+  getById: (userId: number) => api.get<UserResponse>(`/api/users/${userId}`),
 
   getClientProfile: (userId: number) =>
     api.get<ClientProfileResponse>(`/api/users/${userId}/client-profile`),
