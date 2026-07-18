@@ -70,7 +70,7 @@ public class DisputeController {
                 .classRegistration(reg)
                 .raisedBy(user)
                 .reason(request.reason())
-                .status("OPEN")
+                .status(com.example.fitlink.admin.model.DisputeStatus.OPEN)
                 .build());
         return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(d));
     }
@@ -89,7 +89,7 @@ public class DisputeController {
                 d.getBooking() != null ? d.getBooking().getId() : null,
                 d.getClassRegistration() != null ? d.getClassRegistration().getId() : null,
                 d.getReason(),
-                d.getStatus() instanceof Enum ? ((Enum<?>) d.getStatus()).name() : d.getStatus().toString(),
+                d.getStatus() != null ? d.getStatus().name() : null,
                 d.getResolutionNotes(),
                 d.getRefundIssued(),
                 d.getResolvedAt() != null ? d.getResolvedAt().toString() : null
