@@ -124,27 +124,34 @@ export function ClientMyBookings() {
   // ── Filter logic ───────────────────────────────────────────────────────────
 
   const filteredSessions = bookings.filter(b => {
+    const dispute = bookingDisputes[b.id]
+    const awaitingReview = !!dispute && dispute.status === 'OPEN'
     if (statusTab === 'upcoming') {
       return b.status === 'CONFIRMED' && isFuture(b.scheduledStart)
     } else if (statusTab === 'pending') {
-      // Ongoing (started but not ended) OR past-but-unfinalized
-      return b.status === 'CONFIRMED' && isPast(b.scheduledStart)
+      // Ongoing (started but not ended), past-but-unfinalized, or awaiting admin review
+      return awaitingReview || (b.status === 'CONFIRMED' && isPast(b.scheduledStart))
     } else {
-      return b.status === 'COMPLETED' ||
-             b.status === 'CANCELLED' ||
-             (b.status === 'CONFIRMED' && isPast(b.scheduledEnd) && getDone().has(b.id))
+      // Awaiting admin review stays in Pending until the dispute is resolved
+      return !awaitingReview && (
+        b.status === 'COMPLETED' ||
+        b.status === 'CANCELLED' ||
+        (b.status === 'CONFIRMED' && isPast(b.scheduledEnd) && getDone().has(b.id))
+      )
     }
   })
 
   const filteredClasses = classRegs.filter(r => {
+    const classDispute = classDisputes[r.id]
+    const awaitingReview = !!classDispute && !classDispute.resolvedAt
     if (statusTab === 'upcoming') {
       return r.status === 'REGISTERED' && isFuture(classStart(r))
     } else if (statusTab === 'pending') {
-      // Ongoing: class has started but not yet ended
-      return r.status === 'REGISTERED' && isPast(classStart(r)) && isFuture(classEnd(r))
+      // Ongoing (started but not ended), or awaiting admin review
+      return awaitingReview || (r.status === 'REGISTERED' && isPast(classStart(r)) && isFuture(classEnd(r)))
     } else {
-      // Completed: class has fully ended OR was cancelled
-      return r.status === 'CANCELLED' || (isPast(classEnd(r)) && getClassDone().has(r.id))
+      // Completed: class has fully ended OR was cancelled, and not awaiting admin review
+      return !awaitingReview && (r.status === 'CANCELLED' || (isPast(classEnd(r)) && getClassDone().has(r.id)))
     }
   })
 
