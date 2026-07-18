@@ -44,4 +44,9 @@ public class CoachController {
             @RequestBody UpdateCoachSpecialtiesRequest request) {
         return ResponseEntity.ok(coachService.updateSpecialties(coachProfileId, request));
     }
+
+    @PatchMapping("/{coachProfileId}/acknowledge-rejection")
+    public ResponseEntity<CoachProfileResponse> acknowledgeRejection(@PathVariable Long coachProfileId) {
+        return ResponseEntity.ok(coachService.acknowledgeRejection(coachProfileId));
+    }
 }

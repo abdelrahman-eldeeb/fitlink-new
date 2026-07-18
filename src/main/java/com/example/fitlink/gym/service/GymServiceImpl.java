@@ -92,8 +92,21 @@ public class GymServiceImpl implements GymService {
     @Transactional
     public GymResponse updateGym(Long gymId, UpdateGymRequest request) {
         Gym gym = findGym(gymId);
-        if (request.businessName() != null) gym.setBusinessName(request.businessName());
-        if (request.city() != null)         gym.setCity(request.city());
+        if (request.businessName() != null)   gym.setBusinessName(request.businessName());
+        if (request.buildingNumber() != null) gym.setBuildingNumber(request.buildingNumber());
+        if (request.streetName() != null)     gym.setStreetName(request.streetName());
+        if (request.area() != null)           gym.setArea(request.area());
+        if (request.city() != null)           gym.setCity(request.city());
+        if (request.governorate() != null)    gym.setGovernorate(request.governorate());
+        if (request.googleMapsUrl() != null)  gym.setGoogleMapsUrl(request.googleMapsUrl());
+        return toResponse(gymRepository.save(gym));
+    }
+
+    @Override
+    @Transactional
+    public GymResponse acknowledgeRejection(Long gymId) {
+        Gym gym = findGym(gymId);
+        gym.setRejectionSeen(true);
         return toResponse(gymRepository.save(gym));
     }
 

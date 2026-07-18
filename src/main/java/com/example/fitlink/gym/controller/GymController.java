@@ -47,4 +47,9 @@ public class GymController {
             @RequestBody UpdateGymRequest request) {
         return ResponseEntity.ok(gymService.updateGym(gymId, request));
     }
+
+    @PatchMapping("/{gymId}/acknowledge-rejection")
+    public ResponseEntity<GymResponse> acknowledgeRejection(@PathVariable Long gymId) {
+        return ResponseEntity.ok(gymService.acknowledgeRejection(gymId));
+    }
 }

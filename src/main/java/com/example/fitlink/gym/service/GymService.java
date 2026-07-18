@@ -18,4 +18,6 @@ public interface GymService {
     List<GymResponse> search(String search);
 
     GymResponse updateGym(Long gymId, UpdateGymRequest request);
+
+    GymResponse acknowledgeRejection(Long gymId);
 }
