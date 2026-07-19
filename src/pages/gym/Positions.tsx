@@ -121,8 +121,8 @@ export function GymPositions() {
             <div className="space-y-2">
               {positions.map((p) => (
                 <Card key={p.id}>
-                  <div className="flex justify-between items-start" onClick={() => expand(p.id)}>
-                    <div className="cursor-pointer">
+                  <div className="flex justify-between items-start cursor-pointer" onClick={() => expand(p.id)}>
+                    <div>
                       <p className="font-semibold text-ink-900">{p.title}</p>
                       <p className="text-xs text-ink-500">{p.specialtyName ?? 'Any specialty'}</p>
                     </div>
@@ -130,6 +130,11 @@ export function GymPositions() {
                       {p.status} · {p.acceptedCount}/{p.requiredCount}
                     </Badge>
                   </div>
+
+                  <button onClick={() => expand(p.id)}
+                    className="text-xs text-teal-700 font-semibold mt-2 inline-block">
+                    {expandedId === p.id ? 'Hide applicants ↑' : 'View applicants →'}
+                  </button>
 
                   {expandedId === p.id && (
                     <div className="mt-3 pt-3 border-t border-ink-100 space-y-2">
