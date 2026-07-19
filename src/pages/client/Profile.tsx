@@ -7,8 +7,8 @@ import { ChartIcon, CalendarIcon, WalletIcon, ChevronRightIcon } from '../../com
 import { useAuth } from '../../context/AuthContext'
 import { usersApi } from '../../api/users'
 
-function formatEGP(amount: number) {
-  return `EGP ${amount.toFixed(2)}`
+function formatEGP(amount: number | null | undefined) {
+  return `EGP ${(amount ?? 0).toFixed(2)}`
 }
 
 export function ClientProfile() {
@@ -72,7 +72,7 @@ export function ClientProfile() {
               <div className="flex-1">
                 <p className="font-semibold text-ink-900">My Credit</p>
                 <p className="text-xs text-ink-500">
-                  {creditBalance !== null ? formatEGP(creditBalance) : 'Refunds redeemed to your balance'}
+                  {creditBalance != null ? formatEGP(creditBalance) : 'Refunds redeemed to your balance'}
                 </p>
               </div>
               <ChevronRightIcon />

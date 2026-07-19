@@ -6,8 +6,8 @@ import { WalletIcon } from '../../components/Icons'
 import { useAuth } from '../../context/AuthContext'
 import { usersApi } from '../../api/users'
 
-function formatEGP(amount: number) {
-  return `EGP ${amount.toFixed(2)}`
+function formatEGP(amount: number | null | undefined) {
+  return `EGP ${(amount ?? 0).toFixed(2)}`
 }
 
 export function ClientCredit() {
