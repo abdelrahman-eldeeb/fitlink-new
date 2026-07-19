@@ -13,7 +13,7 @@ import type { CoachProfileResponse, Specialty } from '../../types'
  *  that came to them, never proactively look for a coach to invite/post
  *  a position toward. Reuses the same search the client side already has. */
 export function GymBrowseCoaches() {
-  const [city, setCity] = useState('')
+  const [searchTerm, setSearchTerm] = useState('')
   const [specialtyId, setSpecialtyId] = useState<number | ''>('')
   const [specialties, setSpecialties] = useState<Specialty[]>([])
   const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
@@ -29,7 +29,7 @@ export function GymBrowseCoaches() {
     setLoading(true)
     try {
       const result = await coachesApi.search({
-        search: city || undefined,
+        search: searchTerm || undefined,
         specialtyId: specialtyId ? Number(specialtyId) : undefined,
       })
       setCoaches(result)
@@ -44,9 +44,9 @@ export function GymBrowseCoaches() {
       <div className="px-5">
         <div className="flex gap-2 mb-4">
           <input
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            placeholder="City (e.g. Alexandria)"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Name or city"
             className="flex-1 h-11 px-4 rounded-pill border border-ink-300 text-sm outline-none focus:border-teal-500"
           />
           <select
@@ -69,7 +69,7 @@ export function GymBrowseCoaches() {
         {loading ? (
           <Spinner />
         ) : coaches.length === 0 ? (
-          <EmptyState icon="🧑‍🏫" title="No coaches found" description="Try a different city or specialty." />
+          <EmptyState icon="🧑‍🏫" title="No coaches found" description="Try a different name, city, or specialty." />
         ) : (
           <div className="space-y-3">
             {coaches.map((c) => (

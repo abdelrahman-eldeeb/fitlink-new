@@ -52,6 +52,9 @@ export function CoachInvitations() {
                 <div className="flex justify-between items-start mb-2">
                   <div>
                     <p className="font-semibold text-ink-900">{inv.gymName}</p>
+                    {inv.positionTitle && (
+                      <p className="text-xs text-teal-700 font-medium">{inv.positionTitle}</p>
+                    )}
                     <p className="text-xs text-ink-500">{new Date(inv.sentAt).toLocaleDateString()}</p>
                   </div>
                   <Badge tone={statusTone(inv.status)}>{inv.status}</Badge>

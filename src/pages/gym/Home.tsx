@@ -8,7 +8,6 @@ import { Spinner } from '../../components/Spinner'
 import {
   UsersIcon,
   GridIcon,
-  EnvelopeIcon,
   BuildingIcon,
   CalendarIcon,
 } from '../../components/Icons'
@@ -93,9 +92,6 @@ export function GymHome() {
           </QuickAction>
           <QuickAction to="/gym/classes" label="Schedule Class">
             <CalendarIcon active size={22} />
-          </QuickAction>
-          <QuickAction to="/gym/invitations" label="Invite Coach">
-            <EnvelopeIcon active size={22} />
           </QuickAction>
           <QuickAction to="/gym/browse-coaches" label="Browse Coaches">
             <GridIcon active size={22} />

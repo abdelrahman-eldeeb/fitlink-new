@@ -7,11 +7,14 @@ import { TextField, TextArea, SelectField } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { Badge, statusTone } from '../../components/Badge'
+import { PromptModal } from '../../components/PromptModal'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { specialtiesApi } from '../../api/specialties'
+import { coachesApi } from '../../api/coaches'
+import { invitationsApi, InvitationResponse } from '../../api/invitations'
 import { ApiError } from '../../api/client'
-import type { CoachApplicationResponse, GymPositionResponse, Specialty } from '../../types'
+import type { CoachApplicationResponse, CoachProfileResponse, GymPositionResponse, Specialty } from '../../types'
 
 export function GymPositions() {
   const { profileId } = useAuth()
@@ -19,6 +22,7 @@ export function GymPositions() {
   const [specialties, setSpecialties] = useState<Specialty[]>([])
   const [applicationsByPosition, setApplicationsByPosition] = useState<Record<number, CoachApplicationResponse[]>>({})
   const [expandedId, setExpandedId] = useState<number | null>(null)
+  const [invitations, setInvitations] = useState<InvitationResponse[]>([])
 
   const [title, setTitle] = useState('')
   const [specialtyId, setSpecialtyId] = useState<number | ''>('')
@@ -27,9 +31,18 @@ export function GymPositions() {
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
+  // Per-position "browse coaches to invite" panel
+  const [invitingForPosition, setInvitingForPosition] = useState<number | null>(null)
+  const [coachSearch, setCoachSearch] = useState('')
+  const [coachSpecialtyId, setCoachSpecialtyId] = useState<number | ''>('')
+  const [coachResults, setCoachResults] = useState<CoachProfileResponse[]>([])
+  const [searchingCoaches, setSearchingCoaches] = useState(false)
+  const [invitingCoach, setInvitingCoach] = useState<{ coach: CoachProfileResponse; positionId: number } | null>(null)
+
   function load() {
     if (!profileId) return
     gymsApi.listPositionsForGym(profileId).then(setPositions)
+    invitationsApi.listForGym(profileId).then(setInvitations)
   }
   useEffect(load, [profileId])
   useEffect(() => {
@@ -65,6 +78,7 @@ export function GymPositions() {
       return
     }
     setExpandedId(positionId)
+    setInvitingForPosition(null)
     const apps = await gymsApi.listApplicationsForPosition(positionId)
     setApplicationsByPosition((prev) => ({ ...prev, [positionId]: apps }))
   }
@@ -76,6 +90,44 @@ export function GymPositions() {
     load()
     const apps = await gymsApi.listApplicationsForPosition(positionId)
     setApplicationsByPosition((prev) => ({ ...prev, [positionId]: apps }))
+  }
+
+  function toggleInvitePanel(positionId: number) {
+    if (invitingForPosition === positionId) {
+      setInvitingForPosition(null)
+      return
+    }
+    setInvitingForPosition(positionId)
+    setExpandedId(null)
+    setCoachSearch('')
+    setCoachSpecialtyId('')
+    setCoachResults([])
+  }
+
+  async function searchCoaches() {
+    setSearchingCoaches(true)
+    try {
+      const result = await coachesApi.search({
+        search: coachSearch || undefined,
+        specialtyId: coachSpecialtyId ? Number(coachSpecialtyId) : undefined,
+      })
+      // Only independent coaches can be invited - an already-affiliated
+      // coach would be rejected by the backend anyway.
+      setCoachResults(result.filter((c) => c.isIndependent))
+    } finally {
+      setSearchingCoaches(false)
+    }
+  }
+
+  async function handleSendInvitation(message: string) {
+    if (!profileId || !invitingCoach) return
+    try {
+      await invitationsApi.send(profileId, invitingCoach.coach.id, invitingCoach.positionId, message)
+      setInvitingCoach(null)
+      invitationsApi.listForGym(profileId).then(setInvitations)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not send invitation.')
+    }
   }
 
   return (
@@ -119,74 +171,155 @@ export function GymPositions() {
             <EmptyState icon="🧑‍🏫" title="No positions posted yet" />
           ) : (
             <div className="space-y-2">
-              {positions.map((p) => (
-                <Card key={p.id}>
-                  <div className="flex justify-between items-start cursor-pointer" onClick={() => expand(p.id)}>
-                    <div>
-                      <p className="font-semibold text-ink-900">{p.title}</p>
-                      <p className="text-xs text-ink-500">{p.specialtyName ?? 'Any specialty'}</p>
+              {positions.map((p) => {
+                const positionInvites = invitations.filter((i) => i.positionId === p.id)
+                return (
+                  <Card key={p.id}>
+                    <div className="flex justify-between items-start cursor-pointer" onClick={() => expand(p.id)}>
+                      <div>
+                        <p className="font-semibold text-ink-900">{p.title}</p>
+                        <p className="text-xs text-ink-500">{p.specialtyName ?? 'Any specialty'}</p>
+                      </div>
+                      <Badge tone={statusTone(p.status)}>
+                        {p.status} · {p.acceptedCount}/{p.requiredCount}
+                      </Badge>
                     </div>
-                    <Badge tone={statusTone(p.status)}>
-                      {p.status} · {p.acceptedCount}/{p.requiredCount}
-                    </Badge>
-                  </div>
 
-                  <button onClick={() => expand(p.id)}
-                    className="text-xs text-teal-700 font-semibold mt-2 inline-block">
-                    {expandedId === p.id ? 'Hide applicants ↑' : 'View applicants →'}
-                  </button>
+                    <div className="flex gap-4 mt-2">
+                      <button onClick={() => expand(p.id)}
+                        className="text-xs text-teal-700 font-semibold">
+                        {expandedId === p.id ? 'Hide applicants ↑' : 'View applicants →'}
+                      </button>
+                      <button onClick={() => toggleInvitePanel(p.id)}
+                        className="text-xs text-teal-700 font-semibold">
+                        {invitingForPosition === p.id ? 'Hide browse coaches ↑' : 'Browse coaches →'}
+                      </button>
+                    </div>
 
-                  {expandedId === p.id && (
-                    <div className="mt-3 pt-3 border-t border-ink-100 space-y-2">
-                      {(applicationsByPosition[p.id] ?? []).length === 0 ? (
-                        <p className="text-xs text-ink-500">No applications yet.</p>
-                      ) : (
-                        applicationsByPosition[p.id].map((a) => (
-                          <div key={a.id} className="py-2 border-b border-ink-100 last:border-0">
-                            <div className="flex justify-between items-center">
-                              <div>
-                                <p className="text-sm font-medium text-ink-900">{a.coachFullName}</p>
-                                {a.coachPhoneNumber && (
-                                  <a href={`tel:${a.coachPhoneNumber}`}
-                                    className="text-xs text-teal-700 font-medium">
-                                    📞 {a.coachPhoneNumber}
-                                  </a>
+                    {expandedId === p.id && (
+                      <div className="mt-3 pt-3 border-t border-ink-100 space-y-2">
+                        {(applicationsByPosition[p.id] ?? []).length === 0 ? (
+                          <p className="text-xs text-ink-500">No applications yet.</p>
+                        ) : (
+                          applicationsByPosition[p.id].map((a) => (
+                            <div key={a.id} className="py-2 border-b border-ink-100 last:border-0">
+                              <div className="flex justify-between items-center">
+                                <div>
+                                  <p className="text-sm font-medium text-ink-900">{a.coachFullName}</p>
+                                  {a.coachPhoneNumber && (
+                                    <a href={`tel:${a.coachPhoneNumber}`}
+                                      className="text-xs text-teal-700 font-medium">
+                                      📞 {a.coachPhoneNumber}
+                                    </a>
+                                  )}
+                                </div>
+                                {a.status === 'PENDING' ? (
+                                  <div className="flex gap-2">
+                                    <button
+                                      onClick={() => review(a.id, 'ACCEPTED', p.id)}
+                                      className="text-xs font-semibold text-teal-700"
+                                    >
+                                      Accept
+                                    </button>
+                                    <button
+                                      onClick={() => review(a.id, 'REJECTED', p.id)}
+                                      className="text-xs font-semibold text-red-600"
+                                    >
+                                      Reject
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <Badge tone={statusTone(a.status)}>{a.status}</Badge>
                                 )}
                               </div>
-                              {a.status === 'PENDING' ? (
-                                <div className="flex gap-2">
-                                  <button
-                                    onClick={() => review(a.id, 'ACCEPTED', p.id)}
-                                    className="text-xs font-semibold text-teal-700"
-                                  >
-                                    Accept
-                                  </button>
-                                  <button
-                                    onClick={() => review(a.id, 'REJECTED', p.id)}
-                                    className="text-xs font-semibold text-red-600"
-                                  >
-                                    Reject
-                                  </button>
-                                </div>
-                              ) : (
-                                <Badge tone={statusTone(a.status)}>{a.status}</Badge>
-                              )}
+                              <Link to={`/gym/coaches/${a.coachProfileId}`}
+                                className="text-xs text-ink-500 font-medium mt-1 inline-block">
+                                View profile →
+                              </Link>
                             </div>
-                            <Link to={`/gym/coaches/${a.coachProfileId}`}
-                              className="text-xs text-ink-500 font-medium mt-1 inline-block">
-                              View profile →
-                            </Link>
+                          ))
+                        )}
+                      </div>
+                    )}
+
+                    {invitingForPosition === p.id && (
+                      <div className="mt-3 pt-3 border-t border-ink-100 space-y-3">
+                        <div className="flex gap-2">
+                          <input
+                            value={coachSearch}
+                            onChange={(e) => setCoachSearch(e.target.value)}
+                            placeholder="Name or city"
+                            className="flex-1 h-10 px-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-teal-500"
+                          />
+                          <select
+                            value={coachSpecialtyId}
+                            onChange={(e) => setCoachSpecialtyId(e.target.value ? Number(e.target.value) : '')}
+                            className="h-10 px-2 rounded-pill border border-ink-300 text-sm outline-none focus:border-teal-500"
+                          >
+                            <option value="">Any specialty</option>
+                            {specialties.map((s) => (
+                              <option key={s.id} value={s.id}>{s.name}</option>
+                            ))}
+                          </select>
+                          <button onClick={searchCoaches}
+                            className="h-10 px-3 rounded-pill bg-teal-600 text-white text-xs font-semibold flex-shrink-0">
+                            Search
+                          </button>
+                        </div>
+
+                        {searchingCoaches ? (
+                          <p className="text-xs text-ink-500">Searching…</p>
+                        ) : coachResults.length > 0 ? (
+                          <div className="space-y-2">
+                            {coachResults.map((c) => (
+                              <div key={c.id} className="flex items-center justify-between p-2 rounded-xl border border-ink-100">
+                                <div>
+                                  <p className="text-sm font-medium text-ink-900">{c.fullName}</p>
+                                  <p className="text-xs text-ink-500">{c.specialtyNames.join(', ') || 'General'} · {c.city}</p>
+                                </div>
+                                <button
+                                  onClick={() => setInvitingCoach({ coach: c, positionId: p.id })}
+                                  className="text-xs font-semibold text-teal-700"
+                                >
+                                  Invite
+                                </button>
+                              </div>
+                            ))}
                           </div>
-                        ))
-                      )}
-                    </div>
-                  )}
-                </Card>
-              ))}
+                        ) : (
+                          <p className="text-xs text-ink-500">Search for coaches to invite to this position.</p>
+                        )}
+
+                        {positionInvites.length > 0 && (
+                          <div className="pt-2 border-t border-ink-100">
+                            <p className="text-xs font-semibold text-ink-700 mb-1">Invited</p>
+                            <div className="space-y-1">
+                              {positionInvites.map((inv) => (
+                                <div key={inv.id} className="flex justify-between items-center">
+                                  <span className="text-xs text-ink-700">{inv.coachName}</span>
+                                  <Badge tone={statusTone(inv.status)}>{inv.status}</Badge>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </Card>
+                )
+              })}
             </div>
           )}
         </div>
       </div>
+
+      <PromptModal
+        open={invitingCoach !== null}
+        title={`Invite ${invitingCoach?.coach.fullName}`}
+        label="Message (introduce your gym and the position)"
+        onCancel={() => setInvitingCoach(null)}
+        onConfirm={handleSendInvitation}
+      />
     </div>
   )
 }

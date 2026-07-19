@@ -3,6 +3,7 @@ import { api } from './client'
 export interface InvitationResponse {
   id: number; gymId: number; gymName: string;
   coachProfileId: number; coachName: string;
+  positionId: number | null; positionTitle: string | null;
   message: string | null; contactEmail: string | null; contactPhone: string | null;
   status: string; sentAt: string;
 }
