@@ -221,10 +221,12 @@ export function GymClasses() {
                               </div>
                               <Badge tone={statusTone(r.status)}>{r.status}</Badge>
                             </div>
-                            <Link to={`/gym/clients/${r.clientProfileId}/profile`}
-                              className="text-xs text-ink-500 font-medium mt-1 inline-block">
-                              View profile →
-                            </Link>
+                            {r.status !== 'CANCELLED' && (
+                              <Link to={`/gym/clients/${r.clientProfileId}/profile`}
+                                className="text-xs text-ink-500 font-medium mt-1 inline-block">
+                                View profile →
+                              </Link>
+                            )}
                           </div>
                         ))
                       )}

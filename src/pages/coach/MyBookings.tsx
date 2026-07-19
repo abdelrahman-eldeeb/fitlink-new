@@ -176,10 +176,14 @@ export function CoachMyBookings() {
                   </p>
                   <p className="text-sm text-ink-700 mt-1">
                     {b.clientFullName}
-                    {' · '}
-                    <Link to={`/coach/clients/${b.clientProfileId}/profile`} className="text-teal-700 font-semibold">
-                      View profile →
-                    </Link>
+                    {b.status !== 'COMPLETED' && (
+                      <>
+                        {' · '}
+                        <Link to={`/coach/clients/${b.clientProfileId}/profile`} className="text-teal-700 font-semibold">
+                          View profile →
+                        </Link>
+                      </>
+                    )}
                   </p>
 
                   {dispute?.resolvedAt && (
