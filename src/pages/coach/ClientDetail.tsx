@@ -3,8 +3,10 @@ import { useParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Spinner } from '../../components/Spinner'
+import { LineChart } from '../../components/LineChart'
 import { clientsApi } from '../../api/clients'
-import type { ClientDetailResponse } from '../../types'
+import { healthApi } from '../../api/health'
+import type { ClientDetailResponse, HealthMetricResponse } from '../../types'
 
 function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
   if (!value) return null
@@ -19,11 +21,15 @@ function InfoRow({ label, value }: { label: string; value: string | null | undef
 export function CoachClientDetail() {
   const { clientProfileId } = useParams()
   const [client, setClient] = useState<ClientDetailResponse | null>(null)
+  const [metrics, setMetrics] = useState<HealthMetricResponse[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     if (!clientProfileId) return
-    clientsApi.getById(Number(clientProfileId)).then(setClient).finally(() => setLoading(false))
+    Promise.all([
+      clientsApi.getById(Number(clientProfileId)),
+      healthApi.getProgressSeries(Number(clientProfileId)).catch(() => [] as HealthMetricResponse[]),
+    ]).then(([c, m]) => { setClient(c); setMetrics(m) }).finally(() => setLoading(false))
   }, [clientProfileId])
 
   if (loading) return <Spinner />
@@ -61,6 +67,40 @@ export function CoachClientDetail() {
                 year: 'numeric', month: 'long', day: 'numeric' })
             : null} />
         </Card>
+
+        <div>
+          <p className="font-semibold text-ink-900 mb-2">My Progress</p>
+          {metrics.length === 0 ? (
+            <Card><p className="text-sm text-ink-500">No health metrics logged yet.</p></Card>
+          ) : (
+            <>
+              <Card>
+                <p className="text-xs font-semibold text-ink-500 uppercase mb-2">Weight (kg)</p>
+                <LineChart
+                  points={[...metrics]
+                    .sort((a, b) => new Date(a.recordedAt).getTime() - new Date(b.recordedAt).getTime())
+                    .map((m) => ({
+                      label: new Date(m.recordedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+                      value: m.weightKg,
+                    }))}
+                />
+              </Card>
+              <div className="space-y-2 mt-2">
+                {[...metrics]
+                  .sort((a, b) => new Date(b.recordedAt).getTime() - new Date(a.recordedAt).getTime())
+                  .map((m) => (
+                    <Card key={m.id} className="flex justify-between items-center">
+                      <div>
+                        <p className="text-sm font-medium text-ink-900">{m.weightKg} kg · {m.heightCm} cm</p>
+                        <p className="text-xs text-ink-500">{new Date(m.recordedAt).toLocaleDateString()}</p>
+                      </div>
+                      <span className="text-sm font-bold text-teal-700">{m.bmr} BMR</span>
+                    </Card>
+                  ))}
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </div>
   )

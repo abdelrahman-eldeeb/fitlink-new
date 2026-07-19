@@ -22,6 +22,12 @@ export interface ClientProfileResponse {
   userId: number
   gender: string | null
   creditBalance: number
+  previousCoachId: number | null
+  previousCoachName: string | null
+  previousTrainerOther: string | null
+  trainsAtGymId: number | null
+  trainsAtGymName: string | null
+  trainsAtGymOther: string | null
 }
 
 /** Read-only client profile as seen by a coach/gym, looked up by clientProfileId. */
@@ -100,6 +106,10 @@ export interface UpdateBasicProfileRequest {
 
 export interface UpdateClientProfileRequest {
   gender: string | null
+  previousCoachId: number | null
+  previousTrainerOther: string | null
+  trainsAtGymId: number | null
+  trainsAtGymOther: string | null
 }
 
 export interface UpdateCoachSpecialtiesRequest {
