@@ -25,4 +25,12 @@ public interface ClassRegistrationRepository extends JpaRepository<ClassRegistra
             ORDER BY r.classSchedule.classDate DESC, r.classSchedule.startTime DESC
             """)
     List<ClassRegistration> findByClientId(@Param("clientProfileId") Long clientProfileId);
+
+    /** Roster for a gym viewing who's registered for one of its classes. */
+    @Query("""
+            SELECT r FROM ClassRegistration r
+            WHERE r.classSchedule.id = :classScheduleId
+            ORDER BY r.registeredAt ASC
+            """)
+    List<ClassRegistration> findByClassScheduleId(@Param("classScheduleId") Long classScheduleId);
 }

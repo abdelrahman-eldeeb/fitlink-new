@@ -40,4 +40,13 @@ public final class ScheduleDtos {
             String gymName,
             String status
     ) {}
+
+    /** Roster entry — who's registered for a gym's class, from the gym's side. */
+    public record ClassRegistrantResponse(
+            Long registrationId,
+            Long clientProfileId,
+            String clientFullName,
+            String clientPhoneNumber,
+            String status
+    ) {}
 }

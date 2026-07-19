@@ -67,6 +67,23 @@ public class ClassScheduleController {
         return ResponseEntity.ok(classScheduleService.updateTotalSlots(classScheduleId, totalSlots));
     }
 
+    /** Roster for a gym: who's registered for one of its classes. */
+    @GetMapping("/api/classes/{classScheduleId}/registrations")
+    @Transactional(readOnly = true)
+    public ResponseEntity<List<ClassRegistrantResponse>> listRegistrants(@PathVariable Long classScheduleId) {
+        List<ClassRegistrantResponse> result =
+                classRegistrationRepository.findByClassScheduleId(classScheduleId).stream()
+                        .map(r -> new ClassRegistrantResponse(
+                                r.getId(),
+                                r.getClient().getId(),
+                                r.getClient().getUser().getFullName(),
+                                r.getClient().getUser().getPhoneNumber(),
+                                String.valueOf(r.getStatus())
+                        ))
+                        .toList();
+        return ResponseEntity.ok(result);
+    }
+
     /**
      * All class registrations for a client — same idea as listForClient on bookings.
      * Returns every registration (past and upcoming) so MyBookings can display them
