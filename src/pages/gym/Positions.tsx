@@ -137,26 +137,40 @@ export function GymPositions() {
                         <p className="text-xs text-ink-500">No applications yet.</p>
                       ) : (
                         applicationsByPosition[p.id].map((a) => (
-                          <div key={a.id} className="flex justify-between items-center">
-                            <span className="text-sm text-ink-700">Coach #{a.coachProfileId}</span>
-                            {a.status === 'PENDING' ? (
-                              <div className="flex gap-2">
-                                <button
-                                  onClick={() => review(a.id, 'ACCEPTED', p.id)}
-                                  className="text-xs font-semibold text-teal-700"
-                                >
-                                  Accept
-                                </button>
-                                <button
-                                  onClick={() => review(a.id, 'REJECTED', p.id)}
-                                  className="text-xs font-semibold text-red-600"
-                                >
-                                  Reject
-                                </button>
+                          <div key={a.id} className="py-2 border-b border-ink-100 last:border-0">
+                            <div className="flex justify-between items-center">
+                              <div>
+                                <p className="text-sm font-medium text-ink-900">{a.coachFullName}</p>
+                                {a.coachPhoneNumber && (
+                                  <a href={`tel:${a.coachPhoneNumber}`}
+                                    className="text-xs text-teal-700 font-medium">
+                                    📞 {a.coachPhoneNumber}
+                                  </a>
+                                )}
                               </div>
-                            ) : (
-                              <Badge tone={statusTone(a.status)}>{a.status}</Badge>
-                            )}
+                              {a.status === 'PENDING' ? (
+                                <div className="flex gap-2">
+                                  <button
+                                    onClick={() => review(a.id, 'ACCEPTED', p.id)}
+                                    className="text-xs font-semibold text-teal-700"
+                                  >
+                                    Accept
+                                  </button>
+                                  <button
+                                    onClick={() => review(a.id, 'REJECTED', p.id)}
+                                    className="text-xs font-semibold text-red-600"
+                                  >
+                                    Reject
+                                  </button>
+                                </div>
+                              ) : (
+                                <Badge tone={statusTone(a.status)}>{a.status}</Badge>
+                              )}
+                            </div>
+                            <Link to={`/gym/coaches/${a.coachProfileId}`}
+                              className="text-xs text-ink-500 font-medium mt-1 inline-block">
+                              View profile →
+                            </Link>
                           </div>
                         ))
                       )}

@@ -42,6 +42,7 @@ export interface CoachProfileResponse {
   certificationPdfRejection: string | null
   dateOfBirth: string | null              // shown on client-facing coach profile
   affiliatedGymDisplay: string | null    // gym name (platform or "Other"), null if independent
+  phoneNumber: string | null
 }
 
 export interface RegisterClientRequest {
@@ -182,6 +183,8 @@ export interface CoachApplicationResponse {
   id: number
   gymPositionId: number
   coachProfileId: number
+  coachFullName: string
+  coachPhoneNumber: string | null
   status: ApplicationStatus
 }
 
