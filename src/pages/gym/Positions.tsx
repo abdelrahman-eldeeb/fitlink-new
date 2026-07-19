@@ -104,6 +104,14 @@ export function GymPositions() {
     setCoachResults([])
   }
 
+  // Live search — re-runs as you type, 300ms debounce
+  useEffect(() => {
+    if (invitingForPosition === null) return
+    const id = setTimeout(searchCoaches, 300)
+    return () => clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invitingForPosition, coachSearch, coachSpecialtyId])
+
   async function searchCoaches() {
     setSearchingCoaches(true)
     try {
@@ -261,10 +269,6 @@ export function GymPositions() {
                               <option key={s.id} value={s.id}>{s.name}</option>
                             ))}
                           </select>
-                          <button onClick={searchCoaches}
-                            className="h-10 px-3 rounded-pill bg-teal-600 text-white text-xs font-semibold flex-shrink-0">
-                            Search
-                          </button>
                         </div>
 
                         {searchingCoaches ? (

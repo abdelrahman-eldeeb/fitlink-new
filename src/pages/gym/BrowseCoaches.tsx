@@ -21,9 +21,14 @@ export function GymBrowseCoaches() {
 
   useEffect(() => {
     specialtiesApi.listActive().then(setSpecialties).catch(() => {})
-    runSearch()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Live search — re-runs as you type, 300ms debounce
+  useEffect(() => {
+    const id = setTimeout(runSearch, 300)
+    return () => clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchTerm, specialtyId])
 
   async function runSearch() {
     setLoading(true)
@@ -61,9 +66,6 @@ export function GymBrowseCoaches() {
               </option>
             ))}
           </select>
-          <button onClick={runSearch} className="h-11 px-4 rounded-pill bg-teal-600 text-white text-sm font-semibold">
-            Search
-          </button>
         </div>
 
         {loading ? (
