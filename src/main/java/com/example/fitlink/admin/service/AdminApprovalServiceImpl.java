@@ -104,7 +104,8 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
                 c.getGymRevenueSharePercentage(),
                 null, null,
                 c.getUser().getDateOfBirth(),
-                affiliatedGymDisplay
+                affiliatedGymDisplay,
+                c.getUser().getPhoneNumber()
         );
     }
 

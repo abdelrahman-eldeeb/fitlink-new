@@ -112,7 +112,8 @@ public class CoachServiceImpl implements CoachService {
                 null,   // certificationPdfStatus — now in coach_certifications
                 null,   // certificationPdfRejection
                 coach.getUser().getDateOfBirth(),
-                affiliatedGymDisplay
+                affiliatedGymDisplay,
+                coach.getUser().getPhoneNumber()
         );
     }
 }

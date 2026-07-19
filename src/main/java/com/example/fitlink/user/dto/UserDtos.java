@@ -56,7 +56,8 @@ public final class UserDtos {
             String  certificationPdfStatus,
             String  certificationPdfRejection,
             LocalDate dateOfBirth,          // from User — shown on client-facing profile
-            String  affiliatedGymDisplay    // gym name (platform or "Other"), null if independent
+            String  affiliatedGymDisplay,   // gym name (platform or "Other"), null if independent
+            String  phoneNumber
     ) {}
 
     public record UpdateCoachSpecialtiesRequest(List<Long> specialtyIds) {}

@@ -168,6 +168,8 @@ public class CoachApplicationServiceImpl implements CoachApplicationService {
                 application.getId(),
                 application.getGymPosition().getId(),
                 application.getCoach().getId(),
+                application.getCoach().getUser().getFullName(),
+                application.getCoach().getUser().getPhoneNumber(),
                 application.getStatus().name()
         );
     }

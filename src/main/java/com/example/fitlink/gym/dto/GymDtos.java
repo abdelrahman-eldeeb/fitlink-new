@@ -72,6 +72,8 @@ public final class GymDtos {
             Long id,
             Long gymPositionId,
             Long coachProfileId,
+            String coachFullName,
+            String coachPhoneNumber,
             String status
     ) {}
 
