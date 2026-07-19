@@ -53,7 +53,7 @@ export function CoachHome() {
 
   if (loading) return <Spinner />
 
-  const upcoming = bookings.filter((b) => b.status === 'CONFIRMED')
+  const upcoming = bookings.filter((b) => b.status === 'CONFIRMED' && new Date(b.scheduledStart) > new Date())
 
   return (
     <div className="pb-4">
