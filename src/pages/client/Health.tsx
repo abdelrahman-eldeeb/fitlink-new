@@ -97,17 +97,7 @@ export function ClientHealth() {
 
   if (loading) return <Spinner />
 
-  // BMR chart points — oldest first so time reads left-to-right
-  const bmrPoints = [...metrics]
-    .sort((a, b) => new Date(a.recordedAt).getTime() - new Date(b.recordedAt).getTime())
-    .map(m => ({
-      label: new Date(m.recordedAt).toLocaleDateString(undefined, {
-        month: 'short', day: 'numeric',
-      }),
-      value: m.bmr,
-    }))
-
-  // Weight log points — same sort
+  // Weight chart points — oldest first so time reads left-to-right
   const weightPoints = [...metrics]
     .sort((a, b) => new Date(a.recordedAt).getTime() - new Date(b.recordedAt).getTime())
     .map(m => ({
@@ -152,12 +142,12 @@ export function ClientHealth() {
           </form>
         </Card>
 
-        {/* BMR chart */}
-        {bmrPoints.length >= 2 && (
+        {/* Weight chart */}
+        {weightPoints.length >= 2 && (
           <div>
-            <p className="font-semibold text-ink-900 mb-2">BMR over time (kcal/day)</p>
+            <p className="font-semibold text-ink-900 mb-2">Weight over time (kg)</p>
             <Card>
-              <LineChart points={bmrPoints} />
+              <LineChart points={weightPoints} />
             </Card>
           </div>
         )}
@@ -203,6 +193,13 @@ export function ClientHealth() {
               ))}
             </div>
           )}
+          <p className="text-xs text-ink-500 mt-2">
+            BMR (Basal Metabolic Rate) is the number of calories your body burns each day at
+            complete rest, without any physical activity or exercise. These calories are used to
+            support essential functions such as breathing, blood circulation, maintaining body
+            temperature, and keeping your organs functioning. It serves as the foundation for
+            estimating your daily calorie needs based on your activity level.
+          </p>
         </div>
 
         {/* Add note */}

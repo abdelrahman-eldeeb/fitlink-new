@@ -6,7 +6,7 @@ import { Spinner } from '../../components/Spinner'
 import { LineChart } from '../../components/LineChart'
 import { clientsApi } from '../../api/clients'
 import { healthApi } from '../../api/health'
-import type { ClientDetailResponse, HealthMetricResponse } from '../../types'
+import type { ClientDetailResponse, HealthMetricResponse, HealthNoteResponse } from '../../types'
 
 function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
   if (!value) return null
@@ -22,6 +22,7 @@ export function CoachClientDetail() {
   const { clientProfileId } = useParams()
   const [client, setClient] = useState<ClientDetailResponse | null>(null)
   const [metrics, setMetrics] = useState<HealthMetricResponse[]>([])
+  const [notes, setNotes] = useState<HealthNoteResponse[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -29,7 +30,8 @@ export function CoachClientDetail() {
     Promise.all([
       clientsApi.getById(Number(clientProfileId)),
       healthApi.getProgressSeries(Number(clientProfileId)).catch(() => [] as HealthMetricResponse[]),
-    ]).then(([c, m]) => { setClient(c); setMetrics(m) }).finally(() => setLoading(false))
+      healthApi.listNotes(Number(clientProfileId)).catch(() => [] as HealthNoteResponse[]),
+    ]).then(([c, m, n]) => { setClient(c); setMetrics(m); setNotes(n) }).finally(() => setLoading(false))
   }, [clientProfileId])
 
   if (loading) return <Spinner />
@@ -101,6 +103,29 @@ export function CoachClientDetail() {
             </>
           )}
         </div>
+
+        {notes.length > 0 && (
+          <div>
+            <p className="font-semibold text-ink-900 mb-2">Health Notes</p>
+            <div className="space-y-2">
+              {notes.map((n) => (
+                <Card key={n.id}>
+                  <div className="flex justify-between items-start">
+                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-pill ${
+                      n.noteType === 'INJURY' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
+                    }`}>
+                      {n.noteType}
+                    </span>
+                    <span className="text-xs text-ink-500">
+                      {new Date(n.recordedAt).toLocaleDateString()}
+                    </span>
+                  </div>
+                  <p className="text-sm text-ink-700 mt-2">{n.description}</p>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

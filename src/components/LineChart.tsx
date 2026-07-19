@@ -39,6 +39,13 @@ export function LineChart({ points, unit = '', color = '#0D9488' }: LineChartPro
 
   const pathD = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${toX(i)} ${toY(p.value)}`).join(' ')
 
+  // Whole numbers stay whole; anything with a fractional part (including a
+  // midpoint gridline computed from two whole numbers) shows one decimal
+  // instead of always rounding, which used to hide decimal weights entirely.
+  function formatValue(v: number) {
+    return Number.isInteger(v) ? String(v) : v.toFixed(1)
+  }
+
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-40">
       {/* Horizontal gridlines at min/mid/max for a sense of scale */}
@@ -46,7 +53,7 @@ export function LineChart({ points, unit = '', color = '#0D9488' }: LineChartPro
         <g key={i}>
           <line x1={padding} y1={toY(v)} x2={width - padding} y2={toY(v)} stroke="#F1F5F9" strokeWidth={1} />
           <text x={2} y={toY(v) + 3} fontSize={9} fill="#64748B">
-            {Math.round(v)}
+            {formatValue(v)}
             {unit}
           </text>
         </g>
