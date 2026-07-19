@@ -174,6 +174,13 @@ export function CoachMyBookings() {
                     {' · '}
                     {formatEGP(b.price)}
                   </p>
+                  <p className="text-sm text-ink-700 mt-1">
+                    {b.clientFullName}
+                    {' · '}
+                    <Link to={`/coach/clients/${b.clientProfileId}/profile`} className="text-teal-700 font-semibold">
+                      View profile →
+                    </Link>
+                  </p>
 
                   {dispute?.resolvedAt && (
                     <div className={`mt-2 rounded-xl p-3 text-xs ${

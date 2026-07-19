@@ -23,12 +23,15 @@ import { ClientGymDetail } from '../pages/client/GymDetail'
 import { ClientHealth } from '../pages/client/Health'
 import { ClientCredit } from '../pages/client/Credit'
 import { ClientProfile } from '../pages/client/Profile'
+import { ClientEditProfile } from '../pages/client/EditProfile'
 
 import { CoachLayout } from '../layouts/CoachLayout'
 import { CoachHome } from '../pages/coach/Home'
 import { CoachAvailability } from '../pages/coach/Availability'
 import { CoachMyBookings } from '../pages/coach/MyBookings'
 import { CoachClientWorkoutPlan } from '../pages/coach/ClientWorkoutPlan'
+import { CoachClientDetail } from '../pages/coach/ClientDetail'
+import { CoachGymDetail } from '../pages/coach/GymDetail'
 import { CoachTemplates } from '../pages/coach/Templates'
 import { CoachJobBoard } from '../pages/coach/JobBoard'
 import { CoachInvitations } from '../pages/coach/Invitations'
@@ -82,6 +85,7 @@ const router = createBrowserRouter([
       { path: 'health',                        element: <ClientHealth /> },
       { path: 'credit',                        element: <ClientCredit /> },
       { path: 'profile',                       element: <ClientProfile /> },
+      { path: 'edit-profile',                  element: <ClientEditProfile /> },
     ],
   },
 
@@ -97,6 +101,8 @@ const router = createBrowserRouter([
       { path: 'availability',                    element: <CoachAvailability /> },
       { path: 'bookings',                        element: <CoachMyBookings /> },
       { path: 'clients/:clientProfileId/plan',   element: <CoachClientWorkoutPlan /> },
+      { path: 'clients/:clientProfileId/profile', element: <CoachClientDetail /> },
+      { path: 'gyms/:gymId',                     element: <CoachGymDetail /> },
       { path: 'templates',                       element: <CoachTemplates /> },
       { path: 'jobs',                            element: <CoachJobBoard /> },
       { path: 'invitations',                     element: <CoachInvitations /> },

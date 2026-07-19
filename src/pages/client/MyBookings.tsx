@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Badge, statusTone } from '../../components/Badge'
@@ -303,6 +304,9 @@ export function ClientMyBookings() {
                       {' · '}{b.sessionType === 'IN_PERSON' ? 'In Person' : 'Online'}
                     </p>
                     <p className="text-sm font-semibold text-teal-700 mt-1">{formatEGP(b.price)}</p>
+                    <Link to={`/client/coach/${b.coachProfileId}`} className="text-xs text-ink-500 font-medium mt-1 inline-block">
+                      View coach profile →
+                    </Link>
 
                     {dispute?.resolvedAt && (
                       <div className={`mt-2 rounded-xl p-3 text-xs ${

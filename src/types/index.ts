@@ -24,6 +24,15 @@ export interface ClientProfileResponse {
   creditBalance: number
 }
 
+/** Read-only client profile as seen by a coach/gym, looked up by clientProfileId. */
+export interface ClientDetailResponse {
+  id: number
+  fullName: string
+  gender: string | null
+  dateOfBirth: string | null
+  phoneNumber: string | null
+}
+
 export interface CoachProfileResponse {
   id: number
   userId: number
@@ -165,6 +174,7 @@ export type ApplicationStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED'
 export interface GymPositionResponse {
   id: number
   title: string
+  gymId: number
   gymName: string
   specialtyName: string | null
   status: PositionStatus
@@ -214,6 +224,7 @@ export interface CreateAvailabilitySlotRequest {
 export interface BookingResponse {
   id: number
   clientProfileId: number
+  clientFullName: string
   coachProfileId: number
   sessionType: SessionType
   status: BookingStatus

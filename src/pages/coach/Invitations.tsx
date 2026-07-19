@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -55,6 +56,9 @@ export function CoachInvitations() {
                     {inv.positionTitle && (
                       <p className="text-xs text-teal-700 font-medium">{inv.positionTitle}</p>
                     )}
+                    <Link to={`/coach/gyms/${inv.gymId}`} className="text-xs text-ink-500 font-medium underline">
+                      View gym profile →
+                    </Link>
                     <p className="text-xs text-ink-500">{new Date(inv.sentAt).toLocaleDateString()}</p>
                   </div>
                   <Badge tone={statusTone(inv.status)}>{inv.status}</Badge>

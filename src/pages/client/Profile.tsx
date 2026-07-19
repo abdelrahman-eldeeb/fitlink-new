@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TopHeader } from '../../components/TopHeader'
-import { ChartIcon, CalendarIcon, WalletIcon, ChevronRightIcon } from '../../components/Icons'
+import { ChartIcon, CalendarIcon, WalletIcon, ProfileIcon, ChevronRightIcon } from '../../components/Icons'
 import { useAuth } from '../../context/AuthContext'
 import { usersApi } from '../../api/users'
 
@@ -38,6 +38,19 @@ export function ClientProfile() {
 
         {/* My sections */}
         <div className="space-y-2">
+          <Link to="/client/edit-profile">
+            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
+              <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
+                <ProfileIcon active size={20} />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-ink-900">My Profile</p>
+                <p className="text-xs text-ink-500">Date of birth, gender</p>
+              </div>
+              <ChevronRightIcon />
+            </Card>
+          </Link>
+
           <Link to="/client/health">
             <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
               <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">

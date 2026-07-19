@@ -1,0 +1,67 @@
+import { useEffect, useState } from 'react'
+import { useParams } from 'react-router-dom'
+import { TopHeader } from '../../components/TopHeader'
+import { Card } from '../../components/Card'
+import { Spinner } from '../../components/Spinner'
+import { clientsApi } from '../../api/clients'
+import type { ClientDetailResponse } from '../../types'
+
+function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
+  if (!value) return null
+  return (
+    <div className="flex justify-between py-2 border-b border-ink-100 last:border-0">
+      <span className="text-xs text-ink-500">{label}</span>
+      <span className="text-xs font-medium text-ink-900 text-right max-w-[65%]">{value}</span>
+    </div>
+  )
+}
+
+export function CoachClientDetail() {
+  const { clientProfileId } = useParams()
+  const [client, setClient] = useState<ClientDetailResponse | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    if (!clientProfileId) return
+    clientsApi.getById(Number(clientProfileId)).then(setClient).finally(() => setLoading(false))
+  }, [clientProfileId])
+
+  if (loading) return <Spinner />
+  if (!client) return null
+
+  return (
+    <div>
+      <TopHeader title={client.fullName} />
+      <div className="px-5 space-y-4 pb-8">
+
+        <Card className="flex items-center gap-4">
+          <div className="w-16 h-16 rounded-full bg-teal-100 flex items-center justify-center
+                          text-2xl font-bold text-teal-700 flex-shrink-0">
+            {client.fullName.charAt(0)}
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="font-bold text-ink-900 text-lg">{client.fullName}</p>
+          </div>
+        </Card>
+
+        {client.phoneNumber && (
+          <Card>
+            <p className="font-semibold text-ink-900 mb-2">Contact</p>
+            <a href={`tel:${client.phoneNumber}`} className="text-sm font-semibold text-teal-700">
+              📞 {client.phoneNumber}
+            </a>
+          </Card>
+        )}
+
+        <Card>
+          <p className="font-semibold text-ink-900 mb-2">About</p>
+          <InfoRow label="Gender" value={client.gender ? client.gender.charAt(0).toUpperCase() + client.gender.slice(1) : null} />
+          <InfoRow label="Date of birth" value={client.dateOfBirth
+            ? new Date(client.dateOfBirth).toLocaleDateString(undefined, {
+                year: 'numeric', month: 'long', day: 'numeric' })
+            : null} />
+        </Card>
+      </div>
+    </div>
+  )
+}

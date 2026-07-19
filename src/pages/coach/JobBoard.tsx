@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -110,7 +111,9 @@ export function CoachJobBoard() {
                   <div className="flex justify-between items-start">
                     <div>
                       <p className="font-semibold text-ink-900">{p.title}</p>
-                      <p className="text-xs text-ink-500">{p.gymName}</p>
+                      <Link to={`/coach/gyms/${p.gymId}`} className="text-xs text-teal-700 font-medium">
+                        {p.gymName}
+                      </Link>
                       {p.specialtyName && <p className="text-xs text-ink-500">{p.specialtyName}</p>}
                     </div>
                     <span className="text-xs text-ink-500">{p.acceptedCount}/{p.requiredCount} filled</span>
