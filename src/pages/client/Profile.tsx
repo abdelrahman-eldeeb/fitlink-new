@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TopHeader } from '../../components/TopHeader'
-import { ChartIcon, CalendarIcon, ChevronRightIcon } from '../../components/Icons'
+import { ChartIcon, CalendarIcon, WalletIcon, ChevronRightIcon } from '../../components/Icons'
 import { useAuth } from '../../context/AuthContext'
 import { usersApi } from '../../api/users'
 
@@ -36,16 +36,6 @@ export function ClientProfile() {
           </div>
         </Card>
 
-        {/* My Credit */}
-        {creditBalance !== null && creditBalance > 0 && (
-          <Card className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-ink-500">My Credit</p>
-              <p className="text-lg font-bold text-teal-700">{formatEGP(creditBalance)}</p>
-            </div>
-          </Card>
-        )}
-
         {/* My sections */}
         <div className="space-y-2">
           <Link to="/client/health">
@@ -69,6 +59,21 @@ export function ClientProfile() {
               <div className="flex-1">
                 <p className="font-semibold text-ink-900">My Bookings</p>
                 <p className="text-xs text-ink-500">Upcoming and past sessions</p>
+              </div>
+              <ChevronRightIcon />
+            </Card>
+          </Link>
+
+          <Link to="/client/credit">
+            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
+              <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
+                <WalletIcon active size={20} />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-ink-900">My Credit</p>
+                <p className="text-xs text-ink-500">
+                  {creditBalance !== null ? formatEGP(creditBalance) : 'Refunds redeemed to your balance'}
+                </p>
               </div>
               <ChevronRightIcon />
             </Card>

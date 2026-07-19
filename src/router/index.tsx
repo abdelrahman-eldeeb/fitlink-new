@@ -21,6 +21,7 @@ import { ClientClassPay } from '../pages/client/ClassPay'
 import { ClientMyBookings } from '../pages/client/MyBookings'
 import { ClientGymDetail } from '../pages/client/GymDetail'
 import { ClientHealth } from '../pages/client/Health'
+import { ClientCredit } from '../pages/client/Credit'
 import { ClientProfile } from '../pages/client/Profile'
 
 import { CoachLayout } from '../layouts/CoachLayout'
@@ -79,6 +80,7 @@ const router = createBrowserRouter([
       { path: 'bookings',                      element: <ClientMyBookings /> },
       { path: 'gym/:gymId',                    element: <ClientGymDetail /> },
       { path: 'health',                        element: <ClientHealth /> },
+      { path: 'credit',                        element: <ClientCredit /> },
       { path: 'profile',                       element: <ClientProfile /> },
     ],
   },

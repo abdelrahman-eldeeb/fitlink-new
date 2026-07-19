@@ -46,6 +46,16 @@ export function CalendarIcon({ active, size = 24 }: IconProps) {
   )
 }
 
+export function WalletIcon({ active, size = 24 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...base(active)}>
+      <path d="M3 7a2 2 0 012-2h12a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
+      <path d="M16 12h3a1 1 0 011 1v2a1 1 0 01-1 1h-3a2 2 0 01-2-2 2 2 0 012-2z" />
+      <path d="M3 8h14" />
+    </svg>
+  )
+}
+
 export function ChatIcon({ active, size = 24 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" {...base(active)}>
