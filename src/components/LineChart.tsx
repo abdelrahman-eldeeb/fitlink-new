@@ -39,17 +39,27 @@ export function LineChart({ points, unit = '', color = '#0D9488' }: LineChartPro
 
   const pathD = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${toX(i)} ${toY(p.value)}`).join(' ')
 
-  // Whole numbers stay whole; anything with a fractional part (including a
-  // midpoint gridline computed from two whole numbers) shows one decimal
-  // instead of always rounding, which used to hide decimal weights entirely.
+  const gridlineValues = [min, (min + max) / 2, max]
+
+  // Pick the smallest number of decimal places (0-3) at which the three
+  // gridlines print as distinct labels. A fixed "always 1 decimal" still
+  // let close-together values (e.g. 77.24/77.25/77.26) round to the same
+  // string; truly-identical values (a flat line) are left alone since
+  // there's nothing to distinguish.
+  let decimals = 0
+  for (; decimals <= 3; decimals++) {
+    const labels = gridlineValues.map((v) => v.toFixed(decimals))
+    const distinctValues = new Set(gridlineValues.map((v) => v.toFixed(10))).size
+    if (new Set(labels).size >= distinctValues) break
+  }
   function formatValue(v: number) {
-    return Number.isInteger(v) ? String(v) : v.toFixed(1)
+    return v.toFixed(decimals)
   }
 
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-40">
       {/* Horizontal gridlines at min/mid/max for a sense of scale */}
-      {[min, (min + max) / 2, max].map((v, i) => (
+      {gridlineValues.map((v, i) => (
         <g key={i}>
           <line x1={padding} y1={toY(v)} x2={width - padding} y2={toY(v)} stroke="#F1F5F9" strokeWidth={1} />
           <text x={2} y={toY(v) + 3} fontSize={9} fill="#64748B">
