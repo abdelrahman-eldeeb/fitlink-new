@@ -213,7 +213,9 @@ export function ClientCoachDetail() {
                   </span>
                 )}
                 <span className="text-xs bg-ink-100 text-ink-600 px-2 py-0.5 rounded-pill">
-                  {coach.isIndependent ? 'Independent' : 'Gym affiliated'}
+                  {coach.isIndependent
+                    ? 'Independent'
+                    : coach.affiliatedGymDisplay ? `Works at ${coach.affiliatedGymDisplay}` : 'Gym affiliated'}
                 </span>
               </div>
             </div>
