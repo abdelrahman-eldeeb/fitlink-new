@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { Badge } from '../../components/Badge'
+import { Badge, statusTone } from '../../components/Badge'
 import { Spinner, ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { useAuth } from '../../context/AuthContext'
 import { schedulesApi } from '../../api/schedules'
+import type { ClassRegistrantResponse } from '../../api/schedules'
 import type { ClassScheduleResponse } from '../../types'
 
 // ── helpers ───────────────────────────────────────────────────────────────────
@@ -34,7 +36,20 @@ export function GymClasses() {
   const [totalSlots, setTotalSlots] = useState('10')
   const [priceEgp,   setPriceEgp]   = useState('')
 
+  const [expandedId, setExpandedId] = useState<number | null>(null)
+  const [registrantsByClass, setRegistrantsByClass] = useState<Record<number, ClassRegistrantResponse[]>>({})
+
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
+
+  async function toggleRegistrants(classScheduleId: number) {
+    if (expandedId === classScheduleId) {
+      setExpandedId(null)
+      return
+    }
+    setExpandedId(classScheduleId)
+    const regs = await schedulesApi.listRegistrants(classScheduleId)
+    setRegistrantsByClass((prev) => ({ ...prev, [classScheduleId]: regs }))
+  }
 
   async function load() {
     if (!profileId) return
@@ -180,6 +195,40 @@ export function GymClasses() {
                     <p className="text-sm font-semibold text-teal-700 mt-1">
                       EGP {parseFloat(String(c.priceEgp)).toFixed(2)}
                     </p>
+                  )}
+
+                  <button onClick={() => toggleRegistrants(c.id)}
+                    className="text-xs text-teal-700 font-semibold mt-2 inline-block">
+                    {expandedId === c.id ? 'Hide registrants ↑' : 'View registrants →'}
+                  </button>
+
+                  {expandedId === c.id && (
+                    <div className="mt-3 pt-3 border-t border-ink-100 space-y-2">
+                      {(registrantsByClass[c.id] ?? []).length === 0 ? (
+                        <p className="text-xs text-ink-500">No one has registered yet.</p>
+                      ) : (
+                        registrantsByClass[c.id].map((r) => (
+                          <div key={r.registrationId} className="py-2 border-b border-ink-100 last:border-0">
+                            <div className="flex justify-between items-center">
+                              <div>
+                                <p className="text-sm font-medium text-ink-900">{r.clientFullName}</p>
+                                {r.clientPhoneNumber && (
+                                  <a href={`tel:${r.clientPhoneNumber}`}
+                                    className="text-xs text-teal-700 font-medium">
+                                    📞 {r.clientPhoneNumber}
+                                  </a>
+                                )}
+                              </div>
+                              <Badge tone={statusTone(r.status)}>{r.status}</Badge>
+                            </div>
+                            <Link to={`/gym/clients/${r.clientProfileId}/profile`}
+                              className="text-xs text-ink-500 font-medium mt-1 inline-block">
+                              View profile →
+                            </Link>
+                          </div>
+                        ))
+                      )}
+                    </div>
                   )}
                 </Card>
               ))}

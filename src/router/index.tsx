@@ -43,6 +43,7 @@ import { GymPositions } from '../pages/gym/Positions'
 import { GymClasses } from '../pages/gym/Classes'
 import { GymBrowseCoaches } from '../pages/gym/BrowseCoaches'
 import { GymCoachDetail } from '../pages/gym/CoachDetail'
+import { GymClientDetail } from '../pages/gym/ClientDetail'
 import { GymProfile } from '../pages/gym/Profile'
 
 import { AdminLayout } from '../layouts/AdminLayout'
@@ -123,6 +124,7 @@ const router = createBrowserRouter([
       { path: 'classes',        element: <GymClasses /> },
       { path: 'browse-coaches', element: <GymBrowseCoaches /> },
       { path: 'coaches/:coachProfileId', element: <GymCoachDetail /> },
+      { path: 'clients/:clientProfileId/profile', element: <GymClientDetail /> },
       { path: 'profile',        element: <GymProfile /> },
     ],
   },

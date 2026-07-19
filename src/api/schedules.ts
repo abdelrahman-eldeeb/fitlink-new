@@ -12,6 +12,14 @@ export interface ClientClassRegistration {
   status: string      // "REGISTERED" | "CANCELLED"
 }
 
+export interface ClassRegistrantResponse {
+  registrationId: number
+  clientProfileId: number
+  clientFullName: string
+  clientPhoneNumber: string | null
+  status: string      // "REGISTERED" | "CANCELLED"
+}
+
 export const schedulesApi = {
   createClass: (gymId: number, req: CreateClassScheduleRequest) =>
     api.post<ClassScheduleResponse>(`/api/gyms/${gymId}/classes`, req),
@@ -35,4 +43,7 @@ export const schedulesApi = {
 
   getClientRegistrations: (clientProfileId: number) =>
     api.get<ClientClassRegistration[]>(`/api/clients/${clientProfileId}/class-registrations`),
+
+  listRegistrants: (classScheduleId: number) =>
+    api.get<ClassRegistrantResponse[]>(`/api/classes/${classScheduleId}/registrations`),
 }
