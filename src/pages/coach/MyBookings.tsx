@@ -176,7 +176,7 @@ export function CoachMyBookings() {
                   </p>
                   <p className="text-sm text-ink-700 mt-1">
                     {b.clientFullName}
-                    {b.status !== 'COMPLETED' && !dispute && (
+                    {b.status !== 'COMPLETED' && b.status !== 'CANCELLED' && !dispute && (
                       <>
                         {' · '}
                         <Link to={`/coach/clients/${b.clientProfileId}/profile`} className="text-teal-700 font-semibold">
