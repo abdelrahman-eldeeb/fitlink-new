@@ -42,9 +42,11 @@ public class CoachServiceImpl implements CoachService {
     @Transactional(readOnly = true)
     public List<CoachProfileResponse> search(String search, Long specialtyId, boolean onlineOnly) {
         String trimmed = search == null ? "" : search.trim();
-        String pattern = "%" + trimmed.toLowerCase() + "%";
+        String lower = trimmed.toLowerCase();
+        String namePattern = lower + "%";
+        String cityPattern = "%" + lower + "%";
         return coachProfileRepository
-                .search(trimmed, pattern, specialtyId, onlineOnly)
+                .search(trimmed, namePattern, cityPattern, specialtyId, onlineOnly)
                 .stream()
                 .sorted(Comparator.comparing(c -> c.getUser().getFullName()))
                 .map(this::toResponse)

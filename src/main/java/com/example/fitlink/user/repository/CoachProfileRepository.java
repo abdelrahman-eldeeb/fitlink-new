@@ -16,8 +16,10 @@ public interface CoachProfileRepository extends JpaRepository<CoachProfile, Long
     List<CoachProfile> findByApprovalStatus(ApprovalStatus status);
 
     /**
-     * Case-insensitive partial match on coach name OR city.
-     * searchPattern must be pre-built with % wildcards, e.g. "%omar%".
+     * Case-insensitive match: name is prefix-only (so typing "o" finds
+     * "Omar" but not "Mohamed" - live-search-as-you-type needs this to
+     * stay tight), city stays a partial/contains match.
+     * Patterns must be pre-built with % wildcards, e.g. "omar%" / "%cairo%".
      * Passing the pattern from Java (not inside JPQL CONCAT) avoids
      * Hibernate 6 issues with LOWER(CONCAT(...)) in LIKE expressions.
      * Explicit JOIN on user avoids implicit path traversal bugs in LIKE.
@@ -28,8 +30,8 @@ public interface CoachProfileRepository extends JpaRepository<CoachProfile, Long
             WHERE c.approvalStatus = 'APPROVED'
               AND (
                 :search = ''
-                OR LOWER(u.fullName) LIKE :pattern
-                OR LOWER(c.city)     LIKE :pattern
+                OR LOWER(u.fullName) LIKE :namePattern
+                OR LOWER(c.city)     LIKE :cityPattern
               )
               AND (
                 :specialtyId IS NULL
@@ -39,7 +41,8 @@ public interface CoachProfileRepository extends JpaRepository<CoachProfile, Long
             """)
     List<CoachProfile> search(
             @Param("search")      String  search,
-            @Param("pattern")     String  pattern,
+            @Param("namePattern") String  namePattern,
+            @Param("cityPattern") String  cityPattern,
             @Param("specialtyId") Long    specialtyId,
             @Param("onlineOnly")  boolean onlineOnly);
 }
