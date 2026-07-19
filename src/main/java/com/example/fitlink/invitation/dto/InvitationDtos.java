@@ -15,6 +15,8 @@ public final class InvitationDtos {
             String gymName,
             Long coachProfileId,
             String coachName,
+            Long positionId,      // null for a general (not position-specific) invitation
+            String positionTitle,
             String message,
             String contactEmail,
             String contactPhone,

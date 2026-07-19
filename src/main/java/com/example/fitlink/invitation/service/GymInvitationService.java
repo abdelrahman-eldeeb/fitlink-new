@@ -81,6 +81,8 @@ public class GymInvitationService {
         return new InvitationResponse(
                 inv.getId(), inv.getGym().getId(), inv.getGym().getBusinessName(),
                 inv.getCoach().getId(), inv.getCoach().getUser().getFullName(),
+                inv.getPosition() == null ? null : inv.getPosition().getId(),
+                inv.getPosition() == null ? null : inv.getPosition().getTitle(),
                 inv.getMessage(), inv.getContactEmail(), inv.getContactPhone(),
                 inv.getStatus().name(),
                 inv.getSentAt() == null ? null : inv.getSentAt().toString()
