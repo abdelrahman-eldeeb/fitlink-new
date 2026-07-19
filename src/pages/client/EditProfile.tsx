@@ -28,8 +28,10 @@ export function ClientEditProfile() {
   const [dateOfBirth, setDateOfBirth] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const [savingCoach, setSavingCoach] = useState(false)
+  const [savedCoach, setSavedCoach] = useState(false)
+  const [savingGym, setSavingGym] = useState(false)
+  const [savedGym, setSavedGym] = useState(false)
 
   // Trained previously with
   const [coachMode, setCoachMode] = useState<PickerMode>('app')
@@ -64,6 +66,8 @@ export function ClientEditProfile() {
         setGymMode('other')
         setTrainsAtGymOther(p.trainsAtGymOther)
       }
+    }).catch((err) => {
+      setError(err instanceof ApiError ? err.message : 'Could not load your profile.')
     }).finally(() => setLoading(false))
   }, [user])
 
@@ -85,9 +89,13 @@ export function ClientEditProfile() {
     return () => clearTimeout(id)
   }, [gymMode, gymSearch, selectedGym])
 
-  async function handleSave() {
+  // Both sections save through the same PATCH (it replaces the whole set
+  // of fields at once), so each save always sends the complete current
+  // state - not just the section whose button was clicked - to avoid
+  // wiping out the other section's saved value.
+  async function saveProfile(setBusy: (v: boolean) => void, setDone: (v: boolean) => void) {
     if (!user) return
-    setSaving(true)
+    setBusy(true)
     setError(null)
     try {
       await usersApi.updateClientProfile(user.id, {
@@ -97,12 +105,12 @@ export function ClientEditProfile() {
         trainsAtGymId: gymMode === 'app' ? selectedGym?.id ?? null : null,
         trainsAtGymOther: gymMode === 'other' ? trainsAtGymOther || null : null,
       })
-      setSaved(true)
-      setTimeout(() => setSaved(false), 2000)
+      setDone(true)
+      setTimeout(() => setDone(false), 2000)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save profile.')
     } finally {
-      setSaving(false)
+      setBusy(false)
     }
   }
 
@@ -179,6 +187,11 @@ export function ClientEditProfile() {
               onChange={(e) => setPreviousTrainerOther(e.target.value)}
               placeholder="e.g. Ahmed Samir" />
           )}
+
+          <Button fullWidth className="mt-3" disabled={savingCoach}
+            onClick={() => saveProfile(setSavingCoach, setSavedCoach)}>
+            {savedCoach ? 'Saved ✓' : savingCoach ? 'Saving…' : 'Save'}
+          </Button>
         </Card>
 
         {/* Trains in */}
@@ -228,11 +241,12 @@ export function ClientEditProfile() {
               onChange={(e) => setTrainsAtGymOther(e.target.value)}
               placeholder="e.g. Downtown Fitness" />
           )}
-        </Card>
 
-        <Button fullWidth disabled={saving} onClick={handleSave}>
-          {saved ? 'Saved ✓' : saving ? 'Saving…' : 'Save Changes'}
-        </Button>
+          <Button fullWidth className="mt-3" disabled={savingGym}
+            onClick={() => saveProfile(setSavingGym, setSavedGym)}>
+            {savedGym ? 'Saved ✓' : savingGym ? 'Saving…' : 'Save'}
+          </Button>
+        </Card>
       </div>
     </div>
   )
