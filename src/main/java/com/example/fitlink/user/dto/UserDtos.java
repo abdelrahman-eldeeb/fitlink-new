@@ -31,7 +31,11 @@ public final class UserDtos {
     ) {}
 
     /** Returned from GET /api/users/{id}/client-profile */
-    public record ClientProfileResponse(Long id, Long userId, String gender, BigDecimal creditBalance) {}
+    public record ClientProfileResponse(
+            Long id, Long userId, String gender, BigDecimal creditBalance,
+            Long previousCoachId, String previousCoachName, String previousTrainerOther,
+            Long trainsAtGymId, String trainsAtGymName, String trainsAtGymOther
+    ) {}
 
     /** Returned from GET /api/clients/{clientProfileId} — read-only view for
      *  a coach/gym who has an existing relationship with this client (e.g.
@@ -44,8 +48,16 @@ public final class UserDtos {
     /** PATCH /api/users/{id}/profile — any role can update their DOB */
     public record UpdateBasicProfileRequest(LocalDate dateOfBirth) {}
 
-    /** PATCH /api/users/{id}/client-profile — client-specific fields */
-    public record UpdateClientProfileRequest(String gender) {}
+    /** PATCH /api/users/{id}/client-profile — client-specific fields.
+     *  previousCoachId/trainsAtGymId pick an existing coach/gym on FitLink;
+     *  the matching *Other field is the free-text fallback when the
+     *  trainer/gym isn't on the app. Callers should send whichever pair
+     *  applies and leave the other pair null. */
+    public record UpdateClientProfileRequest(
+            String gender,
+            Long previousCoachId, String previousTrainerOther,
+            Long trainsAtGymId, String trainsAtGymOther
+    ) {}
 
     public record CoachProfileResponse(
             Long   id,

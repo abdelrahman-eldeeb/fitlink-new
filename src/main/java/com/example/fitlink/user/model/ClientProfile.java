@@ -1,5 +1,6 @@
 package com.example.fitlink.user.model;
 
+import com.example.fitlink.gym.model.Gym;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -43,6 +44,24 @@ public class ClientProfile {
     @Column(name = "credit_balance", nullable = false, precision = 10, scale = 2)
     @Builder.Default
     private BigDecimal creditBalance = BigDecimal.ZERO;
+
+    /** "Trained previously with" - set when the client picks an existing coach. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "previous_coach_profile_id")
+    private CoachProfile previousCoach;
+
+    /** Free-text fallback when the previous trainer isn't on FitLink. */
+    @Column(name = "previous_trainer_other")
+    private String previousTrainerOther;
+
+    /** "Trains in" - set when the client picks an existing gym. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "trains_at_gym_id")
+    private Gym trainsAtGym;
+
+    /** Free-text fallback when the gym isn't on FitLink. */
+    @Column(name = "trains_at_gym_other")
+    private String trainsAtGymOther;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
