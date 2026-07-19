@@ -59,6 +59,7 @@ public final class GymDtos {
     public record GymPositionResponse(
             Long id,
             String title,
+            Long gymId,
             String gymName,
             String specialtyName,
             String status,

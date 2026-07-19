@@ -93,6 +93,7 @@ public class GymPositionServiceImpl implements GymPositionService {
         return new GymPositionResponse(
                 position.getId(),
                 position.getTitle(),
+                position.getGym().getId(),
                 position.getGym().getBusinessName(),
                 position.getSpecialty() == null ? null : position.getSpecialty().getName(),
                 position.getStatus().name(),

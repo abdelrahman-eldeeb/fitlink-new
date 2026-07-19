@@ -1,6 +1,7 @@
 package com.example.fitlink.user.service;
 
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.user.dto.UserDtos.ClientDetailResponse;
 import com.example.fitlink.user.dto.UserDtos.ClientProfileResponse;
 import com.example.fitlink.user.dto.UserDtos.UpdateBasicProfileRequest;
 import com.example.fitlink.user.dto.UserDtos.UpdateClientProfileRequest;
@@ -37,6 +38,20 @@ public class UserServiceImpl implements UserService {
         ClientProfile profile = clientProfileRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client profile not found for user " + userId));
         return new ClientProfileResponse(profile.getId(), userId, profile.getGender(), profile.getCreditBalance());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ClientDetailResponse getClientDetail(Long clientProfileId) {
+        ClientProfile profile = clientProfileRepository.findById(clientProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + clientProfileId));
+        return new ClientDetailResponse(
+                profile.getId(),
+                profile.getUser().getFullName(),
+                profile.getGender(),
+                profile.getUser().getDateOfBirth(),
+                profile.getUser().getPhoneNumber()
+        );
     }
 
     @Override

@@ -33,6 +33,14 @@ public final class UserDtos {
     /** Returned from GET /api/users/{id}/client-profile */
     public record ClientProfileResponse(Long id, Long userId, String gender, BigDecimal creditBalance) {}
 
+    /** Returned from GET /api/clients/{clientProfileId} — read-only view for
+     *  a coach/gym who has an existing relationship with this client (e.g.
+     *  via a booking), looked up by clientProfileId rather than userId.
+     *  Deliberately excludes creditBalance - that's private to the client. */
+    public record ClientDetailResponse(
+            Long id, String fullName, String gender, LocalDate dateOfBirth, String phoneNumber
+    ) {}
+
     /** PATCH /api/users/{id}/profile — any role can update their DOB */
     public record UpdateBasicProfileRequest(LocalDate dateOfBirth) {}
 

@@ -39,6 +39,7 @@ public final class BookingDtos {
     public record BookingResponse(
             Long id,
             Long clientProfileId,
+            String clientFullName,
             Long coachProfileId,
             String sessionType,
             String status,

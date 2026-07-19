@@ -1,5 +1,6 @@
 package com.example.fitlink.user.service;
 
+import com.example.fitlink.user.dto.UserDtos.ClientDetailResponse;
 import com.example.fitlink.user.dto.UserDtos.ClientProfileResponse;
 import com.example.fitlink.user.dto.UserDtos.UpdateClientProfileRequest;
 import com.example.fitlink.user.dto.UserDtos.UserResponse;
@@ -13,6 +14,10 @@ public interface UserService {
     /** Closes the "how does a client find their own clientProfileId" gap -
      *  needed before they can call any booking/payment/workout/health endpoint. */
     ClientProfileResponse getClientProfile(Long userId);
+
+    /** Read-only client detail by clientProfileId - for a coach/gym viewing
+     *  the profile of a client they have an existing relationship with. */
+    ClientDetailResponse getClientDetail(Long clientProfileId);
 
     /** US-02 — applies to any role; currently just date of birth. */
     void updateBasicProfile(Long userId, com.example.fitlink.user.dto.UserDtos.UpdateBasicProfileRequest request);

@@ -142,6 +142,7 @@ public class BookingServiceImpl implements BookingService {
         return new BookingResponse(
                 booking.getId(),
                 booking.getClient().getId(),
+                booking.getClient().getUser().getFullName(),
                 booking.getCoach().getId(),
                 booking.getSessionType().name(),
                 booking.getStatus().name(),
