@@ -70,6 +70,14 @@ export function CoachClientDetail() {
             : null} />
         </Card>
 
+        {(client.previousCoachName || client.previousTrainerOther || client.trainsAtGymName || client.trainsAtGymOther) && (
+          <Card>
+            <p className="font-semibold text-ink-900 mb-2">Training Background</p>
+            <InfoRow label="Trained previously with" value={client.previousCoachName ?? client.previousTrainerOther} />
+            <InfoRow label="Trains in" value={client.trainsAtGymName ?? client.trainsAtGymOther} />
+          </Card>
+        )}
+
         <div>
           <p className="font-semibold text-ink-900 mb-2">My Progress</p>
           {metrics.length === 0 ? (

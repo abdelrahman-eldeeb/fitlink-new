@@ -37,6 +37,10 @@ export interface ClientDetailResponse {
   gender: string | null
   dateOfBirth: string | null
   phoneNumber: string | null
+  previousCoachName: string | null
+  previousTrainerOther: string | null
+  trainsAtGymName: string | null
+  trainsAtGymOther: string | null
 }
 
 export interface CoachProfileResponse {
