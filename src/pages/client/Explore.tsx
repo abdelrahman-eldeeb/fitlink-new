@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Spinner } from '../../components/Spinner'
@@ -13,7 +13,8 @@ type Tab = 'coaches' | 'gyms'
 
 export function ClientExplore() {
   const navigate = useNavigate()
-  const [tab, setTab] = useState<Tab>('coaches')
+  const [searchParams] = useSearchParams()
+  const [tab, setTab] = useState<Tab>(searchParams.get('tab') === 'gyms' ? 'gyms' : 'coaches')
 
   // Shared search bar — matches name OR city
   const [search, setSearch] = useState('')

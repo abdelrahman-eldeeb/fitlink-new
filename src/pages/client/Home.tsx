@@ -7,7 +7,7 @@ import { Card } from '../../components/Card'
 import { Badge, statusTone } from '../../components/Badge'
 import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
-import { BellIcon, ExploreIcon, CalendarIcon, ChartIcon, ClockIcon } from '../../components/Icons'
+import { BellIcon, ExploreIcon, BuildingIcon, CalendarIcon, ChartIcon, ClockIcon } from '../../components/Icons'
 import { FLLogo } from '../../components/Logo'
 import type { BookingResponse, CoachProfileResponse } from '../../types'
 
@@ -76,11 +76,11 @@ export function ClientHome() {
       <div className="px-5 mb-6">
         <p className="font-bold text-ink-900 mb-3">Quick Actions</p>
         <div className="grid grid-cols-4 gap-3">
-          <QuickAction to="/client/explore" label="Find Trainers">
+          <QuickAction to="/client/explore?tab=coaches" label="Find Trainers">
             <ExploreIcon active size={22} />
           </QuickAction>
-          <QuickAction to="/client/explore" label="Book Session">
-            <CalendarIcon active size={22} />
+          <QuickAction to="/client/explore?tab=gyms" label="Find Gyms">
+            <BuildingIcon active size={22} />
           </QuickAction>
           <QuickAction to="/client/bookings" label="My Schedule">
             <ClockIcon active size={22} />
