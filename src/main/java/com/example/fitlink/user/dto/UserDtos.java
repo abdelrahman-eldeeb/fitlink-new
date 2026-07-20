@@ -42,7 +42,9 @@ public final class UserDtos {
      *  via a booking), looked up by clientProfileId rather than userId.
      *  Deliberately excludes creditBalance - that's private to the client. */
     public record ClientDetailResponse(
-            Long id, String fullName, String gender, LocalDate dateOfBirth, String phoneNumber
+            Long id, String fullName, String gender, LocalDate dateOfBirth, String phoneNumber,
+            String previousCoachName, String previousTrainerOther,
+            String trainsAtGymName, String trainsAtGymOther
     ) {}
 
     /** PATCH /api/users/{id}/profile — any role can update their DOB */

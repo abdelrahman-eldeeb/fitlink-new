@@ -56,7 +56,11 @@ public class UserServiceImpl implements UserService {
                 profile.getUser().getFullName(),
                 profile.getGender(),
                 profile.getUser().getDateOfBirth(),
-                profile.getUser().getPhoneNumber()
+                profile.getUser().getPhoneNumber(),
+                profile.getPreviousCoach() == null ? null : profile.getPreviousCoach().getUser().getFullName(),
+                profile.getPreviousTrainerOther(),
+                profile.getTrainsAtGym() == null ? null : profile.getTrainsAtGym().getBusinessName(),
+                profile.getTrainsAtGymOther()
         );
     }
 
