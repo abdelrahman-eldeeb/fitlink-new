@@ -418,7 +418,7 @@ export function ClientMyBookings() {
                           Cancel registration
                         </button>
                       )}
-                      {isPast(classEnd(r)) && !classDispute && (
+                      {isPast(classEnd(r)) && !classDispute && r.status !== 'CANCELLED' && !getClassDone().has(r.id) && (
                         <button onClick={() => setDisputeClassReg(r)}
                           className="text-xs text-red-600 font-semibold">
                           Report a problem
