@@ -214,13 +214,6 @@ export function CoachProfile() {
           </div>
         </Card>
 
-        {profile.gymRevenueSharePercentage !== null && (
-          <Card>
-            <p className="text-sm text-ink-500">Gym revenue share (admin-set)</p>
-            <p className="text-lg font-bold text-ink-900">{profile.gymRevenueSharePercentage}% to gym</p>
-          </Card>
-        )}
-
         <Button variant="ghost" fullWidth onClick={logout}>
           Sign Out
         </Button>
