@@ -249,18 +249,15 @@ export function AdminCoaches() {
   const [error, setError]             = useState<string | null>(null)
   const [busyId, setBusyId]           = useState<number | null>(null)
   const [rejectingCoach, setRejectingCoach] = useState<CoachProfileResponse | null>(null)
-  const [filter, setFilter]           = useState<'PENDING' | 'ALL'>('PENDING')
 
   function load() {
     setLoading(true)
-    const call = filter === 'PENDING'
-      ? adminApi.listPendingCoaches()
-      : adminApi.listPendingCoaches() // replace with listAllCoaches if backend has it
-    call.then(setCoaches).catch(() => setError('Could not load coaches.'))
+    adminApi.listPendingCoaches()
+      .then(setCoaches).catch(() => setError('Could not load coaches.'))
       .finally(() => setLoading(false))
   }
 
-  useEffect(load, [filter])
+  useEffect(load, [])
 
   async function handleApprove(coachProfileId: number) {
     setBusyId(coachProfileId); setError(null)
@@ -295,17 +292,6 @@ export function AdminCoaches() {
       />
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
-
-        <div className="flex gap-2 mb-4">
-          {(['PENDING', 'ALL'] as const).map(f => (
-            <button key={f} onClick={() => setFilter(f)}
-              className={`flex-1 h-9 rounded-pill text-sm font-semibold ${
-                filter === f ? 'bg-teal-600 text-white' : 'bg-ink-100 text-ink-500'
-              }`}>
-              {f === 'PENDING' ? 'Pending' : 'All coaches'}
-            </button>
-          ))}
-        </div>
 
         {loading ? <Spinner /> : coaches.length === 0 ? (
           <EmptyState icon="🏋️" title="No coaches pending" />

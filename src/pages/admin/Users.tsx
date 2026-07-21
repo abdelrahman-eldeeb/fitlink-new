@@ -1,67 +1,86 @@
 import { useEffect, useState } from 'react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
-import { Badge } from '../../components/Badge'
 import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { adminApi } from '../../api/admin'
+import { useAuth } from '../../context/AuthContext'
+import { ApiError } from '../../api/client'
 import type { UserResponse } from '../../types'
 
-const roleTone: Record<string, 'teal' | 'amber' | 'red' | 'default'> = {
-  CLIENT:      'teal',
-  COACH:       'amber',
-  GYM_MANAGER: 'amber',
-  ADMIN:       'red',
-}
-
 export function AdminUsers() {
-  const [users,    setUsers]    = useState<UserResponse[]>([])
-  const [loading,  setLoading]  = useState(true)
-  const [error,    setError]    = useState<string | null>(null)
-  const [search,   setSearch]   = useState('')
+  const { user: currentUser } = useAuth()
+  const [users,      setUsers]      = useState<UserResponse[]>([])
+  const [loading,    setLoading]    = useState(true)
+  const [error,      setError]      = useState<string | null>(null)
+  const [search,     setSearch]     = useState('')
   const [roleFilter, setRoleFilter] = useState('ALL')
+  const [busyId,     setBusyId]     = useState<number | null>(null)
 
-  useEffect(() => {
+  function load() {
     adminApi.listAllUsers()
       .then(setUsers)
-      .catch(() => setError('Could not load users — the endpoint may not be set up yet.'))
+      .catch(() => setError('Could not load users.'))
       .finally(() => setLoading(false))
-  }, [])
+  }
+
+  useEffect(load, [])
+
+  async function handleToggleStatus(u: UserResponse) {
+    const nextStatus = u.status === 'SUSPENDED' ? 'ACTIVE' : 'SUSPENDED'
+    setBusyId(u.id); setError(null)
+    try {
+      const updated = await adminApi.setUserStatus(u.id, nextStatus)
+      setUsers(prev => prev.map(x => x.id === u.id ? updated : x))
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not update account status.')
+    } finally { setBusyId(null) }
+  }
 
   const filtered = users.filter(u => {
-    const matchRole = roleFilter === 'ALL' || u.role === roleFilter
+    const matchRole   = roleFilter === 'ALL' || u.role === roleFilter
     const matchSearch = !search ||
       u.fullName.toLowerCase().includes(search.toLowerCase()) ||
       u.email.toLowerCase().includes(search.toLowerCase())
     return matchRole && matchSearch
   })
 
+  const roleColor: Record<string, string> = {
+    CLIENT:      'text-teal-700 bg-teal-50',
+    COACH:       'text-amber-700 bg-amber-50',
+    GYM_MANAGER: 'text-amber-700 bg-amber-50',
+    ADMIN:       'text-red-700 bg-red-50',
+  }
+
   return (
     <div>
       <TopHeader title="All Users" showBack={false} />
       <div className="px-5 pb-8 space-y-3">
 
-        {/* Filters */}
         <input value={search} onChange={e => setSearch(e.target.value)}
           placeholder="Search by name or email…"
-          className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+          className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none
+                     focus:border-teal-500" />
 
         <div className="flex gap-2 overflow-x-auto pb-1">
-          {['ALL', 'CLIENT', 'COACH', 'GYM_MANAGER', 'ADMIN'].map(r => (
+          {['ALL','CLIENT','COACH','GYM_MANAGER','ADMIN'].map(r => (
             <button key={r} onClick={() => setRoleFilter(r)}
               className={`flex-shrink-0 px-3 py-1.5 rounded-pill text-xs font-semibold border ${
-                roleFilter === r ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-600'
+                roleFilter === r
+                  ? 'bg-teal-600 text-white border-teal-600'
+                  : 'border-ink-200 text-ink-600'
               }`}>
               {r === 'GYM_MANAGER' ? 'Gyms' : r === 'ALL' ? 'All' : r.charAt(0) + r.slice(1).toLowerCase()}
             </button>
           ))}
         </div>
 
-        {loading ? <Spinner /> : error ? (
-          <div className="bg-amber-50 border border-amber-100 text-amber-700 text-sm rounded-xl px-4 py-3">
-            {error}
-          </div>
-        ) : filtered.length === 0 ? (
+        {error && (
+          <div className="bg-amber-50 border border-amber-100 text-amber-700 text-sm
+                          rounded-xl px-4 py-3">{error}</div>
+        )}
+
+        {loading ? <Spinner /> : filtered.length === 0 ? (
           <EmptyState icon="👤" title="No users found" />
         ) : (
           <div className="space-y-2">
@@ -73,12 +92,28 @@ export function AdminUsers() {
                     <p className="text-xs text-ink-500">{u.email}</p>
                   </div>
                   <div className="flex flex-col items-end gap-1">
-                    <Badge tone={roleTone[u.role] ?? 'default'}>{u.role}</Badge>
+                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-pill
+                                     ${roleColor[u.role] ?? 'text-ink-700 bg-ink-100'}`}>
+                      {u.role}
+                    </span>
                     {u.status === 'SUSPENDED' && (
                       <span className="text-xs text-red-600 font-semibold">Suspended</span>
                     )}
                   </div>
                 </div>
+                {u.id !== currentUser?.id && (
+                  <button
+                    onClick={() => handleToggleStatus(u)}
+                    disabled={busyId === u.id}
+                    className={`mt-2 text-xs font-semibold ${
+                      u.status === 'SUSPENDED' ? 'text-teal-700' : 'text-red-600'
+                    }`}
+                  >
+                    {busyId === u.id
+                      ? 'Saving…'
+                      : u.status === 'SUSPENDED' ? 'Enable account' : 'Disable account'}
+                  </button>
+                )}
               </Card>
             ))}
           </div>

@@ -27,6 +27,9 @@ export const adminApi = {
 
   rejectGym: (id: number, req: { reason: string }) =>
     api.patch<GymResponse>(`/api/admin/gyms/${id}/reject`, req),
+
+  setUserStatus: (userId: number, status: 'ACTIVE' | 'SUSPENDED') =>
+    api.patch<UserResponse>(`/api/admin/users/${userId}/status`, { status }),
 }
 
 // ── Disputes ──────────────────────────────────────────────────────────────────

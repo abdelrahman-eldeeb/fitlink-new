@@ -52,7 +52,14 @@ export function AdminDisputes() {
           <div className="space-y-3 mt-3">
             {disputes.map((d) => (
               <Card key={d.id}>
-                <p className="text-xs text-ink-500">Booking #{d.bookingId}</p>
+                <p className="text-xs font-semibold text-ink-700">
+                  {d.bookingId != null
+                    ? `${d.coachName ?? 'Unknown coach'} ↔ ${d.clientName ?? 'Unknown client'}`
+                    : `${d.clientName ?? 'Unknown client'} · ${d.gymName ?? 'Unknown gym'}`}
+                </p>
+                <p className="text-xs text-ink-500">
+                  {d.bookingId != null ? 'Session dispute' : 'Class dispute'}
+                </p>
                 <p className="text-sm text-ink-900 mt-1">{d.reason}</p>
                 <div className="flex gap-2 mt-3">
                   <Button

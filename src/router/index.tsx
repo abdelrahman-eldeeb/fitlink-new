@@ -1,5 +1,6 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { ProtectedRoute } from '../components/ProtectedRoute'
+import { useAuth } from '../context/AuthContext'
 
 import { Welcome } from '../pages/auth/Welcome'
 import { Login } from '../pages/auth/Login'
@@ -8,6 +9,7 @@ import { ResetPassword } from '../pages/auth/ResetPassword'
 import { RegisterClient } from '../pages/auth/RegisterClient'
 import { RegisterCoach } from '../pages/auth/RegisterCoach'
 import { RegisterGym } from '../pages/auth/RegisterGym'
+import { AccountSuspended } from '../pages/auth/AccountSuspended'
 
 import { ClientLayout } from '../layouts/ClientLayout'
 import { ClientHome } from '../pages/client/Home'
@@ -149,5 +151,9 @@ const router = createBrowserRouter([
 ])
 
 export function AppRouter() {
+  const { suspended } = useAuth()
+  // Takes priority over every route - a disabled account shouldn't be able
+  // to reach any page (including ones already open) until re-enabled.
+  if (suspended) return <AccountSuspended />
   return <RouterProvider router={router} />
 }

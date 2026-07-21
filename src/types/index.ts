@@ -430,4 +430,7 @@ export interface DisputeResponse {
   refundIssued: boolean
   redeemed: boolean
   resolvedAt: string | null
+  coachName: string | null
+  clientName: string | null
+  gymName: string | null
 }

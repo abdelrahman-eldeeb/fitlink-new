@@ -11,6 +11,7 @@ interface AuthState {
   profileId: number | null
   googleId: string | null
   loading: boolean
+  suspended: boolean
 }
 
 interface AuthContextValue extends AuthState {
@@ -91,6 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     profileId: null,
     googleId: null,
     loading: true,
+    suspended: false,
   })
 
   async function loginOrCheckSession(): Promise<UserResponse | null> {
@@ -101,21 +103,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // a session already exists.
     const saved = loadSavedSession()
     if (saved) {
-      setState({ user: saved.user, profileId: saved.profileId, googleId, loading: false })
-      return saved.user
+      // Re-check status fresh from the backend — the cached copy can be
+      // stale in either direction (suspended since the last save, or
+      // re-enabled since then), and a suspension should take effect on
+      // the user's next app open, not just their next login.
+      try {
+        const fresh = await usersApi.getById(saved.user.id)
+        if (fresh.status === 'SUSPENDED') {
+          clearSavedSession()
+          setState({ user: null, profileId: null, googleId, loading: false, suspended: true })
+          return null
+        }
+        saveSession(fresh, saved.profileId)
+        setState({ user: fresh, profileId: saved.profileId, googleId, loading: false, suspended: false })
+        return fresh
+      } catch {
+        // Backend unreachable — fall back to the cached session rather
+        // than locking the user out over a network hiccup.
+        setState({ user: saved.user, profileId: saved.profileId, googleId, loading: false, suspended: false })
+        return saved.user
+      }
     }
 
     // Step 2: no stored session — try Google auto-login for users who
     // originally registered with Google and never stored a session yet.
     try {
       const user = await authApi.login({ googleId })
+      if (user.status === 'SUSPENDED') {
+        setState({ user: null, profileId: null, googleId, loading: false, suspended: true })
+        return null
+      }
       const profileId = await resolveProfileId(user)
       saveSession(user, profileId)
-      setState({ user, profileId, googleId, loading: false })
+      setState({ user, profileId, googleId, loading: false, suspended: false })
       return user
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
-        setState({ user: null, profileId: null, googleId, loading: false })
+        setState({ user: null, profileId: null, googleId, loading: false, suspended: false })
         return null
       }
       throw err
@@ -123,20 +147,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function setSession(user: UserResponse, profileId: number | null, googleId: string) {
+    if (user.status === 'SUSPENDED') {
+      setState({ user: null, profileId: null, googleId, loading: false, suspended: true })
+      return
+    }
     saveSession(user, profileId)
-    setState({ user, profileId, googleId, loading: false })
+    setState({ user, profileId, googleId, loading: false, suspended: false })
   }
 
   async function completeSession(user: UserResponse) {
+    if (user.status === 'SUSPENDED') {
+      setState((s) => ({ ...s, user: null, profileId: null, loading: false, suspended: true }))
+      return
+    }
     const profileId = await resolveProfileId(user)
     saveSession(user, profileId)
-    setState({ user, profileId, googleId: state.googleId, loading: false })
+    setState((s) => ({ ...s, user, profileId, loading: false, suspended: false }))
   }
 
   function logout() {
     localStorage.removeItem(GOOGLE_ID_KEY)
     clearSavedSession()
-    setState({ user: null, profileId: null, googleId: null, loading: false })
+    setState({ user: null, profileId: null, googleId: null, loading: false, suspended: false })
   }
 
   useEffect(() => {
