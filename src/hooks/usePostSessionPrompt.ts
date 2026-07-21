@@ -60,7 +60,7 @@ export function usePostSessionPrompt(
   async function handleComplete(bookingId: number) {
     setBusyId(`complete-${bookingId}`)
     try {
-      await bookingsApi.complete(bookingId)
+      await bookingsApi.complete(bookingId, role)
       markDone(doneKey, bookingId)
       const completed = promptBooking
       setPromptBooking(null)
@@ -113,7 +113,7 @@ export function usePostSessionPrompt(
     promptBooking, setPromptBooking,
     disputeBookingId, setDisputeBookingId,
     ratingBooking, setRatingBooking,
-    busyId, toast,
+    busyId, toast, role,
     handleComplete, handleRaiseDispute, submitRating,
   }
 }

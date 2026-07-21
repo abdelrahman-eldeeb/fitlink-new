@@ -5,6 +5,7 @@ import type {
   BookingResponse,
   CreateAvailabilitySlotRequest,
   CreateBookingRequest,
+  SessionNoteResponse,
 } from '../types'
 
 export const bookingsApi = {
@@ -32,6 +33,13 @@ export const bookingsApi = {
   cancel: (bookingId: number) =>
     api.patch<BookingResponse>(`/api/bookings/${bookingId}/cancel`),
 
-  complete: (bookingId: number) =>
-    api.patch<BookingResponse>(`/api/bookings/${bookingId}/complete`),
+  complete: (bookingId: number, completedBy: 'COACH' | 'CLIENT' = 'COACH') =>
+    api.patch<BookingResponse>(`/api/bookings/${bookingId}/complete`, { completedBy }),
+
+  saveSessionNote: (bookingId: number, coachProfileId: number, noteText: string) =>
+    api.put<SessionNoteResponse>(
+      `/api/bookings/${bookingId}/session-note?coachProfileId=${coachProfileId}`, { noteText }),
+
+  getSessionNote: (bookingId: number, coachProfileId: number) =>
+    api.get<SessionNoteResponse>(`/api/bookings/${bookingId}/session-note?coachProfileId=${coachProfileId}`),
 }

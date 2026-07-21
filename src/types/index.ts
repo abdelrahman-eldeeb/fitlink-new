@@ -224,7 +224,7 @@ export interface ReviewApplicationRequest {
 // ---------------------------------------------------------------------
 // booking domain
 // ---------------------------------------------------------------------
-export type SessionType = 'IN_PERSON' | 'ONLINE'
+export type SessionType = 'IN_PERSON' | 'ONLINE' | 'INDIVIDUAL' | 'ASSESSMENT_IN_PERSON' | 'ASSESSMENT_ONLINE'
 export type BookingStatus = 'CONFIRMED' | 'CANCELLED' | 'COMPLETED'
 
 export interface AvailabilitySlotResponse {
@@ -251,6 +251,15 @@ export interface BookingResponse {
   scheduledEnd: string
   price: number
   googleCalendarEventId: string | null
+  completedBy: 'COACH' | 'CLIENT' | null
+}
+
+export interface SessionNoteResponse {
+  id: number
+  bookingId: number
+  noteText: string
+  createdAt: string
+  updatedAt: string | null
 }
 
 export interface CreateBookingRequest {

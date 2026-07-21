@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Phone } from 'lucide-react'
+import { Phone, Check } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
+import { Button } from '../../components/Button'
 import { Spinner } from '../../components/Spinner'
 import { LineChart } from '../../components/LineChart'
+import { useAuth } from '../../context/AuthContext'
 import { clientsApi } from '../../api/clients'
 import { healthApi } from '../../api/health'
-import type { ClientDetailResponse, HealthMetricResponse, HealthNoteResponse } from '../../types'
+import { bookingsApi } from '../../api/bookings'
+import { ApiError } from '../../api/client'
+import type { ClientDetailResponse, HealthMetricResponse, HealthNoteResponse, BookingResponse } from '../../types'
 
 function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
   if (!value) return null
@@ -21,19 +25,51 @@ function InfoRow({ label, value }: { label: string; value: string | null | undef
 
 export function CoachClientDetail() {
   const { clientProfileId } = useParams()
+  const { profileId } = useAuth()
   const [client, setClient] = useState<ClientDetailResponse | null>(null)
   const [metrics, setMetrics] = useState<HealthMetricResponse[]>([])
   const [notes, setNotes] = useState<HealthNoteResponse[]>([])
+  const [completedBookings, setCompletedBookings] = useState<BookingResponse[]>([])
+  const [noteDrafts, setNoteDrafts] = useState<Record<number, string>>({})
+  const [savingNoteId, setSavingNoteId] = useState<number | null>(null)
+  const [noteError, setNoteError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    if (!clientProfileId) return
+    if (!clientProfileId || !profileId) return
     Promise.all([
       clientsApi.getById(Number(clientProfileId)),
       healthApi.getProgressSeries(Number(clientProfileId)).catch(() => [] as HealthMetricResponse[]),
       healthApi.listNotes(Number(clientProfileId)).catch(() => [] as HealthNoteResponse[]),
-    ]).then(([c, m, n]) => { setClient(c); setMetrics(m); setNotes(n) }).finally(() => setLoading(false))
-  }, [clientProfileId])
+      bookingsApi.listForCoach(profileId).catch(() => [] as BookingResponse[]),
+    ]).then(async ([c, m, n, bookings]) => {
+      setClient(c); setMetrics(m); setNotes(n)
+      const completed = bookings.filter(
+        b => b.clientProfileId === Number(clientProfileId) && b.status === 'COMPLETED'
+      )
+      setCompletedBookings(completed)
+
+      const drafts: Record<number, string> = {}
+      await Promise.all(completed.map(b =>
+        bookingsApi.getSessionNote(b.id, profileId)
+          .then(note => { drafts[b.id] = note.noteText })
+          .catch(() => {})
+      ))
+      setNoteDrafts(drafts)
+    }).finally(() => setLoading(false))
+  }, [clientProfileId, profileId])
+
+  async function handleSaveNote(bookingId: number) {
+    if (!profileId) return
+    setSavingNoteId(bookingId); setNoteError(null)
+    try {
+      await bookingsApi.saveSessionNote(bookingId, profileId, noteDrafts[bookingId] ?? '')
+    } catch (err) {
+      setNoteError(err instanceof ApiError ? err.message : 'Could not save note.')
+    } finally {
+      setSavingNoteId(null)
+    }
+  }
 
   if (loading) return <Spinner />
   if (!client) return null
@@ -112,6 +148,47 @@ export function CoachClientDetail() {
             </>
           )}
         </div>
+
+        {completedBookings.length > 0 && (
+          <div>
+            <p className="font-semibold text-ink-900 mb-2">Session Notes</p>
+            <p className="text-xs text-ink-500 mb-2">Private — only visible to you.</p>
+            {noteError && (
+              <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mb-2">
+                {noteError}
+              </div>
+            )}
+            <div className="space-y-2">
+              {completedBookings
+                .sort((a, b) => new Date(b.scheduledStart).getTime() - new Date(a.scheduledStart).getTime())
+                .map(b => (
+                  <Card key={b.id}>
+                    <p className="text-xs font-semibold text-ink-500 uppercase mb-2">
+                      {new Date(b.scheduledStart).toLocaleDateString(undefined, {
+                        weekday: 'short', month: 'short', day: 'numeric',
+                      })}
+                    </p>
+                    <textarea
+                      value={noteDrafts[b.id] ?? ''}
+                      onChange={e => setNoteDrafts(prev => ({ ...prev, [b.id]: e.target.value }))}
+                      placeholder="Add a private note about this session…"
+                      rows={3}
+                      className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
+                                 focus:border-teal-500 resize-none"
+                    />
+                    <Button className="mt-2 h-9 text-sm" disabled={savingNoteId === b.id}
+                      onClick={() => handleSaveNote(b.id)}>
+                      {savingNoteId === b.id ? 'Saving…' : (
+                        <span className="inline-flex items-center justify-center gap-1.5">
+                          <Check className="w-3.5 h-3.5" /> Save note
+                        </span>
+                      )}
+                    </Button>
+                  </Card>
+                ))}
+            </div>
+          </div>
+        )}
 
         {notes.length > 0 && (
           <div>

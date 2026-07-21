@@ -16,7 +16,7 @@ export function PostSessionPrompt({
   promptBooking, setPromptBooking,
   disputeBookingId, setDisputeBookingId,
   ratingBooking, setRatingBooking,
-  busyId, toast,
+  busyId, toast, role,
   handleComplete, handleRaiseDispute, submitRating,
 }: Hook) {
   return (
@@ -32,6 +32,10 @@ export function PostSessionPrompt({
         <PostSessionPopup
           promptBooking={promptBooking}
           busyId={busyId}
+          // US-21 — in-person completion stays coach-confirmed; a client
+          // can only self-complete an online session.
+          canComplete={role === 'COACH' || promptBooking.sessionType === 'ONLINE'
+            || promptBooking.sessionType === 'ASSESSMENT_ONLINE'}
           onComplete={() => handleComplete(promptBooking.id)}
           onReportIssue={() => { setPromptBooking(null); setDisputeBookingId(promptBooking.id) }}
           onDismiss={() => setPromptBooking(null)}
@@ -101,10 +105,11 @@ function RatingPopup({
 }
 
 function PostSessionPopup({
-  promptBooking, busyId, onComplete, onReportIssue, onDismiss,
+  promptBooking, busyId, canComplete, onComplete, onReportIssue, onDismiss,
 }: {
   promptBooking: BookingResponse
   busyId: string | null
+  canComplete: boolean
   onComplete: () => void
   onReportIssue: () => void
   onDismiss: () => void
@@ -119,13 +124,19 @@ function PostSessionPopup({
           })}
         </p>
         <div className="space-y-3">
-          <Button fullWidth disabled={busyId === `complete-${promptBooking.id}`} onClick={onComplete}>
-            {busyId === `complete-${promptBooking.id}` ? 'Saving…' : (
-              <span className="inline-flex items-center justify-center gap-1.5">
-                <Check className="w-4 h-4" /> Mark as completed
-              </span>
-            )}
-          </Button>
+          {canComplete ? (
+            <Button fullWidth disabled={busyId === `complete-${promptBooking.id}`} onClick={onComplete}>
+              {busyId === `complete-${promptBooking.id}` ? 'Saving…' : (
+                <span className="inline-flex items-center justify-center gap-1.5">
+                  <Check className="w-4 h-4" /> Mark as completed
+                </span>
+              )}
+            </Button>
+          ) : (
+            <p className="text-xs text-ink-500 text-center">
+              Your coach will mark this in-person session as completed.
+            </p>
+          )}
           <Button fullWidth variant="outline" onClick={onReportIssue}>
             Report an issue
           </Button>
