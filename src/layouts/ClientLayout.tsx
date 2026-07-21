@@ -15,7 +15,7 @@ const CLIENT_NAV = [
 
 export function ClientLayout() {
   const { profileId } = useAuth()
-  const prompt = usePostSessionPrompt(profileId, 'fitlink_session_done', bookingsApi.listForClient)
+  const prompt = usePostSessionPrompt(profileId, 'fitlink_session_done', bookingsApi.listForClient, 'CLIENT')
 
   return (
     <div className="min-h-screen">

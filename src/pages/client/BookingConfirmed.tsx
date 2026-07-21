@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Check } from 'lucide-react'
 import { useParams, Link } from 'react-router-dom'
 import { Button } from '../../components/Button'
 import { Spinner } from '../../components/Spinner'
@@ -25,8 +26,8 @@ export function ClientBookingConfirmed() {
   return (
     <div className="flex flex-col h-full px-6 pt-16 pb-8">
       <div className="flex-1 flex flex-col items-center text-center">
-        <div className="w-16 h-16 rounded-full border-2 border-teal-600 flex items-center justify-center text-3xl text-teal-600 mb-5">
-          ✓
+        <div className="w-16 h-16 rounded-full border-2 border-teal-600 flex items-center justify-center text-teal-600 mb-5">
+          <Check className="w-8 h-8" />
         </div>
         <h1 className="text-xl font-bold text-ink-900">Booking Confirmed!</h1>
         <p className="text-sm text-ink-500 mt-1">You're all set. See you at your session.</p>

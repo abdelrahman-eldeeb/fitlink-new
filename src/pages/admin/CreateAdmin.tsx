@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CheckCircle2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { TextField } from '../../components/Fields'
@@ -38,8 +39,9 @@ export function AdminCreateAdmin() {
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
         {done && (
-          <div className="bg-teal-50 border border-teal-100 rounded-xl px-4 py-3 mb-4 text-teal-700 text-sm font-medium">
-            ✓ Admin account created. They can log in at /login immediately.
+          <div className="bg-teal-50 border border-teal-100 rounded-xl px-4 py-3 mb-4 text-teal-700 text-sm font-medium
+                          inline-flex items-center gap-2 w-full">
+            <CheckCircle2 className="w-4 h-4 flex-shrink-0" /> Admin account created. They can log in at /login immediately.
           </div>
         )}
         <form onSubmit={handleSubmit} className="space-y-4">

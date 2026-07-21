@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react'
+import { Image, FileText } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Badge } from '../../components/Badge'
 import { Spinner } from '../../components/Spinner'
+import { StarRating } from '../../components/StarRating'
+import { VerifiedBadge } from '../../components/VerifiedBadge'
 import { useAuth } from '../../context/AuthContext'
 import { coachesApi } from '../../api/coaches'
 import { bookingsApi } from '../../api/bookings'
 import { certificationsApi, CertificationResponse } from '../../api/certifications'
-import type { CoachProfileResponse, AvailabilitySlotResponse } from '../../types'
+import { ratingsApi } from '../../api/ratings'
+import type { CoachProfileResponse, AvailabilitySlotResponse, CoachRatingResponse } from '../../types'
 
 // ── Document viewer modal ─────────────────────────────────────────────────────
 
@@ -66,6 +70,7 @@ export function ClientCoachDetail() {
   const [coach, setCoach]   = useState<CoachProfileResponse | null>(null)
   const [slots, setSlots]   = useState<AvailabilitySlotResponse[]>([])
   const [certs, setCerts]   = useState<CertificationResponse[]>([])
+  const [reviews, setReviews] = useState<CoachRatingResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [viewingCert, setViewingCert] = useState<CertificationResponse | null>(null)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
@@ -83,8 +88,9 @@ export function ClientCoachDetail() {
       bookingsApi.listOpenSlots(id),
       certificationsApi.listApproved(id).catch(() => [] as CertificationResponse[]),
       profileId ? bookingsApi.listForClient(profileId).catch(() => []) : Promise.resolve([]),
-    ]).then(([c, s, cv, clientBookings]) => {
-      setCoach(c); setSlots(s); setCerts(cv)
+      ratingsApi.listCoachRatings(id).catch(() => [] as CoachRatingResponse[]),
+    ]).then(([c, s, cv, clientBookings, ratings]) => {
+      setCoach(c); setSlots(s); setCerts(cv); setReviews(ratings)
       const completed = (clientBookings as any[]).some(
         (b: any) => b.coachProfileId === id && b.status === 'COMPLETED'
       )
@@ -204,8 +210,19 @@ export function ClientCoachDetail() {
               {coach.fullName.charAt(0)}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="font-bold text-ink-900 text-lg">{coach.fullName}</p>
+              <div className="flex items-center gap-2 flex-wrap">
+                <p className="font-bold text-ink-900 text-lg">{coach.fullName}</p>
+                {coach.isVerifiedTopCoach && <VerifiedBadge />}
+              </div>
               {coach.city && <p className="text-sm text-ink-500">{coach.city}</p>}
+              {coach.ratingCount > 0 && (
+                <div className="flex items-center gap-1.5 mt-1">
+                  <StarRating value={coach.averageRating ?? 0} size={14} />
+                  <span className="text-xs text-ink-500">
+                    {coach.averageRating?.toFixed(1)} ({coach.ratingCount})
+                  </span>
+                </div>
+              )}
               <div className="flex flex-wrap gap-1 mt-1">
                 {coach.offersOnline && (
                   <span className="text-xs bg-teal-50 text-teal-700 px-2 py-0.5 rounded-pill font-medium">
@@ -273,9 +290,9 @@ export function ClientCoachDetail() {
                                border border-ink-100 hover:border-teal-300 hover:bg-teal-50
                                transition-colors text-left">
                     <div className="flex items-center gap-2">
-                      <span className="text-base">
-                        {cert?.pdfData?.startsWith('data:image/') ?? false ? '🖼️' : '📄'}
-                      </span>
+                      {cert?.pdfData?.startsWith('data:image/') ?? false
+                        ? <Image className="w-4 h-4 text-teal-600 flex-shrink-0" />
+                        : <FileText className="w-4 h-4 text-teal-600 flex-shrink-0" />}
                       <p className="text-sm font-medium text-ink-900">{cert.title}</p>
                     </div>
                     <span className="text-xs text-teal-600 font-semibold flex-shrink-0 ml-2">
@@ -285,6 +302,23 @@ export function ClientCoachDetail() {
                 ))}
               </div>
               <p className="text-xs text-ink-400 mt-2">All certifications verified by FitLink admin.</p>
+            </Card>
+          )}
+
+          {reviews.length > 0 && (
+            <Card>
+              <p className="font-semibold text-ink-900 mb-3">Reviews</p>
+              <div className="space-y-3">
+                {reviews.map(r => (
+                  <div key={r.id} className="border-b border-ink-100 last:border-0 pb-3 last:pb-0">
+                    <div className="flex items-center justify-between mb-1">
+                      <p className="text-sm font-medium text-ink-900">{r.clientFullName}</p>
+                      <StarRating value={r.stars} size={14} />
+                    </div>
+                    {r.reviewText && <p className="text-sm text-ink-700">{r.reviewText}</p>}
+                  </div>
+                ))}
+              </div>
             </Card>
           )}
 

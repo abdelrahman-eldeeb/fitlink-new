@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Mail, Phone } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -45,7 +46,7 @@ export function CoachInvitations() {
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
         {invitations.length === 0 ? (
-          <EmptyState icon="✉️" title="No invitations yet" description="Gyms can invite you directly when you're listed as independent." />
+          <EmptyState icon={<Mail className="w-6 h-6 text-teal-600" />} title="No invitations yet" description="Gyms can invite you directly when you're listed as independent." />
         ) : (
           <div className="space-y-3 mt-3">
             {invitations.map(inv => (
@@ -66,8 +67,16 @@ export function CoachInvitations() {
                 {inv.message && <p className="text-sm text-ink-700 mb-3">"{inv.message}"</p>}
                 <div className="bg-ink-50 rounded-xl p-3 mb-3 text-sm">
                   <p className="text-xs font-semibold text-ink-500 uppercase mb-1">Gym Contact</p>
-                  {inv.contactEmail && <p className="text-ink-700">✉️ {inv.contactEmail}</p>}
-                  {inv.contactPhone && <p className="text-ink-700">📞 {inv.contactPhone}</p>}
+                  {inv.contactEmail && (
+                    <p className="text-ink-700 inline-flex items-center gap-1.5">
+                      <Mail className="w-3.5 h-3.5" /> {inv.contactEmail}
+                    </p>
+                  )}
+                  {inv.contactPhone && (
+                    <p className="text-ink-700 inline-flex items-center gap-1.5">
+                      <Phone className="w-3.5 h-3.5" /> {inv.contactPhone}
+                    </p>
+                  )}
                 </div>
                 {inv.status === 'PENDING' && (
                   <div className="flex gap-2">

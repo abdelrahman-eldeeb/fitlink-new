@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Calendar } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Button } from '../../components/Button'
@@ -36,7 +37,7 @@ export function ClientBookSlot() {
         {loading ? (
           <Spinner />
         ) : slots.length === 0 ? (
-          <EmptyState icon="🗓️" title="No open slots" description="This coach hasn't opened any availability yet." />
+          <EmptyState icon={<Calendar className="w-6 h-6 text-teal-600" />} title="No open slots" description="This coach hasn't opened any availability yet." />
         ) : (
           Object.entries(byDate).map(([date, daySlots]) => (
             <div key={date} className="mb-5">

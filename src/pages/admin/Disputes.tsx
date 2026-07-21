@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Scale } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -47,7 +48,7 @@ export function AdminDisputes() {
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
         {disputes.length === 0 ? (
-          <EmptyState icon="⚖️" title="No open disputes" />
+          <EmptyState icon={<Scale className="w-6 h-6 text-teal-600" />} title="No open disputes" />
         ) : (
           <div className="space-y-3 mt-3">
             {disputes.map((d) => (

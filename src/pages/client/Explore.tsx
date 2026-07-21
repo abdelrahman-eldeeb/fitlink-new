@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
+import { Dumbbell, Building2 } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { StarRating } from '../../components/StarRating'
+import { VerifiedBadge } from '../../components/VerifiedBadge'
 import { coachesApi } from '../../api/coaches'
 import { gymsApi } from '../../api/gyms'
 import { specialtiesApi } from '../../api/specialties'
@@ -118,7 +121,7 @@ export function ClientExplore() {
           <Spinner />
         ) : tab === 'coaches' ? (
           coaches.length === 0 ? (
-            <EmptyState icon="🏋️" title="No coaches found" description="Try a different name or city." />
+            <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No coaches found" description="Try a different name or city." />
           ) : (
             <div className="space-y-3">
               {coaches.map(c => (
@@ -133,7 +136,16 @@ export function ClientExplore() {
                       {c.fullName.charAt(0)}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-ink-900 truncate">{c.fullName}</p>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <p className="font-semibold text-ink-900 truncate">{c.fullName}</p>
+                        {c.isVerifiedTopCoach && <VerifiedBadge />}
+                      </div>
+                      {c.ratingCount > 0 && (
+                        <div className="flex items-center gap-1 mt-0.5">
+                          <StarRating value={c.averageRating ?? 0} size={12} />
+                          <span className="text-xs text-ink-400">({c.ratingCount})</span>
+                        </div>
+                      )}
                       {c.specialtyNames.length > 0 && (
                         <p className="text-xs text-ink-500 truncate">
                           {c.specialtyNames.join(', ')}
@@ -151,7 +163,7 @@ export function ClientExplore() {
           )
         ) : (
           gyms.length === 0 ? (
-            <EmptyState icon="🏢" title="No gyms found" description="Try a different name or city." />
+            <EmptyState icon={<Building2 className="w-6 h-6 text-teal-600" />} title="No gyms found" description="Try a different name or city." />
           ) : (
             <div className="space-y-3">
               {gyms.map(g => (

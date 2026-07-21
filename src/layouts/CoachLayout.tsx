@@ -20,7 +20,7 @@ const COACH_NAV = [
 
 export function CoachLayout() {
   const { profileId } = useAuth()
-  const prompt = usePostSessionPrompt(profileId, 'fitlink_coach_session_done', bookingsApi.listForCoach)
+  const prompt = usePostSessionPrompt(profileId, 'fitlink_coach_session_done', bookingsApi.listForCoach, 'COACH')
 
   return (
     <div className="app-shell">

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { bookingsApi } from '../api/bookings'
 import { disputesApi } from '../api/admin'
+import { ratingsApi } from '../api/ratings'
 import type { BookingResponse } from '../types'
 
 function isPast(str: string) { return new Date(str) < new Date() }
@@ -29,11 +30,13 @@ export function usePostSessionPrompt(
   profileId: number | null,
   doneKey: string,
   listBookings: (profileId: number) => Promise<BookingResponse[]>,
+  role: 'CLIENT' | 'COACH' = 'COACH',
 ) {
   const { user } = useAuth()
   const [bookings, setBookings] = useState<BookingResponse[]>([])
   const [promptBooking, setPromptBooking] = useState<BookingResponse | null>(null)
   const [disputeBookingId, setDisputeBookingId] = useState<number | null>(null)
+  const [ratingBooking, setRatingBooking] = useState<BookingResponse | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
@@ -59,11 +62,33 @@ export function usePostSessionPrompt(
     try {
       await bookingsApi.complete(bookingId)
       markDone(doneKey, bookingId)
+      const completed = promptBooking
       setPromptBooking(null)
-      showToast('Session marked as completed ✓')
+      showToast('Session marked as completed')
+      // US-13a — only the client rates the coach; step into the rating
+      // screen instead of just dismissing.
+      if (role === 'CLIENT' && completed) {
+        setRatingBooking(completed)
+      }
       reload()
     } catch (e: any) {
       showToast(e?.message || 'Could not mark as completed.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function submitRating(stars: number, reviewText: string) {
+    if (!ratingBooking || !profileId) return
+    setBusyId(`rate-${ratingBooking.id}`)
+    try {
+      await ratingsApi.submitCoachRating(ratingBooking.id, {
+        clientProfileId: profileId, stars, reviewText: reviewText || null,
+      })
+      showToast('Thanks for your rating!')
+      setRatingBooking(null)
+    } catch (e: any) {
+      showToast(e?.message || 'Could not submit rating.')
     } finally {
       setBusyId(null)
     }
@@ -87,7 +112,8 @@ export function usePostSessionPrompt(
   return {
     promptBooking, setPromptBooking,
     disputeBookingId, setDisputeBookingId,
+    ratingBooking, setRatingBooking,
     busyId, toast,
-    handleComplete, handleRaiseDispute,
+    handleComplete, handleRaiseDispute, submitRating,
   }
 }

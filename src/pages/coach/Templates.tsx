@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ClipboardList } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -81,7 +82,7 @@ export function CoachTemplates() {
         <div>
           <p className="font-semibold text-ink-900 mb-2">Your templates</p>
           {templates.length === 0 ? (
-            <EmptyState icon="📋" title="No templates yet" />
+            <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No templates yet" />
           ) : (
             <div className="space-y-2">
               {templates.map((t) => (

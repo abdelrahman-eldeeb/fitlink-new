@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Scale, TrendingUp, ClipboardList, Dumbbell, Check, Paperclip } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -156,7 +157,7 @@ export function ClientHealth() {
         <div>
           <p className="font-semibold text-ink-900 mb-2">Weight logs (kg)</p>
           {sorted.length === 0 ? (
-            <EmptyState icon="⚖️" title="No weight logs yet" />
+            <EmptyState icon={<Scale className="w-6 h-6 text-teal-600" />} title="No weight logs yet" />
           ) : (
             <div className="space-y-2">
               {sorted.map(m => (
@@ -175,7 +176,7 @@ export function ClientHealth() {
         <div>
           <p className="font-semibold text-ink-900 mb-2">BMR history (kcal/day)</p>
           {sorted.length === 0 ? (
-            <EmptyState icon="📈" title="No metrics logged yet" />
+            <EmptyState icon={<TrendingUp className="w-6 h-6 text-teal-600" />} title="No metrics logged yet" />
           ) : (
             <div className="space-y-2">
               {sorted.map(m => (
@@ -228,7 +229,11 @@ export function ClientHealth() {
               <input type="file" accept=".pdf"
                 onChange={e => setNotePdf(e.target.files?.[0] ?? null)}
                 className="text-sm text-ink-700" />
-              {notePdf && <p className="text-xs text-teal-700 mt-1">✓ {notePdf.name}</p>}
+              {notePdf && (
+                <p className="text-xs text-teal-700 mt-1 inline-flex items-center gap-1">
+                  <Check className="w-3.5 h-3.5" /> {notePdf.name}
+                </p>
+              )}
             </label>
             <Button type="submit" fullWidth disabled={submittingNote}>
               {submittingNote ? 'Saving…' : 'Add Note'}
@@ -240,7 +245,7 @@ export function ClientHealth() {
         <div>
           <p className="font-semibold text-ink-900 mb-2">Health Notes</p>
           {notes.length === 0 ? (
-            <EmptyState icon="📋" title="No notes yet" />
+            <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No notes yet" />
           ) : (
             <div className="space-y-2">
               {notes.map(n => (
@@ -259,8 +264,8 @@ export function ClientHealth() {
                   {(n as any).pdfAttachment && (
                     <a href={`data:application/pdf;base64,${(n as any).pdfAttachment}`}
                       download={`health-note-${n.id}.pdf`}
-                      className="text-xs text-teal-700 font-semibold mt-1 inline-block">
-                      📎 Download attachment
+                      className="text-xs text-teal-700 font-semibold mt-1 inline-flex items-center gap-1">
+                      <Paperclip className="w-3.5 h-3.5" /> Download attachment
                     </a>
                   )}
                 </Card>
@@ -273,7 +278,7 @@ export function ClientHealth() {
         <div>
           <p className="font-semibold text-ink-900 mb-2">Current Workout Plan</p>
           {!plan ? (
-            <EmptyState icon="🏋️" title="No active plan"
+            <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No active plan"
               description="Your coach hasn't assigned one yet." />
           ) : (
             <Card>

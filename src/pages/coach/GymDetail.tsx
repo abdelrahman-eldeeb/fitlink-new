@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { MapPin } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -58,8 +59,8 @@ export function CoachGymDetail() {
           <Card>
             <p className="font-semibold text-ink-900 mb-2">Location</p>
             <a href={gym.googleMapsUrl} target="_blank" rel="noreferrer"
-              className="text-sm font-semibold text-teal-700">
-              📍 View on Google Maps
+              className="text-sm font-semibold text-teal-700 inline-flex items-center gap-1.5">
+              <MapPin className="w-4 h-4" /> View on Google Maps
             </a>
           </Card>
         )}

@@ -62,6 +62,9 @@ export interface CoachProfileResponse {
   dateOfBirth: string | null              // shown on client-facing coach profile
   affiliatedGymDisplay: string | null    // gym name (platform or "Other"), null if independent
   phoneNumber: string | null
+  averageRating: number | null
+  ratingCount: number
+  isVerifiedTopCoach: boolean
 }
 
 export interface RegisterClientRequest {
@@ -150,6 +153,8 @@ export interface GymResponse {
   googleMapsUrl: string | null
   approvalStatus: ApprovalStatus
   pendingRejectionReason: string | null
+  averageRating: number | null
+  ratingCount: number
 }
 
 export interface RegisterGymRequest {
@@ -433,4 +438,41 @@ export interface DisputeResponse {
   coachName: string | null
   clientName: string | null
   gymName: string | null
+}
+
+// ---------------------------------------------------------------------
+// rating domain
+// ---------------------------------------------------------------------
+export interface SubmitCoachRatingRequest {
+  clientProfileId: number
+  stars: number
+  reviewText: string | null
+}
+
+export interface SubmitGymRatingRequest {
+  clientProfileId: number
+  stars: number
+  reviewText: string | null
+}
+
+export interface CoachRatingResponse {
+  id: number
+  bookingId: number
+  clientProfileId: number
+  clientFullName: string
+  coachProfileId: number
+  stars: number
+  reviewText: string | null
+  createdAt: string
+}
+
+export interface GymRatingResponse {
+  id: number
+  classRegistrationId: number
+  clientProfileId: number
+  clientFullName: string
+  gymId: number
+  stars: number
+  reviewText: string | null
+  createdAt: string
 }

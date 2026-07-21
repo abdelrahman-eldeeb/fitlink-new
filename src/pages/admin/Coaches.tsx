@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Check, X, Dumbbell } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -20,21 +21,25 @@ function toDataUrl(raw: string): string {
 
 function isImage(raw: string) { return raw.startsWith('data:image/') }
 
-function openDocument(raw: string) {
+function DocumentViewer({ title, raw, onClose }: { title: string; raw: string; onClose: () => void }) {
   const url = toDataUrl(raw)
-  const win = window.open()
-  if (!win) return
-  if (isImage(url)) {
-    win.document.write(
-      `<body style="margin:0;background:#111;display:flex;justify-content:center">
-         <img src="${url}" style="max-width:100%;height:auto">
-       </body>`
-    )
-  } else {
-    win.document.write(
-      `<iframe src="${url}" style="width:100%;height:100vh;border:none"></iframe>`
-    )
-  }
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-white">
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-ink-100 flex-shrink-0">
+        <button onClick={onClose} className="flex items-center gap-1 text-sm font-semibold text-teal-600">
+          ← Back
+        </button>
+        <p className="text-sm font-semibold text-ink-900 truncate">{title}</p>
+      </div>
+      <div className="flex-1 overflow-auto bg-ink-50 flex items-start justify-center">
+        {isImage(url) ? (
+          <img src={url} alt={title} className="max-w-full h-auto" />
+        ) : (
+          <iframe src={url} title={title} className="w-full h-full border-none" style={{ minHeight: '80vh' }} />
+        )}
+      </div>
+    </div>
+  )
 }
 
 function Field({ label, value }: { label: string; value: string | number | boolean | null | undefined }) {
@@ -65,6 +70,7 @@ function CoachCard({
   const [user, setUser]         = useState<UserResponse | null>(null)
   const [certs, setCerts]       = useState<CertificationResponse[]>([])
   const [loadingCerts, setLoadingCerts] = useState(false)
+  const [viewingCert, setViewingCert] = useState<{ title: string; raw: string } | null>(null)
 
   async function loadProfile() {
     if (expanded) { setExpanded(false); return }
@@ -84,18 +90,19 @@ function CoachCard({
   }
 
   async function viewCert(certId: number) {
+    const title = certs.find(c => c.id === certId)?.title ?? 'Document'
     try {
       // Fetch the cert detail which includes pdfData
       const detail = await (certificationsApi as any).getDetail
         ? (certificationsApi as any).getDetail(coach.id, certId)
         : Promise.reject('no detail endpoint')
 
-      openDocument(detail.pdfData)
+      setViewingCert({ title, raw: detail.pdfData })
     } catch {
       // Fallback: list already has the data URL if backend returns it
       const cert = certs.find(c => c.id === certId)
       if (cert && (cert as any).pdfData) {
-        openDocument((cert as any).pdfData)
+        setViewingCert({ title, raw: (cert as any).pdfData })
       } else {
         alert('Document preview not available — view from the Documents tab.')
       }
@@ -103,7 +110,11 @@ function CoachCard({
   }
 
   return (
-    <Card>
+    <>
+      {viewingCert && (
+        <DocumentViewer title={viewingCert.title} raw={viewingCert.raw} onClose={() => setViewingCert(null)} />
+      )}
+      <Card>
       {/* Header row */}
       <div className="flex justify-between items-start mb-2">
         <div className="flex items-center gap-3">
@@ -231,13 +242,16 @@ function CoachCard({
         </div>
       )}
       {coach.approvalStatus !== 'PENDING' && (
-        <p className={`text-xs font-medium text-center py-1 ${
+        <p className={`text-xs font-medium text-center py-1 inline-flex items-center justify-center gap-1 w-full ${
           coach.approvalStatus === 'APPROVED' ? 'text-teal-600' : 'text-red-600'
         }`}>
-          {coach.approvalStatus === 'APPROVED' ? '✓ Approved' : '✗ Rejected'}
+          {coach.approvalStatus === 'APPROVED'
+            ? <><Check className="w-3.5 h-3.5" /> Approved</>
+            : <><X className="w-3.5 h-3.5" /> Rejected</>}
         </p>
       )}
     </Card>
+    </>
   )
 }
 
@@ -294,7 +308,7 @@ export function AdminCoaches() {
         {error && <ErrorBanner message={error} />}
 
         {loading ? <Spinner /> : coaches.length === 0 ? (
-          <EmptyState icon="🏋️" title="No coaches pending" />
+          <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No coaches pending" />
         ) : (
           <div className="space-y-3">
             {coaches.map(c => (

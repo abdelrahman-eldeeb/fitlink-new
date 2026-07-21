@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react'
+import { Calendar, CreditCard, Banknote } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Spinner, ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { StarRating } from '../../components/StarRating'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { schedulesApi } from '../../api/schedules'
+import { ratingsApi } from '../../api/ratings'
 import { ApiError } from '../../api/client'
-import type { ClassScheduleResponse, GymResponse } from '../../types'
+import type { ClassScheduleResponse, GymResponse, GymRatingResponse } from '../../types'
 
 type PayMethod = 'VISA' | 'CASH'
 
@@ -20,6 +23,7 @@ export function ClientGymDetail() {
 
   const [gym,     setGym]     = useState<GymResponse | null>(null)
   const [classes, setClasses] = useState<ClassScheduleResponse[]>([])
+  const [reviews, setReviews] = useState<GymRatingResponse[]>([])
   const [error,   setError]   = useState<string | null>(null)
   const [toast,   setToast]   = useState<string | null>(null)
 
@@ -42,6 +46,7 @@ export function ClientGymDetail() {
     if (!gymId) return
     gymsApi.getById(Number(gymId)).then(setGym)
     loadClasses()
+    ratingsApi.listGymRatings(Number(gymId)).then(setReviews).catch(() => {})
   }, [gymId])
 
   // Decides whether to show payment modal or register immediately
@@ -61,7 +66,7 @@ export function ClientGymDetail() {
     setError(null)
     try {
       await schedulesApi.register(classScheduleId, { clientProfileId: profileId })
-      showToast('Registered successfully ✓')
+      showToast('Registered successfully')
       await loadClasses()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not register.')
@@ -106,10 +111,36 @@ export function ClientGymDetail() {
         )}
         {error && <ErrorBanner message={error} />}
 
+        {gym.ratingCount > 0 && (
+          <div className="flex items-center gap-1.5">
+            <StarRating value={gym.averageRating ?? 0} size={16} />
+            <span className="text-sm text-ink-500">
+              {gym.averageRating?.toFixed(1)} ({gym.ratingCount} review{gym.ratingCount !== 1 ? 's' : ''})
+            </span>
+          </div>
+        )}
+
+        {reviews.length > 0 && (
+          <Card>
+            <p className="font-semibold text-ink-900 mb-3">Reviews</p>
+            <div className="space-y-3">
+              {reviews.map(r => (
+                <div key={r.id} className="border-b border-ink-100 last:border-0 pb-3 last:pb-0">
+                  <div className="flex items-center justify-between mb-1">
+                    <p className="text-sm font-medium text-ink-900">{r.clientFullName}</p>
+                    <StarRating value={r.stars} size={14} />
+                  </div>
+                  {r.reviewText && <p className="text-sm text-ink-700">{r.reviewText}</p>}
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
+
         <p className="font-bold text-ink-900 mt-2">Upcoming Classes</p>
 
         {classes.length === 0 ? (
-          <EmptyState icon="🗒️" title="No upcoming classes" />
+          <EmptyState icon={<Calendar className="w-6 h-6 text-teal-600" />} title="No upcoming classes" />
         ) : (
           <div className="space-y-3">
             {classes.map(c => {
@@ -170,7 +201,9 @@ export function ClientGymDetail() {
                               transition-colors ${
                     payMethod === m ? 'border-teal-600 bg-teal-50' : 'border-ink-200'
                   }`}>
-                  <span className="text-xl">{m === 'VISA' ? '💳' : '💵'}</span>
+                  {m === 'VISA'
+                    ? <CreditCard className="w-5 h-5 text-teal-600" />
+                    : <Banknote className="w-5 h-5 text-teal-600" />}
                   <span className={`text-sm font-semibold ${
                     payMethod === m ? 'text-teal-700' : 'text-ink-900'
                   }`}>{m === 'VISA' ? 'Visa' : 'Cash'}</span>

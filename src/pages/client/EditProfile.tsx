@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Check } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -190,7 +191,9 @@ export function ClientEditProfile() {
 
           <Button fullWidth className="mt-3" disabled={savingCoach}
             onClick={() => saveProfile(setSavingCoach, setSavedCoach)}>
-            {savedCoach ? 'Saved ✓' : savingCoach ? 'Saving…' : 'Save'}
+            {savedCoach
+              ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
+              : savingCoach ? 'Saving…' : 'Save'}
           </Button>
         </Card>
 
@@ -244,7 +247,9 @@ export function ClientEditProfile() {
 
           <Button fullWidth className="mt-3" disabled={savingGym}
             onClick={() => saveProfile(setSavingGym, setSavedGym)}>
-            {savedGym ? 'Saved ✓' : savingGym ? 'Saving…' : 'Save'}
+            {savedGym
+              ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
+              : savingGym ? 'Saving…' : 'Save'}
           </Button>
         </Card>
       </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Dumbbell } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -101,7 +102,7 @@ export function CoachJobBoard() {
         {loading ? (
           <Spinner />
         ) : positions.length === 0 ? (
-          <EmptyState icon="🏋️" title="No matching positions" description="Try a different city or specialty." />
+          <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No matching positions" description="Try a different city or specialty." />
         ) : (
           <div className="space-y-3">
             {positions.map((p) => {

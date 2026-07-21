@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Phone, Image, FileText } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -94,8 +95,8 @@ export function GymCoachDetail() {
           <Card>
             <p className="font-semibold text-ink-900 mb-2">Contact</p>
             {coach.phoneNumber ? (
-              <a href={`tel:${coach.phoneNumber}`} className="text-sm font-semibold text-teal-700">
-                📞 {coach.phoneNumber}
+              <a href={`tel:${coach.phoneNumber}`} className="text-sm font-semibold text-teal-700 inline-flex items-center gap-1.5">
+                <Phone className="w-4 h-4" /> {coach.phoneNumber}
               </a>
             ) : (
               <p className="text-sm text-ink-500">No phone number on file.</p>
@@ -149,9 +150,9 @@ export function GymCoachDetail() {
                                border border-ink-100 hover:border-teal-300 hover:bg-teal-50
                                transition-colors text-left">
                     <div className="flex items-center gap-2">
-                      <span className="text-base">
-                        {cert?.pdfData?.startsWith('data:image/') ?? false ? '🖼️' : '📄'}
-                      </span>
+                      {cert?.pdfData?.startsWith('data:image/') ?? false
+                        ? <Image className="w-4 h-4 text-teal-600 flex-shrink-0" />
+                        : <FileText className="w-4 h-4 text-teal-600 flex-shrink-0" />}
                       <p className="text-sm font-medium text-ink-900">{cert.title}</p>
                     </div>
                     <span className="text-xs text-teal-600 font-semibold flex-shrink-0 ml-2">

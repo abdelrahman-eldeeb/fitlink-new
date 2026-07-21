@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { UserSearch } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -71,7 +72,7 @@ export function GymBrowseCoaches() {
         {loading ? (
           <Spinner />
         ) : coaches.length === 0 ? (
-          <EmptyState icon="🧑‍🏫" title="No coaches found" description="Try a different name, city, or specialty." />
+          <EmptyState icon={<UserSearch className="w-6 h-6 text-teal-600" />} title="No coaches found" description="Try a different name, city, or specialty." />
         ) : (
           <div className="space-y-3">
             {coaches.map((c) => (

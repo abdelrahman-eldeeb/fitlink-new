@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { CreditCard } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -81,7 +82,7 @@ export function ClientClassPay() {
         </Card>
 
         <Card className="flex items-center gap-3 bg-ink-50">
-          <span className="text-2xl">💳</span>
+          <CreditCard className="w-6 h-6 text-teal-600 flex-shrink-0" />
           <div>
             <p className="text-sm font-semibold text-ink-900">Visa — Online payment</p>
             <p className="text-xs text-ink-500">Processed securely via Paymob</p>

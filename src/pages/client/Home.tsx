@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Hand } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
@@ -68,7 +69,7 @@ export function ClientHome() {
 
       {/* Greeting */}
       <div className="px-5 mt-3 mb-5">
-        <p className="text-sm text-ink-500">Hey, {firstName} 👋</p>
+        <p className="text-sm text-ink-500 inline-flex items-center gap-1.5">Hey, {firstName} <Hand className="w-4 h-4 text-teal-600" /></p>
         <h1 className="text-xl font-bold text-ink-900">Ready to crush your goals today?</h1>
       </div>
 

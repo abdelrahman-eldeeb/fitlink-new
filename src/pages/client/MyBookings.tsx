@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Check, Clock } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -8,11 +9,13 @@ import { Spinner } from '../../components/Spinner'
 import { CalendarIcon, UsersIcon } from '../../components/Icons'
 import { EmptyState } from '../../components/EmptyState'
 import { PromptModal } from '../../components/PromptModal'
+import { StarRating } from '../../components/StarRating'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
 import { schedulesApi } from '../../api/schedules'
 import type { ClientClassRegistration } from '../../api/schedules'
 import { disputesApi } from '../../api/admin'
+import { ratingsApi } from '../../api/ratings'
 import type { BookingResponse, DisputeResponse } from '../../types'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -65,6 +68,7 @@ export function ClientMyBookings() {
 
   // Modals
   const [promptClass,   setPromptClass]             = useState<ClientClassRegistration | null>(null)
+  const [ratingClass,   setRatingClass]             = useState<ClientClassRegistration | null>(null)
   const [disputeClassReg, setDisputeClassReg]       = useState<ClientClassRegistration | null>(null)
   const [disputeBookingId, setDisputeBookingId]     = useState<number | null>(null)
   const [cancelBookingId, setCancelBookingId]       = useState<number | null>(null)
@@ -200,9 +204,33 @@ export function ClientMyBookings() {
     setBusyId(`redeem-${disputeId}`)
     try {
       await disputesApi.redeem(disputeId)
-      showToast('Refund added to My Credit ✓')
+      showToast('Refund added to My Credit')
       await load()
     } catch (e: any) { showToast(e?.message || 'Could not redeem refund.') }
+    finally { setBusyId(null) }
+  }
+
+  async function handleMarkClassDone() {
+    if (!promptClass || !profileId) return
+    const cls = promptClass
+    setPromptClass(null)
+    try {
+      await ratingsApi.markClassAttended(cls.classScheduleId, profileId)
+    } catch { /* already attended or otherwise non-fatal — still let them rate */ }
+    markClassDone(cls.id)
+    setRatingClass(cls)
+  }
+
+  async function handleSubmitGymRating(stars: number, reviewText: string) {
+    if (!ratingClass || !profileId) return
+    setBusyId(`rate-class-${ratingClass.id}`)
+    try {
+      await ratingsApi.submitGymRating(ratingClass.id, {
+        clientProfileId: profileId, stars, reviewText: reviewText || null,
+      })
+      showToast('Thanks for your rating!')
+      setRatingClass(null)
+    } catch (e: any) { showToast(e?.message || 'Could not submit rating.') }
     finally { setBusyId(null) }
   }
 
@@ -293,10 +321,10 @@ export function ClientMyBookings() {
                           ? 'bg-teal-50 border border-teal-100'
                           : 'bg-amber-50 border border-amber-100'
                       }`}>
-                        <p className={`font-semibold ${
+                        <p className={`font-semibold inline-flex items-center gap-1 ${
                           dispute.refundIssued ? 'text-teal-700' : 'text-amber-700'
                         }`}>
-                          Admin: {dispute.refundIssued ? 'Refund issued ✓' : 'No refund'}
+                          Admin: {dispute.refundIssued ? <><Check className="w-3.5 h-3.5" /> Refund issued</> : 'No refund'}
                         </p>
                         {dispute.resolutionNotes && (
                           <p className="text-ink-700 mt-1">{dispute.resolutionNotes}</p>
@@ -308,12 +336,16 @@ export function ClientMyBookings() {
                           </Button>
                         )}
                         {dispute.refundIssued && dispute.redeemed && (
-                          <p className="text-teal-700 font-semibold mt-2">✓ Redeemed to My Credit</p>
+                          <p className="text-teal-700 font-semibold mt-2 inline-flex items-center gap-1">
+                            <Check className="w-3.5 h-3.5" /> Redeemed to My Credit
+                          </p>
                         )}
                       </div>
                     )}
                     {dispute && !dispute.resolvedAt && (
-                      <p className="text-xs text-amber-600 font-medium mt-2">⏳ Under review</p>
+                      <p className="text-xs text-amber-600 font-medium mt-2 inline-flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5" /> Under review
+                      </p>
                     )}
 
                     {!finalized && (
@@ -372,8 +404,8 @@ export function ClientMyBookings() {
                           ? 'bg-teal-50 border border-teal-100'
                           : 'bg-amber-50 border border-amber-100'
                       }`}>
-                        <p className={`font-semibold ${classDispute.refundIssued ? 'text-teal-700' : 'text-amber-700'}`}>
-                          Admin: {classDispute.refundIssued ? 'Refund issued ✓' : 'No refund'}
+                        <p className={`font-semibold inline-flex items-center gap-1 ${classDispute.refundIssued ? 'text-teal-700' : 'text-amber-700'}`}>
+                          Admin: {classDispute.refundIssued ? <><Check className="w-3.5 h-3.5" /> Refund issued</> : 'No refund'}
                         </p>
                         {classDispute.resolutionNotes && (
                           <p className="text-ink-700 mt-1">{classDispute.resolutionNotes}</p>
@@ -385,7 +417,9 @@ export function ClientMyBookings() {
                           </Button>
                         )}
                         {classDispute.refundIssued && classDispute.redeemed && (
-                          <p className="text-teal-700 font-semibold mt-2">✓ Redeemed to My Credit</p>
+                          <p className="text-teal-700 font-semibold mt-2 inline-flex items-center gap-1">
+                            <Check className="w-3.5 h-3.5" /> Redeemed to My Credit
+                          </p>
                         )}
                       </div>
                     )}
@@ -421,11 +455,10 @@ export function ClientMyBookings() {
               {promptClass.className} · {promptClass.gymName}
             </p>
             <div className="space-y-3">
-              <Button fullWidth onClick={() => {
-                markClassDone(promptClass.id)
-                setPromptClass(null)
-              }}>
-                ✓ Done
+              <Button fullWidth onClick={handleMarkClassDone}>
+                <span className="inline-flex items-center justify-center gap-1.5">
+                  <Check className="w-4 h-4" /> Done
+                </span>
               </Button>
               <Button fullWidth variant="outline" onClick={() => {
                 setDisputeClassReg(promptClass)
@@ -440,6 +473,15 @@ export function ClientMyBookings() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* US-13b — gym rating step, shown after confirming class attendance */}
+      {ratingClass && (
+        <GymRatingPopup
+          busy={busyId === `rate-class-${ratingClass.id}`}
+          onSubmit={handleSubmitGymRating}
+          onSkip={() => setRatingClass(null)}
+        />
       )}
 
       <PromptModal open={disputeClassReg !== null} title="Report a class problem"
@@ -486,6 +528,51 @@ export function ClientMyBookings() {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function GymRatingPopup({
+  busy, onSubmit, onSkip,
+}: {
+  busy: boolean
+  onSubmit: (stars: number, reviewText: string) => void
+  onSkip: () => void
+}) {
+  const [stars, setStars] = useState(0)
+  const [reviewText, setReviewText] = useState('')
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
+      <div className="bg-white rounded-card w-full p-6 shadow-xl">
+        <p className="font-bold text-ink-900 text-center mb-1">Rate this gym</p>
+        <p className="text-sm text-ink-500 text-center mb-4">
+          How was your class? Your feedback helps other clients choose.
+        </p>
+        <div className="flex justify-center mb-4">
+          <StarRating value={stars} onChange={setStars} size={32} />
+        </div>
+        <textarea
+          value={reviewText}
+          onChange={e => setReviewText(e.target.value)}
+          placeholder="Optional written review…"
+          rows={3}
+          className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
+                     focus:border-teal-500 mb-4 resize-none"
+        />
+        <div className="space-y-3">
+          <Button fullWidth disabled={stars === 0 || busy} onClick={() => onSubmit(stars, reviewText)}>
+            {busy ? 'Submitting…' : (
+              <span className="inline-flex items-center justify-center gap-1.5">
+                <Check className="w-4 h-4" /> Submit rating
+              </span>
+            )}
+          </Button>
+          <button className="w-full text-xs text-ink-500 py-2" onClick={onSkip}>
+            Skip
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { User } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Spinner } from '../../components/Spinner'
@@ -81,7 +82,7 @@ export function AdminUsers() {
         )}
 
         {loading ? <Spinner /> : filtered.length === 0 ? (
-          <EmptyState icon="👤" title="No users found" />
+          <EmptyState icon={<User className="w-6 h-6 text-teal-600" />} title="No users found" />
         ) : (
           <div className="space-y-2">
             {filtered.map(u => (

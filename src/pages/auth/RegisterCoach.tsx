@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Check } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { TextField, TextArea, SelectField } from '../../components/Fields'
@@ -228,7 +229,11 @@ export function RegisterCoach() {
           <input type="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.webp"
             onChange={e => setCertFile(e.target.files?.[0] ?? null)}
             className="text-sm text-ink-700" />
-          {certFile && <p className="text-xs text-teal-700 mt-1">✓ {certFile.name}</p>}
+          {certFile && (
+            <p className="text-xs text-teal-700 mt-1 inline-flex items-center gap-1">
+              <Check className="w-3.5 h-3.5" /> {certFile.name}
+            </p>
+          )}
         </label>
 
         <label className="flex items-center gap-2 text-sm text-ink-700">

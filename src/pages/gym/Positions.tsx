@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Briefcase, Phone } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -176,7 +177,7 @@ export function GymPositions() {
         <div>
           <p className="font-semibold text-ink-900 mb-2">Your positions</p>
           {positions.length === 0 ? (
-            <EmptyState icon="🧑‍🏫" title="No positions posted yet" />
+            <EmptyState icon={<Briefcase className="w-6 h-6 text-teal-600" />} title="No positions posted yet" />
           ) : (
             <div className="space-y-2">
               {positions.map((p) => {
@@ -216,8 +217,8 @@ export function GymPositions() {
                                   <p className="text-sm font-medium text-ink-900">{a.coachFullName}</p>
                                   {a.coachPhoneNumber && (
                                     <a href={`tel:${a.coachPhoneNumber}`}
-                                      className="text-xs text-teal-700 font-medium">
-                                      📞 {a.coachPhoneNumber}
+                                      className="text-xs text-teal-700 font-medium inline-flex items-center gap-1">
+                                      <Phone className="w-3.5 h-3.5" /> {a.coachPhoneNumber}
                                     </a>
                                   )}
                                 </div>

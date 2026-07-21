@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { CreditCard, Banknote } from 'lucide-react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -131,7 +132,9 @@ export function ClientConfirmBooking() {
                             transition-colors ${
                   payMethod === m ? 'border-teal-600 bg-teal-50' : 'border-ink-200'
                 }`}>
-                <span className="text-xl">{m === 'VISA' ? '💳' : '💵'}</span>
+                {m === 'VISA'
+                  ? <CreditCard className="w-5 h-5 text-teal-600" />
+                  : <Banknote className="w-5 h-5 text-teal-600" />}
                 <span className={`text-sm font-semibold ${payMethod === m ? 'text-teal-700' : 'text-ink-900'}`}>
                   {m === 'VISA' ? 'Visa' : 'Cash'}
                 </span>

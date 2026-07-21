@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Calendar, Phone } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -90,7 +91,7 @@ export function GymClasses() {
       })
       setClassName(''); setClassDate(''); setStartTime('')
       setEndTime(''); setTotalSlots('10'); setPriceEgp('')
-      showToast('Class scheduled ✓')
+      showToast('Class scheduled')
       await load()
     } catch (e: any) {
       setError(e?.message || 'Could not create class.')
@@ -174,7 +175,7 @@ export function GymClasses() {
         <section>
           <p className="font-bold text-ink-900 mb-3">Upcoming Classes</p>
           {loading ? <Spinner /> : classes.length === 0 ? (
-            <EmptyState icon="📅" title="No classes scheduled" />
+            <EmptyState icon={<Calendar className="w-6 h-6 text-teal-600" />} title="No classes scheduled" />
           ) : (
             <div className="space-y-2">
               {classes.map(c => (
@@ -214,8 +215,8 @@ export function GymClasses() {
                                 <p className="text-sm font-medium text-ink-900">{r.clientFullName}</p>
                                 {r.clientPhoneNumber && (
                                   <a href={`tel:${r.clientPhoneNumber}`}
-                                    className="text-xs text-teal-700 font-medium">
-                                    📞 {r.clientPhoneNumber}
+                                    className="text-xs text-teal-700 font-medium inline-flex items-center gap-1">
+                                    <Phone className="w-3.5 h-3.5" /> {r.clientPhoneNumber}
                                   </a>
                                 )}
                               </div>

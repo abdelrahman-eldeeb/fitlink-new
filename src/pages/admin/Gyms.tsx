@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Building2 } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -61,7 +62,7 @@ export function AdminGyms() {
         {error && <ErrorBanner message={error} />}
         {pending.length === 0 ? (
           <EmptyState
-            icon="🏢"
+            icon={<Building2 className="w-6 h-6 text-teal-600" />}
             title="Nothing pending"
             description="All gym registrations have been reviewed."
           />

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Calendar, Check, Clock } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -88,7 +89,7 @@ export function CoachMyBookings() {
     try {
       await bookingsApi.complete(bookingId)
       markDone(bookingId)
-      showToast('Session marked as completed ✓')
+      showToast('Session marked as completed')
       await load()
     } catch (e: any) { showToast(e?.message || 'Could not mark as completed.') }
     finally { setBusyId(null) }
@@ -133,7 +134,7 @@ export function CoachMyBookings() {
           <Spinner />
         ) : filtered.length === 0 ? (
           <EmptyState
-            icon="📅"
+            icon={<Calendar className="w-6 h-6 text-teal-600" />}
             title={statusTab === 'upcoming' ? 'No upcoming sessions' : statusTab === 'pending' ? 'No pending sessions' : 'No completed sessions'}
           />
         ) : (
@@ -183,10 +184,10 @@ export function CoachMyBookings() {
                         ? 'bg-teal-50 border border-teal-100'
                         : 'bg-amber-50 border border-amber-100'
                     }`}>
-                      <p className={`font-semibold ${
+                      <p className={`font-semibold inline-flex items-center gap-1 ${
                         dispute.refundIssued ? 'text-teal-700' : 'text-amber-700'
                       }`}>
-                        Admin: {dispute.refundIssued ? 'Refund issued ✓' : 'No refund'}
+                        Admin: {dispute.refundIssued ? <><Check className="w-3.5 h-3.5" /> Refund issued</> : 'No refund'}
                       </p>
                       {dispute.resolutionNotes && (
                         <p className="text-ink-700 mt-1">{dispute.resolutionNotes}</p>
@@ -194,7 +195,9 @@ export function CoachMyBookings() {
                     </div>
                   )}
                   {dispute && !dispute.resolvedAt && (
-                    <p className="text-xs text-amber-600 font-medium mt-2">⏳ Under review</p>
+                    <p className="text-xs text-amber-600 font-medium mt-2 inline-flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5" /> Under review
+                    </p>
                   )}
 
                   {b.status === 'CONFIRMED' && isFuture(b.scheduledEnd) && (

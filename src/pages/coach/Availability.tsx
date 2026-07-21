@@ -95,7 +95,7 @@ export function CoachAvailability() {
         .filter(t => prices[t.id] && parseFloat(prices[t.id]) > 0)
         .map(t => ({ sessionTypeId: t.id, priceEgp: parseFloat(prices[t.id]) }))
       await sessionTypesApi.saveCoachPricing(profileId, entries)
-      showToast('Pricing saved ✓')
+      showToast('Pricing saved')
     } catch (e: any) { setError(e?.message || 'Could not save pricing.') }
     finally { setSavingPrices(false) }
   }

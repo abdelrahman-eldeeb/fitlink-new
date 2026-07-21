@@ -1,5 +1,8 @@
+import { useState } from 'react'
+import { Check } from 'lucide-react'
 import { Button } from './Button'
 import { PromptModal } from './PromptModal'
+import { StarRating } from './StarRating'
 import { usePostSessionPrompt } from '../hooks/usePostSessionPrompt'
 import type { BookingResponse } from '../types'
 
@@ -12,8 +15,9 @@ type Hook = ReturnType<typeof usePostSessionPrompt>
 export function PostSessionPrompt({
   promptBooking, setPromptBooking,
   disputeBookingId, setDisputeBookingId,
+  ratingBooking, setRatingBooking,
   busyId, toast,
-  handleComplete, handleRaiseDispute,
+  handleComplete, handleRaiseDispute, submitRating,
 }: Hook) {
   return (
     <>
@@ -34,10 +38,65 @@ export function PostSessionPrompt({
         />
       )}
 
+      {ratingBooking && (
+        <RatingPopup
+          busyId={busyId}
+          onSubmit={(stars, review) => submitRating(stars, review)}
+          onSkip={() => setRatingBooking(null)}
+        />
+      )}
+
       <PromptModal open={disputeBookingId !== null} title="Report a problem"
         label="What went wrong?" onCancel={() => setDisputeBookingId(null)}
         onConfirm={handleRaiseDispute} />
     </>
+  )
+}
+
+function RatingPopup({
+  busyId, onSubmit, onSkip,
+}: {
+  busyId: string | null
+  onSubmit: (stars: number, reviewText: string) => void
+  onSkip: () => void
+}) {
+  const [stars, setStars] = useState(0)
+  const [reviewText, setReviewText] = useState('')
+  const submitting = busyId?.startsWith('rate-') ?? false
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
+      <div className="bg-white rounded-card w-full p-6 shadow-xl">
+        <p className="font-bold text-ink-900 text-center mb-1">Rate your coach</p>
+        <p className="text-sm text-ink-500 text-center mb-4">
+          How was your session? Your feedback helps other clients choose.
+        </p>
+        <div className="flex justify-center mb-4">
+          <StarRating value={stars} onChange={setStars} size={32} />
+        </div>
+        <textarea
+          value={reviewText}
+          onChange={e => setReviewText(e.target.value)}
+          placeholder="Optional written review…"
+          rows={3}
+          className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
+                     focus:border-teal-500 mb-4 resize-none"
+        />
+        <div className="space-y-3">
+          <Button fullWidth disabled={stars === 0 || submitting}
+            onClick={() => onSubmit(stars, reviewText)}>
+            {submitting ? 'Submitting…' : (
+              <span className="inline-flex items-center justify-center gap-1.5">
+                <Check className="w-4 h-4" /> Submit rating
+              </span>
+            )}
+          </Button>
+          <button className="w-full text-xs text-ink-500 py-2" onClick={onSkip}>
+            Skip
+          </button>
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -61,7 +120,11 @@ function PostSessionPopup({
         </p>
         <div className="space-y-3">
           <Button fullWidth disabled={busyId === `complete-${promptBooking.id}`} onClick={onComplete}>
-            {busyId === `complete-${promptBooking.id}` ? 'Saving…' : '✓ Mark as completed'}
+            {busyId === `complete-${promptBooking.id}` ? 'Saving…' : (
+              <span className="inline-flex items-center justify-center gap-1.5">
+                <Check className="w-4 h-4" /> Mark as completed
+              </span>
+            )}
           </Button>
           <Button fullWidth variant="outline" onClick={onReportIssue}>
             Report an issue

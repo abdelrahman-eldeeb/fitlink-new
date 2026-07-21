@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Phone } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -55,8 +56,8 @@ export function CoachClientDetail() {
         {client.phoneNumber && (
           <Card>
             <p className="font-semibold text-ink-900 mb-2">Contact</p>
-            <a href={`tel:${client.phoneNumber}`} className="text-sm font-semibold text-teal-700">
-              📞 {client.phoneNumber}
+            <a href={`tel:${client.phoneNumber}`} className="text-sm font-semibold text-teal-700 inline-flex items-center gap-1.5">
+              <Phone className="w-4 h-4" /> {client.phoneNumber}
             </a>
           </Card>
         )}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { FileText, Check, X } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Badge } from '../../components/Badge'
@@ -53,6 +54,27 @@ function isImage(raw: string): boolean {
   return raw.startsWith('data:image/')
 }
 
+function DocumentViewer({ title, raw, onClose }: { title: string; raw: string; onClose: () => void }) {
+  const url = toDataUrl(raw)
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-white">
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-ink-100 flex-shrink-0">
+        <button onClick={onClose} className="flex items-center gap-1 text-sm font-semibold text-teal-600">
+          ← Back
+        </button>
+        <p className="text-sm font-semibold text-ink-900 truncate">{title}</p>
+      </div>
+      <div className="flex-1 overflow-auto bg-ink-50 flex items-start justify-center">
+        {isImage(url) ? (
+          <img src={url} alt={title} className="max-w-full h-auto" />
+        ) : (
+          <iframe src={url} title={title} className="w-full h-full border-none" style={{ minHeight: '80vh' }} />
+        )}
+      </div>
+    </div>
+  )
+}
+
 type FilterTab = 'PENDING' | 'ALL'
 
 export function AdminDocuments() {
@@ -62,6 +84,7 @@ export function AdminDocuments() {
   const [busyId, setBusyId]       = useState<string | null>(null)
   const [filter, setFilter]       = useState<FilterTab>('PENDING')
   const [rejectingDoc, setRejectingDoc] = useState<PendingDocument | null>(null)
+  const [viewingDoc, setViewingDoc] = useState<{ title: string; raw: string } | null>(null)
 
   function load() {
     setLoading(true)
@@ -78,24 +101,7 @@ export function AdminDocuments() {
     setBusyId(key)
     try {
       const detail = await docApi.getDetail(doc.documentType, doc.entityId)
-      const url  = toDataUrl(detail.pdfBase64)
-      const img  = isImage(url)
-      const win  = window.open()
-      if (win) {
-        if (img) {
-          // Image: render directly so admin can see the certificate photo
-          win.document.write(
-            `<body style="margin:0;background:#111;display:flex;justify-content:center;align-items:flex-start;min-height:100vh">
-               <img src="${url}" style="max-width:100%;height:auto;display:block" />
-             </body>`
-          )
-        } else {
-          // PDF: embed in iframe
-          win.document.write(
-            `<iframe src="${url}" style="width:100%;height:100vh;border:none"></iframe>`
-          )
-        }
-      }
+      setViewingDoc({ title: doc.entityName, raw: detail.pdfBase64 })
     } catch (err) {
       setError('Could not load document.')
     } finally {
@@ -136,6 +142,9 @@ export function AdminDocuments() {
 
   return (
     <div>
+      {viewingDoc && (
+        <DocumentViewer title={viewingDoc.title} raw={viewingDoc.raw} onClose={() => setViewingDoc(null)} />
+      )}
       <TopHeader
         title="Documents"
         subtitle={pending > 0 ? `${pending} pending review` : 'All reviewed'}
@@ -156,7 +165,7 @@ export function AdminDocuments() {
         </div>
 
         {loading ? <Spinner /> : docs.length === 0 ? (
-          <EmptyState icon="📄"
+          <EmptyState icon={<FileText className="w-6 h-6 text-teal-600" />}
             title={filter === 'PENDING' ? 'No documents pending' : 'No documents uploaded yet'} />
         ) : (
           <div className="space-y-3">
@@ -191,14 +200,14 @@ export function AdminDocuments() {
 
                     {doc.status !== 'APPROVED' && (
                       <button onClick={() => approve(doc)} disabled={isBusy}
-                        className="text-xs font-semibold text-teal-700">
-                        ✓ Approve
+                        className="text-xs font-semibold text-teal-700 inline-flex items-center gap-1">
+                        <Check className="w-3.5 h-3.5" /> Approve
                       </button>
                     )}
                     {doc.status !== 'REJECTED' && (
                       <button onClick={() => setRejectingDoc(doc)} disabled={isBusy}
-                        className="text-xs font-semibold text-red-600">
-                        ✗ Reject
+                        className="text-xs font-semibold text-red-600 inline-flex items-center gap-1">
+                        <X className="w-3.5 h-3.5" /> Reject
                       </button>
                     )}
                   </div>

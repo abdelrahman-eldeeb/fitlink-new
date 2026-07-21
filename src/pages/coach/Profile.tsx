@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Check, X, Clock } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -15,8 +16,11 @@ import type { CoachProfileResponse, Specialty } from '../../types'
 const certStatusTone = (s: string) =>
   s === 'APPROVED' ? 'teal' : s === 'REJECTED' ? 'red' : 'amber'
 
-const certStatusLabel = (s: string) =>
-  s === 'APPROVED' ? '✓ Approved' : s === 'REJECTED' ? '✗ Rejected' : '⏳ Pending'
+function CertStatusLabel({ status }: { status: string }) {
+  if (status === 'APPROVED') return <span className="inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Approved</span>
+  if (status === 'REJECTED') return <span className="inline-flex items-center gap-1"><X className="w-3.5 h-3.5" /> Rejected</span>
+  return <span className="inline-flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> Pending</span>
+}
 
 export function CoachProfile() {
   const { user, profileId, logout } = useAuth()
@@ -173,7 +177,7 @@ export function CoachProfile() {
                   </div>
                   <div className="flex items-center gap-2 ml-2">
                     <Badge tone={certStatusTone(cert.status) as any}>
-                      {certStatusLabel(cert.status)}
+                      <CertStatusLabel status={cert.status} />
                     </Badge>
                     <button
                       onClick={() => handleDeleteCert(cert.id)}
