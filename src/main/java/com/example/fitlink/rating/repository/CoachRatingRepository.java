@@ -1,0 +1,24 @@
+package com.example.fitlink.rating.repository;
+
+import com.example.fitlink.rating.model.CoachRating;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface CoachRatingRepository extends JpaRepository<CoachRating, Long> {
+
+    @Query("SELECT r FROM CoachRating r WHERE r.booking.id = :bookingId")
+    Optional<CoachRating> findByBookingId(@Param("bookingId") Long bookingId);
+
+    @Query("SELECT r FROM CoachRating r WHERE r.coach.id = :coachId ORDER BY r.createdAt DESC")
+    List<CoachRating> findByCoachId(@Param("coachId") Long coachId);
+
+    @Query("SELECT AVG(r.stars) FROM CoachRating r WHERE r.coach.id = :coachId")
+    Double averageStarsForCoach(@Param("coachId") Long coachId);
+
+    @Query("SELECT COUNT(r) FROM CoachRating r WHERE r.coach.id = :coachId")
+    long countForCoach(@Param("coachId") Long coachId);
+}

@@ -115,7 +115,10 @@ public class CoachServiceImpl implements CoachService {
                 null,   // certificationPdfRejection
                 coach.getUser().getDateOfBirth(),
                 affiliatedGymDisplay,
-                coach.getUser().getPhoneNumber()
+                coach.getUser().getPhoneNumber(),
+                coach.getAverageRating(),
+                coach.getRatingCount(),
+                coach.getIsVerifiedTopCoach()
         );
     }
 }

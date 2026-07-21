@@ -83,7 +83,10 @@ public final class UserDtos {
             String  certificationPdfRejection,
             LocalDate dateOfBirth,          // from User — shown on client-facing profile
             String  affiliatedGymDisplay,   // gym name (platform or "Other"), null if independent
-            String  phoneNumber
+            String  phoneNumber,
+            BigDecimal averageRating,       // US-13a/US-14 — null until first rating
+            Integer ratingCount,
+            Boolean isVerifiedTopCoach
     ) {}
 
     public record UpdateCoachSpecialtiesRequest(List<Long> specialtyIds) {}

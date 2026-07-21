@@ -78,6 +78,14 @@ public class Gym {
     @Builder.Default
     private Boolean rejectionSeen = false;
 
+    /** US-13b — denormalized from gym_ratings, recomputed on each new rating. */
+    @Column(name = "average_rating", precision = 3, scale = 2)
+    private java.math.BigDecimal averageRating;
+
+    @Column(name = "rating_count", nullable = false)
+    @Builder.Default
+    private Integer ratingCount = 0;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

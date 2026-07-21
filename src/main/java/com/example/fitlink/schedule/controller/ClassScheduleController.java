@@ -60,6 +60,15 @@ public class ClassScheduleController {
         return ResponseEntity.noContent().build();
     }
 
+    /** US-13b — client confirms they attended, unlocking the gym rating step. */
+    @PatchMapping("/api/classes/{classScheduleId}/registrations/{clientProfileId}/attend")
+    public ResponseEntity<Void> markAttended(
+            @PathVariable Long classScheduleId,
+            @PathVariable Long clientProfileId) {
+        classRegistrationService.markAttended(classScheduleId, clientProfileId);
+        return ResponseEntity.noContent().build();
+    }
+
     @PatchMapping("/api/classes/{classScheduleId}/slots")
     public ResponseEntity<ClassScheduleResponse> updateSlots(
             @PathVariable Long classScheduleId,

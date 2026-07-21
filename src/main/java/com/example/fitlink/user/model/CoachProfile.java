@@ -76,6 +76,19 @@ public class CoachProfile {
     )
     private Set<Specialty> specialties;
 
+    /** US-13a/US-14 — denormalized from coach_ratings, recomputed on each new rating. */
+    @Column(name = "average_rating", precision = 3, scale = 2)
+    private BigDecimal averageRating;
+
+    @Column(name = "rating_count", nullable = false)
+    @Builder.Default
+    private Integer ratingCount = 0;
+
+    /** US-14 — true once averageRating >= CoachRatingServiceImpl.TOP_COACH_THRESHOLD. */
+    @Column(name = "is_verified_top_coach", nullable = false)
+    @Builder.Default
+    private Boolean isVerifiedTopCoach = false;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

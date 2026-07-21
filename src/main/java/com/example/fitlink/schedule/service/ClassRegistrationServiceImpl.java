@@ -103,4 +103,18 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         classSchedule.setAvailableSlots(classSchedule.getAvailableSlots() + 1);
         classScheduleRepository.save(classSchedule);
     }
+
+    @Override
+    @Transactional
+    public void markAttended(Long classScheduleId, Long clientProfileId) {
+        ClassRegistration registration = classRegistrationRepository
+                .findByClassScheduleIdAndClientId(classScheduleId, clientProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Registration not found."));
+
+        if (registration.getStatus() != RegistrationStatus.REGISTERED) {
+            throw new ConflictException("Only a registered class can be marked attended.");
+        }
+        registration.setStatus(RegistrationStatus.ATTENDED);
+        classRegistrationRepository.save(registration);
+    }
 }

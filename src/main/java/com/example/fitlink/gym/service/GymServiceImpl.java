@@ -133,7 +133,9 @@ public class GymServiceImpl implements GymService {
                 gym.getGovernorate(),
                 gym.getGoogleMapsUrl(),
                 gym.getApprovalStatus().name(),
-                pendingRejection
+                pendingRejection,
+                gym.getAverageRating(),
+                gym.getRatingCount()
         );
     }
 }

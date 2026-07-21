@@ -36,7 +36,9 @@ public final class GymDtos {
             String governorate,
             String googleMapsUrl,
             String approvalStatus,
-            String pendingRejectionReason
+            String pendingRejectionReason,
+            java.math.BigDecimal averageRating,   // US-13b — null until first rating
+            Integer ratingCount
     ) {}
 
     public record UpdateGymRequest(

@@ -105,7 +105,10 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
                 null, null,
                 c.getUser().getDateOfBirth(),
                 affiliatedGymDisplay,
-                c.getUser().getPhoneNumber()
+                c.getUser().getPhoneNumber(),
+                c.getAverageRating(),
+                c.getRatingCount(),
+                c.getIsVerifiedTopCoach()
         );
     }
 
@@ -115,6 +118,6 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
         return new GymResponse(g.getId(), g.getBusinessName(), g.getBuildingNumber(),
                 g.getStreetName(), g.getArea(), g.getAddress(), g.getCity(),
                 g.getGovernorate(), g.getGoogleMapsUrl(), g.getApprovalStatus().name(),
-                pendingRejection);
+                pendingRejection, g.getAverageRating(), g.getRatingCount());
     }
 }
