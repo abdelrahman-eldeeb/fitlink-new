@@ -45,7 +45,7 @@ export function ClientProfile() {
               </div>
               <div className="flex-1">
                 <p className="font-semibold text-ink-900">My Profile</p>
-                <p className="text-xs text-ink-500">Date of birth, gender</p>
+                <p className="text-xs text-ink-500">Personal details</p>
               </div>
               <ChevronRightIcon />
             </Card>
