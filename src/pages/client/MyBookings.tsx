@@ -33,10 +33,6 @@ function getDone(): Set<number> {
   try { return new Set(JSON.parse(localStorage.getItem(DONE_KEY) ?? '[]')) }
   catch { return new Set() }
 }
-function markDone(id: number) {
-  const s = getDone(); s.add(id)
-  localStorage.setItem(DONE_KEY, JSON.stringify([...s]))
-}
 function getClassDone(): Set<number> {
   try { return new Set(JSON.parse(localStorage.getItem(CLASS_DONE_KEY) ?? '[]')) }
   catch { return new Set() }
@@ -68,7 +64,6 @@ export function ClientMyBookings() {
   const [statusTab, setStatusTab] = useState<StatusTab>('upcoming')
 
   // Modals
-  const [promptBooking, setPromptBooking]           = useState<BookingResponse | null>(null)
   const [promptClass,   setPromptClass]             = useState<ClientClassRegistration | null>(null)
   const [disputeClassReg, setDisputeClassReg]       = useState<ClientClassRegistration | null>(null)
   const [disputeBookingId, setDisputeBookingId]     = useState<number | null>(null)
@@ -105,13 +100,9 @@ export function ClientMyBookings() {
       classSettled.forEach(r => { if (r.status === 'fulfilled') cMap[r.value.id] = r.value.dispute })
       setClassDisputes(cMap)
 
-      const done = getDone()
-      const needsPrompt = list.find(
-        b => b.status === 'CONFIRMED' && isPast(b.scheduledEnd) && !done.has(b.id)
-      )
-      if (needsPrompt) setPromptBooking(needsPrompt)
-
       // Class popup: fires when a class has ended and hasn't been acknowledged
+      // (the session equivalent now lives at the layout level, see
+      // usePostSessionPrompt, so it stays visible across every page)
       const classDone = getClassDone()
       const needsClassPrompt = regs.find(
         r => r.status === 'REGISTERED' && isPast(classEnd(r)) && !classDone.has(r.id)
@@ -161,17 +152,6 @@ export function ClientMyBookings() {
 
   // ── Actions ────────────────────────────────────────────────────────────────
 
-  async function handleComplete(bookingId: number) {
-    setBusyId(`complete-${bookingId}`)
-    try {
-      await bookingsApi.complete(bookingId)
-      markDone(bookingId); setPromptBooking(null)
-      showToast('Session marked as completed ✓')
-      await load()
-    } catch (e: any) { showToast(e?.message || 'Could not mark as completed.') }
-    finally { setBusyId(null) }
-  }
-
   async function handleCancelBooking(bookingId: number) {
     setBusyId(`cancel-${bookingId}`)
     try {
@@ -210,7 +190,6 @@ export function ClientMyBookings() {
     if (!user || disputeBookingId === null) return
     const id = disputeBookingId
     setDisputeBookingId(null)
-    if (promptBooking?.id === id) { markDone(id); setPromptBooking(null) }
     try {
       await disputesApi.raise({ bookingId: id, raisedByUserId: user.id, reason })
       showToast('Issue reported.'); await load()
@@ -432,36 +411,6 @@ export function ClientMyBookings() {
           )
         )}
       </div>
-
-      {/* Post-session popup */}
-      {promptBooking && (
-        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
-          <div className="bg-white rounded-card w-full p-6 shadow-xl">
-            <p className="font-bold text-ink-900 text-center mb-1">How did your session go?</p>
-            <p className="text-sm text-ink-500 text-center mb-5">
-              {new Date(promptBooking.scheduledStart).toLocaleDateString(undefined, {
-                weekday: 'long', month: 'short', day: 'numeric',
-              })}
-            </p>
-            <div className="space-y-3">
-              <Button fullWidth disabled={busyId === `complete-${promptBooking.id}`}
-                onClick={() => handleComplete(promptBooking.id)}>
-                {busyId === `complete-${promptBooking.id}` ? 'Saving…' : '✓ Mark as completed'}
-              </Button>
-              <Button fullWidth variant="outline" onClick={() => {
-                markDone(promptBooking.id)
-                setPromptBooking(null); setDisputeBookingId(promptBooking.id)
-              }}>
-                Report an issue
-              </Button>
-              <button className="w-full text-xs text-ink-500 py-2"
-                onClick={() => setPromptBooking(null)}>
-                Remind me later
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* "How was your class?" popup — fires after class ends */}
       {promptClass && (

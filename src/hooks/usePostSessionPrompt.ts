@@ -17,20 +17,34 @@ function markDone(key: string, id: number) {
 
 /**
  * "How did your session go?" prompt for a session that ended but hasn't
- * been marked completed or disputed yet. Shared between the client and
- * coach Home pages (and mirrors the same logic each role's My Bookings
- * page already has, keyed to the same localStorage "done" set so a
- * session acknowledged on Home won't re-prompt on My Bookings or vice
- * versa).
+ * been marked completed or disputed yet. Lives at the layout level (not a
+ * specific page) so it stays visible across navigation until the coach/
+ * client presses one of its buttons - not just while they happen to be on
+ * Home or My Bookings. Keyed to the same localStorage "done" set each
+ * role's My Bookings page already uses for its own card-level actions, so
+ * acknowledging it here won't leave a stale "Report a problem" available
+ * there, and vice versa.
  */
-export function usePostSessionPrompt(bookings: BookingResponse[], doneKey: string, reload: () => void) {
+export function usePostSessionPrompt(
+  profileId: number | null,
+  doneKey: string,
+  listBookings: (profileId: number) => Promise<BookingResponse[]>,
+) {
   const { user } = useAuth()
+  const [bookings, setBookings] = useState<BookingResponse[]>([])
   const [promptBooking, setPromptBooking] = useState<BookingResponse | null>(null)
   const [disputeBookingId, setDisputeBookingId] = useState<number | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
+
+  function reload() {
+    if (!profileId) return
+    listBookings(profileId).then(setBookings).catch(() => {})
+  }
+
+  useEffect(reload, [profileId])
 
   useEffect(() => {
     const done = getDone(doneKey)

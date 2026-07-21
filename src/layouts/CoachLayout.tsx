@@ -1,9 +1,13 @@
 import { Outlet } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
+import { PostSessionPrompt } from '../components/PostSessionPrompt'
 import {
   HomeIcon, ClockIcon, CalendarIcon,
   BriefcaseIcon, EnvelopeIcon, ProfileIcon,
 } from '../components/Icons'
+import { useAuth } from '../context/AuthContext'
+import { usePostSessionPrompt } from '../hooks/usePostSessionPrompt'
+import { bookingsApi } from '../api/bookings'
 
 const COACH_NAV = [
   { to: '/coach/home',         label: 'Home',    icon: (a: boolean) => <HomeIcon active={a} /> },
@@ -15,12 +19,16 @@ const COACH_NAV = [
 ]
 
 export function CoachLayout() {
+  const { profileId } = useAuth()
+  const prompt = usePostSessionPrompt(profileId, 'fitlink_coach_session_done', bookingsApi.listForCoach)
+
   return (
     <div className="app-shell">
       <div className="flex-1 pb-2 overflow-y-auto">
         <Outlet />
       </div>
       <BottomNav items={COACH_NAV} />
+      <PostSessionPrompt {...prompt} />
     </div>
   )
 }

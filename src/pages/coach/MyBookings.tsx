@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Badge, statusTone } from '../../components/Badge'
-import { Button } from '../../components/Button'
 import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { PromptModal } from '../../components/PromptModal'
@@ -42,7 +41,6 @@ export function CoachMyBookings() {
   const [statusTab, setStatusTab] = useState<StatusTab>('upcoming')
 
   // Modals
-  const [promptBooking, setPromptBooking]       = useState<BookingResponse | null>(null)
   const [disputeBookingId, setDisputeBookingId] = useState<number | null>(null)
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
@@ -60,12 +58,6 @@ export function CoachMyBookings() {
       const map: Record<number, DisputeResponse> = {}
       settled.forEach(r => { if (r.status === 'fulfilled') map[r.value.id] = r.value.dispute })
       setBookingDisputes(map)
-
-      const done = getDone()
-      const needsPrompt = list.find(
-        b => b.status === 'CONFIRMED' && isPast(b.scheduledEnd) && !done.has(b.id)
-      )
-      if (needsPrompt) setPromptBooking(needsPrompt)
     } finally { setLoading(false) }
   }
 
@@ -95,7 +87,7 @@ export function CoachMyBookings() {
     setBusyId(`complete-${bookingId}`)
     try {
       await bookingsApi.complete(bookingId)
-      markDone(bookingId); setPromptBooking(null)
+      markDone(bookingId)
       showToast('Session marked as completed ✓')
       await load()
     } catch (e: any) { showToast(e?.message || 'Could not mark as completed.') }
@@ -107,7 +99,6 @@ export function CoachMyBookings() {
     const id = disputeBookingId
     setDisputeBookingId(null)
     markDone(id)
-    if (promptBooking?.id === id) setPromptBooking(null)
     try {
       await disputesApi.raise({ bookingId: id, raisedByUserId: user.id, reason })
       showToast('Issue reported.'); await load()
@@ -234,36 +225,6 @@ export function CoachMyBookings() {
           </div>
         )}
       </div>
-
-      {/* Post-session popup */}
-      {promptBooking && (
-        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
-          <div className="bg-white rounded-card w-full p-6 shadow-xl">
-            <p className="font-bold text-ink-900 text-center mb-1">How did your session go?</p>
-            <p className="text-sm text-ink-500 text-center mb-5">
-              {new Date(promptBooking.scheduledStart).toLocaleDateString(undefined, {
-                weekday: 'long', month: 'short', day: 'numeric',
-              })}
-            </p>
-            <div className="space-y-3">
-              <Button fullWidth disabled={busyId === `complete-${promptBooking.id}`}
-                onClick={() => handleComplete(promptBooking.id)}>
-                {busyId === `complete-${promptBooking.id}` ? 'Saving…' : '✓ Mark as completed'}
-              </Button>
-              <Button fullWidth variant="outline" onClick={() => {
-                markDone(promptBooking.id)
-                setPromptBooking(null); setDisputeBookingId(promptBooking.id)
-              }}>
-                Report an issue
-              </Button>
-              <button className="w-full text-xs text-ink-500 py-2"
-                onClick={() => setPromptBooking(null)}>
-                Remind me later
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       <PromptModal open={disputeBookingId !== null} title="Report a problem"
         label="What went wrong?" onCancel={() => setDisputeBookingId(null)}
