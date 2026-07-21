@@ -11,6 +11,7 @@ import com.example.fitlink.user.dto.UserDtos.UserResponse;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.model.User;
+import com.example.fitlink.user.model.UserStatus;
 import com.example.fitlink.user.repository.ClientProfileRepository;
 import com.example.fitlink.user.repository.CoachProfileRepository;
 import com.example.fitlink.user.repository.UserRepository;
@@ -112,6 +113,14 @@ public class UserServiceImpl implements UserService {
         // findAll() returns every User; .stream().map(...).toList() converts
         // each entity to its DTO shape before it ever reaches a controller.
         return userRepository.findAll().stream().map(this::toUserResponse).toList();
+    }
+
+    @Override
+    @Transactional
+    public UserResponse setUserStatus(Long userId, String status) {
+        User user = findUser(userId);
+        user.setStatus(UserStatus.valueOf(status.toUpperCase()));
+        return toUserResponse(userRepository.save(user));
     }
 
     private User findUser(Long userId) {

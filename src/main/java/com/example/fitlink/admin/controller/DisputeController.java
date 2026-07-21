@@ -89,6 +89,14 @@ public class DisputeController {
     }
 
     private DisputeResponse toResponse(Dispute d) {
+        String coachName = null, clientName = null, gymName = null;
+        if (d.getBooking() != null) {
+            coachName = d.getBooking().getCoach().getUser().getFullName();
+            clientName = d.getBooking().getClient().getUser().getFullName();
+        } else if (d.getClassRegistration() != null) {
+            clientName = d.getClassRegistration().getClient().getUser().getFullName();
+            gymName = d.getClassRegistration().getClassSchedule().getGym().getBusinessName();
+        }
         return new DisputeResponse(
                 d.getId(),
                 d.getBooking() != null ? d.getBooking().getId() : null,
@@ -98,7 +106,10 @@ public class DisputeController {
                 d.getResolutionNotes(),
                 d.getRefundIssued(),
                 d.getRedeemed(),
-                d.getResolvedAt() != null ? d.getResolvedAt().toString() : null
+                d.getResolvedAt() != null ? d.getResolvedAt().toString() : null,
+                coachName,
+                clientName,
+                gymName
         );
     }
 }

@@ -30,6 +30,13 @@ public final class AdminDtos {
             String  resolutionNotes,
             Boolean refundIssued,
             Boolean redeemed,
-            String  resolvedAt
+            String  resolvedAt,
+            // Denormalized so the admin UI can show who a dispute is between
+            // instead of a raw booking/registration id. coachName+clientName
+            // are set for a booking (session) dispute; clientName+gymName
+            // for a class dispute.
+            String  coachName,
+            String  clientName,
+            String  gymName
     ) {}
 }

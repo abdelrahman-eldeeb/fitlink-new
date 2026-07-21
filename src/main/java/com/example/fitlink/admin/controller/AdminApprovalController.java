@@ -27,6 +27,14 @@ public class AdminApprovalController {
         return ResponseEntity.ok(userService.listAll());
     }
 
+    /** Admin suspends/reactivates an account. Reversible - just flips status. */
+    @PatchMapping("/users/{userId}/status")
+    public ResponseEntity<UserResponse> setUserStatus(
+            @PathVariable Long userId,
+            @RequestBody com.example.fitlink.user.dto.UserDtos.SetUserStatusRequest request) {
+        return ResponseEntity.ok(userService.setUserStatus(userId, request.status()));
+    }
+
     /** US-10a */
     @GetMapping("/coaches/pending")
     public ResponseEntity<List<CoachProfileResponse>> listPendingCoaches() {

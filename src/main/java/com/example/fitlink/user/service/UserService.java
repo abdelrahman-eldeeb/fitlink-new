@@ -27,4 +27,7 @@ public interface UserService {
 
     /** US-10a — admin's full user list. */
     List<UserResponse> listAll();
+
+    /** Admin toggles an account between ACTIVE and SUSPENDED. Reversible. */
+    UserResponse setUserStatus(Long userId, String status);
 }

@@ -25,6 +25,10 @@ public final class UserDtos {
     public record PasswordLoginRequest(String email, String password) {}
     public record CreateAdminRequest(String email, String password, String fullName) {}
 
+    /** PATCH /api/admin/users/{userId}/status — ACTIVE or SUSPENDED. Reversible:
+     *  an admin can flip a suspended account back to ACTIVE at any time. */
+    public record SetUserStatusRequest(String status) {}
+
     public record UserResponse(
             Long id, String email, String fullName,
             String role, String status, LocalDate dateOfBirth
