@@ -2,7 +2,10 @@ package com.example.fitlink.booking.controller;
 
 import com.example.fitlink.booking.dto.BookingDtos.AttachCalendarEventRequest;
 import com.example.fitlink.booking.dto.BookingDtos.BookingResponse;
+import com.example.fitlink.booking.dto.BookingDtos.CompleteBookingRequest;
 import com.example.fitlink.booking.dto.BookingDtos.CreateBookingRequest;
+import com.example.fitlink.booking.dto.BookingDtos.SaveSessionNoteRequest;
+import com.example.fitlink.booking.dto.BookingDtos.SessionNoteResponse;
 import com.example.fitlink.booking.service.BookingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -52,8 +55,28 @@ public class BookingController {
         return ResponseEntity.ok(bookingService.cancelBooking(bookingId));
     }
 
+    /** US-21 — completedBy is "COACH" or "CLIENT"; client-completion only allowed for online sessions. */
     @PatchMapping("/{bookingId}/complete")
-    public ResponseEntity<BookingResponse> complete(@PathVariable Long bookingId) {
-        return ResponseEntity.ok(bookingService.completeBooking(bookingId));
+    public ResponseEntity<BookingResponse> complete(
+            @PathVariable Long bookingId,
+            @RequestBody(required = false) CompleteBookingRequest request) {
+        String completedBy = request != null && request.completedBy() != null ? request.completedBy() : "COACH";
+        return ResponseEntity.ok(bookingService.completeBooking(bookingId, completedBy));
+    }
+
+    /** US-20 — coach-only private note, one per booking. */
+    @PutMapping("/{bookingId}/session-note")
+    public ResponseEntity<SessionNoteResponse> saveSessionNote(
+            @PathVariable Long bookingId,
+            @RequestParam Long coachProfileId,
+            @RequestBody SaveSessionNoteRequest request) {
+        return ResponseEntity.ok(bookingService.saveSessionNote(bookingId, coachProfileId, request));
+    }
+
+    @GetMapping("/{bookingId}/session-note")
+    public ResponseEntity<SessionNoteResponse> getSessionNote(
+            @PathVariable Long bookingId,
+            @RequestParam Long coachProfileId) {
+        return ResponseEntity.ok(bookingService.getSessionNote(bookingId, coachProfileId));
     }
 }

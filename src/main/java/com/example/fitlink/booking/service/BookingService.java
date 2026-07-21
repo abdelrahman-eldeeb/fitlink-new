@@ -3,6 +3,8 @@ package com.example.fitlink.booking.service;
 import com.example.fitlink.booking.dto.BookingDtos.AttachCalendarEventRequest;
 import com.example.fitlink.booking.dto.BookingDtos.BookingResponse;
 import com.example.fitlink.booking.dto.BookingDtos.CreateBookingRequest;
+import com.example.fitlink.booking.dto.BookingDtos.SaveSessionNoteRequest;
+import com.example.fitlink.booking.dto.BookingDtos.SessionNoteResponse;
 
 import java.util.List;
 
@@ -22,5 +24,11 @@ public interface BookingService {
 
     BookingResponse cancelBooking(Long bookingId);
 
-    BookingResponse completeBooking(Long bookingId);
+    /** US-21 — completedBy is "COACH" or "CLIENT"; client-completion only allowed for online sessions. */
+    BookingResponse completeBooking(Long bookingId, String completedBy);
+
+    /** US-20 — upsert-by-booking, coach-only. */
+    SessionNoteResponse saveSessionNote(Long bookingId, Long coachProfileId, SaveSessionNoteRequest request);
+
+    SessionNoteResponse getSessionNote(Long bookingId, Long coachProfileId);
 }

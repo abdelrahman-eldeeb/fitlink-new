@@ -55,6 +55,11 @@ public class Booking {
     @Column(name = "google_calendar_event_id", length = 255)
     private String googleCalendarEventId;
 
+    /** US-21 — who completed the session: "COACH" or "CLIENT" (client-completion
+     *  is only allowed for online sessions). Null until completed. */
+    @Column(name = "completed_by", length = 10)
+    private String completedBy;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

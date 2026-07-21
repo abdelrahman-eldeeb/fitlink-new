@@ -4,13 +4,17 @@ import com.example.fitlink.booking.dto.BookingDtos.*;
 import com.example.fitlink.booking.model.AvailabilitySlot;
 import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.booking.model.BookingStatus;
+import com.example.fitlink.booking.model.SessionNote;
 import com.example.fitlink.booking.model.SessionType;
 import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
 import com.example.fitlink.booking.repository.BookingRepository;
+import com.example.fitlink.booking.repository.SessionNoteRepository;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.user.model.ClientProfile;
+import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.ClientProfileRepository;
+import com.example.fitlink.user.repository.CoachProfileRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +29,8 @@ public class BookingServiceImpl implements BookingService {
     private final BookingRepository           bookingRepository;
     private final AvailabilitySlotRepository  availabilitySlotRepository;
     private final ClientProfileRepository     clientProfileRepository;
+    private final SessionNoteRepository       sessionNoteRepository;
+    private final CoachProfileRepository      coachProfileRepository;
 
     @Override
     @Transactional
@@ -125,12 +131,56 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     @Transactional
-    public BookingResponse completeBooking(Long bookingId) {
+    public BookingResponse completeBooking(Long bookingId, String completedBy) {
         Booking booking = findBooking(bookingId);
         if (booking.getStatus() != BookingStatus.CONFIRMED)
             throw new ConflictException("Only confirmed bookings can be marked as completed.");
+        if ("CLIENT".equals(completedBy) && !isOnline(booking.getSessionType())) {
+            throw new ConflictException(
+                    "Only the coach can mark an in-person session as completed.");
+        }
         booking.setStatus(BookingStatus.COMPLETED);
+        booking.setCompletedBy(completedBy);
         return toResponse(bookingRepository.save(booking));
+    }
+
+    private boolean isOnline(SessionType sessionType) {
+        return sessionType == SessionType.ONLINE || sessionType == SessionType.ASSESSMENT_ONLINE;
+    }
+
+    @Override
+    @Transactional
+    public SessionNoteResponse saveSessionNote(Long bookingId, Long coachProfileId, SaveSessionNoteRequest request) {
+        Booking booking = findBooking(bookingId);
+        if (!booking.getCoach().getId().equals(coachProfileId)) {
+            throw new ConflictException("This booking does not belong to that coach.");
+        }
+        if (booking.getStatus() != BookingStatus.COMPLETED) {
+            throw new ConflictException("Notes can only be added to completed sessions.");
+        }
+
+        SessionNote note = sessionNoteRepository.findByBookingId(bookingId).orElseGet(() -> {
+            CoachProfile coach = coachProfileRepository.findById(coachProfileId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + coachProfileId));
+            return SessionNote.builder()
+                    .booking(booking)
+                    .coach(coach)
+                    .client(booking.getClient())
+                    .build();
+        });
+        note.setNoteText(request.noteText());
+        return toNoteResponse(sessionNoteRepository.save(note));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public SessionNoteResponse getSessionNote(Long bookingId, Long coachProfileId) {
+        SessionNote note = sessionNoteRepository.findByBookingId(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("No note for booking: " + bookingId));
+        if (!note.getCoach().getId().equals(coachProfileId)) {
+            throw new ConflictException("This note does not belong to that coach.");
+        }
+        return toNoteResponse(note);
     }
 
     private Booking findBooking(Long bookingId) {
@@ -149,7 +199,18 @@ public class BookingServiceImpl implements BookingService {
                 booking.getScheduledStart(),
                 booking.getScheduledEnd(),
                 booking.getPrice(),
-                booking.getGoogleCalendarEventId()
+                booking.getGoogleCalendarEventId(),
+                booking.getCompletedBy()
+        );
+    }
+
+    private SessionNoteResponse toNoteResponse(SessionNote note) {
+        return new SessionNoteResponse(
+                note.getId(),
+                note.getBooking().getId(),
+                note.getNoteText(),
+                note.getCreatedAt(),
+                note.getUpdatedAt()
         );
     }
 }

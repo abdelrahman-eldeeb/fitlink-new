@@ -46,13 +46,31 @@ public final class BookingDtos {
             LocalDateTime scheduledStart,
             LocalDateTime scheduledEnd,
             java.math.BigDecimal price,
-            String googleCalendarEventId
+            String googleCalendarEventId,
+            String completedBy   // "COACH" | "CLIENT" | null — US-21
     ) {
     }
 
     /** US-05b — backend calls Google Calendar then stores the resulting event id. */
     public record AttachCalendarEventRequest(
             String googleCalendarEventId
+    ) {
+    }
+
+    /** US-21 — "COACH" or "CLIENT". Client-completion is only allowed for online sessions. */
+    public record CompleteBookingRequest(String completedBy) {
+    }
+
+    /** US-20 — a coach's private note about a client, one per booking. */
+    public record SaveSessionNoteRequest(String noteText) {
+    }
+
+    public record SessionNoteResponse(
+            Long id,
+            Long bookingId,
+            String noteText,
+            LocalDateTime createdAt,
+            LocalDateTime updatedAt
     ) {
     }
 }
