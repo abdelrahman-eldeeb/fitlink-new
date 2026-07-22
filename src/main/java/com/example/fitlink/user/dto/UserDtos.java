@@ -65,6 +65,15 @@ public final class UserDtos {
             Long trainsAtGymId, String trainsAtGymOther
     ) {}
 
+    /** PUT /api/coaches/{id}/profile — coach-editable fields that are shown on
+     *  the client-facing coach profile but had no edit surface until now. */
+    public record UpdateCoachProfileRequest(
+            String bio,
+            Integer experienceYears,
+            String experienceDescription,
+            String city
+    ) {}
+
     public record CoachProfileResponse(
             Long   id,
             Long   userId,

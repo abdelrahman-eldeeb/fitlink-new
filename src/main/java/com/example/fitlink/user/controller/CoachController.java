@@ -1,6 +1,7 @@
 package com.example.fitlink.user.controller;
 
 import com.example.fitlink.user.dto.UserDtos.CoachProfileResponse;
+import com.example.fitlink.user.dto.UserDtos.UpdateCoachProfileRequest;
 import com.example.fitlink.user.dto.UserDtos.UpdateCoachSpecialtiesRequest;
 import com.example.fitlink.user.service.CoachService;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +44,13 @@ public class CoachController {
             @PathVariable Long coachProfileId,
             @RequestBody UpdateCoachSpecialtiesRequest request) {
         return ResponseEntity.ok(coachService.updateSpecialties(coachProfileId, request));
+    }
+
+    @PutMapping("/{coachProfileId}/profile")
+    public ResponseEntity<CoachProfileResponse> updateProfile(
+            @PathVariable Long coachProfileId,
+            @RequestBody UpdateCoachProfileRequest request) {
+        return ResponseEntity.ok(coachService.updateProfile(coachProfileId, request));
     }
 
     @PatchMapping("/{coachProfileId}/acknowledge-rejection")

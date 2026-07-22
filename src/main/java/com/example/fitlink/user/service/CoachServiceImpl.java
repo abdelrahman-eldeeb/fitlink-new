@@ -5,6 +5,7 @@ import com.example.fitlink.common.model.ApprovalStatus;
 import com.example.fitlink.specialty.model.Specialty;
 import com.example.fitlink.specialty.repository.SpecialtyRepository;
 import com.example.fitlink.user.dto.UserDtos.CoachProfileResponse;
+import com.example.fitlink.user.dto.UserDtos.UpdateCoachProfileRequest;
 import com.example.fitlink.user.dto.UserDtos.UpdateCoachSpecialtiesRequest;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.CoachProfileRepository;
@@ -73,6 +74,17 @@ public class CoachServiceImpl implements CoachService {
                         .orElseThrow(() -> new ResourceNotFoundException("Specialty not found: " + id)))
                 .collect(Collectors.toSet());
         coach.setSpecialties(specialties);
+        return toResponse(coachProfileRepository.save(coach));
+    }
+
+    @Override
+    @Transactional
+    public CoachProfileResponse updateProfile(Long coachProfileId, UpdateCoachProfileRequest request) {
+        CoachProfile coach = findCoach(coachProfileId);
+        coach.setBio(request.bio());
+        coach.setExperienceYears(request.experienceYears());
+        coach.setExperienceDescription(request.experienceDescription());
+        coach.setCity(request.city());
         return toResponse(coachProfileRepository.save(coach));
     }
 
