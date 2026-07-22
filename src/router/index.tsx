@@ -47,6 +47,8 @@ import { GymLayout } from '../layouts/GymLayout'
 import { GymHome } from '../pages/gym/Home'
 import { GymMemberships } from '../pages/gym/Memberships'
 import { GymPackages } from '../pages/gym/Packages'
+import { GymSessions } from '../pages/gym/Sessions'
+import { GymPendingAssignments } from '../pages/gym/PendingAssignments'
 import { GymPositions } from '../pages/gym/Positions'
 import { GymClasses } from '../pages/gym/Classes'
 import { GymBrowseCoaches } from '../pages/gym/BrowseCoaches'
@@ -140,6 +142,8 @@ const router = createBrowserRouter([
       { path: 'clients/:clientProfileId/profile', element: <GymClientDetail /> },
       { path: 'memberships',    element: <GymMemberships /> },
       { path: 'packages',       element: <GymPackages /> },
+      { path: 'sessions',       element: <GymSessions /> },
+      { path: 'pending-assignments', element: <GymPendingAssignments /> },
       { path: 'profile',        element: <GymProfile /> },
     ],
   },

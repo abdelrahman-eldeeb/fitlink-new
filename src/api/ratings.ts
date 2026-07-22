@@ -1,7 +1,7 @@
 import { api } from './client'
 import type {
-  CoachRatingResponse, GymRatingResponse,
-  SubmitCoachRatingRequest, SubmitGymRatingRequest,
+  CoachRatingResponse, GymRatingResponse, PackageRatingResponse,
+  SubmitCoachRatingRequest, SubmitGymRatingRequest, SubmitPackageRatingRequest,
 } from '../types'
 
 export const ratingsApi = {
@@ -16,6 +16,12 @@ export const ratingsApi = {
 
   listGymRatings: (gymId: number) =>
     api.get<GymRatingResponse[]>(`/api/gyms/${gymId}/ratings`),
+
+  submitPackageRating: (clientPackageId: number, req: SubmitPackageRatingRequest) =>
+    api.post<PackageRatingResponse>(`/api/client-packages/${clientPackageId}/rating`, req),
+
+  listPackageRatingsForCoach: (coachProfileId: number) =>
+    api.get<PackageRatingResponse[]>(`/api/coaches/${coachProfileId}/package-ratings`),
 
   markClassAttended: (classScheduleId: number, clientProfileId: number) =>
     api.patch<void>(`/api/classes/${classScheduleId}/registrations/${clientProfileId}/attend`),

@@ -152,6 +152,7 @@ export interface GymResponse {
   city: string
   governorate: string | null
   googleMapsUrl: string | null
+  bio: string | null
   approvalStatus: ApprovalStatus
   pendingRejectionReason: string | null
   averageRating: number | null
@@ -186,6 +187,7 @@ export interface UpdateGymRequest {
   city: string
   governorate: string
   googleMapsUrl: string | null
+  bio?: string | null
 }
 
 export type PositionStatus = 'OPEN' | 'CLOSED'
@@ -254,6 +256,7 @@ export interface BookingResponse {
   googleCalendarEventId: string | null
   completedBy: 'COACH' | 'CLIENT' | null
   clientPackageId: number | null
+  coachAssignmentPending: boolean
 }
 
 export interface SessionNoteResponse {
@@ -272,6 +275,7 @@ export interface CreateBookingRequest {
   clientPackageId?: number | null
   promoCode?: string | null
   useCredit?: boolean | null
+  randomCoach?: boolean | null
 }
 
 export interface AttachCalendarEventRequest {
@@ -545,6 +549,23 @@ export interface GymRatingResponse {
   createdAt: string
 }
 
+export interface SubmitPackageRatingRequest {
+  clientProfileId: number
+  stars: number
+  reviewText: string | null
+}
+
+export interface PackageRatingResponse {
+  id: number
+  clientPackageId: number
+  clientProfileId: number
+  clientFullName: string
+  coachProfileId: number
+  stars: number
+  reviewText: string | null
+  createdAt: string
+}
+
 // ---------------------------------------------------------------------
 // penalty domain
 // ---------------------------------------------------------------------
@@ -594,6 +615,7 @@ export interface PurchasePackageRequest {
   clientProfileId: number
   coachPackageId: number
   promoCode?: string | null
+  randomCoach?: boolean | null
 }
 
 export interface ClientPackageResponse {
@@ -608,6 +630,11 @@ export interface ClientPackageResponse {
   purchasedAt: string
   pricePaid: number
   isOnline: boolean
+  coachAssignmentPending: boolean
+}
+
+export interface AssignPackageCoachRequest {
+  coachPackageId: number
 }
 
 export interface PackageCancellationDecisionResponse {

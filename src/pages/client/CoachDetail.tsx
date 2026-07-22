@@ -17,7 +17,7 @@ import { packagesApi } from '../../api/packages'
 import { ApiError } from '../../api/client'
 import type {
   CoachProfileResponse, AvailabilitySlotResponse, CoachRatingResponse,
-  CoachPackageResponse, ClientPackageResponse,
+  CoachPackageResponse, ClientPackageResponse, PackageRatingResponse,
 } from '../../types'
 
 function formatEGP(p: number | string) {
@@ -83,6 +83,7 @@ export function ClientCoachDetail() {
   const [slots, setSlots]   = useState<AvailabilitySlotResponse[]>([])
   const [certs, setCerts]   = useState<CertificationResponse[]>([])
   const [reviews, setReviews] = useState<CoachRatingResponse[]>([])
+  const [packageReviews, setPackageReviews] = useState<PackageRatingResponse[]>([])
   const [packages, setPackages] = useState<CoachPackageResponse[]>([])
   const [ownedPackages, setOwnedPackages] = useState<ClientPackageResponse[]>([])
   const [loading, setLoading] = useState(true)
@@ -117,9 +118,11 @@ export function ClientCoachDetail() {
       profileId ? bookingsApi.listForClient(profileId).catch(() => []) : Promise.resolve([]),
       ratingsApi.listCoachRatings(id).catch(() => [] as CoachRatingResponse[]),
       packagesApi.listForCoach(id).catch(() => [] as CoachPackageResponse[]),
-    ]).then(([c, s, cv, clientBookings, ratings, pkgs]) => {
+      ratingsApi.listPackageRatingsForCoach(id).catch(() => [] as PackageRatingResponse[]),
+    ]).then(([c, s, cv, clientBookings, ratings, pkgs, pkgRatings]) => {
       setCoach(c); setSlots(s); setCerts(cv); setReviews(ratings)
       setPackages(pkgs.filter(p => p.isActive))
+      setPackageReviews(pkgRatings)
       const completed = (clientBookings as any[]).some(
         (b: any) => b.coachProfileId === id && b.status === 'COMPLETED'
       )
@@ -211,15 +214,21 @@ export function ClientCoachDetail() {
   const slotsForDate = selectedDate ? (slotsByDate[selectedDate] ?? []) : []
 
   const now = new Date()
-  const activeOwnedCoachPackageIds = new Set(
-    ownedPackages
-      .filter(p =>
-        (p.expiresAt == null || new Date(p.expiresAt) > now)
-        && (p.sessionsRemaining == null || p.sessionsRemaining > 0))
-      .map(p => p.coachPackageId)
-  )
+  // Owning ANY active package with a coach blocks buying ANY of that coach's
+  // packages — not just the exact one already held.
+  const hasActivePackageWithCoach = ownedPackages.some(p =>
+    p.coachProfileId === id
+    && (p.expiresAt == null || new Date(p.expiresAt) > now)
+    && (p.sessionsRemaining == null || p.sessionsRemaining > 0))
 
-  const writtenReviews = reviews.filter(r => r.reviewText && r.reviewText.trim().length > 0)
+  // Combines session and package reviews — both count toward this coach's
+  // rating aggregate, so both should be visible here too.
+  const writtenReviews = [
+    ...reviews.map(r => ({ key: `session-${r.id}`, clientFullName: r.clientFullName, stars: r.stars, reviewText: r.reviewText, createdAt: r.createdAt })),
+    ...packageReviews.map(r => ({ key: `package-${r.id}`, clientFullName: r.clientFullName, stars: r.stars, reviewText: r.reviewText, createdAt: r.createdAt })),
+  ]
+    .filter(r => r.reviewText && r.reviewText.trim().length > 0)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 
   const PANELS: { key: Panel; label: string; icon: React.ReactNode }[] = [
     { key: 'PROFILE',  label: 'Profile',        icon: <User className="w-4 h-4" /> },
@@ -487,7 +496,7 @@ export function ClientCoachDetail() {
               ) : (
                 <div className="space-y-3">
                   {writtenReviews.map(r => (
-                    <div key={r.id} className="border-b border-ink-100 last:border-0 pb-3 last:pb-0">
+                    <div key={r.key} className="border-b border-ink-100 last:border-0 pb-3 last:pb-0">
                       <div className="flex items-center justify-between mb-1">
                         <p className="text-sm font-medium text-ink-900">{r.clientFullName}</p>
                         <StarRating value={r.stars} size={14} />
@@ -510,7 +519,7 @@ export function ClientCoachDetail() {
               ) : (
                 <div className="space-y-2">
                   {packages.map(p => {
-                    const alreadyActive = activeOwnedCoachPackageIds.has(p.id)
+                    const alreadyActive = hasActivePackageWithCoach
                     return (
                       <div key={p.id} className="flex justify-between items-center p-3 rounded-xl border border-ink-100">
                         <div>

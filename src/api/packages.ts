@@ -2,7 +2,7 @@ import { api } from './client'
 import type {
   CoachPackageResponse, CreateCoachPackageRequest,
   ClientPackageResponse, PurchasePackageRequest,
-  PackageCancellationDecisionResponse,
+  PackageCancellationDecisionResponse, AssignPackageCoachRequest,
 } from '../types'
 
 export const packagesApi = {
@@ -32,4 +32,15 @@ export const packagesApi = {
   decideCancellation: (decisionId: number, decision: 'RETURN' | 'CONSUME') =>
     api.patch<PackageCancellationDecisionResponse>(
       `/api/package-cancellations/${decisionId}/decide`, { decision }),
+
+  /** Client-facing "Memberships" panel — every gym-use (in-person) package
+   *  from any of the gym's affiliated coaches, combined. */
+  listGymUsePackages: (gymId: number) =>
+    api.get<CoachPackageResponse[]>(`/api/gyms/${gymId}/coach-packages`),
+
+  listPendingAssignmentsForGym: (gymId: number) =>
+    api.get<ClientPackageResponse[]>(`/api/gyms/${gymId}/package-assignments/pending`),
+
+  assignCoach: (clientPackageId: number, req: AssignPackageCoachRequest) =>
+    api.patch<ClientPackageResponse>(`/api/client-packages/${clientPackageId}/assign-coach`, req),
 }

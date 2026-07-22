@@ -3,7 +3,7 @@ import { Check } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { TextField, SelectField } from '../../components/Fields'
+import { TextField, TextArea, SelectField } from '../../components/Fields'
 import { Badge, statusTone } from '../../components/Badge'
 import { Spinner, ErrorBanner } from '../../components/Spinner'
 import { RejectionModal } from '../../components/RejectionModal'
@@ -29,6 +29,7 @@ export function GymProfile() {
   const [city, setCity] = useState('')
   const [governorate, setGovernorate] = useState('')
   const [googleMapsUrl, setGoogleMapsUrl] = useState('')
+  const [bio, setBio] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -45,6 +46,7 @@ export function GymProfile() {
       setCity(g.city)
       setGovernorate(g.governorate ?? '')
       setGoogleMapsUrl(g.googleMapsUrl ?? '')
+      setBio(g.bio ?? '')
       if (g.pendingRejectionReason) setShowRejection(true)
     })
   }, [profileId])
@@ -64,6 +66,7 @@ export function GymProfile() {
       const updated = await gymsApi.updateGym(profileId, {
         businessName, buildingNumber, streetName, area, city, governorate,
         googleMapsUrl: googleMapsUrl || null,
+        bio: bio || null,
       })
       setGym(updated)
       setSaved(true)
@@ -111,6 +114,12 @@ export function GymProfile() {
               value={googleMapsUrl}
               onChange={(e) => setGoogleMapsUrl(e.target.value)}
               placeholder="https://maps.google.com/…"
+            />
+            <TextArea
+              label="Bio"
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              placeholder="A brief introduction clients will see on your gym's profile"
             />
             <Button type="submit" fullWidth disabled={saving}>
               {saved

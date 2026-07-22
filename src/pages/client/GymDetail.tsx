@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Calendar, CreditCard, Banknote, Check, Wallet } from 'lucide-react'
+import {
+  Calendar, CreditCard, Banknote, Check, Wallet,
+  User, Star, ClipboardList, CalendarDays, Shuffle,
+} from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -13,14 +16,27 @@ import { gymsApi } from '../../api/gyms'
 import { schedulesApi } from '../../api/schedules'
 import { ratingsApi } from '../../api/ratings'
 import { membershipsApi } from '../../api/memberships'
+import { packagesApi } from '../../api/packages'
+import { bookingsApi } from '../../api/bookings'
 import { ApiError } from '../../api/client'
-import type { ClassScheduleResponse, GymResponse, GymRatingResponse, MembershipTierResponse } from '../../types'
+import type {
+  ClassScheduleResponse, GymResponse, GymRatingResponse, MembershipTierResponse,
+  CoachProfileResponse, CoachPackageResponse, CoachRatingResponse, PackageRatingResponse,
+  AvailabilitySlotResponse,
+} from '../../types'
 
 type PayMethod = 'VISA' | 'CASH'
+type Panel = 'PROFILE' | 'REVIEWS' | 'MEMBERSHIPS' | 'CLASSES' | 'BOOK'
+type CoachChoice = number | 'RANDOM'
 
 function formatEGP(p: number | string) {
   return `EGP ${parseFloat(String(p)).toFixed(2)}`
 }
+
+const SESSION_TYPES = [
+  { value: 'INDIVIDUAL',           label: 'Individual',           desc: '1-on-1 in-person session' },
+  { value: 'ONLINE',               label: 'Online',               desc: 'Remote coaching session' },
+]
 
 export function ClientGymDetail() {
   const { gymId } = useParams()
@@ -31,37 +47,83 @@ export function ClientGymDetail() {
   const [classes, setClasses] = useState<ClassScheduleResponse[]>([])
   const [reviews, setReviews] = useState<GymRatingResponse[]>([])
   const [tiers,   setTiers]   = useState<MembershipTierResponse[]>([])
+  const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
+  const [gymPackages, setGymPackages] = useState<CoachPackageResponse[]>([])
+  const [coachReviews, setCoachReviews] = useState<CoachRatingResponse[]>([])
+  const [packageReviews, setPackageReviews] = useState<PackageRatingResponse[]>([])
   const [error,   setError]   = useState<string | null>(null)
   const [toast,   setToast]   = useState<string | null>(null)
+  const [activePanel, setActivePanel] = useState<Panel | null>(null)
 
   // Payment method modal state
   const [payModal,   setPayModal]   = useState<ClassScheduleResponse | null>(null)
   const [payMethod,  setPayMethod]  = useState<PayMethod>('VISA')
   const [registering, setRegistering] = useState<number | null>(null)
 
-  // Membership purchase modal state
+  // Membership/package purchase modal state
   const [buyingTier, setBuyingTier] = useState<MembershipTierResponse | null>(null)
+  const [buyingPackage, setBuyingPackage] = useState<CoachPackageResponse | null>(null)
   const [purchasing, setPurchasing] = useState(false)
   const [purchaseError, setPurchaseError] = useState<string | null>(null)
-  const [membershipPromo, setMembershipPromo] = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
+  const [purchasePromo, setPurchasePromo] = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
+  const [membershipCoach, setMembershipCoach] = useState<CoachChoice>('RANDOM')
+
+  // Book a Session state
+  const [bookingCoach, setBookingCoach] = useState<CoachChoice>('RANDOM')
+  const [bookSlots, setBookSlots] = useState<{ slot: AvailabilitySlotResponse; coachId: number }[]>([])
+  const [selectedDate, setSelectedDate] = useState<string | null>(null)
+  const [bookingSlot, setBookingSlot] = useState<{ slot: AvailabilitySlotResponse; coachId: number } | null>(null)
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
 
   async function loadClasses() {
     if (!gymId) return
     const list = await schedulesApi.listUpcoming(Number(gymId)).catch(() => [])
-    // Filter out classes whose start time has already passed
     const now = new Date()
     setClasses(list.filter(c => new Date(`${c.classDate}T${String(c.startTime).slice(0,5)}`) > now))
   }
 
   useEffect(() => {
     if (!gymId) return
-    gymsApi.getById(Number(gymId)).then(setGym)
+    const id = Number(gymId)
+    gymsApi.getById(id).then(setGym)
     loadClasses()
-    ratingsApi.listGymRatings(Number(gymId)).then(setReviews).catch(() => {})
-    membershipsApi.listForGym(Number(gymId)).then(list => setTiers(list.filter(t => t.isActive))).catch(() => {})
+    ratingsApi.listGymRatings(id).then(setReviews).catch(() => {})
+    membershipsApi.listForGym(id).then(list => setTiers(list.filter(t => t.isActive))).catch(() => {})
+    gymsApi.listAffiliatedCoaches(id).then(setCoaches).catch(() => {})
+    packagesApi.listGymUsePackages(id).then(setGymPackages).catch(() => {})
   }, [gymId])
+
+  // Once we know the affiliated coaches, pull their session + package reviews too
+  useEffect(() => {
+    if (coaches.length === 0) return
+    Promise.all(coaches.map(c => ratingsApi.listCoachRatings(c.id).catch(() => [] as CoachRatingResponse[])))
+      .then(lists => setCoachReviews(lists.flat()))
+    Promise.all(coaches.map(c => ratingsApi.listPackageRatingsForCoach(c.id).catch(() => [] as PackageRatingResponse[])))
+      .then(lists => setPackageReviews(lists.flat()))
+  }, [coaches])
+
+  // Book a Session — load slots for the toggled coach (or merged for Random)
+  useEffect(() => {
+    if (activePanel !== 'BOOK') return
+    if (bookingCoach === 'RANDOM') {
+      Promise.all(coaches.map(c =>
+        bookingsApi.listOpenSlots(c.id).then(slots => slots.map(slot => ({ slot, coachId: c.id })))
+      )).then(lists => {
+        const merged = lists.flat()
+        setBookSlots(merged)
+        const dates = [...new Set(merged.map(s => String(s.slot.slotDate)))].sort()
+        setSelectedDate(dates[0] ?? null)
+      })
+    } else {
+      bookingsApi.listOpenSlots(bookingCoach).then(slots => {
+        const tagged = slots.map(slot => ({ slot, coachId: bookingCoach }))
+        setBookSlots(tagged)
+        const dates = [...new Set(tagged.map(s => String(s.slot.slotDate)))].sort()
+        setSelectedDate(dates[0] ?? null)
+      })
+    }
+  }, [activePanel, bookingCoach, coaches])
 
   async function handlePurchaseMembership() {
     if (!buyingTier || !profileId) return
@@ -70,10 +132,10 @@ export function ClientGymDetail() {
       await membershipsApi.purchase({
         clientProfileId: profileId,
         membershipTierId: buyingTier.id,
-        promoCode: membershipPromo?.code ?? null,
+        promoCode: purchasePromo?.code ?? null,
       })
       setBuyingTier(null)
-      setMembershipPromo(null)
+      setPurchasePromo(null)
       showToast('Membership purchased! View it under My Memberships.')
     } catch (err) {
       setPurchaseError(err instanceof ApiError ? err.message : 'Could not complete purchase.')
@@ -82,7 +144,26 @@ export function ClientGymDetail() {
     }
   }
 
-  // Decides whether to show payment modal or register immediately
+  async function handlePurchasePackage() {
+    if (!buyingPackage || !profileId) return
+    setPurchasing(true); setPurchaseError(null)
+    try {
+      await packagesApi.purchase({
+        clientProfileId: profileId,
+        coachPackageId: buyingPackage.id,
+        promoCode: purchasePromo?.code ?? null,
+        randomCoach: membershipCoach === 'RANDOM',
+      })
+      setBuyingPackage(null)
+      setPurchasePromo(null)
+      showToast('Package purchased! View it under My Packages.')
+    } catch (err) {
+      setPurchaseError(err instanceof ApiError ? err.message : 'Could not complete purchase.')
+    } finally {
+      setPurchasing(false)
+    }
+  }
+
   function onRegisterClick(c: ClassScheduleResponse) {
     const price = c.priceEgp != null ? parseFloat(String(c.priceEgp)) : 0
     if (price > 0) {
@@ -116,7 +197,6 @@ export function ClientGymDetail() {
     if (payMethod === 'CASH') {
       await registerDirect(c.id)
     } else {
-      // Visa → go to ClassPay page
       navigate(`/client/class-pay/${c.id}`, {
         state: {
           className:  c.className,
@@ -131,7 +211,46 @@ export function ClientGymDetail() {
     }
   }
 
+  function handleSelectSessionType(type: string, label: string) {
+    if (!bookingSlot) return
+    const { slot, coachId } = bookingSlot
+    setBookingSlot(null)
+    navigate(`/client/coach/${coachId}/confirm`, {
+      state: { slot, sessionType: type, sessionLabel: label, randomCoach: bookingCoach === 'RANDOM' },
+    })
+  }
+
   if (!gym) return <Spinner />
+
+  const membershipFilteredPackages = membershipCoach === 'RANDOM'
+    ? gymPackages
+    : gymPackages.filter(p => p.coachProfileId === membershipCoach)
+
+  const slotsByDate = bookSlots.reduce<Record<string, typeof bookSlots>>((acc, s) => {
+    const d = String(s.slot.slotDate)
+    ;(acc[d] = acc[d] ?? []).push(s)
+    return acc
+  }, {})
+  const availableDates = Object.keys(slotsByDate).sort()
+  const slotsForDate = selectedDate ? (slotsByDate[selectedDate] ?? []) : []
+
+  // Combines class, session, and package reviews — all three count toward
+  // this gym's rating aggregate (see backend RatingAggregateService).
+  const writtenReviews = [
+    ...reviews.map(r => ({ key: `class-${r.id}`, clientFullName: r.clientFullName, stars: r.stars, reviewText: r.reviewText, createdAt: r.createdAt })),
+    ...coachReviews.map(r => ({ key: `session-${r.id}`, clientFullName: r.clientFullName, stars: r.stars, reviewText: r.reviewText, createdAt: r.createdAt })),
+    ...packageReviews.map(r => ({ key: `package-${r.id}`, clientFullName: r.clientFullName, stars: r.stars, reviewText: r.reviewText, createdAt: r.createdAt })),
+  ]
+    .filter(r => r.reviewText && r.reviewText.trim().length > 0)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+
+  const PANELS: { key: Panel; label: string; icon: React.ReactNode }[] = [
+    { key: 'PROFILE',     label: 'Profile',       icon: <User className="w-4 h-4" /> },
+    { key: 'REVIEWS',     label: 'Reviews',       icon: <Star className="w-4 h-4" /> },
+    { key: 'MEMBERSHIPS', label: 'Memberships',   icon: <Wallet className="w-4 h-4" /> },
+    { key: 'CLASSES',     label: 'Classes',       icon: <ClipboardList className="w-4 h-4" /> },
+    { key: 'BOOK',        label: 'Book a Session', icon: <CalendarDays className="w-4 h-4" /> },
+  ]
 
   return (
     <div>
@@ -154,88 +273,251 @@ export function ClientGymDetail() {
           </div>
         )}
 
-        {reviews.length > 0 && (
+        <div className="grid grid-cols-2 gap-2">
+          {PANELS.map(p => (
+            <button key={p.key} onClick={() => setActivePanel(activePanel === p.key ? null : p.key)}
+              className={`flex items-center justify-center gap-2 py-3 rounded-card border-2
+                          text-sm font-semibold transition-colors ${
+                activePanel === p.key ? 'border-teal-600 bg-teal-50 text-teal-700' : 'border-ink-200 text-ink-700'
+              }`}>
+              {p.icon} {p.label}
+            </button>
+          ))}
+        </div>
+
+        {activePanel === 'PROFILE' && (
           <Card>
-            <p className="font-semibold text-ink-900 mb-3">Reviews</p>
-            <div className="space-y-3">
-              {reviews.map(r => (
-                <div key={r.id} className="border-b border-ink-100 last:border-0 pb-3 last:pb-0">
-                  <div className="flex items-center justify-between mb-1">
-                    <p className="text-sm font-medium text-ink-900">{r.clientFullName}</p>
-                    <StarRating value={r.stars} size={14} />
-                  </div>
-                  {r.reviewText && <p className="text-sm text-ink-700">{r.reviewText}</p>}
+            <p className="font-semibold text-ink-900 mb-2">About</p>
+            <div className="space-y-2 text-sm">
+              {gym.address && (
+                <div className="flex justify-between py-2 border-b border-ink-100">
+                  <span className="text-xs text-ink-500">Address</span>
+                  <span className="text-xs font-medium text-ink-900 text-right max-w-[65%]">{gym.address}</span>
                 </div>
-              ))}
+              )}
+              <div className="flex justify-between py-2 border-b border-ink-100 last:border-0">
+                <span className="text-xs text-ink-500">City</span>
+                <span className="text-xs font-medium text-ink-900">{gym.city}</span>
+              </div>
             </div>
+            {gym.bio && (
+              <div className="mt-3 pt-3 border-t border-ink-100">
+                <p className="text-xs font-semibold text-ink-700 mb-1">About this gym</p>
+                <p className="text-sm text-ink-700 leading-relaxed">{gym.bio}</p>
+              </div>
+            )}
           </Card>
         )}
 
-        {tiers.length > 0 && (
-          <div>
-            <p className="font-bold text-ink-900 mb-2 flex items-center gap-1.5">
-              <Wallet className="w-4 h-4 text-teal-600" /> Memberships
-            </p>
-            <div className="space-y-2">
-              {tiers.map(t => (
-                <Card key={t.id}>
-                  <div className="flex justify-between items-center gap-3">
-                    <div>
-                      <p className="font-semibold text-ink-900">{t.name}</p>
-                      <p className="text-xs text-ink-500">{t.durationDays} days access</p>
-                      <p className="text-sm font-semibold text-teal-700 mt-1">{formatEGP(t.price)}</p>
+        {activePanel === 'REVIEWS' && (
+          <Card>
+            <p className="font-semibold text-ink-900 mb-3">Reviews</p>
+            {writtenReviews.length === 0 ? (
+              <p className="text-sm text-ink-500">No written reviews yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {writtenReviews.map(r => (
+                  <div key={r.key} className="border-b border-ink-100 last:border-0 pb-3 last:pb-0">
+                    <div className="flex items-center justify-between mb-1">
+                      <p className="text-sm font-medium text-ink-900">{r.clientFullName}</p>
+                      <StarRating value={r.stars} size={14} />
                     </div>
-                    <Button className="h-10 px-5" onClick={() => setBuyingTier(t)}>Buy</Button>
+                    <p className="text-sm text-ink-700">{r.reviewText}</p>
                   </div>
-                </Card>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        )}
+
+        {activePanel === 'MEMBERSHIPS' && (
+          <div className="space-y-4">
+            {tiers.length > 0 && (
+              <div>
+                <p className="font-semibold text-ink-900 mb-2">Membership Tiers</p>
+                <div className="space-y-2">
+                  {tiers.map(t => (
+                    <Card key={t.id}>
+                      <div className="flex justify-between items-center gap-3">
+                        <div>
+                          <p className="font-semibold text-ink-900">{t.name}</p>
+                          <p className="text-xs text-ink-500">{t.durationDays} days access</p>
+                          <p className="text-sm font-semibold text-teal-700 mt-1">{formatEGP(t.price)}</p>
+                        </div>
+                        <Button className="h-10 px-5" onClick={() => setBuyingTier(t)}>Buy</Button>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {coaches.length > 0 && (
+              <div>
+                <p className="font-semibold text-ink-900 mb-2">Coach Packages</p>
+                <div className="flex gap-2 overflow-x-auto pb-2 mb-3 -mx-1 px-1">
+                  <button onClick={() => setMembershipCoach('RANDOM')}
+                    className={`flex-shrink-0 flex items-center gap-1 px-3 py-2 rounded-pill text-xs font-semibold border ${
+                      membershipCoach === 'RANDOM' ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-700'
+                    }`}>
+                    <Shuffle className="w-3.5 h-3.5" /> Random
+                  </button>
+                  {coaches.map(c => (
+                    <button key={c.id} onClick={() => setMembershipCoach(c.id)}
+                      className={`flex-shrink-0 px-3 py-2 rounded-pill text-xs font-semibold border ${
+                        membershipCoach === c.id ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-700'
+                      }`}>
+                      {c.fullName}
+                    </button>
+                  ))}
+                </div>
+
+                {membershipFilteredPackages.length === 0 ? (
+                  <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No packages available" />
+                ) : (
+                  <div className="space-y-2">
+                    {membershipFilteredPackages.map(p => (
+                      <Card key={p.id}>
+                        <div className="flex justify-between items-center gap-3">
+                          <div>
+                            <p className="font-semibold text-ink-900">{p.name}</p>
+                            <p className="text-xs text-ink-500">
+                              {p.packageType === 'SESSION_COUNT' ? `${p.sessionCount} sessions` : `${p.durationDays} days access`}
+                              {' · '}{formatEGP(p.price)}
+                            </p>
+                          </div>
+                          <Button className="h-10 px-5" onClick={() => setBuyingPackage(p)}>Buy</Button>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {tiers.length === 0 && coaches.length === 0 && (
+              <EmptyState icon={<Wallet className="w-6 h-6 text-teal-600" />} title="Nothing available yet" />
+            )}
           </div>
         )}
 
-        <p className="font-bold text-ink-900 mt-2">Upcoming Classes</p>
+        {activePanel === 'CLASSES' && (
+          <div>
+            {classes.length === 0 ? (
+              <EmptyState icon={<Calendar className="w-6 h-6 text-teal-600" />} title="No upcoming classes" />
+            ) : (
+              <div className="space-y-3">
+                {classes.map(c => {
+                  const price = c.priceEgp != null ? parseFloat(String(c.priceEgp)) : 0
+                  const isFull = c.availableSlots <= 0
+                  return (
+                    <Card key={c.id}>
+                      <div className="flex justify-between items-start mb-1">
+                        <p className="font-semibold text-ink-900">{c.className}</p>
+                        <span className="text-xs font-semibold text-ink-500">
+                          {c.availableSlots}/{c.totalSlots} open
+                        </span>
+                      </div>
+                      <p className="text-sm text-ink-500">
+                        {new Date(c.classDate).toLocaleDateString(undefined, {
+                          weekday: 'short', month: 'short', day: 'numeric',
+                        })}
+                        {' · '}{String(c.startTime).slice(0, 5)} – {String(c.endTime).slice(0, 5)}
+                      </p>
+                      {price > 0 && (
+                        <p className="text-sm font-semibold text-teal-700 mt-1">
+                          EGP {price.toFixed(2)}
+                        </p>
+                      )}
+                      <Button
+                        fullWidth
+                        className="mt-3 h-10"
+                        disabled={isFull || registering === c.id}
+                        onClick={() => onRegisterClick(c)}
+                      >
+                        {isFull
+                          ? 'Class Full'
+                          : registering === c.id
+                            ? 'Registering…'
+                            : price > 0 ? `Register — EGP ${price.toFixed(2)}` : 'Register (Free)'}
+                      </Button>
+                    </Card>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
-        {classes.length === 0 ? (
-          <EmptyState icon={<Calendar className="w-6 h-6 text-teal-600" />} title="No upcoming classes" />
-        ) : (
-          <div className="space-y-3">
-            {classes.map(c => {
-              const price = c.priceEgp != null ? parseFloat(String(c.priceEgp)) : 0
-              const isFull = c.availableSlots <= 0
-              return (
-                <Card key={c.id}>
-                  <div className="flex justify-between items-start mb-1">
-                    <p className="font-semibold text-ink-900">{c.className}</p>
-                    <span className="text-xs font-semibold text-ink-500">
-                      {c.availableSlots}/{c.totalSlots} open
-                    </span>
-                  </div>
-                  <p className="text-sm text-ink-500">
-                    {new Date(c.classDate).toLocaleDateString(undefined, {
-                      weekday: 'short', month: 'short', day: 'numeric',
-                    })}
-                    {' · '}{String(c.startTime).slice(0, 5)} – {String(c.endTime).slice(0, 5)}
-                  </p>
-                  {price > 0 && (
-                    <p className="text-sm font-semibold text-teal-700 mt-1">
-                      EGP {price.toFixed(2)}
-                    </p>
-                  )}
-                  <Button
-                    fullWidth
-                    className="mt-3 h-10"
-                    disabled={isFull || registering === c.id}
-                    onClick={() => onRegisterClick(c)}
-                  >
-                    {isFull
-                      ? 'Class Full'
-                      : registering === c.id
-                        ? 'Registering…'
-                        : price > 0 ? `Register — EGP ${price.toFixed(2)}` : 'Register (Free)'}
-                  </Button>
-                </Card>
-              )
-            })}
+        {activePanel === 'BOOK' && (
+          <div>
+            {coaches.length === 0 ? (
+              <EmptyState icon={<CalendarDays className="w-6 h-6 text-teal-600" />} title="No coaches available for booking" />
+            ) : (
+              <>
+                <div className="flex gap-2 overflow-x-auto pb-2 mb-3 -mx-1 px-1">
+                  <button onClick={() => setBookingCoach('RANDOM')}
+                    className={`flex-shrink-0 flex items-center gap-1 px-3 py-2 rounded-pill text-xs font-semibold border ${
+                      bookingCoach === 'RANDOM' ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-700'
+                    }`}>
+                    <Shuffle className="w-3.5 h-3.5" /> Random
+                  </button>
+                  {coaches.map(c => (
+                    <button key={c.id} onClick={() => setBookingCoach(c.id)}
+                      className={`flex-shrink-0 px-3 py-2 rounded-pill text-xs font-semibold border ${
+                        bookingCoach === c.id ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-700'
+                      }`}>
+                      {c.fullName}
+                    </button>
+                  ))}
+                </div>
+
+                {availableDates.length === 0 ? (
+                  <p className="text-sm text-ink-500">No open slots at the moment.</p>
+                ) : (
+                  <>
+                    <div className="flex gap-2 overflow-x-auto pb-2 mb-3 -mx-1 px-1">
+                      {availableDates.map(d => {
+                        const label = new Date(d).toLocaleDateString(undefined, {
+                          weekday: 'short', month: 'short', day: 'numeric',
+                        })
+                        const isSelected = d === selectedDate
+                        return (
+                          <button key={d} onClick={() => setSelectedDate(d)}
+                            className={`flex-shrink-0 px-4 py-2 rounded-pill text-sm font-semibold
+                                        border transition-colors ${
+                              isSelected ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-700 bg-white'
+                            }`}>
+                            {label}
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    <div className="space-y-2">
+                      {slotsForDate.map(({ slot, coachId }) => (
+                        <Card key={slot.id} className="flex justify-between items-center">
+                          <div>
+                            <p className="text-sm font-medium text-ink-900">
+                              {String(slot.startTime).slice(0, 5)} – {String(slot.endTime).slice(0, 5)}
+                            </p>
+                            {bookingCoach === 'RANDOM' && (
+                              <p className="text-xs text-ink-500">
+                                {coaches.find(c => c.id === coachId)?.fullName ?? `Coach #${coachId}`}
+                              </p>
+                            )}
+                          </div>
+                          <Button className="h-9 px-4 text-sm"
+                            onClick={() => setBookingSlot({ slot, coachId })}>
+                            Book
+                          </Button>
+                        </Card>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </>
+            )}
           </div>
         )}
       </div>
@@ -290,10 +572,10 @@ export function ClientGymDetail() {
             <p className="text-sm text-ink-500 mb-3">
               {buyingTier.name} · {buyingTier.durationDays} days access
             </p>
-            {membershipPromo ? (
+            {purchasePromo ? (
               <div className="mb-4">
                 <p className="text-sm text-ink-400 line-through">{formatEGP(buyingTier.price)}</p>
-                <p className="text-2xl font-bold text-teal-700">{formatEGP(membershipPromo.finalAmount)}</p>
+                <p className="text-2xl font-bold text-teal-700">{formatEGP(purchasePromo.finalAmount)}</p>
               </div>
             ) : (
               <p className="text-2xl font-bold text-teal-700 mb-4">{formatEGP(buyingTier.price)}</p>
@@ -302,8 +584,8 @@ export function ClientGymDetail() {
               <PromoCodeField
                 gymId={gym.id}
                 amount={Number(buyingTier.price)}
-                onApplied={(codeVal, discountAmount, finalAmount) => setMembershipPromo({ code: codeVal, discountAmount, finalAmount })}
-                onCleared={() => setMembershipPromo(null)}
+                onApplied={(codeVal, discountAmount, finalAmount) => setPurchasePromo({ code: codeVal, discountAmount, finalAmount })}
+                onCleared={() => setPurchasePromo(null)}
               />
             </div>
             {purchaseError && (
@@ -312,7 +594,7 @@ export function ClientGymDetail() {
               </div>
             )}
             <div className="flex gap-3">
-              <Button fullWidth variant="outline" onClick={() => { setBuyingTier(null); setMembershipPromo(null) }}>Cancel</Button>
+              <Button fullWidth variant="outline" onClick={() => { setBuyingTier(null); setPurchasePromo(null) }}>Cancel</Button>
               <Button fullWidth disabled={purchasing} onClick={handlePurchaseMembership}>
                 {purchasing ? 'Processing…' : (
                   <span className="inline-flex items-center justify-center gap-1.5">
@@ -320,6 +602,88 @@ export function ClientGymDetail() {
                   </span>
                 )}
               </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Coach package purchase modal */}
+      {buyingPackage && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
+          <div className="bg-white rounded-card w-full max-w-sm p-6 shadow-xl">
+            <p className="font-bold text-ink-900 mb-1">Buy this package?</p>
+            <p className="text-sm text-ink-500 mb-3">
+              {buyingPackage.name} ·{' '}
+              {buyingPackage.packageType === 'SESSION_COUNT'
+                ? `${buyingPackage.sessionCount} sessions`
+                : `${buyingPackage.durationDays} days access`}
+              {membershipCoach === 'RANDOM' && ' · Coach assigned by gym'}
+            </p>
+            {purchasePromo ? (
+              <div className="mb-4">
+                <p className="text-sm text-ink-400 line-through">{formatEGP(buyingPackage.price)}</p>
+                <p className="text-2xl font-bold text-teal-700">{formatEGP(purchasePromo.finalAmount)}</p>
+              </div>
+            ) : (
+              <p className="text-2xl font-bold text-teal-700 mb-4">{formatEGP(buyingPackage.price)}</p>
+            )}
+            <div className="mb-4">
+              <PromoCodeField
+                coachProfileId={buyingPackage.coachProfileId}
+                amount={Number(buyingPackage.price)}
+                onApplied={(codeVal, discountAmount, finalAmount) => setPurchasePromo({ code: codeVal, discountAmount, finalAmount })}
+                onCleared={() => setPurchasePromo(null)}
+              />
+            </div>
+            {purchaseError && (
+              <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mb-3">
+                {purchaseError}
+              </div>
+            )}
+            <div className="flex gap-3">
+              <Button fullWidth variant="outline" onClick={() => { setBuyingPackage(null); setPurchasePromo(null) }}>Cancel</Button>
+              <Button fullWidth disabled={purchasing} onClick={handlePurchasePackage}>
+                {purchasing ? 'Processing…' : (
+                  <span className="inline-flex items-center justify-center gap-1.5">
+                    <Check className="w-4 h-4" /> Confirm
+                  </span>
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Session type selection modal */}
+      {bookingSlot && (
+        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-6">
+          <div className="bg-white rounded-card w-full p-6 shadow-xl">
+            <div className="flex items-center gap-3 mb-4">
+              <button onClick={() => setBookingSlot(null)}
+                className="text-sm font-semibold text-teal-600">
+                ← Back
+              </button>
+              <p className="font-bold text-ink-900">Choose session type</p>
+            </div>
+            <p className="text-sm text-ink-500 mb-4">
+              {new Date(bookingSlot.slot.slotDate).toLocaleDateString(undefined, {
+                weekday: 'short', month: 'short', day: 'numeric',
+              })}
+              {' · '}{String(bookingSlot.slot.startTime).slice(0,5)} – {String(bookingSlot.slot.endTime).slice(0,5)}
+            </p>
+            <div className="space-y-2">
+              {SESSION_TYPES.map(t => (
+                <button key={t.value}
+                  onClick={() => handleSelectSessionType(t.value, t.label)}
+                  className="w-full flex items-start gap-3 p-3 rounded-xl border-2 text-left
+                             transition-colors border-ink-200 hover:border-teal-500 hover:bg-teal-50">
+                  <div className="flex-1">
+                    <p className="text-sm font-semibold text-ink-900">{t.label}</p>
+                    <p className="text-xs text-ink-500">{t.desc}</p>
+                  </div>
+                  <span className="text-teal-600 text-sm mt-0.5">→</span>
+                </button>
+              ))}
             </div>
           </div>
         </div>

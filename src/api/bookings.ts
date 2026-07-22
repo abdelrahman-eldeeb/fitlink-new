@@ -42,4 +42,10 @@ export const bookingsApi = {
 
   getSessionNote: (bookingId: number, coachProfileId: number) =>
     api.get<SessionNoteResponse>(`/api/bookings/${bookingId}/session-note?coachProfileId=${coachProfileId}`),
+
+  listPendingAssignmentsForGym: (gymId: number) =>
+    api.get<BookingResponse[]>(`/api/bookings/gym/${gymId}/pending-assignments`),
+
+  confirmAssignment: (bookingId: number) =>
+    api.patch<BookingResponse>(`/api/bookings/${bookingId}/confirm-assignment`),
 }

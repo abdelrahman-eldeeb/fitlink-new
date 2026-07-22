@@ -15,6 +15,7 @@ interface PendingBooking {
   sessionType: string
   price: number
   promoCode?: string | null
+  randomCoach?: boolean | null
 }
 
 interface PendingState {

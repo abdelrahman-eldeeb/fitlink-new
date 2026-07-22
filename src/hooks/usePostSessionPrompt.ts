@@ -3,7 +3,8 @@ import { useAuth } from '../context/AuthContext'
 import { bookingsApi } from '../api/bookings'
 import { disputesApi } from '../api/admin'
 import { ratingsApi } from '../api/ratings'
-import type { BookingResponse } from '../types'
+import { packagesApi } from '../api/packages'
+import type { BookingResponse, ClientPackageResponse } from '../types'
 
 function isPast(str: string) { return new Date(str) < new Date() }
 
@@ -27,6 +28,16 @@ const RATED_KEY = 'fitlink_client_rated_sessions'
 function isRated(id: number) { return getDone(RATED_KEY).has(id) }
 function markRated(id: number) { markDone(RATED_KEY, id) }
 
+// Same pattern, for a package that's ended (sessions exhausted or expired).
+const PACKAGE_RATED_KEY = 'fitlink_client_rated_packages'
+function isPackageRated(id: number) { return getDone(PACKAGE_RATED_KEY).has(id) }
+function markPackageRated(id: number) { markDone(PACKAGE_RATED_KEY, id) }
+function packageHasEnded(p: ClientPackageResponse) {
+  const expired = p.expiresAt != null && new Date(p.expiresAt) < new Date()
+  const exhausted = p.sessionsRemaining != null && p.sessionsRemaining <= 0
+  return expired || exhausted
+}
+
 /**
  * "How did your session go?" prompt for a session that ended but hasn't
  * been marked completed or disputed yet. Lives at the layout level (not a
@@ -45,9 +56,11 @@ export function usePostSessionPrompt(
 ) {
   const { user } = useAuth()
   const [bookings, setBookings] = useState<BookingResponse[]>([])
+  const [packages, setPackages] = useState<ClientPackageResponse[]>([])
   const [promptBooking, setPromptBooking] = useState<BookingResponse | null>(null)
   const [disputeBookingId, setDisputeBookingId] = useState<number | null>(null)
   const [ratingBooking, setRatingBooking] = useState<BookingResponse | null>(null)
+  const [ratingPackage, setRatingPackage] = useState<ClientPackageResponse | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
@@ -56,6 +69,9 @@ export function usePostSessionPrompt(
   function reload() {
     if (!profileId) return
     listBookings(profileId).then(setBookings).catch(() => {})
+    if (role === 'CLIENT') {
+      packagesApi.listForClient(profileId).then(setPackages).catch(() => {})
+    }
   }
 
   useEffect(reload, [profileId])
@@ -73,8 +89,15 @@ export function usePostSessionPrompt(
     if (role === 'CLIENT' && !needsPrompt) {
       const needsRating = bookings.find((b) => b.status === 'COMPLETED' && !isRated(b.id))
       setRatingBooking(needsRating ?? null)
+
+      // Package rating is its own independent step too — only surfaced once
+      // there's no session rating already showing, so they never stack.
+      if (!needsRating) {
+        const needsPackageRating = packages.find((p) => packageHasEnded(p) && !isPackageRated(p.id))
+        setRatingPackage(needsPackageRating ?? null)
+      }
     }
-  }, [bookings, doneKey, role])
+  }, [bookings, packages, doneKey, role])
 
   async function handleComplete(bookingId: number) {
     setBusyId(`complete-${bookingId}`)
@@ -136,6 +159,28 @@ export function usePostSessionPrompt(
     setRatingBooking(null)
   }
 
+  async function submitPackageRating(stars: number, reviewText: string) {
+    if (!ratingPackage || !profileId) return
+    setBusyId(`rate-package-${ratingPackage.id}`)
+    try {
+      await ratingsApi.submitPackageRating(ratingPackage.id, {
+        clientProfileId: profileId, stars, reviewText: reviewText || null,
+      })
+      markPackageRated(ratingPackage.id)
+      showToast('Thanks for your rating!')
+      setRatingPackage(null)
+    } catch (e: any) {
+      showToast(e?.message || 'Could not submit rating.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  function skipPackageRating() {
+    if (ratingPackage) markPackageRated(ratingPackage.id)
+    setRatingPackage(null)
+  }
+
   async function handleRaiseDispute(reason: string) {
     if (!user || disputeBookingId === null) return
     const id = disputeBookingId
@@ -155,7 +200,9 @@ export function usePostSessionPrompt(
     promptBooking, setPromptBooking,
     disputeBookingId, setDisputeBookingId,
     ratingBooking, setRatingBooking,
+    ratingPackage, setRatingPackage,
     busyId, toast, role,
     handleComplete, handleRaiseDispute, submitRating, submitRatingAndReport, skipRating,
+    submitPackageRating, skipPackageRating,
   }
 }

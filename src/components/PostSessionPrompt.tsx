@@ -21,8 +21,10 @@ export function PostSessionPrompt({
   promptBooking, setPromptBooking,
   disputeBookingId, setDisputeBookingId,
   ratingBooking,
+  ratingPackage,
   busyId, toast, role,
   handleComplete, handleRaiseDispute, submitRating, submitRatingAndReport, skipRating,
+  submitPackageRating, skipPackageRating,
 }: Hook) {
   return (
     <>
@@ -52,6 +54,15 @@ export function PostSessionPrompt({
           onSubmit={(stars, review) => submitRating(stars, review)}
           onSubmitAndReport={(stars, review) => submitRatingAndReport(stars, review)}
           onSkip={skipRating}
+        />
+      )}
+
+      {ratingPackage && (
+        <PackageRatingPopup
+          packageName={ratingPackage.packageName}
+          busyId={busyId}
+          onSubmit={(stars, review) => submitPackageRating(stars, review)}
+          onSkip={skipPackageRating}
         />
       )}
 
@@ -108,6 +119,54 @@ function RatingPopup({
               Submit and report an issue
             </Button>
           )}
+          <button className="w-full text-xs text-ink-500 py-2" onClick={onSkip}>
+            Skip
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function PackageRatingPopup({
+  packageName, busyId, onSubmit, onSkip,
+}: {
+  packageName: string
+  busyId: string | null
+  onSubmit: (stars: number, reviewText: string) => void
+  onSkip: () => void
+}) {
+  const [stars, setStars] = useState(0)
+  const [reviewText, setReviewText] = useState('')
+  const submitting = busyId?.startsWith('rate-package-') ?? false
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
+      <div className="bg-white rounded-card w-full p-6 shadow-xl">
+        <p className="font-bold text-ink-900 text-center mb-1">Rate your package</p>
+        <p className="text-sm text-ink-500 text-center mb-4">
+          "{packageName}" has ended. How was it overall?
+        </p>
+        <div className="flex justify-center mb-4">
+          <StarRating value={stars} onChange={setStars} size={32} />
+        </div>
+        <textarea
+          value={reviewText}
+          onChange={e => setReviewText(e.target.value)}
+          placeholder="Optional written review…"
+          rows={3}
+          className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
+                     focus:border-teal-500 mb-4 resize-none"
+        />
+        <div className="space-y-3">
+          <Button fullWidth disabled={stars === 0 || submitting}
+            onClick={() => onSubmit(stars, reviewText)}>
+            {submitting ? 'Submitting…' : (
+              <span className="inline-flex items-center justify-center gap-1.5">
+                <Check className="w-4 h-4" /> Submit rating
+              </span>
+            )}
+          </Button>
           <button className="w-full text-xs text-ink-500 py-2" onClick={onSkip}>
             Skip
           </button>

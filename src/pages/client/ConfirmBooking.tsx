@@ -19,6 +19,7 @@ interface ConfirmState {
   slot: AvailabilitySlotResponse
   sessionType: string   // INDIVIDUAL | ONLINE | ASSESSMENT_IN_PERSON | ASSESSMENT_ONLINE
   sessionLabel: string  // human-readable label
+  randomCoach?: boolean // booked via a gym's "Random" coach toggle
 }
 
 const SESSION_TYPE_LABELS: Record<string, string> = {
@@ -110,6 +111,7 @@ export function ClientConfirmBooking() {
           sessionType: sessionType!,
           price: price ?? 0,
           clientPackageId: selectedPackageId,
+          randomCoach: state?.randomCoach ?? null,
         })
         navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
       } else if (payMethod === 'CREDIT') {
@@ -120,6 +122,7 @@ export function ClientConfirmBooking() {
           sessionType: sessionType!,
           price: price ?? 0,
           useCredit: true,
+          randomCoach: state?.randomCoach ?? null,
         })
         navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
       } else if (payMethod === 'CASH') {
@@ -130,6 +133,7 @@ export function ClientConfirmBooking() {
           sessionType: sessionType!,
           price: price ?? 0,
           promoCode: promo?.code ?? null,
+          randomCoach: state?.randomCoach ?? null,
         })
         navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
       } else {
@@ -143,6 +147,7 @@ export function ClientConfirmBooking() {
               sessionType,
               price: price ?? 0,
               promoCode: promo?.code ?? null,
+              randomCoach: state?.randomCoach ?? null,
             },
             displayPrice: promo?.finalAmount ?? price ?? 0,
             sessionLabel,
