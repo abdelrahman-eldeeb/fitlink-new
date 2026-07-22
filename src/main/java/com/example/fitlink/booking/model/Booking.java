@@ -68,6 +68,12 @@ public class Booking {
     @JoinColumn(name = "client_package_id")
     private ClientPackage clientPackage;
 
+    /** Set when the client booked a gym-generated slot via "Random" instead
+     *  of picking a specific coach — the gym still needs to confirm it. */
+    @Column(name = "coach_assignment_pending", nullable = false)
+    @Builder.Default
+    private Boolean coachAssignmentPending = false;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

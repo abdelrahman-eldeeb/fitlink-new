@@ -78,4 +78,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
               AND b.status = 'CONFIRMED'
             """)
     long countConfirmedByClientPackageId(@Param("clientPackageId") Long clientPackageId);
+
+    @Query("SELECT b FROM Booking b WHERE b.coach.affiliatedGym.id = :gymId "
+            + "AND b.coachAssignmentPending = true ORDER BY b.scheduledStart")
+    List<Booking> findPendingAssignmentByGymId(@Param("gymId") Long gymId);
 }

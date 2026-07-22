@@ -117,6 +117,7 @@ public class BookingServiceImpl implements BookingService {
                 .scheduledEnd(LocalDateTime.of(slot.getSlotDate(), slot.getEndTime()))
                 .price(request.price())
                 .clientPackage(clientPackage)
+                .coachAssignmentPending(Boolean.TRUE.equals(request.randomCoach()))
                 .build());
 
         if (useCredit) {
@@ -161,6 +162,20 @@ public class BookingServiceImpl implements BookingService {
     @Transactional(readOnly = true)
     public BookingResponse getById(Long bookingId) {
         return toResponse(findBooking(bookingId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<BookingResponse> listPendingAssignmentsForGym(Long gymId) {
+        return bookingRepository.findPendingAssignmentByGymId(gymId).stream().map(this::toResponse).toList();
+    }
+
+    @Override
+    @Transactional
+    public BookingResponse confirmAssignment(Long bookingId) {
+        Booking booking = findBooking(bookingId);
+        booking.setCoachAssignmentPending(false);
+        return toResponse(bookingRepository.save(booking));
     }
 
     @Override
@@ -263,7 +278,8 @@ public class BookingServiceImpl implements BookingService {
                 booking.getPrice(),
                 booking.getGoogleCalendarEventId(),
                 booking.getCompletedBy(),
-                booking.getClientPackage() != null ? booking.getClientPackage().getId() : null
+                booking.getClientPackage() != null ? booking.getClientPackage().getId() : null,
+                booking.getCoachAssignmentPending()
         );
     }
 

@@ -80,6 +80,12 @@ public class CoachPackageServiceImpl implements CoachPackageService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<CoachPackageResponse> listGymUsePackages(Long gymId) {
+        return coachPackageRepository.findActiveInPersonByGymId(gymId).stream().map(this::toResponse).toList();
+    }
+
+    @Override
     @Transactional
     public CoachPackageResponse deactivate(Long packageId) {
         CoachPackage pkg = coachPackageRepository.findById(packageId)

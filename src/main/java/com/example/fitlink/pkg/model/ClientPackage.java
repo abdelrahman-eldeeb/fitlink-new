@@ -49,4 +49,10 @@ public class ClientPackage {
 
     @Column(name = "price_paid", nullable = false, precision = 10, scale = 2)
     private BigDecimal pricePaid;
+
+    /** Set when the client bought a gym-use package via "Random" instead of
+     *  picking a specific coach — the gym still needs to confirm/assign one. */
+    @Column(name = "coach_assignment_pending", nullable = false)
+    @Builder.Default
+    private Boolean coachAssignmentPending = false;
 }

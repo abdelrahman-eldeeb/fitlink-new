@@ -35,7 +35,8 @@ public final class BookingDtos {
             java.math.BigDecimal price,
             Long clientPackageId, // US-16a — optional; pay via package credit instead of cash/card
             String promoCode,     // US-17 — optional
-            Boolean useCredit     // optional; pay via the client's My Credit balance instead
+            Boolean useCredit,    // optional; pay via the client's My Credit balance instead
+            Boolean randomCoach   // client picked "Random" on a gym-generated slot; gym assigns/confirms after
     ) {
     }
 
@@ -51,7 +52,8 @@ public final class BookingDtos {
             java.math.BigDecimal price,
             String googleCalendarEventId,
             String completedBy,   // "COACH" | "CLIENT" | null — US-21
-            Long clientPackageId  // US-16a — null for a regular paid booking
+            Long clientPackageId, // US-16a — null for a regular paid booking
+            Boolean coachAssignmentPending
     ) {
     }
 

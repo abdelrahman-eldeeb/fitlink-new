@@ -21,4 +21,14 @@ public interface CoachRatingRepository extends JpaRepository<CoachRating, Long> 
 
     @Query("SELECT COUNT(r) FROM CoachRating r WHERE r.coach.id = :coachId")
     long countForCoach(@Param("coachId") Long coachId);
+
+    @Query("SELECT COALESCE(SUM(r.stars), 0) FROM CoachRating r WHERE r.coach.id = :coachId")
+    long sumStarsForCoach(@Param("coachId") Long coachId);
+
+    /** US-13b extension — session ratings from a gym's affiliated coaches count toward the gym too. */
+    @Query("SELECT COALESCE(SUM(r.stars), 0) FROM CoachRating r WHERE r.coach.affiliatedGym.id = :gymId")
+    long sumStarsForGymAffiliatedCoaches(@Param("gymId") Long gymId);
+
+    @Query("SELECT COUNT(r) FROM CoachRating r WHERE r.coach.affiliatedGym.id = :gymId")
+    long countForGymAffiliatedCoaches(@Param("gymId") Long gymId);
 }

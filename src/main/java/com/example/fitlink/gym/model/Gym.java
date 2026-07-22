@@ -63,6 +63,10 @@ public class Gym {
     @Column(name = "google_maps_url", length = 500)
     private String googleMapsUrl;
 
+    /** Brief gym-written introduction shown on the client-facing profile. */
+    @Column(length = 2000)
+    private String bio;
+
     private Double latitude;
     private Double longitude;
 

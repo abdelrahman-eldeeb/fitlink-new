@@ -31,4 +31,12 @@ public interface BookingService {
     SessionNoteResponse saveSessionNote(Long bookingId, Long coachProfileId, SaveSessionNoteRequest request);
 
     SessionNoteResponse getSessionNote(Long bookingId, Long coachProfileId);
+
+    /** "Random coach" gym-generated bookings awaiting the gym's confirmation. */
+    List<BookingResponse> listPendingAssignmentsForGym(Long gymId);
+
+    /** Gym acknowledges a "Random" booking — the coach was already fixed at
+     *  booking time (by whichever slot the client picked), this just clears
+     *  the pending flag. */
+    BookingResponse confirmAssignment(Long bookingId);
 }

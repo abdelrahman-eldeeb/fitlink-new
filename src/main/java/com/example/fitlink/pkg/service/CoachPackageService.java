@@ -16,6 +16,9 @@ public interface CoachPackageService {
 
     List<CoachPackageResponse> listForCoach(Long coachProfileId);
 
+    /** All active in-person ("gym-use") packages from a gym's affiliated coaches, combined. */
+    List<CoachPackageResponse> listGymUsePackages(Long gymId);
+
     /** Soft-delete — never hard-deleted, matches the app's lifecycle convention. */
     CoachPackageResponse deactivate(Long packageId);
 }

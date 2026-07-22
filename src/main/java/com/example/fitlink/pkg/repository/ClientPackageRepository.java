@@ -14,4 +14,8 @@ public interface ClientPackageRepository extends JpaRepository<ClientPackage, Lo
 
     @Query("SELECT p FROM ClientPackage p WHERE p.client.id = :clientId AND p.coach.id = :coachId ORDER BY p.purchasedAt DESC")
     List<ClientPackage> findByClientIdAndCoachId(@Param("clientId") Long clientId, @Param("coachId") Long coachId);
+
+    @Query("SELECT p FROM ClientPackage p WHERE p.coach.affiliatedGym.id = :gymId "
+            + "AND p.coachAssignmentPending = true ORDER BY p.purchasedAt")
+    List<ClientPackage> findPendingAssignmentByGymId(@Param("gymId") Long gymId);
 }

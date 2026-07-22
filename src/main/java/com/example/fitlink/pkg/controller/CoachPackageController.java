@@ -43,4 +43,11 @@ public class CoachPackageController {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(coachPackageService.createForGymCoach(gymId, coachProfileId, request));
     }
+
+    /** Client-facing "Memberships" panel — every gym-use (in-person) package
+     *  from any of this gym's affiliated coaches, combined. */
+    @GetMapping("/api/gyms/{gymId}/coach-packages")
+    public ResponseEntity<List<CoachPackageResponse>> listGymUsePackages(@PathVariable Long gymId) {
+        return ResponseEntity.ok(coachPackageService.listGymUsePackages(gymId));
+    }
 }

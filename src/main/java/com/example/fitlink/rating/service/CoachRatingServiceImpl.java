@@ -17,23 +17,19 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
 
-/** US-13a + US-14 — submitting a rating also recomputes the coach's
- *  denormalized average and flips the verified-top-coach badge. */
+/** US-13a + US-14 — submitting a rating also recomputes the coach's (and,
+ *  for a gym-affiliated coach, the gym's) denormalized average via
+ *  RatingAggregateService, and flips the verified-top-coach badge. */
 @Service
 @RequiredArgsConstructor
 public class CoachRatingServiceImpl implements CoachRatingService {
 
-    /** US-14 — one named constant so the bar is a one-line change later. */
-    static final BigDecimal TOP_COACH_THRESHOLD = new BigDecimal("4.8");
-
     private final CoachRatingRepository   coachRatingRepository;
     private final BookingRepository       bookingRepository;
-    private final CoachProfileRepository  coachProfileRepository;
     private final ClientProfileRepository clientProfileRepository;
+    private final RatingAggregateService  ratingAggregateService;
 
     @Override
     @Transactional
@@ -67,7 +63,7 @@ public class CoachRatingServiceImpl implements CoachRatingService {
                 .reviewText(request.reviewText())
                 .build());
 
-        recomputeCoachAggregate(coach);
+        ratingAggregateService.recomputeCoach(coach.getId());
 
         return toResponse(rating);
     }
@@ -76,17 +72,6 @@ public class CoachRatingServiceImpl implements CoachRatingService {
     @Transactional(readOnly = true)
     public List<CoachRatingResponse> listForCoach(Long coachProfileId) {
         return coachRatingRepository.findByCoachId(coachProfileId).stream().map(this::toResponse).toList();
-    }
-
-    private void recomputeCoachAggregate(CoachProfile coach) {
-        Double avg = coachRatingRepository.averageStarsForCoach(coach.getId());
-        long count = coachRatingRepository.countForCoach(coach.getId());
-
-        BigDecimal average = avg == null ? null : BigDecimal.valueOf(avg).setScale(2, RoundingMode.HALF_UP);
-        coach.setAverageRating(average);
-        coach.setRatingCount((int) count);
-        coach.setIsVerifiedTopCoach(average != null && average.compareTo(TOP_COACH_THRESHOLD) >= 0);
-        coachProfileRepository.save(coach);
     }
 
     private CoachRatingResponse toResponse(CoachRating r) {

@@ -1,5 +1,6 @@
 package com.example.fitlink.pkg.controller;
 
+import com.example.fitlink.pkg.dto.PackageDtos.AssignPackageCoachRequest;
 import com.example.fitlink.pkg.dto.PackageDtos.ClientPackageResponse;
 import com.example.fitlink.pkg.dto.PackageDtos.PurchasePackageRequest;
 import com.example.fitlink.pkg.service.ClientPackageService;
@@ -25,5 +26,16 @@ public class ClientPackageController {
     @GetMapping("/api/clients/{clientProfileId}/packages")
     public ResponseEntity<List<ClientPackageResponse>> list(@PathVariable Long clientProfileId) {
         return ResponseEntity.ok(clientPackageService.listForClient(clientProfileId));
+    }
+
+    @GetMapping("/api/gyms/{gymId}/package-assignments/pending")
+    public ResponseEntity<List<ClientPackageResponse>> listPendingAssignments(@PathVariable Long gymId) {
+        return ResponseEntity.ok(clientPackageService.listPendingAssignmentsForGym(gymId));
+    }
+
+    @PatchMapping("/api/client-packages/{clientPackageId}/assign-coach")
+    public ResponseEntity<ClientPackageResponse> assignCoach(
+            @PathVariable Long clientPackageId, @RequestBody AssignPackageCoachRequest request) {
+        return ResponseEntity.ok(clientPackageService.assignCoach(clientPackageId, request.coachPackageId()));
     }
 }

@@ -3,7 +3,6 @@ package com.example.fitlink.rating.service;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.gym.model.Gym;
-import com.example.fitlink.gym.repository.GymRepository;
 import com.example.fitlink.rating.dto.RatingDtos.GymRatingResponse;
 import com.example.fitlink.rating.dto.RatingDtos.SubmitGymRatingRequest;
 import com.example.fitlink.rating.model.GymRating;
@@ -17,19 +16,19 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
 
-/** US-13b — submitting a rating also recomputes the gym's denormalized average. */
+/** US-13b — submitting a rating also recomputes the gym's denormalized average
+ *  (which also blends in its affiliated coaches' session/package ratings —
+ *  see RatingAggregateService). */
 @Service
 @RequiredArgsConstructor
 public class GymRatingServiceImpl implements GymRatingService {
 
     private final GymRatingRepository         gymRatingRepository;
     private final ClassRegistrationRepository classRegistrationRepository;
-    private final GymRepository               gymRepository;
     private final ClientProfileRepository     clientProfileRepository;
+    private final RatingAggregateService      ratingAggregateService;
 
     @Override
     @Transactional
@@ -64,7 +63,7 @@ public class GymRatingServiceImpl implements GymRatingService {
                 .reviewText(request.reviewText())
                 .build());
 
-        recomputeGymAggregate(gym);
+        ratingAggregateService.recomputeGym(gym.getId());
 
         return toResponse(rating);
     }
@@ -73,15 +72,6 @@ public class GymRatingServiceImpl implements GymRatingService {
     @Transactional(readOnly = true)
     public List<GymRatingResponse> listForGym(Long gymId) {
         return gymRatingRepository.findByGymId(gymId).stream().map(this::toResponse).toList();
-    }
-
-    private void recomputeGymAggregate(Gym gym) {
-        Double avg = gymRatingRepository.averageStarsForGym(gym.getId());
-        long count = gymRatingRepository.countForGym(gym.getId());
-
-        gym.setAverageRating(avg == null ? null : BigDecimal.valueOf(avg).setScale(2, RoundingMode.HALF_UP));
-        gym.setRatingCount((int) count);
-        gymRepository.save(gym);
     }
 
     private GymRatingResponse toResponse(GymRating r) {

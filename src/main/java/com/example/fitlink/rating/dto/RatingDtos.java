@@ -30,4 +30,17 @@ public final class RatingDtos {
             String reviewText,
             LocalDateTime createdAt
     ) {}
+
+    public record SubmitPackageRatingRequest(Long clientProfileId, Integer stars, String reviewText) {}
+
+    public record PackageRatingResponse(
+            Long id,
+            Long clientPackageId,
+            Long clientProfileId,
+            String clientFullName,
+            Long coachProfileId,
+            Integer stars,
+            String reviewText,
+            LocalDateTime createdAt
+    ) {}
 }

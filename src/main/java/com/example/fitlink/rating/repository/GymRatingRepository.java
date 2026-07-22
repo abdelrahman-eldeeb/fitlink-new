@@ -21,4 +21,7 @@ public interface GymRatingRepository extends JpaRepository<GymRating, Long> {
 
     @Query("SELECT COUNT(r) FROM GymRating r WHERE r.gym.id = :gymId")
     long countForGym(@Param("gymId") Long gymId);
+
+    @Query("SELECT COALESCE(SUM(r.stars), 0) FROM GymRating r WHERE r.gym.id = :gymId")
+    long sumStarsForGym(@Param("gymId") Long gymId);
 }

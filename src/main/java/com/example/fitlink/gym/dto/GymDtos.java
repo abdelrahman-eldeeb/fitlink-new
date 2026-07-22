@@ -35,6 +35,7 @@ public final class GymDtos {
             String city,
             String governorate,
             String googleMapsUrl,
+            String bio,
             String approvalStatus,
             String pendingRejectionReason,
             java.math.BigDecimal averageRating,   // US-13b — null until first rating
@@ -48,7 +49,8 @@ public final class GymDtos {
             String area,
             String city,
             String governorate,
-            String googleMapsUrl
+            String googleMapsUrl,
+            String bio
     ) {}
 
     public record CreateGymPositionRequest(

@@ -27,7 +27,10 @@ public final class PackageDtos {
             Boolean isActive
     ) {}
 
-    public record PurchasePackageRequest(Long clientProfileId, Long coachPackageId, String promoCode) {}
+    /** randomCoach — client picked "Random" instead of this specific package's
+     *  coach; the purchase still uses coachPackageId's price/session-count as
+     *  the template, but the gym needs to confirm/assign the coach afterward. */
+    public record PurchasePackageRequest(Long clientProfileId, Long coachPackageId, String promoCode, Boolean randomCoach) {}
 
     public record ClientPackageResponse(
             Long id,
@@ -40,8 +43,11 @@ public final class PackageDtos {
             LocalDateTime expiresAt,
             LocalDateTime purchasedAt,
             BigDecimal pricePaid,
-            Boolean isOnline
+            Boolean isOnline,
+            Boolean coachAssignmentPending
     ) {}
+
+    public record AssignPackageCoachRequest(Long coachPackageId) {}
 
     public record PackageCancellationDecisionRequest(String decision) {} // "RETURN" | "CONSUME"
 

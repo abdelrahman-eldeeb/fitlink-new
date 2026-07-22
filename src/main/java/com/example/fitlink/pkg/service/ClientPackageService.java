@@ -22,4 +22,10 @@ public interface ClientPackageService {
      *  completion time (normal flow) or when a coach chooses CONSUME on a late package
      *  cancellation — never at booking time, since booking only reserves. */
     void consumeSessionIfApplicable(Long clientPackageId);
+
+    /** "Random coach" gym-use packages awaiting the gym's assignment. */
+    List<ClientPackageResponse> listPendingAssignmentsForGym(Long gymId);
+
+    /** Gym assigns (or reassigns) which coach's package a "Random" purchase resolves to. */
+    ClientPackageResponse assignCoach(Long clientPackageId, Long newCoachPackageId);
 }

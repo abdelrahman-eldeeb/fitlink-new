@@ -53,6 +53,7 @@ public class ClientPackageServiceImpl implements ClientPackageService {
                 .expiresAt(coachPackage.getPackageType() == PackageType.TIME_BASED
                         ? LocalDateTime.now().plusDays(coachPackage.getDurationDays()) : null)
                 .pricePaid(coachPackage.getPrice())
+                .coachAssignmentPending(Boolean.TRUE.equals(request.randomCoach()))
                 .build());
 
         // US-17 — redeemed after the row exists so the redemption's contextId
@@ -107,6 +108,25 @@ public class ClientPackageServiceImpl implements ClientPackageService {
         }
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<ClientPackageResponse> listPendingAssignmentsForGym(Long gymId) {
+        return clientPackageRepository.findPendingAssignmentByGymId(gymId).stream().map(this::toResponse).toList();
+    }
+
+    @Override
+    @Transactional
+    public ClientPackageResponse assignCoach(Long clientPackageId, Long newCoachPackageId) {
+        ClientPackage cp = findClientPackage(clientPackageId);
+        CoachPackage newCoachPackage = coachPackageRepository.findById(newCoachPackageId)
+                .orElseThrow(() -> new ResourceNotFoundException("Package not found: " + newCoachPackageId));
+
+        cp.setCoachPackage(newCoachPackage);
+        cp.setCoach(newCoachPackage.getCoach());
+        cp.setCoachAssignmentPending(false);
+        return toResponse(clientPackageRepository.save(cp));
+    }
+
     private ClientPackage findClientPackage(Long clientPackageId) {
         return clientPackageRepository.findById(clientPackageId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client package not found: " + clientPackageId));
@@ -124,7 +144,8 @@ public class ClientPackageServiceImpl implements ClientPackageService {
                 p.getExpiresAt(),
                 p.getPurchasedAt(),
                 p.getPricePaid(),
-                p.getCoachPackage().getIsOnline()
+                p.getCoachPackage().getIsOnline(),
+                p.getCoachAssignmentPending()
         );
     }
 }

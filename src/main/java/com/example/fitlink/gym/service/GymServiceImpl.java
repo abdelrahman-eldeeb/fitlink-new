@@ -99,6 +99,7 @@ public class GymServiceImpl implements GymService {
         if (request.city() != null)           gym.setCity(request.city());
         if (request.governorate() != null)    gym.setGovernorate(request.governorate());
         if (request.googleMapsUrl() != null)  gym.setGoogleMapsUrl(request.googleMapsUrl());
+        if (request.bio() != null)            gym.setBio(request.bio());
         return toResponse(gymRepository.save(gym));
     }
 
@@ -132,6 +133,7 @@ public class GymServiceImpl implements GymService {
                 gym.getCity(),
                 gym.getGovernorate(),
                 gym.getGoogleMapsUrl(),
+                gym.getBio(),
                 gym.getApprovalStatus().name(),
                 pendingRejection,
                 gym.getAverageRating(),

@@ -79,4 +79,15 @@ public class BookingController {
             @RequestParam Long coachProfileId) {
         return ResponseEntity.ok(bookingService.getSessionNote(bookingId, coachProfileId));
     }
+
+    /** "Random coach" gym-generated bookings awaiting the gym's confirmation. */
+    @GetMapping("/gym/{gymId}/pending-assignments")
+    public ResponseEntity<List<BookingResponse>> listPendingAssignments(@PathVariable Long gymId) {
+        return ResponseEntity.ok(bookingService.listPendingAssignmentsForGym(gymId));
+    }
+
+    @PatchMapping("/{bookingId}/confirm-assignment")
+    public ResponseEntity<BookingResponse> confirmAssignment(@PathVariable Long bookingId) {
+        return ResponseEntity.ok(bookingService.confirmAssignment(bookingId));
+    }
 }
