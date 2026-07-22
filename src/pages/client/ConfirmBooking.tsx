@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CreditCard, Banknote } from 'lucide-react'
+import { CreditCard, Banknote, ClipboardList } from 'lucide-react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -8,8 +8,9 @@ import { Spinner, ErrorBanner } from '../../components/Spinner'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
 import { sessionTypesApi } from '../../api/sessionTypes'
+import { packagesApi } from '../../api/packages'
 import { ApiError } from '../../api/client'
-import type { AvailabilitySlotResponse } from '../../types'
+import type { AvailabilitySlotResponse, ClientPackageResponse } from '../../types'
 import type { PricingResponse } from '../../api/sessionTypes'
 
 interface ConfirmState {
@@ -26,7 +27,7 @@ const SESSION_TYPE_LABELS: Record<string, string> = {
   IN_PERSON:            'In Person',
 }
 
-type PayMethod = 'VISA' | 'CASH'
+type PayMethod = 'VISA' | 'CASH' | 'PACKAGE'
 
 export function ClientConfirmBooking() {
   const { coachProfileId } = useParams()
@@ -44,6 +45,8 @@ export function ClientConfirmBooking() {
   const [payMethod, setPayMethod]     = useState<PayMethod>('VISA')
   const [submitting, setSubmitting]   = useState(false)
   const [error, setError]             = useState<string | null>(null)
+  const [usablePackages, setUsablePackages] = useState<ClientPackageResponse[]>([])
+  const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null)
 
   useEffect(() => {
     if (!coachProfileId) return
@@ -62,6 +65,19 @@ export function ClientConfirmBooking() {
       .finally(() => setLoadingPrice(false))
   }, [coachProfileId, sessionType])
 
+  useEffect(() => {
+    if (!profileId || !coachProfileId) return
+    packagesApi.listForClient(profileId).then(pkgs => {
+      const now = new Date()
+      const usable = pkgs.filter(p =>
+        p.coachProfileId === Number(coachProfileId)
+        && (p.expiresAt == null || new Date(p.expiresAt) > now)
+        && (p.sessionsRemaining == null || p.sessionsRemaining > 0)
+      )
+      setUsablePackages(usable)
+    }).catch(() => {})
+  }, [profileId, coachProfileId])
+
   if (!slot || !profileId || !coachProfileId || !sessionType) {
     return <ErrorBanner message="Missing booking details — go back and pick a slot again." />
   }
@@ -69,7 +85,17 @@ export function ClientConfirmBooking() {
   async function handleConfirm() {
     setSubmitting(true); setError(null)
     try {
-      if (payMethod === 'CASH') {
+      if (payMethod === 'PACKAGE') {
+        if (!selectedPackageId) { setError('Select a package to use.'); return }
+        const booking = await bookingsApi.createBooking({
+          clientProfileId: profileId!,
+          availabilitySlotId: slot!.id,
+          sessionType: sessionType!,
+          price: price ?? 0,
+          clientPackageId: selectedPackageId,
+        })
+        navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
+      } else if (payMethod === 'CASH') {
         // Cash: create booking now — no payment needed
         const booking = await bookingsApi.createBooking({
           clientProfileId: profileId!,
@@ -143,13 +169,47 @@ export function ClientConfirmBooking() {
                 </span>
               </button>
             ))}
+            {usablePackages.length > 0 && (
+              <button onClick={() => {
+                setPayMethod('PACKAGE')
+                if (!selectedPackageId) setSelectedPackageId(usablePackages[0].id)
+              }}
+                className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
+                            transition-colors ${
+                  payMethod === 'PACKAGE' ? 'border-teal-600 bg-teal-50' : 'border-ink-200'
+                }`}>
+                <ClipboardList className="w-5 h-5 text-teal-600" />
+                <span className={`text-sm font-semibold ${payMethod === 'PACKAGE' ? 'text-teal-700' : 'text-ink-900'}`}>
+                  Package
+                </span>
+                <span className="text-xs text-ink-500">Use a credit</span>
+              </button>
+            )}
           </div>
+
+          {payMethod === 'PACKAGE' && usablePackages.length > 0 && (
+            <div className="mt-3 pt-3 border-t border-ink-100 space-y-2">
+              {usablePackages.map(p => (
+                <button key={p.id} onClick={() => setSelectedPackageId(p.id)}
+                  className={`w-full flex justify-between items-center p-2.5 rounded-xl border text-left ${
+                    selectedPackageId === p.id ? 'border-teal-500 bg-teal-50' : 'border-ink-200'
+                  }`}>
+                  <span className="text-sm font-medium text-ink-900">{p.packageName}</span>
+                  <span className="text-xs text-ink-500">
+                    {p.packageType === 'SESSION_COUNT' ? `${p.sessionsRemaining} left` : 'Unlimited'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </Card>
       </div>
 
       <div className="px-5 pb-6 pt-3 border-t border-ink-100">
         <Button fullWidth disabled={submitting || loadingPrice} onClick={handleConfirm}>
-          {submitting ? 'Booking…' : payMethod === 'CASH' ? 'Book (Pay by Cash)' : 'Proceed to Payment'}
+          {submitting ? 'Booking…'
+            : payMethod === 'PACKAGE' ? 'Book with Package'
+            : payMethod === 'CASH' ? 'Book (Pay by Cash)' : 'Proceed to Payment'}
         </Button>
       </div>
     </div>

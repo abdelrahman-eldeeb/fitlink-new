@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Hand } from 'lucide-react'
+import { Hand, ClipboardList } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
 import { coachesApi } from '../../api/coaches'
+import { packagesApi } from '../../api/packages'
 import { Card } from '../../components/Card'
+import { Button } from '../../components/Button'
 import { Badge, statusTone } from '../../components/Badge'
 import { Spinner } from '../../components/Spinner'
 import {
@@ -15,7 +17,7 @@ import {
   EnvelopeIcon,
   ProfileIcon,
 } from '../../components/Icons'
-import type { BookingResponse, CoachProfileResponse } from '../../types'
+import type { BookingResponse, CoachProfileResponse, PackageCancellationDecisionResponse } from '../../types'
 
 function QuickAction({
   to,
@@ -43,14 +45,32 @@ export function CoachHome() {
   const { user, profileId } = useAuth()
   const [profile, setProfile] = useState<CoachProfileResponse | null>(null)
   const [bookings, setBookings] = useState<BookingResponse[]>([])
+  const [pendingCancellations, setPendingCancellations] = useState<PackageCancellationDecisionResponse[]>([])
   const [loading, setLoading] = useState(true)
+  const [decidingId, setDecidingId] = useState<number | null>(null)
+
+  function loadPendingCancellations() {
+    if (!profileId) return
+    packagesApi.listPendingCancellations(profileId).then(setPendingCancellations).catch(() => {})
+  }
 
   useEffect(() => {
     if (!profileId) return
     Promise.all([coachesApi.getById(profileId), bookingsApi.listForCoach(profileId)])
       .then(([p, b]) => { setProfile(p); setBookings(b) })
       .finally(() => setLoading(false))
+    loadPendingCancellations()
   }, [profileId])
+
+  async function handleDecision(decisionId: number, decision: 'RETURN' | 'CONSUME') {
+    setDecidingId(decisionId)
+    try {
+      await packagesApi.decideCancellation(decisionId, decision)
+      loadPendingCancellations()
+    } finally {
+      setDecidingId(null)
+    }
+  }
 
   if (loading) return <Spinner />
 
@@ -107,11 +127,42 @@ export function CoachHome() {
           <QuickAction to="/coach/templates" label="Templates">
             <DocumentIcon active size={22} />
           </QuickAction>
+          <QuickAction to="/coach/packages" label="Packages">
+            <ClipboardList className="w-[22px] h-[22px] text-teal-600" />
+          </QuickAction>
           <QuickAction to="/coach/profile" label="My Profile">
             <ProfileIcon active size={22} />
           </QuickAction>
         </div>
       </div>
+
+      {/* US-16b — pending package cancellation decisions */}
+      {pendingCancellations.length > 0 && (
+        <div className="px-5 mt-6">
+          <p className="font-bold text-ink-900 mb-3">Package Cancellations Awaiting You</p>
+          <div className="space-y-2">
+            {pendingCancellations.map(d => (
+              <Card key={d.id} className="border-amber-200 bg-amber-50">
+                <p className="text-sm font-semibold text-amber-700">{d.clientName}</p>
+                <p className="text-xs text-amber-700 mt-0.5">
+                  Cancelled a package session within 2 hours of the start time. Return the
+                  credit, or let it be consumed?
+                </p>
+                <div className="flex gap-2 mt-3">
+                  <Button className="flex-1 h-9 text-sm" disabled={decidingId === d.id}
+                    onClick={() => handleDecision(d.id, 'RETURN')}>
+                    Return credit
+                  </Button>
+                  <Button variant="outline" className="flex-1 h-9 text-sm" disabled={decidingId === d.id}
+                    onClick={() => handleDecision(d.id, 'CONSUME')}>
+                    Consume credit
+                  </Button>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Next Up */}
       <div className="px-5 mt-6">

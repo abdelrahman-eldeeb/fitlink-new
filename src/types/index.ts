@@ -252,6 +252,7 @@ export interface BookingResponse {
   price: number
   googleCalendarEventId: string | null
   completedBy: 'COACH' | 'CLIENT' | null
+  clientPackageId: number | null
 }
 
 export interface SessionNoteResponse {
@@ -267,6 +268,7 @@ export interface CreateBookingRequest {
   availabilitySlotId: number
   sessionType: string
   price: number
+  clientPackageId?: number | null
 }
 
 export interface AttachCalendarEventRequest {
@@ -503,4 +505,55 @@ export interface PenaltyChargeResponse {
   paid: boolean
   createdAt: string
   paidAt: string | null
+}
+
+// ---------------------------------------------------------------------
+// package domain
+// ---------------------------------------------------------------------
+export type PackageType = 'SESSION_COUNT' | 'TIME_BASED'
+
+export interface CreateCoachPackageRequest {
+  name: string
+  packageType: PackageType
+  sessionCount: number | null
+  durationDays: number | null
+  price: number
+}
+
+export interface CoachPackageResponse {
+  id: number
+  coachProfileId: number
+  name: string
+  packageType: PackageType
+  sessionCount: number | null
+  durationDays: number | null
+  price: number
+  isActive: boolean
+}
+
+export interface PurchasePackageRequest {
+  clientProfileId: number
+  coachPackageId: number
+}
+
+export interface ClientPackageResponse {
+  id: number
+  coachPackageId: number
+  packageName: string
+  packageType: PackageType
+  coachProfileId: number
+  coachName: string
+  sessionsRemaining: number | null
+  expiresAt: string | null
+  purchasedAt: string
+  pricePaid: number
+}
+
+export interface PackageCancellationDecisionResponse {
+  id: number
+  bookingId: number
+  clientPackageId: number
+  clientName: string
+  decision: 'RETURN' | 'CONSUME' | null
+  createdAt: string
 }

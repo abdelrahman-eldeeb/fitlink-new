@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Image, FileText } from 'lucide-react'
+import { Image, FileText, ClipboardList, Check } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -13,7 +13,13 @@ import { coachesApi } from '../../api/coaches'
 import { bookingsApi } from '../../api/bookings'
 import { certificationsApi, CertificationResponse } from '../../api/certifications'
 import { ratingsApi } from '../../api/ratings'
-import type { CoachProfileResponse, AvailabilitySlotResponse, CoachRatingResponse } from '../../types'
+import { packagesApi } from '../../api/packages'
+import { ApiError } from '../../api/client'
+import type { CoachProfileResponse, AvailabilitySlotResponse, CoachRatingResponse, CoachPackageResponse } from '../../types'
+
+function formatEGP(p: number | string) {
+  return `EGP ${parseFloat(String(p)).toFixed(2)}`
+}
 
 // ── Document viewer modal ─────────────────────────────────────────────────────
 
@@ -71,9 +77,16 @@ export function ClientCoachDetail() {
   const [slots, setSlots]   = useState<AvailabilitySlotResponse[]>([])
   const [certs, setCerts]   = useState<CertificationResponse[]>([])
   const [reviews, setReviews] = useState<CoachRatingResponse[]>([])
+  const [packages, setPackages] = useState<CoachPackageResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [viewingCert, setViewingCert] = useState<CertificationResponse | null>(null)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
+
+  // Package purchase modal state
+  const [buyingPackage, setBuyingPackage] = useState<CoachPackageResponse | null>(null)
+  const [purchasing, setPurchasing] = useState(false)
+  const [purchaseError, setPurchaseError] = useState<string | null>(null)
+  const [purchaseToast, setPurchaseToast] = useState<string | null>(null)
 
   // Session-type modal state
   const [bookingSlot, setBookingSlot]             = useState<AvailabilitySlotResponse | null>(null)
@@ -89,8 +102,10 @@ export function ClientCoachDetail() {
       certificationsApi.listApproved(id).catch(() => [] as CertificationResponse[]),
       profileId ? bookingsApi.listForClient(profileId).catch(() => []) : Promise.resolve([]),
       ratingsApi.listCoachRatings(id).catch(() => [] as CoachRatingResponse[]),
-    ]).then(([c, s, cv, clientBookings, ratings]) => {
+      packagesApi.listForCoach(id).catch(() => [] as CoachPackageResponse[]),
+    ]).then(([c, s, cv, clientBookings, ratings, pkgs]) => {
       setCoach(c); setSlots(s); setCerts(cv); setReviews(ratings)
+      setPackages(pkgs.filter(p => p.isActive))
       const completed = (clientBookings as any[]).some(
         (b: any) => b.coachProfileId === id && b.status === 'COMPLETED'
       )
@@ -134,6 +149,21 @@ export function ClientCoachDetail() {
     navigate(`/client/coach/${id}/confirm`, { state: { slot, sessionType: type, sessionLabel: label } })
   }
 
+  async function handlePurchasePackage() {
+    if (!buyingPackage || !profileId) return
+    setPurchasing(true); setPurchaseError(null)
+    try {
+      await packagesApi.purchase({ clientProfileId: profileId, coachPackageId: buyingPackage.id })
+      setBuyingPackage(null)
+      setPurchaseToast('Package purchased! View it under My Packages.')
+      setTimeout(() => setPurchaseToast(null), 3000)
+    } catch (err) {
+      setPurchaseError(err instanceof ApiError ? err.message : 'Could not complete purchase.')
+    } finally {
+      setPurchasing(false)
+    }
+  }
+
   // Group slots by date for the date-picker UI
   const slotsByDate = slots.reduce<Record<string, AvailabilitySlotResponse[]>>((acc, s) => {
     const d = String(s.slotDate)
@@ -149,6 +179,43 @@ export function ClientCoachDetail() {
     <>
       {viewingCert && (
         <CertModal cert={viewingCert} onClose={() => setViewingCert(null)} />
+      )}
+
+      {purchaseToast && (
+        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[60] bg-teal-50 border border-teal-100
+                        text-teal-700 text-sm rounded-xl px-4 py-3 shadow-lg max-w-[90%]">
+          {purchaseToast}
+        </div>
+      )}
+
+      {buyingPackage && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
+          <div className="bg-white rounded-card w-full max-w-sm p-6 shadow-xl">
+            <p className="font-bold text-ink-900 mb-1">Buy this package?</p>
+            <p className="text-sm text-ink-500 mb-3">
+              {buyingPackage.name} ·{' '}
+              {buyingPackage.packageType === 'SESSION_COUNT'
+                ? `${buyingPackage.sessionCount} sessions`
+                : `${buyingPackage.durationDays} days access`}
+            </p>
+            <p className="text-2xl font-bold text-teal-700 mb-4">{formatEGP(buyingPackage.price)}</p>
+            {purchaseError && (
+              <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mb-3">
+                {purchaseError}
+              </div>
+            )}
+            <div className="flex gap-3">
+              <Button fullWidth variant="outline" onClick={() => setBuyingPackage(null)}>Cancel</Button>
+              <Button fullWidth disabled={purchasing} onClick={handlePurchasePackage}>
+                {purchasing ? 'Processing…' : (
+                  <span className="inline-flex items-center justify-center gap-1.5">
+                    <Check className="w-4 h-4" /> Confirm
+                  </span>
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Session type selection modal */}
@@ -316,6 +383,32 @@ export function ClientCoachDetail() {
                       <StarRating value={r.stars} size={14} />
                     </div>
                     {r.reviewText && <p className="text-sm text-ink-700">{r.reviewText}</p>}
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+
+          {packages.length > 0 && (
+            <Card>
+              <p className="font-semibold text-ink-900 mb-3 inline-flex items-center gap-1.5">
+                <ClipboardList className="w-4 h-4 text-teal-600" /> Packages
+              </p>
+              <div className="space-y-2">
+                {packages.map(p => (
+                  <div key={p.id} className="flex justify-between items-center p-3 rounded-xl border border-ink-100">
+                    <div>
+                      <p className="text-sm font-medium text-ink-900">{p.name}</p>
+                      <p className="text-xs text-ink-500">
+                        {p.packageType === 'SESSION_COUNT'
+                          ? `${p.sessionCount} sessions`
+                          : `${p.durationDays} days access`}
+                        {' · '}{formatEGP(p.price)}
+                      </p>
+                    </div>
+                    <Button className="h-9 px-4 text-sm" onClick={() => setBuyingPackage(p)}>
+                      Buy
+                    </Button>
                   </div>
                 ))}
               </div>

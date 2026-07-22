@@ -24,6 +24,7 @@ import { ClientMyBookings } from '../pages/client/MyBookings'
 import { ClientGymDetail } from '../pages/client/GymDetail'
 import { ClientHealth } from '../pages/client/Health'
 import { ClientCredit } from '../pages/client/Credit'
+import { ClientMyPackages } from '../pages/client/MyPackages'
 import { ClientPenalty } from '../pages/client/Penalty'
 import { ClientProfile } from '../pages/client/Profile'
 import { ClientEditProfile } from '../pages/client/EditProfile'
@@ -36,6 +37,7 @@ import { CoachClientWorkoutPlan } from '../pages/coach/ClientWorkoutPlan'
 import { CoachClientDetail } from '../pages/coach/ClientDetail'
 import { CoachGymDetail } from '../pages/coach/GymDetail'
 import { CoachTemplates } from '../pages/coach/Templates'
+import { CoachPackages } from '../pages/coach/Packages'
 import { CoachJobBoard } from '../pages/coach/JobBoard'
 import { CoachInvitations } from '../pages/coach/Invitations'
 import { CoachProfile } from '../pages/coach/Profile'
@@ -88,6 +90,7 @@ const router = createBrowserRouter([
       { path: 'gym/:gymId',                    element: <ClientGymDetail /> },
       { path: 'health',                        element: <ClientHealth /> },
       { path: 'credit',                        element: <ClientCredit /> },
+      { path: 'packages',                      element: <ClientMyPackages /> },
       { path: 'penalty',                       element: <ClientPenalty /> },
       { path: 'profile',                       element: <ClientProfile /> },
       { path: 'edit-profile',                  element: <ClientEditProfile /> },
@@ -109,6 +112,7 @@ const router = createBrowserRouter([
       { path: 'clients/:clientProfileId/profile', element: <CoachClientDetail /> },
       { path: 'gyms/:gymId',                     element: <CoachGymDetail /> },
       { path: 'templates',                       element: <CoachTemplates /> },
+      { path: 'packages',                        element: <CoachPackages /> },
       { path: 'jobs',                            element: <CoachJobBoard /> },
       { path: 'invitations',                     element: <CoachInvitations /> },
       { path: 'profile',                         element: <CoachProfile /> },

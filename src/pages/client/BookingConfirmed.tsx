@@ -35,7 +35,7 @@ export function ClientBookingConfirmed() {
         <div className="w-full bg-ink-100 rounded-card p-4 mt-6 text-left">
           <p className="font-semibold text-ink-900">{coachName}</p>
           <p className="text-sm text-ink-500">
-            {booking.sessionType === 'IN_PERSON' ? 'In Person' : 'Online'} session
+            {booking.sessionType.includes('ONLINE') ? 'Online' : 'In Person'} session
           </p>
           <p className="text-sm text-ink-700 mt-2">
             {new Date(booking.scheduledStart).toLocaleDateString(undefined, {
