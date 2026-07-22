@@ -45,6 +45,13 @@ public class ClientProfile {
     @Builder.Default
     private BigDecimal creditBalance = BigDecimal.ZERO;
 
+    /** US-22a/US-22b — money owed BY the client from late cancellations. Kept
+     *  as a separate column from creditBalance (owed TO the client) to avoid
+     *  sign-confusion bugs. Blocks new bookings/registrations while > 0. */
+    @Column(name = "penalty_balance", nullable = false, precision = 10, scale = 2)
+    @Builder.Default
+    private BigDecimal penaltyBalance = BigDecimal.ZERO;
+
     /** "Trained previously with" - set when the client picks an existing coach. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "previous_coach_profile_id")

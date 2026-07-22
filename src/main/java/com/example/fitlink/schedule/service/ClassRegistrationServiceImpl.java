@@ -2,6 +2,7 @@ package com.example.fitlink.schedule.service;
 
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.penalty.service.PenaltyService;
 import com.example.fitlink.schedule.model.ClassRegistration;
 import com.example.fitlink.schedule.model.ClassSchedule;
 import com.example.fitlink.schedule.model.RegistrationStatus;
@@ -35,6 +36,7 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
     private final ClassRegistrationRepository classRegistrationRepository;
     private final ClassScheduleRepository classScheduleRepository;
     private final ClientProfileRepository clientProfileRepository;
+    private final PenaltyService penaltyService;
 
     @Override
     @Transactional
@@ -43,6 +45,12 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Class schedule not found: " + classScheduleId));
         ClientProfile client = clientProfileRepository.findById(clientProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client profile not found: " + clientProfileId));
+
+        // US-22b — block new registrations while a late-cancellation penalty is unpaid.
+        if (penaltyService.hasUnpaidBalance(clientProfileId)) {
+            throw new ConflictException(
+                    "You have an unpaid late-cancellation fee. Please pay it off before registering again.");
+        }
 
         Optional<ClassRegistration> existing = classRegistrationRepository
                 .findByClassScheduleIdAndClientId(classScheduleId, clientProfileId);
@@ -91,6 +99,8 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         if (registration.getStatus() != RegistrationStatus.REGISTERED) {
             throw new ConflictException("Registration is not in a cancellable state.");
         }
+
+        penaltyService.chargeForLateClassCancellation(registration);
 
         // Mark cancelled rather than deleting - keeps a record that this
         // client WAS registered and backed out, useful for attendance/

@@ -11,6 +11,7 @@ import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.booking.repository.SessionNoteRepository;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.penalty.service.PenaltyService;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.ClientProfileRepository;
@@ -31,6 +32,7 @@ public class BookingServiceImpl implements BookingService {
     private final ClientProfileRepository     clientProfileRepository;
     private final SessionNoteRepository       sessionNoteRepository;
     private final CoachProfileRepository      coachProfileRepository;
+    private final PenaltyService              penaltyService;
 
     @Override
     @Transactional
@@ -38,6 +40,12 @@ public class BookingServiceImpl implements BookingService {
         ClientProfile client = clientProfileRepository.findById(request.clientProfileId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Client not found: " + request.clientProfileId()));
+
+        // US-22b — block new bookings while a late-cancellation penalty is unpaid.
+        if (penaltyService.hasUnpaidBalance(client.getId())) {
+            throw new ConflictException(
+                    "You have an unpaid late-cancellation fee. Please pay it off before booking again.");
+        }
 
         AvailabilitySlot slot = availabilitySlotRepository.findById(request.availabilitySlotId())
                 .orElseThrow(() -> new ResourceNotFoundException(
@@ -123,6 +131,7 @@ public class BookingServiceImpl implements BookingService {
             throw new ConflictException("Only confirmed bookings can be cancelled.");
         if (booking.getScheduledStart().isBefore(LocalDateTime.now()))
             throw new ConflictException("Cannot cancel a booking that has already started.");
+        penaltyService.chargeForLateBookingCancellation(booking);
         booking.setStatus(BookingStatus.CANCELLED);
         bookingRepository.save(booking);
         availabilitySlotRepository.unBookByBookingId(bookingId);
