@@ -48,7 +48,7 @@ public class ClassScheduleController {
     public ResponseEntity<Void> register(
             @PathVariable Long classScheduleId,
             @RequestBody RegisterForClassRequest request) {
-        classRegistrationService.register(classScheduleId, request.clientProfileId());
+        classRegistrationService.register(classScheduleId, request.clientProfileId(), request.promoCode());
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 

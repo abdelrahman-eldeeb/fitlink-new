@@ -1,0 +1,130 @@
+package com.example.fitlink.promo.service;
+
+import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.promo.dto.PromoDtos.PromoCodeValidationResponse;
+import com.example.fitlink.promo.dto.PromoDtos.PromoUsageStatsResponse;
+import com.example.fitlink.promo.dto.PromoDtos.ValidatePromoCodeRequest;
+import com.example.fitlink.promo.model.DiscountType;
+import com.example.fitlink.promo.model.PromoCode;
+import com.example.fitlink.promo.model.PromoCodeRedemption;
+import com.example.fitlink.promo.model.PromoContextType;
+import com.example.fitlink.promo.model.PromoScope;
+import com.example.fitlink.promo.repository.PromoCodeRedemptionRepository;
+import com.example.fitlink.promo.repository.PromoCodeRepository;
+import com.example.fitlink.user.model.ClientProfile;
+import com.example.fitlink.user.repository.ClientProfileRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/** US-17/US-18b. */
+@Service
+@RequiredArgsConstructor
+public class PromoRedemptionServiceImpl implements PromoRedemptionService {
+
+    private final PromoCodeRepository promoCodeRepository;
+    private final PromoCodeRedemptionRepository redemptionRepository;
+    private final ClientProfileRepository clientProfileRepository;
+
+    @Override
+    @Transactional(readOnly = true)
+    public PromoCodeValidationResponse validate(ValidatePromoCodeRequest request) {
+        PromoCode promoCode = promoCodeRepository.findByCodeIgnoreCase(request.code()).orElse(null);
+        if (promoCode == null) {
+            return new PromoCodeValidationResponse(false, null, null, "Promo code not found.");
+        }
+
+        String rejection = checkEligible(promoCode, request.coachProfileId(), request.gymId());
+        if (rejection != null) {
+            return new PromoCodeValidationResponse(false, null, null, rejection);
+        }
+
+        BigDecimal amount = request.amount() != null ? request.amount() : BigDecimal.ZERO;
+        BigDecimal discount = computeDiscount(promoCode, amount);
+        BigDecimal finalAmount = amount.subtract(discount).max(BigDecimal.ZERO);
+        return new PromoCodeValidationResponse(true, discount, finalAmount, "Promo code applied.");
+    }
+
+    @Override
+    @Transactional
+    public BigDecimal redeem(String code, Long clientProfileId, PromoContextType contextType,
+                              Long contextId, Long coachProfileId, Long gymId, BigDecimal originalAmount) {
+        PromoCode promoCode = promoCodeRepository.findByCodeIgnoreCase(code)
+                .orElseThrow(() -> new ConflictException("Promo code not found."));
+
+        String rejection = checkEligible(promoCode, coachProfileId, gymId);
+        if (rejection != null) {
+            throw new ConflictException(rejection);
+        }
+
+        ClientProfile client = clientProfileRepository.findById(clientProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + clientProfileId));
+
+        BigDecimal discount = computeDiscount(promoCode, originalAmount);
+
+        redemptionRepository.save(PromoCodeRedemption.builder()
+                .promoCode(promoCode)
+                .client(client)
+                .contextType(contextType)
+                .contextId(contextId)
+                .discountAmount(discount)
+                .build());
+
+        return originalAmount.subtract(discount).max(BigDecimal.ZERO);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PromoUsageStatsResponse getUsageStats(Long promoCodeId) {
+        PromoCode promoCode = promoCodeRepository.findById(promoCodeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Promo code not found: " + promoCodeId));
+        return toStats(promoCode);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PromoUsageStatsResponse> getAllUsageStats() {
+        return promoCodeRepository.findAllOrderByCreatedAtDesc().stream().map(this::toStats).toList();
+    }
+
+    /** Null = eligible; non-null = the rejection message. */
+    private String checkEligible(PromoCode promoCode, Long coachProfileId, Long gymId) {
+        if (!Boolean.TRUE.equals(promoCode.getIsActive())) {
+            return "This promo code is no longer active.";
+        }
+        if (promoCode.getExpiresAt() != null && promoCode.getExpiresAt().isBefore(LocalDateTime.now())) {
+            return "This promo code has expired.";
+        }
+        if (promoCode.getScope() == PromoScope.COACH
+                && (coachProfileId == null || !promoCode.getCoach().getId().equals(coachProfileId))) {
+            return "This promo code is not valid for this coach.";
+        }
+        if (promoCode.getScope() == PromoScope.GYM
+                && (gymId == null || !promoCode.getGym().getId().equals(gymId))) {
+            return "This promo code is not valid for this gym.";
+        }
+        return null;
+    }
+
+    private BigDecimal computeDiscount(PromoCode promoCode, BigDecimal amount) {
+        BigDecimal raw = promoCode.getDiscountType() == DiscountType.PERCENTAGE
+                ? amount.multiply(promoCode.getDiscountValue()).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
+                : promoCode.getDiscountValue();
+        return raw.min(amount).max(BigDecimal.ZERO);
+    }
+
+    private PromoUsageStatsResponse toStats(PromoCode promoCode) {
+        return new PromoUsageStatsResponse(
+                promoCode.getId(),
+                promoCode.getCode(),
+                redemptionRepository.countByPromoCodeId(promoCode.getId()),
+                redemptionRepository.sumDiscountByPromoCodeId(promoCode.getId())
+        );
+    }
+}

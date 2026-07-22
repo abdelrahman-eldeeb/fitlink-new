@@ -15,6 +15,8 @@ import com.example.fitlink.penalty.service.PenaltyService;
 import com.example.fitlink.pkg.model.ClientPackage;
 import com.example.fitlink.pkg.service.ClientPackageService;
 import com.example.fitlink.pkg.service.PackageCancellationService;
+import com.example.fitlink.promo.model.PromoContextType;
+import com.example.fitlink.promo.service.PromoRedemptionService;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.ClientProfileRepository;
@@ -23,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -38,6 +41,7 @@ public class BookingServiceImpl implements BookingService {
     private final PenaltyService              penaltyService;
     private final ClientPackageService        clientPackageService;
     private final PackageCancellationService  packageCancellationService;
+    private final PromoRedemptionService      promoRedemptionService;
 
     @Override
     @Transactional
@@ -104,6 +108,15 @@ public class BookingServiceImpl implements BookingService {
                 .price(request.price())
                 .clientPackage(clientPackage)
                 .build());
+
+        // US-17 — package-paid bookings don't take a promo (no money changes hands
+        // at booking time for those; the discount would have nowhere to apply).
+        if (request.promoCode() != null && !request.promoCode().isBlank() && clientPackage == null) {
+            BigDecimal discounted = promoRedemptionService.redeem(request.promoCode(), client.getId(),
+                    PromoContextType.BOOKING, booking.getId(), coachId, null, request.price());
+            booking.setPrice(discounted);
+            booking = bookingRepository.save(booking);
+        }
 
         return toResponse(booking);
     }

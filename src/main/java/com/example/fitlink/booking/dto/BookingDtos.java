@@ -33,7 +33,8 @@ public final class BookingDtos {
             Long availabilitySlotId,
             String sessionType, // "IN_PERSON" or "ONLINE"
             java.math.BigDecimal price,
-            Long clientPackageId  // US-16a — optional; pay via package credit instead of cash/card
+            Long clientPackageId, // US-16a — optional; pay via package credit instead of cash/card
+            String promoCode      // US-17 — optional
     ) {
     }
 

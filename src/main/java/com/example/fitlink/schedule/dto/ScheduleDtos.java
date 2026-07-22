@@ -28,7 +28,7 @@ public final class ScheduleDtos {
             BigDecimal priceEgp           // ← new: shown in client browse + bookings
     ) {}
 
-    public record RegisterForClassRequest(Long clientProfileId) {}
+    public record RegisterForClassRequest(Long clientProfileId, String promoCode) {}
 
     public record ClientClassRegistrationResponse(
             Long id,

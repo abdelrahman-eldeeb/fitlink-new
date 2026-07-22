@@ -9,6 +9,8 @@ import com.example.fitlink.payment.dto.PaymentDtos.PaymentResponse;
 import com.example.fitlink.payment.model.Payment;
 import com.example.fitlink.payment.model.PaymentStatus;
 import com.example.fitlink.payment.repository.PaymentRepository;
+import com.example.fitlink.promo.model.PromoContextType;
+import com.example.fitlink.promo.service.PromoRedemptionService;
 import com.example.fitlink.user.model.CoachProfile;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -30,6 +32,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     private final PaymentRepository paymentRepository;
     private final BookingRepository bookingRepository;
+    private final PromoRedemptionService promoRedemptionService;
 
     @Override
     @Transactional
@@ -42,6 +45,10 @@ public class PaymentServiceImpl implements PaymentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found: " + request.bookingId()));
 
         BigDecimal amount = booking.getPrice();
+        if (request.promoCode() != null && !request.promoCode().isBlank()) {
+            amount = promoRedemptionService.redeem(request.promoCode(), booking.getClient().getId(),
+                    PromoContextType.BOOKING, booking.getId(), booking.getCoach().getId(), null, amount);
+        }
         BigDecimal gymPayoutAmount = computeGymPayout(booking.getCoach(), amount);
         // Coach gets whatever's left after the gym's cut - the full amount
         // if independent (gymPayoutAmount is null, nothing to subtract).

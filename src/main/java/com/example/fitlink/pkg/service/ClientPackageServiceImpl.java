@@ -10,12 +10,15 @@ import com.example.fitlink.pkg.model.CoachPackage;
 import com.example.fitlink.pkg.model.PackageType;
 import com.example.fitlink.pkg.repository.ClientPackageRepository;
 import com.example.fitlink.pkg.repository.CoachPackageRepository;
+import com.example.fitlink.promo.model.PromoContextType;
+import com.example.fitlink.promo.service.PromoRedemptionService;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.repository.ClientProfileRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -27,6 +30,7 @@ public class ClientPackageServiceImpl implements ClientPackageService {
     private final CoachPackageRepository  coachPackageRepository;
     private final ClientProfileRepository clientProfileRepository;
     private final BookingRepository       bookingRepository;
+    private final PromoRedemptionService  promoRedemptionService;
 
     @Override
     @Transactional
@@ -50,6 +54,16 @@ public class ClientPackageServiceImpl implements ClientPackageService {
                         ? LocalDateTime.now().plusDays(coachPackage.getDurationDays()) : null)
                 .pricePaid(coachPackage.getPrice())
                 .build());
+
+        // US-17 — redeemed after the row exists so the redemption's contextId
+        // (this package purchase) is stable, then the discounted price overwrites it.
+        if (request.promoCode() != null && !request.promoCode().isBlank()) {
+            BigDecimal discounted = promoRedemptionService.redeem(request.promoCode(), client.getId(),
+                    PromoContextType.PACKAGE, saved.getId(), coachPackage.getCoach().getId(), null,
+                    coachPackage.getPrice());
+            saved.setPricePaid(discounted);
+            saved = clientPackageRepository.save(saved);
+        }
 
         return toResponse(saved);
     }

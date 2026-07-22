@@ -3,6 +3,8 @@ package com.example.fitlink.schedule.service;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.penalty.service.PenaltyService;
+import com.example.fitlink.promo.model.PromoContextType;
+import com.example.fitlink.promo.service.PromoRedemptionService;
 import com.example.fitlink.schedule.model.ClassRegistration;
 import com.example.fitlink.schedule.model.ClassSchedule;
 import com.example.fitlink.schedule.model.RegistrationStatus;
@@ -37,10 +39,11 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
     private final ClassScheduleRepository classScheduleRepository;
     private final ClientProfileRepository clientProfileRepository;
     private final PenaltyService penaltyService;
+    private final PromoRedemptionService promoRedemptionService;
 
     @Override
     @Transactional
-    public void register(Long classScheduleId, Long clientProfileId) {
+    public void register(Long classScheduleId, Long clientProfileId, String promoCode) {
         ClassSchedule classSchedule = classScheduleRepository.findById(classScheduleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Class schedule not found: " + classScheduleId));
         ClientProfile client = clientProfileRepository.findById(clientProfileId)
@@ -86,7 +89,14 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
                 .client(client)
                 .build());
         registration.setStatus(RegistrationStatus.REGISTERED);
-        classRegistrationRepository.save(registration);
+        registration = classRegistrationRepository.save(registration);
+
+        // US-17 — analytics/audit only; the class price itself isn't adjusted anywhere
+        // (there's no Payment record for classes today), so this just records the discount.
+        if (promoCode != null && !promoCode.isBlank() && classSchedule.getPriceEgp() != null) {
+            promoRedemptionService.redeem(promoCode, clientProfileId, PromoContextType.CLASS,
+                    registration.getId(), null, classSchedule.getGym().getId(), classSchedule.getPriceEgp());
+        }
     }
 
     @Override

@@ -25,7 +25,7 @@ public final class PackageDtos {
             Boolean isActive
     ) {}
 
-    public record PurchasePackageRequest(Long clientProfileId, Long coachPackageId) {}
+    public record PurchasePackageRequest(Long clientProfileId, Long coachPackageId, String promoCode) {}
 
     public record ClientPackageResponse(
             Long id,
