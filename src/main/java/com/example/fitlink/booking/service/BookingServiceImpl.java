@@ -12,6 +12,9 @@ import com.example.fitlink.booking.repository.SessionNoteRepository;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.penalty.service.PenaltyService;
+import com.example.fitlink.pkg.model.ClientPackage;
+import com.example.fitlink.pkg.service.ClientPackageService;
+import com.example.fitlink.pkg.service.PackageCancellationService;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.ClientProfileRepository;
@@ -33,6 +36,8 @@ public class BookingServiceImpl implements BookingService {
     private final SessionNoteRepository       sessionNoteRepository;
     private final CoachProfileRepository      coachProfileRepository;
     private final PenaltyService              penaltyService;
+    private final ClientPackageService        clientPackageService;
+    private final PackageCancellationService  packageCancellationService;
 
     @Override
     @Transactional
@@ -80,6 +85,13 @@ public class BookingServiceImpl implements BookingService {
         slot.setIsBooked(true);
         availabilitySlotRepository.save(slot);
 
+        // US-16a — booking-time only validates/reserves package credit; the
+        // actual decrement happens at completion time (see completeBooking).
+        ClientPackage clientPackage = null;
+        if (request.clientPackageId() != null) {
+            clientPackage = clientPackageService.requireValidCredit(request.clientPackageId());
+        }
+
         // ── git Booking entity uses field name "slot", not "availabilitySlot" ──
         Booking booking = bookingRepository.save(Booking.builder()
                 .client(client)
@@ -90,6 +102,7 @@ public class BookingServiceImpl implements BookingService {
                 .scheduledStart(LocalDateTime.of(slot.getSlotDate(), slot.getStartTime()))
                 .scheduledEnd(LocalDateTime.of(slot.getSlotDate(), slot.getEndTime()))
                 .price(request.price())
+                .clientPackage(clientPackage)
                 .build());
 
         return toResponse(booking);
@@ -131,7 +144,13 @@ public class BookingServiceImpl implements BookingService {
             throw new ConflictException("Only confirmed bookings can be cancelled.");
         if (booking.getScheduledStart().isBefore(LocalDateTime.now()))
             throw new ConflictException("Cannot cancel a booking that has already started.");
-        penaltyService.chargeForLateBookingCancellation(booking);
+        // US-16b — package-paid bookings go through the coach's return/consume
+        // decision instead of Phase 3's automatic penalty charge.
+        if (booking.getClientPackage() != null) {
+            packageCancellationService.createPendingDecisionIfApplicable(booking);
+        } else {
+            penaltyService.chargeForLateBookingCancellation(booking);
+        }
         booking.setStatus(BookingStatus.CANCELLED);
         bookingRepository.save(booking);
         availabilitySlotRepository.unBookByBookingId(bookingId);
@@ -150,7 +169,14 @@ public class BookingServiceImpl implements BookingService {
         }
         booking.setStatus(BookingStatus.COMPLETED);
         booking.setCompletedBy(completedBy);
-        return toResponse(bookingRepository.save(booking));
+        Booking saved = bookingRepository.save(booking);
+
+        // US-21/US-16a — package credit is decremented at completion, not booking time.
+        if (booking.getClientPackage() != null) {
+            clientPackageService.consumeSessionIfApplicable(booking.getClientPackage().getId());
+        }
+
+        return toResponse(saved);
     }
 
     private boolean isOnline(SessionType sessionType) {
@@ -209,7 +235,8 @@ public class BookingServiceImpl implements BookingService {
                 booking.getScheduledEnd(),
                 booking.getPrice(),
                 booking.getGoogleCalendarEventId(),
-                booking.getCompletedBy()
+                booking.getCompletedBy(),
+                booking.getClientPackage() != null ? booking.getClientPackage().getId() : null
         );
     }
 

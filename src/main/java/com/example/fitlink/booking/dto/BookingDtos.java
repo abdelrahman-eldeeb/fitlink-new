@@ -32,7 +32,8 @@ public final class BookingDtos {
             Long clientProfileId,
             Long availabilitySlotId,
             String sessionType, // "IN_PERSON" or "ONLINE"
-            java.math.BigDecimal price
+            java.math.BigDecimal price,
+            Long clientPackageId  // US-16a — optional; pay via package credit instead of cash/card
     ) {
     }
 
@@ -47,7 +48,8 @@ public final class BookingDtos {
             LocalDateTime scheduledEnd,
             java.math.BigDecimal price,
             String googleCalendarEventId,
-            String completedBy   // "COACH" | "CLIENT" | null — US-21
+            String completedBy,   // "COACH" | "CLIENT" | null — US-21
+            Long clientPackageId  // US-16a — null for a regular paid booking
     ) {
     }
 

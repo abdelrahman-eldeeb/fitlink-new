@@ -67,4 +67,15 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     boolean hasCompletedSessionWithCoach(
             @Param("clientId") Long clientId,
             @Param("coachId")  Long coachId);
+
+    /** US-16a — how many CONFIRMED (not yet completed/cancelled) bookings are
+     *  currently "reserving" a session credit from this package, used to
+     *  block over-booking since the actual decrement only happens at
+     *  completion time, not at booking time. */
+    @Query("""
+            SELECT COUNT(b) FROM Booking b
+            WHERE b.clientPackage.id = :clientPackageId
+              AND b.status = 'CONFIRMED'
+            """)
+    long countConfirmedByClientPackageId(@Param("clientPackageId") Long clientPackageId);
 }

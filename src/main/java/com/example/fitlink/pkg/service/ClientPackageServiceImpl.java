@@ -1,0 +1,109 @@
+package com.example.fitlink.pkg.service;
+
+import com.example.fitlink.booking.repository.BookingRepository;
+import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.pkg.dto.PackageDtos.ClientPackageResponse;
+import com.example.fitlink.pkg.dto.PackageDtos.PurchasePackageRequest;
+import com.example.fitlink.pkg.model.ClientPackage;
+import com.example.fitlink.pkg.model.CoachPackage;
+import com.example.fitlink.pkg.model.PackageType;
+import com.example.fitlink.pkg.repository.ClientPackageRepository;
+import com.example.fitlink.pkg.repository.CoachPackageRepository;
+import com.example.fitlink.user.model.ClientProfile;
+import com.example.fitlink.user.repository.ClientProfileRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class ClientPackageServiceImpl implements ClientPackageService {
+
+    private final ClientPackageRepository clientPackageRepository;
+    private final CoachPackageRepository  coachPackageRepository;
+    private final ClientProfileRepository clientProfileRepository;
+    private final BookingRepository       bookingRepository;
+
+    @Override
+    @Transactional
+    public ClientPackageResponse purchase(PurchasePackageRequest request) {
+        ClientProfile client = clientProfileRepository.findById(request.clientProfileId())
+                .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + request.clientProfileId()));
+        CoachPackage coachPackage = coachPackageRepository.findById(request.coachPackageId())
+                .orElseThrow(() -> new ResourceNotFoundException("Package not found: " + request.coachPackageId()));
+
+        if (!Boolean.TRUE.equals(coachPackage.getIsActive())) {
+            throw new ConflictException("This package is no longer available.");
+        }
+
+        ClientPackage saved = clientPackageRepository.save(ClientPackage.builder()
+                .client(client)
+                .coachPackage(coachPackage)
+                .coach(coachPackage.getCoach())
+                .sessionsRemaining(coachPackage.getPackageType() == PackageType.SESSION_COUNT
+                        ? coachPackage.getSessionCount() : null)
+                .expiresAt(coachPackage.getPackageType() == PackageType.TIME_BASED
+                        ? LocalDateTime.now().plusDays(coachPackage.getDurationDays()) : null)
+                .pricePaid(coachPackage.getPrice())
+                .build());
+
+        return toResponse(saved);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ClientPackageResponse> listForClient(Long clientProfileId) {
+        return clientPackageRepository.findByClientId(clientProfileId).stream().map(this::toResponse).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ClientPackage requireValidCredit(Long clientPackageId) {
+        ClientPackage cp = findClientPackage(clientPackageId);
+
+        if (cp.getExpiresAt() != null && cp.getExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new ConflictException("This package has expired.");
+        }
+        if (cp.getSessionsRemaining() != null) {
+            long reserved = bookingRepository.countConfirmedByClientPackageId(clientPackageId);
+            if (reserved >= cp.getSessionsRemaining()) {
+                throw new ConflictException("No sessions remaining on this package.");
+            }
+        }
+        return cp;
+    }
+
+    @Override
+    @Transactional
+    public void consumeSessionIfApplicable(Long clientPackageId) {
+        ClientPackage cp = findClientPackage(clientPackageId);
+        if (cp.getSessionsRemaining() != null) {
+            cp.setSessionsRemaining(Math.max(0, cp.getSessionsRemaining() - 1));
+            clientPackageRepository.save(cp);
+        }
+    }
+
+    private ClientPackage findClientPackage(Long clientPackageId) {
+        return clientPackageRepository.findById(clientPackageId)
+                .orElseThrow(() -> new ResourceNotFoundException("Client package not found: " + clientPackageId));
+    }
+
+    private ClientPackageResponse toResponse(ClientPackage p) {
+        return new ClientPackageResponse(
+                p.getId(),
+                p.getCoachPackage().getId(),
+                p.getCoachPackage().getName(),
+                p.getCoachPackage().getPackageType().name(),
+                p.getCoach().getId(),
+                p.getCoach().getUser().getFullName(),
+                p.getSessionsRemaining(),
+                p.getExpiresAt(),
+                p.getPurchasedAt(),
+                p.getPricePaid()
+        );
+    }
+}

@@ -1,5 +1,6 @@
 package com.example.fitlink.booking.model;
 
+import com.example.fitlink.pkg.model.ClientPackage;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
 import jakarta.persistence.*;
@@ -59,6 +60,13 @@ public class Booking {
      *  is only allowed for online sessions). Null until completed. */
     @Column(name = "completed_by", length = 10)
     private String completedBy;
+
+    /** US-16a — null means a regular paid booking; non-null means this
+     *  booking was paid for via a package (skips Payment creation entirely,
+     *  the ClientPackage purchase record is the payment record). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "client_package_id")
+    private ClientPackage clientPackage;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
