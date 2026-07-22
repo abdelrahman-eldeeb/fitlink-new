@@ -51,6 +51,7 @@ export function AdminDashboard() {
             { to: '/admin/documents', label: 'Review Documents',   desc: 'Approve certifications and health note PDFs' },
             { to: '/admin/disputes',  label: 'Manage Disputes',    desc: 'Review and resolve client disputes' },
             { to: '/admin/users',     label: 'All Users',          desc: 'View every registered account' },
+            { to: '/admin/promo-codes', label: 'Promo Codes',      desc: 'Create discount codes and view redemption stats' },
             { to: '/admin/create-admin', label: 'Create Admin',    desc: 'Add a new admin account' },
           ].map(item => (
             <Link key={item.to} to={item.to}>

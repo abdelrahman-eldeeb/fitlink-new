@@ -269,6 +269,7 @@ export interface CreateBookingRequest {
   sessionType: string
   price: number
   clientPackageId?: number | null
+  promoCode?: string | null
 }
 
 export interface AttachCalendarEventRequest {
@@ -292,6 +293,59 @@ export interface PaymentResponse {
 export interface InitiatePaymentRequest {
   bookingId: number
   paymobTransactionId: string
+  promoCode?: string | null
+}
+
+// ---------------------------------------------------------------------
+// promo code domain
+// ---------------------------------------------------------------------
+export type DiscountType = 'PERCENTAGE' | 'FIXED_AMOUNT'
+export type PromoScope = 'PLATFORM' | 'COACH' | 'GYM'
+
+export interface CreatePromoCodeRequest {
+  code: string
+  discountType: DiscountType
+  discountValue: number
+  scope: PromoScope
+  coachProfileId?: number | null
+  gymId?: number | null
+  expiresAt?: string | null
+}
+
+export interface PromoCodeResponse {
+  id: number
+  code: string
+  discountType: DiscountType
+  discountValue: number
+  scope: PromoScope
+  coachProfileId: number | null
+  coachName: string | null
+  gymId: number | null
+  gymName: string | null
+  expiresAt: string | null
+  isActive: boolean
+  createdAt: string
+}
+
+export interface ValidatePromoCodeRequest {
+  code: string
+  coachProfileId?: number | null
+  gymId?: number | null
+  amount: number
+}
+
+export interface PromoCodeValidationResponse {
+  valid: boolean
+  discountAmount: number | null
+  finalAmount: number | null
+  message: string
+}
+
+export interface PromoUsageStatsResponse {
+  promoCodeId: number
+  code: string
+  redemptionCount: number
+  totalDiscountGiven: number
 }
 
 // ---------------------------------------------------------------------
@@ -363,6 +417,7 @@ export interface CreateClassScheduleRequest {
 
 export interface RegisterForClassRequest {
   clientProfileId: number
+  promoCode?: string | null
 }
 
 // ---------------------------------------------------------------------
@@ -534,6 +589,7 @@ export interface CoachPackageResponse {
 export interface PurchasePackageRequest {
   clientProfileId: number
   coachPackageId: number
+  promoCode?: string | null
 }
 
 export interface ClientPackageResponse {

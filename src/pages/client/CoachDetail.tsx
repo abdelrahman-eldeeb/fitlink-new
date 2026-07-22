@@ -8,6 +8,7 @@ import { Badge } from '../../components/Badge'
 import { Spinner } from '../../components/Spinner'
 import { StarRating } from '../../components/StarRating'
 import { VerifiedBadge } from '../../components/VerifiedBadge'
+import { PromoCodeField } from '../../components/PromoCodeField'
 import { useAuth } from '../../context/AuthContext'
 import { coachesApi } from '../../api/coaches'
 import { bookingsApi } from '../../api/bookings'
@@ -87,6 +88,7 @@ export function ClientCoachDetail() {
   const [purchasing, setPurchasing] = useState(false)
   const [purchaseError, setPurchaseError] = useState<string | null>(null)
   const [purchaseToast, setPurchaseToast] = useState<string | null>(null)
+  const [packagePromo, setPackagePromo] = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
 
   // Session-type modal state
   const [bookingSlot, setBookingSlot]             = useState<AvailabilitySlotResponse | null>(null)
@@ -153,8 +155,13 @@ export function ClientCoachDetail() {
     if (!buyingPackage || !profileId) return
     setPurchasing(true); setPurchaseError(null)
     try {
-      await packagesApi.purchase({ clientProfileId: profileId, coachPackageId: buyingPackage.id })
+      await packagesApi.purchase({
+        clientProfileId: profileId,
+        coachPackageId: buyingPackage.id,
+        promoCode: packagePromo?.code ?? null,
+      })
       setBuyingPackage(null)
+      setPackagePromo(null)
       setPurchaseToast('Package purchased! View it under My Packages.')
       setTimeout(() => setPurchaseToast(null), 3000)
     } catch (err) {
@@ -198,14 +205,29 @@ export function ClientCoachDetail() {
                 ? `${buyingPackage.sessionCount} sessions`
                 : `${buyingPackage.durationDays} days access`}
             </p>
-            <p className="text-2xl font-bold text-teal-700 mb-4">{formatEGP(buyingPackage.price)}</p>
+            {packagePromo ? (
+              <div className="mb-4">
+                <p className="text-sm text-ink-400 line-through">{formatEGP(buyingPackage.price)}</p>
+                <p className="text-2xl font-bold text-teal-700">{formatEGP(packagePromo.finalAmount)}</p>
+              </div>
+            ) : (
+              <p className="text-2xl font-bold text-teal-700 mb-4">{formatEGP(buyingPackage.price)}</p>
+            )}
+            <div className="mb-4">
+              <PromoCodeField
+                coachProfileId={id}
+                amount={Number(buyingPackage.price)}
+                onApplied={(codeVal, discountAmount, finalAmount) => setPackagePromo({ code: codeVal, discountAmount, finalAmount })}
+                onCleared={() => setPackagePromo(null)}
+              />
+            </div>
             {purchaseError && (
               <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mb-3">
                 {purchaseError}
               </div>
             )}
             <div className="flex gap-3">
-              <Button fullWidth variant="outline" onClick={() => setBuyingPackage(null)}>Cancel</Button>
+              <Button fullWidth variant="outline" onClick={() => { setBuyingPackage(null); setPackagePromo(null) }}>Cancel</Button>
               <Button fullWidth disabled={purchasing} onClick={handlePurchasePackage}>
                 {purchasing ? 'Processing…' : (
                   <span className="inline-flex items-center justify-center gap-1.5">

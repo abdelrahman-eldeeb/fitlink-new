@@ -5,6 +5,7 @@ import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { PromoCodeField } from '../../components/PromoCodeField'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
 import { sessionTypesApi } from '../../api/sessionTypes'
@@ -47,6 +48,7 @@ export function ClientConfirmBooking() {
   const [error, setError]             = useState<string | null>(null)
   const [usablePackages, setUsablePackages] = useState<ClientPackageResponse[]>([])
   const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null)
+  const [promo, setPromo] = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
 
   useEffect(() => {
     if (!coachProfileId) return
@@ -102,6 +104,7 @@ export function ClientConfirmBooking() {
           availabilitySlotId: slot!.id,
           sessionType: sessionType!,
           price: price ?? 0,
+          promoCode: promo?.code ?? null,
         })
         navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
       } else {
@@ -114,8 +117,9 @@ export function ClientConfirmBooking() {
               availabilitySlotId: slot!.id,
               sessionType,
               price: price ?? 0,
+              promoCode: promo?.code ?? null,
             },
-            displayPrice: price ?? 0,
+            displayPrice: promo?.finalAmount ?? price ?? 0,
             sessionLabel,
           },
         })
@@ -144,11 +148,28 @@ export function ClientConfirmBooking() {
           {loadingPrice ? (
             <p className="text-sm text-ink-500">Looking up price…</p>
           ) : price !== null ? (
-            <p className="text-2xl font-bold text-teal-700">EGP {price.toFixed(2)}</p>
+            promo ? (
+              <div>
+                <p className="text-sm text-ink-400 line-through">EGP {price.toFixed(2)}</p>
+                <p className="text-2xl font-bold text-teal-700">EGP {promo.finalAmount.toFixed(2)}</p>
+              </div>
+            ) : (
+              <p className="text-2xl font-bold text-teal-700">EGP {price.toFixed(2)}</p>
+            )
           ) : (
             <p className="text-sm text-amber-700">Price not set by coach — confirm directly.</p>
           )}
         </Card>
+
+        {payMethod !== 'PACKAGE' && price !== null && price > 0 && (
+          <PromoCodeField
+            coachProfileId={Number(coachProfileId)}
+            amount={price}
+            onApplied={(codeVal, discountAmount, finalAmount) => setPromo({ code: codeVal, discountAmount, finalAmount })}
+            onCleared={() => setPromo(null)}
+          />
+        )}
+
         <Card>
           <p className="text-xs font-medium text-ink-600 mb-3">Payment method</p>
           <div className="flex gap-3">
@@ -172,6 +193,7 @@ export function ClientConfirmBooking() {
             {usablePackages.length > 0 && (
               <button onClick={() => {
                 setPayMethod('PACKAGE')
+                setPromo(null)
                 if (!selectedPackageId) setSelectedPackageId(usablePackages[0].id)
               }}
                 className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2

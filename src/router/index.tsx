@@ -59,6 +59,7 @@ import { AdminGyms } from '../pages/admin/Gyms'
 import { AdminDocuments } from '../pages/admin/Documents'
 import { AdminDisputes } from '../pages/admin/Disputes'
 import { AdminCreateAdmin } from '../pages/admin/CreateAdmin'
+import { AdminPromoCodes } from '../pages/admin/PromoCodes'
 
 const router = createBrowserRouter([
   { path: '/', element: <Welcome /> },
@@ -151,6 +152,7 @@ const router = createBrowserRouter([
       { path: 'gyms',         element: <AdminGyms /> },
       { path: 'documents',    element: <AdminDocuments /> },
       { path: 'disputes',     element: <AdminDisputes /> },
+      { path: 'promo-codes',  element: <AdminPromoCodes /> },
       { path: 'create-admin', element: <AdminCreateAdmin /> },
     ],
   },

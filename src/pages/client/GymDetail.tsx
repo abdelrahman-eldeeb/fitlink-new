@@ -87,6 +87,7 @@ export function ClientGymDetail() {
       navigate(`/client/class-pay/${c.id}`, {
         state: {
           className:  c.className,
+          gymId:      gym.id,
           gymName:    gym.businessName,
           classDate:  c.classDate,
           startTime:  String(c.startTime).slice(0, 5),

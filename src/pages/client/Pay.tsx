@@ -14,6 +14,7 @@ interface PendingBooking {
   availabilitySlotId: number
   sessionType: string
   price: number
+  promoCode?: string | null
 }
 
 interface PendingState {

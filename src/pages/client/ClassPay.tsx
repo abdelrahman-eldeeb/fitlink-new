@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { CreditCard } from 'lucide-react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Spinner } from '../../components/Spinner'
+import { PromoCodeField } from '../../components/PromoCodeField'
 import { useAuth } from '../../context/AuthContext'
 import { schedulesApi } from '../../api/schedules'
 import { gymsApi } from '../../api/gyms'
@@ -14,32 +15,37 @@ import type { ClassScheduleResponse, GymResponse } from '../../types'
 export function ClientClassPay() {
   const { classScheduleId } = useParams()
   const navigate  = useNavigate()
+  const location  = useLocation()
   const { profileId } = useAuth()
+
+  // gymId isn't returned on ClassScheduleResponse — it's passed via nav state
+  // from GymDetail (the only entry point into this page).
+  const gymId = (location.state as { gymId?: number } | null)?.gymId ?? null
 
   const [classSchedule, setClassSchedule] = useState<ClassScheduleResponse | null>(null)
   const [gym, setGym] = useState<GymResponse | null>(null)
   const [paying, setPaying]   = useState(false)
   const [error,  setError]    = useState<string | null>(null)
+  const [promo, setPromo]     = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
 
-  // Fetch class details directly — no dependency on navigation state
   useEffect(() => {
     if (!classScheduleId) return
     schedulesApi.getById(Number(classScheduleId))
-      .then(async (c) => {
-        setClassSchedule(c)
-        // gymId is available on ClassScheduleResponse
-        if ((c as any).gymId) {
-          gymsApi.getById((c as any).gymId).then(setGym).catch(() => {})
-        }
-      })
+      .then(setClassSchedule)
       .catch(() => setError('Class not found.'))
-  }, [classScheduleId])
+    if (gymId) {
+      gymsApi.getById(gymId).then(setGym).catch(() => {})
+    }
+  }, [classScheduleId, gymId])
 
   async function handlePay() {
     if (!profileId || !classScheduleId) return
     setPaying(true); setError(null)
     try {
-      await schedulesApi.register(Number(classScheduleId), { clientProfileId: profileId })
+      await schedulesApi.register(Number(classScheduleId), {
+        clientProfileId: profileId,
+        promoCode: promo?.code ?? null,
+      })
       navigate('/client/bookings', { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Payment failed — try again.')
@@ -50,7 +56,8 @@ export function ClientClassPay() {
 
   if (!classSchedule) return <Spinner />
 
-  const price = parseFloat(String((classSchedule as any).priceEgp ?? 0))
+  const price = parseFloat(String(classSchedule.priceEgp ?? 0))
+  const finalPrice = promo?.finalAmount ?? price
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -76,10 +83,19 @@ export function ClientClassPay() {
           <div className="flex justify-between items-center mt-3 pt-3 border-t border-ink-100">
             <span className="text-sm text-ink-500">Total due</span>
             <span className="text-2xl font-bold text-teal-700">
-              EGP {price.toFixed(2)}
+              EGP {finalPrice.toFixed(2)}
             </span>
           </div>
         </Card>
+
+        {gymId && price > 0 && (
+          <PromoCodeField
+            gymId={gymId}
+            amount={price}
+            onApplied={(codeVal, discountAmount, finalAmount) => setPromo({ code: codeVal, discountAmount, finalAmount })}
+            onCleared={() => setPromo(null)}
+          />
+        )}
 
         <Card className="flex items-center gap-3 bg-ink-50">
           <CreditCard className="w-6 h-6 text-teal-600 flex-shrink-0" />
@@ -92,7 +108,7 @@ export function ClientClassPay() {
 
       <div className="px-5 pb-6 pt-3 border-t border-ink-100">
         <Button fullWidth disabled={paying} onClick={handlePay}>
-          {paying ? 'Processing…' : `Pay EGP ${price.toFixed(2)}`}
+          {paying ? 'Processing…' : `Pay EGP ${finalPrice.toFixed(2)}`}
         </Button>
       </div>
     </div>
