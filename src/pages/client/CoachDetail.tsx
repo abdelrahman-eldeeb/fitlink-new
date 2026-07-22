@@ -420,7 +420,14 @@ export function ClientCoachDetail() {
                 {packages.map(p => (
                   <div key={p.id} className="flex justify-between items-center p-3 rounded-xl border border-ink-100">
                     <div>
-                      <p className="text-sm font-medium text-ink-900">{p.name}</p>
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-medium text-ink-900">{p.name}</p>
+                        <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-pill ${
+                          p.isOnline ? 'bg-teal-100 text-teal-700' : 'bg-ink-100 text-ink-600'
+                        }`}>
+                          {p.isOnline ? 'Online' : 'In-person'}
+                        </span>
+                      </div>
                       <p className="text-xs text-ink-500">
                         {p.packageType === 'SESSION_COUNT'
                           ? `${p.sessionCount} sessions`

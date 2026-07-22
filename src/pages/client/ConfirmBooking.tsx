@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CreditCard, Banknote, ClipboardList } from 'lucide-react'
+import { CreditCard, Banknote, ClipboardList, Wallet } from 'lucide-react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -10,6 +10,7 @@ import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
 import { sessionTypesApi } from '../../api/sessionTypes'
 import { packagesApi } from '../../api/packages'
+import { usersApi } from '../../api/users'
 import { ApiError } from '../../api/client'
 import type { AvailabilitySlotResponse, ClientPackageResponse } from '../../types'
 import type { PricingResponse } from '../../api/sessionTypes'
@@ -28,18 +29,23 @@ const SESSION_TYPE_LABELS: Record<string, string> = {
   IN_PERSON:            'In Person',
 }
 
-type PayMethod = 'VISA' | 'CASH' | 'PACKAGE'
+function isOnlineSessionType(sessionType: string | undefined) {
+  return sessionType?.includes('ONLINE') ?? false
+}
+
+type PayMethod = 'VISA' | 'CASH' | 'PACKAGE' | 'CREDIT'
 
 export function ClientConfirmBooking() {
   const { coachProfileId } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
-  const { profileId } = useAuth()
+  const { user, profileId } = useAuth()
 
   const state = location.state as ConfirmState | null
   const slot         = state?.slot
   const sessionType  = state?.sessionType
   const sessionLabel = state?.sessionLabel ?? SESSION_TYPE_LABELS[sessionType ?? ''] ?? sessionType
+  const sessionIsOnline = isOnlineSessionType(sessionType)
 
   const [price, setPrice]             = useState<number | null>(null)
   const [loadingPrice, setLoadingPrice] = useState(true)
@@ -49,14 +55,14 @@ export function ClientConfirmBooking() {
   const [usablePackages, setUsablePackages] = useState<ClientPackageResponse[]>([])
   const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null)
   const [promo, setPromo] = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
+  const [creditBalance, setCreditBalance] = useState<number | null>(null)
 
   useEffect(() => {
     if (!coachProfileId) return
     sessionTypesApi.getCoachPricing(Number(coachProfileId))
       .then(pricing => {
-        const isOnline = sessionType?.includes('ONLINE')
         const match = pricing.find(p =>
-          isOnline
+          sessionIsOnline
             ? p.sessionTypeName.toUpperCase().includes('ONLINE')
             : p.sessionTypeName.toUpperCase().includes('INDIVIDUAL')
               || p.sessionTypeName.toUpperCase().includes('PERSON')
@@ -65,7 +71,7 @@ export function ClientConfirmBooking() {
       })
       .catch(() => setPrice(null))
       .finally(() => setLoadingPrice(false))
-  }, [coachProfileId, sessionType])
+  }, [coachProfileId, sessionIsOnline])
 
   useEffect(() => {
     if (!profileId || !coachProfileId) return
@@ -73,16 +79,25 @@ export function ClientConfirmBooking() {
       const now = new Date()
       const usable = pkgs.filter(p =>
         p.coachProfileId === Number(coachProfileId)
+        && p.isOnline === sessionIsOnline
         && (p.expiresAt == null || new Date(p.expiresAt) > now)
         && (p.sessionsRemaining == null || p.sessionsRemaining > 0)
       )
       setUsablePackages(usable)
     }).catch(() => {})
-  }, [profileId, coachProfileId])
+  }, [profileId, coachProfileId, sessionIsOnline])
+
+  useEffect(() => {
+    if (!user) return
+    usersApi.getClientProfile(user.id).then(p => setCreditBalance(p.creditBalance)).catch(() => {})
+  }, [user])
 
   if (!slot || !profileId || !coachProfileId || !sessionType) {
     return <ErrorBanner message="Missing booking details — go back and pick a slot again." />
   }
+
+  const insufficientCredit = payMethod === 'CREDIT' && price !== null
+    && (creditBalance ?? 0) < price
 
   async function handleConfirm() {
     setSubmitting(true); setError(null)
@@ -95,6 +110,16 @@ export function ClientConfirmBooking() {
           sessionType: sessionType!,
           price: price ?? 0,
           clientPackageId: selectedPackageId,
+        })
+        navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
+      } else if (payMethod === 'CREDIT') {
+        if (insufficientCredit) { setError('Insufficient credit.'); return }
+        const booking = await bookingsApi.createBooking({
+          clientProfileId: profileId!,
+          availabilitySlotId: slot!.id,
+          sessionType: sessionType!,
+          price: price ?? 0,
+          useCredit: true,
         })
         navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
       } else if (payMethod === 'CASH') {
@@ -161,7 +186,7 @@ export function ClientConfirmBooking() {
           )}
         </Card>
 
-        {payMethod !== 'PACKAGE' && price !== null && price > 0 && (
+        {payMethod !== 'PACKAGE' && payMethod !== 'CREDIT' && price !== null && price > 0 && (
           <PromoCodeField
             coachProfileId={Number(coachProfileId)}
             amount={price}
@@ -172,7 +197,7 @@ export function ClientConfirmBooking() {
 
         <Card>
           <p className="text-xs font-medium text-ink-600 mb-3">Payment method</p>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             {(['VISA', 'CASH'] as PayMethod[]).map(m => (
               <button key={m} onClick={() => setPayMethod(m)}
                 className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
@@ -207,7 +232,27 @@ export function ClientConfirmBooking() {
                 <span className="text-xs text-ink-500">Use a credit</span>
               </button>
             )}
+            {(creditBalance ?? 0) > 0 && (
+              <button onClick={() => { setPayMethod('CREDIT'); setPromo(null) }}
+                className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
+                            transition-colors ${
+                  payMethod === 'CREDIT' ? 'border-teal-600 bg-teal-50' : 'border-ink-200'
+                }`}>
+                <Wallet className="w-5 h-5 text-teal-600" />
+                <span className={`text-sm font-semibold ${payMethod === 'CREDIT' ? 'text-teal-700' : 'text-ink-900'}`}>
+                  My Credit
+                </span>
+                <span className="text-xs text-ink-500">EGP {(creditBalance ?? 0).toFixed(2)} available</span>
+              </button>
+            )}
           </div>
+
+          {payMethod === 'CREDIT' && insufficientCredit && (
+            <p className="text-xs text-red-600 mt-3 pt-3 border-t border-ink-100">
+              Insufficient credit — you have EGP {(creditBalance ?? 0).toFixed(2)}, this session costs
+              EGP {(price ?? 0).toFixed(2)}.
+            </p>
+          )}
 
           {payMethod === 'PACKAGE' && usablePackages.length > 0 && (
             <div className="mt-3 pt-3 border-t border-ink-100 space-y-2">
@@ -228,9 +273,10 @@ export function ClientConfirmBooking() {
       </div>
 
       <div className="px-5 pb-6 pt-3 border-t border-ink-100">
-        <Button fullWidth disabled={submitting || loadingPrice} onClick={handleConfirm}>
+        <Button fullWidth disabled={submitting || loadingPrice || insufficientCredit} onClick={handleConfirm}>
           {submitting ? 'Booking…'
             : payMethod === 'PACKAGE' ? 'Book with Package'
+            : payMethod === 'CREDIT' ? 'Book with My Credit'
             : payMethod === 'CASH' ? 'Book (Pay by Cash)' : 'Proceed to Payment'}
         </Button>
       </div>

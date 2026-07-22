@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ClipboardList } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { Card } from '../../components/Card'
@@ -102,6 +103,9 @@ export function GymHome() {
           </QuickAction>
           <QuickAction to="/gym/memberships" label="Memberships">
             <WalletIcon active size={22} />
+          </QuickAction>
+          <QuickAction to="/gym/packages" label="Coach Packages">
+            <ClipboardList className="w-[22px] h-[22px] text-teal-600" />
           </QuickAction>
         </div>
       </div>

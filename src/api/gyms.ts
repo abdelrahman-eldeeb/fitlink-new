@@ -17,6 +17,9 @@ export const gymsApi = {
   getById: (gymId: number) =>
     api.get<GymResponse>(`/api/gyms/${gymId}`),
 
+  listAffiliatedCoaches: (gymId: number) =>
+    api.get<CoachProfileResponse[]>(`/api/gyms/${gymId}/coaches`),
+
   updateGym: (gymId: number, req: UpdateGymRequest) =>
     api.patch<GymResponse>(`/api/gyms/${gymId}`, req),
 

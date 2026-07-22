@@ -33,8 +33,9 @@ function isWithinPenaltyWindow(str: string) {
   return new Date(str) < new Date(Date.now() + 2 * 60 * 60 * 1000)
 }
 
-const DONE_KEY       = 'fitlink_session_done'
-const CLASS_DONE_KEY = 'fitlink_class_done'
+const DONE_KEY        = 'fitlink_session_done'
+const CLASS_DONE_KEY  = 'fitlink_class_done'
+const CLASS_RATED_KEY = 'fitlink_client_rated_classes'
 
 function getDone(): Set<number> {
   try { return new Set(JSON.parse(localStorage.getItem(DONE_KEY) ?? '[]')) }
@@ -47,6 +48,15 @@ function getClassDone(): Set<number> {
 function markClassDone(id: number) {
   const s = getClassDone(); s.add(id)
   localStorage.setItem(CLASS_DONE_KEY, JSON.stringify([...s]))
+}
+function getClassRated(): Set<number> {
+  try { return new Set(JSON.parse(localStorage.getItem(CLASS_RATED_KEY) ?? '[]')) }
+  catch { return new Set() }
+}
+function isClassRated(id: number) { return getClassRated().has(id) }
+function markClassRated(id: number) {
+  const s = getClassRated(); s.add(id)
+  localStorage.setItem(CLASS_RATED_KEY, JSON.stringify([...s]))
 }
 
 // ── Filter types ──────────────────────────────────────────────────────────────
@@ -115,7 +125,15 @@ export function ClientMyBookings() {
       const needsClassPrompt = regs.find(
         r => r.status === 'REGISTERED' && isPast(classEnd(r)) && !classDone.has(r.id)
       )
-      if (needsClassPrompt) setPromptClass(needsClassPrompt)
+      setPromptClass(needsClassPrompt ?? null)
+
+      // Rating is a separate, independently-triggered step — not chained
+      // directly onto confirming attendance — so it can also catch a class
+      // whose attendance was confirmed in an earlier visit but never rated.
+      if (!needsClassPrompt) {
+        const needsClassRating = regs.find(r => r.status === 'ATTENDED' && !isClassRated(r.id))
+        setRatingClass(needsClassRating ?? null)
+      }
     } finally { setLoading(false) }
   }
 
@@ -222,7 +240,9 @@ export function ClientMyBookings() {
       await ratingsApi.markClassAttended(cls.classScheduleId, profileId)
     } catch { /* already attended or otherwise non-fatal — still let them rate */ }
     markClassDone(cls.id)
-    setRatingClass(cls)
+    // Rating is a separate step (see load()'s independent ATTENDED-but-unrated
+    // detection) rather than chained directly here — reload lets it pick it up.
+    await load()
   }
 
   async function handleSubmitGymRating(stars: number, reviewText: string) {
@@ -232,10 +252,32 @@ export function ClientMyBookings() {
       await ratingsApi.submitGymRating(ratingClass.id, {
         clientProfileId: profileId, stars, reviewText: reviewText || null,
       })
+      markClassRated(ratingClass.id)
       showToast('Thanks for your rating!')
       setRatingClass(null)
     } catch (e: any) { showToast(e?.message || 'Could not submit rating.') }
     finally { setBusyId(null) }
+  }
+
+  /** A low rating (1-3 stars) can also flag the class for admin review. */
+  async function handleSubmitGymRatingAndReport(stars: number, reviewText: string) {
+    if (!ratingClass || !profileId) return
+    const cls = ratingClass
+    setBusyId(`rate-class-${cls.id}`)
+    try {
+      await ratingsApi.submitGymRating(cls.id, {
+        clientProfileId: profileId, stars, reviewText: reviewText || null,
+      })
+      markClassRated(cls.id)
+      setRatingClass(null)
+      setDisputeClassReg(cls)
+    } catch (e: any) { showToast(e?.message || 'Could not submit rating.') }
+    finally { setBusyId(null) }
+  }
+
+  function handleSkipGymRating() {
+    if (ratingClass) markClassRated(ratingClass.id)
+    setRatingClass(null)
   }
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -464,12 +506,6 @@ export function ClientMyBookings() {
                   <Check className="w-4 h-4" /> Done
                 </span>
               </Button>
-              <Button fullWidth variant="outline" onClick={() => {
-                setDisputeClassReg(promptClass)
-                setPromptClass(null)
-              }}>
-                Report an issue
-              </Button>
               <button className="w-full text-xs text-ink-500 py-2"
                 onClick={() => setPromptClass(null)}>
                 Remind me later
@@ -484,7 +520,8 @@ export function ClientMyBookings() {
         <GymRatingPopup
           busy={busyId === `rate-class-${ratingClass.id}`}
           onSubmit={handleSubmitGymRating}
-          onSkip={() => setRatingClass(null)}
+          onSubmitAndReport={handleSubmitGymRatingAndReport}
+          onSkip={handleSkipGymRating}
         />
       )}
 
@@ -551,15 +588,21 @@ export function ClientMyBookings() {
   )
 }
 
+// A rating of 3 stars or below also offers a chance to report a problem —
+// mirrors the coach rating popup's low-rating threshold.
+const LOW_RATING_THRESHOLD = 3
+
 function GymRatingPopup({
-  busy, onSubmit, onSkip,
+  busy, onSubmit, onSubmitAndReport, onSkip,
 }: {
   busy: boolean
   onSubmit: (stars: number, reviewText: string) => void
+  onSubmitAndReport: (stars: number, reviewText: string) => void
   onSkip: () => void
 }) {
   const [stars, setStars] = useState(0)
   const [reviewText, setReviewText] = useState('')
+  const isLowRating = stars > 0 && stars <= LOW_RATING_THRESHOLD
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
@@ -587,6 +630,12 @@ function GymRatingPopup({
               </span>
             )}
           </Button>
+          {isLowRating && (
+            <Button fullWidth variant="outline" disabled={busy}
+              onClick={() => onSubmitAndReport(stars, reviewText)}>
+              Submit and report an issue
+            </Button>
+          )}
           <button className="w-full text-xs text-ink-500 py-2" onClick={onSkip}>
             Skip
           </button>

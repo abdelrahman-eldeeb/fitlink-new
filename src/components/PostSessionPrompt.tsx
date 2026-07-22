@@ -12,12 +12,17 @@ type Hook = ReturnType<typeof usePostSessionPrompt>
  *  modal + toast, driven by usePostSessionPrompt. Shared between
  *  ClientLayout and CoachLayout so it stays mounted (and visible) across
  *  every page in that role's section, not just Home/My Bookings. */
+/** A rating of 3 stars or below is also offered a chance to report a problem
+ *  with the session — that's the only path to reporting an issue now, there's
+ *  no free-floating "Report an issue" button independent of a rating. */
+const LOW_RATING_THRESHOLD = 3
+
 export function PostSessionPrompt({
   promptBooking, setPromptBooking,
   disputeBookingId, setDisputeBookingId,
   ratingBooking,
   busyId, toast, role,
-  handleComplete, handleRaiseDispute, submitRating, skipRating,
+  handleComplete, handleRaiseDispute, submitRating, submitRatingAndReport, skipRating,
 }: Hook) {
   return (
     <>
@@ -37,7 +42,6 @@ export function PostSessionPrompt({
           canComplete={role === 'COACH' || promptBooking.sessionType === 'ONLINE'
             || promptBooking.sessionType === 'ASSESSMENT_ONLINE'}
           onComplete={() => handleComplete(promptBooking.id)}
-          onReportIssue={() => { setPromptBooking(null); setDisputeBookingId(promptBooking.id) }}
           onDismiss={() => setPromptBooking(null)}
         />
       )}
@@ -46,6 +50,7 @@ export function PostSessionPrompt({
         <RatingPopup
           busyId={busyId}
           onSubmit={(stars, review) => submitRating(stars, review)}
+          onSubmitAndReport={(stars, review) => submitRatingAndReport(stars, review)}
           onSkip={skipRating}
         />
       )}
@@ -58,15 +63,17 @@ export function PostSessionPrompt({
 }
 
 function RatingPopup({
-  busyId, onSubmit, onSkip,
+  busyId, onSubmit, onSubmitAndReport, onSkip,
 }: {
   busyId: string | null
   onSubmit: (stars: number, reviewText: string) => void
+  onSubmitAndReport: (stars: number, reviewText: string) => void
   onSkip: () => void
 }) {
   const [stars, setStars] = useState(0)
   const [reviewText, setReviewText] = useState('')
   const submitting = busyId?.startsWith('rate-') ?? false
+  const isLowRating = stars > 0 && stars <= LOW_RATING_THRESHOLD
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
@@ -95,6 +102,12 @@ function RatingPopup({
               </span>
             )}
           </Button>
+          {isLowRating && (
+            <Button fullWidth variant="outline" disabled={submitting}
+              onClick={() => onSubmitAndReport(stars, reviewText)}>
+              Submit and report an issue
+            </Button>
+          )}
           <button className="w-full text-xs text-ink-500 py-2" onClick={onSkip}>
             Skip
           </button>
@@ -105,13 +118,12 @@ function RatingPopup({
 }
 
 function PostSessionPopup({
-  promptBooking, busyId, canComplete, onComplete, onReportIssue, onDismiss,
+  promptBooking, busyId, canComplete, onComplete, onDismiss,
 }: {
   promptBooking: BookingResponse
   busyId: string | null
   canComplete: boolean
   onComplete: () => void
-  onReportIssue: () => void
   onDismiss: () => void
 }) {
   return (
@@ -137,9 +149,6 @@ function PostSessionPopup({
               Your coach will mark this in-person session as completed.
             </p>
           )}
-          <Button fullWidth variant="outline" onClick={onReportIssue}>
-            Report an issue
-          </Button>
           <button className="w-full text-xs text-ink-500 py-2" onClick={onDismiss}>
             Remind me later
           </button>

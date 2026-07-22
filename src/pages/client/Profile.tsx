@@ -1,32 +1,25 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ClipboardList, Wallet } from 'lucide-react'
+import { ClipboardList, Wallet } from 'lucide-react'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TopHeader } from '../../components/TopHeader'
 import { ChartIcon, CalendarIcon, WalletIcon, ProfileIcon, ChevronRightIcon } from '../../components/Icons'
 import { useAuth } from '../../context/AuthContext'
 import { usersApi } from '../../api/users'
-import { penaltyApi } from '../../api/penalty'
 
 function formatEGP(amount: number | null | undefined) {
   return `EGP ${(amount ?? 0).toFixed(2)}`
 }
 
 export function ClientProfile() {
-  const { user, profileId, logout } = useAuth()
+  const { user, logout } = useAuth()
   const [creditBalance, setCreditBalance] = useState<number | null>(null)
-  const [penaltyBalance, setPenaltyBalance] = useState<number | null>(null)
 
   useEffect(() => {
     if (!user) return
     usersApi.getClientProfile(user.id).then(p => setCreditBalance(p.creditBalance)).catch(() => {})
   }, [user])
-
-  useEffect(() => {
-    if (!profileId) return
-    penaltyApi.getBalance(profileId).then(b => setPenaltyBalance(b.balance)).catch(() => {})
-  }, [profileId])
 
   return (
     <div className="pb-6">
@@ -86,14 +79,22 @@ export function ClientProfile() {
           </Link>
 
           <Link to="/client/credit">
-            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
+            <Card className={`flex items-center gap-3 hover:shadow-card-md transition-shadow ${
+              (creditBalance ?? 0) < 0 ? 'border border-red-100 bg-red-50' : ''
+            }`}>
+              <div className={`w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0 ${
+                (creditBalance ?? 0) < 0 ? 'bg-red-100' : 'bg-teal-50'
+              }`}>
                 <WalletIcon active size={20} />
               </div>
               <div className="flex-1">
-                <p className="font-semibold text-ink-900">My Credit</p>
-                <p className="text-xs text-ink-500">
-                  {creditBalance != null ? formatEGP(creditBalance) : 'Refunds redeemed to your balance'}
+                <p className={`font-semibold ${(creditBalance ?? 0) < 0 ? 'text-red-700' : 'text-ink-900'}`}>
+                  My Credit
+                </p>
+                <p className={`text-xs ${(creditBalance ?? 0) < 0 ? 'text-red-600' : 'text-ink-500'}`}>
+                  {creditBalance == null ? 'Refunds redeemed to your balance'
+                    : (creditBalance) < 0 ? `${formatEGP(creditBalance)} — pay to unblock bookings`
+                    : formatEGP(creditBalance)}
                 </p>
               </div>
               <ChevronRightIcon />
@@ -126,21 +127,6 @@ export function ClientProfile() {
             </Card>
           </Link>
 
-          {(penaltyBalance ?? 0) > 0 && (
-            <Link to="/client/penalty">
-              <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow
-                               border border-red-100 bg-red-50">
-                <div className="w-10 h-10 rounded-2xl bg-red-100 flex items-center justify-center flex-shrink-0">
-                  <AlertTriangle className="w-5 h-5 text-red-600" />
-                </div>
-                <div className="flex-1">
-                  <p className="font-semibold text-red-700">Penalty Fee Owed</p>
-                  <p className="text-xs text-red-600">{formatEGP(penaltyBalance)} — pay to unblock bookings</p>
-                </div>
-                <ChevronRightIcon />
-              </Card>
-            </Link>
-          )}
         </div>
 
         <Button variant="ghost" fullWidth onClick={logout}>

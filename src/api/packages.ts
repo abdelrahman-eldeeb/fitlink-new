@@ -9,6 +9,10 @@ export const packagesApi = {
   create: (coachProfileId: number, req: CreateCoachPackageRequest) =>
     api.post<CoachPackageResponse>(`/api/coaches/${coachProfileId}/packages`, req),
 
+  /** Gym places an in-person package on behalf of one of its affiliated coaches. */
+  createForGymCoach: (gymId: number, coachProfileId: number, req: CreateCoachPackageRequest) =>
+    api.post<CoachPackageResponse>(`/api/gyms/${gymId}/coaches/${coachProfileId}/packages`, req),
+
   listForCoach: (coachProfileId: number) =>
     api.get<CoachPackageResponse[]>(`/api/coaches/${coachProfileId}/packages`),
 

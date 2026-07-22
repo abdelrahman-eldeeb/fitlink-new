@@ -65,6 +65,7 @@ export interface CoachProfileResponse {
   averageRating: number | null
   ratingCount: number
   isVerifiedTopCoach: boolean
+  affiliatedGymId: number | null   // null unless affiliated with a platform gym (not free-text "Other")
 }
 
 export interface RegisterClientRequest {
@@ -270,6 +271,7 @@ export interface CreateBookingRequest {
   price: number
   clientPackageId?: number | null
   promoCode?: string | null
+  useCredit?: boolean | null
 }
 
 export interface AttachCalendarEventRequest {
@@ -573,6 +575,7 @@ export interface CreateCoachPackageRequest {
   sessionCount: number | null
   durationDays: number | null
   price: number
+  isOnline: boolean
 }
 
 export interface CoachPackageResponse {
@@ -583,6 +586,7 @@ export interface CoachPackageResponse {
   sessionCount: number | null
   durationDays: number | null
   price: number
+  isOnline: boolean
   isActive: boolean
 }
 
@@ -603,6 +607,7 @@ export interface ClientPackageResponse {
   expiresAt: string | null
   purchasedAt: string
   pricePaid: number
+  isOnline: boolean
 }
 
 export interface PackageCancellationDecisionResponse {

@@ -46,7 +46,13 @@ export function ClientMyPackages() {
                       {expired ? 'Expired' : exhausted ? 'Used up' : 'Active'}
                     </span>
                   </div>
-                  <p className="text-sm text-ink-500">with {p.coachName}</p>
+                  <p className="text-sm text-ink-500">
+                    with {p.coachName}
+                    {' · '}
+                    <span className={p.isOnline ? 'text-teal-600' : 'text-ink-500'}>
+                      {p.isOnline ? 'Online' : 'In-person'}
+                    </span>
+                  </p>
                   <p className="text-sm font-medium text-ink-900 mt-2">
                     {p.packageType === 'SESSION_COUNT'
                       ? `${p.sessionsRemaining} session${p.sessionsRemaining !== 1 ? 's' : ''} remaining`

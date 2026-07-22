@@ -81,14 +81,11 @@ export function usePostSessionPrompt(
     try {
       await bookingsApi.complete(bookingId, role)
       markDone(doneKey, bookingId)
-      const completed = promptBooking
       setPromptBooking(null)
       showToast('Session marked as completed')
-      // US-13a — only the client rates the coach; step into the rating
-      // screen instead of just dismissing.
-      if (role === 'CLIENT' && completed) {
-        setRatingBooking(completed)
-      }
+      // US-13a — rating is a separate, independently-triggered step (see the
+      // COMPLETED-but-unrated effect above), not chained directly onto
+      // completion — reload() below is what lets that effect pick it up.
       reload()
     } catch (e: any) {
       showToast(e?.message || 'Could not mark as completed.')
@@ -107,6 +104,26 @@ export function usePostSessionPrompt(
       markRated(ratingBooking.id)
       showToast('Thanks for your rating!')
       setRatingBooking(null)
+    } catch (e: any) {
+      showToast(e?.message || 'Could not submit rating.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  /** A low rating (1-3 stars) can also flag the session for admin review —
+   *  submits the rating first (so it's never lost), then opens the report form. */
+  async function submitRatingAndReport(stars: number, reviewText: string) {
+    if (!ratingBooking || !profileId) return
+    const booking = ratingBooking
+    setBusyId(`rate-${booking.id}`)
+    try {
+      await ratingsApi.submitCoachRating(booking.id, {
+        clientProfileId: profileId, stars, reviewText: reviewText || null,
+      })
+      markRated(booking.id)
+      setRatingBooking(null)
+      setDisputeBookingId(booking.id)
     } catch (e: any) {
       showToast(e?.message || 'Could not submit rating.')
     } finally {
@@ -139,6 +156,6 @@ export function usePostSessionPrompt(
     disputeBookingId, setDisputeBookingId,
     ratingBooking, setRatingBooking,
     busyId, toast, role,
-    handleComplete, handleRaiseDispute, submitRating, skipRating,
+    handleComplete, handleRaiseDispute, submitRating, submitRatingAndReport, skipRating,
   }
 }
