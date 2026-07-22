@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Image, FileText, ClipboardList, Check } from 'lucide-react'
+import { Image, FileText, ClipboardList, Check, CreditCard, Banknote, User, Star, CalendarDays } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { Badge } from '../../components/Badge'
 import { Spinner } from '../../components/Spinner'
 import { StarRating } from '../../components/StarRating'
 import { VerifiedBadge } from '../../components/VerifiedBadge'
@@ -16,11 +15,17 @@ import { certificationsApi, CertificationResponse } from '../../api/certificatio
 import { ratingsApi } from '../../api/ratings'
 import { packagesApi } from '../../api/packages'
 import { ApiError } from '../../api/client'
-import type { CoachProfileResponse, AvailabilitySlotResponse, CoachRatingResponse, CoachPackageResponse } from '../../types'
+import type {
+  CoachProfileResponse, AvailabilitySlotResponse, CoachRatingResponse,
+  CoachPackageResponse, ClientPackageResponse,
+} from '../../types'
 
 function formatEGP(p: number | string) {
   return `EGP ${parseFloat(String(p)).toFixed(2)}`
 }
+
+type Panel = 'PROFILE' | 'REVIEWS' | 'PACKAGES' | 'BOOK'
+type PackagePayMethod = 'VISA' | 'CASH'
 
 // ── Document viewer modal ─────────────────────────────────────────────────────
 
@@ -79,12 +84,15 @@ export function ClientCoachDetail() {
   const [certs, setCerts]   = useState<CertificationResponse[]>([])
   const [reviews, setReviews] = useState<CoachRatingResponse[]>([])
   const [packages, setPackages] = useState<CoachPackageResponse[]>([])
+  const [ownedPackages, setOwnedPackages] = useState<ClientPackageResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [viewingCert, setViewingCert] = useState<CertificationResponse | null>(null)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
+  const [activePanel, setActivePanel] = useState<Panel | null>(null)
 
   // Package purchase modal state
   const [buyingPackage, setBuyingPackage] = useState<CoachPackageResponse | null>(null)
+  const [packagePayMethod, setPackagePayMethod] = useState<PackagePayMethod>('VISA')
   const [purchasing, setPurchasing] = useState(false)
   const [purchaseError, setPurchaseError] = useState<string | null>(null)
   const [purchaseToast, setPurchaseToast] = useState<string | null>(null)
@@ -94,6 +102,10 @@ export function ClientCoachDetail() {
   const [bookingSlot, setBookingSlot]             = useState<AvailabilitySlotResponse | null>(null)
   const [hasCompletedSession, setHasCompletedSession] = useState(false)
   const [sameDayError, setSameDayError]           = useState<string | null>(null)
+
+  function loadOwnedPackages() {
+    if (profileId) packagesApi.listForClient(profileId).then(setOwnedPackages).catch(() => {})
+  }
 
   useEffect(() => {
     if (!coachProfileId) return
@@ -115,7 +127,8 @@ export function ClientCoachDetail() {
       const dates = [...new Set(s.map(sl => String(sl.slotDate)))].sort()
       if (dates.length > 0) setSelectedDate(dates[0])
     }).finally(() => setLoading(false))
-  }, [coachProfileId])
+    loadOwnedPackages()
+  }, [coachProfileId, profileId])
 
   if (loading) return <Spinner />
   if (!coach)  return null
@@ -151,7 +164,7 @@ export function ClientCoachDetail() {
     navigate(`/client/coach/${id}/confirm`, { state: { slot, sessionType: type, sessionLabel: label } })
   }
 
-  async function handlePurchasePackage() {
+  async function handlePurchasePackageCash() {
     if (!buyingPackage || !profileId) return
     setPurchasing(true); setPurchaseError(null)
     try {
@@ -162,12 +175,27 @@ export function ClientCoachDetail() {
       })
       setBuyingPackage(null)
       setPackagePromo(null)
+      loadOwnedPackages()
       setPurchaseToast('Package purchased! View it under My Packages.')
       setTimeout(() => setPurchaseToast(null), 3000)
     } catch (err) {
       setPurchaseError(err instanceof ApiError ? err.message : 'Could not complete purchase.')
     } finally {
       setPurchasing(false)
+    }
+  }
+
+  function handlePackagePayConfirm() {
+    if (!buyingPackage) return
+    if (packagePayMethod === 'CASH') {
+      handlePurchasePackageCash()
+    } else {
+      // Visa — same procedure as session/class bookings: navigate to a
+      // dedicated payment page, the purchase only completes there.
+      const pkg = buyingPackage
+      setBuyingPackage(null)
+      setPackagePromo(null)
+      navigate(`/client/package-pay/${id}/${pkg.id}`)
     }
   }
 
@@ -181,6 +209,24 @@ export function ClientCoachDetail() {
   const availableDates = Object.keys(slotsByDate).sort()
 
   const slotsForDate = selectedDate ? (slotsByDate[selectedDate] ?? []) : []
+
+  const now = new Date()
+  const activeOwnedCoachPackageIds = new Set(
+    ownedPackages
+      .filter(p =>
+        (p.expiresAt == null || new Date(p.expiresAt) > now)
+        && (p.sessionsRemaining == null || p.sessionsRemaining > 0))
+      .map(p => p.coachPackageId)
+  )
+
+  const writtenReviews = reviews.filter(r => r.reviewText && r.reviewText.trim().length > 0)
+
+  const PANELS: { key: Panel; label: string; icon: React.ReactNode }[] = [
+    { key: 'PROFILE',  label: 'Profile',        icon: <User className="w-4 h-4" /> },
+    { key: 'REVIEWS',  label: 'Reviews',        icon: <Star className="w-4 h-4" /> },
+    { key: 'PACKAGES', label: 'Packages',       icon: <ClipboardList className="w-4 h-4" /> },
+    { key: 'BOOK',     label: 'Book a Session', icon: <CalendarDays className="w-4 h-4" /> },
+  ]
 
   return (
     <>
@@ -213,6 +259,25 @@ export function ClientCoachDetail() {
             ) : (
               <p className="text-2xl font-bold text-teal-700 mb-4">{formatEGP(buyingPackage.price)}</p>
             )}
+
+            <p className="text-xs font-medium text-ink-600 mb-2">Payment method</p>
+            <div className="flex gap-3 mb-4">
+              {(['VISA', 'CASH'] as PackagePayMethod[]).map(m => (
+                <button key={m} onClick={() => setPackagePayMethod(m)}
+                  className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
+                              transition-colors ${
+                    packagePayMethod === m ? 'border-teal-600 bg-teal-50' : 'border-ink-200'
+                  }`}>
+                  {m === 'VISA'
+                    ? <CreditCard className="w-5 h-5 text-teal-600" />
+                    : <Banknote className="w-5 h-5 text-teal-600" />}
+                  <span className={`text-sm font-semibold ${
+                    packagePayMethod === m ? 'text-teal-700' : 'text-ink-900'
+                  }`}>{m === 'VISA' ? 'Visa' : 'Cash'}</span>
+                </button>
+              ))}
+            </div>
+
             <div className="mb-4">
               <PromoCodeField
                 coachProfileId={id}
@@ -228,10 +293,10 @@ export function ClientCoachDetail() {
             )}
             <div className="flex gap-3">
               <Button fullWidth variant="outline" onClick={() => { setBuyingPackage(null); setPackagePromo(null) }}>Cancel</Button>
-              <Button fullWidth disabled={purchasing} onClick={handlePurchasePackage}>
+              <Button fullWidth disabled={purchasing} onClick={handlePackagePayConfirm}>
                 {purchasing ? 'Processing…' : (
                   <span className="inline-flex items-center justify-center gap-1.5">
-                    <Check className="w-4 h-4" /> Confirm
+                    <Check className="w-4 h-4" /> {packagePayMethod === 'CASH' ? 'Confirm' : 'Continue to Payment'}
                   </span>
                 )}
               </Button>
@@ -327,179 +392,212 @@ export function ClientCoachDetail() {
             </div>
           </Card>
 
-          <Card>
-            <p className="font-semibold text-ink-900 mb-2">About</p>
-            <InfoRow label="Date of birth" value={coach.dateOfBirth
-              ? new Date(coach.dateOfBirth).toLocaleDateString(undefined, {
-                  year: 'numeric', month: 'long', day: 'numeric' })
-              : null} />
-            <InfoRow label="City"              value={coach.city} />
-            <InfoRow label="Experience"        value={
-              coach.experienceYears != null
-                ? `${coach.experienceYears} year${coach.experienceYears !== 1 ? 's' : ''}`
-                : null} />
-            <InfoRow label="Gym affiliation"   value={coach.affiliatedGymDisplay} />
-          </Card>
+          <div className="grid grid-cols-2 gap-2">
+            {PANELS.map(p => (
+              <button key={p.key} onClick={() => setActivePanel(activePanel === p.key ? null : p.key)}
+                className={`flex items-center justify-center gap-2 py-3 rounded-card border-2
+                            text-sm font-semibold transition-colors ${
+                  activePanel === p.key ? 'border-teal-600 bg-teal-50 text-teal-700' : 'border-ink-200 text-ink-700'
+                }`}>
+                {p.icon} {p.label}
+              </button>
+            ))}
+          </div>
 
-          {coach.bio && (
-            <Card>
-              <p className="font-semibold text-ink-900 mb-2">Bio</p>
-              <p className="text-sm text-ink-700 leading-relaxed">{coach.bio}</p>
-            </Card>
+          {activePanel === 'PROFILE' && (
+            <div className="space-y-4">
+              <Card>
+                <p className="font-semibold text-ink-900 mb-2">About</p>
+                <InfoRow label="Date of birth" value={coach.dateOfBirth
+                  ? new Date(coach.dateOfBirth).toLocaleDateString(undefined, {
+                      year: 'numeric', month: 'long', day: 'numeric' })
+                  : null} />
+                <InfoRow label="City"              value={coach.city} />
+                <InfoRow label="Experience"        value={
+                  coach.experienceYears != null
+                    ? `${coach.experienceYears} year${coach.experienceYears !== 1 ? 's' : ''}`
+                    : null} />
+                <InfoRow label="Gym affiliation"   value={coach.affiliatedGymDisplay} />
+              </Card>
+
+              {coach.bio && (
+                <Card>
+                  <p className="font-semibold text-ink-900 mb-2">Bio</p>
+                  <p className="text-sm text-ink-700 leading-relaxed">{coach.bio}</p>
+                </Card>
+              )}
+
+              {coach.experienceDescription && (
+                <Card>
+                  <p className="font-semibold text-ink-900 mb-2">Experience</p>
+                  <p className="text-sm text-ink-700 leading-relaxed">{coach.experienceDescription}</p>
+                </Card>
+              )}
+
+              {coach.specialtyNames.length > 0 && (
+                <Card>
+                  <p className="font-semibold text-ink-900 mb-2">Specialties</p>
+                  <div className="flex flex-wrap gap-2">
+                    {coach.specialtyNames.map(s => (
+                      <span key={s}
+                        className="text-xs bg-teal-50 text-teal-700 px-3 py-1 rounded-pill font-medium">
+                        {s}
+                      </span>
+                    ))}
+                  </div>
+                </Card>
+              )}
+
+              {certs.length > 0 && (
+                <Card>
+                  <p className="font-semibold text-ink-900 mb-3">Certifications</p>
+                  <div className="space-y-2">
+                    {certs.map(cert => (
+                      <button key={cert.id} onClick={() => setViewingCert(cert)}
+                        className="w-full flex items-center justify-between p-3 rounded-xl
+                                   border border-ink-100 hover:border-teal-300 hover:bg-teal-50
+                                   transition-colors text-left">
+                        <div className="flex items-center gap-2">
+                          {cert?.pdfData?.startsWith('data:image/') ?? false
+                            ? <Image className="w-4 h-4 text-teal-600 flex-shrink-0" />
+                            : <FileText className="w-4 h-4 text-teal-600 flex-shrink-0" />}
+                          <p className="text-sm font-medium text-ink-900">{cert.title}</p>
+                        </div>
+                        <span className="text-xs text-teal-600 font-semibold flex-shrink-0 ml-2">
+                          View →
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-xs text-ink-400 mt-2">All certifications verified by FitLink admin.</p>
+                </Card>
+              )}
+
+              {!coach.bio && !coach.experienceDescription && coach.specialtyNames.length === 0 && certs.length === 0 && (
+                <p className="text-sm text-ink-500 text-center py-4">No additional profile details yet.</p>
+              )}
+            </div>
           )}
 
-          {coach.experienceDescription && (
-            <Card>
-              <p className="font-semibold text-ink-900 mb-2">Experience</p>
-              <p className="text-sm text-ink-700 leading-relaxed">{coach.experienceDescription}</p>
-            </Card>
-          )}
-
-          {coach.specialtyNames.length > 0 && (
-            <Card>
-              <p className="font-semibold text-ink-900 mb-2">Specialties</p>
-              <div className="flex flex-wrap gap-2">
-                {coach.specialtyNames.map(s => (
-                  <span key={s}
-                    className="text-xs bg-teal-50 text-teal-700 px-3 py-1 rounded-pill font-medium">
-                    {s}
-                  </span>
-                ))}
-              </div>
-            </Card>
-          )}
-
-          {certs.length > 0 && (
-            <Card>
-              <p className="font-semibold text-ink-900 mb-3">Certifications</p>
-              <div className="space-y-2">
-                {certs.map(cert => (
-                  <button key={cert.id} onClick={() => setViewingCert(cert)}
-                    className="w-full flex items-center justify-between p-3 rounded-xl
-                               border border-ink-100 hover:border-teal-300 hover:bg-teal-50
-                               transition-colors text-left">
-                    <div className="flex items-center gap-2">
-                      {cert?.pdfData?.startsWith('data:image/') ?? false
-                        ? <Image className="w-4 h-4 text-teal-600 flex-shrink-0" />
-                        : <FileText className="w-4 h-4 text-teal-600 flex-shrink-0" />}
-                      <p className="text-sm font-medium text-ink-900">{cert.title}</p>
-                    </div>
-                    <span className="text-xs text-teal-600 font-semibold flex-shrink-0 ml-2">
-                      View →
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-ink-400 mt-2">All certifications verified by FitLink admin.</p>
-            </Card>
-          )}
-
-          {reviews.length > 0 && (
+          {activePanel === 'REVIEWS' && (
             <Card>
               <p className="font-semibold text-ink-900 mb-3">Reviews</p>
-              <div className="space-y-3">
-                {reviews.map(r => (
-                  <div key={r.id} className="border-b border-ink-100 last:border-0 pb-3 last:pb-0">
-                    <div className="flex items-center justify-between mb-1">
-                      <p className="text-sm font-medium text-ink-900">{r.clientFullName}</p>
-                      <StarRating value={r.stars} size={14} />
+              {writtenReviews.length === 0 ? (
+                <p className="text-sm text-ink-500">No written reviews yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {writtenReviews.map(r => (
+                    <div key={r.id} className="border-b border-ink-100 last:border-0 pb-3 last:pb-0">
+                      <div className="flex items-center justify-between mb-1">
+                        <p className="text-sm font-medium text-ink-900">{r.clientFullName}</p>
+                        <StarRating value={r.stars} size={14} />
+                      </div>
+                      <p className="text-sm text-ink-700">{r.reviewText}</p>
                     </div>
-                    {r.reviewText && <p className="text-sm text-ink-700">{r.reviewText}</p>}
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </Card>
           )}
 
-          {packages.length > 0 && (
+          {activePanel === 'PACKAGES' && (
             <Card>
               <p className="font-semibold text-ink-900 mb-3 inline-flex items-center gap-1.5">
                 <ClipboardList className="w-4 h-4 text-teal-600" /> Packages
               </p>
-              <div className="space-y-2">
-                {packages.map(p => (
-                  <div key={p.id} className="flex justify-between items-center p-3 rounded-xl border border-ink-100">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-medium text-ink-900">{p.name}</p>
-                        <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-pill ${
-                          p.isOnline ? 'bg-teal-100 text-teal-700' : 'bg-ink-100 text-ink-600'
-                        }`}>
-                          {p.isOnline ? 'Online' : 'In-person'}
-                        </span>
-                      </div>
-                      <p className="text-xs text-ink-500">
-                        {p.packageType === 'SESSION_COUNT'
-                          ? `${p.sessionCount} sessions`
-                          : `${p.durationDays} days access`}
-                        {' · '}{formatEGP(p.price)}
-                      </p>
-                    </div>
-                    <Button className="h-9 px-4 text-sm" onClick={() => setBuyingPackage(p)}>
-                      Buy
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          )}
-
-          {/* ── Book a session ── */}
-          <div>
-            <p className="font-semibold text-ink-900 mb-3">Book a Session</p>
-
-            {sameDayError && (
-              <div className="bg-amber-50 border border-amber-100 text-amber-700 text-xs
-                              rounded-xl px-4 py-3 mb-3">
-                {sameDayError}
-              </div>
-            )}
-
-            {availableDates.length === 0 ? (
-              <p className="text-sm text-ink-500">No open slots at the moment.</p>
-            ) : (
-              <>
-                {/* Date chips */}
-                <div className="flex gap-2 overflow-x-auto pb-2 mb-3 -mx-1 px-1">
-                  {availableDates.map(d => {
-                    const label = new Date(d).toLocaleDateString(undefined, {
-                      weekday: 'short', month: 'short', day: 'numeric',
-                    })
-                    const isSelected = d === selectedDate
+              {packages.length === 0 ? (
+                <p className="text-sm text-ink-500">No packages available.</p>
+              ) : (
+                <div className="space-y-2">
+                  {packages.map(p => {
+                    const alreadyActive = activeOwnedCoachPackageIds.has(p.id)
                     return (
-                      <button
-                        key={d}
-                        onClick={() => setSelectedDate(d)}
-                        className={`flex-shrink-0 px-4 py-2 rounded-pill text-sm font-semibold
-                                    border transition-colors ${
-                          isSelected
-                            ? 'bg-teal-600 text-white border-teal-600'
-                            : 'border-ink-200 text-ink-700 bg-white'
-                        }`}
-                      >
-                        {label}
-                      </button>
+                      <div key={p.id} className="flex justify-between items-center p-3 rounded-xl border border-ink-100">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-medium text-ink-900">{p.name}</p>
+                            <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-pill ${
+                              p.isOnline ? 'bg-teal-100 text-teal-700' : 'bg-ink-100 text-ink-600'
+                            }`}>
+                              {p.isOnline ? 'Online' : 'In-person'}
+                            </span>
+                          </div>
+                          <p className="text-xs text-ink-500">
+                            {p.packageType === 'SESSION_COUNT'
+                              ? `${p.sessionCount} sessions`
+                              : `${p.durationDays} days access`}
+                            {' · '}{formatEGP(p.price)}
+                          </p>
+                        </div>
+                        <Button className="h-9 px-4 text-sm" disabled={alreadyActive}
+                          onClick={() => setBuyingPackage(p)}>
+                          {alreadyActive ? 'Active' : 'Buy'}
+                        </Button>
+                      </div>
                     )
                   })}
                 </div>
+              )}
+            </Card>
+          )}
 
-                {/* Slots for selected date */}
-                <div className="space-y-2">
-                  {slotsForDate.map(slot => (
-                    <Card key={slot.id} className="flex justify-between items-center">
-                      <p className="text-sm font-medium text-ink-900">
-                        {String(slot.startTime).slice(0, 5)} – {String(slot.endTime).slice(0, 5)}
-                      </p>
-                      <Button className="h-9 px-4 text-sm"
-                        onClick={() => handleBookSlot(slot)}>
-                        Book
-                      </Button>
-                    </Card>
-                  ))}
+          {activePanel === 'BOOK' && (
+            <div>
+              <p className="font-semibold text-ink-900 mb-3">Book a Session</p>
+
+              {sameDayError && (
+                <div className="bg-amber-50 border border-amber-100 text-amber-700 text-xs
+                                rounded-xl px-4 py-3 mb-3">
+                  {sameDayError}
                 </div>
-              </>
-            )}
-          </div>
+              )}
+
+              {availableDates.length === 0 ? (
+                <p className="text-sm text-ink-500">No open slots at the moment.</p>
+              ) : (
+                <>
+                  {/* Date chips */}
+                  <div className="flex gap-2 overflow-x-auto pb-2 mb-3 -mx-1 px-1">
+                    {availableDates.map(d => {
+                      const label = new Date(d).toLocaleDateString(undefined, {
+                        weekday: 'short', month: 'short', day: 'numeric',
+                      })
+                      const isSelected = d === selectedDate
+                      return (
+                        <button
+                          key={d}
+                          onClick={() => setSelectedDate(d)}
+                          className={`flex-shrink-0 px-4 py-2 rounded-pill text-sm font-semibold
+                                      border transition-colors ${
+                            isSelected
+                              ? 'bg-teal-600 text-white border-teal-600'
+                              : 'border-ink-200 text-ink-700 bg-white'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  {/* Slots for selected date */}
+                  <div className="space-y-2">
+                    {slotsForDate.map(slot => (
+                      <Card key={slot.id} className="flex justify-between items-center">
+                        <p className="text-sm font-medium text-ink-900">
+                          {String(slot.startTime).slice(0, 5)} – {String(slot.endTime).slice(0, 5)}
+                        </p>
+                        <Button className="h-9 px-4 text-sm"
+                          onClick={() => handleBookSlot(slot)}>
+                          Book
+                        </Button>
+                      </Card>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
         </div>
       </div>

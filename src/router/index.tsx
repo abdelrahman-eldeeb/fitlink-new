@@ -20,6 +20,7 @@ import { ClientConfirmBooking } from '../pages/client/ConfirmBooking'
 import { ClientPay } from '../pages/client/Pay'
 import { ClientBookingConfirmed } from '../pages/client/BookingConfirmed'
 import { ClientClassPay } from '../pages/client/ClassPay'
+import { ClientPackagePay } from '../pages/client/PackagePay'
 import { ClientMyBookings } from '../pages/client/MyBookings'
 import { ClientGymDetail } from '../pages/client/GymDetail'
 import { ClientHealth } from '../pages/client/Health'
@@ -89,6 +90,7 @@ const router = createBrowserRouter([
       { path: 'pay/:bookingId',                element: <ClientPay /> },
       { path: 'booking-confirmed/:bookingId',  element: <ClientBookingConfirmed /> },
       { path: 'class-pay/:classScheduleId',    element: <ClientClassPay /> },
+      { path: 'package-pay/:coachProfileId/:coachPackageId', element: <ClientPackagePay /> },
       { path: 'bookings',                      element: <ClientMyBookings /> },
       { path: 'gym/:gymId',                    element: <ClientGymDetail /> },
       { path: 'health',                        element: <ClientHealth /> },

@@ -4,6 +4,7 @@ import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Badge, statusTone } from '../../components/Badge'
+import { TextField, TextArea } from '../../components/Fields'
 import { ErrorBanner, Spinner } from '../../components/Spinner'
 import { RejectionModal } from '../../components/RejectionModal'
 import { useAuth } from '../../context/AuthContext'
@@ -31,6 +32,13 @@ export function CoachProfile() {
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [showRejection, setShowRejection] = useState(false)
+
+  // Basic profile fields (bio, experience, city) — shown to clients but had no edit form
+  const [bio, setBio] = useState('')
+  const [experienceYears, setExperienceYears] = useState('')
+  const [experienceDescription, setExperienceDescription] = useState('')
+  const [city, setCity] = useState('')
+  const [savingBasics, setSavingBasics] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [certTitle, setCertTitle] = useState('')
   const certFileRef = useRef<HTMLInputElement>(null)
@@ -46,6 +54,10 @@ export function CoachProfile() {
       setAllSpecialties(all)
       setSelected(new Set(all.filter(s => p.specialtyNames.includes(s.name)).map(s => s.id)))
       if (p.pendingRejectionReason) setShowRejection(true)
+      setBio(p.bio ?? '')
+      setExperienceYears(p.experienceYears != null ? String(p.experienceYears) : '')
+      setExperienceDescription(p.experienceDescription ?? '')
+      setCity(p.city ?? '')
     })
     loadCerts()
   }, [profileId])
@@ -63,6 +75,25 @@ export function CoachProfile() {
       next.has(id) ? next.delete(id) : next.add(id)
       return next
     })
+  }
+
+  async function handleSaveBasics() {
+    if (!profileId) return
+    setSavingBasics(true)
+    setError(null)
+    try {
+      const updated = await coachesApi.updateProfile(profileId, {
+        bio: bio.trim() || null,
+        experienceYears: experienceYears.trim() ? Number(experienceYears) : null,
+        experienceDescription: experienceDescription.trim() || null,
+        city: city.trim() || null,
+      })
+      setProfile(updated)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not save profile.')
+    } finally {
+      setSavingBasics(false)
+    }
   }
 
   async function handleSaveSpecialties() {
@@ -133,6 +164,25 @@ export function CoachProfile() {
         </Card>
 
         {error && <ErrorBanner message={error} />}
+
+        {/* Basic profile — bio, experience, city (shown on the client-facing profile) */}
+        <Card>
+          <p className="font-semibold text-ink-900 mb-3">Edit Profile</p>
+          <div className="space-y-3">
+            <TextField label="City" value={city} onChange={e => setCity(e.target.value)}
+              placeholder="Alexandria" />
+            <TextField label="Years of experience" type="number" min={0} value={experienceYears}
+              onChange={e => setExperienceYears(e.target.value)} placeholder="5" />
+            <TextArea label="Bio" value={bio} onChange={e => setBio(e.target.value)}
+              placeholder="A short introduction clients will see on your profile" />
+            <TextArea label="Experience" value={experienceDescription}
+              onChange={e => setExperienceDescription(e.target.value)}
+              placeholder="Describe your coaching background and experience" />
+          </div>
+          <Button fullWidth disabled={savingBasics} onClick={handleSaveBasics} className="mt-3">
+            {savingBasics ? 'Saving…' : 'Save Profile'}
+          </Button>
+        </Card>
 
         {/* Specialties */}
         <Card>

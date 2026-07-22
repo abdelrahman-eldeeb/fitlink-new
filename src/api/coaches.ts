@@ -25,6 +25,14 @@ export const coachesApi = {
       specialtyIds,
     }),
 
+  updateProfile: (coachProfileId: number, req: {
+    bio: string | null
+    experienceYears: number | null
+    experienceDescription: string | null
+    city: string | null
+  }) =>
+    api.put<CoachProfileResponse>(`/api/coaches/${coachProfileId}/profile`, req),
+
   acknowledgeRejection: (coachProfileId: number) =>
     api.patch<CoachProfileResponse>(`/api/coaches/${coachProfileId}/acknowledge-rejection`),
 }
