@@ -25,6 +25,7 @@ import { ClientGymDetail } from '../pages/client/GymDetail'
 import { ClientHealth } from '../pages/client/Health'
 import { ClientCredit } from '../pages/client/Credit'
 import { ClientMyPackages } from '../pages/client/MyPackages'
+import { ClientMyMemberships } from '../pages/client/MyMemberships'
 import { ClientPenalty } from '../pages/client/Penalty'
 import { ClientProfile } from '../pages/client/Profile'
 import { ClientEditProfile } from '../pages/client/EditProfile'
@@ -44,6 +45,7 @@ import { CoachProfile } from '../pages/coach/Profile'
 
 import { GymLayout } from '../layouts/GymLayout'
 import { GymHome } from '../pages/gym/Home'
+import { GymMemberships } from '../pages/gym/Memberships'
 import { GymPositions } from '../pages/gym/Positions'
 import { GymClasses } from '../pages/gym/Classes'
 import { GymBrowseCoaches } from '../pages/gym/BrowseCoaches'
@@ -92,6 +94,7 @@ const router = createBrowserRouter([
       { path: 'health',                        element: <ClientHealth /> },
       { path: 'credit',                        element: <ClientCredit /> },
       { path: 'packages',                      element: <ClientMyPackages /> },
+      { path: 'memberships',                   element: <ClientMyMemberships /> },
       { path: 'penalty',                       element: <ClientPenalty /> },
       { path: 'profile',                       element: <ClientProfile /> },
       { path: 'edit-profile',                  element: <ClientEditProfile /> },
@@ -134,6 +137,7 @@ const router = createBrowserRouter([
       { path: 'browse-coaches', element: <GymBrowseCoaches /> },
       { path: 'coaches/:coachProfileId', element: <GymCoachDetail /> },
       { path: 'clients/:clientProfileId/profile', element: <GymClientDetail /> },
+      { path: 'memberships',    element: <GymMemberships /> },
       { path: 'profile',        element: <GymProfile /> },
     ],
   },

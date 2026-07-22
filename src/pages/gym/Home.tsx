@@ -10,6 +10,7 @@ import {
   GridIcon,
   BuildingIcon,
   CalendarIcon,
+  WalletIcon,
 } from '../../components/Icons'
 import type { GymResponse } from '../../types'
 
@@ -98,6 +99,9 @@ export function GymHome() {
           </QuickAction>
           <QuickAction to="/gym/profile" label="Gym Profile">
             <BuildingIcon active size={22} />
+          </QuickAction>
+          <QuickAction to="/gym/memberships" label="Memberships">
+            <WalletIcon active size={22} />
           </QuickAction>
         </div>
       </div>

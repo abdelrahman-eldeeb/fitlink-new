@@ -613,3 +613,41 @@ export interface PackageCancellationDecisionResponse {
   decision: 'RETURN' | 'CONSUME' | null
   createdAt: string
 }
+
+// ---------------------------------------------------------------------
+// membership domain
+// ---------------------------------------------------------------------
+export interface CreateMembershipTierRequest {
+  name: string
+  price: number
+  durationDays: number
+  description: string | null
+}
+
+export interface MembershipTierResponse {
+  id: number
+  gymId: number
+  name: string
+  price: number
+  durationDays: number
+  description: string | null
+  isActive: boolean
+}
+
+export interface PurchaseMembershipRequest {
+  clientProfileId: number
+  membershipTierId: number
+  promoCode?: string | null
+}
+
+export interface ClientMembershipResponse {
+  id: number
+  membershipTierId: number
+  tierName: string
+  gymId: number
+  gymName: string
+  startsAt: string
+  expiresAt: string
+  pricePaid: number
+  purchasedAt: string
+}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ClipboardList } from 'lucide-react'
+import { AlertTriangle, ClipboardList, Wallet } from 'lucide-react'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TopHeader } from '../../components/TopHeader'
@@ -108,6 +108,19 @@ export function ClientProfile() {
               <div className="flex-1">
                 <p className="font-semibold text-ink-900">My Packages</p>
                 <p className="text-xs text-ink-500">Session bundles and time-based access</p>
+              </div>
+              <ChevronRightIcon />
+            </Card>
+          </Link>
+
+          <Link to="/client/memberships">
+            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
+              <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
+                <Wallet className="w-5 h-5 text-teal-600" />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-ink-900">My Memberships</p>
+                <p className="text-xs text-ink-500">Gym membership access</p>
               </div>
               <ChevronRightIcon />
             </Card>
