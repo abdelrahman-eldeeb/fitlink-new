@@ -1,0 +1,34 @@
+package com.example.fitlink.membership.controller;
+
+import com.example.fitlink.membership.dto.MembershipDtos.CreateMembershipTierRequest;
+import com.example.fitlink.membership.dto.MembershipDtos.MembershipTierResponse;
+import com.example.fitlink.membership.service.MembershipTierService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequiredArgsConstructor
+public class MembershipTierController {
+
+    private final MembershipTierService membershipTierService;
+
+    @PostMapping("/api/gyms/{gymId}/membership-tiers")
+    public ResponseEntity<MembershipTierResponse> create(
+            @PathVariable Long gymId, @RequestBody CreateMembershipTierRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(membershipTierService.create(gymId, request));
+    }
+
+    @GetMapping("/api/gyms/{gymId}/membership-tiers")
+    public ResponseEntity<List<MembershipTierResponse>> listForGym(@PathVariable Long gymId) {
+        return ResponseEntity.ok(membershipTierService.listForGym(gymId));
+    }
+
+    @PatchMapping("/api/membership-tiers/{membershipTierId}/deactivate")
+    public ResponseEntity<MembershipTierResponse> deactivate(@PathVariable Long membershipTierId) {
+        return ResponseEntity.ok(membershipTierService.deactivate(membershipTierId));
+    }
+}
