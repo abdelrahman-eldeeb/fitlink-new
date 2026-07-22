@@ -28,6 +28,10 @@ function isPast(str: string)   { return new Date(str) < new Date() }
 function isFuture(str: string) { return new Date(str) > new Date() }
 function classEnd(r: ClientClassRegistration)   { return `${r.classDate}T${r.endTime}` }
 function classStart(r: ClientClassRegistration) { return `${r.classDate}T${r.startTime}` }
+// US-22a — mirrors the backend's CancellationWindow (2 hours), UX hint only.
+function isWithinPenaltyWindow(str: string) {
+  return new Date(str) < new Date(Date.now() + 2 * 60 * 60 * 1000)
+}
 
 const DONE_KEY       = 'fitlink_session_done'
 const CLASS_DONE_KEY = 'fitlink_class_done'
@@ -497,7 +501,16 @@ export function ClientMyBookings() {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
           <div className="bg-white rounded-card w-full max-w-sm p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-2">Cancel this booking?</p>
-            <p className="text-sm text-ink-500 mb-5">This cannot be undone.</p>
+            <p className="text-sm text-ink-500 mb-3">This cannot be undone.</p>
+            {(() => {
+              const b = bookings.find(x => x.id === cancelBookingId)
+              return b && isWithinPenaltyWindow(b.scheduledStart) ? (
+                <div className="bg-amber-50 border border-amber-100 text-amber-700 text-xs
+                                rounded-xl px-4 py-3 mb-3">
+                  Cancelling within 2 hours of the start time incurs a 50% penalty fee.
+                </div>
+              ) : null
+            })()}
             <div className="flex gap-3">
               <Button fullWidth variant="outline" onClick={() => setCancelBookingId(null)}>Keep it</Button>
               <Button fullWidth disabled={busyId === `cancel-${cancelBookingId}`}
@@ -514,9 +527,15 @@ export function ClientMyBookings() {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
           <div className="bg-white rounded-card w-full max-w-sm p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-1">Cancel class registration?</p>
-            <p className="text-sm text-ink-500 mb-5">
+            <p className="text-sm text-ink-500 mb-3">
               {cancelClassReg.className} · {cancelClassReg.startTime} – {cancelClassReg.endTime}
             </p>
+            {isWithinPenaltyWindow(classStart(cancelClassReg)) && (
+              <div className="bg-amber-50 border border-amber-100 text-amber-700 text-xs
+                              rounded-xl px-4 py-3 mb-3">
+                Cancelling within 2 hours of the start time incurs a 50% penalty fee.
+              </div>
+            )}
             <div className="flex gap-3">
               <Button fullWidth variant="outline" onClick={() => setCancelClassReg(null)}>Keep it</Button>
               <Button fullWidth disabled={busyId === `cancel-class-${cancelClassReg.id}`}

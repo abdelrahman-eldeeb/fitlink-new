@@ -485,3 +485,22 @@ export interface GymRatingResponse {
   reviewText: string | null
   createdAt: string
 }
+
+// ---------------------------------------------------------------------
+// penalty domain
+// ---------------------------------------------------------------------
+export interface PenaltyBalanceResponse {
+  balance: number
+}
+
+export interface PenaltyChargeResponse {
+  id: number
+  bookingId: number | null
+  classRegistrationId: number | null
+  coachName: string | null
+  gymName: string | null
+  amount: number
+  paid: boolean
+  createdAt: string
+  paidAt: string | null
+}
