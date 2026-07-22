@@ -15,9 +15,9 @@ type Hook = ReturnType<typeof usePostSessionPrompt>
 export function PostSessionPrompt({
   promptBooking, setPromptBooking,
   disputeBookingId, setDisputeBookingId,
-  ratingBooking, setRatingBooking,
+  ratingBooking,
   busyId, toast, role,
-  handleComplete, handleRaiseDispute, submitRating,
+  handleComplete, handleRaiseDispute, submitRating, skipRating,
 }: Hook) {
   return (
     <>
@@ -46,7 +46,7 @@ export function PostSessionPrompt({
         <RatingPopup
           busyId={busyId}
           onSubmit={(stars, review) => submitRating(stars, review)}
-          onSkip={() => setRatingBooking(null)}
+          onSkip={skipRating}
         />
       )}
 

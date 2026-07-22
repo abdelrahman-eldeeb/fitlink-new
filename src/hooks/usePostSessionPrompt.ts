@@ -16,6 +16,17 @@ function markDone(key: string, id: number) {
   localStorage.setItem(key, JSON.stringify([...s]))
 }
 
+// US-13a — separate from doneKey: a client's booking counts as "done" the
+// moment they acknowledge the popup (mark complete / report an issue /
+// even an in-person session they can't act on yet), but it isn't
+// "rated" until they actually submit or skip a rating. An in-person
+// session completed by the COACH never runs through this client's
+// handleComplete at all, so rating eligibility has to be tracked and
+// checked independently of the completion popup.
+const RATED_KEY = 'fitlink_client_rated_sessions'
+function isRated(id: number) { return getDone(RATED_KEY).has(id) }
+function markRated(id: number) { markDone(RATED_KEY, id) }
+
 /**
  * "How did your session go?" prompt for a session that ended but hasn't
  * been marked completed or disputed yet. Lives at the layout level (not a
@@ -55,7 +66,15 @@ export function usePostSessionPrompt(
       (b) => b.status === 'CONFIRMED' && isPast(b.scheduledEnd) && !done.has(b.id)
     )
     setPromptBooking(needsPrompt ?? null)
-  }, [bookings, doneKey])
+
+    // US-13a — a client also needs a rating chance for sessions that were
+    // completed by the COACH (in-person), which never touch this client's
+    // own handleComplete/rating step above.
+    if (role === 'CLIENT' && !needsPrompt) {
+      const needsRating = bookings.find((b) => b.status === 'COMPLETED' && !isRated(b.id))
+      setRatingBooking(needsRating ?? null)
+    }
+  }, [bookings, doneKey, role])
 
   async function handleComplete(bookingId: number) {
     setBusyId(`complete-${bookingId}`)
@@ -85,6 +104,7 @@ export function usePostSessionPrompt(
       await ratingsApi.submitCoachRating(ratingBooking.id, {
         clientProfileId: profileId, stars, reviewText: reviewText || null,
       })
+      markRated(ratingBooking.id)
       showToast('Thanks for your rating!')
       setRatingBooking(null)
     } catch (e: any) {
@@ -92,6 +112,11 @@ export function usePostSessionPrompt(
     } finally {
       setBusyId(null)
     }
+  }
+
+  function skipRating() {
+    if (ratingBooking) markRated(ratingBooking.id)
+    setRatingBooking(null)
   }
 
   async function handleRaiseDispute(reason: string) {
@@ -114,6 +139,6 @@ export function usePostSessionPrompt(
     disputeBookingId, setDisputeBookingId,
     ratingBooking, setRatingBooking,
     busyId, toast, role,
-    handleComplete, handleRaiseDispute, submitRating,
+    handleComplete, handleRaiseDispute, submitRating, skipRating,
   }
 }
