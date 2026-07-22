@@ -54,6 +54,16 @@ public class CoachServiceImpl implements CoachService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<CoachProfileResponse> listByGym(Long gymId) {
+        return coachProfileRepository.findByAffiliatedGymId(gymId)
+                .stream()
+                .sorted(Comparator.comparing(c -> c.getUser().getFullName()))
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Override
     @Transactional
     public CoachProfileResponse updateSpecialties(Long coachProfileId,
                                                    UpdateCoachSpecialtiesRequest request) {
@@ -118,7 +128,8 @@ public class CoachServiceImpl implements CoachService {
                 coach.getUser().getPhoneNumber(),
                 coach.getAverageRating(),
                 coach.getRatingCount(),
-                coach.getIsVerifiedTopCoach()
+                coach.getIsVerifiedTopCoach(),
+                coach.getAffiliatedGym() != null ? coach.getAffiliatedGym().getId() : null
         );
     }
 }

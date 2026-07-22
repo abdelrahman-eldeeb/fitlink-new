@@ -28,6 +28,32 @@ public class CoachPackageServiceImpl implements CoachPackageService {
         CoachProfile coach = coachProfileRepository.findById(coachProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + coachProfileId));
 
+        boolean isOnline = Boolean.TRUE.equals(request.isOnline());
+        // Gym-affiliated coaches only place their own online packages — in-person
+        // packages are placed by the gym instead (see createForGymCoach below).
+        if (coach.getAffiliatedGym() != null && !isOnline) {
+            throw new ConflictException(
+                    "Your gym places in-person packages on your behalf. You can only add online packages here.");
+        }
+
+        return toResponse(save(coach, request, isOnline));
+    }
+
+    @Override
+    @Transactional
+    public CoachPackageResponse createForGymCoach(Long gymId, Long coachProfileId, CreateCoachPackageRequest request) {
+        CoachProfile coach = coachProfileRepository.findById(coachProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + coachProfileId));
+
+        if (coach.getAffiliatedGym() == null || !coach.getAffiliatedGym().getId().equals(gymId)) {
+            throw new ConflictException("This coach is not affiliated with your gym.");
+        }
+
+        // Online packages are always placed by the coach themselves, never the gym.
+        return toResponse(save(coach, request, false));
+    }
+
+    private CoachPackage save(CoachProfile coach, CreateCoachPackageRequest request, boolean isOnline) {
         PackageType type = PackageType.valueOf(request.packageType());
         if (type == PackageType.SESSION_COUNT && request.sessionCount() == null) {
             throw new ConflictException("Session count is required for a session-count package.");
@@ -36,16 +62,15 @@ public class CoachPackageServiceImpl implements CoachPackageService {
             throw new ConflictException("Duration in days is required for a time-based package.");
         }
 
-        CoachPackage saved = coachPackageRepository.save(CoachPackage.builder()
+        return coachPackageRepository.save(CoachPackage.builder()
                 .coach(coach)
                 .name(request.name())
                 .packageType(type)
                 .sessionCount(type == PackageType.SESSION_COUNT ? request.sessionCount() : null)
                 .durationDays(type == PackageType.TIME_BASED ? request.durationDays() : null)
                 .price(request.price())
+                .isOnline(isOnline)
                 .build());
-
-        return toResponse(saved);
     }
 
     @Override
@@ -72,6 +97,7 @@ public class CoachPackageServiceImpl implements CoachPackageService {
                 p.getSessionCount(),
                 p.getDurationDays(),
                 p.getPrice(),
+                p.getIsOnline(),
                 p.getIsActive()
         );
     }

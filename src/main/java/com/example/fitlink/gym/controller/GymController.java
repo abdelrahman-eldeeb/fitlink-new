@@ -2,6 +2,8 @@ package com.example.fitlink.gym.controller;
 
 import com.example.fitlink.gym.dto.GymDtos.*;
 import com.example.fitlink.gym.service.GymService;
+import com.example.fitlink.user.dto.UserDtos.CoachProfileResponse;
+import com.example.fitlink.user.service.CoachService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +17,12 @@ import java.util.List;
 public class GymController {
 
     private final GymService gymService;
+    private final CoachService coachService;
+
+    @GetMapping("/{gymId}/coaches")
+    public ResponseEntity<List<CoachProfileResponse>> listAffiliatedCoaches(@PathVariable Long gymId) {
+        return ResponseEntity.ok(coachService.listByGym(gymId));
+    }
 
     @PostMapping("/register")
     public ResponseEntity<GymResponse> registerGym(@RequestBody RegisterGymRequest request) {

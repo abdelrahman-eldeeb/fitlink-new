@@ -16,11 +16,6 @@ public class PenaltyController {
 
     private final PenaltyService penaltyService;
 
-    @GetMapping
-    public ResponseEntity<PenaltyBalanceResponse> getBalance(@PathVariable Long clientProfileId) {
-        return ResponseEntity.ok(penaltyService.getBalance(clientProfileId));
-    }
-
     @GetMapping("/charges")
     public ResponseEntity<List<PenaltyChargeResponse>> listCharges(@PathVariable Long clientProfileId) {
         return ResponseEntity.ok(penaltyService.listForClient(clientProfileId));

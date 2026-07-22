@@ -15,6 +15,8 @@ public interface CoachProfileRepository extends JpaRepository<CoachProfile, Long
 
     List<CoachProfile> findByApprovalStatus(ApprovalStatus status);
 
+    List<CoachProfile> findByAffiliatedGymId(Long gymId);
+
     /**
      * Case-insensitive match: name is prefix-only (so typing "o" finds
      * "Omar" but not "Mohamed" - live-search-as-you-type needs this to

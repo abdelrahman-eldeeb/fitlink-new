@@ -40,17 +40,12 @@ public class ClientProfile {
     @Column(length = 10)
     private String gender;
 
-    /** Balance from resolved disputes where the client redeemed a refund to credit. */
+    /** Single signed ledger: positive = credit owed TO the client (resolved dispute
+     *  refunds), negative = a late-cancellation penalty (US-22a) owed BY the client.
+     *  Blocks new bookings/registrations while negative (US-22b). */
     @Column(name = "credit_balance", nullable = false, precision = 10, scale = 2)
     @Builder.Default
     private BigDecimal creditBalance = BigDecimal.ZERO;
-
-    /** US-22a/US-22b — money owed BY the client from late cancellations. Kept
-     *  as a separate column from creditBalance (owed TO the client) to avoid
-     *  sign-confusion bugs. Blocks new bookings/registrations while > 0. */
-    @Column(name = "penalty_balance", nullable = false, precision = 10, scale = 2)
-    @Builder.Default
-    private BigDecimal penaltyBalance = BigDecimal.ZERO;
 
     /** "Trained previously with" - set when the client picks an existing coach. */
     @ManyToOne(fetch = FetchType.LAZY)

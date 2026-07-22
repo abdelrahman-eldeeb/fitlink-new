@@ -15,10 +15,9 @@ public interface PenaltyService {
     /** US-22a — same for a gym class registration. */
     void chargeForLateClassCancellation(ClassRegistration registration);
 
-    /** US-22b — used by BookingService/ClassRegistrationService to block new bookings. */
+    /** US-22b — used by BookingService/ClassRegistrationService to block new bookings.
+     *  True when the client's credit_balance has gone negative. */
     boolean hasUnpaidBalance(Long clientProfileId);
-
-    PenaltyBalanceResponse getBalance(Long clientProfileId);
 
     List<PenaltyChargeResponse> listForClient(Long clientProfileId);
 

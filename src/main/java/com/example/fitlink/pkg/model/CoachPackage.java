@@ -43,6 +43,14 @@ public class CoachPackage {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal price;
 
+    /** Independent coaches place either kind themselves. Gym-affiliated coaches can
+     *  only place isOnline=true packages themselves; the gym places isOnline=false
+     *  ones on their behalf. Only usable for a booking whose sessionType matches
+     *  (ONLINE/ASSESSMENT_ONLINE vs INDIVIDUAL/ASSESSMENT_IN_PERSON). */
+    @Column(name = "is_online", nullable = false)
+    @Builder.Default
+    private Boolean isOnline = false;
+
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private Boolean isActive = true;

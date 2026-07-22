@@ -93,7 +93,17 @@ public class BookingServiceImpl implements BookingService {
         // actual decrement happens at completion time (see completeBooking).
         ClientPackage clientPackage = null;
         if (request.clientPackageId() != null) {
-            clientPackage = clientPackageService.requireValidCredit(request.clientPackageId());
+            clientPackage = clientPackageService.requireValidCredit(request.clientPackageId(), isOnline(sessionType));
+        }
+
+        boolean useCredit = Boolean.TRUE.equals(request.useCredit());
+        if (useCredit) {
+            if (clientPackage != null) {
+                throw new ConflictException("Cannot pay with My Credit and a package at the same time.");
+            }
+            if (client.getCreditBalance().compareTo(request.price()) < 0) {
+                throw new ConflictException("Insufficient credit.");
+            }
         }
 
         // ── git Booking entity uses field name "slot", not "availabilitySlot" ──
@@ -109,9 +119,13 @@ public class BookingServiceImpl implements BookingService {
                 .clientPackage(clientPackage)
                 .build());
 
-        // US-17 — package-paid bookings don't take a promo (no money changes hands
-        // at booking time for those; the discount would have nowhere to apply).
-        if (request.promoCode() != null && !request.promoCode().isBlank() && clientPackage == null) {
+        if (useCredit) {
+            client.setCreditBalance(client.getCreditBalance().subtract(request.price()));
+            clientProfileRepository.save(client);
+        } else if (request.promoCode() != null && !request.promoCode().isBlank() && clientPackage == null) {
+            // US-17 — package/credit-paid bookings don't take a promo (no money
+            // changes hands at booking time for those; the discount would have
+            // nowhere to apply).
             BigDecimal discounted = promoRedemptionService.redeem(request.promoCode(), client.getId(),
                     PromoContextType.BOOKING, booking.getId(), coachId, null, request.price());
             booking.setPrice(discounted);

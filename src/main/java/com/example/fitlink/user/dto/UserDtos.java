@@ -86,7 +86,8 @@ public final class UserDtos {
             String  phoneNumber,
             BigDecimal averageRating,       // US-13a/US-14 — null until first rating
             Integer ratingCount,
-            Boolean isVerifiedTopCoach
+            Boolean isVerifiedTopCoach,
+            Long    affiliatedGymId         // null unless affiliated with a platform gym (not free-text "Other")
     ) {}
 
     public record UpdateCoachSpecialtiesRequest(List<Long> specialtyIds) {}

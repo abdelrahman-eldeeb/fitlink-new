@@ -13,8 +13,10 @@ public interface ClientPackageService {
 
     List<ClientPackageResponse> listForClient(Long clientProfileId);
 
-    /** Booking-time check only — does NOT decrement. Throws ConflictException if invalid/expired/out of sessions. */
-    ClientPackage requireValidCredit(Long clientPackageId);
+    /** Booking-time check only — does NOT decrement. Throws ConflictException if invalid/
+     *  expired/out of sessions, or if the package's online/in-person scope doesn't match
+     *  the session being booked. */
+    ClientPackage requireValidCredit(Long clientPackageId, boolean sessionIsOnline);
 
     /** US-21/US-16b — decrements sessionsRemaining; no-op for TIME_BASED packages. Called at
      *  completion time (normal flow) or when a coach chooses CONSUME on a late package

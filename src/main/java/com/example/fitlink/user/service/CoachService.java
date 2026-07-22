@@ -9,6 +9,7 @@ public interface CoachService {
     CoachProfileResponse getByCoachProfileId(Long coachProfileId);
     CoachProfileResponse getByUserId(Long userId);
     List<CoachProfileResponse> search(String search, Long specialtyId, boolean onlineOnly);
+    List<CoachProfileResponse> listByGym(Long gymId);
     CoachProfileResponse updateSpecialties(Long coachProfileId, UpdateCoachSpecialtiesRequest request);
     CoachProfileResponse acknowledgeRejection(Long coachProfileId);
 }

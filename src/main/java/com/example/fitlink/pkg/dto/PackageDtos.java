@@ -11,7 +11,8 @@ public final class PackageDtos {
             String packageType,     // "SESSION_COUNT" | "TIME_BASED"
             Integer sessionCount,   // set for SESSION_COUNT
             Integer durationDays,   // set for TIME_BASED
-            BigDecimal price
+            BigDecimal price,
+            Boolean isOnline
     ) {}
 
     public record CoachPackageResponse(
@@ -22,6 +23,7 @@ public final class PackageDtos {
             Integer sessionCount,
             Integer durationDays,
             BigDecimal price,
+            Boolean isOnline,
             Boolean isActive
     ) {}
 
@@ -37,7 +39,8 @@ public final class PackageDtos {
             Integer sessionsRemaining,
             LocalDateTime expiresAt,
             LocalDateTime purchasedAt,
-            BigDecimal pricePaid
+            BigDecimal pricePaid,
+            Boolean isOnline
     ) {}
 
     public record PackageCancellationDecisionRequest(String decision) {} // "RETURN" | "CONSUME"

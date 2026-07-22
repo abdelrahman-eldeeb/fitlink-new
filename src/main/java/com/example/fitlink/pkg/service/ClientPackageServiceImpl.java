@@ -76,9 +76,15 @@ public class ClientPackageServiceImpl implements ClientPackageService {
 
     @Override
     @Transactional(readOnly = true)
-    public ClientPackage requireValidCredit(Long clientPackageId) {
+    public ClientPackage requireValidCredit(Long clientPackageId, boolean sessionIsOnline) {
         ClientPackage cp = findClientPackage(clientPackageId);
 
+        boolean packageIsOnline = Boolean.TRUE.equals(cp.getCoachPackage().getIsOnline());
+        if (packageIsOnline != sessionIsOnline) {
+            throw new ConflictException(sessionIsOnline
+                    ? "This package is only valid for in-person sessions."
+                    : "This package is only valid for online sessions.");
+        }
         if (cp.getExpiresAt() != null && cp.getExpiresAt().isBefore(LocalDateTime.now())) {
             throw new ConflictException("This package has expired.");
         }
@@ -117,7 +123,8 @@ public class ClientPackageServiceImpl implements ClientPackageService {
                 p.getSessionsRemaining(),
                 p.getExpiresAt(),
                 p.getPurchasedAt(),
-                p.getPricePaid()
+                p.getPricePaid(),
+                p.getCoachPackage().getIsOnline()
         );
     }
 }

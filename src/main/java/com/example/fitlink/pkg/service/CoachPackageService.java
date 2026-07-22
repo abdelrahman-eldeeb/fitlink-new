@@ -7,8 +7,12 @@ import java.util.List;
 
 public interface CoachPackageService {
 
-    /** US-16a — coach defines a package offering. */
+    /** US-16a — coach defines a package offering. Independent coaches may create
+     *  either kind; gym-affiliated coaches may only create online packages here. */
     CoachPackageResponse create(Long coachProfileId, CreateCoachPackageRequest request);
+
+    /** Gym places an in-person package on behalf of one of its affiliated coaches. */
+    CoachPackageResponse createForGymCoach(Long gymId, Long coachProfileId, CreateCoachPackageRequest request);
 
     List<CoachPackageResponse> listForCoach(Long coachProfileId);
 

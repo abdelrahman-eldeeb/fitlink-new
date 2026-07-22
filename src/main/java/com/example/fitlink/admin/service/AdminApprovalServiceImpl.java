@@ -108,7 +108,8 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
                 c.getUser().getPhoneNumber(),
                 c.getAverageRating(),
                 c.getRatingCount(),
-                c.getIsVerifiedTopCoach()
+                c.getIsVerifiedTopCoach(),
+                c.getAffiliatedGym() != null ? c.getAffiliatedGym().getId() : null
         );
     }
 

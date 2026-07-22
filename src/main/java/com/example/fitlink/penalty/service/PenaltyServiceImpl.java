@@ -68,7 +68,7 @@ public class PenaltyServiceImpl implements PenaltyService {
         if (price == null || price.compareTo(BigDecimal.ZERO) <= 0) return;
 
         BigDecimal amount = price.multiply(PENALTY_RATE);
-        client.setPenaltyBalance(client.getPenaltyBalance().add(amount));
+        client.setCreditBalance(client.getCreditBalance().subtract(amount));
         clientProfileRepository.save(client);
 
         penaltyChargeRepository.save(PenaltyCharge.builder()
@@ -88,13 +88,7 @@ public class PenaltyServiceImpl implements PenaltyService {
     @Override
     @Transactional(readOnly = true)
     public boolean hasUnpaidBalance(Long clientProfileId) {
-        return findClient(clientProfileId).getPenaltyBalance().compareTo(BigDecimal.ZERO) > 0;
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public PenaltyBalanceResponse getBalance(Long clientProfileId) {
-        return new PenaltyBalanceResponse(findClient(clientProfileId).getPenaltyBalance());
+        return findClient(clientProfileId).getCreditBalance().compareTo(BigDecimal.ZERO) < 0;
     }
 
     @Override
@@ -103,6 +97,8 @@ public class PenaltyServiceImpl implements PenaltyService {
         return penaltyChargeRepository.findByClientId(clientProfileId).stream().map(this::toResponse).toList();
     }
 
+    /** Simulated payment — flips unpaid charges to paid and brings a negative
+     *  credit balance back up to zero (never touches an already-positive balance). */
     @Override
     @Transactional
     public PenaltyBalanceResponse payOff(Long clientProfileId) {
@@ -112,9 +108,9 @@ public class PenaltyServiceImpl implements PenaltyService {
         unpaid.forEach(c -> { c.setPaid(true); c.setPaidAt(now); });
         penaltyChargeRepository.saveAll(unpaid);
 
-        client.setPenaltyBalance(BigDecimal.ZERO);
+        client.setCreditBalance(client.getCreditBalance().max(BigDecimal.ZERO));
         clientProfileRepository.save(client);
-        return new PenaltyBalanceResponse(BigDecimal.ZERO);
+        return new PenaltyBalanceResponse(client.getCreditBalance());
     }
 
     private ClientProfile findClient(Long clientProfileId) {
