@@ -1,6 +1,7 @@
 package com.example.fitlink.booking.repository;
 
 import com.example.fitlink.booking.model.Booking;
+import com.example.fitlink.booking.model.BookingStatus;
 import com.example.fitlink.booking.model.SessionType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -82,4 +83,7 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Query("SELECT b FROM Booking b WHERE b.coach.affiliatedGym.id = :gymId "
             + "AND b.coachAssignmentPending = true ORDER BY b.scheduledStart")
     List<Booking> findPendingAssignmentByGymId(@Param("gymId") Long gymId);
+
+    /** Auto-completion timeout: sessions still CONFIRMED well past their end time. */
+    List<Booking> findByStatusAndScheduledEndBefore(BookingStatus status, LocalDateTime cutoff);
 }

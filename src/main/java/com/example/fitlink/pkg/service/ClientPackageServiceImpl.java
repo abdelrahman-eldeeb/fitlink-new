@@ -133,6 +133,14 @@ public class ClientPackageServiceImpl implements ClientPackageService {
     }
 
     private ClientPackageResponse toResponse(ClientPackage p) {
+        // Shows the client what's actually still available, not just the raw
+        // stored count — a CONFIRMED (not yet COMPLETED) booking already
+        // reserves a credit, so it should read as "used" immediately rather
+        // than waiting for completion to decrement the persisted value.
+        Integer sessionsRemaining = p.getSessionsRemaining();
+        Integer effectiveRemaining = sessionsRemaining != null
+                ? (int) Math.max(0, sessionsRemaining - bookingRepository.countConfirmedByClientPackageId(p.getId()))
+                : null;
         return new ClientPackageResponse(
                 p.getId(),
                 p.getCoachPackage().getId(),
@@ -140,7 +148,7 @@ public class ClientPackageServiceImpl implements ClientPackageService {
                 p.getCoachPackage().getPackageType().name(),
                 p.getCoach().getId(),
                 p.getCoach().getUser().getFullName(),
-                p.getSessionsRemaining(),
+                effectiveRemaining,
                 p.getExpiresAt(),
                 p.getPurchasedAt(),
                 p.getPricePaid(),

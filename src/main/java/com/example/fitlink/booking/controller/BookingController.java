@@ -55,7 +55,7 @@ public class BookingController {
         return ResponseEntity.ok(bookingService.cancelBooking(bookingId));
     }
 
-    /** US-21 — completedBy is "COACH" or "CLIENT"; client-completion only allowed for online sessions. */
+    /** completedBy is "COACH" (manual) or "SYSTEM" (auto-completion timeout); clients no longer self-complete. */
     @PatchMapping("/{bookingId}/complete")
     public ResponseEntity<BookingResponse> complete(
             @PathVariable Long bookingId,

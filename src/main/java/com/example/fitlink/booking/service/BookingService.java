@@ -24,7 +24,7 @@ public interface BookingService {
 
     BookingResponse cancelBooking(Long bookingId);
 
-    /** US-21 — completedBy is "COACH" or "CLIENT"; client-completion only allowed for online sessions. */
+    /** completedBy is "COACH" (manual) or "SYSTEM" (auto-completion timeout). */
     BookingResponse completeBooking(Long bookingId, String completedBy);
 
     /** US-20 — upsert-by-booking, coach-only. */

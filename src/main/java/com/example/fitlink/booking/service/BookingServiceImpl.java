@@ -205,10 +205,6 @@ public class BookingServiceImpl implements BookingService {
         Booking booking = findBooking(bookingId);
         if (booking.getStatus() != BookingStatus.CONFIRMED)
             throw new ConflictException("Only confirmed bookings can be marked as completed.");
-        if ("CLIENT".equals(completedBy) && !isOnline(booking.getSessionType())) {
-            throw new ConflictException(
-                    "Only the coach can mark an in-person session as completed.");
-        }
         booking.setStatus(BookingStatus.COMPLETED);
         booking.setCompletedBy(completedBy);
         Booking saved = bookingRepository.save(booking);

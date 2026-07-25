@@ -51,7 +51,7 @@ public final class BookingDtos {
             LocalDateTime scheduledEnd,
             java.math.BigDecimal price,
             String googleCalendarEventId,
-            String completedBy,   // "COACH" | "CLIENT" | null — US-21
+            String completedBy,   // "COACH" | "SYSTEM" | null
             Long clientPackageId, // US-16a — null for a regular paid booking
             Boolean coachAssignmentPending
     ) {
@@ -63,7 +63,7 @@ public final class BookingDtos {
     ) {
     }
 
-    /** US-21 — "COACH" or "CLIENT". Client-completion is only allowed for online sessions. */
+    /** "COACH" (manual) or "SYSTEM" (auto-completion timeout). */
     public record CompleteBookingRequest(String completedBy) {
     }
 
