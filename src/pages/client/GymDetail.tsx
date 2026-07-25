@@ -33,11 +33,6 @@ function formatEGP(p: number | string) {
   return `EGP ${parseFloat(String(p)).toFixed(2)}`
 }
 
-const SESSION_TYPES = [
-  { value: 'INDIVIDUAL',           label: 'Individual',           desc: '1-on-1 in-person session' },
-  { value: 'ONLINE',               label: 'Online',               desc: 'Remote coaching session' },
-]
-
 export function ClientGymDetail() {
   const { gymId } = useParams()
   const navigate  = useNavigate()
@@ -68,11 +63,12 @@ export function ClientGymDetail() {
   const [purchasePromo, setPurchasePromo] = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
   const [membershipCoach, setMembershipCoach] = useState<CoachChoice>('RANDOM')
 
-  // Book a Session state
-  const [bookingCoach, setBookingCoach] = useState<CoachChoice>('RANDOM')
+  // Book a Session state — gym-context sessions are always in-person. Slots
+  // from every affiliated coach are always merged and shown anonymously;
+  // the client picks Random vs. a specific coach on the Confirm Booking
+  // page instead, after they've already picked a date/time.
   const [bookSlots, setBookSlots] = useState<{ slot: AvailabilitySlotResponse; coachId: number }[]>([])
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
-  const [bookingSlot, setBookingSlot] = useState<{ slot: AvailabilitySlotResponse; coachId: number } | null>(null)
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
 
@@ -103,27 +99,19 @@ export function ClientGymDetail() {
       .then(lists => setPackageReviews(lists.flat()))
   }, [coaches])
 
-  // Book a Session — load slots for the toggled coach (or merged for Random)
+  // Book a Session — always merge every affiliated coach's open slots; the
+  // Random-vs-specific-coach choice happens later, on the Confirm Booking page.
   useEffect(() => {
     if (activePanel !== 'BOOK') return
-    if (bookingCoach === 'RANDOM') {
-      Promise.all(coaches.map(c =>
-        bookingsApi.listOpenSlots(c.id).then(slots => slots.map(slot => ({ slot, coachId: c.id })))
-      )).then(lists => {
-        const merged = lists.flat()
-        setBookSlots(merged)
-        const dates = [...new Set(merged.map(s => String(s.slot.slotDate)))].sort()
-        setSelectedDate(dates[0] ?? null)
-      })
-    } else {
-      bookingsApi.listOpenSlots(bookingCoach).then(slots => {
-        const tagged = slots.map(slot => ({ slot, coachId: bookingCoach }))
-        setBookSlots(tagged)
-        const dates = [...new Set(tagged.map(s => String(s.slot.slotDate)))].sort()
-        setSelectedDate(dates[0] ?? null)
-      })
-    }
-  }, [activePanel, bookingCoach, coaches])
+    Promise.all(coaches.map(c =>
+      bookingsApi.listOpenSlots(c.id).then(slots => slots.map(slot => ({ slot, coachId: c.id })))
+    )).then(lists => {
+      const merged = lists.flat()
+      setBookSlots(merged)
+      const dates = [...new Set(merged.map(s => String(s.slot.slotDate)))].sort()
+      setSelectedDate(dates[0] ?? null)
+    })
+  }, [activePanel, coaches])
 
   async function handlePurchaseMembership() {
     if (!buyingTier || !profileId) return
@@ -211,12 +199,13 @@ export function ClientGymDetail() {
     }
   }
 
-  function handleSelectSessionType(type: string, label: string) {
-    if (!bookingSlot) return
-    const { slot, coachId } = bookingSlot
-    setBookingSlot(null)
+  function handleBookSlot(slot: AvailabilitySlotResponse, coachId: number) {
     navigate(`/client/coach/${coachId}/confirm`, {
-      state: { slot, sessionType: type, sessionLabel: label, randomCoach: bookingCoach === 'RANDOM' },
+      state: {
+        slot, sessionType: 'INDIVIDUAL', sessionLabel: 'Individual (In Person)',
+        requireCoachChoice: true,
+        coachName: coaches.find(c => c.id === coachId)?.fullName ?? `Coach #${coachId}`,
+      },
     })
   }
 
@@ -455,23 +444,6 @@ export function ClientGymDetail() {
               <EmptyState icon={<CalendarDays className="w-6 h-6 text-teal-600" />} title="No coaches available for booking" />
             ) : (
               <>
-                <div className="flex gap-2 overflow-x-auto pb-2 mb-3 -mx-1 px-1">
-                  <button onClick={() => setBookingCoach('RANDOM')}
-                    className={`flex-shrink-0 flex items-center gap-1 px-3 py-2 rounded-pill text-xs font-semibold border ${
-                      bookingCoach === 'RANDOM' ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-700'
-                    }`}>
-                    <Shuffle className="w-3.5 h-3.5" /> Random
-                  </button>
-                  {coaches.map(c => (
-                    <button key={c.id} onClick={() => setBookingCoach(c.id)}
-                      className={`flex-shrink-0 px-3 py-2 rounded-pill text-xs font-semibold border ${
-                        bookingCoach === c.id ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-700'
-                      }`}>
-                      {c.fullName}
-                    </button>
-                  ))}
-                </div>
-
                 {availableDates.length === 0 ? (
                   <p className="text-sm text-ink-500">No open slots at the moment.</p>
                 ) : (
@@ -497,18 +469,11 @@ export function ClientGymDetail() {
                     <div className="space-y-2">
                       {slotsForDate.map(({ slot, coachId }) => (
                         <Card key={slot.id} className="flex justify-between items-center">
-                          <div>
-                            <p className="text-sm font-medium text-ink-900">
-                              {String(slot.startTime).slice(0, 5)} – {String(slot.endTime).slice(0, 5)}
-                            </p>
-                            {bookingCoach === 'RANDOM' && (
-                              <p className="text-xs text-ink-500">
-                                {coaches.find(c => c.id === coachId)?.fullName ?? `Coach #${coachId}`}
-                              </p>
-                            )}
-                          </div>
+                          <p className="text-sm font-medium text-ink-900">
+                            {String(slot.startTime).slice(0, 5)} – {String(slot.endTime).slice(0, 5)}
+                          </p>
                           <Button className="h-9 px-4 text-sm"
-                            onClick={() => setBookingSlot({ slot, coachId })}>
+                            onClick={() => handleBookSlot(slot, coachId)}>
                             Book
                           </Button>
                         </Card>
@@ -654,40 +619,6 @@ export function ClientGymDetail() {
         </div>
       )}
 
-      {/* Session type selection modal */}
-      {bookingSlot && (
-        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-6">
-          <div className="bg-white rounded-card w-full p-6 shadow-xl">
-            <div className="flex items-center gap-3 mb-4">
-              <button onClick={() => setBookingSlot(null)}
-                className="text-sm font-semibold text-teal-600">
-                ← Back
-              </button>
-              <p className="font-bold text-ink-900">Choose session type</p>
-            </div>
-            <p className="text-sm text-ink-500 mb-4">
-              {new Date(bookingSlot.slot.slotDate).toLocaleDateString(undefined, {
-                weekday: 'short', month: 'short', day: 'numeric',
-              })}
-              {' · '}{String(bookingSlot.slot.startTime).slice(0,5)} – {String(bookingSlot.slot.endTime).slice(0,5)}
-            </p>
-            <div className="space-y-2">
-              {SESSION_TYPES.map(t => (
-                <button key={t.value}
-                  onClick={() => handleSelectSessionType(t.value, t.label)}
-                  className="w-full flex items-start gap-3 p-3 rounded-xl border-2 text-left
-                             transition-colors border-ink-200 hover:border-teal-500 hover:bg-teal-50">
-                  <div className="flex-1">
-                    <p className="text-sm font-semibold text-ink-900">{t.label}</p>
-                    <p className="text-xs text-ink-500">{t.desc}</p>
-                  </div>
-                  <span className="text-teal-600 text-sm mt-0.5">→</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

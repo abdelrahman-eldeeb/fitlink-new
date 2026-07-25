@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CreditCard, Banknote, ClipboardList, Wallet } from 'lucide-react'
+import { CreditCard, Banknote, ClipboardList, Wallet, ChevronDown, Check, Shuffle, User } from 'lucide-react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -20,6 +20,8 @@ interface ConfirmState {
   sessionType: string   // INDIVIDUAL | ONLINE | ASSESSMENT_IN_PERSON | ASSESSMENT_ONLINE
   sessionLabel: string  // human-readable label
   randomCoach?: boolean // booked via a gym's "Random" coach toggle
+  requireCoachChoice?: boolean // gym flow — Random vs. this specific coach must be chosen here
+  coachName?: string          // this slot's actual coach, shown as the "specific" choice's label
 }
 
 const SESSION_TYPE_LABELS: Record<string, string> = {
@@ -57,6 +59,8 @@ export function ClientConfirmBooking() {
   const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null)
   const [promo, setPromo] = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
   const [creditBalance, setCreditBalance] = useState<number | null>(null)
+  const [coachChoice, setCoachChoice] = useState<'RANDOM' | 'SPECIFIC' | null>(null)
+  const [coachDropdownOpen, setCoachDropdownOpen] = useState(false)
 
   useEffect(() => {
     if (!coachProfileId) return
@@ -99,8 +103,11 @@ export function ClientConfirmBooking() {
 
   const insufficientCredit = payMethod === 'CREDIT' && price !== null
     && (creditBalance ?? 0) < price
+  const coachChoiceMissing = Boolean(state?.requireCoachChoice) && coachChoice === null
+  const randomCoach = state?.requireCoachChoice ? coachChoice === 'RANDOM' : (state?.randomCoach ?? null)
 
   async function handleConfirm() {
+    if (coachChoiceMissing) { setError('Choose Random or this coach before booking.'); return }
     setSubmitting(true); setError(null)
     try {
       if (payMethod === 'PACKAGE') {
@@ -111,7 +118,7 @@ export function ClientConfirmBooking() {
           sessionType: sessionType!,
           price: price ?? 0,
           clientPackageId: selectedPackageId,
-          randomCoach: state?.randomCoach ?? null,
+          randomCoach,
         })
         navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
       } else if (payMethod === 'CREDIT') {
@@ -122,7 +129,7 @@ export function ClientConfirmBooking() {
           sessionType: sessionType!,
           price: price ?? 0,
           useCredit: true,
-          randomCoach: state?.randomCoach ?? null,
+          randomCoach,
         })
         navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
       } else if (payMethod === 'CASH') {
@@ -133,7 +140,7 @@ export function ClientConfirmBooking() {
           sessionType: sessionType!,
           price: price ?? 0,
           promoCode: promo?.code ?? null,
-          randomCoach: state?.randomCoach ?? null,
+          randomCoach,
         })
         navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
       } else {
@@ -147,7 +154,7 @@ export function ClientConfirmBooking() {
               sessionType,
               price: price ?? 0,
               promoCode: promo?.code ?? null,
-              randomCoach: state?.randomCoach ?? null,
+              randomCoach,
             },
             displayPrice: promo?.finalAmount ?? price ?? 0,
             sessionLabel,
@@ -172,6 +179,46 @@ export function ClientConfirmBooking() {
           <Row label="Time" value={`${String(slot.startTime).slice(0,5)} – ${String(slot.endTime).slice(0,5)}`} />
           <Row label="Session type" value={sessionLabel} />
         </Card>
+
+        {state.requireCoachChoice && (
+          <Card>
+            <p className="text-xs font-medium text-ink-600 mb-3">Who should train you?</p>
+            <div className="relative">
+              <button onClick={() => setCoachDropdownOpen(o => !o)}
+                className={`w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-card border-2
+                            text-sm font-semibold transition-colors ${
+                  coachChoice ? 'border-teal-600 bg-teal-50 text-teal-700' : 'border-ink-200 text-ink-500'
+                }`}>
+                <span className="inline-flex items-center gap-2">
+                  {coachChoice === 'RANDOM' && <Shuffle className="w-4 h-4" />}
+                  {coachChoice === 'SPECIFIC' && <User className="w-4 h-4" />}
+                  {coachChoice === 'RANDOM' ? 'Let the gym assign (Random)'
+                    : coachChoice === 'SPECIFIC' ? `Book with ${state.coachName}`
+                    : 'Choose Random or a specific coach'}
+                </span>
+                <ChevronDown className={`w-4 h-4 flex-shrink-0 transition-transform ${coachDropdownOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {coachDropdownOpen && (
+                <div className="absolute left-0 right-0 mt-1.5 bg-white rounded-card border border-ink-200
+                                shadow-card-md z-10 overflow-hidden">
+                  {([
+                    { value: 'RANDOM' as const, label: 'Let the gym assign (Random)', icon: <Shuffle className="w-4 h-4" /> },
+                    { value: 'SPECIFIC' as const, label: `Book with ${state.coachName}`, icon: <User className="w-4 h-4" /> },
+                  ]).map(opt => (
+                    <button key={opt.value}
+                      onClick={() => { setCoachChoice(opt.value); setCoachDropdownOpen(false) }}
+                      className="w-full flex items-center justify-between gap-2 px-3.5 py-3 text-sm text-left
+                                 text-ink-900 hover:bg-teal-50 transition-colors border-b border-ink-100 last:border-0">
+                      <span className="inline-flex items-center gap-2">{opt.icon} {opt.label}</span>
+                      {coachChoice === opt.value && <Check className="w-4 h-4 text-teal-600" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </Card>
+        )}
 
         <Card>
           <p className="text-xs font-medium text-ink-600 mb-1">Session price</p>
@@ -278,7 +325,7 @@ export function ClientConfirmBooking() {
       </div>
 
       <div className="px-5 pb-6 pt-3 border-t border-ink-100">
-        <Button fullWidth disabled={submitting || loadingPrice || insufficientCredit} onClick={handleConfirm}>
+        <Button fullWidth disabled={submitting || loadingPrice || insufficientCredit || coachChoiceMissing} onClick={handleConfirm}>
           {submitting ? 'Booking…'
             : payMethod === 'PACKAGE' ? 'Book with Package'
             : payMethod === 'CREDIT' ? 'Book with My Credit'

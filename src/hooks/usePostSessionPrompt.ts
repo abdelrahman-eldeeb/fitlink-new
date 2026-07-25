@@ -77,16 +77,20 @@ export function usePostSessionPrompt(
   useEffect(reload, [profileId])
 
   useEffect(() => {
-    const done = getDone(doneKey)
-    const needsPrompt = bookings.find(
-      (b) => b.status === 'CONFIRMED' && isPast(b.scheduledEnd) && !done.has(b.id)
-    )
-    setPromptBooking(needsPrompt ?? null)
+    // Clients no longer self-complete a session — completion is coach-only
+    // or automatic (30-min timeout), so this popup is coach-only too.
+    if (role === 'COACH') {
+      const done = getDone(doneKey)
+      const needsPrompt = bookings.find(
+        (b) => b.status === 'CONFIRMED' && isPast(b.scheduledEnd) && !done.has(b.id)
+      )
+      setPromptBooking(needsPrompt ?? null)
+    }
 
-    // US-13a — a client also needs a rating chance for sessions that were
-    // completed by the COACH (in-person), which never touch this client's
-    // own handleComplete/rating step above.
-    if (role === 'CLIENT' && !needsPrompt) {
+    // US-13a — a client needs a rating chance for every completed session,
+    // whether completed by the coach or auto-completed by the system —
+    // neither touches this client's own rating step above.
+    if (role === 'CLIENT') {
       const needsRating = bookings.find((b) => b.status === 'COMPLETED' && !isRated(b.id))
       setRatingBooking(needsRating ?? null)
 

@@ -39,10 +39,6 @@ export function PostSessionPrompt({
         <PostSessionPopup
           promptBooking={promptBooking}
           busyId={busyId}
-          // US-21 — in-person completion stays coach-confirmed; a client
-          // can only self-complete an online session.
-          canComplete={role === 'COACH' || promptBooking.sessionType === 'ONLINE'
-            || promptBooking.sessionType === 'ASSESSMENT_ONLINE'}
           onComplete={() => handleComplete(promptBooking.id)}
           onDismiss={() => setPromptBooking(null)}
         />
@@ -177,11 +173,10 @@ function PackageRatingPopup({
 }
 
 function PostSessionPopup({
-  promptBooking, busyId, canComplete, onComplete, onDismiss,
+  promptBooking, busyId, onComplete, onDismiss,
 }: {
   promptBooking: BookingResponse
   busyId: string | null
-  canComplete: boolean
   onComplete: () => void
   onDismiss: () => void
 }) {
@@ -195,19 +190,13 @@ function PostSessionPopup({
           })}
         </p>
         <div className="space-y-3">
-          {canComplete ? (
-            <Button fullWidth disabled={busyId === `complete-${promptBooking.id}`} onClick={onComplete}>
-              {busyId === `complete-${promptBooking.id}` ? 'Saving…' : (
-                <span className="inline-flex items-center justify-center gap-1.5">
-                  <Check className="w-4 h-4" /> Mark as completed
-                </span>
-              )}
-            </Button>
-          ) : (
-            <p className="text-xs text-ink-500 text-center">
-              Your coach will mark this in-person session as completed.
-            </p>
-          )}
+          <Button fullWidth disabled={busyId === `complete-${promptBooking.id}`} onClick={onComplete}>
+            {busyId === `complete-${promptBooking.id}` ? 'Saving…' : (
+              <span className="inline-flex items-center justify-center gap-1.5">
+                <Check className="w-4 h-4" /> Mark as completed
+              </span>
+            )}
+          </Button>
           <button className="w-full text-xs text-ink-500 py-2" onClick={onDismiss}>
             Remind me later
           </button>

@@ -16,8 +16,16 @@ type Tab = 'coaches' | 'gyms'
 
 export function ClientExplore() {
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [tab, setTab] = useState<Tab>(searchParams.get('tab') === 'gyms' ? 'gyms' : 'coaches')
+
+  // Keep the URL in sync with the selected tab so browsing back from a gym/
+  // coach's profile restores the tab the client was actually on, instead of
+  // always resetting to the Coaches default.
+  function selectTab(t: Tab) {
+    setTab(t)
+    setSearchParams(t === 'gyms' ? { tab: 'gyms' } : {})
+  }
 
   // Shared search bar — matches name OR city
   const [search, setSearch] = useState('')
@@ -69,7 +77,7 @@ export function ClientExplore() {
           {(['coaches', 'gyms'] as Tab[]).map(t => (
             <button
               key={t}
-              onClick={() => setTab(t)}
+              onClick={() => selectTab(t)}
               className={`flex-1 py-2 text-sm font-semibold rounded-full transition-colors ${
                 tab === t
                   ? 'bg-teal-600 text-white'

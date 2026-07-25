@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Phone, Check } from 'lucide-react'
+import { Phone, Check, Flag } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Spinner } from '../../components/Spinner'
 import { LineChart } from '../../components/LineChart'
+import { PromptModal } from '../../components/PromptModal'
 import { useAuth } from '../../context/AuthContext'
 import { clientsApi } from '../../api/clients'
 import { healthApi } from '../../api/health'
 import { bookingsApi } from '../../api/bookings'
+import { disputesApi } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import type { ClientDetailResponse, HealthMetricResponse, HealthNoteResponse, BookingResponse } from '../../types'
 
@@ -25,7 +27,7 @@ function InfoRow({ label, value }: { label: string; value: string | null | undef
 
 export function CoachClientDetail() {
   const { clientProfileId } = useParams()
-  const { profileId } = useAuth()
+  const { user, profileId } = useAuth()
   const [client, setClient] = useState<ClientDetailResponse | null>(null)
   const [metrics, setMetrics] = useState<HealthMetricResponse[]>([])
   const [notes, setNotes] = useState<HealthNoteResponse[]>([])
@@ -34,6 +36,11 @@ export function CoachClientDetail() {
   const [savingNoteId, setSavingNoteId] = useState<number | null>(null)
   const [noteError, setNoteError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [disputedIds, setDisputedIds] = useState<Set<number>>(new Set())
+  const [reportingBookingId, setReportingBookingId] = useState<number | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+
+  function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
 
   useEffect(() => {
     if (!clientProfileId || !profileId) return
@@ -50,12 +57,17 @@ export function CoachClientDetail() {
       setCompletedBookings(completed)
 
       const drafts: Record<number, string> = {}
-      await Promise.all(completed.map(b =>
+      const disputed = new Set<number>()
+      await Promise.all(completed.map(b => Promise.all([
         bookingsApi.getSessionNote(b.id, profileId)
           .then(note => { drafts[b.id] = note.noteText })
-          .catch(() => {})
-      ))
+          .catch(() => {}),
+        disputesApi.getByBookingId(b.id)
+          .then(() => disputed.add(b.id))
+          .catch(() => {}),
+      ])))
       setNoteDrafts(drafts)
+      setDisputedIds(disputed)
     }).finally(() => setLoading(false))
   }, [clientProfileId, profileId])
 
@@ -71,12 +83,31 @@ export function CoachClientDetail() {
     }
   }
 
+  async function handleReportIssue(reason: string) {
+    if (!reportingBookingId || !user) return
+    const bookingId = reportingBookingId
+    setReportingBookingId(null)
+    try {
+      await disputesApi.raise({ bookingId, raisedByUserId: user.id, reason })
+      setDisputedIds(prev => new Set(prev).add(bookingId))
+      showToast('Issue reported to admin.')
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'Could not submit report.')
+    }
+  }
+
   if (loading) return <Spinner />
   if (!client) return null
 
   return (
     <div>
       <TopHeader title={client.fullName} />
+      {toast && (
+        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[60] bg-teal-50 border border-teal-100
+                        text-teal-700 text-sm rounded-xl px-4 py-3 shadow-lg max-w-[90%]">
+          {toast}
+        </div>
+      )}
       <div className="px-5 space-y-4 pb-8">
 
         <Card className="flex items-center gap-4">
@@ -176,14 +207,28 @@ export function CoachClientDetail() {
                       className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
                                  focus:border-teal-500 resize-none"
                     />
-                    <Button className="mt-2 h-9 text-sm" disabled={savingNoteId === b.id}
-                      onClick={() => handleSaveNote(b.id)}>
-                      {savingNoteId === b.id ? 'Saving…' : (
-                        <span className="inline-flex items-center justify-center gap-1.5">
-                          <Check className="w-3.5 h-3.5" /> Save note
+                    <div className="flex gap-2 mt-2">
+                      <Button className="flex-1 h-9 text-sm" disabled={savingNoteId === b.id}
+                        onClick={() => handleSaveNote(b.id)}>
+                        {savingNoteId === b.id ? 'Saving…' : (
+                          <span className="inline-flex items-center justify-center gap-1.5">
+                            <Check className="w-3.5 h-3.5" /> Save note
+                          </span>
+                        )}
+                      </Button>
+                      {disputedIds.has(b.id) ? (
+                        <span className="flex-1 h-9 flex items-center justify-center text-xs text-ink-500">
+                          Issue reported
                         </span>
+                      ) : (
+                        <Button variant="outline" className="flex-1 h-9 text-sm"
+                          onClick={() => setReportingBookingId(b.id)}>
+                          <span className="inline-flex items-center justify-center gap-1.5">
+                            <Flag className="w-3.5 h-3.5" /> Report an issue
+                          </span>
+                        </Button>
                       )}
-                    </Button>
+                    </div>
                   </Card>
                 ))}
             </div>
@@ -213,6 +258,14 @@ export function CoachClientDetail() {
           </div>
         )}
       </div>
+
+      <PromptModal
+        open={reportingBookingId !== null}
+        title="Report an issue"
+        label="What happened?"
+        onCancel={() => setReportingBookingId(null)}
+        onConfirm={handleReportIssue}
+      />
     </div>
   )
 }
