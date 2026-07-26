@@ -33,7 +33,7 @@ export const bookingsApi = {
   cancel: (bookingId: number) =>
     api.patch<BookingResponse>(`/api/bookings/${bookingId}/cancel`),
 
-  complete: (bookingId: number, completedBy: 'COACH' | 'CLIENT' = 'COACH') =>
+  complete: (bookingId: number, completedBy: 'COACH' | 'SYSTEM' = 'COACH') =>
     api.patch<BookingResponse>(`/api/bookings/${bookingId}/complete`, { completedBy }),
 
   saveSessionNote: (bookingId: number, coachProfileId: number, noteText: string) =>
@@ -48,4 +48,7 @@ export const bookingsApi = {
 
   confirmAssignment: (bookingId: number) =>
     api.patch<BookingResponse>(`/api/bookings/${bookingId}/confirm-assignment`),
+
+  reassignCoach: (bookingId: number, coachProfileId: number) =>
+    api.patch<BookingResponse>(`/api/bookings/${bookingId}/reassign-coach`, { coachProfileId }),
 }

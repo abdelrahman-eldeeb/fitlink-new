@@ -5,9 +5,14 @@ import { Button } from '../../components/Button'
 import { Spinner, ErrorBanner } from '../../components/Spinner'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
+import { coachesApi } from '../../api/coaches'
 import { sessionTypesApi } from '../../api/sessionTypes'
 import type { PricingResponse } from '../../api/sessionTypes'
 import type { AvailabilitySlotResponse, SessionTypeResponse } from '../../types'
+
+function isIndividualSessionType(name: string) {
+  return name.toLowerCase().includes('individual')
+}
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -34,6 +39,7 @@ export function CoachAvailability() {
   const [sessionTypes, setSessionTypes]   = useState<SessionTypeResponse[]>([])
   const [prices, setPrices]               = useState<Record<number, string>>({})
   const [savingPrices, setSavingPrices]   = useState(false)
+  const [gymAffiliated, setGymAffiliated] = useState(false)
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
 
@@ -41,13 +47,15 @@ export function CoachAvailability() {
     if (!profileId) return
     setLoading(true)
     try {
-      const [slotList, types, existing] = await Promise.all([
+      const [slotList, types, existing, coach] = await Promise.all([
         bookingsApi.listOpenSlots(profileId),
         sessionTypesApi.listActive('COACH'),
         sessionTypesApi.getCoachPricing(profileId).catch(() => [] as PricingResponse[]),
+        coachesApi.getById(profileId),
       ])
       setSlots(slotList)
       setSessionTypes(types)
+      setGymAffiliated(coach.affiliatedGymId != null)
       const map: Record<number, string> = {}
       types.forEach(t => {
         const found = existing.find(p => p.sessionTypeId === t.id)
@@ -92,6 +100,7 @@ export function CoachAvailability() {
     setSavingPrices(true)
     try {
       const entries = sessionTypes
+        .filter(t => !(gymAffiliated && isIndividualSessionType(t.name)))
         .filter(t => prices[t.id] && parseFloat(prices[t.id]) > 0)
         .map(t => ({ sessionTypeId: t.id, priceEgp: parseFloat(prices[t.id]) }))
       await sessionTypesApi.saveCoachPricing(profileId, entries)
@@ -121,17 +130,31 @@ export function CoachAvailability() {
                 Set your price per session type. Clients will see this before booking.
               </p>
               <div className="space-y-3">
-                {sessionTypes.map(t => (
-                  <div key={t.id} className="flex items-center gap-3">
-                    <span className="text-sm text-ink-700 flex-1">{t.name}</span>
-                    <span className="text-xs text-ink-400">EGP</span>
-                    <input type="number" min="0" step="0.01"
-                      value={prices[t.id] ?? ''}
-                      onChange={e => setPrices(p => ({ ...p, [t.id]: e.target.value }))}
-                      placeholder="0.00"
-                      className="w-24 h-9 px-2 text-right rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
-                  </div>
-                ))}
+                {sessionTypes.map(t => {
+                  const gymSet = gymAffiliated && isIndividualSessionType(t.name)
+                  return (
+                    <div key={t.id} className="flex items-center gap-3">
+                      <span className="text-sm text-ink-700 flex-1">
+                        {t.name}
+                        {gymSet && <span className="block text-xs text-ink-400">Set by your gym</span>}
+                      </span>
+                      {gymSet ? (
+                        <span className="text-sm font-medium text-ink-500">
+                          {prices[t.id] ? `EGP ${prices[t.id]}` : 'Not set yet'}
+                        </span>
+                      ) : (
+                        <>
+                          <span className="text-xs text-ink-400">EGP</span>
+                          <input type="number" min="0" step="0.01"
+                            value={prices[t.id] ?? ''}
+                            onChange={e => setPrices(p => ({ ...p, [t.id]: e.target.value }))}
+                            placeholder="0.00"
+                            className="w-24 h-9 px-2 text-right rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                        </>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
               <Button fullWidth className="mt-4" disabled={savingPrices} onClick={handleSavePricing}>
                 {savingPrices ? 'Saving…' : 'Save Pricing'}

@@ -34,8 +34,9 @@ import { CoachLayout } from '../layouts/CoachLayout'
 import { CoachHome } from '../pages/coach/Home'
 import { CoachAvailability } from '../pages/coach/Availability'
 import { CoachMyBookings } from '../pages/coach/MyBookings'
-import { CoachClientWorkoutPlan } from '../pages/coach/ClientWorkoutPlan'
+import { CoachBookingWorkoutPlan } from '../pages/coach/BookingWorkoutPlan'
 import { CoachClientDetail } from '../pages/coach/ClientDetail'
+import { CoachClients } from '../pages/coach/Clients'
 import { CoachGymDetail } from '../pages/coach/GymDetail'
 import { CoachTemplates } from '../pages/coach/Templates'
 import { CoachPackages } from '../pages/coach/Packages'
@@ -52,6 +53,7 @@ import { GymPendingAssignments } from '../pages/gym/PendingAssignments'
 import { GymPositions } from '../pages/gym/Positions'
 import { GymClasses } from '../pages/gym/Classes'
 import { GymBrowseCoaches } from '../pages/gym/BrowseCoaches'
+import { GymCoaches } from '../pages/gym/Coaches'
 import { GymCoachDetail } from '../pages/gym/CoachDetail'
 import { GymClientDetail } from '../pages/gym/ClientDetail'
 import { GymProfile } from '../pages/gym/Profile'
@@ -115,7 +117,8 @@ const router = createBrowserRouter([
       { path: 'home',                            element: <CoachHome /> },
       { path: 'availability',                    element: <CoachAvailability /> },
       { path: 'bookings',                        element: <CoachMyBookings /> },
-      { path: 'clients/:clientProfileId/plan',   element: <CoachClientWorkoutPlan /> },
+      { path: 'clients',                          element: <CoachClients /> },
+      { path: 'bookings/:bookingId/plan',         element: <CoachBookingWorkoutPlan /> },
       { path: 'clients/:clientProfileId/profile', element: <CoachClientDetail /> },
       { path: 'gyms/:gymId',                     element: <CoachGymDetail /> },
       { path: 'templates',                       element: <CoachTemplates /> },
@@ -138,6 +141,7 @@ const router = createBrowserRouter([
       { path: 'positions',      element: <GymPositions /> },
       { path: 'classes',        element: <GymClasses /> },
       { path: 'browse-coaches', element: <GymBrowseCoaches /> },
+      { path: 'coaches',        element: <GymCoaches /> },
       { path: 'coaches/:coachProfileId', element: <GymCoachDetail /> },
       { path: 'clients/:clientProfileId/profile', element: <GymClientDetail /> },
       { path: 'memberships',    element: <GymMemberships /> },

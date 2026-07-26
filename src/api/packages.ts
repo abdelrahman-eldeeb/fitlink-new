@@ -3,6 +3,7 @@ import type {
   CoachPackageResponse, CreateCoachPackageRequest,
   ClientPackageResponse, PurchasePackageRequest,
   PackageCancellationDecisionResponse, AssignPackageCoachRequest,
+  CoachPackageClientResponse,
 } from '../types'
 
 export const packagesApi = {
@@ -24,6 +25,9 @@ export const packagesApi = {
 
   listForClient: (clientProfileId: number) =>
     api.get<ClientPackageResponse[]>(`/api/clients/${clientProfileId}/packages`),
+
+  listClientsForCoach: (coachProfileId: number) =>
+    api.get<CoachPackageClientResponse[]>(`/api/coaches/${coachProfileId}/package-clients`),
 
   listPendingCancellations: (coachProfileId: number) =>
     api.get<PackageCancellationDecisionResponse[]>(

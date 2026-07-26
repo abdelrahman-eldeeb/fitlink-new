@@ -1,17 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Phone, Check, Flag } from 'lucide-react'
+import { Phone, Check } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Spinner } from '../../components/Spinner'
 import { LineChart } from '../../components/LineChart'
-import { PromptModal } from '../../components/PromptModal'
 import { useAuth } from '../../context/AuthContext'
 import { clientsApi } from '../../api/clients'
 import { healthApi } from '../../api/health'
 import { bookingsApi } from '../../api/bookings'
-import { disputesApi } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import type { ClientDetailResponse, HealthMetricResponse, HealthNoteResponse, BookingResponse } from '../../types'
 
@@ -27,7 +25,7 @@ function InfoRow({ label, value }: { label: string; value: string | null | undef
 
 export function CoachClientDetail() {
   const { clientProfileId } = useParams()
-  const { user, profileId } = useAuth()
+  const { profileId } = useAuth()
   const [client, setClient] = useState<ClientDetailResponse | null>(null)
   const [metrics, setMetrics] = useState<HealthMetricResponse[]>([])
   const [notes, setNotes] = useState<HealthNoteResponse[]>([])
@@ -36,11 +34,12 @@ export function CoachClientDetail() {
   const [savingNoteId, setSavingNoteId] = useState<number | null>(null)
   const [noteError, setNoteError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
-  const [disputedIds, setDisputedIds] = useState<Set<number>>(new Set())
-  const [reportingBookingId, setReportingBookingId] = useState<number | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
+  const [selectedNoteBookingId, setSelectedNoteBookingId] = useState<number | null>(null)
+  const [editingNoteId, setEditingNoteId] = useState<number | null>(null)
 
-  function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
+  function isNoteEditable(booking: BookingResponse) {
+    return Date.now() < new Date(booking.scheduledEnd).getTime() + 24 * 60 * 60 * 1000
+  }
 
   useEffect(() => {
     if (!clientProfileId || !profileId) return
@@ -57,17 +56,12 @@ export function CoachClientDetail() {
       setCompletedBookings(completed)
 
       const drafts: Record<number, string> = {}
-      const disputed = new Set<number>()
-      await Promise.all(completed.map(b => Promise.all([
+      await Promise.all(completed.map(b =>
         bookingsApi.getSessionNote(b.id, profileId)
           .then(note => { drafts[b.id] = note.noteText })
-          .catch(() => {}),
-        disputesApi.getByBookingId(b.id)
-          .then(() => disputed.add(b.id))
-          .catch(() => {}),
-      ])))
+          .catch(() => {})
+      ))
       setNoteDrafts(drafts)
-      setDisputedIds(disputed)
     }).finally(() => setLoading(false))
   }, [clientProfileId, profileId])
 
@@ -76,23 +70,11 @@ export function CoachClientDetail() {
     setSavingNoteId(bookingId); setNoteError(null)
     try {
       await bookingsApi.saveSessionNote(bookingId, profileId, noteDrafts[bookingId] ?? '')
+      setEditingNoteId(null)
     } catch (err) {
       setNoteError(err instanceof ApiError ? err.message : 'Could not save note.')
     } finally {
       setSavingNoteId(null)
-    }
-  }
-
-  async function handleReportIssue(reason: string) {
-    if (!reportingBookingId || !user) return
-    const bookingId = reportingBookingId
-    setReportingBookingId(null)
-    try {
-      await disputesApi.raise({ bookingId, raisedByUserId: user.id, reason })
-      setDisputedIds(prev => new Set(prev).add(bookingId))
-      showToast('Issue reported to admin.')
-    } catch (err) {
-      showToast(err instanceof ApiError ? err.message : 'Could not submit report.')
     }
   }
 
@@ -102,12 +84,6 @@ export function CoachClientDetail() {
   return (
     <div>
       <TopHeader title={client.fullName} />
-      {toast && (
-        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[60] bg-teal-50 border border-teal-100
-                        text-teal-700 text-sm rounded-xl px-4 py-3 shadow-lg max-w-[90%]">
-          {toast}
-        </div>
-      )}
       <div className="px-5 space-y-4 pb-8">
 
         <Card className="flex items-center gap-4">
@@ -183,7 +159,9 @@ export function CoachClientDetail() {
         {completedBookings.length > 0 && (
           <div>
             <p className="font-semibold text-ink-900 mb-2">Session Notes</p>
-            <p className="text-xs text-ink-500 mb-2">Private — only visible to you.</p>
+            <p className="text-xs text-ink-500 mb-2">
+              Private — only visible to you. Notes can only be added or edited within a day of the session.
+            </p>
             {noteError && (
               <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mb-2">
                 {noteError}
@@ -192,45 +170,72 @@ export function CoachClientDetail() {
             <div className="space-y-2">
               {completedBookings
                 .sort((a, b) => new Date(b.scheduledStart).getTime() - new Date(a.scheduledStart).getTime())
-                .map(b => (
-                  <Card key={b.id}>
-                    <p className="text-xs font-semibold text-ink-500 uppercase mb-2">
-                      {new Date(b.scheduledStart).toLocaleDateString(undefined, {
-                        weekday: 'short', month: 'short', day: 'numeric',
-                      })}
-                    </p>
-                    <textarea
-                      value={noteDrafts[b.id] ?? ''}
-                      onChange={e => setNoteDrafts(prev => ({ ...prev, [b.id]: e.target.value }))}
-                      placeholder="Add a private note about this session…"
-                      rows={3}
-                      className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
-                                 focus:border-teal-500 resize-none"
-                    />
-                    <div className="flex gap-2 mt-2">
-                      <Button className="flex-1 h-9 text-sm" disabled={savingNoteId === b.id}
-                        onClick={() => handleSaveNote(b.id)}>
-                        {savingNoteId === b.id ? 'Saving…' : (
-                          <span className="inline-flex items-center justify-center gap-1.5">
-                            <Check className="w-3.5 h-3.5" /> Save note
-                          </span>
-                        )}
-                      </Button>
-                      {disputedIds.has(b.id) ? (
-                        <span className="flex-1 h-9 flex items-center justify-center text-xs text-ink-500">
-                          Issue reported
-                        </span>
-                      ) : (
-                        <Button variant="outline" className="flex-1 h-9 text-sm"
-                          onClick={() => setReportingBookingId(b.id)}>
-                          <span className="inline-flex items-center justify-center gap-1.5">
-                            <Flag className="w-3.5 h-3.5" /> Report an issue
-                          </span>
-                        </Button>
+                .map(b => {
+                  const selected = selectedNoteBookingId === b.id
+                  const editable = isNoteEditable(b)
+                  const hasNote = Boolean(noteDrafts[b.id]?.trim())
+                  const editing = editingNoteId === b.id
+                  return (
+                    <Card key={b.id}>
+                      <button className="w-full flex justify-between items-center text-left"
+                        onClick={() => {
+                          setSelectedNoteBookingId(selected ? null : b.id)
+                          setEditingNoteId(null)
+                        }}>
+                        <div>
+                          <p className="text-xs font-semibold text-ink-500 uppercase">
+                            {new Date(b.scheduledStart).toLocaleDateString(undefined, {
+                              weekday: 'short', month: 'short', day: 'numeric',
+                            })}
+                          </p>
+                          <p className="text-xs text-ink-400 mt-0.5">
+                            {editable ? (hasNote ? 'Note added — editable' : 'No note yet — editable')
+                              : (hasNote ? 'Note added' : 'No note — window closed')}
+                          </p>
+                        </div>
+                        <span className="text-xs text-teal-600 font-semibold">{selected ? 'Hide ↑' : 'Open →'}</span>
+                      </button>
+
+                      {selected && (
+                        <div className="mt-3 pt-3 border-t border-ink-100">
+                          {editing ? (
+                            <>
+                              <textarea
+                                value={noteDrafts[b.id] ?? ''}
+                                onChange={e => setNoteDrafts(prev => ({ ...prev, [b.id]: e.target.value }))}
+                                placeholder="Add a private note about this session…"
+                                rows={3}
+                                autoFocus
+                                className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
+                                           focus:border-teal-500 resize-none"
+                              />
+                              <Button className="w-full h-9 text-sm mt-2" disabled={savingNoteId === b.id}
+                                onClick={() => handleSaveNote(b.id)}>
+                                {savingNoteId === b.id ? 'Saving…' : (
+                                  <span className="inline-flex items-center justify-center gap-1.5">
+                                    <Check className="w-3.5 h-3.5" /> Save note
+                                  </span>
+                                )}
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              <p className="text-sm text-ink-700 bg-ink-50 rounded-xl px-3 py-2">
+                                {hasNote ? noteDrafts[b.id] : 'No note was added for this session.'}
+                              </p>
+                              {editable && (
+                                <Button variant="outline" className="w-full h-9 text-sm mt-2"
+                                  onClick={() => setEditingNoteId(b.id)}>
+                                  Edit
+                                </Button>
+                              )}
+                            </>
+                          )}
+                        </div>
                       )}
-                    </div>
-                  </Card>
-                ))}
+                    </Card>
+                  )
+                })}
             </div>
           </div>
         )}
@@ -258,14 +263,6 @@ export function CoachClientDetail() {
           </div>
         )}
       </div>
-
-      <PromptModal
-        open={reportingBookingId !== null}
-        title="Report an issue"
-        label="What happened?"
-        onCancel={() => setReportingBookingId(null)}
-        onConfirm={handleReportIssue}
-      />
     </div>
   )
 }

@@ -202,10 +202,18 @@ export function CoachMyBookings() {
 
                   {b.status === 'CONFIRMED' && isFuture(b.scheduledEnd) && (
                     <Link
-                      to={`/coach/clients/${b.clientProfileId}/plan`}
+                      to={`/coach/bookings/${b.id}/plan`}
                       className="text-xs text-teal-700 font-semibold mt-2 inline-block"
                     >
                       Manage workout plan →
+                    </Link>
+                  )}
+                  {b.status === 'COMPLETED' && (
+                    <Link
+                      to={`/coach/bookings/${b.id}/plan`}
+                      className="text-xs text-teal-700 font-semibold mt-2 inline-block"
+                    >
+                      View workout plan →
                     </Link>
                   )}
 

@@ -2,6 +2,7 @@ import { api } from './client'
 import type {
   CreateMembershipTierRequest, MembershipTierResponse,
   PurchaseMembershipRequest, ClientMembershipResponse,
+  GymMembershipPurchaseResponse,
 } from '../types'
 
 export const membershipsApi = {
@@ -19,4 +20,7 @@ export const membershipsApi = {
 
   listForClient: (clientProfileId: number) =>
     api.get<ClientMembershipResponse[]>(`/api/clients/${clientProfileId}/memberships`),
+
+  listPurchasesForGym: (gymId: number) =>
+    api.get<GymMembershipPurchaseResponse[]>(`/api/gyms/${gymId}/membership-purchases`),
 }

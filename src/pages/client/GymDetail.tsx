@@ -22,7 +22,7 @@ import { ApiError } from '../../api/client'
 import type {
   ClassScheduleResponse, GymResponse, GymRatingResponse, MembershipTierResponse,
   CoachProfileResponse, CoachPackageResponse, CoachRatingResponse, PackageRatingResponse,
-  AvailabilitySlotResponse,
+  AvailabilitySlotResponse, ClientMembershipResponse,
 } from '../../types'
 
 type PayMethod = 'VISA' | 'CASH'
@@ -46,6 +46,7 @@ export function ClientGymDetail() {
   const [gymPackages, setGymPackages] = useState<CoachPackageResponse[]>([])
   const [coachReviews, setCoachReviews] = useState<CoachRatingResponse[]>([])
   const [packageReviews, setPackageReviews] = useState<PackageRatingResponse[]>([])
+  const [ownedMemberships, setOwnedMemberships] = useState<ClientMembershipResponse[]>([])
   const [error,   setError]   = useState<string | null>(null)
   const [toast,   setToast]   = useState<string | null>(null)
   const [activePanel, setActivePanel] = useState<Panel | null>(null)
@@ -88,7 +89,8 @@ export function ClientGymDetail() {
     membershipsApi.listForGym(id).then(list => setTiers(list.filter(t => t.isActive))).catch(() => {})
     gymsApi.listAffiliatedCoaches(id).then(setCoaches).catch(() => {})
     packagesApi.listGymUsePackages(id).then(setGymPackages).catch(() => {})
-  }, [gymId])
+    if (profileId) membershipsApi.listForClient(profileId).then(setOwnedMemberships).catch(() => {})
+  }, [gymId, profileId])
 
   // Once we know the affiliated coaches, pull their session + package reviews too
   useEffect(() => {
@@ -210,6 +212,10 @@ export function ClientGymDetail() {
   }
 
   if (!gym) return <Spinner />
+
+  // Owning an active membership at this gym blocks buying another one.
+  const hasActiveMembershipAtGym = ownedMemberships.some(m =>
+    m.gymId === gym.id && new Date(m.expiresAt) > new Date())
 
   const membershipFilteredPackages = membershipCoach === 'RANDOM'
     ? gymPackages
@@ -333,7 +339,10 @@ export function ClientGymDetail() {
                           <p className="text-xs text-ink-500">{t.durationDays} days access</p>
                           <p className="text-sm font-semibold text-teal-700 mt-1">{formatEGP(t.price)}</p>
                         </div>
-                        <Button className="h-10 px-5" onClick={() => setBuyingTier(t)}>Buy</Button>
+                        <Button className="h-10 px-5" disabled={hasActiveMembershipAtGym}
+                          onClick={() => setBuyingTier(t)}>
+                          {hasActiveMembershipAtGym ? 'Active' : 'Buy'}
+                        </Button>
                       </div>
                     </Card>
                   ))}

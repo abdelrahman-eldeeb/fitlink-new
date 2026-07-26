@@ -20,6 +20,9 @@ export const gymsApi = {
   listAffiliatedCoaches: (gymId: number) =>
     api.get<CoachProfileResponse[]>(`/api/gyms/${gymId}/coaches`),
 
+  removeCoach: (gymId: number, coachProfileId: number) =>
+    api.patch<CoachProfileResponse>(`/api/gyms/${gymId}/coaches/${coachProfileId}/remove`),
+
   updateGym: (gymId: number, req: UpdateGymRequest) =>
     api.patch<GymResponse>(`/api/gyms/${gymId}`, req),
 

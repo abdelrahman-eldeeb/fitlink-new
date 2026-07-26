@@ -4,13 +4,15 @@ import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
+import { SelectField } from '../../components/Fields'
 import { Badge, statusTone } from '../../components/Badge'
 import { Spinner, ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { useAuth } from '../../context/AuthContext'
 import { schedulesApi } from '../../api/schedules'
+import { gymsApi } from '../../api/gyms'
 import type { ClassRegistrantResponse } from '../../api/schedules'
-import type { ClassScheduleResponse } from '../../types'
+import type { ClassScheduleResponse, CoachProfileResponse } from '../../types'
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -36,9 +38,13 @@ export function GymClasses() {
   const [endTime,    setEndTime]    = useState('')
   const [totalSlots, setTotalSlots] = useState('10')
   const [priceEgp,   setPriceEgp]   = useState('')
+  const [coachProfileId, setCoachProfileId] = useState('')
 
   const [expandedId, setExpandedId] = useState<number | null>(null)
   const [registrantsByClass, setRegistrantsByClass] = useState<Record<number, ClassRegistrantResponse[]>>({})
+
+  const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
+  const [autoAssignCoaches, setAutoAssignCoaches] = useState(true)
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
 
@@ -60,6 +66,12 @@ export function GymClasses() {
 
   useEffect(() => { load() }, [profileId])
 
+  useEffect(() => {
+    if (!profileId) return
+    gymsApi.listAffiliatedCoaches(profileId).then(setCoaches).catch(() => {})
+    gymsApi.getById(profileId).then(g => setAutoAssignCoaches(g.autoAssignCoaches)).catch(() => {})
+  }, [profileId])
+
   // Minimum time is current time when class is today, otherwise unrestricted
   const isToday    = classDate === todayStr()
   const minTime    = isToday ? currentTimeStr() : '00:00'
@@ -77,6 +89,10 @@ export function GymClasses() {
       setError('End time must be after start time.')
       return
     }
+    if (!autoAssignCoaches && !coachProfileId) {
+      setError('Choose a coach for this class.')
+      return
+    }
 
     setCreating(true)
     try {
@@ -86,11 +102,11 @@ export function GymClasses() {
         startTime,
         endTime,
         totalSlots: parseInt(totalSlots),
-        coachProfileId: null,
+        coachProfileId: coachProfileId ? Number(coachProfileId) : null,
         priceEgp: priceEgp ? parseFloat(priceEgp) : 0,
       })
       setClassName(''); setClassDate(''); setStartTime('')
-      setEndTime(''); setTotalSlots('10'); setPriceEgp('')
+      setEndTime(''); setTotalSlots('10'); setPriceEgp(''); setCoachProfileId('')
       showToast('Class scheduled')
       await load()
     } catch (e: any) {
@@ -163,7 +179,16 @@ export function GymClasses() {
                     className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
                 </div>
               </div>
-              <Button fullWidth disabled={creating || !className || !classDate || !startTime || !endTime}
+              {!autoAssignCoaches && (
+                <SelectField label="Coach" required value={coachProfileId}
+                  onChange={e => setCoachProfileId(e.target.value)}>
+                  <option value="">Choose a coach…</option>
+                  {coaches.map(c => <option key={c.id} value={c.id}>{c.fullName}</option>)}
+                </SelectField>
+              )}
+              <Button fullWidth
+                disabled={creating || !className || !classDate || !startTime || !endTime
+                  || (!autoAssignCoaches && !coachProfileId)}
                 onClick={handleCreate}>
                 {creating ? 'Scheduling…' : 'Schedule Class'}
               </Button>
@@ -192,6 +217,9 @@ export function GymClasses() {
                     })}
                     {' · '}{String(c.startTime).slice(0,5)} – {String(c.endTime).slice(0,5)}
                   </p>
+                  {c.coachFullName && (
+                    <p className="text-xs text-ink-500">Coach: {c.coachFullName}</p>
+                  )}
                   {c.priceEgp != null && parseFloat(String(c.priceEgp)) > 0 && (
                     <p className="text-sm font-semibold text-teal-700 mt-1">
                       EGP {parseFloat(String(c.priceEgp)).toFixed(2)}

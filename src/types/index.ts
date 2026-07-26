@@ -157,6 +157,7 @@ export interface GymResponse {
   pendingRejectionReason: string | null
   averageRating: number | null
   ratingCount: number
+  autoAssignCoaches: boolean
 }
 
 export interface RegisterGymRequest {
@@ -188,6 +189,7 @@ export interface UpdateGymRequest {
   governorate: string
   googleMapsUrl: string | null
   bio?: string | null
+  autoAssignCoaches?: boolean | null
 }
 
 export type PositionStatus = 'OPEN' | 'CLOSED'
@@ -254,9 +256,10 @@ export interface BookingResponse {
   scheduledEnd: string
   price: number
   googleCalendarEventId: string | null
-  completedBy: 'COACH' | 'CLIENT' | null
+  completedBy: 'COACH' | 'SYSTEM' | null
   clientPackageId: number | null
   coachAssignmentPending: boolean
+  clientMembershipId: number | null
 }
 
 export interface SessionNoteResponse {
@@ -273,6 +276,7 @@ export interface CreateBookingRequest {
   sessionType: string
   price: number
   clientPackageId?: number | null
+  clientMembershipId?: number | null
   promoCode?: string | null
   useCredit?: boolean | null
   randomCoach?: boolean | null
@@ -368,14 +372,13 @@ export interface ExerciseItem {
 
 export interface WorkoutPlanResponse {
   id: number
+  bookingId: number
   name: string
   notes: string | null
-  isActive: boolean
   exercises: ExerciseItem[]
 }
 
 export interface CreateWorkoutPlanRequest {
-  clientProfileId: number
   name: string
   notes: string | null
   exercises: ExerciseItem[]
@@ -394,7 +397,6 @@ export interface CreateTemplateRequest {
 
 export interface ApplyTemplateRequest {
   templateId: number
-  clientProfileId: number
 }
 
 // ---------------------------------------------------------------------
@@ -409,6 +411,8 @@ export interface ClassScheduleResponse {
   totalSlots: number
   availableSlots: number
   priceEgp: number | null        // ← added: set by gym when scheduling
+  coachProfileId: number | null
+  coachFullName: string | null
 }
 
 export interface CreateClassScheduleRequest {
@@ -637,6 +641,18 @@ export interface AssignPackageCoachRequest {
   coachPackageId: number
 }
 
+export interface CoachPackageClientResponse {
+  id: number
+  clientProfileId: number
+  clientFullName: string
+  coachPackageId: number
+  packageName: string
+  packageType: PackageType
+  sessionsRemaining: number | null
+  expiresAt: string | null
+  purchasedAt: string
+}
+
 export interface PackageCancellationDecisionResponse {
   id: number
   bookingId: number
@@ -678,6 +694,18 @@ export interface ClientMembershipResponse {
   tierName: string
   gymId: number
   gymName: string
+  startsAt: string
+  expiresAt: string
+  pricePaid: number
+  purchasedAt: string
+}
+
+export interface GymMembershipPurchaseResponse {
+  id: number
+  clientProfileId: number
+  clientFullName: string
+  membershipTierId: number
+  tierName: string
   startsAt: string
   expiresAt: string
   pricePaid: number

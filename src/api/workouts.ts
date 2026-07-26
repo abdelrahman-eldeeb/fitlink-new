@@ -8,13 +8,11 @@ import type {
 } from '../types'
 
 export const workoutsApi = {
-  createPlan: (coachProfileId: number, req: CreateWorkoutPlanRequest) =>
-    api.post<WorkoutPlanResponse>(`/api/coaches/${coachProfileId}/workout-plans`, req),
+  assignPlan: (coachProfileId: number, bookingId: number, req: CreateWorkoutPlanRequest) =>
+    api.put<WorkoutPlanResponse>(`/api/coaches/${coachProfileId}/bookings/${bookingId}/workout-plan`, req),
 
-  getActivePlan: (clientProfileId: number) =>
-    api.get<WorkoutPlanResponse>(`/api/clients/${clientProfileId}/workout-plans/active`),
-
-  deactivatePlan: (planId: number) => api.patch<void>(`/api/workout-plans/${planId}/deactivate`),
+  getPlanForBooking: (bookingId: number) =>
+    api.get<WorkoutPlanResponse>(`/api/bookings/${bookingId}/workout-plan`),
 
   createTemplate: (coachProfileId: number, req: CreateTemplateRequest) =>
     api.post<TemplateResponse>(`/api/coaches/${coachProfileId}/workout-templates`, req),
@@ -22,6 +20,7 @@ export const workoutsApi = {
   listTemplates: (coachProfileId: number) =>
     api.get<TemplateResponse[]>(`/api/coaches/${coachProfileId}/workout-templates`),
 
-  applyTemplate: (coachProfileId: number, req: ApplyTemplateRequest) =>
-    api.post<WorkoutPlanResponse>(`/api/coaches/${coachProfileId}/workout-templates/apply`, req),
+  applyTemplate: (coachProfileId: number, bookingId: number, req: ApplyTemplateRequest) =>
+    api.post<WorkoutPlanResponse>(
+      `/api/coaches/${coachProfileId}/bookings/${bookingId}/workout-plan/apply-template`, req),
 }

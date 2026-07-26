@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CreditCard, Banknote, ClipboardList, Wallet, ChevronDown, Check, Shuffle, User } from 'lucide-react'
+import { CreditCard, Banknote, ClipboardList, Wallet, ChevronDown, Check, Shuffle, User, BadgeCheck } from 'lucide-react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -10,9 +10,11 @@ import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
 import { sessionTypesApi } from '../../api/sessionTypes'
 import { packagesApi } from '../../api/packages'
+import { membershipsApi } from '../../api/memberships'
+import { coachesApi } from '../../api/coaches'
 import { usersApi } from '../../api/users'
 import { ApiError } from '../../api/client'
-import type { AvailabilitySlotResponse, ClientPackageResponse } from '../../types'
+import type { AvailabilitySlotResponse, ClientPackageResponse, ClientMembershipResponse } from '../../types'
 import type { PricingResponse } from '../../api/sessionTypes'
 
 interface ConfirmState {
@@ -36,7 +38,7 @@ function isOnlineSessionType(sessionType: string | undefined) {
   return sessionType?.includes('ONLINE') ?? false
 }
 
-type PayMethod = 'VISA' | 'CASH' | 'PACKAGE' | 'CREDIT'
+type PayMethod = 'VISA' | 'CASH' | 'PACKAGE' | 'CREDIT' | 'MEMBERSHIP'
 
 export function ClientConfirmBooking() {
   const { coachProfileId } = useParams()
@@ -57,6 +59,8 @@ export function ClientConfirmBooking() {
   const [error, setError]             = useState<string | null>(null)
   const [usablePackages, setUsablePackages] = useState<ClientPackageResponse[]>([])
   const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null)
+  const [usableMemberships, setUsableMemberships] = useState<ClientMembershipResponse[]>([])
+  const [selectedMembershipId, setSelectedMembershipId] = useState<number | null>(null)
   const [promo, setPromo] = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
   const [creditBalance, setCreditBalance] = useState<number | null>(null)
   const [coachChoice, setCoachChoice] = useState<'RANDOM' | 'SPECIFIC' | null>(null)
@@ -97,6 +101,21 @@ export function ClientConfirmBooking() {
     usersApi.getClientProfile(user.id).then(p => setCreditBalance(p.creditBalance)).catch(() => {})
   }, [user])
 
+  // Memberships only cover in-person sessions with a coach at the same gym.
+  useEffect(() => {
+    if (!profileId || !coachProfileId || sessionIsOnline) { setUsableMemberships([]); return }
+    Promise.all([
+      coachesApi.getById(Number(coachProfileId)),
+      membershipsApi.listForClient(profileId),
+    ]).then(([coach, memberships]) => {
+      if (coach.affiliatedGymId == null) { setUsableMemberships([]); return }
+      const now = new Date()
+      setUsableMemberships(memberships.filter(m =>
+        m.gymId === coach.affiliatedGymId && new Date(m.expiresAt) > now
+      ))
+    }).catch(() => setUsableMemberships([]))
+  }, [profileId, coachProfileId, sessionIsOnline])
+
   if (!slot || !profileId || !coachProfileId || !sessionType) {
     return <ErrorBanner message="Missing booking details — go back and pick a slot again." />
   }
@@ -118,6 +137,17 @@ export function ClientConfirmBooking() {
           sessionType: sessionType!,
           price: price ?? 0,
           clientPackageId: selectedPackageId,
+          randomCoach,
+        })
+        navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
+      } else if (payMethod === 'MEMBERSHIP') {
+        if (!selectedMembershipId) { setError('Select a membership to use.'); return }
+        const booking = await bookingsApi.createBooking({
+          clientProfileId: profileId!,
+          availabilitySlotId: slot!.id,
+          sessionType: sessionType!,
+          price: 0,
+          clientMembershipId: selectedMembershipId,
           randomCoach,
         })
         navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
@@ -238,7 +268,7 @@ export function ClientConfirmBooking() {
           )}
         </Card>
 
-        {payMethod !== 'PACKAGE' && payMethod !== 'CREDIT' && price !== null && price > 0 && (
+        {payMethod !== 'PACKAGE' && payMethod !== 'CREDIT' && payMethod !== 'MEMBERSHIP' && price !== null && price > 0 && (
           <PromoCodeField
             coachProfileId={Number(coachProfileId)}
             amount={price}
@@ -297,6 +327,23 @@ export function ClientConfirmBooking() {
                 <span className="text-xs text-ink-500">EGP {(creditBalance ?? 0).toFixed(2)} available</span>
               </button>
             )}
+            {usableMemberships.length > 0 && (
+              <button onClick={() => {
+                setPayMethod('MEMBERSHIP')
+                setPromo(null)
+                if (!selectedMembershipId) setSelectedMembershipId(usableMemberships[0].id)
+              }}
+                className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
+                            transition-colors ${
+                  payMethod === 'MEMBERSHIP' ? 'border-teal-600 bg-teal-50' : 'border-ink-200'
+                }`}>
+                <BadgeCheck className="w-5 h-5 text-teal-600" />
+                <span className={`text-sm font-semibold ${payMethod === 'MEMBERSHIP' ? 'text-teal-700' : 'text-ink-900'}`}>
+                  Membership
+                </span>
+                <span className="text-xs text-ink-500">Free, once a day</span>
+              </button>
+            )}
           </div>
 
           {payMethod === 'CREDIT' && insufficientCredit && (
@@ -321,6 +368,25 @@ export function ClientConfirmBooking() {
               ))}
             </div>
           )}
+
+          {payMethod === 'MEMBERSHIP' && usableMemberships.length > 0 && (
+            <div className="mt-3 pt-3 border-t border-ink-100 space-y-2">
+              {usableMemberships.map(m => (
+                <button key={m.id} onClick={() => setSelectedMembershipId(m.id)}
+                  className={`w-full flex justify-between items-center p-2.5 rounded-xl border text-left ${
+                    selectedMembershipId === m.id ? 'border-teal-500 bg-teal-50' : 'border-ink-200'
+                  }`}>
+                  <span className="text-sm font-medium text-ink-900">{m.tierName}</span>
+                  <span className="text-xs text-ink-500">
+                    expires {new Date(m.expiresAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                  </span>
+                </button>
+              ))}
+              <p className="text-xs text-ink-500">
+                Free with your membership — limited to one membership-covered session per day.
+              </p>
+            </div>
+          )}
         </Card>
       </div>
 
@@ -328,6 +394,7 @@ export function ClientConfirmBooking() {
         <Button fullWidth disabled={submitting || loadingPrice || insufficientCredit || coachChoiceMissing} onClick={handleConfirm}>
           {submitting ? 'Booking…'
             : payMethod === 'PACKAGE' ? 'Book with Package'
+            : payMethod === 'MEMBERSHIP' ? 'Book with Membership'
             : payMethod === 'CREDIT' ? 'Book with My Credit'
             : payMethod === 'CASH' ? 'Book (Pay by Cash)' : 'Proceed to Payment'}
         </Button>

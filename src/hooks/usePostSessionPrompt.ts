@@ -106,7 +106,8 @@ export function usePostSessionPrompt(
   async function handleComplete(bookingId: number) {
     setBusyId(`complete-${bookingId}`)
     try {
-      await bookingsApi.complete(bookingId, role)
+      // Only coaches manually complete now — clients just rate (see promptBooking above).
+      await bookingsApi.complete(bookingId, 'COACH')
       markDone(doneKey, bookingId)
       setPromptBooking(null)
       showToast('Session marked as completed')

@@ -1,0 +1,101 @@
+import { useEffect, useState } from 'react'
+import { Users, X, Check } from 'lucide-react'
+import { TopHeader } from '../../components/TopHeader'
+import { Card } from '../../components/Card'
+import { Button } from '../../components/Button'
+import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { EmptyState } from '../../components/EmptyState'
+import { StarRating } from '../../components/StarRating'
+import { VerifiedBadge } from '../../components/VerifiedBadge'
+import { useAuth } from '../../context/AuthContext'
+import { gymsApi } from '../../api/gyms'
+import { ApiError } from '../../api/client'
+import type { CoachProfileResponse } from '../../types'
+
+export function GymCoaches() {
+  const { profileId } = useAuth()
+  const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [removingId, setRemovingId] = useState<number | null>(null)
+  const [confirmingId, setConfirmingId] = useState<number | null>(null)
+
+  function load() {
+    if (!profileId) return
+    gymsApi.listAffiliatedCoaches(profileId).then(setCoaches).finally(() => setLoading(false))
+  }
+  useEffect(load, [profileId])
+
+  async function handleRemove(coachProfileId: number) {
+    if (!profileId) return
+    setRemovingId(coachProfileId)
+    setError(null)
+    try {
+      await gymsApi.removeCoach(profileId, coachProfileId)
+      setConfirmingId(null)
+      load()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not remove this coach.')
+    } finally {
+      setRemovingId(null)
+    }
+  }
+
+  if (loading) return <Spinner />
+
+  return (
+    <div>
+      <TopHeader title="Coaches" subtitle="Coaches affiliated with your gym" showBack={false} />
+      <div className="px-5 pb-6">
+        {error && <ErrorBanner message={error} />}
+        {coaches.length === 0 ? (
+          <EmptyState icon={<Users className="w-6 h-6 text-teal-600" />} title="No affiliated coaches yet" />
+        ) : (
+          <div className="space-y-2">
+            {coaches.map(c => (
+              <Card key={c.id}>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <p className="font-semibold text-ink-900 truncate">{c.fullName}</p>
+                      {c.isVerifiedTopCoach && <VerifiedBadge />}
+                    </div>
+                    {c.ratingCount > 0 && (
+                      <div className="flex items-center gap-1 mt-0.5">
+                        <StarRating value={c.averageRating ?? 0} size={12} />
+                        <span className="text-xs text-ink-400">({c.ratingCount})</span>
+                      </div>
+                    )}
+                    {c.specialtyNames.length > 0 && (
+                      <p className="text-xs text-ink-500 truncate">{c.specialtyNames.join(', ')}</p>
+                    )}
+                    {c.city && <p className="text-xs text-ink-400">{c.city}</p>}
+                  </div>
+
+                  {confirmingId === c.id ? (
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <Button className="h-9 px-3 text-xs" disabled={removingId === c.id}
+                        onClick={() => handleRemove(c.id)}>
+                        {removingId === c.id ? '…' : (
+                          <span className="inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Confirm</span>
+                        )}
+                      </Button>
+                      <button className="text-xs text-ink-500 font-medium" onClick={() => setConfirmingId(null)}>
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button className="text-xs text-red-600 font-semibold flex-shrink-0"
+                      onClick={() => setConfirmingId(c.id)}>
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

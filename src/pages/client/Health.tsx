@@ -10,8 +10,17 @@ import { LineChart } from '../../components/LineChart'
 import { useAuth } from '../../context/AuthContext'
 import { healthApi } from '../../api/health'
 import { workoutsApi } from '../../api/workouts'
+import { bookingsApi } from '../../api/bookings'
 import { ApiError } from '../../api/client'
-import type { ActivityLevel, HealthMetricResponse, HealthNoteResponse, NoteType, WorkoutPlanResponse } from '../../types'
+import type {
+  ActivityLevel, HealthMetricResponse, HealthNoteResponse, NoteType,
+  BookingResponse, WorkoutPlanResponse,
+} from '../../types'
+
+interface SessionPlan {
+  booking: BookingResponse
+  plan: WorkoutPlanResponse
+}
 
 const ACTIVITY_LEVELS: ActivityLevel[] = [
   'SEDENTARY', 'LIGHTLY_ACTIVE', 'MODERATELY_ACTIVE', 'VERY_ACTIVE', 'EXTRA_ACTIVE',
@@ -21,7 +30,8 @@ export function ClientHealth() {
   const { profileId } = useAuth()
   const [metrics, setMetrics]     = useState<HealthMetricResponse[]>([])
   const [notes, setNotes]         = useState<HealthNoteResponse[]>([])
-  const [plan, setPlan]           = useState<WorkoutPlanResponse | null>(null)
+  const [sessionPlans, setSessionPlans] = useState<SessionPlan[]>([])
+  const [selectedPlanBookingId, setSelectedPlanBookingId] = useState<number | null>(null)
   const [loading, setLoading]     = useState(true)
   const [error, setError]         = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -42,9 +52,20 @@ export function ClientHealth() {
     Promise.all([
       healthApi.getProgressSeries(profileId),
       healthApi.listNotes(profileId),
-      workoutsApi.getActivePlan(profileId).catch(() => null),
+      bookingsApi.listForClient(profileId),
     ])
-      .then(([m, n, p]) => { setMetrics(m); setNotes(n); setPlan(p) })
+      .then(async ([m, n, bookings]) => {
+        setMetrics(m); setNotes(n)
+        const relevant = bookings.filter(b => b.status === 'CONFIRMED' || b.status === 'COMPLETED')
+        const withPlans: SessionPlan[] = []
+        await Promise.all(relevant.map(booking =>
+          workoutsApi.getPlanForBooking(booking.id)
+            .then(plan => { withPlans.push({ booking, plan }) })
+            .catch(() => {})
+        ))
+        withPlans.sort((a, b) => new Date(b.booking.scheduledStart).getTime() - new Date(a.booking.scheduledStart).getTime())
+        setSessionPlans(withPlans)
+      })
       .finally(() => setLoading(false))
   }
 
@@ -274,27 +295,51 @@ export function ClientHealth() {
           )}
         </div>
 
-        {/* Workout plan */}
+        {/* Workout plans — one per booked session your coach assigned one for */}
         <div>
-          <p className="font-semibold text-ink-900 mb-2">Current Workout Plan</p>
-          {!plan ? (
-            <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No active plan"
-              description="Your coach hasn't assigned one yet." />
+          <p className="font-semibold text-ink-900 mb-2">Workout Plans</p>
+          {sessionPlans.length === 0 ? (
+            <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No plans yet"
+              description="Your coach hasn't assigned one for any of your sessions yet." />
           ) : (
-            <Card>
-              <p className="font-semibold text-ink-900">{plan.name}</p>
-              {plan.notes && <p className="text-sm text-ink-500 mt-1">{plan.notes}</p>}
-              <div className="mt-3 space-y-2">
-                {plan.exercises.map((ex, i) => (
-                  <div key={i} className="flex justify-between text-sm border-t border-ink-100 pt-2">
-                    <span className="text-ink-900 font-medium">{ex.name}</span>
-                    <span className="text-ink-500">
-                      {ex.sets ?? '-'}×{ex.reps ?? '-'} · {ex.restSeconds ?? 0}s rest
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </Card>
+            <div className="space-y-2">
+              {sessionPlans.map(({ booking, plan }) => {
+                const selected = selectedPlanBookingId === booking.id
+                return (
+                  <Card key={booking.id}>
+                    <button className="w-full flex justify-between items-center text-left"
+                      onClick={() => setSelectedPlanBookingId(selected ? null : booking.id)}>
+                      <div>
+                        <p className="text-sm font-semibold text-ink-900">{plan.name}</p>
+                        <p className="text-xs text-ink-500">
+                          {new Date(booking.scheduledStart).toLocaleDateString(undefined, {
+                            weekday: 'short', month: 'short', day: 'numeric',
+                          })}
+                          {' · '}{booking.status === 'COMPLETED' ? 'Completed' : 'Upcoming'}
+                        </p>
+                      </div>
+                      <span className="text-xs text-teal-600 font-semibold">{selected ? 'Hide ↑' : 'Open →'}</span>
+                    </button>
+
+                    {selected && (
+                      <div className="mt-3 pt-3 border-t border-ink-100">
+                        {plan.notes && <p className="text-sm text-ink-500 mb-2">{plan.notes}</p>}
+                        <div className="space-y-2">
+                          {plan.exercises.map((ex, i) => (
+                            <div key={i} className="flex justify-between text-sm border-t border-ink-100 pt-2 first:border-0 first:pt-0">
+                              <span className="text-ink-900 font-medium">{ex.name}</span>
+                              <span className="text-ink-500">
+                                {ex.sets ?? '-'}×{ex.reps ?? '-'} · {ex.restSeconds ?? 0}s rest
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </Card>
+                )
+              })}
+            </div>
           )}
         </div>
       </div>

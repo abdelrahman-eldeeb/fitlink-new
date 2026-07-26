@@ -16,6 +16,7 @@ import {
   CalendarIcon,
   EnvelopeIcon,
   ProfileIcon,
+  UsersIcon,
 } from '../../components/Icons'
 import type { BookingResponse, CoachProfileResponse, PackageCancellationDecisionResponse } from '../../types'
 
@@ -117,6 +118,9 @@ export function CoachHome() {
           </QuickAction>
           <QuickAction to="/coach/bookings" label="My Bookings">
             <CalendarIcon active size={22} />
+          </QuickAction>
+          <QuickAction to="/coach/clients" label="My Clients">
+            <UsersIcon active size={22} />
           </QuickAction>
           <QuickAction to="/coach/jobs" label="Find Gym Jobs">
             <BriefcaseIcon active size={22} />
