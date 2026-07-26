@@ -1,5 +1,6 @@
 package com.example.fitlink.workout.model;
 
+import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
 import jakarta.persistence.*;
@@ -11,8 +12,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A structured workout program assigned by a coach to one specific client
- * (US-07a). Exercises are owned and cascaded by this entity.
+ * A structured workout program a coach assigns for one specific booked
+ * session — editable only while that booking is still CONFIRMED (upcoming);
+ * once the session completes it becomes a read-only record. Exercises are
+ * owned and cascaded by this entity.
  */
 @Entity
 @Table(name = "workout_plans")
@@ -27,6 +30,10 @@ public class WorkoutPlan {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "booking_id", nullable = false, unique = true)
+    private Booking booking;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "coach_profile_id", nullable = false)
     private CoachProfile coach;
@@ -40,10 +47,6 @@ public class WorkoutPlan {
 
     @Column(length = 2000)
     private String notes;
-
-    @Column(name = "is_active", nullable = false)
-    @Builder.Default
-    private Boolean isActive = true;
 
     @OneToMany(mappedBy = "workoutPlan", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("orderIndex ASC")

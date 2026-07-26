@@ -20,9 +20,9 @@ public final class WorkoutDtos {
     ) {
     }
 
-    /** US-07a — coach assigns a structured plan to one specific client. */
+    /** Coach assigns a structured plan to one specific booked session —
+     *  only allowed while that booking is still upcoming (CONFIRMED). */
     public record CreateWorkoutPlanRequest(
-            Long clientProfileId,
             String name,
             String notes,
             List<ExerciseItem> exercises
@@ -31,9 +31,9 @@ public final class WorkoutDtos {
 
     public record WorkoutPlanResponse(
             Long id,
+            Long bookingId,
             String name,
             String notes,
-            Boolean isActive,
             List<ExerciseItem> exercises
     ) {
     }
@@ -52,10 +52,9 @@ public final class WorkoutDtos {
     ) {
     }
 
-    /** US-07b — coach clones a template into a fresh plan for a given client. */
+    /** US-07b — coach clones a template into a fresh plan for a given booking. */
     public record ApplyTemplateRequest(
-            Long templateId,
-            Long clientProfileId
+            Long templateId
     ) {
     }
 }

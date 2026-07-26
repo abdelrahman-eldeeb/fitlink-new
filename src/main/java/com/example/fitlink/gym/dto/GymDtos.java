@@ -39,7 +39,8 @@ public final class GymDtos {
             String approvalStatus,
             String pendingRejectionReason,
             java.math.BigDecimal averageRating,   // US-13b — null until first rating
-            Integer ratingCount
+            Integer ratingCount,
+            Boolean autoAssignCoaches
     ) {}
 
     public record UpdateGymRequest(
@@ -50,7 +51,8 @@ public final class GymDtos {
             String city,
             String governorate,
             String googleMapsUrl,
-            String bio
+            String bio,
+            Boolean autoAssignCoaches
     ) {}
 
     public record CreateGymPositionRequest(

@@ -119,6 +119,6 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
         return new GymResponse(g.getId(), g.getBusinessName(), g.getBuildingNumber(),
                 g.getStreetName(), g.getArea(), g.getAddress(), g.getCity(),
                 g.getGovernorate(), g.getGoogleMapsUrl(), g.getBio(), g.getApprovalStatus().name(),
-                pendingRejection, g.getAverageRating(), g.getRatingCount());
+                pendingRejection, g.getAverageRating(), g.getRatingCount(), g.getAutoAssignCoaches());
     }
 }

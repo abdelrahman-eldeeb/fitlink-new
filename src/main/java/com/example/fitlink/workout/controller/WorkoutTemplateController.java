@@ -32,12 +32,12 @@ public class WorkoutTemplateController {
         return ResponseEntity.ok(workoutTemplateService.listForCoach(coachProfileId));
     }
 
-    /** US-07b — assign the same template to a new client without recreating it. */
-    @PostMapping("/api/coaches/{coachProfileId}/workout-templates/apply")
-    public ResponseEntity<WorkoutPlanResponse> applyTemplateToClient(
+    /** US-07b — apply a template to one booking's plan without rebuilding it by hand. */
+    @PostMapping("/api/coaches/{coachProfileId}/bookings/{bookingId}/workout-plan/apply-template")
+    public ResponseEntity<WorkoutPlanResponse> applyTemplateToBooking(
             @PathVariable Long coachProfileId,
+            @PathVariable Long bookingId,
             @RequestBody ApplyTemplateRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(workoutTemplateService.applyTemplateToClient(coachProfileId, request));
+        return ResponseEntity.ok(workoutTemplateService.applyTemplateToBooking(coachProfileId, bookingId, request));
     }
 }

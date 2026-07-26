@@ -86,4 +86,19 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     /** Auto-completion timeout: sessions still CONFIRMED well past their end time. */
     List<Booking> findByStatusAndScheduledEndBefore(BookingStatus status, LocalDateTime cutoff);
+
+    /** A client's gym membership covers at most one free session per day. */
+    @Query("""
+            SELECT CASE WHEN COUNT(b) > 0 THEN true ELSE false END
+            FROM Booking b
+            WHERE b.client.id           = :clientId
+              AND b.clientMembership IS NOT NULL
+              AND b.scheduledStart     >= :dayStart
+              AND b.scheduledStart      < :dayEnd
+              AND b.status             <> 'CANCELLED'
+            """)
+    boolean existsMembershipFundedBookingForClientOnDay(
+            @Param("clientId") Long clientId,
+            @Param("dayStart") LocalDateTime dayStart,
+            @Param("dayEnd")   LocalDateTime dayEnd);
 }

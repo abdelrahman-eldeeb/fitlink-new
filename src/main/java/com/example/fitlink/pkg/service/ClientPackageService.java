@@ -1,6 +1,7 @@
 package com.example.fitlink.pkg.service;
 
 import com.example.fitlink.pkg.dto.PackageDtos.ClientPackageResponse;
+import com.example.fitlink.pkg.dto.PackageDtos.CoachPackageClientResponse;
 import com.example.fitlink.pkg.dto.PackageDtos.PurchasePackageRequest;
 import com.example.fitlink.pkg.model.ClientPackage;
 
@@ -28,4 +29,7 @@ public interface ClientPackageService {
 
     /** Gym assigns (or reassigns) which coach's package a "Random" purchase resolves to. */
     ClientPackageResponse assignCoach(Long clientPackageId, Long newCoachPackageId);
+
+    /** Coach-facing — every client currently holding one of this coach's packages. */
+    List<CoachPackageClientResponse> listForCoach(Long coachProfileId);
 }

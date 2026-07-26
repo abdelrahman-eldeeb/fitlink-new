@@ -39,4 +39,8 @@ public interface BookingService {
      *  booking time (by whichever slot the client picked), this just clears
      *  the pending flag. */
     BookingResponse confirmAssignment(Long bookingId);
+
+    /** Gym manually assigns a pending booking to a different coach — only
+     *  valid if that coach has a matching open slot at the same date/time. */
+    BookingResponse reassignCoach(Long bookingId, Long newCoachProfileId);
 }

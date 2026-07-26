@@ -36,4 +36,17 @@ public final class MembershipDtos {
             BigDecimal pricePaid,
             LocalDateTime purchasedAt
     ) {}
+
+    /** Gym-facing view of who bought which of its membership tiers. */
+    public record GymMembershipPurchaseResponse(
+            Long id,
+            Long clientProfileId,
+            String clientFullName,
+            Long membershipTierId,
+            String tierName,
+            LocalDateTime startsAt,
+            LocalDateTime expiresAt,
+            BigDecimal pricePaid,
+            LocalDateTime purchasedAt
+    ) {}
 }

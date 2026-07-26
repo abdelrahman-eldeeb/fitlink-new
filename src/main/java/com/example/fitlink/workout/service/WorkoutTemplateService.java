@@ -14,6 +14,7 @@ public interface WorkoutTemplateService {
 
     List<TemplateResponse> listForCoach(Long coachProfileId);
 
-    /** US-07b — clones the template's exercises into a brand new WorkoutPlan for the client. */
-    WorkoutPlanResponse applyTemplateToClient(Long coachProfileId, ApplyTemplateRequest request);
+    /** US-07b — clones the template's exercises into the plan for one booking
+     *  (only while that booking is still upcoming). */
+    WorkoutPlanResponse applyTemplateToBooking(Long coachProfileId, Long bookingId, ApplyTemplateRequest request);
 }

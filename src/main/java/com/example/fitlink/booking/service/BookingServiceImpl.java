@@ -11,6 +11,8 @@ import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.booking.repository.SessionNoteRepository;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.membership.model.ClientMembership;
+import com.example.fitlink.membership.repository.ClientMembershipRepository;
 import com.example.fitlink.penalty.service.PenaltyService;
 import com.example.fitlink.pkg.model.ClientPackage;
 import com.example.fitlink.pkg.service.ClientPackageService;
@@ -22,6 +24,7 @@ import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.ClientProfileRepository;
 import com.example.fitlink.user.repository.CoachProfileRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +41,7 @@ public class BookingServiceImpl implements BookingService {
     private final ClientProfileRepository     clientProfileRepository;
     private final SessionNoteRepository       sessionNoteRepository;
     private final CoachProfileRepository      coachProfileRepository;
+    private final ClientMembershipRepository  clientMembershipRepository;
     private final PenaltyService              penaltyService;
     private final ClientPackageService        clientPackageService;
     private final PackageCancellationService  packageCancellationService;
@@ -106,6 +110,35 @@ public class BookingServiceImpl implements BookingService {
             }
         }
 
+        // A gym membership covers one free in-person session per day —
+        // mutually exclusive with every other payment method.
+        ClientMembership clientMembership = null;
+        if (request.clientMembershipId() != null) {
+            if (clientPackage != null || useCredit) {
+                throw new ConflictException("Cannot combine a membership with a package or credit payment.");
+            }
+            clientMembership = clientMembershipRepository.findById(request.clientMembershipId())
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Membership not found: " + request.clientMembershipId()));
+            if (!clientMembership.getClient().getId().equals(clientId)) {
+                throw new ConflictException("This membership doesn't belong to this client.");
+            }
+            if (clientMembership.getExpiresAt().isBefore(LocalDateTime.now())) {
+                throw new ConflictException("This membership has expired.");
+            }
+            CoachProfile coach = slot.getCoach();
+            if (coach.getAffiliatedGym() == null
+                    || !coach.getAffiliatedGym().getId().equals(clientMembership.getGym().getId())) {
+                throw new ConflictException("This membership isn't valid with this coach.");
+            }
+            if (isOnline(sessionType)) {
+                throw new ConflictException("Memberships only cover in-person sessions.");
+            }
+            if (bookingRepository.existsMembershipFundedBookingForClientOnDay(clientId, dayStart, dayEnd)) {
+                throw new ConflictException("You've already used your membership to book a session today.");
+            }
+        }
+
         // ── git Booking entity uses field name "slot", not "availabilitySlot" ──
         Booking booking = bookingRepository.save(Booking.builder()
                 .client(client)
@@ -115,18 +148,20 @@ public class BookingServiceImpl implements BookingService {
                 .status(BookingStatus.CONFIRMED)
                 .scheduledStart(LocalDateTime.of(slot.getSlotDate(), slot.getStartTime()))
                 .scheduledEnd(LocalDateTime.of(slot.getSlotDate(), slot.getEndTime()))
-                .price(request.price())
+                .price(clientMembership != null ? BigDecimal.ZERO : request.price())
                 .clientPackage(clientPackage)
+                .clientMembership(clientMembership)
                 .coachAssignmentPending(Boolean.TRUE.equals(request.randomCoach()))
                 .build());
 
         if (useCredit) {
             client.setCreditBalance(client.getCreditBalance().subtract(request.price()));
             clientProfileRepository.save(client);
-        } else if (request.promoCode() != null && !request.promoCode().isBlank() && clientPackage == null) {
-            // US-17 — package/credit-paid bookings don't take a promo (no money
-            // changes hands at booking time for those; the discount would have
-            // nowhere to apply).
+        } else if (request.promoCode() != null && !request.promoCode().isBlank()
+                && clientPackage == null && clientMembership == null) {
+            // US-17 — package/credit/membership-covered bookings don't take a
+            // promo (no money changes hands at booking time for those, the
+            // discount would have nowhere to apply).
             BigDecimal discounted = promoRedemptionService.redeem(request.promoCode(), client.getId(),
                     PromoContextType.BOOKING, booking.getId(), coachId, null, request.price());
             booking.setPrice(discounted);
@@ -176,6 +211,40 @@ public class BookingServiceImpl implements BookingService {
         Booking booking = findBooking(bookingId);
         booking.setCoachAssignmentPending(false);
         return toResponse(bookingRepository.save(booking));
+    }
+
+    @Override
+    @Transactional
+    public BookingResponse reassignCoach(Long bookingId, Long newCoachProfileId) {
+        Booking booking = findBooking(bookingId);
+        if (!Boolean.TRUE.equals(booking.getCoachAssignmentPending())) {
+            throw new ConflictException("This booking isn't awaiting coach assignment.");
+        }
+        CoachProfile newCoach = coachProfileRepository.findById(newCoachProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + newCoachProfileId));
+
+        AvailabilitySlot oldSlot = booking.getAvailabilitySlot();
+        AvailabilitySlot newSlot = availabilitySlotRepository.findOpenSlotForReassignment(
+                newCoachProfileId, oldSlot.getSlotDate(), oldSlot.getStartTime(), oldSlot.getEndTime())
+                .orElseThrow(() -> new ConflictException(
+                        "This coach doesn't have an open slot at this time."));
+
+        try {
+            newSlot.setIsBooked(true);
+            availabilitySlotRepository.saveAndFlush(newSlot);
+            booking.setCoach(newCoach);
+            booking.setAvailabilitySlot(newSlot);
+            booking.setCoachAssignmentPending(false);
+            // saveAndFlush (not save) — forces the unique-constraint check to
+            // happen here, inside the try, instead of silently at commit time.
+            BookingResponse response = toResponse(bookingRepository.saveAndFlush(booking));
+            return response;
+        } catch (DataIntegrityViolationException e) {
+            // A slot that was ever touched by any booking (even cancelled)
+            // can permanently violate the DB's per-slot uniqueness constraint
+            // even if it currently reads as "open" — see AvailabilitySlot docs.
+            throw new ConflictException("This coach's slot at this time can't be used — pick another.");
+        }
     }
 
     @Override
@@ -231,6 +300,9 @@ public class BookingServiceImpl implements BookingService {
         if (booking.getStatus() != BookingStatus.COMPLETED) {
             throw new ConflictException("Notes can only be added to completed sessions.");
         }
+        if (LocalDateTime.now().isAfter(booking.getScheduledEnd().plusDays(1))) {
+            throw new ConflictException("Notes can only be added or edited within a day of the session.");
+        }
 
         SessionNote note = sessionNoteRepository.findByBookingId(bookingId).orElseGet(() -> {
             CoachProfile coach = coachProfileRepository.findById(coachProfileId)
@@ -275,7 +347,8 @@ public class BookingServiceImpl implements BookingService {
                 booking.getGoogleCalendarEventId(),
                 booking.getCompletedBy(),
                 booking.getClientPackage() != null ? booking.getClientPackage().getId() : null,
-                booking.getCoachAssignmentPending()
+                booking.getCoachAssignmentPending(),
+                booking.getClientMembership() != null ? booking.getClientMembership().getId() : null
         );
     }
 

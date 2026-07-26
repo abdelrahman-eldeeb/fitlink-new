@@ -22,11 +22,10 @@ import java.util.List;
 @RequiredArgsConstructor
 /**
  * US-07b - templates are blueprints with no client attached. The
- * interesting part is applyTemplateToClient(): it doesn't create a
+ * interesting part is applyTemplateToBooking(): it doesn't create a
  * WorkoutTemplate copy, it converts the template's exercises into a
  * CreateWorkoutPlanRequest and delegates to WorkoutPlanService - reusing
- * the exact same "deactivate old plan, create new one" logic from there
- * instead of duplicating it.
+ * the exact same assign-or-update logic from there instead of duplicating it.
  */
 public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
 
@@ -60,7 +59,7 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
         return toResponse(workoutTemplateRepository.save(template));
     }
 
-    /** Same issue as WorkoutPlanServiceImpl.getActivePlanForClient() -
+    /** Same issue as WorkoutPlanServiceImpl.getPlanForBooking() -
      *  toResponse() reads template.getExercises(), a lazy collection. */
     @Override
     @Transactional(readOnly = true)
@@ -72,7 +71,7 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
 
     @Override
     @Transactional
-    public WorkoutPlanResponse applyTemplateToClient(Long coachProfileId, ApplyTemplateRequest request) {
+    public WorkoutPlanResponse applyTemplateToBooking(Long coachProfileId, Long bookingId, ApplyTemplateRequest request) {
         WorkoutTemplate template = workoutTemplateRepository.findById(request.templateId())
                 .orElseThrow(() -> new ResourceNotFoundException("Template not found: " + request.templateId()));
 
@@ -81,10 +80,9 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
                         e.getNotes(), e.getOrderIndex()))
                 .toList();
 
-        CreateWorkoutPlanRequest planRequest = new CreateWorkoutPlanRequest(
-                request.clientProfileId(), template.getName(), null, items);
+        CreateWorkoutPlanRequest planRequest = new CreateWorkoutPlanRequest(template.getName(), null, items);
 
-        return workoutPlanService.createPlan(coachProfileId, planRequest);
+        return workoutPlanService.assignOrUpdatePlan(coachProfileId, bookingId, planRequest);
     }
 
     private TemplateResponse toResponse(WorkoutTemplate template) {

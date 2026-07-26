@@ -90,6 +90,13 @@ public class Gym {
     @Builder.Default
     private Integer ratingCount = 0;
 
+    /** true (default) = a client's/class's "no coach chosen" pick is filled
+     *  in automatically (random affiliated coach); false = the gym insists
+     *  on manually assigning a coach for every session and class. */
+    @Column(name = "auto_assign_coaches", nullable = false)
+    @Builder.Default
+    private Boolean autoAssignCoaches = true;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

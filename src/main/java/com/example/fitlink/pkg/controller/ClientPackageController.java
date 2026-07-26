@@ -2,6 +2,7 @@ package com.example.fitlink.pkg.controller;
 
 import com.example.fitlink.pkg.dto.PackageDtos.AssignPackageCoachRequest;
 import com.example.fitlink.pkg.dto.PackageDtos.ClientPackageResponse;
+import com.example.fitlink.pkg.dto.PackageDtos.CoachPackageClientResponse;
 import com.example.fitlink.pkg.dto.PackageDtos.PurchasePackageRequest;
 import com.example.fitlink.pkg.service.ClientPackageService;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,11 @@ public class ClientPackageController {
     @GetMapping("/api/clients/{clientProfileId}/packages")
     public ResponseEntity<List<ClientPackageResponse>> list(@PathVariable Long clientProfileId) {
         return ResponseEntity.ok(clientPackageService.listForClient(clientProfileId));
+    }
+
+    @GetMapping("/api/coaches/{coachProfileId}/package-clients")
+    public ResponseEntity<List<CoachPackageClientResponse>> listForCoach(@PathVariable Long coachProfileId) {
+        return ResponseEntity.ok(clientPackageService.listForCoach(coachProfileId));
     }
 
     @GetMapping("/api/gyms/{gymId}/package-assignments/pending")

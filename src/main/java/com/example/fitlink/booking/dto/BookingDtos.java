@@ -33,10 +33,11 @@ public final class BookingDtos {
             Long availabilitySlotId,
             String sessionType, // "IN_PERSON" or "ONLINE"
             java.math.BigDecimal price,
-            Long clientPackageId, // US-16a — optional; pay via package credit instead of cash/card
-            String promoCode,     // US-17 — optional
-            Boolean useCredit,    // optional; pay via the client's My Credit balance instead
-            Boolean randomCoach   // client picked "Random" on a gym-generated slot; gym assigns/confirms after
+            Long clientPackageId,    // US-16a — optional; pay via package credit instead of cash/card
+            Long clientMembershipId, // optional; free in-person session covered by an active gym membership
+            String promoCode,        // US-17 — optional
+            Boolean useCredit,       // optional; pay via the client's My Credit balance instead
+            Boolean randomCoach      // client picked "Random" on a gym-generated slot; gym assigns/confirms after
     ) {
     }
 
@@ -53,7 +54,8 @@ public final class BookingDtos {
             String googleCalendarEventId,
             String completedBy,   // "COACH" | "SYSTEM" | null
             Long clientPackageId, // US-16a — null for a regular paid booking
-            Boolean coachAssignmentPending
+            Boolean coachAssignmentPending,
+            Long clientMembershipId // null unless this session was covered by a gym membership
     ) {
     }
 
@@ -65,6 +67,11 @@ public final class BookingDtos {
 
     /** "COACH" (manual) or "SYSTEM" (auto-completion timeout). */
     public record CompleteBookingRequest(String completedBy) {
+    }
+
+    /** Gym manually assigns a pending "Random" booking to a specific coach —
+     *  requires that coach to have an open slot at the same date/time. */
+    public record ReassignCoachRequest(Long coachProfileId) {
     }
 
     /** US-20 — a coach's private note about a client, one per booking. */

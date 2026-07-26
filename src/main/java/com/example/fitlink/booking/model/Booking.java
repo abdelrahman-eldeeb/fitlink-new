@@ -1,5 +1,6 @@
 package com.example.fitlink.booking.model;
 
+import com.example.fitlink.membership.model.ClientMembership;
 import com.example.fitlink.pkg.model.ClientPackage;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
@@ -75,6 +76,13 @@ public class Booking {
     @Column(name = "coach_assignment_pending", nullable = false)
     @Builder.Default
     private Boolean coachAssignmentPending = false;
+
+    /** null means a regular paid booking; non-null means the client used an
+     *  active gym membership to cover this in-person session for free
+     *  (capped at one such booking per day — see BookingServiceImpl). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "client_membership_id")
+    private ClientMembership clientMembership;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

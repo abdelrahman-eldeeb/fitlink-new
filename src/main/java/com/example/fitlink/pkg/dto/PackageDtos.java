@@ -49,6 +49,19 @@ public final class PackageDtos {
 
     public record AssignPackageCoachRequest(Long coachPackageId) {}
 
+    /** Coach-facing view of who's currently holding one of their packages. */
+    public record CoachPackageClientResponse(
+            Long id,
+            Long clientProfileId,
+            String clientFullName,
+            Long coachPackageId,
+            String packageName,
+            String packageType,
+            Integer sessionsRemaining,
+            LocalDateTime expiresAt,
+            LocalDateTime purchasedAt
+    ) {}
+
     public record PackageCancellationDecisionRequest(String decision) {} // "RETURN" | "CONSUME"
 
     public record PackageCancellationDecisionResponse(

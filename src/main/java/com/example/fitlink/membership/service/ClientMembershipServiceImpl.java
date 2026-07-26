@@ -3,6 +3,7 @@ package com.example.fitlink.membership.service;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.membership.dto.MembershipDtos.ClientMembershipResponse;
+import com.example.fitlink.membership.dto.MembershipDtos.GymMembershipPurchaseResponse;
 import com.example.fitlink.membership.dto.MembershipDtos.PurchaseMembershipRequest;
 import com.example.fitlink.membership.model.ClientMembership;
 import com.example.fitlink.membership.model.MembershipTier;
@@ -42,6 +43,15 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
         }
 
         LocalDateTime now = LocalDateTime.now();
+
+        // A client can only have one active membership per gym at a time.
+        boolean hasActiveMembershipAtGym = clientMembershipRepository
+                .findByClientIdAndGymId(client.getId(), tier.getGym().getId()).stream()
+                .anyMatch(m -> m.getExpiresAt().isAfter(now));
+        if (hasActiveMembershipAtGym) {
+            throw new ConflictException("You already have an active membership at this gym.");
+        }
+
         ClientMembership saved = clientMembershipRepository.save(ClientMembership.builder()
                 .client(client)
                 .membershipTier(tier)
@@ -65,6 +75,22 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
     @Transactional(readOnly = true)
     public List<ClientMembershipResponse> listForClient(Long clientProfileId) {
         return clientMembershipRepository.findByClientId(clientProfileId).stream().map(this::toResponse).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<GymMembershipPurchaseResponse> listForGym(Long gymId) {
+        return clientMembershipRepository.findByGymId(gymId).stream().map(m -> new GymMembershipPurchaseResponse(
+                m.getId(),
+                m.getClient().getId(),
+                m.getClient().getUser().getFullName(),
+                m.getMembershipTier().getId(),
+                m.getMembershipTier().getName(),
+                m.getStartsAt(),
+                m.getExpiresAt(),
+                m.getPricePaid(),
+                m.getPurchasedAt()
+        )).toList();
     }
 
     private ClientMembershipResponse toResponse(ClientMembership m) {

@@ -1,5 +1,6 @@
 package com.example.fitlink.user.service;
 
+import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.model.ApprovalStatus;
 import com.example.fitlink.specialty.model.Specialty;
@@ -93,6 +94,19 @@ public class CoachServiceImpl implements CoachService {
     public CoachProfileResponse acknowledgeRejection(Long coachProfileId) {
         CoachProfile coach = findCoach(coachProfileId);
         coach.setRejectionSeen(true);
+        return toResponse(coachProfileRepository.save(coach));
+    }
+
+    @Override
+    @Transactional
+    public CoachProfileResponse removeFromGym(Long gymId, Long coachProfileId) {
+        CoachProfile coach = findCoach(coachProfileId);
+        if (coach.getAffiliatedGym() == null || !coach.getAffiliatedGym().getId().equals(gymId)) {
+            throw new ConflictException("This coach is not affiliated with your gym.");
+        }
+        coach.setAffiliatedGym(null);
+        coach.setAffiliatedGymName(null);
+        coach.setIsIndependent(true);
         return toResponse(coachProfileRepository.save(coach));
     }
 

@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
 
 public interface AvailabilitySlotRepository extends JpaRepository<AvailabilitySlot, Long> {
 
@@ -51,4 +52,20 @@ public interface AvailabilitySlotRepository extends JpaRepository<AvailabilitySl
                    "WHERE id = (SELECT availability_slot_id FROM bookings WHERE id = :bookingId)",
            nativeQuery = true)
     void unBookByBookingId(@Param("bookingId") Long bookingId);
+
+    /** Gym coach reassignment — is there an open, never-touched slot for this
+     *  coach at the exact time a pending booking already reserved? */
+    @Query("""
+            SELECT s FROM AvailabilitySlot s
+            WHERE s.coach.id   = :coachProfileId
+              AND s.slotDate   = :slotDate
+              AND s.startTime  = :startTime
+              AND s.endTime    = :endTime
+              AND s.isBooked   = false
+            """)
+    Optional<AvailabilitySlot> findOpenSlotForReassignment(
+            @Param("coachProfileId") Long coachProfileId,
+            @Param("slotDate")       LocalDate slotDate,
+            @Param("startTime")      LocalTime startTime,
+            @Param("endTime")        LocalTime endTime);
 }

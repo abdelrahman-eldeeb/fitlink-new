@@ -4,6 +4,7 @@ import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.pkg.dto.PackageDtos.ClientPackageResponse;
+import com.example.fitlink.pkg.dto.PackageDtos.CoachPackageClientResponse;
 import com.example.fitlink.pkg.dto.PackageDtos.PurchasePackageRequest;
 import com.example.fitlink.pkg.model.ClientPackage;
 import com.example.fitlink.pkg.model.CoachPackage;
@@ -42,6 +43,21 @@ public class ClientPackageServiceImpl implements ClientPackageService {
 
         if (!Boolean.TRUE.equals(coachPackage.getIsActive())) {
             throw new ConflictException("This package is no longer available.");
+        }
+
+        // A client can only have one active package per coach at a time —
+        // owning ANY active package with this coach blocks buying another.
+        LocalDateTime now = LocalDateTime.now();
+        boolean hasActivePackageWithCoach = clientPackageRepository
+                .findByClientIdAndCoachId(client.getId(), coachPackage.getCoach().getId()).stream()
+                .anyMatch(p -> {
+                    boolean notExpired = p.getExpiresAt() == null || p.getExpiresAt().isAfter(now);
+                    boolean hasSessionsLeft = p.getSessionsRemaining() == null
+                            || p.getSessionsRemaining() - bookingRepository.countConfirmedByClientPackageId(p.getId()) > 0;
+                    return notExpired && hasSessionsLeft;
+                });
+        if (hasActivePackageWithCoach) {
+            throw new ConflictException("You already have an active package with this coach.");
         }
 
         ClientPackage saved = clientPackageRepository.save(ClientPackage.builder()
@@ -125,6 +141,22 @@ public class ClientPackageServiceImpl implements ClientPackageService {
         cp.setCoach(newCoachPackage.getCoach());
         cp.setCoachAssignmentPending(false);
         return toResponse(clientPackageRepository.save(cp));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CoachPackageClientResponse> listForCoach(Long coachProfileId) {
+        return clientPackageRepository.findByCoachId(coachProfileId).stream().map(p -> new CoachPackageClientResponse(
+                p.getId(),
+                p.getClient().getId(),
+                p.getClient().getUser().getFullName(),
+                p.getCoachPackage().getId(),
+                p.getCoachPackage().getName(),
+                p.getCoachPackage().getPackageType().name(),
+                p.getSessionsRemaining(),
+                p.getExpiresAt(),
+                p.getPurchasedAt()
+        )).toList();
     }
 
     private ClientPackage findClientPackage(Long clientPackageId) {

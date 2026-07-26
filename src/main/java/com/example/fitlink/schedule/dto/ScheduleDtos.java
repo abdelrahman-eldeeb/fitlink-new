@@ -25,7 +25,9 @@ public final class ScheduleDtos {
             LocalTime endTime,
             int totalSlots,
             int availableSlots,
-            BigDecimal priceEgp           // ← new: shown in client browse + bookings
+            BigDecimal priceEgp,          // ← new: shown in client browse + bookings
+            Long coachProfileId,
+            String coachFullName
     ) {}
 
     public record RegisterForClassRequest(Long clientProfileId, String promoCode) {}

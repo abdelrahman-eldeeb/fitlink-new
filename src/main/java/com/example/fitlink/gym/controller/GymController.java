@@ -24,6 +24,12 @@ public class GymController {
         return ResponseEntity.ok(coachService.listByGym(gymId));
     }
 
+    @PatchMapping("/{gymId}/coaches/{coachProfileId}/remove")
+    public ResponseEntity<CoachProfileResponse> removeCoach(
+            @PathVariable Long gymId, @PathVariable Long coachProfileId) {
+        return ResponseEntity.ok(coachService.removeFromGym(gymId, coachProfileId));
+    }
+
     @PostMapping("/register")
     public ResponseEntity<GymResponse> registerGym(@RequestBody RegisterGymRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(gymService.registerGym(request));

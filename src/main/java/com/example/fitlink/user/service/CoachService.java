@@ -14,4 +14,5 @@ public interface CoachService {
     CoachProfileResponse updateSpecialties(Long coachProfileId, UpdateCoachSpecialtiesRequest request);
     CoachProfileResponse updateProfile(Long coachProfileId, UpdateCoachProfileRequest request);
     CoachProfileResponse acknowledgeRejection(Long coachProfileId);
+    CoachProfileResponse removeFromGym(Long gymId, Long coachProfileId);
 }

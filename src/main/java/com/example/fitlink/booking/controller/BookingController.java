@@ -4,6 +4,7 @@ import com.example.fitlink.booking.dto.BookingDtos.AttachCalendarEventRequest;
 import com.example.fitlink.booking.dto.BookingDtos.BookingResponse;
 import com.example.fitlink.booking.dto.BookingDtos.CompleteBookingRequest;
 import com.example.fitlink.booking.dto.BookingDtos.CreateBookingRequest;
+import com.example.fitlink.booking.dto.BookingDtos.ReassignCoachRequest;
 import com.example.fitlink.booking.dto.BookingDtos.SaveSessionNoteRequest;
 import com.example.fitlink.booking.dto.BookingDtos.SessionNoteResponse;
 import com.example.fitlink.booking.service.BookingService;
@@ -89,5 +90,11 @@ public class BookingController {
     @PatchMapping("/{bookingId}/confirm-assignment")
     public ResponseEntity<BookingResponse> confirmAssignment(@PathVariable Long bookingId) {
         return ResponseEntity.ok(bookingService.confirmAssignment(bookingId));
+    }
+
+    @PatchMapping("/{bookingId}/reassign-coach")
+    public ResponseEntity<BookingResponse> reassignCoach(
+            @PathVariable Long bookingId, @RequestBody ReassignCoachRequest request) {
+        return ResponseEntity.ok(bookingService.reassignCoach(bookingId, request.coachProfileId()));
     }
 }

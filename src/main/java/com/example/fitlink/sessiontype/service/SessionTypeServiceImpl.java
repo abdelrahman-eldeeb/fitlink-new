@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -46,7 +47,23 @@ public class SessionTypeServiceImpl implements SessionTypeService {
     @Override
     @Transactional(readOnly = true)
     public List<PricingResponse> getCoachPricing(Long coachProfileId) {
-        return coachPricingRepo.findByCoachId(coachProfileId).stream().map(this::toPricingResp).toList();
+        var coach = coachProfileRepo.findById(coachProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + coachProfileId));
+        boolean gymAffiliated = coach.getAffiliatedGym() != null;
+
+        List<PricingResponse> prices = new ArrayList<>(coachPricingRepo.findByCoachId(coachProfileId).stream()
+                .filter(p -> !(gymAffiliated && isIndividualSessionType(p.getSessionType())))
+                .map(this::toPricingResp).toList());
+
+        // Gym-affiliated coaches don't set their own in-person price — the
+        // gym's blanket price for its affiliated coaches applies instead.
+        if (gymAffiliated) {
+            sessionTypeRepo.findFirstByCategoryAndNameContainingIgnoreCase(SessionCategory.COACH, "individual")
+                    .flatMap(st -> gymPricingRepo.findByGymIdAndSessionTypeId(coach.getAffiliatedGym().getId(), st.getId()))
+                    .ifPresent(gymPrice -> prices.add(new PricingResponse(
+                            gymPrice.getSessionType().getId(), gymPrice.getSessionType().getName(), gymPrice.getPriceEgp())));
+        }
+        return prices;
     }
 
     @Override
@@ -54,14 +71,23 @@ public class SessionTypeServiceImpl implements SessionTypeService {
     public List<PricingResponse> setCoachPricing(Long coachProfileId, SetPricingRequest req) {
         var coach = coachProfileRepo.findById(coachProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + coachProfileId));
+        boolean gymAffiliated = coach.getAffiliatedGym() != null;
         coachPricingRepo.deleteByCoachId(coachProfileId);
-        var saved = req.entries().stream().map(e -> {
+        List<PricingResponse> saved = new ArrayList<>();
+        for (var e : req.entries()) {
             var st = sessionTypeRepo.findById(e.sessionTypeId())
                     .orElseThrow(() -> new ResourceNotFoundException("Session type not found: " + e.sessionTypeId()));
-            return coachPricingRepo.save(CoachSessionPricing.builder()
+            // Gym-affiliated coaches don't set their own in-person price — the gym does.
+            if (gymAffiliated && isIndividualSessionType(st)) continue;
+            var row = coachPricingRepo.save(CoachSessionPricing.builder()
                     .coach(coach).sessionType(st).priceEgp(e.priceEgp()).build());
-        }).map(this::toPricingResp).toList();
+            saved.add(toPricingResp(row));
+        }
         return saved;
+    }
+
+    private boolean isIndividualSessionType(SessionType st) {
+        return st.getName().toLowerCase().contains("individual");
     }
 
     @Override
