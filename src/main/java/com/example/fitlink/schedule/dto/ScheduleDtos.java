@@ -27,7 +27,8 @@ public final class ScheduleDtos {
             int availableSlots,
             BigDecimal priceEgp,          // ← new: shown in client browse + bookings
             Long coachProfileId,
-            String coachFullName
+            String coachFullName,
+            Boolean isActive              // US-62a — false once the gym deactivates it
     ) {}
 
     public record RegisterForClassRequest(Long clientProfileId, String promoCode) {}

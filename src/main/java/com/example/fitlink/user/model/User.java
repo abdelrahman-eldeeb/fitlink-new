@@ -89,6 +89,29 @@ public class User {
     @Builder.Default
     private UserStatus status = UserStatus.ACTIVE;
 
+    /** US-35a — why this account is suspended; null when ACTIVE. */
+    @Column(name = "suspension_reason", length = 500)
+    private String suspensionReason;
+
+    /** US-35a — null means permanent (or n/a while ACTIVE); non-null means the
+     *  suspension auto-lifts at this instant (see SuspensionExpiryScheduler). */
+    @Column(name = "suspended_until")
+    private LocalDateTime suspendedUntil;
+
+    /** US-33b — true when the system (not an admin) applied this suspension
+     *  after the report threshold was hit, so admins can tell auto- from
+     *  manual suspensions in the review queue. */
+    @Column(name = "auto_suspended", nullable = false)
+    @Builder.Default
+    private Boolean autoSuspended = false;
+
+    /** US-33b — count of disputes raised against this account (as the coach
+     *  on a booking, or the gym manager on a class). Resets to 0 whenever an
+     *  admin reactivates the account. */
+    @Column(name = "report_count", nullable = false)
+    @Builder.Default
+    private Integer reportCount = 0;
+
     // Hibernate sets these automatically on insert/update - we never set
     // them ourselves anywhere in the code.
     @CreationTimestamp

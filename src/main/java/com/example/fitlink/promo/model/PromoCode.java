@@ -1,6 +1,7 @@
 package com.example.fitlink.promo.model;
 
 import com.example.fitlink.gym.model.Gym;
+import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
 import jakarta.persistence.*;
 import lombok.*;
@@ -44,6 +45,16 @@ public class PromoCode {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "gym_id")
     private Gym gym;
+
+    /** US-47b — set only for scope = CLIENT; the one client allowed to redeem it. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner_client_profile_id")
+    private ClientProfile ownerClientProfile;
+
+    /** US-47b — once true and this code has one redemption, no more are allowed. */
+    @Column(name = "single_use", nullable = false)
+    @Builder.Default
+    private Boolean singleUse = false;
 
     @Column(name = "expires_at")
     private LocalDateTime expiresAt;

@@ -101,4 +101,12 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             @Param("clientId") Long clientId,
             @Param("dayStart") LocalDateTime dayStart,
             @Param("dayEnd")   LocalDateTime dayEnd);
+
+    /** US-29b — a coach's booking history within a reporting window. */
+    @Query("SELECT b FROM Booking b WHERE b.coach.id = :coachId AND b.scheduledStart >= :since")
+    List<Booking> findByCoachIdSince(@Param("coachId") Long coachId, @Param("since") LocalDateTime since);
+
+    /** US-32a — platform-wide booking volume in a reporting window. */
+    @Query("SELECT b FROM Booking b WHERE b.scheduledStart >= :since")
+    List<Booking> findAllSince(@Param("since") LocalDateTime since);
 }

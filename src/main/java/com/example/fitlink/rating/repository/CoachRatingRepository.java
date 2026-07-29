@@ -16,6 +16,17 @@ public interface CoachRatingRepository extends JpaRepository<CoachRating, Long> 
     @Query("SELECT r FROM CoachRating r WHERE r.coach.id = :coachId ORDER BY r.createdAt DESC")
     List<CoachRating> findByCoachId(@Param("coachId") Long coachId);
 
+    /** US-34 — public listings only ever show VISIBLE reviews. */
+    @Query("""
+            SELECT r FROM CoachRating r
+            WHERE r.coach.id = :coachId AND r.moderationStatus = 'VISIBLE'
+            ORDER BY r.createdAt DESC
+            """)
+    List<CoachRating> findVisibleByCoachId(@Param("coachId") Long coachId);
+
+    @Query("SELECT r FROM CoachRating r WHERE r.moderationStatus = 'PENDING' ORDER BY r.createdAt DESC")
+    List<CoachRating> findPending();
+
     @Query("SELECT AVG(r.stars) FROM CoachRating r WHERE r.coach.id = :coachId")
     Double averageStarsForCoach(@Param("coachId") Long coachId);
 

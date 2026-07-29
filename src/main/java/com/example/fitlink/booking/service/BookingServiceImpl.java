@@ -11,6 +11,7 @@ import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.booking.repository.SessionNoteRepository;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.loyalty.service.LoyaltyPointsService;
 import com.example.fitlink.membership.model.ClientMembership;
 import com.example.fitlink.membership.repository.ClientMembershipRepository;
 import com.example.fitlink.penalty.service.PenaltyService;
@@ -36,6 +37,9 @@ import java.util.List;
 @RequiredArgsConstructor
 public class BookingServiceImpl implements BookingService {
 
+    /** US-58b — strikes at which a coach is auto-flagged for admin review. */
+    static final int STRIKE_THRESHOLD = 3;
+
     private final BookingRepository           bookingRepository;
     private final AvailabilitySlotRepository  availabilitySlotRepository;
     private final ClientProfileRepository     clientProfileRepository;
@@ -46,6 +50,8 @@ public class BookingServiceImpl implements BookingService {
     private final ClientPackageService        clientPackageService;
     private final PackageCancellationService  packageCancellationService;
     private final PromoRedemptionService      promoRedemptionService;
+    private final LoyaltyPointsService        loyaltyPointsService;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
@@ -69,6 +75,17 @@ public class BookingServiceImpl implements BookingService {
 
         Long coachId  = slot.getCoach().getId();
         Long clientId = client.getId();
+
+        // ── Rule 0: minimum booking notice period (US-44) ─────────────────────
+        Integer minNoticeHours = slot.getCoach().getMinNoticeHours();
+        if (minNoticeHours != null) {
+            LocalDateTime slotStart = LocalDateTime.of(slot.getSlotDate(), slot.getStartTime());
+            if (slotStart.isBefore(LocalDateTime.now().plusHours(minNoticeHours))) {
+                throw new ConflictException(
+                        "This coach requires at least " + minNoticeHours + " hour"
+                        + (minNoticeHours == 1 ? "" : "s") + " of advance notice for bookings.");
+            }
+        }
 
         // ── Rule 1: one session per day per coach ─────────────────────────────
         LocalDateTime dayStart = slot.getSlotDate().atStartOfDay();
@@ -264,8 +281,58 @@ public class BookingServiceImpl implements BookingService {
         }
         booking.setStatus(BookingStatus.CANCELLED);
         bookingRepository.save(booking);
+        Long freedSlotId = booking.getAvailabilitySlot().getId();
         availabilitySlotRepository.unBookByBookingId(bookingId);
+        // US-43b — let anyone waiting for this exact slot know it's open again.
+        eventPublisher.publishEvent(new com.example.fitlink.booking.event.SlotFreedEvent(freedSlotId));
         return toResponse(booking);
+    }
+
+    /** US-58a/US-58b — unlike a client cancelling (which only penalizes the
+     *  client if it's late), the coach backing out of a commitment always
+     *  refunds the client in full and always costs the coach a flat fee,
+     *  regardless of notice given. Also records a strike toward US-58b's
+     *  admin review flag. */
+    @Override
+    @Transactional
+    public BookingResponse coachCancelBooking(Long bookingId, Long coachProfileId) {
+        Booking booking = findBooking(bookingId);
+        if (!booking.getCoach().getId().equals(coachProfileId)) {
+            throw new ConflictException("This booking doesn't belong to this coach.");
+        }
+        if (booking.getStatus() != BookingStatus.CONFIRMED)
+            throw new ConflictException("Only confirmed bookings can be cancelled.");
+        if (booking.getScheduledStart().isBefore(LocalDateTime.now()))
+            throw new ConflictException("Cannot cancel a booking that has already started.");
+
+        // Package/membership-funded sessions carry no money to refund - the
+        // reserved session credit is already returned automatically once
+        // this booking stops counting as CONFIRMED (see requireValidCredit).
+        if (booking.getClientPackage() == null && booking.getClientMembership() == null
+                && booking.getPrice() != null && booking.getPrice().compareTo(BigDecimal.ZERO) > 0) {
+            ClientProfile client = booking.getClient();
+            client.setCreditBalance(client.getCreditBalance().add(booking.getPrice()));
+            clientProfileRepository.save(client);
+        }
+
+        booking.setStatus(BookingStatus.CANCELLED);
+        bookingRepository.save(booking);
+        Long freedSlotId = booking.getAvailabilitySlot().getId();
+        availabilitySlotRepository.unBookByBookingId(bookingId);
+        eventPublisher.publishEvent(new com.example.fitlink.booking.event.SlotFreedEvent(freedSlotId));
+
+        penaltyService.chargeCoachForCancellation(booking);
+        recordCancellationStrike(booking.getCoach());
+
+        return toResponse(booking);
+    }
+
+    private void recordCancellationStrike(CoachProfile coach) {
+        coach.setCancellationStrikes(coach.getCancellationStrikes() + 1);
+        if (coach.getCancellationStrikes() >= STRIKE_THRESHOLD) {
+            coach.setFlaggedForReview(true);
+        }
+        coachProfileRepository.save(coach);
     }
 
     @Override
@@ -282,6 +349,9 @@ public class BookingServiceImpl implements BookingService {
         if (booking.getClientPackage() != null) {
             clientPackageService.consumeSessionIfApplicable(booking.getClientPackage().getId());
         }
+
+        // US-48 — completing a session earns the client loyalty points.
+        loyaltyPointsService.awardForCompletedBooking(booking.getClient().getId());
 
         return toResponse(saved);
     }
@@ -348,7 +418,8 @@ public class BookingServiceImpl implements BookingService {
                 booking.getCompletedBy(),
                 booking.getClientPackage() != null ? booking.getClientPackage().getId() : null,
                 booking.getCoachAssignmentPending(),
-                booking.getClientMembership() != null ? booking.getClientMembership().getId() : null
+                booking.getClientMembership() != null ? booking.getClientMembership().getId() : null,
+                booking.getCoach().getAllowClientWorkoutLogging()
         );
     }
 

@@ -64,4 +64,22 @@ public final class HealthDtos {
             LocalDateTime recordedAt
     ) {
     }
+
+    /** US-57b — a coach's note on one specific HealthMetric entry, only
+     *  allowed for a client who currently holds an active package with them. */
+    public record AddHealthMetricAnnotationRequest(
+            Long coachProfileId,
+            String text
+    ) {
+    }
+
+    public record HealthMetricAnnotationResponse(
+            Long id,
+            Long healthMetricId,
+            Long coachProfileId,
+            String coachFullName,
+            String text,
+            LocalDateTime createdAt
+    ) {
+    }
 }

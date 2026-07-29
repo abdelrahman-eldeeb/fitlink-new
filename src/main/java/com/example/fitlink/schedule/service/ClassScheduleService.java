@@ -18,4 +18,10 @@ public interface ClassScheduleService {
 
     /** Gym/coach edits capacity after the class is created. */
     ClassScheduleResponse updateTotalSlots(Long classScheduleId, int totalSlots);
+
+    /** US-62a/US-62b — gym deactivates a class: active registrations are
+     *  cancelled and refunded, the class drops out of client booking, and a
+     *  flat penalty is charged to the gym if this happens within 2 hours of
+     *  the class start time. */
+    ClassScheduleResponse deactivate(Long classScheduleId, Long gymId);
 }

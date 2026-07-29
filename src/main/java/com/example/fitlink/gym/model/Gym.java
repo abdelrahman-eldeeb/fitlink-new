@@ -97,6 +97,12 @@ public class Gym {
     @Builder.Default
     private Boolean autoAssignCoaches = true;
 
+    /** US-62b — mirrors ClientProfile/CoachProfile.creditBalance; debited
+     *  when the gym deactivates a class within 2 hours of its start. */
+    @Column(name = "credit_balance", nullable = false, precision = 10, scale = 2)
+    @Builder.Default
+    private java.math.BigDecimal creditBalance = java.math.BigDecimal.ZERO;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

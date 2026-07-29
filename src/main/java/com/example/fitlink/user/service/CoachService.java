@@ -4,6 +4,7 @@ import com.example.fitlink.user.dto.UserDtos.CoachProfileResponse;
 import com.example.fitlink.user.dto.UserDtos.UpdateCoachProfileRequest;
 import com.example.fitlink.user.dto.UserDtos.UpdateCoachSpecialtiesRequest;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public interface CoachService {
@@ -15,4 +16,17 @@ public interface CoachService {
     CoachProfileResponse updateProfile(Long coachProfileId, UpdateCoachProfileRequest request);
     CoachProfileResponse acknowledgeRejection(Long coachProfileId);
     CoachProfileResponse removeFromGym(Long gymId, Long coachProfileId);
+
+    /** US-26a/US-26b — approved coaches ranked by fitness-goal overlap + same
+     *  city as the client, plus proximity to every other Refine criterion
+     *  (rating, availability, name/city text, specialty, online-only, and
+     *  the selected package: duration/session-count value and its price
+     *  range, or the individual-session price range) so results are ordered
+     *  closest-to-farthest instead of hard-filtered in/out. packageType is
+     *  one of "TIME_BASED" | "SESSION_COUNT" | "INDIVIDUAL_SESSION" | null;
+     *  packageMinPrice/packageMaxPrice only apply once packageType is set. */
+    List<CoachProfileResponse> recommend(Long clientProfileId, BigDecimal minRating,
+            Boolean availableOnly, String search, Long specialtyId, Boolean onlineOnly,
+            String packageType, Integer packageValue,
+            BigDecimal packageMinPrice, BigDecimal packageMaxPrice);
 }

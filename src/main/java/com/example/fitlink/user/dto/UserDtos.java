@@ -2,6 +2,7 @@ package com.example.fitlink.user.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public final class UserDtos {
@@ -9,7 +10,9 @@ public final class UserDtos {
 
     public record RegisterClientRequest(
             String googleId, String password, String email, String fullName,
-            String phoneNumber, String profileImageUrl, LocalDate dateOfBirth, String gender
+            String phoneNumber, String profileImageUrl, LocalDate dateOfBirth, String gender,
+            List<Long> fitnessGoalSpecialtyIds,
+            String referralCode          // US-47a/US-47b — another client's shareable code, optional
     ) {}
 
     public record RegisterCoachRequest(
@@ -29,21 +32,30 @@ public final class UserDtos {
      *  an admin can flip a suspended account back to ACTIVE at any time. */
     public record SetUserStatusRequest(String status) {}
 
+    /** PATCH /api/admin/users/{userId}/suspend — US-35a. durationDays null means
+     *  permanent; a number means the suspension auto-lifts after that many days. */
+    public record SuspendUserRequest(String reason, Integer durationDays) {}
+
     public record UserResponse(
             Long id, String email, String fullName,
-            String role, String status, LocalDate dateOfBirth
+            String role, String status, LocalDate dateOfBirth,
+            String suspensionReason, String suspendedUntil, Boolean autoSuspended
     ) {}
 
     /** Returned from GET /api/users/{id}/client-profile */
     public record ClientProfileResponse(
             Long id, Long userId, String gender, BigDecimal creditBalance,
             Long previousCoachId, String previousCoachName, String previousTrainerOther,
-            Long trainsAtGymId, String trainsAtGymName, String trainsAtGymOther
+            Long trainsAtGymId, String trainsAtGymName, String trainsAtGymOther,
+            Boolean blockCoachInquiries,
+            List<Long> fitnessGoalSpecialtyIds,
+            List<String> fitnessGoalNames,
+            String city
     ) {}
 
-    /** Returned from GET /api/clients/{clientProfileId} — read-only view for
-     *  a coach/gym who has an existing relationship with this client (e.g.
-     *  via a booking), looked up by clientProfileId rather than userId.
+    /** Returned from GET /api/clients/{clientProfileId} and GET
+     *  /api/clients/search — read-only view for a coach/gym looking up or
+     *  browsing a client, looked up by clientProfileId rather than userId.
      *  Deliberately excludes creditBalance - that's private to the client. */
     public record ClientDetailResponse(
             Long id, String fullName, String gender, LocalDate dateOfBirth, String phoneNumber,
@@ -62,7 +74,9 @@ public final class UserDtos {
     public record UpdateClientProfileRequest(
             String gender,
             Long previousCoachId, String previousTrainerOther,
-            Long trainsAtGymId, String trainsAtGymOther
+            Long trainsAtGymId, String trainsAtGymOther,
+            Boolean blockCoachInquiries,
+            String city
     ) {}
 
     /** PUT /api/coaches/{id}/profile — coach-editable fields that are shown on
@@ -71,7 +85,10 @@ public final class UserDtos {
             String bio,
             Integer experienceYears,
             String experienceDescription,
-            String city
+            String city,
+            Boolean blockJobOffers,
+            Integer minNoticeHours,
+            Boolean allowClientWorkoutLogging
     ) {}
 
     public record CoachProfileResponse(
@@ -96,10 +113,14 @@ public final class UserDtos {
             BigDecimal averageRating,       // US-13a/US-14 — null until first rating
             Integer ratingCount,
             Boolean isVerifiedTopCoach,
-            Long    affiliatedGymId         // null unless affiliated with a platform gym (not free-text "Other")
+            Long    affiliatedGymId,        // null unless affiliated with a platform gym (not free-text "Other")
+            Boolean blockJobOffers,
+            Integer minNoticeHours,          // US-44 — null means no minimum notice required
+            Boolean allowClientWorkoutLogging // US-56
     ) {}
 
     public record UpdateCoachSpecialtiesRequest(List<Long> specialtyIds) {}
+    public record UpdateClientFitnessGoalsRequest(List<Long> specialtyIds) {}
     public record RejectRequest(String reason) {}
     public record SetGymRevenueShareRequest(BigDecimal percentage) {}
 }

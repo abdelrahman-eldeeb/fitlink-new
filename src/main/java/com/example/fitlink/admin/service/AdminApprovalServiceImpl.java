@@ -109,7 +109,10 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
                 c.getAverageRating(),
                 c.getRatingCount(),
                 c.getIsVerifiedTopCoach(),
-                c.getAffiliatedGym() != null ? c.getAffiliatedGym().getId() : null
+                c.getAffiliatedGym() != null ? c.getAffiliatedGym().getId() : null,
+                c.getBlockJobOffers(),
+                c.getMinNoticeHours(),
+                c.getAllowClientWorkoutLogging()
         );
     }
 

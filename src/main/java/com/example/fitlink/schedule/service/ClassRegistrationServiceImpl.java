@@ -2,6 +2,7 @@ package com.example.fitlink.schedule.service;
 
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.loyalty.service.LoyaltyPointsService;
 import com.example.fitlink.penalty.service.PenaltyService;
 import com.example.fitlink.promo.model.PromoContextType;
 import com.example.fitlink.promo.service.PromoRedemptionService;
@@ -40,6 +41,8 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
     private final ClientProfileRepository clientProfileRepository;
     private final PenaltyService penaltyService;
     private final PromoRedemptionService promoRedemptionService;
+    private final LoyaltyPointsService loyaltyPointsService;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
@@ -122,6 +125,9 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         ClassSchedule classSchedule = registration.getClassSchedule();
         classSchedule.setAvailableSlots(classSchedule.getAvailableSlots() + 1);
         classScheduleRepository.save(classSchedule);
+
+        // US-43b — let anyone waiting for this class know a spot opened up.
+        eventPublisher.publishEvent(new com.example.fitlink.schedule.event.ClassSpotFreedEvent(classSchedule.getId()));
     }
 
     @Override
@@ -136,5 +142,8 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         }
         registration.setStatus(RegistrationStatus.ATTENDED);
         classRegistrationRepository.save(registration);
+
+        // US-48 — attending a class earns the client loyalty points.
+        loyaltyPointsService.awardForAttendedClass(registration.getClient().getId());
     }
 }

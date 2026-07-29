@@ -12,9 +12,13 @@ public final class PenaltyDtos {
             Long id,
             Long bookingId,
             Long classRegistrationId,
+            Long classScheduleId,
+            String className,
             String coachName,
             String gymName,
+            String payerType,
             BigDecimal amount,
+            BigDecimal reversedAmount,
             Boolean paid,
             LocalDateTime createdAt,
             LocalDateTime paidAt

@@ -64,6 +64,22 @@ public class AvailabilityServiceImpl implements AvailabilityService {
                 .toList();
     }
 
+    /** US-43a — same as listOpenSlots but includes booked slots too, so the
+     *  client can see a taken slot and join its waitlist instead of only
+     *  ever seeing open ones. */
+    @Override
+    @Transactional(readOnly = true)
+    public List<AvailabilitySlotResponse> listUpcomingSlots(Long coachProfileId, LocalDate fromDate) {
+        LocalDate effectiveDate = fromDate != null && fromDate.isAfter(LocalDate.now())
+                ? fromDate
+                : LocalDate.now();
+        return availabilitySlotRepository
+                .findUpcomingSlots(coachProfileId, effectiveDate, LocalTime.now())
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
     // ── helpers ───────────────────────────────────────────────────────────────
 
     private AvailabilitySlotResponse toResponse(AvailabilitySlot s) {
@@ -71,7 +87,8 @@ public class AvailabilityServiceImpl implements AvailabilityService {
                 s.getId(),
                 s.getSlotDate(),
                 s.getStartTime(),
-                s.getEndTime()
+                s.getEndTime(),
+                s.getIsBooked()
         );
     }
 }

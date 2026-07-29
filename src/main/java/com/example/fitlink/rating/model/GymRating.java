@@ -41,6 +41,12 @@ public class GymRating {
     @Column(name = "review_text", length = 1000)
     private String reviewText;
 
+    /** US-34 — VISIBLE by default; flagged reviews start PENDING until an admin approves them. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "moderation_status", nullable = false, length = 10)
+    @Builder.Default
+    private ModerationStatus moderationStatus = ModerationStatus.VISIBLE;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

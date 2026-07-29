@@ -47,16 +47,7 @@ public class ClientPackageServiceImpl implements ClientPackageService {
 
         // A client can only have one active package per coach at a time —
         // owning ANY active package with this coach blocks buying another.
-        LocalDateTime now = LocalDateTime.now();
-        boolean hasActivePackageWithCoach = clientPackageRepository
-                .findByClientIdAndCoachId(client.getId(), coachPackage.getCoach().getId()).stream()
-                .anyMatch(p -> {
-                    boolean notExpired = p.getExpiresAt() == null || p.getExpiresAt().isAfter(now);
-                    boolean hasSessionsLeft = p.getSessionsRemaining() == null
-                            || p.getSessionsRemaining() - bookingRepository.countConfirmedByClientPackageId(p.getId()) > 0;
-                    return notExpired && hasSessionsLeft;
-                });
-        if (hasActivePackageWithCoach) {
+        if (hasActivePackageWithCoach(client.getId(), coachPackage.getCoach().getId())) {
             throw new ConflictException("You already have an active package with this coach.");
         }
 
@@ -157,6 +148,19 @@ public class ClientPackageServiceImpl implements ClientPackageService {
                 p.getExpiresAt(),
                 p.getPurchasedAt()
         )).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasActivePackageWithCoach(Long clientId, Long coachId) {
+        LocalDateTime now = LocalDateTime.now();
+        return clientPackageRepository.findByClientIdAndCoachId(clientId, coachId).stream()
+                .anyMatch(p -> {
+                    boolean notExpired = p.getExpiresAt() == null || p.getExpiresAt().isAfter(now);
+                    boolean hasSessionsLeft = p.getSessionsRemaining() == null
+                            || p.getSessionsRemaining() - bookingRepository.countConfirmedByClientPackageId(p.getId()) > 0;
+                    return notExpired && hasSessionsLeft;
+                });
     }
 
     private ClientPackage findClientPackage(Long clientPackageId) {

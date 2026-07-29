@@ -1,0 +1,293 @@
+package com.example.fitlink.waitlist.service;
+
+import com.example.fitlink.booking.dto.BookingDtos.CreateBookingRequest;
+import com.example.fitlink.booking.event.SlotFreedEvent;
+import com.example.fitlink.booking.model.AvailabilitySlot;
+import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
+import com.example.fitlink.booking.service.BookingService;
+import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.schedule.event.ClassSpotFreedEvent;
+import com.example.fitlink.schedule.model.ClassSchedule;
+import com.example.fitlink.schedule.repository.ClassScheduleRepository;
+import com.example.fitlink.schedule.service.ClassRegistrationService;
+import com.example.fitlink.user.model.ClientProfile;
+import com.example.fitlink.user.repository.ClientProfileRepository;
+import com.example.fitlink.waitlist.model.WaitlistEntry;
+import com.example.fitlink.waitlist.model.WaitlistStatus;
+import com.example.fitlink.waitlist.model.WaitlistTargetType;
+import com.example.fitlink.waitlist.repository.WaitlistEntryRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/** Applies WAITING -> OFFERED transitions in a brand-new transaction.
+ *  Must be a separate bean: it's invoked from an AFTER_COMMIT event
+ *  listener, where the triggering transaction's resources are still bound
+ *  to the thread, so REQUIRES_NEW is required to get a real, independently
+ *  committed transaction rather than silently joining the stale one. */
+@org.springframework.stereotype.Service
+@RequiredArgsConstructor
+class WaitlistOfferWriter {
+
+    private static final int OFFER_WINDOW_MINUTES = 30;
+
+    private final WaitlistEntryRepository repo;
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    void offerToAll(List<WaitlistEntry> waiting) {
+        if (waiting.isEmpty()) return;
+        LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(OFFER_WINDOW_MINUTES);
+        waiting.forEach(e -> { e.setStatus(WaitlistStatus.OFFERED); e.setOfferExpiresAt(expiresAt); });
+        repo.saveAll(waiting);
+    }
+}
+
+/** US-43a/US-43b — waitlists for fully-booked coach slots and full gym
+ *  classes. When a cancellation frees the target, every WAITING entry for
+ *  it is offered at once (30-minute window); whoever confirms first gets
+ *  the spot and everyone else's offer is invalidated. */
+@org.springframework.stereotype.Service
+@RequiredArgsConstructor
+class WaitlistServiceImpl {
+
+    private static final List<WaitlistStatus> ACTIVE_STATUSES = List.of(WaitlistStatus.WAITING, WaitlistStatus.OFFERED);
+
+    private final WaitlistEntryRepository repo;
+    private final ClientProfileRepository clientProfileRepository;
+    private final AvailabilitySlotRepository availabilitySlotRepository;
+    private final ClassScheduleRepository classScheduleRepository;
+    private final BookingService bookingService;
+    private final ClassRegistrationService classRegistrationService;
+    private final WaitlistOfferWriter offerWriter;
+
+    // ── joining ────────────────────────────────────────────────────────────
+
+    @Transactional
+    WaitlistEntryResponse joinSlotWaitlist(Long slotId, Long clientProfileId) {
+        AvailabilitySlot slot = availabilitySlotRepository.findById(slotId)
+                .orElseThrow(() -> new ResourceNotFoundException("Slot not found: " + slotId));
+        if (!Boolean.TRUE.equals(slot.getIsBooked())) {
+            throw new ConflictException("This slot has an open spot — book it directly instead of waitlisting.");
+        }
+        ClientProfile client = findClient(clientProfileId);
+        if (repo.findByClientIdAndAvailabilitySlotIdAndStatusIn(clientProfileId, slotId, ACTIVE_STATUSES).isPresent()) {
+            throw new ConflictException("You're already on the waitlist for this slot.");
+        }
+        return toResponse(repo.save(WaitlistEntry.builder()
+                .client(client).targetType(WaitlistTargetType.COACH_SLOT)
+                .availabilitySlot(slot).status(WaitlistStatus.WAITING).build()));
+    }
+
+    @Transactional
+    WaitlistEntryResponse joinClassWaitlist(Long classScheduleId, Long clientProfileId) {
+        ClassSchedule classSchedule = classScheduleRepository.findById(classScheduleId)
+                .orElseThrow(() -> new ResourceNotFoundException("Class not found: " + classScheduleId));
+        if (classSchedule.getAvailableSlots() > 0) {
+            throw new ConflictException("This class has open spots — register directly instead of waitlisting.");
+        }
+        ClientProfile client = findClient(clientProfileId);
+        if (repo.findByClientIdAndClassScheduleIdAndStatusIn(clientProfileId, classScheduleId, ACTIVE_STATUSES).isPresent()) {
+            throw new ConflictException("You're already on the waitlist for this class.");
+        }
+        return toResponse(repo.save(WaitlistEntry.builder()
+                .client(client).targetType(WaitlistTargetType.GYM_CLASS)
+                .classSchedule(classSchedule).status(WaitlistStatus.WAITING).build()));
+    }
+
+    @Transactional
+    void leave(Long entryId, Long clientProfileId) {
+        WaitlistEntry entry = findOwnedEntry(entryId, clientProfileId);
+        if (entry.getStatus() != WaitlistStatus.WAITING) {
+            throw new ConflictException("Only a waiting entry can be left — an active offer must be confirmed or left to expire.");
+        }
+        entry.setStatus(WaitlistStatus.CANCELLED);
+        repo.save(entry);
+    }
+
+    @Transactional(readOnly = true)
+    List<WaitlistEntryResponse> listForClient(Long clientProfileId) {
+        return repo.findByClientId(clientProfileId).stream().map(this::toResponse).toList();
+    }
+
+    // ── offering (triggered by a cancellation elsewhere in the app) ─────────
+
+    // Runs inside the AFTER_COMMIT synchronization of the transaction that
+    // cancelled the booking/registration — the original transaction's
+    // resources are still bound to the thread at this point, so a plain
+    // @Transactional write here can silently join that stale context instead
+    // of really committing. offerWriter forces a REQUIRES_NEW transaction
+    // through its own bean proxy (self-invocation would skip the proxy).
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onSlotFreed(SlotFreedEvent event) {
+        offerWriter.offerToAll(repo.findByAvailabilitySlotIdAndStatus(event.availabilitySlotId(), WaitlistStatus.WAITING));
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onClassSpotFreed(ClassSpotFreedEvent event) {
+        offerWriter.offerToAll(repo.findByClassScheduleIdAndStatus(event.classScheduleId(), WaitlistStatus.WAITING));
+    }
+
+    // ── confirming (first to accept wins) ────────────────────────────────
+
+    @Transactional
+    Object confirmSlotOffer(Long entryId, Long clientProfileId, ConfirmSlotOfferRequest body) {
+        WaitlistEntry entry = requireLiveOffer(entryId, clientProfileId, WaitlistTargetType.COACH_SLOT);
+        try {
+            Object booking = bookingService.createBooking(new CreateBookingRequest(
+                    clientProfileId, entry.getAvailabilitySlot().getId(), body.sessionType(), body.price(),
+                    body.clientPackageId(), body.clientMembershipId(), body.promoCode(), body.useCredit(), false));
+            entry.setStatus(WaitlistStatus.CONFIRMED);
+            repo.save(entry);
+            expireSiblingOffers(entry);
+            return booking;
+        } catch (RuntimeException ex) {
+            entry.setStatus(WaitlistStatus.EXPIRED);
+            repo.save(entry);
+            throw new ConflictException("Someone else already claimed this spot.");
+        }
+    }
+
+    @Transactional
+    void confirmClassOffer(Long entryId, Long clientProfileId, String promoCode) {
+        WaitlistEntry entry = requireLiveOffer(entryId, clientProfileId, WaitlistTargetType.GYM_CLASS);
+        try {
+            classRegistrationService.register(entry.getClassSchedule().getId(), clientProfileId, promoCode);
+            entry.setStatus(WaitlistStatus.CONFIRMED);
+            repo.save(entry);
+            expireSiblingOffers(entry);
+        } catch (RuntimeException ex) {
+            entry.setStatus(WaitlistStatus.EXPIRED);
+            repo.save(entry);
+            throw new ConflictException("Someone else already claimed this spot.");
+        }
+    }
+
+    private void expireSiblingOffers(WaitlistEntry winner) {
+        List<WaitlistEntry> siblings = winner.getTargetType() == WaitlistTargetType.COACH_SLOT
+                ? repo.findByAvailabilitySlotIdAndStatus(winner.getAvailabilitySlot().getId(), WaitlistStatus.OFFERED)
+                : repo.findByClassScheduleIdAndStatus(winner.getClassSchedule().getId(), WaitlistStatus.OFFERED);
+        siblings.forEach(s -> s.setStatus(WaitlistStatus.EXPIRED));
+        repo.saveAll(siblings);
+    }
+
+    private WaitlistEntry requireLiveOffer(Long entryId, Long clientProfileId, WaitlistTargetType expectedType) {
+        WaitlistEntry entry = findOwnedEntry(entryId, clientProfileId);
+        if (entry.getTargetType() != expectedType) {
+            throw new ConflictException("This offer isn't for a " + expectedType.name().toLowerCase().replace('_', ' ') + ".");
+        }
+        if (entry.getStatus() != WaitlistStatus.OFFERED) {
+            throw new ConflictException("This offer is no longer active.");
+        }
+        if (entry.getOfferExpiresAt() == null || entry.getOfferExpiresAt().isBefore(LocalDateTime.now())) {
+            entry.setStatus(WaitlistStatus.EXPIRED);
+            repo.save(entry);
+            throw new ConflictException("This offer has expired.");
+        }
+        return entry;
+    }
+
+    // ── helpers ──────────────────────────────────────────────────────────
+
+    private WaitlistEntry findOwnedEntry(Long entryId, Long clientProfileId) {
+        WaitlistEntry entry = repo.findById(entryId)
+                .orElseThrow(() -> new ResourceNotFoundException("Waitlist entry not found: " + entryId));
+        if (!entry.getClient().getId().equals(clientProfileId)) {
+            throw new ConflictException("This waitlist entry doesn't belong to this client.");
+        }
+        return entry;
+    }
+
+    private ClientProfile findClient(Long clientProfileId) {
+        return clientProfileRepository.findById(clientProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + clientProfileId));
+    }
+
+    WaitlistEntryResponse toResponse(WaitlistEntry e) {
+        AvailabilitySlot slot = e.getAvailabilitySlot();
+        ClassSchedule cls = e.getClassSchedule();
+        return new WaitlistEntryResponse(
+                e.getId(), e.getTargetType().name(), e.getStatus().name(), e.getOfferExpiresAt(),
+                slot != null ? slot.getCoach().getId() : null,
+                slot != null ? slot.getCoach().getUser().getFullName() : null,
+                slot != null ? slot.getSlotDate() : null,
+                slot != null ? slot.getStartTime() : null,
+                slot != null ? slot.getEndTime() : null,
+                cls != null ? cls.getId() : null,
+                cls != null ? cls.getClassName() : null,
+                cls != null ? cls.getGym().getBusinessName() : null,
+                cls != null ? cls.getClassDate() : null,
+                cls != null ? cls.getStartTime() : null
+        );
+    }
+}
+
+record WaitlistEntryResponse(
+        Long id, String targetType, String status, LocalDateTime offerExpiresAt,
+        Long coachProfileId, String coachName,
+        java.time.LocalDate slotDate, java.time.LocalTime startTime, java.time.LocalTime endTime,
+        Long classScheduleId, String className, String gymName,
+        java.time.LocalDate classDate, java.time.LocalTime classStartTime
+) {}
+
+record ConfirmSlotOfferRequest(
+        String sessionType, BigDecimal price, Long clientPackageId,
+        Long clientMembershipId, String promoCode, Boolean useCredit
+) {}
+
+record ConfirmClassOfferRequest(String promoCode) {}
+
+@RestController
+@RequestMapping("/api/waitlist")
+@RequiredArgsConstructor
+class WaitlistController {
+
+    private final WaitlistServiceImpl service;
+
+    @PostMapping("/slots/{slotId}")
+    public ResponseEntity<WaitlistEntryResponse> joinSlotWaitlist(
+            @PathVariable Long slotId, @RequestParam Long clientProfileId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.joinSlotWaitlist(slotId, clientProfileId));
+    }
+
+    @PostMapping("/classes/{classScheduleId}")
+    public ResponseEntity<WaitlistEntryResponse> joinClassWaitlist(
+            @PathVariable Long classScheduleId, @RequestParam Long clientProfileId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.joinClassWaitlist(classScheduleId, clientProfileId));
+    }
+
+    @DeleteMapping("/{entryId}")
+    public ResponseEntity<Void> leave(@PathVariable Long entryId, @RequestParam Long clientProfileId) {
+        service.leave(entryId, clientProfileId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/clients/{clientProfileId}")
+    public ResponseEntity<List<WaitlistEntryResponse>> listForClient(@PathVariable Long clientProfileId) {
+        return ResponseEntity.ok(service.listForClient(clientProfileId));
+    }
+
+    @PostMapping("/{entryId}/confirm-slot")
+    public ResponseEntity<Object> confirmSlotOffer(
+            @PathVariable Long entryId, @RequestParam Long clientProfileId,
+            @RequestBody ConfirmSlotOfferRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.confirmSlotOffer(entryId, clientProfileId, request));
+    }
+
+    @PostMapping("/{entryId}/confirm-class")
+    public ResponseEntity<Void> confirmClassOffer(
+            @PathVariable Long entryId, @RequestParam Long clientProfileId,
+            @RequestBody ConfirmClassOfferRequest request) {
+        service.confirmClassOffer(entryId, clientProfileId, request.promoCode());
+        return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+}

@@ -1,8 +1,11 @@
 package com.example.fitlink.user.repository;
 
 import com.example.fitlink.user.model.User;
+import com.example.fitlink.user.model.UserStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -30,4 +33,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     // Ensures no two accounts share the same Egyptian mobile number.
     boolean existsByPhoneNumber(String phoneNumber);
+
+    /** US-35a — temporary suspensions whose clock has run out. */
+    List<User> findByStatusAndSuspendedUntilBefore(UserStatus status, LocalDateTime cutoff);
 }

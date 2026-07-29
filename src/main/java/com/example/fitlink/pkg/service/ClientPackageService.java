@@ -32,4 +32,8 @@ public interface ClientPackageService {
 
     /** Coach-facing — every client currently holding one of this coach's packages. */
     List<CoachPackageClientResponse> listForCoach(Long coachProfileId);
+
+    /** US-57b — true if this client currently holds a non-expired, credit-remaining
+     *  package with this coach ("packaged client" gate for coach annotations). */
+    boolean hasActivePackageWithCoach(Long clientId, Long coachId);
 }

@@ -35,6 +35,22 @@ public interface AvailabilitySlotRepository extends JpaRepository<AvailabilitySl
             @Param("today")          LocalDate today,
             @Param("currentTime")    LocalTime currentTime);
 
+    /** US-43a — same window as findUpcomingOpenSlots but includes booked
+     *  slots too, so a client can see a taken slot and join its waitlist. */
+    @Query("""
+            SELECT s FROM AvailabilitySlot s
+            WHERE s.coach.id  = :coachProfileId
+              AND (
+                s.slotDate > :today
+                OR (s.slotDate = :today AND s.startTime >= :currentTime)
+              )
+            ORDER BY s.slotDate ASC, s.startTime ASC
+            """)
+    List<AvailabilitySlot> findUpcomingSlots(
+            @Param("coachProfileId") Long coachProfileId,
+            @Param("today")          LocalDate today,
+            @Param("currentTime")    LocalTime currentTime);
+
     @Query("""
             SELECT CASE WHEN COUNT(s) > 0 THEN true ELSE false END
             FROM AvailabilitySlot s

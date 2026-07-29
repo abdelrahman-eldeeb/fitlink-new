@@ -6,6 +6,7 @@ import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.rating.dto.RatingDtos.GymRatingResponse;
 import com.example.fitlink.rating.dto.RatingDtos.SubmitGymRatingRequest;
 import com.example.fitlink.rating.model.GymRating;
+import com.example.fitlink.rating.model.ModerationStatus;
 import com.example.fitlink.rating.repository.GymRatingRepository;
 import com.example.fitlink.schedule.model.ClassRegistration;
 import com.example.fitlink.schedule.model.RegistrationStatus;
@@ -61,6 +62,8 @@ public class GymRatingServiceImpl implements GymRatingService {
                 .gym(gym)
                 .stars(request.stars().shortValue())
                 .reviewText(request.reviewText())
+                .moderationStatus(ReviewModerationUtil.isFlagged(request.reviewText())
+                        ? ModerationStatus.PENDING : ModerationStatus.VISIBLE)
                 .build());
 
         ratingAggregateService.recomputeGym(gym.getId());
@@ -71,7 +74,7 @@ public class GymRatingServiceImpl implements GymRatingService {
     @Override
     @Transactional(readOnly = true)
     public List<GymRatingResponse> listForGym(Long gymId) {
-        return gymRatingRepository.findByGymId(gymId).stream().map(this::toResponse).toList();
+        return gymRatingRepository.findVisibleByGymId(gymId).stream().map(this::toResponse).toList();
     }
 
     private GymRatingResponse toResponse(GymRating r) {

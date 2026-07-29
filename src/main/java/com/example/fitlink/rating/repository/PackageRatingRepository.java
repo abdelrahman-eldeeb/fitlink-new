@@ -16,6 +16,17 @@ public interface PackageRatingRepository extends JpaRepository<PackageRating, Lo
     @Query("SELECT r FROM PackageRating r WHERE r.coach.id = :coachId ORDER BY r.createdAt DESC")
     List<PackageRating> findByCoachId(@Param("coachId") Long coachId);
 
+    /** US-34 — public listings only ever show VISIBLE reviews. */
+    @Query("""
+            SELECT r FROM PackageRating r
+            WHERE r.coach.id = :coachId AND r.moderationStatus = 'VISIBLE'
+            ORDER BY r.createdAt DESC
+            """)
+    List<PackageRating> findVisibleByCoachId(@Param("coachId") Long coachId);
+
+    @Query("SELECT r FROM PackageRating r WHERE r.moderationStatus = 'PENDING' ORDER BY r.createdAt DESC")
+    List<PackageRating> findPending();
+
     @Query("SELECT COALESCE(SUM(r.stars), 0) FROM PackageRating r WHERE r.coach.id = :coachId")
     long sumStarsForCoach(@Param("coachId") Long coachId);
 

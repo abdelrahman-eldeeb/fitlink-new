@@ -40,7 +40,7 @@ public class PromoRedemptionServiceImpl implements PromoRedemptionService {
             return new PromoCodeValidationResponse(false, null, null, "Promo code not found.");
         }
 
-        String rejection = checkEligible(promoCode, request.coachProfileId(), request.gymId());
+        String rejection = checkEligible(promoCode, request.coachProfileId(), request.gymId(), request.clientProfileId());
         if (rejection != null) {
             return new PromoCodeValidationResponse(false, null, null, rejection);
         }
@@ -58,7 +58,7 @@ public class PromoRedemptionServiceImpl implements PromoRedemptionService {
         PromoCode promoCode = promoCodeRepository.findByCodeIgnoreCase(code)
                 .orElseThrow(() -> new ConflictException("Promo code not found."));
 
-        String rejection = checkEligible(promoCode, coachProfileId, gymId);
+        String rejection = checkEligible(promoCode, coachProfileId, gymId, clientProfileId);
         if (rejection != null) {
             throw new ConflictException(rejection);
         }
@@ -94,7 +94,7 @@ public class PromoRedemptionServiceImpl implements PromoRedemptionService {
     }
 
     /** Null = eligible; non-null = the rejection message. */
-    private String checkEligible(PromoCode promoCode, Long coachProfileId, Long gymId) {
+    private String checkEligible(PromoCode promoCode, Long coachProfileId, Long gymId, Long clientProfileId) {
         if (!Boolean.TRUE.equals(promoCode.getIsActive())) {
             return "This promo code is no longer active.";
         }
@@ -108,6 +108,14 @@ public class PromoRedemptionServiceImpl implements PromoRedemptionService {
         if (promoCode.getScope() == PromoScope.GYM
                 && (gymId == null || !promoCode.getGym().getId().equals(gymId))) {
             return "This promo code is not valid for this gym.";
+        }
+        // US-47b — a personal welcome code only its owner can redeem.
+        if (promoCode.getScope() == PromoScope.CLIENT
+                && (clientProfileId == null || !promoCode.getOwnerClientProfile().getId().equals(clientProfileId))) {
+            return "This promo code is not valid for your account.";
+        }
+        if (Boolean.TRUE.equals(promoCode.getSingleUse()) && redemptionRepository.existsByPromoCodeId(promoCode.getId())) {
+            return "This promo code has already been used.";
         }
         return null;
     }

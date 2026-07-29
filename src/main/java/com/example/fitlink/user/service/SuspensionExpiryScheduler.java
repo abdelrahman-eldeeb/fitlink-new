@@ -1,0 +1,37 @@
+package com.example.fitlink.user.service;
+
+import com.example.fitlink.user.model.User;
+import com.example.fitlink.user.model.UserStatus;
+import com.example.fitlink.user.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+
+/** US-35a — a temporary suspension (suspendedUntil set) should lift itself
+ *  once that time passes, instead of requiring an admin to remember to. */
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class SuspensionExpiryScheduler {
+
+    private final UserRepository userRepository;
+
+    @Scheduled(fixedRate = 5 * 60 * 1000)
+    @Transactional
+    public void reactivateExpiredSuspensions() {
+        LocalDateTime now = LocalDateTime.now();
+        for (User user : userRepository.findByStatusAndSuspendedUntilBefore(UserStatus.SUSPENDED, now)) {
+            user.setStatus(UserStatus.ACTIVE);
+            user.setSuspensionReason(null);
+            user.setSuspendedUntil(null);
+            user.setAutoSuspended(false);
+            user.setReportCount(0);
+            userRepository.save(user);
+            log.info("Auto-reactivated user {} (suspension expired)", user.getId());
+        }
+    }
+}

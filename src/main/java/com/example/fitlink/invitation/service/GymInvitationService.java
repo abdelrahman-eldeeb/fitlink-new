@@ -38,6 +38,9 @@ public class GymInvitationService {
         if (coach.getAffiliatedGym() != null) {
             throw new ConflictException("This coach is already affiliated with a gym.");
         }
+        if (Boolean.TRUE.equals(coach.getBlockJobOffers())) {
+            throw new ConflictException("This coach is not accepting job offers right now.");
+        }
 
         GymPosition position = req.positionId() == null ? null
                 : gymPositionRepo.findById(req.positionId())

@@ -24,6 +24,11 @@ public interface BookingService {
 
     BookingResponse cancelBooking(Long bookingId);
 
+    /** US-58a/US-58b — coach-initiated cancellation: always refunds the
+     *  client in full and always debits/strikes the coach, unlike the
+     *  client-initiated path which only penalizes lateness. */
+    BookingResponse coachCancelBooking(Long bookingId, Long coachProfileId);
+
     /** completedBy is "COACH" (manual) or "SYSTEM" (auto-completion timeout). */
     BookingResponse completeBooking(Long bookingId, String completedBy);
 

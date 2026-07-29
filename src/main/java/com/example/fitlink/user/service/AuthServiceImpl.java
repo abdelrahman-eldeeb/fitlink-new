@@ -7,6 +7,9 @@ import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.model.ApprovalStatus;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.gym.repository.GymRepository;
+import com.example.fitlink.referral.service.ReferralService;
+import com.example.fitlink.specialty.model.Specialty;
+import com.example.fitlink.specialty.repository.SpecialtyRepository;
 import com.example.fitlink.user.dto.UserDtos;
 import com.example.fitlink.user.dto.UserDtos.*;
 import com.example.fitlink.user.model.*;
@@ -18,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.Period;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 @Service
@@ -29,7 +33,9 @@ public class AuthServiceImpl implements AuthService {
     private final CoachProfileRepository        coachProfileRepository;
     private final CoachCertificationRepository  coachCertificationRepository;
     private final GymRepository                 gymRepository;
+    private final SpecialtyRepository           specialtyRepository;
     private final PasswordEncoder               passwordEncoder;
+    private final ReferralService                referralService;
 
     private static final Pattern PHONE_PATTERN =
             Pattern.compile("^01[0125][0-9]{8}$");
@@ -56,10 +62,18 @@ public class AuthServiceImpl implements AuthService {
                 .role(UserRole.CLIENT)
                 .build());
 
-        clientProfileRepository.save(ClientProfile.builder()
+        Set<Specialty> fitnessGoals = request.fitnessGoalSpecialtyIds() == null
+                ? new java.util.HashSet<>()
+                : new java.util.HashSet<>(specialtyRepository.findAllById(request.fitnessGoalSpecialtyIds()));
+
+        ClientProfile clientProfile = clientProfileRepository.save(ClientProfile.builder()
                 .user(user)
                 .gender(request.gender())
+                .fitnessGoals(fitnessGoals)
+                .referralCode(referralService.generateUniqueReferralCode())
                 .build());
+
+        referralService.applyReferralOnRegistration(clientProfile, request.referralCode());
 
         return toUserResponse(user);
     }
@@ -182,6 +196,9 @@ public class AuthServiceImpl implements AuthService {
 
     private UserResponse toUserResponse(User user) {
         return new UserResponse(user.getId(), user.getEmail(), user.getFullName(),
-                user.getRole().name(), user.getStatus().name(), user.getDateOfBirth());
+                user.getRole().name(), user.getStatus().name(), user.getDateOfBirth(),
+                user.getSuspensionReason(),
+                user.getSuspendedUntil() == null ? null : user.getSuspendedUntil().toString(),
+                user.getAutoSuspended());
     }
 }

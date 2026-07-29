@@ -35,6 +35,13 @@ public class CoachProfile {
     @Builder.Default
     private Boolean offersOnline = false;
 
+    /** Coach-side toggle — when true, gyms can no longer send this coach a
+     *  GymInvitation ("job offer"). Does not affect the coach's own ability
+     *  to apply to open positions themselves. */
+    @Column(name = "block_job_offers", nullable = false)
+    @Builder.Default
+    private Boolean blockJobOffers = false;
+
     @Column(length = 100)
     private String city;
 
@@ -62,6 +69,11 @@ public class CoachProfile {
     @Builder.Default
     private Boolean rejectionSeen = false;
 
+    /** US-44 — minimum hours of advance notice a client must give when
+     *  booking this coach; null means no minimum. */
+    @Column(name = "min_notice_hours")
+    private Integer minNoticeHours;
+
     @Column(name = "experience_years")
     private Integer experienceYears;
 
@@ -88,6 +100,31 @@ public class CoachProfile {
     @Column(name = "is_verified_top_coach", nullable = false)
     @Builder.Default
     private Boolean isVerifiedTopCoach = false;
+
+    /** US-58a — mirrors ClientProfile.creditBalance but only ever moves
+     *  negative: debited when the coach cancels a confirmed session. */
+    @Column(name = "credit_balance", nullable = false, precision = 10, scale = 2)
+    @Builder.Default
+    private BigDecimal creditBalance = BigDecimal.ZERO;
+
+    /** US-58b — incremented each time this coach cancels a confirmed
+     *  session; at STRIKE_THRESHOLD the coach is auto-flagged for admin
+     *  review (see CoachCancellationServiceImpl). Reset by an admin. */
+    @Column(name = "cancellation_strikes", nullable = false)
+    @Builder.Default
+    private Integer cancellationStrikes = 0;
+
+    /** US-58b — set once cancellationStrikes crosses the threshold; visible
+     *  to admins as a review flag, independent of account suspension. */
+    @Column(name = "flagged_for_review", nullable = false)
+    @Builder.Default
+    private Boolean flaggedForReview = false;
+
+    /** US-56 — when true, clients booked with this coach may log their own
+     *  completed-exercise performance against a session. */
+    @Column(name = "allow_client_workout_logging", nullable = false)
+    @Builder.Default
+    private Boolean allowClientWorkoutLogging = false;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

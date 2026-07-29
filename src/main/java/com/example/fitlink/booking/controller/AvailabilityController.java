@@ -35,4 +35,13 @@ public class AvailabilityController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate) {
         return ResponseEntity.ok(availabilityService.listOpenSlots(coachProfileId, fromDate));
     }
+
+    /** US-43a — includes booked slots too, so a client can join a waitlist
+     *  for a specific taken slot instead of only seeing open ones. */
+    @GetMapping("/all")
+    public ResponseEntity<List<AvailabilitySlotResponse>> listUpcomingSlots(
+            @PathVariable Long coachProfileId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate) {
+        return ResponseEntity.ok(availabilityService.listUpcomingSlots(coachProfileId, fromDate));
+    }
 }

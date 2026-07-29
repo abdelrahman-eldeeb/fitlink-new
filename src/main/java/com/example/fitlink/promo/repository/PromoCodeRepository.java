@@ -12,6 +12,11 @@ public interface PromoCodeRepository extends JpaRepository<PromoCode, Long> {
 
     Optional<PromoCode> findByCodeIgnoreCase(String code);
 
+    boolean existsByCodeIgnoreCase(String code);
+
     @Query("SELECT p FROM PromoCode p ORDER BY p.createdAt DESC")
     List<PromoCode> findAllOrderByCreatedAtDesc();
+
+    @Query("SELECT p FROM PromoCode p WHERE p.ownerClientProfile.id = :clientProfileId ORDER BY p.createdAt DESC")
+    List<PromoCode> findByOwnerClientProfileId(@Param("clientProfileId") Long clientProfileId);
 }

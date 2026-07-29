@@ -56,6 +56,13 @@ public class BookingController {
         return ResponseEntity.ok(bookingService.cancelBooking(bookingId));
     }
 
+    /** US-58a — coach cancels a confirmed session they're booked for. */
+    @PatchMapping("/{bookingId}/coach-cancel")
+    public ResponseEntity<BookingResponse> coachCancel(
+            @PathVariable Long bookingId, @RequestParam Long coachProfileId) {
+        return ResponseEntity.ok(bookingService.coachCancelBooking(bookingId, coachProfileId));
+    }
+
     /** completedBy is "COACH" (manual) or "SYSTEM" (auto-completion timeout); clients no longer self-complete. */
     @PatchMapping("/{bookingId}/complete")
     public ResponseEntity<BookingResponse> complete(

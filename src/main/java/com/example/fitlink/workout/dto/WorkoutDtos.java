@@ -1,5 +1,7 @@
 package com.example.fitlink.workout.dto;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /** See ARCHITECTURE.md for why DTOs are separate from entities and why
@@ -55,6 +57,35 @@ public final class WorkoutDtos {
     /** US-07b — coach clones a template into a fresh plan for a given booking. */
     public record ApplyTemplateRequest(
             Long templateId
+    ) {
+    }
+
+    /** US-56 — one exercise line item within a client's own WorkoutLog. */
+    public record LoggedExerciseItem(
+            String name,
+            Integer sets,
+            Integer reps,
+            BigDecimal weight,
+            String notes,
+            Integer orderIndex
+    ) {
+    }
+
+    /** US-56 — client submits (or replaces) their own record of what they
+     *  actually did in a session. If a coach WorkoutPlan already exists for
+     *  the booking, the client is expected to have pre-filled these from it;
+     *  otherwise they're entered freeform, same shape as a coach's plan. */
+    public record SubmitWorkoutLogRequest(
+            List<LoggedExerciseItem> exercises
+    ) {
+    }
+
+    public record WorkoutLogResponse(
+            Long id,
+            Long bookingId,
+            List<LoggedExerciseItem> exercises,
+            LocalDateTime createdAt,
+            LocalDateTime updatedAt
     ) {
     }
 }

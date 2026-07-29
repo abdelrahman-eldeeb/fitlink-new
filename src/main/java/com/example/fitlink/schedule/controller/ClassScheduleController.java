@@ -76,6 +76,13 @@ public class ClassScheduleController {
         return ResponseEntity.ok(classScheduleService.updateTotalSlots(classScheduleId, totalSlots));
     }
 
+    /** US-62a — gym deactivates a class; registrations cancelled/refunded. */
+    @PatchMapping("/api/gyms/{gymId}/classes/{classScheduleId}/deactivate")
+    public ResponseEntity<ClassScheduleResponse> deactivate(
+            @PathVariable Long gymId, @PathVariable Long classScheduleId) {
+        return ResponseEntity.ok(classScheduleService.deactivate(classScheduleId, gymId));
+    }
+
     /** Roster for a gym: who's registered for one of its classes. */
     @GetMapping("/api/classes/{classScheduleId}/registrations")
     @Transactional(readOnly = true)

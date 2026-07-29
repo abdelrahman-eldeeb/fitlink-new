@@ -10,6 +10,10 @@ public interface DisputeService {
 
     DisputeResponse raise(RaiseDisputeRequest request);
 
+    /** US-33b — same as raise(), but for a class-registration (gym) dispute;
+     *  also counts as a report toward the gym manager's auto-suspend threshold. */
+    DisputeResponse raiseForClass(Long classRegistrationId, RaiseDisputeRequest request);
+
     /** US-10c — admin resolves fairly, optionally triggering a refund flag. */
     DisputeResponse resolve(Long disputeId, ResolveDisputeRequest request);
 

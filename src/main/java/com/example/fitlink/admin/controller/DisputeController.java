@@ -61,23 +61,11 @@ public class DisputeController {
     // ── New: class registration disputes ─────────────────────────────────────
 
     @PostMapping("/api/class-registrations/{classRegId}/dispute")
-    @Transactional
     public ResponseEntity<DisputeResponse> raiseClassDispute(
             @PathVariable Long classRegId,
             @RequestBody RaiseDisputeRequest request) {
-        ClassRegistration reg = classRegistrationRepository.findById(classRegId)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Class registration not found: " + classRegId));
-        var user = userRepository.findById(request.raisedByUserId())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        var d = disputeRepository.save(Dispute.builder()
-                .booking(null)
-                .classRegistration(reg)
-                .raisedBy(user)
-                .reason(request.reason())
-                .status(com.example.fitlink.admin.model.DisputeStatus.OPEN)
-                .build());
-        return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(d));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(disputeService.raiseForClass(classRegId, request));
     }
 
     @GetMapping("/api/class-registrations/{classRegId}/dispute")

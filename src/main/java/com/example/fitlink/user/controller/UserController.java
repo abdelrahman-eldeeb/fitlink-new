@@ -1,6 +1,7 @@
 package com.example.fitlink.user.controller;
 
 import com.example.fitlink.user.dto.UserDtos.ClientProfileResponse;
+import com.example.fitlink.user.dto.UserDtos.UpdateClientFitnessGoalsRequest;
 import com.example.fitlink.user.dto.UserDtos.UpdateClientProfileRequest;
 import com.example.fitlink.user.dto.UserDtos.UserResponse;
 import com.example.fitlink.user.service.UserService;
@@ -49,5 +50,13 @@ public class UserController {
             @RequestBody UpdateClientProfileRequest request) {
         userService.updateClientProfile(userId, request);
         return ResponseEntity.noContent().build();
+    }
+
+    /** US-25a — client picks/edits fitness goals from the specialty list. */
+    @PutMapping("/{userId}/client-profile/fitness-goals")
+    public ResponseEntity<ClientProfileResponse> updateClientFitnessGoals(
+            @PathVariable Long userId,
+            @RequestBody UpdateClientFitnessGoalsRequest request) {
+        return ResponseEntity.ok(userService.updateClientFitnessGoals(userId, request));
     }
 }

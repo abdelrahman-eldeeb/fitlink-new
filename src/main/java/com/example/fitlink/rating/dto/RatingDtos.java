@@ -43,4 +43,18 @@ public final class RatingDtos {
             String reviewText,
             LocalDateTime createdAt
     ) {}
+
+    /** US-34 — one shape for the admin moderation queue, regardless of which
+     *  of the three rating tables the flagged review actually lives in.
+     *  reviewType is "COACH", "GYM", or "PACKAGE"; use it + id together to
+     *  approve/reject the right row. */
+    public record ModeratedReviewResponse(
+            Long id,
+            String reviewType,
+            String targetName,
+            String clientFullName,
+            Integer stars,
+            String reviewText,
+            LocalDateTime createdAt
+    ) {}
 }

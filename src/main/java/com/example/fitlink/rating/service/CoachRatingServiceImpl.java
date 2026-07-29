@@ -8,6 +8,7 @@ import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.rating.dto.RatingDtos.CoachRatingResponse;
 import com.example.fitlink.rating.dto.RatingDtos.SubmitCoachRatingRequest;
 import com.example.fitlink.rating.model.CoachRating;
+import com.example.fitlink.rating.model.ModerationStatus;
 import com.example.fitlink.rating.repository.CoachRatingRepository;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
@@ -61,6 +62,8 @@ public class CoachRatingServiceImpl implements CoachRatingService {
                 .coach(coach)
                 .stars(request.stars().shortValue())
                 .reviewText(request.reviewText())
+                .moderationStatus(ReviewModerationUtil.isFlagged(request.reviewText())
+                        ? ModerationStatus.PENDING : ModerationStatus.VISIBLE)
                 .build());
 
         ratingAggregateService.recomputeCoach(coach.getId());
@@ -71,7 +74,7 @@ public class CoachRatingServiceImpl implements CoachRatingService {
     @Override
     @Transactional(readOnly = true)
     public List<CoachRatingResponse> listForCoach(Long coachProfileId) {
-        return coachRatingRepository.findByCoachId(coachProfileId).stream().map(this::toResponse).toList();
+        return coachRatingRepository.findVisibleByCoachId(coachProfileId).stream().map(this::toResponse).toList();
     }
 
     private CoachRatingResponse toResponse(CoachRating r) {

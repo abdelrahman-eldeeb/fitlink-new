@@ -59,6 +59,12 @@ public class ClassSchedule {
     @Column(name = "price_egp", precision = 10, scale = 2)
     private BigDecimal priceEgp;
 
+    /** US-62a — false once the gym deactivates it; removed from client
+     *  booking/availability but kept as a historical row. */
+    @Column(name = "is_active", nullable = false)
+    @Builder.Default
+    private Boolean isActive = true;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

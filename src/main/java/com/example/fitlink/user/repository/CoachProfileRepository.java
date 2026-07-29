@@ -17,6 +17,9 @@ public interface CoachProfileRepository extends JpaRepository<CoachProfile, Long
 
     List<CoachProfile> findByAffiliatedGymId(Long gymId);
 
+    /** US-58b — coaches auto-flagged after crossing the cancellation-strike threshold. */
+    List<CoachProfile> findByFlaggedForReviewTrue();
+
     /**
      * Case-insensitive match: name is prefix-only (so typing "o" finds
      * "Omar" but not "Mohamed" - live-search-as-you-type needs this to

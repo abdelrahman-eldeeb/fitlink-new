@@ -12,4 +12,7 @@ public interface AvailabilityService {
 
     /** US-05a — client views a coach's open slots before booking. */
     List<AvailabilitySlotResponse> listOpenSlots(Long coachProfileId, LocalDate fromDate);
+
+    /** US-43a — same window, but includes booked slots too (for waitlisting). */
+    List<AvailabilitySlotResponse> listUpcomingSlots(Long coachProfileId, LocalDate fromDate);
 }

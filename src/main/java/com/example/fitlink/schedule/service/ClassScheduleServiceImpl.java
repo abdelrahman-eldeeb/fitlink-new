@@ -2,12 +2,19 @@ package com.example.fitlink.schedule.service;
 
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.common.notification.NotificationService;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.gym.repository.GymRepository;
+import com.example.fitlink.penalty.service.PenaltyService;
 import com.example.fitlink.schedule.dto.ScheduleDtos.*;
+import com.example.fitlink.schedule.model.ClassRegistration;
 import com.example.fitlink.schedule.model.ClassSchedule;
+import com.example.fitlink.schedule.model.RegistrationStatus;
+import com.example.fitlink.schedule.repository.ClassRegistrationRepository;
 import com.example.fitlink.schedule.repository.ClassScheduleRepository;
+import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
+import com.example.fitlink.user.repository.ClientProfileRepository;
 import com.example.fitlink.user.repository.CoachProfileRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -15,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -25,6 +33,10 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     private final ClassScheduleRepository classScheduleRepository;
     private final GymRepository gymRepository;
     private final CoachProfileRepository coachProfileRepository;
+    private final ClassRegistrationRepository classRegistrationRepository;
+    private final ClientProfileRepository clientProfileRepository;
+    private final PenaltyService penaltyService;
+    private final NotificationService notificationService;
 
     @Override
     @Transactional
@@ -86,6 +98,44 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
         return toResponse(classScheduleRepository.save(schedule));
     }
 
+    @Override
+    @Transactional
+    public ClassScheduleResponse deactivate(Long classScheduleId, Long gymId) {
+        ClassSchedule schedule = findSchedule(classScheduleId);
+        if (!schedule.getGym().getId().equals(gymId)) {
+            throw new ConflictException("This class doesn't belong to this gym.");
+        }
+        if (!Boolean.TRUE.equals(schedule.getIsActive())) {
+            throw new ConflictException("This class is already deactivated.");
+        }
+        LocalDateTime classStart = LocalDateTime.of(schedule.getClassDate(), schedule.getStartTime());
+        if (classStart.isBefore(LocalDateTime.now())) {
+            throw new ConflictException("Cannot deactivate a class that has already started.");
+        }
+
+        for (ClassRegistration reg : classRegistrationRepository.findByClassScheduleId(classScheduleId)) {
+            if (reg.getStatus() != RegistrationStatus.REGISTERED) continue;
+            reg.setStatus(RegistrationStatus.CANCELLED);
+            classRegistrationRepository.save(reg);
+
+            if (schedule.getPriceEgp() != null && schedule.getPriceEgp().compareTo(BigDecimal.ZERO) > 0) {
+                ClientProfile client = reg.getClient();
+                client.setCreditBalance(client.getCreditBalance().add(schedule.getPriceEgp()));
+                clientProfileRepository.save(client);
+            }
+            notificationService.notify(reg.getClient().getUser().getId(), "Class cancelled",
+                    "\"" + schedule.getClassName() + "\" was cancelled by the gym. "
+                            + "You've been refunded in full.");
+        }
+
+        schedule.setIsActive(false);
+        ClassSchedule saved = classScheduleRepository.save(schedule);
+
+        penaltyService.chargeGymForClassDeactivation(saved);
+
+        return toResponse(saved);
+    }
+
     ClassSchedule findSchedule(Long classScheduleId) {
         return classScheduleRepository.findById(classScheduleId)
                 .orElseThrow(() -> new ResourceNotFoundException(
@@ -103,7 +153,8 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
                 s.getAvailableSlots(),
                 s.getPriceEgp() != null ? s.getPriceEgp() : BigDecimal.ZERO,
                 s.getCoachProfile() != null ? s.getCoachProfile().getId() : null,
-                s.getCoachProfile() != null ? s.getCoachProfile().getUser().getFullName() : null
+                s.getCoachProfile() != null ? s.getCoachProfile().getUser().getFullName() : null,
+                s.getIsActive()
         );
     }
 }

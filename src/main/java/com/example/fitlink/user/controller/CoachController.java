@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @RestController
@@ -37,6 +38,28 @@ public class CoachController {
             @RequestParam(required = false) Long specialtyId,
             @RequestParam(required = false, defaultValue = "false") boolean onlineOnly) {
         return ResponseEntity.ok(coachService.search(search, specialtyId, onlineOnly));
+    }
+
+    /** US-26a/US-26b — recommended coaches for a client, ranked by fitness-goal
+     *  overlap + same city, then nudged closer/farther by every other Refine
+     *  criterion (rating, availability, text search, specialty, online-only,
+     *  and the selected package's duration/session-count + price range, or
+     *  the individual-session price range) so the whole list is ordered
+     *  closest-to-farthest match rather than hard-filtered. */
+    @GetMapping("/recommended")
+    public ResponseEntity<List<CoachProfileResponse>> recommend(
+            @RequestParam Long clientProfileId,
+            @RequestParam(required = false) BigDecimal minRating,
+            @RequestParam(required = false) Boolean availableOnly,
+            @RequestParam(required = false, defaultValue = "") String search,
+            @RequestParam(required = false) Long specialtyId,
+            @RequestParam(required = false) Boolean onlineOnly,
+            @RequestParam(required = false) String packageType,
+            @RequestParam(required = false) Integer packageValue,
+            @RequestParam(required = false) BigDecimal packageMinPrice,
+            @RequestParam(required = false) BigDecimal packageMaxPrice) {
+        return ResponseEntity.ok(coachService.recommend(clientProfileId, minRating, availableOnly,
+                search, specialtyId, onlineOnly, packageType, packageValue, packageMinPrice, packageMaxPrice));
     }
 
     @PutMapping("/{coachProfileId}/specialties")

@@ -27,12 +27,24 @@ public class AdminApprovalController {
         return ResponseEntity.ok(userService.listAll());
     }
 
-    /** Admin suspends/reactivates an account. Reversible - just flips status. */
+    /** Admin reactivates a suspended account (or would flip to SUSPENDED with
+     *  no reason - in practice the frontend only ever sends ACTIVE here now,
+     *  since suspending goes through the endpoint below instead). */
     @PatchMapping("/users/{userId}/status")
     public ResponseEntity<UserResponse> setUserStatus(
             @PathVariable Long userId,
             @RequestBody com.example.fitlink.user.dto.UserDtos.SetUserStatusRequest request) {
         return ResponseEntity.ok(userService.setUserStatus(userId, request.status()));
+    }
+
+    /** US-35a/US-35b — admin suspends with a stated reason, temporarily
+     *  (durationDays) or permanently (durationDays = null); cascades to
+     *  cancel+refund the account's upcoming bookings/classes. */
+    @PatchMapping("/users/{userId}/suspend")
+    public ResponseEntity<UserResponse> suspendUser(
+            @PathVariable Long userId,
+            @RequestBody com.example.fitlink.user.dto.UserDtos.SuspendUserRequest request) {
+        return ResponseEntity.ok(userService.suspendUser(userId, request));
     }
 
     /** US-10a */

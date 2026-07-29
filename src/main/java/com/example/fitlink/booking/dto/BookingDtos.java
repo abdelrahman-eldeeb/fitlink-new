@@ -23,7 +23,8 @@ public final class BookingDtos {
             Long id,
             LocalDate slotDate,
             LocalTime startTime,
-            LocalTime endTime
+            LocalTime endTime,
+            Boolean isBooked   // US-43a — included so a booked slot can offer "Join Waitlist" instead of "Book"
     ) {
     }
 
@@ -55,7 +56,8 @@ public final class BookingDtos {
             String completedBy,   // "COACH" | "SYSTEM" | null
             Long clientPackageId, // US-16a — null for a regular paid booking
             Boolean coachAssignmentPending,
-            Long clientMembershipId // null unless this session was covered by a gym membership
+            Long clientMembershipId, // null unless this session was covered by a gym membership
+            Boolean coachAllowsWorkoutLogging // US-56
     ) {
     }
 

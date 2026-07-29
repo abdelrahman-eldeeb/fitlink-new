@@ -35,7 +35,8 @@ public final class PromoDtos {
             String code,
             Long coachProfileId,
             Long gymId,
-            BigDecimal amount
+            BigDecimal amount,
+            Long clientProfileId
     ) {}
 
     public record PromoCodeValidationResponse(

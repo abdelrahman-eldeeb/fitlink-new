@@ -6,6 +6,7 @@ import com.example.fitlink.pkg.model.ClientPackage;
 import com.example.fitlink.pkg.repository.ClientPackageRepository;
 import com.example.fitlink.rating.dto.RatingDtos.PackageRatingResponse;
 import com.example.fitlink.rating.dto.RatingDtos.SubmitPackageRatingRequest;
+import com.example.fitlink.rating.model.ModerationStatus;
 import com.example.fitlink.rating.model.PackageRating;
 import com.example.fitlink.rating.repository.PackageRatingRepository;
 import com.example.fitlink.user.model.ClientProfile;
@@ -55,6 +56,8 @@ public class PackageRatingServiceImpl implements PackageRatingService {
                 .coach(clientPackage.getCoach())
                 .stars(request.stars().shortValue())
                 .reviewText(request.reviewText())
+                .moderationStatus(ReviewModerationUtil.isFlagged(request.reviewText())
+                        ? ModerationStatus.PENDING : ModerationStatus.VISIBLE)
                 .build());
 
         ratingAggregateService.recomputeCoach(clientPackage.getCoach().getId());
@@ -65,7 +68,7 @@ public class PackageRatingServiceImpl implements PackageRatingService {
     @Override
     @Transactional(readOnly = true)
     public List<PackageRatingResponse> listForCoach(Long coachProfileId) {
-        return packageRatingRepository.findByCoachId(coachProfileId).stream().map(this::toResponse).toList();
+        return packageRatingRepository.findVisibleByCoachId(coachProfileId).stream().map(this::toResponse).toList();
     }
 
     private boolean hasEnded(ClientPackage cp) {

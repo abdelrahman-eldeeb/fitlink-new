@@ -7,9 +7,14 @@ import com.example.fitlink.admin.repository.DisputeRepository;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.schedule.model.ClassRegistration;
+import com.example.fitlink.schedule.repository.ClassRegistrationRepository;
 import com.example.fitlink.user.model.ClientProfile;
+import com.example.fitlink.user.model.User;
+import com.example.fitlink.user.model.UserStatus;
 import com.example.fitlink.user.repository.ClientProfileRepository;
 import com.example.fitlink.user.repository.UserRepository;
+import com.example.fitlink.user.service.SuspensionCascadeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,10 +27,15 @@ import java.util.List;
 @RequiredArgsConstructor
 public class DisputeServiceImpl implements DisputeService {
 
-    private final DisputeRepository       disputeRepository;
-    private final BookingRepository       bookingRepository;
-    private final UserRepository          userRepository;
-    private final ClientProfileRepository clientProfileRepository;
+    /** US-33b — accumulating this many reports auto-suspends the account pending admin review. */
+    private static final int AUTO_SUSPEND_THRESHOLD = 5;
+
+    private final DisputeRepository           disputeRepository;
+    private final BookingRepository           bookingRepository;
+    private final UserRepository              userRepository;
+    private final ClientProfileRepository     clientProfileRepository;
+    private final ClassRegistrationRepository classRegistrationRepository;
+    private final SuspensionCascadeService     suspensionCascadeService;
 
     @Override
     @Transactional
@@ -43,7 +53,51 @@ public class DisputeServiceImpl implements DisputeService {
                 .reason(request.reason())
                 .status(DisputeStatus.OPEN)
                 .build());
+
+        incrementReportsAndMaybeAutoSuspend(booking.getCoach().getUser());
+
         return toResponse(d);
+    }
+
+    @Override
+    @Transactional
+    public DisputeResponse raiseForClass(Long classRegistrationId, RaiseDisputeRequest request) {
+        ClassRegistration reg = classRegistrationRepository.findById(classRegistrationId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Class registration not found: " + classRegistrationId));
+        var user = userRepository.findById(request.raisedByUserId())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        Dispute d = disputeRepository.save(Dispute.builder()
+                .booking(null)
+                .classRegistration(reg)
+                .raisedBy(user)
+                .reason(request.reason())
+                .status(DisputeStatus.OPEN)
+                .build());
+
+        incrementReportsAndMaybeAutoSuspend(reg.getClassSchedule().getGym().getManager());
+
+        return toResponse(d);
+    }
+
+    /** US-33b — every dispute raised against a coach's booking or a gym's
+     *  class counts as one report against that provider's account. Once
+     *  already suspended, further reports don't re-trigger anything. */
+    private void incrementReportsAndMaybeAutoSuspend(User target) {
+        if (target.getStatus() == UserStatus.SUSPENDED) return;
+        target.setReportCount(target.getReportCount() + 1);
+        if (target.getReportCount() >= AUTO_SUSPEND_THRESHOLD) {
+            target.setStatus(UserStatus.SUSPENDED);
+            target.setAutoSuspended(true);
+            target.setSuspensionReason("Automatically suspended pending admin review after accumulating "
+                    + AUTO_SUSPEND_THRESHOLD + " reports.");
+            target.setSuspendedUntil(null);
+        }
+        User saved = userRepository.save(target);
+        if (saved.getStatus() == UserStatus.SUSPENDED && Boolean.TRUE.equals(saved.getAutoSuspended())) {
+            suspensionCascadeService.cascadeForUser(saved);
+        }
     }
 
     @Override

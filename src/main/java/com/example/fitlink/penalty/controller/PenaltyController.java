@@ -27,3 +27,36 @@ public class PenaltyController {
         return ResponseEntity.ok(penaltyService.payOff(clientProfileId));
     }
 }
+
+/** US-62b — a gym's own class-deactivation penalty history. */
+@RestController
+@RequestMapping("/api/gyms/{gymId}/penalty")
+@RequiredArgsConstructor
+class GymPenaltyController {
+
+    private final PenaltyService penaltyService;
+
+    @GetMapping("/charges")
+    public ResponseEntity<List<PenaltyChargeResponse>> listCharges(@PathVariable Long gymId) {
+        return ResponseEntity.ok(penaltyService.listForGym(gymId));
+    }
+
+    @GetMapping("/balance")
+    public ResponseEntity<PenaltyBalanceResponse> getBalance(@PathVariable Long gymId) {
+        return ResponseEntity.ok(penaltyService.getGymBalance(gymId));
+    }
+}
+
+/** US-58a — a coach's own cancellation-penalty history. */
+@RestController
+@RequestMapping("/api/coaches/{coachProfileId}/penalty")
+@RequiredArgsConstructor
+class CoachPenaltyController {
+
+    private final PenaltyService penaltyService;
+
+    @GetMapping("/charges")
+    public ResponseEntity<List<PenaltyChargeResponse>> listCharges(@PathVariable Long coachProfileId) {
+        return ResponseEntity.ok(penaltyService.listForCoach(coachProfileId));
+    }
+}

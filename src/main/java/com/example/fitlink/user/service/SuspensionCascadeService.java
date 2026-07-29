@@ -1,0 +1,104 @@
+package com.example.fitlink.user.service;
+
+import com.example.fitlink.booking.model.Booking;
+import com.example.fitlink.booking.model.BookingStatus;
+import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
+import com.example.fitlink.booking.repository.BookingRepository;
+import com.example.fitlink.gym.model.Gym;
+import com.example.fitlink.gym.repository.GymRepository;
+import com.example.fitlink.schedule.model.ClassRegistration;
+import com.example.fitlink.schedule.model.ClassSchedule;
+import com.example.fitlink.schedule.model.RegistrationStatus;
+import com.example.fitlink.schedule.repository.ClassRegistrationRepository;
+import com.example.fitlink.schedule.repository.ClassScheduleRepository;
+import com.example.fitlink.user.model.ClientProfile;
+import com.example.fitlink.user.model.CoachProfile;
+import com.example.fitlink.user.model.User;
+import com.example.fitlink.user.model.UserRole;
+import com.example.fitlink.user.repository.ClientProfileRepository;
+import com.example.fitlink.user.repository.CoachProfileRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+/**
+ * US-35b — when a coach or gym is suspended (manually by an admin, or
+ * automatically via the report threshold), their upcoming confirmed
+ * bookings/class registrations shouldn't just sit there unresolved. This
+ * cancels them and refunds affected clients so they aren't left financially
+ * impacted by a provider who can no longer serve them.
+ */
+@Service
+@RequiredArgsConstructor
+public class SuspensionCascadeService {
+
+    private final CoachProfileRepository coachProfileRepository;
+    private final GymRepository gymRepository;
+    private final BookingRepository bookingRepository;
+    private final AvailabilitySlotRepository availabilitySlotRepository;
+    private final ClientProfileRepository clientProfileRepository;
+    private final ClassScheduleRepository classScheduleRepository;
+    private final ClassRegistrationRepository classRegistrationRepository;
+
+    @Transactional
+    public void cascadeForUser(User user) {
+        if (user.getRole() == UserRole.COACH) {
+            coachProfileRepository.findByUserId(user.getId()).ifPresent(this::cascadeForCoach);
+        } else if (user.getRole() == UserRole.GYM_MANAGER) {
+            gymRepository.findByManagerId(user.getId()).ifPresent(this::cascadeForGym);
+        }
+    }
+
+    private void cascadeForCoach(CoachProfile coach) {
+        LocalDateTime now = LocalDateTime.now();
+        for (Booking booking : bookingRepository.findByCoachIdOrderByScheduledStartDesc(coach.getId())) {
+            if (booking.getStatus() == BookingStatus.CONFIRMED && booking.getScheduledStart().isAfter(now)) {
+                cancelAndRefundBooking(booking);
+            }
+        }
+    }
+
+    private void cancelAndRefundBooking(Booking booking) {
+        booking.setStatus(BookingStatus.CANCELLED);
+        bookingRepository.save(booking);
+        availabilitySlotRepository.unBookByBookingId(booking.getId());
+
+        // Package/membership-funded bookings never charged this specific
+        // session (the decrement only happens at completion time), so there's
+        // nothing to refund - cancelling it is already the full "return".
+        if (booking.getClientPackage() == null && booking.getClientMembership() == null
+                && booking.getPrice() != null && booking.getPrice().compareTo(BigDecimal.ZERO) > 0) {
+            ClientProfile client = booking.getClient();
+            client.setCreditBalance(client.getCreditBalance().add(booking.getPrice()));
+            clientProfileRepository.save(client);
+        }
+    }
+
+    private void cascadeForGym(Gym gym) {
+        LocalDateTime now = LocalDateTime.now();
+        for (ClassSchedule schedule : classScheduleRepository
+                .findByGymIdAndClassDateGreaterThanEqualOrderByClassDateAscStartTimeAsc(gym.getId(), LocalDate.now())) {
+            if (LocalDateTime.of(schedule.getClassDate(), schedule.getStartTime()).isAfter(now)) {
+                cancelAndRefundRegistrations(schedule);
+            }
+        }
+    }
+
+    private void cancelAndRefundRegistrations(ClassSchedule schedule) {
+        for (ClassRegistration reg : classRegistrationRepository.findByClassScheduleId(schedule.getId())) {
+            if (reg.getStatus() != RegistrationStatus.REGISTERED) continue;
+            reg.setStatus(RegistrationStatus.CANCELLED);
+            classRegistrationRepository.save(reg);
+
+            if (schedule.getPriceEgp() != null && schedule.getPriceEgp().compareTo(BigDecimal.ZERO) > 0) {
+                ClientProfile client = reg.getClient();
+                client.setCreditBalance(client.getCreditBalance().add(schedule.getPriceEgp()));
+                clientProfileRepository.save(client);
+            }
+        }
+    }
+}
