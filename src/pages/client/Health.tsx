@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Scale, TrendingUp, ClipboardList, Dumbbell, Check, Paperclip } from 'lucide-react'
+import { Scale, TrendingUp, ClipboardList, Dumbbell, Check, Paperclip, Plus, X } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -13,13 +13,19 @@ import { workoutsApi } from '../../api/workouts'
 import { bookingsApi } from '../../api/bookings'
 import { ApiError } from '../../api/client'
 import type {
-  ActivityLevel, HealthMetricResponse, HealthNoteResponse, NoteType,
-  BookingResponse, WorkoutPlanResponse,
+  ActivityLevel, HealthMetricResponse, HealthMetricAnnotationResponse, HealthNoteResponse, NoteType,
+  BookingResponse, WorkoutPlanResponse, WorkoutLogResponse, LoggedExerciseItem,
 } from '../../types'
 
 interface SessionPlan {
   booking: BookingResponse
   plan: WorkoutPlanResponse
+}
+
+interface SessionLog {
+  booking: BookingResponse
+  plan: WorkoutPlanResponse | null
+  log: WorkoutLogResponse | null
 }
 
 const ACTIVITY_LEVELS: ActivityLevel[] = [
@@ -30,8 +36,13 @@ export function ClientHealth() {
   const { profileId } = useAuth()
   const [metrics, setMetrics]     = useState<HealthMetricResponse[]>([])
   const [notes, setNotes]         = useState<HealthNoteResponse[]>([])
+  const [annotationsByMetric, setAnnotationsByMetric] = useState<Record<number, HealthMetricAnnotationResponse[]>>({})
   const [sessionPlans, setSessionPlans] = useState<SessionPlan[]>([])
   const [selectedPlanBookingId, setSelectedPlanBookingId] = useState<number | null>(null)
+  const [sessionLogs, setSessionLogs] = useState<SessionLog[]>([])
+  const [loggingBookingId, setLoggingBookingId] = useState<number | null>(null)
+  const [logExercises, setLogExercises] = useState<LoggedExerciseItem[]>([])
+  const [submittingLog, setSubmittingLog] = useState(false)
   const [loading, setLoading]     = useState(true)
   const [error, setError]         = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -56,6 +67,15 @@ export function ClientHealth() {
     ])
       .then(async ([m, n, bookings]) => {
         setMetrics(m); setNotes(n)
+
+        const annotations: Record<number, HealthMetricAnnotationResponse[]> = {}
+        await Promise.all(m.map(metric =>
+          healthApi.listMetricAnnotations(metric.id)
+            .then(list => { annotations[metric.id] = list })
+            .catch(() => {})
+        ))
+        setAnnotationsByMetric(annotations)
+
         const relevant = bookings.filter(b => b.status === 'CONFIRMED' || b.status === 'COMPLETED')
         const withPlans: SessionPlan[] = []
         await Promise.all(relevant.map(booking =>
@@ -65,6 +85,19 @@ export function ClientHealth() {
         ))
         withPlans.sort((a, b) => new Date(b.booking.scheduledStart).getTime() - new Date(a.booking.scheduledStart).getTime())
         setSessionPlans(withPlans)
+
+        // US-56 — sessions where the coach has enabled client exercise logging
+        // and the session has started (matches WorkoutLogServiceImpl's own gate).
+        const loggable = relevant.filter(b => b.coachAllowsWorkoutLogging
+          && (b.status === 'COMPLETED' || new Date(b.scheduledStart) <= new Date()))
+        const withLogs: SessionLog[] = []
+        await Promise.all(loggable.map(async booking => {
+          const plan = await workoutsApi.getPlanForBooking(booking.id).catch(() => null)
+          const log = await workoutsApi.getLogForBooking(booking.id).catch(() => null)
+          withLogs.push({ booking, plan, log })
+        }))
+        withLogs.sort((a, b) => new Date(b.booking.scheduledStart).getTime() - new Date(a.booking.scheduledStart).getTime())
+        setSessionLogs(withLogs)
       })
       .finally(() => setLoading(false))
   }
@@ -115,6 +148,51 @@ export function ClientHealth() {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not add note.')
     } finally { setSubmittingNote(false) }
+  }
+
+  function openLogForm(entry: SessionLog) {
+    setLoggingBookingId(entry.booking.id)
+    if (entry.log) {
+      setLogExercises(entry.log.exercises)
+    } else if (entry.plan) {
+      setLogExercises(entry.plan.exercises.map(ex => ({
+        name: ex.name, sets: ex.sets, reps: ex.reps, weight: null, notes: ex.notes, orderIndex: ex.orderIndex,
+      })))
+    } else {
+      setLogExercises([{ name: '', sets: null, reps: null, weight: null, notes: null, orderIndex: 0 }])
+    }
+  }
+
+  function updateLogExercise(index: number, patch: Partial<LoggedExerciseItem>) {
+    setLogExercises(prev => prev.map((ex, i) => (i === index ? { ...ex, ...patch } : ex)))
+  }
+
+  function addLogExerciseRow() {
+    setLogExercises(prev => [...prev, {
+      name: '', sets: null, reps: null, weight: null, notes: null, orderIndex: prev.length,
+    }])
+  }
+
+  function removeLogExerciseRow(index: number) {
+    setLogExercises(prev => prev.filter((_, i) => i !== index))
+  }
+
+  async function handleSubmitLog() {
+    if (!profileId || loggingBookingId === null) return
+    setSubmittingLog(true); setError(null)
+    try {
+      const cleaned = logExercises
+        .filter(ex => ex.name.trim())
+        .map((ex, i) => ({ ...ex, name: ex.name.trim(), orderIndex: i }))
+      const saved = await workoutsApi.submitLog(profileId, loggingBookingId, { exercises: cleaned })
+      setSessionLogs(prev => prev.map(entry =>
+        entry.booking.id === loggingBookingId ? { ...entry, log: saved } : entry))
+      setLoggingBookingId(null)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not save your workout log.')
+    } finally {
+      setSubmittingLog(false)
+    }
   }
 
   if (loading) return <Spinner />
@@ -201,16 +279,30 @@ export function ClientHealth() {
           ) : (
             <div className="space-y-2">
               {sorted.map(m => (
-                <Card key={m.id} className="flex justify-between items-center">
-                  <div>
-                    <p className="text-sm font-medium text-ink-900">
-                      {m.weightKg} kg · {m.heightCm} cm
-                    </p>
-                    <p className="text-xs text-ink-500">
-                      {new Date(m.recordedAt).toLocaleDateString()}
-                    </p>
+                <Card key={m.id}>
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <p className="text-sm font-medium text-ink-900">
+                        {m.weightKg} kg · {m.heightCm} cm
+                      </p>
+                      <p className="text-xs text-ink-500">
+                        {new Date(m.recordedAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <span className="text-lg font-bold text-teal-700">{m.bmr}</span>
                   </div>
-                  <span className="text-lg font-bold text-teal-700">{m.bmr}</span>
+                  {(annotationsByMetric[m.id] ?? []).length > 0 && (
+                    <div className="mt-2 pt-2 border-t border-ink-100 space-y-1.5">
+                      {annotationsByMetric[m.id].map(a => (
+                        <div key={a.id} className="bg-teal-50 rounded-xl px-3 py-2">
+                          <p className="text-xs text-ink-700">{a.text}</p>
+                          <p className="text-[10px] text-ink-400 mt-0.5">
+                            {a.coachFullName} · {new Date(a.createdAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </Card>
               ))}
             </div>
@@ -342,7 +434,111 @@ export function ClientHealth() {
             </div>
           )}
         </div>
+
+        {/* US-56 — client's own exercise log per session, only for coaches
+            who've opted in and once the session has started. */}
+        {sessionLogs.length > 0 && (
+          <div>
+            <p className="font-semibold text-ink-900 mb-2">Workout Log</p>
+            <div className="space-y-2">
+              {sessionLogs.map(entry => {
+                const { booking, log } = entry
+                return (
+                  <Card key={booking.id}>
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <p className="text-sm font-semibold text-ink-900">
+                          {new Date(booking.scheduledStart).toLocaleDateString(undefined, {
+                            weekday: 'short', month: 'short', day: 'numeric',
+                          })}
+                        </p>
+                        <p className="text-xs text-ink-500">
+                          {booking.status === 'COMPLETED' ? 'Completed' : 'In progress'}
+                          {log && ` · Logged ${new Date(log.updatedAt ?? log.createdAt).toLocaleDateString()}`}
+                        </p>
+                      </div>
+                      <button className="text-xs text-teal-600 font-semibold whitespace-nowrap"
+                        onClick={() => openLogForm(entry)}>
+                        {log ? 'Edit log' : 'Log this workout'}
+                      </button>
+                    </div>
+                    {log && log.exercises.length > 0 && (
+                      <div className="mt-3 pt-3 border-t border-ink-100 space-y-2">
+                        {log.exercises.map((ex, i) => (
+                          <div key={i} className="flex justify-between text-sm">
+                            <span className="text-ink-900 font-medium">{ex.name}</span>
+                            <span className="text-ink-500">
+                              {ex.sets ?? '-'}×{ex.reps ?? '-'}{ex.weight != null ? ` · ${ex.weight}kg` : ''}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </Card>
+                )
+              })}
+            </div>
+          </div>
+        )}
       </div>
+
+      {/* Log-workout form modal */}
+      {loggingBookingId !== null && (
+        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-6">
+          <div className="bg-white rounded-card w-full p-5 max-h-[85vh] overflow-y-auto">
+            <p className="font-semibold text-ink-900 mb-3">Log your workout</p>
+            <div className="space-y-3">
+              {logExercises.map((ex, i) => (
+                <div key={i} className="border border-ink-100 rounded-xl p-3 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1">
+                      <TextField label="Exercise" value={ex.name}
+                        onChange={e => updateLogExercise(i, { name: e.target.value })}
+                        placeholder="e.g. Squats" />
+                    </div>
+                    <button type="button" onClick={() => removeLogExerciseRow(i)}
+                      className="mt-6 p-2 text-ink-400 hover:text-red-600">
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <TextField label="Sets" type="number" min={0}
+                      value={ex.sets ?? ''}
+                      onChange={e => updateLogExercise(i, { sets: e.target.value ? Number(e.target.value) : null })} />
+                    <TextField label="Reps" type="number" min={0}
+                      value={ex.reps ?? ''}
+                      onChange={e => updateLogExercise(i, { reps: e.target.value ? Number(e.target.value) : null })} />
+                    <TextField label="Weight (kg)" type="number" min={0} step="0.5"
+                      value={ex.weight ?? ''}
+                      onChange={e => updateLogExercise(i, { weight: e.target.value ? Number(e.target.value) : null })} />
+                  </div>
+                  <TextField label="Notes (optional)" value={ex.notes ?? ''}
+                    onChange={e => updateLogExercise(i, { notes: e.target.value || null })}
+                    placeholder="How did it feel?" />
+                </div>
+              ))}
+            </div>
+            <button type="button" onClick={addLogExerciseRow}
+              className="w-full h-10 mt-3 rounded-card border-2 border-dashed border-ink-200 text-sm
+                         font-semibold text-teal-600 flex items-center justify-center gap-1.5">
+              <Plus className="w-4 h-4" /> Add exercise
+            </button>
+            {error && (
+              <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mt-3">
+                {error}
+              </div>
+            )}
+            <div className="flex gap-2 mt-4">
+              <Button variant="ghost" className="flex-1 h-10" onClick={() => { setLoggingBookingId(null); setError(null) }}>
+                Cancel
+              </Button>
+              <Button className="flex-1 h-10" disabled={submittingLog} onClick={handleSubmitLog}>
+                {submittingLog ? 'Saving…' : 'Save Log'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -7,6 +7,7 @@ import { Badge, statusTone } from '../../components/Badge'
 import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { PromptModal } from '../../components/PromptModal'
+import { RescheduleWidget } from '../../components/RescheduleWidget'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
 import { disputesApi } from '../../api/admin'
@@ -43,6 +44,8 @@ export function CoachMyBookings() {
 
   // Modals
   const [disputeBookingId, setDisputeBookingId] = useState<number | null>(null)
+  const [cancelBookingId, setCancelBookingId] = useState<number | null>(null)
+  const [cancelling, setCancelling] = useState(false)
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
 
@@ -93,6 +96,21 @@ export function CoachMyBookings() {
       await load()
     } catch (e: any) { showToast(e?.message || 'Could not mark as completed.') }
     finally { setBusyId(null) }
+  }
+
+  async function handleCoachCancel() {
+    if (!profileId || cancelBookingId === null) return
+    setCancelling(true)
+    try {
+      await bookingsApi.coachCancel(cancelBookingId, profileId)
+      setCancelBookingId(null)
+      showToast('Session cancelled — client has been refunded in full.')
+      await load()
+    } catch (e: any) {
+      showToast(e?.message || 'Could not cancel this session.')
+    } finally {
+      setCancelling(false)
+    }
   }
 
   async function handleRaiseDispute(reason: string) {
@@ -201,12 +219,23 @@ export function CoachMyBookings() {
                   )}
 
                   {b.status === 'CONFIRMED' && isFuture(b.scheduledEnd) && (
-                    <Link
-                      to={`/coach/bookings/${b.id}/plan`}
-                      className="text-xs text-teal-700 font-semibold mt-2 inline-block"
-                    >
-                      Manage workout plan →
-                    </Link>
+                    <div className="flex items-center justify-between mt-2">
+                      <Link
+                        to={`/coach/bookings/${b.id}/plan`}
+                        className="text-xs text-teal-700 font-semibold"
+                      >
+                        Manage workout plan →
+                      </Link>
+                      {isFuture(b.scheduledStart) && (
+                        <button onClick={() => setCancelBookingId(b.id)}
+                          className="text-xs text-red-600 font-semibold">
+                          Cancel session
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {b.status === 'CONFIRMED' && isFuture(b.scheduledStart) && profileId && (
+                    <RescheduleWidget booking={b} myRole="COACH" myProfileId={profileId} onChanged={load} />
                   )}
                   {b.status === 'COMPLETED' && (
                     <Link
@@ -240,6 +269,30 @@ export function CoachMyBookings() {
       <PromptModal open={disputeBookingId !== null} title="Report a problem"
         label="What went wrong?" onCancel={() => setDisputeBookingId(null)}
         onConfirm={handleRaiseDispute} />
+
+      {cancelBookingId !== null && (
+        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-6">
+          <div className="bg-white rounded-card w-full p-6 shadow-xl">
+            <p className="font-bold text-ink-900 mb-1">Cancel this session?</p>
+            <p className="text-sm text-ink-500 mb-4">
+              Your client will be refunded in full. You'll be charged a EGP 100 cancellation fee,
+              and this counts as a strike — 3 strikes flags your account for admin review.
+            </p>
+            <div className="flex gap-3">
+              <button
+                className="flex-1 h-11 rounded-pill border border-ink-200 text-ink-700 text-sm font-semibold"
+                onClick={() => setCancelBookingId(null)}>
+                Keep session
+              </button>
+              <button
+                className="flex-1 h-11 rounded-pill bg-red-600 text-white text-sm font-semibold disabled:opacity-60"
+                disabled={cancelling} onClick={handleCoachCancel}>
+                {cancelling ? 'Cancelling…' : 'Cancel session'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

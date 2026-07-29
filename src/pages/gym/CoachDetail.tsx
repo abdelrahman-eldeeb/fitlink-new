@@ -3,10 +3,12 @@ import { Phone, Image, FileText } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { Spinner } from '../../components/Spinner'
 import { coachesApi } from '../../api/coaches'
 import { certificationsApi, CertificationResponse } from '../../api/certifications'
-import type { CoachProfileResponse } from '../../types'
+import { portfolioApi } from '../../api/portfolio'
+import type { CoachProfileResponse, PortfolioPhotoResponse } from '../../types'
 
 function CertModal({ cert, onClose }: { cert: CertificationResponse; onClose: () => void }) {
   const isImage = cert?.pdfData?.startsWith('data:image/') ?? false
@@ -45,6 +47,7 @@ export function GymCoachDetail() {
   const { coachProfileId } = useParams()
   const [coach, setCoach] = useState<CoachProfileResponse | null>(null)
   const [certs, setCerts] = useState<CertificationResponse[]>([])
+  const [photos, setPhotos] = useState<PortfolioPhotoResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [viewingCert, setViewingCert] = useState<CertificationResponse | null>(null)
 
@@ -54,7 +57,8 @@ export function GymCoachDetail() {
     Promise.all([
       coachesApi.getById(id),
       certificationsApi.listApproved(id).catch(() => [] as CertificationResponse[]),
-    ]).then(([c, cv]) => { setCoach(c); setCerts(cv) })
+      portfolioApi.list(id).catch(() => [] as PortfolioPhotoResponse[]),
+    ]).then(([c, cv, photoList]) => { setCoach(c); setCerts(cv); setPhotos(photoList) })
       .finally(() => setLoading(false))
   }, [coachProfileId])
 
@@ -103,47 +107,42 @@ export function GymCoachDetail() {
             )}
           </Card>
 
-          <Card>
-            <p className="font-semibold text-ink-900 mb-2">About</p>
+          <CollapsibleSection title="About" defaultOpen>
             <InfoRow label="City" value={coach.city} />
             <InfoRow label="Experience" value={
               coach.experienceYears != null
                 ? `${coach.experienceYears} year${coach.experienceYears !== 1 ? 's' : ''}`
                 : null} />
             <InfoRow label="Gym affiliation" value={coach.affiliatedGymDisplay} />
-          </Card>
+          </CollapsibleSection>
 
           {coach.bio && (
-            <Card>
-              <p className="font-semibold text-ink-900 mb-2">Bio</p>
-              <p className="text-sm text-ink-700 leading-relaxed">{coach.bio}</p>
-            </Card>
+            <CollapsibleSection title="Bio">
+              <p className="text-sm text-ink-700 leading-relaxed pt-3">{coach.bio}</p>
+            </CollapsibleSection>
           )}
 
           {coach.experienceDescription && (
-            <Card>
-              <p className="font-semibold text-ink-900 mb-2">Experience</p>
-              <p className="text-sm text-ink-700 leading-relaxed">{coach.experienceDescription}</p>
-            </Card>
+            <CollapsibleSection title="Experience">
+              <p className="text-sm text-ink-700 leading-relaxed pt-3">{coach.experienceDescription}</p>
+            </CollapsibleSection>
           )}
 
           {coach.specialtyNames.length > 0 && (
-            <Card>
-              <p className="font-semibold text-ink-900 mb-2">Specialties</p>
-              <div className="flex flex-wrap gap-2">
+            <CollapsibleSection title="Specialties">
+              <div className="flex flex-wrap gap-2 pt-3">
                 {coach.specialtyNames.map(s => (
                   <span key={s} className="text-xs bg-teal-50 text-teal-700 px-3 py-1 rounded-pill font-medium">
                     {s}
                   </span>
                 ))}
               </div>
-            </Card>
+            </CollapsibleSection>
           )}
 
           {certs.length > 0 && (
-            <Card>
-              <p className="font-semibold text-ink-900 mb-3">Certifications</p>
-              <div className="space-y-2">
+            <CollapsibleSection title="Certifications">
+              <div className="space-y-2 pt-3">
                 {certs.map(cert => (
                   <button key={cert.id} onClick={() => setViewingCert(cert)}
                     className="w-full flex items-center justify-between p-3 rounded-xl
@@ -162,7 +161,22 @@ export function GymCoachDetail() {
                 ))}
               </div>
               <p className="text-xs text-ink-400 mt-2">All certifications verified by FitLink admin.</p>
-            </Card>
+            </CollapsibleSection>
+          )}
+
+          {photos.length > 0 && (
+            <CollapsibleSection title="Portfolio">
+              <div className="grid grid-cols-2 gap-2 pt-3">
+                {photos.map(photo => (
+                  <div key={photo.id} className="rounded-xl overflow-hidden border border-ink-100">
+                    <img src={photo.imageData} alt={photo.caption ?? 'Portfolio photo'} className="w-full h-32 object-cover" />
+                    {photo.caption && (
+                      <p className="text-[11px] text-ink-600 px-2 py-1 truncate">{photo.caption}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </CollapsibleSection>
           )}
 
         </div>

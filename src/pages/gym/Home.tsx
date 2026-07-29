@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ClipboardList, CalendarClock, Shuffle } from 'lucide-react'
+import { ClipboardList, CalendarClock, Shuffle, TrendingUp, Users2, View } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { Card } from '../../components/Card'
@@ -112,6 +112,15 @@ export function GymHome() {
           </QuickAction>
           <QuickAction to="/gym/pending-assignments" label="Random Assignments">
             <Shuffle className="w-[22px] h-[22px] text-teal-600" />
+          </QuickAction>
+          <QuickAction to="/gym/revenue" label="Revenue">
+            <TrendingUp className="w-[22px] h-[22px] text-teal-600" />
+          </QuickAction>
+          <QuickAction to="/gym/attendance" label="Attendance">
+            <Users2 className="w-[22px] h-[22px] text-teal-600" />
+          </QuickAction>
+          <QuickAction to="/gym/tour" label="360° Tour">
+            <View className="w-[22px] h-[22px] text-teal-600" />
           </QuickAction>
         </div>
       </div>

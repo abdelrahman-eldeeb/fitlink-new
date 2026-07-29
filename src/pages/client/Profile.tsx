@@ -1,25 +1,32 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ClipboardList, Wallet } from 'lucide-react'
+import { ClipboardList, Wallet, Gift } from 'lucide-react'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TopHeader } from '../../components/TopHeader'
 import { ChartIcon, CalendarIcon, WalletIcon, ProfileIcon, ChevronRightIcon } from '../../components/Icons'
 import { useAuth } from '../../context/AuthContext'
 import { usersApi } from '../../api/users'
+import { referralApi } from '../../api/referral'
 
 function formatEGP(amount: number | null | undefined) {
   return `EGP ${(amount ?? 0).toFixed(2)}`
 }
 
 export function ClientProfile() {
-  const { user, logout } = useAuth()
+  const { user, profileId, logout } = useAuth()
   const [creditBalance, setCreditBalance] = useState<number | null>(null)
+  const [loyaltyPoints, setLoyaltyPoints] = useState<number | null>(null)
 
   useEffect(() => {
     if (!user) return
     usersApi.getClientProfile(user.id).then(p => setCreditBalance(p.creditBalance)).catch(() => {})
   }, [user])
+
+  useEffect(() => {
+    if (!profileId) return
+    referralApi.getSummary(profileId).then(s => setLoyaltyPoints(s.loyaltyPoints)).catch(() => {})
+  }, [profileId])
 
   return (
     <div className="pb-6">
@@ -122,6 +129,34 @@ export function ClientProfile() {
               <div className="flex-1">
                 <p className="font-semibold text-ink-900">My Memberships</p>
                 <p className="text-xs text-ink-500">Gym membership access</p>
+              </div>
+              <ChevronRightIcon />
+            </Card>
+          </Link>
+
+          <Link to="/client/referrals">
+            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
+              <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
+                <Gift className="w-5 h-5 text-teal-600" />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-ink-900">My Referrals</p>
+                <p className="text-xs text-ink-500">
+                  {loyaltyPoints == null ? 'Share your link, earn points' : `${loyaltyPoints} loyalty points`}
+                </p>
+              </div>
+              <ChevronRightIcon />
+            </Card>
+          </Link>
+
+          <Link to="/client/perks">
+            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
+              <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
+                <Gift className="w-5 h-5 text-teal-600" />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-ink-900">Redeem Perks</p>
+                <p className="text-xs text-ink-500">Spend your loyalty points</p>
               </div>
               <ChevronRightIcon />
             </Card>

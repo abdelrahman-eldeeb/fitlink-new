@@ -1,0 +1,227 @@
+import { useEffect, useState } from 'react'
+import { Hourglass, Bell } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { TopHeader } from '../../components/TopHeader'
+import { Card } from '../../components/Card'
+import { Button } from '../../components/Button'
+import { Spinner } from '../../components/Spinner'
+import { EmptyState } from '../../components/EmptyState'
+import { useAuth } from '../../context/AuthContext'
+import { waitlistApi } from '../../api/waitlist'
+import { sessionTypesApi } from '../../api/sessionTypes'
+import { ApiError } from '../../api/client'
+import type { WaitlistEntryResponse } from '../../types'
+
+function formatDate(d: string | null) {
+  if (!d) return ''
+  return new Date(d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+}
+
+function Countdown({ expiresAt }: { expiresAt: string }) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [])
+  const remainingMs = new Date(expiresAt).getTime() - now
+  if (remainingMs <= 0) return <span className="text-red-600 font-semibold">Expired</span>
+  const mins = Math.floor(remainingMs / 60000)
+  const secs = Math.floor((remainingMs % 60000) / 1000)
+  return (
+    <span className="text-amber-600 font-semibold">
+      {mins}:{String(secs).padStart(2, '0')} left
+    </span>
+  )
+}
+
+export function ClientWaitlist() {
+  const { profileId } = useAuth()
+  const navigate = useNavigate()
+  const [entries, setEntries] = useState<WaitlistEntryResponse[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [confirmingSlotEntry, setConfirmingSlotEntry] = useState<WaitlistEntryResponse | null>(null)
+  const [sessionType, setSessionType] = useState<'INDIVIDUAL' | 'ONLINE'>('INDIVIDUAL')
+  const [prices, setPrices] = useState<Record<string, number>>({})
+  const [confirming, setConfirming] = useState(false)
+  const [busyId, setBusyId] = useState<number | null>(null)
+
+  function load() {
+    if (!profileId) return
+    waitlistApi.listForClient(profileId).then(setEntries).finally(() => setLoading(false))
+  }
+
+  useEffect(load, [profileId])
+
+  // Poll periodically so a freshly-broadcast offer (or someone else claiming
+  // it first) shows up without the client needing to manually refresh.
+  useEffect(() => {
+    const id = setInterval(load, 15000)
+    return () => clearInterval(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileId])
+
+  async function openSlotConfirm(entry: WaitlistEntryResponse) {
+    if (!entry.coachProfileId) return
+    setConfirmingSlotEntry(entry)
+    setSessionType('INDIVIDUAL')
+    try {
+      const pricing = await sessionTypesApi.getCoachPricing(entry.coachProfileId)
+      const map: Record<string, number> = {}
+      pricing.forEach(p => {
+        const key = p.sessionTypeName.toLowerCase().includes('online') ? 'ONLINE' : 'INDIVIDUAL'
+        map[key] = p.priceEgp
+      })
+      setPrices(map)
+    } catch {
+      setPrices({})
+    }
+  }
+
+  async function handleConfirmSlot() {
+    if (!confirmingSlotEntry || !profileId) return
+    setConfirming(true); setError(null)
+    try {
+      await waitlistApi.confirmSlotOffer(confirmingSlotEntry.id, profileId, {
+        sessionType,
+        price: prices[sessionType] ?? 0,
+      })
+      setConfirmingSlotEntry(null)
+      load()
+      navigate('/client/bookings')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not confirm this offer.')
+      setConfirmingSlotEntry(null)
+      load()
+    } finally {
+      setConfirming(false)
+    }
+  }
+
+  async function handleConfirmClass(entry: WaitlistEntryResponse) {
+    if (!profileId) return
+    setBusyId(entry.id); setError(null)
+    try {
+      await waitlistApi.confirmClassOffer(entry.id, profileId, null)
+      load()
+      navigate('/client/bookings')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not confirm this offer.')
+      load()
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function handleLeave(entryId: number) {
+    if (!profileId) return
+    setBusyId(entryId)
+    try {
+      await waitlistApi.leave(entryId, profileId)
+      load()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not leave this waitlist.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  if (loading) return <Spinner />
+
+  const offers = entries.filter(e => e.status === 'OFFERED')
+  const waiting = entries.filter(e => e.status === 'WAITING')
+
+  function targetLabel(e: WaitlistEntryResponse) {
+    return e.targetType === 'COACH_SLOT'
+      ? `${e.coachName} · ${formatDate(e.slotDate)} · ${e.startTime?.slice(0, 5)}–${e.endTime?.slice(0, 5)}`
+      : `${e.className} at ${e.gymName} · ${formatDate(e.classDate)} · ${e.classStartTime?.slice(0, 5)}`
+  }
+
+  return (
+    <div>
+      <TopHeader title="Waitlist" subtitle="Slots and classes you're waiting on" showBack={false} />
+      <div className="px-5 space-y-4 pb-8">
+        {error && (
+          <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3">
+            {error}
+          </div>
+        )}
+
+        {confirmingSlotEntry && (
+          <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-6">
+            <div className="bg-white rounded-card w-full p-6 shadow-xl">
+              <p className="font-bold text-ink-900 mb-1">Confirm your spot</p>
+              <p className="text-sm text-ink-500 mb-4">{targetLabel(confirmingSlotEntry)}</p>
+              <p className="text-xs font-medium text-ink-600 mb-2">Session type</p>
+              <div className="flex gap-2 mb-4">
+                {(['INDIVIDUAL', 'ONLINE'] as const).map(t => (
+                  <button key={t} onClick={() => setSessionType(t)}
+                    className={`flex-1 py-2.5 rounded-xl border-2 text-sm font-semibold transition-colors ${
+                      sessionType === t ? 'border-teal-600 bg-teal-50 text-teal-700' : 'border-ink-200 text-ink-700'
+                    }`}>
+                    {t === 'INDIVIDUAL' ? 'Individual' : 'Online'}
+                    {prices[t] != null && <span className="block text-xs font-normal">EGP {prices[t].toFixed(2)}</span>}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-3">
+                <Button fullWidth variant="outline" onClick={() => setConfirmingSlotEntry(null)}>Cancel</Button>
+                <Button fullWidth disabled={confirming} onClick={handleConfirmSlot}>
+                  {confirming ? 'Confirming…' : 'Confirm Booking'}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div>
+          <p className="font-bold text-ink-900 mb-3 inline-flex items-center gap-1.5">
+            <Bell className="w-4 h-4 text-amber-600" /> Active Offers
+          </p>
+          {offers.length === 0 ? (
+            <p className="text-sm text-ink-500">No active offers right now.</p>
+          ) : (
+            <div className="space-y-2">
+              {offers.map(e => (
+                <Card key={e.id} className="border-amber-200 bg-amber-50">
+                  <p className="text-sm font-semibold text-ink-900">{targetLabel(e)}</p>
+                  <p className="text-xs mt-1">
+                    A spot opened up! {e.offerExpiresAt && <Countdown expiresAt={e.offerExpiresAt} />}
+                  </p>
+                  <Button
+                    fullWidth className="mt-3 h-10" disabled={busyId === e.id}
+                    onClick={() => e.targetType === 'COACH_SLOT' ? openSlotConfirm(e) : handleConfirmClass(e)}
+                  >
+                    {busyId === e.id ? 'Confirming…' : 'Claim this spot'}
+                  </Button>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div>
+          <p className="font-bold text-ink-900 mb-3 inline-flex items-center gap-1.5">
+            <Hourglass className="w-4 h-4 text-ink-500" /> Waiting
+          </p>
+          {waiting.length === 0 ? (
+            <EmptyState icon={<Hourglass className="w-6 h-6 text-teal-600" />} title="Not waiting on anything"
+              description="Join a waitlist from a full class or a booked coach slot." />
+          ) : (
+            <div className="space-y-2">
+              {waiting.map(e => (
+                <Card key={e.id} className="flex justify-between items-center">
+                  <p className="text-sm font-medium text-ink-900">{targetLabel(e)}</p>
+                  <button onClick={() => handleLeave(e.id)} disabled={busyId === e.id}
+                    className="text-xs text-red-600 font-semibold flex-shrink-0 ml-2">
+                    {busyId === e.id ? '…' : 'Leave'}
+                  </button>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

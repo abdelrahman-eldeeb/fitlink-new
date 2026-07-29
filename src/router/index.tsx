@@ -13,6 +13,7 @@ import { AccountSuspended } from '../pages/auth/AccountSuspended'
 
 import { ClientLayout } from '../layouts/ClientLayout'
 import { ClientHome } from '../pages/client/Home'
+import { ClientWaitlist } from '../pages/client/Waitlist'
 import { ClientExplore } from '../pages/client/Explore'
 import { ClientCoachDetail } from '../pages/client/CoachDetail'
 import { ClientBookSlot } from '../pages/client/BookSlot'
@@ -29,6 +30,9 @@ import { ClientMyPackages } from '../pages/client/MyPackages'
 import { ClientMyMemberships } from '../pages/client/MyMemberships'
 import { ClientProfile } from '../pages/client/Profile'
 import { ClientEditProfile } from '../pages/client/EditProfile'
+import { ClientInquiries } from '../pages/client/Inquiries'
+import { ClientReferrals } from '../pages/client/Referrals'
+import { ClientPerks } from '../pages/client/Perks'
 
 import { CoachLayout } from '../layouts/CoachLayout'
 import { CoachHome } from '../pages/coach/Home'
@@ -37,11 +41,13 @@ import { CoachMyBookings } from '../pages/coach/MyBookings'
 import { CoachBookingWorkoutPlan } from '../pages/coach/BookingWorkoutPlan'
 import { CoachClientDetail } from '../pages/coach/ClientDetail'
 import { CoachClients } from '../pages/coach/Clients'
+import { CoachBrowseClients } from '../pages/coach/BrowseClients'
 import { CoachGymDetail } from '../pages/coach/GymDetail'
 import { CoachTemplates } from '../pages/coach/Templates'
 import { CoachPackages } from '../pages/coach/Packages'
 import { CoachJobBoard } from '../pages/coach/JobBoard'
 import { CoachInvitations } from '../pages/coach/Invitations'
+import { CoachEarnings } from '../pages/coach/Earnings'
 import { CoachProfile } from '../pages/coach/Profile'
 
 import { GymLayout } from '../layouts/GymLayout'
@@ -56,6 +62,9 @@ import { GymBrowseCoaches } from '../pages/gym/BrowseCoaches'
 import { GymCoaches } from '../pages/gym/Coaches'
 import { GymCoachDetail } from '../pages/gym/CoachDetail'
 import { GymClientDetail } from '../pages/gym/ClientDetail'
+import { GymRevenue } from '../pages/gym/Revenue'
+import { GymTour } from '../pages/gym/Tour'
+import { GymAttendance } from '../pages/gym/Attendance'
 import { GymProfile } from '../pages/gym/Profile'
 
 import { AdminLayout } from '../layouts/AdminLayout'
@@ -67,6 +76,14 @@ import { AdminDocuments } from '../pages/admin/Documents'
 import { AdminDisputes } from '../pages/admin/Disputes'
 import { AdminCreateAdmin } from '../pages/admin/CreateAdmin'
 import { AdminPromoCodes } from '../pages/admin/PromoCodes'
+import { AdminLoyaltyPerks } from '../pages/admin/LoyaltyPerks'
+import { AdminFlaggedCoaches } from '../pages/admin/FlaggedCoaches'
+import { AdminSpecialties } from '../pages/admin/Specialties'
+import { AdminSessionCountOptions } from '../pages/admin/SessionCountOptions'
+import { AdminReviews } from '../pages/admin/Reviews'
+import { AdminAppeals } from '../pages/admin/Appeals'
+import { AdminPenaltyAppeals } from '../pages/admin/PenaltyAppeals'
+import { AdminTopPerformers } from '../pages/admin/TopPerformers'
 
 const router = createBrowserRouter([
   { path: '/', element: <Welcome /> },
@@ -101,6 +118,10 @@ const router = createBrowserRouter([
       { path: 'credit',                        element: <ClientCredit /> },
       { path: 'packages',                      element: <ClientMyPackages /> },
       { path: 'memberships',                   element: <ClientMyMemberships /> },
+      { path: 'inquiries',                     element: <ClientInquiries /> },
+      { path: 'waitlist',                      element: <ClientWaitlist /> },
+      { path: 'referrals',                     element: <ClientReferrals /> },
+      { path: 'perks',                         element: <ClientPerks /> },
       { path: 'profile',                       element: <ClientProfile /> },
       { path: 'edit-profile',                  element: <ClientEditProfile /> },
     ],
@@ -118,6 +139,7 @@ const router = createBrowserRouter([
       { path: 'availability',                    element: <CoachAvailability /> },
       { path: 'bookings',                        element: <CoachMyBookings /> },
       { path: 'clients',                          element: <CoachClients /> },
+      { path: 'browse-clients',                   element: <CoachBrowseClients /> },
       { path: 'bookings/:bookingId/plan',         element: <CoachBookingWorkoutPlan /> },
       { path: 'clients/:clientProfileId/profile', element: <CoachClientDetail /> },
       { path: 'gyms/:gymId',                     element: <CoachGymDetail /> },
@@ -125,6 +147,7 @@ const router = createBrowserRouter([
       { path: 'packages',                        element: <CoachPackages /> },
       { path: 'jobs',                            element: <CoachJobBoard /> },
       { path: 'invitations',                     element: <CoachInvitations /> },
+      { path: 'earnings',                        element: <CoachEarnings /> },
       { path: 'profile',                         element: <CoachProfile /> },
     ],
   },
@@ -148,6 +171,9 @@ const router = createBrowserRouter([
       { path: 'packages',       element: <GymPackages /> },
       { path: 'sessions',       element: <GymSessions /> },
       { path: 'pending-assignments', element: <GymPendingAssignments /> },
+      { path: 'revenue',        element: <GymRevenue /> },
+      { path: 'attendance',     element: <GymAttendance /> },
+      { path: 'tour',           element: <GymTour /> },
       { path: 'profile',        element: <GymProfile /> },
     ],
   },
@@ -167,6 +193,14 @@ const router = createBrowserRouter([
       { path: 'documents',    element: <AdminDocuments /> },
       { path: 'disputes',     element: <AdminDisputes /> },
       { path: 'promo-codes',  element: <AdminPromoCodes /> },
+      { path: 'loyalty-perks', element: <AdminLoyaltyPerks /> },
+      { path: 'flagged-coaches', element: <AdminFlaggedCoaches /> },
+      { path: 'specialties',  element: <AdminSpecialties /> },
+      { path: 'session-count-options', element: <AdminSessionCountOptions /> },
+      { path: 'reviews',      element: <AdminReviews /> },
+      { path: 'appeals',      element: <AdminAppeals /> },
+      { path: 'penalty-appeals', element: <AdminPenaltyAppeals /> },
+      { path: 'top-performers', element: <AdminTopPerformers /> },
       { path: 'create-admin', element: <AdminCreateAdmin /> },
     ],
   },

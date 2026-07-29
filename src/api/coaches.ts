@@ -1,5 +1,5 @@
-import { api } from './client'
-import type { CoachProfileResponse } from '../types'
+import { api, API_BASE_URL } from './client'
+import type { CoachEarningsResponse, CoachOperationalStatsResponse, CoachProfileResponse, ReportPeriod, CoachCancellationStatusResponse, FlaggedCoachResponse } from '../types'
 
 export const coachesApi = {
   getById: (coachProfileId: number) =>
@@ -20,6 +20,32 @@ export const coachesApi = {
     return api.get<CoachProfileResponse[]>(`/api/coaches/search?${q}`)
   },
 
+  recommend: (params: {
+    clientProfileId: number
+    minRating?: number | null
+    availableOnly?: boolean
+    search?: string
+    specialtyId?: number | null
+    onlineOnly?: boolean
+    packageType?: 'SESSION_COUNT' | 'TIME_BASED' | 'INDIVIDUAL_SESSION' | null
+    packageValue?: number | null
+    packageMinPrice?: number | null
+    packageMaxPrice?: number | null
+  }) => {
+    const q = new URLSearchParams()
+    q.set('clientProfileId', String(params.clientProfileId))
+    if (params.minRating != null)   q.set('minRating', String(params.minRating))
+    if (params.availableOnly)       q.set('availableOnly', 'true')
+    if (params.search)              q.set('search', params.search)
+    if (params.specialtyId)         q.set('specialtyId', String(params.specialtyId))
+    if (params.onlineOnly)          q.set('onlineOnly', 'true')
+    if (params.packageType)         q.set('packageType', params.packageType)
+    if (params.packageValue != null) q.set('packageValue', String(params.packageValue))
+    if (params.packageMinPrice != null) q.set('packageMinPrice', String(params.packageMinPrice))
+    if (params.packageMaxPrice != null) q.set('packageMaxPrice', String(params.packageMaxPrice))
+    return api.get<CoachProfileResponse[]>(`/api/coaches/recommended?${q}`)
+  },
+
   updateSpecialties: (coachProfileId: number, specialtyIds: number[]) =>
     api.put<CoachProfileResponse>(`/api/coaches/${coachProfileId}/specialties`, {
       specialtyIds,
@@ -30,9 +56,27 @@ export const coachesApi = {
     experienceYears: number | null
     experienceDescription: string | null
     city: string | null
+    blockJobOffers: boolean
+    minNoticeHours?: number | null
+    allowClientWorkoutLogging?: boolean
   }) =>
     api.put<CoachProfileResponse>(`/api/coaches/${coachProfileId}/profile`, req),
 
   acknowledgeRejection: (coachProfileId: number) =>
     api.patch<CoachProfileResponse>(`/api/coaches/${coachProfileId}/acknowledge-rejection`),
+
+  getEarnings: (coachProfileId: number, period: ReportPeriod) =>
+    api.get<CoachEarningsResponse>(`/api/coaches/${coachProfileId}/earnings?period=${period}`),
+
+  getOperationalStats: (coachProfileId: number, period: ReportPeriod) =>
+    api.get<CoachOperationalStatsResponse>(`/api/coaches/${coachProfileId}/operational-stats?period=${period}`),
+
+  earningsExportUrl: (coachProfileId: number, period: ReportPeriod) =>
+    `${API_BASE_URL}/api/coaches/${coachProfileId}/earnings/export?period=${period}`,
+
+  getCancellationStatus: (coachProfileId: number) =>
+    api.get<CoachCancellationStatusResponse>(`/api/coaches/${coachProfileId}/cancellation-status`),
+
+  listFlagged: () =>
+    api.get<FlaggedCoachResponse[]>('/api/admin/coaches/flagged'),
 }

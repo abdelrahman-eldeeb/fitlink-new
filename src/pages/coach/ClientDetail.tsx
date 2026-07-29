@@ -3,15 +3,22 @@ import { Phone, Check } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { Button } from '../../components/Button'
 import { Spinner } from '../../components/Spinner'
 import { LineChart } from '../../components/LineChart'
+import { Badge, statusTone } from '../../components/Badge'
+import { PromptModal } from '../../components/PromptModal'
 import { useAuth } from '../../context/AuthContext'
 import { clientsApi } from '../../api/clients'
 import { healthApi } from '../../api/health'
 import { bookingsApi } from '../../api/bookings'
+import { packagesApi } from '../../api/packages'
+import { inquiriesApi, InquiryResponse } from '../../api/inquiries'
 import { ApiError } from '../../api/client'
-import type { ClientDetailResponse, HealthMetricResponse, HealthNoteResponse, BookingResponse } from '../../types'
+import type {
+  ClientDetailResponse, HealthMetricResponse, HealthMetricAnnotationResponse, HealthNoteResponse, BookingResponse,
+} from '../../types'
 
 function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
   if (!value) return null
@@ -36,6 +43,18 @@ export function CoachClientDetail() {
   const [loading, setLoading] = useState(true)
   const [selectedNoteBookingId, setSelectedNoteBookingId] = useState<number | null>(null)
   const [editingNoteId, setEditingNoteId] = useState<number | null>(null)
+  const [myInquiry, setMyInquiry] = useState<InquiryResponse | null>(null)
+  const [sendingInquiry, setSendingInquiry] = useState(false)
+  const [inquiryError, setInquiryError] = useState<string | null>(null)
+
+  // US-57b — annotations on this client's health metrics, only addable
+  // while they hold an active package with this coach.
+  const [isPackagedClient, setIsPackagedClient] = useState(false)
+  const [annotationsByMetric, setAnnotationsByMetric] = useState<Record<number, HealthMetricAnnotationResponse[]>>({})
+  const [addingAnnotationForMetricId, setAddingAnnotationForMetricId] = useState<number | null>(null)
+  const [annotationText, setAnnotationText] = useState('')
+  const [savingAnnotation, setSavingAnnotation] = useState(false)
+  const [annotationError, setAnnotationError] = useState<string | null>(null)
 
   function isNoteEditable(booking: BookingResponse) {
     return Date.now() < new Date(booking.scheduledEnd).getTime() + 24 * 60 * 60 * 1000
@@ -48,12 +67,20 @@ export function CoachClientDetail() {
       healthApi.getProgressSeries(Number(clientProfileId)).catch(() => [] as HealthMetricResponse[]),
       healthApi.listNotes(Number(clientProfileId)).catch(() => [] as HealthNoteResponse[]),
       bookingsApi.listForCoach(profileId).catch(() => [] as BookingResponse[]),
-    ]).then(async ([c, m, n, bookings]) => {
+      packagesApi.listClientsForCoach(profileId).catch(() => []),
+    ]).then(async ([c, m, n, bookings, packageClients]) => {
       setClient(c); setMetrics(m); setNotes(n)
       const completed = bookings.filter(
         b => b.clientProfileId === Number(clientProfileId) && b.status === 'COMPLETED'
       )
       setCompletedBookings(completed)
+
+      const now = new Date()
+      setIsPackagedClient(packageClients.some(p =>
+        p.clientProfileId === Number(clientProfileId)
+        && (p.sessionsRemaining == null || p.sessionsRemaining > 0)
+        && (p.expiresAt == null || new Date(p.expiresAt) > now)
+      ))
 
       const drafts: Record<number, string> = {}
       await Promise.all(completed.map(b =>
@@ -62,8 +89,34 @@ export function CoachClientDetail() {
           .catch(() => {})
       ))
       setNoteDrafts(drafts)
+
+      const annotations: Record<number, HealthMetricAnnotationResponse[]> = {}
+      await Promise.all(m.map(metric =>
+        healthApi.listMetricAnnotations(metric.id)
+          .then(list => { annotations[metric.id] = list })
+          .catch(() => {})
+      ))
+      setAnnotationsByMetric(annotations)
     }).finally(() => setLoading(false))
+
+    if (profileId) {
+      inquiriesApi.listForCoach(profileId).then(inquiries => {
+        setMyInquiry(inquiries.find(i => i.clientProfileId === Number(clientProfileId)) ?? null)
+      }).catch(() => {})
+    }
   }, [clientProfileId, profileId])
+
+  async function handleSendInquiry(message: string) {
+    if (!profileId || !clientProfileId) return
+    setSendingInquiry(false)
+    setInquiryError(null)
+    try {
+      const inquiry = await inquiriesApi.send(profileId, Number(clientProfileId), message)
+      setMyInquiry(inquiry)
+    } catch (err) {
+      setInquiryError(err instanceof ApiError ? err.message : 'Could not send inquiry.')
+    }
+  }
 
   async function handleSaveNote(bookingId: number) {
     if (!profileId) return
@@ -75,6 +128,23 @@ export function CoachClientDetail() {
       setNoteError(err instanceof ApiError ? err.message : 'Could not save note.')
     } finally {
       setSavingNoteId(null)
+    }
+  }
+
+  async function handleAddAnnotation(metricId: number) {
+    if (!profileId || !annotationText.trim()) return
+    setSavingAnnotation(true); setAnnotationError(null)
+    try {
+      const saved = await healthApi.addMetricAnnotation(metricId, {
+        coachProfileId: profileId, text: annotationText.trim(),
+      })
+      setAnnotationsByMetric(prev => ({ ...prev, [metricId]: [saved, ...(prev[metricId] ?? [])] }))
+      setAddingAnnotationForMetricId(null)
+      setAnnotationText('')
+    } catch (err) {
+      setAnnotationError(err instanceof ApiError ? err.message : 'Could not save annotation.')
+    } finally {
+      setSavingAnnotation(false)
     }
   }
 
@@ -96,6 +166,26 @@ export function CoachClientDetail() {
           </div>
         </Card>
 
+        {inquiryError && (
+          <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3">
+            {inquiryError}
+          </div>
+        )}
+
+        <Card className="flex items-center justify-between">
+          <div>
+            <p className="font-semibold text-ink-900">Introduce your services</p>
+            <p className="text-xs text-ink-500 mt-0.5">Send a short inquiry message to this client.</p>
+          </div>
+          {myInquiry ? (
+            <Badge tone={statusTone(myInquiry.status)}>{myInquiry.status}</Badge>
+          ) : (
+            <Button className="h-9 px-4 text-sm flex-shrink-0" onClick={() => setSendingInquiry(true)}>
+              Send Inquiry
+            </Button>
+          )}
+        </Card>
+
         {client.phoneNumber && (
           <Card>
             <p className="font-semibold text-ink-900 mb-2">Contact</p>
@@ -105,27 +195,25 @@ export function CoachClientDetail() {
           </Card>
         )}
 
-        <Card>
-          <p className="font-semibold text-ink-900 mb-2">About</p>
+        <CollapsibleSection title="About" defaultOpen>
           <InfoRow label="Gender" value={client.gender ? client.gender.charAt(0).toUpperCase() + client.gender.slice(1) : null} />
           <InfoRow label="Date of birth" value={client.dateOfBirth
             ? new Date(client.dateOfBirth).toLocaleDateString(undefined, {
                 year: 'numeric', month: 'long', day: 'numeric' })
             : null} />
-        </Card>
+        </CollapsibleSection>
 
         {(client.previousCoachName || client.previousTrainerOther || client.trainsAtGymName || client.trainsAtGymOther) && (
-          <Card>
-            <p className="font-semibold text-ink-900 mb-2">Training Background</p>
+          <CollapsibleSection title="Training Background">
             <InfoRow label="Trained previously with" value={client.previousCoachName ?? client.previousTrainerOther} />
             <InfoRow label="Trains in" value={client.trainsAtGymName ?? client.trainsAtGymOther} />
-          </Card>
+          </CollapsibleSection>
         )}
 
-        <div>
-          <p className="font-semibold text-ink-900 mb-2">My Progress</p>
+        <CollapsibleSection title="My Progress">
+          <div className="pt-3">
           {metrics.length === 0 ? (
-            <Card><p className="text-sm text-ink-500">No health metrics logged yet.</p></Card>
+            <p className="text-sm text-ink-500">No health metrics logged yet.</p>
           ) : (
             <>
               <Card>
@@ -139,26 +227,83 @@ export function CoachClientDetail() {
                     }))}
                 />
               </Card>
+              {annotationError && (
+                <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mt-2">
+                  {annotationError}
+                </div>
+              )}
               <div className="space-y-2 mt-2">
                 {[...metrics]
                   .sort((a, b) => new Date(b.recordedAt).getTime() - new Date(a.recordedAt).getTime())
-                  .map((m) => (
-                    <Card key={m.id} className="flex justify-between items-center">
-                      <div>
-                        <p className="text-sm font-medium text-ink-900">{m.weightKg} kg · {m.heightCm} cm</p>
-                        <p className="text-xs text-ink-500">{new Date(m.recordedAt).toLocaleDateString()}</p>
-                      </div>
-                      <span className="text-sm font-bold text-teal-700">{m.bmr} BMR</span>
-                    </Card>
-                  ))}
+                  .map((m) => {
+                    const annotations = annotationsByMetric[m.id] ?? []
+                    const adding = addingAnnotationForMetricId === m.id
+                    return (
+                      <Card key={m.id}>
+                        <div className="flex justify-between items-center">
+                          <div>
+                            <p className="text-sm font-medium text-ink-900">{m.weightKg} kg · {m.heightCm} cm</p>
+                            <p className="text-xs text-ink-500">{new Date(m.recordedAt).toLocaleDateString()}</p>
+                          </div>
+                          <span className="text-sm font-bold text-teal-700">{m.bmr} BMR</span>
+                        </div>
+
+                        {annotations.length > 0 && (
+                          <div className="mt-2 pt-2 border-t border-ink-100 space-y-1.5">
+                            {annotations.map(a => (
+                              <div key={a.id} className="bg-teal-50 rounded-xl px-3 py-2">
+                                <p className="text-xs text-ink-700">{a.text}</p>
+                                <p className="text-[10px] text-ink-400 mt-0.5">
+                                  {a.coachFullName} · {new Date(a.createdAt).toLocaleDateString()}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {isPackagedClient && (
+                          adding ? (
+                            <div className="mt-2 pt-2 border-t border-ink-100">
+                              <textarea
+                                value={annotationText}
+                                onChange={e => setAnnotationText(e.target.value)}
+                                placeholder="Add context or insight on this entry…"
+                                rows={2}
+                                autoFocus
+                                className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
+                                           focus:border-teal-500 resize-none"
+                              />
+                              <div className="flex gap-2 mt-2">
+                                <Button variant="ghost" className="flex-1 h-8 text-xs"
+                                  onClick={() => { setAddingAnnotationForMetricId(null); setAnnotationText('') }}>
+                                  Cancel
+                                </Button>
+                                <Button className="flex-1 h-8 text-xs" disabled={savingAnnotation || !annotationText.trim()}
+                                  onClick={() => handleAddAnnotation(m.id)}>
+                                  {savingAnnotation ? 'Saving…' : 'Save'}
+                                </Button>
+                              </div>
+                            </div>
+                          ) : (
+                            <button
+                              className="text-xs font-semibold text-teal-600 mt-2"
+                              onClick={() => { setAddingAnnotationForMetricId(m.id); setAnnotationText(''); setAnnotationError(null) }}>
+                              + Add annotation
+                            </button>
+                          )
+                        )}
+                      </Card>
+                    )
+                  })}
               </div>
             </>
           )}
-        </div>
+          </div>
+        </CollapsibleSection>
 
         {completedBookings.length > 0 && (
-          <div>
-            <p className="font-semibold text-ink-900 mb-2">Session Notes</p>
+          <CollapsibleSection title="Session Notes">
+            <div className="pt-3">
             <p className="text-xs text-ink-500 mb-2">
               Private — only visible to you. Notes can only be added or edited within a day of the session.
             </p>
@@ -237,13 +382,13 @@ export function CoachClientDetail() {
                   )
                 })}
             </div>
-          </div>
+            </div>
+          </CollapsibleSection>
         )}
 
         {notes.length > 0 && (
-          <div>
-            <p className="font-semibold text-ink-900 mb-2">Health Notes</p>
-            <div className="space-y-2">
+          <CollapsibleSection title="Health Notes">
+            <div className="space-y-2 pt-3">
               {notes.map((n) => (
                 <Card key={n.id}>
                   <div className="flex justify-between items-start">
@@ -260,9 +405,17 @@ export function CoachClientDetail() {
                 </Card>
               ))}
             </div>
-          </div>
+          </CollapsibleSection>
         )}
       </div>
+
+      <PromptModal
+        open={sendingInquiry}
+        title={`Send inquiry to ${client.fullName}`}
+        label="Message (briefly introduce your services)"
+        onCancel={() => setSendingInquiry(false)}
+        onConfirm={handleSendInquiry}
+      />
     </div>
   )
 }

@@ -15,6 +15,14 @@ export interface UserResponse {
   role: UserRole
   status: 'ACTIVE' | 'SUSPENDED'
   dateOfBirth: string | null
+  suspensionReason: string | null
+  suspendedUntil: string | null
+  autoSuspended: boolean | null
+}
+
+export interface SuspendUserRequest {
+  reason: string
+  durationDays: number | null
 }
 
 export interface ClientProfileResponse {
@@ -28,6 +36,10 @@ export interface ClientProfileResponse {
   trainsAtGymId: number | null
   trainsAtGymName: string | null
   trainsAtGymOther: string | null
+  blockCoachInquiries: boolean
+  fitnessGoalSpecialtyIds: number[]
+  fitnessGoalNames: string[]
+  city: string | null
 }
 
 /** Read-only client profile as seen by a coach/gym, looked up by clientProfileId. */
@@ -66,6 +78,19 @@ export interface CoachProfileResponse {
   ratingCount: number
   isVerifiedTopCoach: boolean
   affiliatedGymId: number | null   // null unless affiliated with a platform gym (not free-text "Other")
+  blockJobOffers: boolean
+  minNoticeHours: number | null   // US-44 — null means no minimum notice required
+  allowClientWorkoutLogging: boolean // US-56
+}
+
+// ---------------------------------------------------------------------
+// coach portfolio (US-42a)
+// ---------------------------------------------------------------------
+export interface PortfolioPhotoResponse {
+  id: number
+  coachProfileId: number
+  imageData: string
+  caption: string | null
 }
 
 export interface RegisterClientRequest {
@@ -77,6 +102,8 @@ export interface RegisterClientRequest {
   profileImageUrl: string | null
   dateOfBirth: string
   gender: string
+  fitnessGoalSpecialtyIds: number[]
+  referralCode: string | null
 }
 
 export interface RegisterCoachRequest {
@@ -118,9 +145,15 @@ export interface UpdateClientProfileRequest {
   previousTrainerOther: string | null
   trainsAtGymId: number | null
   trainsAtGymOther: string | null
+  blockCoachInquiries?: boolean | null
+  city?: string | null
 }
 
 export interface UpdateCoachSpecialtiesRequest {
+  specialtyIds: number[]
+}
+
+export interface UpdateClientFitnessGoalsRequest {
   specialtyIds: number[]
 }
 
@@ -130,6 +163,15 @@ export interface UpdateCoachSpecialtiesRequest {
 export interface Specialty {
   id: number
   name: string
+  isActive: boolean
+}
+
+// ---------------------------------------------------------------------
+// admin-editable session-count package options (Explore Refine "Packages")
+// ---------------------------------------------------------------------
+export interface SessionCountOption {
+  id: number
+  sessionCount: number
   isActive: boolean
 }
 
@@ -237,6 +279,51 @@ export interface AvailabilitySlotResponse {
   slotDate: string
   startTime: string
   endTime: string
+  isBooked: boolean | null
+}
+
+// ---------------------------------------------------------------------
+// reschedule (US-60a/US-60b)
+// ---------------------------------------------------------------------
+export type RescheduleRequester = 'CLIENT' | 'COACH'
+export type RescheduleStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+
+export interface ProposeRescheduleRequest {
+  proposedSlotId: number
+  requestedBy: RescheduleRequester
+  requesterProfileId: number
+}
+
+export interface RescheduleRequestResponse {
+  id: number
+  bookingId: number
+  requestedBy: RescheduleRequester
+  status: RescheduleStatus
+  proposedSlotDate: string
+  proposedStartTime: string
+  proposedEndTime: string
+  createdAt: string
+  respondedAt: string | null
+}
+
+// ---------------------------------------------------------------------
+// waitlist (US-43a/US-43b)
+// ---------------------------------------------------------------------
+export interface WaitlistEntryResponse {
+  id: number
+  targetType: 'COACH_SLOT' | 'GYM_CLASS'
+  status: 'WAITING' | 'OFFERED' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED'
+  offerExpiresAt: string | null
+  coachProfileId: number | null
+  coachName: string | null
+  slotDate: string | null
+  startTime: string | null
+  endTime: string | null
+  classScheduleId: number | null
+  className: string | null
+  gymName: string | null
+  classDate: string | null
+  classStartTime: string | null
 }
 
 export interface CreateAvailabilitySlotRequest {
@@ -260,6 +347,7 @@ export interface BookingResponse {
   clientPackageId: number | null
   coachAssignmentPending: boolean
   clientMembershipId: number | null
+  coachAllowsWorkoutLogging: boolean
 }
 
 export interface SessionNoteResponse {
@@ -342,6 +430,7 @@ export interface ValidatePromoCodeRequest {
   coachProfileId?: number | null
   gymId?: number | null
   amount: number
+  clientProfileId?: number | null
 }
 
 export interface PromoCodeValidationResponse {
@@ -356,6 +445,78 @@ export interface PromoUsageStatsResponse {
   code: string
   redemptionCount: number
   totalDiscountGiven: number
+}
+
+// ---------------------------------------------------------------------
+// referral domain
+// ---------------------------------------------------------------------
+export interface PersonalPromoCodeResponse {
+  id: number
+  code: string
+  discountType: DiscountType
+  discountValue: number
+  expiresAt: string | null
+  redeemed: boolean
+}
+
+export interface ReferralSummaryResponse {
+  referralCode: string
+  loyaltyPoints: number
+  promoCodes: PersonalPromoCodeResponse[]
+}
+
+// ---------------------------------------------------------------------
+// loyalty domain
+// ---------------------------------------------------------------------
+export type LoyaltyPerkScope = 'PLATFORM' | 'COACH' | 'GYM'
+
+export interface CreateLoyaltyPerkRequest {
+  name: string
+  description: string | null
+  pointCost: number
+  redemptionLimit: number | null
+  scope: LoyaltyPerkScope
+  coachProfileId?: number | null
+  gymId?: number | null
+}
+
+export interface LoyaltyPerkResponse {
+  id: number
+  name: string
+  description: string | null
+  pointCost: number
+  redemptionLimit: number | null
+  scope: LoyaltyPerkScope
+  coachProfileId: number | null
+  coachName: string | null
+  gymId: number | null
+  gymName: string | null
+  isActive: boolean
+  redemptionCount: number
+  createdAt: string
+}
+
+export interface LoyaltyPerkRedemptionResponse {
+  id: number
+  perkId: number
+  perkName: string
+  pointsSpent: number
+  redeemedAt: string
+}
+
+export interface RedeemerResponse {
+  clientProfileId: number
+  clientFullName: string
+  redeemedAt: string
+}
+
+export interface PerkAnalyticsResponse {
+  perkId: number
+  perkName: string
+  pointCost: number
+  redemptionLimit: number | null
+  redemptionCount: number
+  redeemers: RedeemerResponse[]
 }
 
 // ---------------------------------------------------------------------
@@ -399,6 +560,28 @@ export interface ApplyTemplateRequest {
   templateId: number
 }
 
+// US-56 — client's own log of what they actually did in a session.
+export interface LoggedExerciseItem {
+  name: string
+  sets: number | null
+  reps: number | null
+  weight: number | null
+  notes: string | null
+  orderIndex: number
+}
+
+export interface SubmitWorkoutLogRequest {
+  exercises: LoggedExerciseItem[]
+}
+
+export interface WorkoutLogResponse {
+  id: number
+  bookingId: number
+  exercises: LoggedExerciseItem[]
+  createdAt: string
+  updatedAt: string | null
+}
+
 // ---------------------------------------------------------------------
 // schedule domain
 // ---------------------------------------------------------------------
@@ -413,6 +596,7 @@ export interface ClassScheduleResponse {
   priceEgp: number | null        // ← added: set by gym when scheduling
   coachProfileId: number | null
   coachFullName: string | null
+  isActive: boolean | null       // US-62a — false once the gym deactivates it
 }
 
 export interface CreateClassScheduleRequest {
@@ -475,6 +659,22 @@ export interface HealthNoteResponse {
   pdfStatus: string | null
   pdfRejection: string | null
   recordedAt: string
+}
+
+// US-57b — coach's note on a client's specific health metric entry, only
+// allowed for a client who currently holds an active package with them.
+export interface AddHealthMetricAnnotationRequest {
+  coachProfileId: number
+  text: string
+}
+
+export interface HealthMetricAnnotationResponse {
+  id: number
+  healthMetricId: number
+  coachProfileId: number
+  coachFullName: string
+  text: string
+  createdAt: string
 }
 
 // ---------------------------------------------------------------------
@@ -570,6 +770,43 @@ export interface PackageRatingResponse {
   createdAt: string
 }
 
+// US-34 — admin's flagged-review moderation queue
+export type ReviewType = 'COACH' | 'GYM' | 'PACKAGE'
+
+export interface ModeratedReviewResponse {
+  id: number
+  reviewType: ReviewType
+  targetName: string
+  clientFullName: string
+  stars: number
+  reviewText: string | null
+  createdAt: string
+}
+
+// ---------------------------------------------------------------------
+// appeal domain (US-36)
+// ---------------------------------------------------------------------
+export interface SubmitAppealRequest {
+  reason: string
+}
+
+export interface RespondAppealRequest {
+  decision: 'APPROVED' | 'REJECTED'
+  adminNotes: string | null
+}
+
+export interface AppealResponse {
+  id: number
+  userId: number
+  userFullName: string
+  userEmail: string
+  reason: string
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  adminNotes: string | null
+  submittedAt: string
+  respondedAt: string | null
+}
+
 // ---------------------------------------------------------------------
 // penalty domain
 // ---------------------------------------------------------------------
@@ -577,16 +814,68 @@ export interface PenaltyBalanceResponse {
   balance: number
 }
 
+export type PenaltyPayerType = 'CLIENT' | 'COACH' | 'GYM'
+
 export interface PenaltyChargeResponse {
   id: number
   bookingId: number | null
   classRegistrationId: number | null
+  classScheduleId: number | null
+  className: string | null
   coachName: string | null
   gymName: string | null
+  payerType: PenaltyPayerType
   amount: number
+  reversedAmount: number
   paid: boolean
   createdAt: string
   paidAt: string | null
+}
+
+export type PenaltyAppealStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+
+export interface SubmitPenaltyAppealRequest {
+  userId: number
+  reason: string
+  evidence: string | null
+}
+
+export interface RespondPenaltyAppealRequest {
+  decision: 'APPROVED' | 'REJECTED'
+  adminNotes: string | null
+  reversalAmount: number | null
+}
+
+export interface PenaltyAppealResponse {
+  id: number
+  penaltyChargeId: number
+  chargeAmount: number
+  chargeReversedAmount: number
+  payerType: PenaltyPayerType
+  className: string | null
+  bookingId: number | null
+  submittedByUserId: number
+  submittedByName: string
+  reason: string
+  evidence: string | null
+  status: PenaltyAppealStatus
+  adminNotes: string | null
+  reversedAmount: number | null
+  submittedAt: string
+  respondedAt: string | null
+}
+
+export interface CoachCancellationStatusResponse {
+  creditBalance: number
+  cancellationStrikes: number
+  flaggedForReview: boolean
+}
+
+export interface FlaggedCoachResponse {
+  coachProfileId: number
+  fullName: string
+  cancellationStrikes: number
+  creditBalance: number
 }
 
 // ---------------------------------------------------------------------
@@ -710,4 +999,103 @@ export interface GymMembershipPurchaseResponse {
   expiresAt: string
   pricePaid: number
   purchasedAt: string
+}
+
+// ---------------------------------------------------------------------
+// reporting domain (US-29a/29b/30a/30b/31/32a/32b)
+// ---------------------------------------------------------------------
+export type ReportPeriod = 'WEEK' | 'MONTH' | 'YEAR' | 'ALL'
+
+export interface TrendPoint {
+  label: string
+  amount: number
+}
+
+export interface CoachEarningsResponse {
+  sessionEarnings: number
+  packageEarnings: number
+  totalEarnings: number
+  sessionCount: number
+  packageCount: number
+  trend: TrendPoint[]
+}
+
+export interface CoachOperationalStatsResponse {
+  totalBookings: number
+  completedCount: number
+  cancelledCount: number
+  cancellationRatePercent: number
+  clientRosterSize: number
+  activeClientCount: number
+}
+
+export interface GymRevenueResponse {
+  membershipRevenue: number
+  classRevenue: number
+  penaltyReceipts: number
+  coachSessionRevenueShare: number
+  totalRevenue: number
+  trend: TrendPoint[]
+}
+
+export interface PopularClassResponse {
+  className: string
+  registrationCount: number
+}
+
+export interface GymAttendanceChurnResponse {
+  classAttendanceRatePercent: number
+  mostPopularClasses: PopularClassResponse[]
+  churnRatePercent: number
+  retentionRatePercent: number
+  membershipsExpiredInPeriod: number
+  membershipsRenewedInPeriod: number
+}
+
+export interface AdminPlatformMetricsResponse {
+  totalRevenue: number
+  activeUserCount: number
+  totalUserCount: number
+  bookingVolume: number
+  completedBookingVolume: number
+  cancelledBookingVolume: number
+}
+
+export interface TopCoachResponse {
+  coachProfileId: number
+  fullName: string
+  revenue: number
+  averageRating: number | null
+  ratingCount: number
+}
+
+export interface TopGymResponse {
+  gymId: number
+  businessName: string
+  revenue: number
+  averageRating: number | null
+  ratingCount: number
+}
+
+export interface TopPerformersResponse {
+  topCoachesByRevenue: TopCoachResponse[]
+  topCoachesByRating: TopCoachResponse[]
+  topGymsByRevenue: TopGymResponse[]
+  topGymsByRating: TopGymResponse[]
+}
+
+// ---------------------------------------------------------------------
+// 360 gym tour (US-28a/US-28b)
+// ---------------------------------------------------------------------
+export interface GymAreaResponse {
+  id: number
+  gymId: number
+  areaName: string
+  panoramaImage: string // data URL
+  orderIndex: number
+}
+
+export interface CreateGymAreaRequest {
+  areaName: string
+  panoramaImage: string
 }

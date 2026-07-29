@@ -30,6 +30,7 @@ export function CoachAvailability() {
   const [loading, setLoading]       = useState(true)
   const [error, setError]           = useState<string | null>(null)
   const [toast, setToast]           = useState<string | null>(null)
+  const [upcomingDate, setUpcomingDate] = useState('')
 
   const [slotDate, setSlotDate]     = useState('')
   const [startTime, setStartTime]   = useState('')
@@ -66,6 +67,19 @@ export function CoachAvailability() {
   }
 
   useEffect(() => { loadAll() }, [profileId])
+
+  // Upcoming Slots — group by the dates slots were actually generated for,
+  // so browsing them is a date dropdown + the times within that date
+  // instead of one long flat list.
+  const upcomingDates = [...new Set(slots.map(s => String(s.slotDate)))].sort()
+  useEffect(() => {
+    if (upcomingDates.length === 0) { setUpcomingDate(''); return }
+    if (!upcomingDates.includes(upcomingDate)) setUpcomingDate(upcomingDates[0])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slots])
+  const slotsForUpcomingDate = slots
+    .filter(s => String(s.slotDate) === upcomingDate)
+    .sort((a, b) => a.startTime.localeCompare(b.startTime))
 
   // Minimum time is now if the selected date is today
   const isToday = slotDate === todayStr()
@@ -200,31 +214,40 @@ export function CoachAvailability() {
           </Card>
         </section>
 
-        {/* Upcoming Slots */}
+        {/* Upcoming Slots — pick a date, then see the times generated for it */}
         <section>
           <p className="font-bold text-ink-900 mb-3">Upcoming Slots</p>
           {loading ? <Spinner /> : slots.length === 0 ? (
             <p className="text-sm text-ink-500">No open slots — add one above.</p>
           ) : (
-            <div className="space-y-2">
-              {slots.map(s => (
-                <Card key={s.id} className="flex justify-between items-center py-3">
-                  <div>
+            <>
+              <select
+                value={upcomingDate}
+                onChange={e => setUpcomingDate(e.target.value)}
+                className="w-full h-10 px-3 mb-3 rounded-xl border border-ink-200 text-sm bg-white outline-none focus:border-teal-500"
+              >
+                {upcomingDates.map(d => (
+                  <option key={d} value={d}>
+                    {new Date(d).toLocaleDateString(undefined, {
+                      weekday: 'long', month: 'short', day: 'numeric',
+                    })}
+                  </option>
+                ))}
+              </select>
+
+              <div className="space-y-2">
+                {slotsForUpcomingDate.map(s => (
+                  <Card key={s.id} className="flex justify-between items-center py-3">
                     <p className="text-sm font-medium text-ink-900">
-                      {new Date(s.slotDate).toLocaleDateString(undefined, {
-                        weekday: 'short', month: 'short', day: 'numeric',
-                      })}
-                    </p>
-                    <p className="text-xs text-ink-500">
                       {s.startTime.slice(0,5)} – {s.endTime.slice(0,5)}
                     </p>
-                  </div>
-                  <span className="text-xs font-medium text-teal-600 bg-teal-50 px-2 py-1 rounded-full">
-                    Open
-                  </span>
-                </Card>
-              ))}
-            </div>
+                    <span className="text-xs font-medium text-teal-600 bg-teal-50 px-2 py-1 rounded-full">
+                      Open
+                    </span>
+                  </Card>
+                ))}
+              </div>
+            </>
           )}
         </section>
       </div>

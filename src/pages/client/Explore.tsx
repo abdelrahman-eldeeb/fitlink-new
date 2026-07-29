@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Dumbbell, Building2 } from 'lucide-react'
+import { Dumbbell, Building2, Sparkles, SlidersHorizontal } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -7,15 +7,60 @@ import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { StarRating } from '../../components/StarRating'
 import { VerifiedBadge } from '../../components/VerifiedBadge'
+import { useAuth } from '../../context/AuthContext'
 import { coachesApi } from '../../api/coaches'
 import { gymsApi } from '../../api/gyms'
 import { specialtiesApi } from '../../api/specialties'
-import type { CoachProfileResponse, GymResponse, Specialty } from '../../types'
+import { sessionCountOptionsApi } from '../../api/sessionCountOptions'
+import type { CoachProfileResponse, GymResponse, Specialty, SessionCountOption } from '../../types'
 
 type Tab = 'coaches' | 'gyms'
+type PackageFilter = 'ANY' | 'TIME_BASED' | 'SESSION_COUNT' | 'INDIVIDUAL_SESSION'
+
+const DURATION_OPTIONS: { label: string; days: number }[] = [
+  { label: '1 month', days: 30 },
+  { label: '3 months', days: 90 },
+  { label: '6 months', days: 180 },
+  { label: '12 months', days: 365 },
+]
+
+function CoachCard({ c, onClick }: { c: CoachProfileResponse; onClick: () => void }) {
+  return (
+    <Card className="cursor-pointer hover:shadow-card-md transition-shadow" onClick={onClick}>
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-full bg-teal-100 flex items-center justify-center
+                        text-sm font-bold text-teal-700 flex-shrink-0">
+          {c.fullName.charAt(0)}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <p className="font-semibold text-ink-900 truncate">{c.fullName}</p>
+            {c.isVerifiedTopCoach && <VerifiedBadge />}
+          </div>
+          {c.ratingCount > 0 && (
+            <div className="flex items-center gap-1 mt-0.5">
+              <StarRating value={c.averageRating ?? 0} size={12} />
+              <span className="text-xs text-ink-400">({c.ratingCount})</span>
+            </div>
+          )}
+          {c.specialtyNames.length > 0 && (
+            <p className="text-xs text-ink-500 truncate">
+              {c.specialtyNames.join(', ')}
+            </p>
+          )}
+          <p className="text-xs text-ink-400">
+            {c.city}
+            {c.offersOnline && ' · Online available'}
+          </p>
+        </div>
+      </div>
+    </Card>
+  )
+}
 
 export function ClientExplore() {
   const navigate = useNavigate()
+  const { profileId } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const [tab, setTab] = useState<Tab>(searchParams.get('tab') === 'gyms' ? 'gyms' : 'coaches')
 
@@ -30,36 +75,90 @@ export function ClientExplore() {
   // Shared search bar — matches name OR city
   const [search, setSearch] = useState('')
 
-  // Coaches-only filters
+  const [gyms, setGyms] = useState<GymResponse[]>([])
+  const [loading, setLoading] = useState(false)
+  const [showGymRefine, setShowGymRefine] = useState(false)
+  const [gymMinRating, setGymMinRating] = useState<number | ''>('')
+
+  // Refine — every coach search/filter criterion lives here. Text search
+  // stays a hard filter; rating/package criteria rank results
+  // closest-to-farthest instead of excluding non-matches outright.
+  const [showRefine, setShowRefine] = useState(false)
+  const [minRating, setMinRating] = useState<number | ''>('')
+  const [availableOnly, setAvailableOnly] = useState(false)
   const [specialtyId, setSpecialtyId] = useState<number | null>(null)
   const [onlineOnly, setOnlineOnly] = useState(false)
   const [specialties, setSpecialties] = useState<Specialty[]>([])
 
-  const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
-  const [gyms, setGyms] = useState<GymResponse[]>([])
-  const [loading, setLoading] = useState(false)
+  // Packages — desired duration, session count, or a single individual
+  // session; picking one reveals a price range scoped to that selection,
+  // and the closest-matching coaches for it rank first.
+  const [packageFilter, setPackageFilter] = useState<PackageFilter>('ANY')
+  const [packageDays, setPackageDays] = useState<number | null>(null)
+  const [packageSessionCount, setPackageSessionCount] = useState<number | null>(null)
+  const [packageMinPrice, setPackageMinPrice] = useState('')
+  const [packageMaxPrice, setPackageMaxPrice] = useState('')
+  const [sessionCountOptions, setSessionCountOptions] = useState<SessionCountOption[]>([])
 
-  // Load specialties once for the coach filter dropdown
+  const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
+  const [loadingCoaches, setLoadingCoaches] = useState(false)
+
+  // Load specialties + session-count options once for the Refine controls
   useEffect(() => {
     specialtiesApi.listActive().then(setSpecialties).catch(() => {})
+    sessionCountOptionsApi.listActive().then(setSessionCountOptions).catch(() => {})
   }, [])
 
-  // Re-run search whenever query or filters change
+  // Single ranked coach search — every Refine criterion (plus the name/city
+  // search box) feeds this one call, closest-to-farthest.
   useEffect(() => {
-    const id = setTimeout(runSearch, 300) // 300ms debounce
+    if (tab !== 'coaches' || !profileId) return
+    const id = setTimeout(runRecommend, 300) // 300ms debounce
     return () => clearTimeout(id)
-  }, [tab, search, specialtyId, onlineOnly])
+  }, [tab, profileId, search, specialtyId, onlineOnly, minRating,
+      availableOnly, packageFilter, packageDays, packageSessionCount, packageMinPrice, packageMaxPrice])
 
-  async function runSearch() {
+  // Gyms tab has its own lightweight Refine (rating only — that's the only
+  // dimension GymResponse currently exposes to filter by).
+  useEffect(() => {
+    if (tab !== 'gyms') return
+    const id = setTimeout(runGymSearch, 300)
+    return () => clearTimeout(id)
+  }, [tab, search, gymMinRating])
+
+  async function runRecommend() {
+    if (!profileId) return
+    setLoadingCoaches(true)
+    try {
+      const results = await coachesApi.recommend({
+        clientProfileId: profileId,
+        search,
+        specialtyId,
+        onlineOnly,
+        minRating: minRating === '' ? null : minRating,
+        availableOnly,
+        packageType: packageFilter === 'ANY' ? null : packageFilter,
+        packageValue: packageFilter === 'TIME_BASED' ? packageDays
+          : packageFilter === 'SESSION_COUNT' ? packageSessionCount
+          : null,
+        packageMinPrice: packageFilter !== 'ANY' && packageMinPrice ? Number(packageMinPrice) : null,
+        packageMaxPrice: packageFilter !== 'ANY' && packageMaxPrice ? Number(packageMaxPrice) : null,
+      })
+      setCoaches(results)
+    } catch {
+      // silently ignore — section just stays empty
+    } finally {
+      setLoadingCoaches(false)
+    }
+  }
+
+  async function runGymSearch() {
     setLoading(true)
     try {
-      if (tab === 'coaches') {
-        const results = await coachesApi.search({ search, specialtyId, onlineOnly })
-        setCoaches(results)
-      } else {
-        const results = await gymsApi.search(search)
-        setGyms(results)
-      }
+      const results = await gymsApi.search(search)
+      // Minimum rating is a hard cutoff here too — gyms below the chosen
+      // rating are excluded entirely, not just ranked lower.
+      setGyms(gymMinRating === '' ? results : results.filter(g => (g.averageRating ?? 0) >= gymMinRating))
     } catch {
       // silently ignore errors — empty list is safe
     } finally {
@@ -98,94 +197,188 @@ export function ClientExplore() {
           className="w-full h-11 px-4 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500"
         />
 
-        {/* Coach-only filters */}
-        {tab === 'coaches' && (
-          <div className="flex gap-2 items-center">
-            <select
-              value={specialtyId ?? ''}
-              onChange={e => setSpecialtyId(e.target.value ? Number(e.target.value) : null)}
-              className="flex-1 h-10 px-3 rounded-xl border border-ink-200 text-sm bg-white outline-none focus:border-teal-500"
-            >
-              <option value="">Any specialty</option>
-              {specialties.map(s => (
-                <option key={s.id} value={s.id}>{s.name}</option>
-              ))}
-            </select>
+        {tab === 'coaches' && profileId && (
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <p className="font-semibold text-ink-900 inline-flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-teal-600" /> Recommended for you
+              </p>
+              <button onClick={() => setShowRefine(v => !v)}
+                className="text-xs text-teal-600 font-semibold inline-flex items-center gap-1">
+                <SlidersHorizontal className="w-3.5 h-3.5" /> Refine
+              </button>
+            </div>
 
-            <label className="flex items-center gap-2 text-sm text-ink-700 whitespace-nowrap">
-              <input
-                type="checkbox"
-                checked={onlineOnly}
-                onChange={e => setOnlineOnly(e.target.checked)}
-                className="accent-teal-600"
-              />
-              Online only
-            </label>
+            {showRefine && (
+              <Card className="mb-3 space-y-4">
+                <div>
+                  <p className="text-xs font-medium text-ink-600 mb-1">Minimum rating</p>
+                  <div className="flex gap-2">
+                    {[0, 3, 4, 4.5].map(r => (
+                      <button key={r} onClick={() => setMinRating(r === 0 ? '' : r)}
+                        className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
+                          (minRating === '' ? 0 : minRating) === r
+                            ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                        }`}>
+                        {r === 0 ? 'Any' : `${r}+ ★`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2 text-sm text-ink-700">
+                  <input type="checkbox" checked={availableOnly}
+                    onChange={e => setAvailableOnly(e.target.checked)} className="accent-teal-600" />
+                  Has open slots only
+                </label>
+
+                <div className="flex gap-2 items-center">
+                  <select
+                    value={specialtyId ?? ''}
+                    onChange={e => setSpecialtyId(e.target.value ? Number(e.target.value) : null)}
+                    className="flex-1 h-10 px-3 rounded-xl border border-ink-200 text-sm bg-white outline-none focus:border-teal-500"
+                  >
+                    <option value="">Any specialty</option>
+                    {specialties.map(s => (
+                      <option key={s.id} value={s.id}>{s.name}</option>
+                    ))}
+                  </select>
+
+                  <label className="flex items-center gap-2 text-sm text-ink-700 whitespace-nowrap">
+                    <input
+                      type="checkbox"
+                      checked={onlineOnly}
+                      onChange={e => setOnlineOnly(e.target.checked)}
+                      className="accent-teal-600"
+                    />
+                    Online only
+                  </label>
+                </div>
+
+                <div className="pt-1 border-t border-ink-100">
+                  <p className="text-xs font-medium text-ink-600 mb-1 mt-3">Packages</p>
+                  <div className="flex gap-2 mb-2 flex-wrap">
+                    {(['ANY', 'TIME_BASED', 'SESSION_COUNT', 'INDIVIDUAL_SESSION'] as PackageFilter[]).map(f => (
+                      <button key={f} onClick={() => setPackageFilter(f)}
+                        className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
+                          packageFilter === f
+                            ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                        }`}>
+                        {f === 'ANY' ? 'Any' : f === 'TIME_BASED' ? 'By duration'
+                          : f === 'SESSION_COUNT' ? 'By session count' : 'Individual session'}
+                      </button>
+                    ))}
+                  </div>
+
+                  {packageFilter === 'TIME_BASED' && (
+                    <div className="flex gap-2 flex-wrap mb-3">
+                      {DURATION_OPTIONS.map(d => (
+                        <button key={d.days} onClick={() => setPackageDays(d.days)}
+                          className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
+                            packageDays === d.days
+                              ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                          }`}>
+                          {d.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {packageFilter === 'SESSION_COUNT' && (
+                    <div className="flex gap-2 flex-wrap mb-3">
+                      {sessionCountOptions.map(o => (
+                        <button key={o.id} onClick={() => setPackageSessionCount(o.sessionCount)}
+                          className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
+                            packageSessionCount === o.sessionCount
+                              ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                          }`}>
+                          {o.sessionCount}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Price range appears once a package option is picked, scoped to
+                      that selection: this package's price, or the individual-session price. */}
+                  {packageFilter !== 'ANY' && (
+                    <div className="flex gap-2">
+                      <input type="number" min={0} placeholder="Min EGP" value={packageMinPrice}
+                        onChange={e => setPackageMinPrice(e.target.value)}
+                        className="flex-1 h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                      <input type="number" min={0} placeholder="Max EGP" value={packageMaxPrice}
+                        onChange={e => setPackageMaxPrice(e.target.value)}
+                        className="flex-1 h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                    </div>
+                  )}
+                </div>
+              </Card>
+            )}
+
+            {loadingCoaches ? (
+              <Spinner />
+            ) : coaches.length === 0 ? (
+              <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No coaches found" description="Try a different name or city." />
+            ) : (
+              <div className="space-y-3">
+                {coaches.map(c => (
+                  <CoachCard key={c.id} c={c} onClick={() => navigate(`/client/coach/${c.id}`)} />
+                ))}
+              </div>
+            )}
           </div>
         )}
 
-        {/* Results */}
-        {loading ? (
-          <Spinner />
-        ) : tab === 'coaches' ? (
-          coaches.length === 0 ? (
-            <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No coaches found" description="Try a different name or city." />
-          ) : (
-            <div className="space-y-3">
-              {coaches.map(c => (
-                <Card
-                  key={c.id}
-                  className="cursor-pointer hover:shadow-card-md transition-shadow"
-                  onClick={() => navigate(`/client/coach/${c.id}`)}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-teal-100 flex items-center justify-center
-                                    text-sm font-bold text-teal-700 flex-shrink-0">
-                      {c.fullName.charAt(0)}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <p className="font-semibold text-ink-900 truncate">{c.fullName}</p>
-                        {c.isVerifiedTopCoach && <VerifiedBadge />}
+        {tab === 'gyms' && (
+          <div>
+            <button onClick={() => setShowGymRefine(v => !v)}
+              className="mb-3 text-xs text-teal-600 font-semibold inline-flex items-center gap-1">
+              <SlidersHorizontal className="w-3.5 h-3.5" /> Refine
+            </button>
+
+            {showGymRefine && (
+              <Card className="mb-3">
+                <p className="text-xs font-medium text-ink-600 mb-1">Minimum rating</p>
+                <div className="flex gap-2">
+                  {[0, 3, 4, 4.5].map(r => (
+                    <button key={r} onClick={() => setGymMinRating(r === 0 ? '' : r)}
+                      className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
+                        (gymMinRating === '' ? 0 : gymMinRating) === r
+                          ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                      }`}>
+                      {r === 0 ? 'Any' : `${r}+ ★`}
+                    </button>
+                  ))}
+                </div>
+              </Card>
+            )}
+
+            {loading ? (
+              <Spinner />
+            ) : gyms.length === 0 ? (
+              <EmptyState icon={<Building2 className="w-6 h-6 text-teal-600" />} title="No gyms found" description="Try a different name or city." />
+            ) : (
+              <div className="space-y-3">
+                {gyms.map(g => (
+                  <Card
+                    key={g.id}
+                    className="cursor-pointer hover:shadow-card-md transition-shadow"
+                    onClick={() => navigate(`/client/gym/${g.id}`)}
+                  >
+                    <p className="font-semibold text-ink-900">{g.businessName}</p>
+                    <p className="text-sm text-ink-500">{g.city}</p>
+                    {g.ratingCount > 0 && (
+                      <div className="flex items-center gap-1.5 mt-1">
+                        <StarRating value={g.averageRating ?? 0} size={12} />
+                        <span className="text-xs text-ink-400">
+                          {g.averageRating?.toFixed(1)} ({g.ratingCount})
+                        </span>
                       </div>
-                      {c.ratingCount > 0 && (
-                        <div className="flex items-center gap-1 mt-0.5">
-                          <StarRating value={c.averageRating ?? 0} size={12} />
-                          <span className="text-xs text-ink-400">({c.ratingCount})</span>
-                        </div>
-                      )}
-                      {c.specialtyNames.length > 0 && (
-                        <p className="text-xs text-ink-500 truncate">
-                          {c.specialtyNames.join(', ')}
-                        </p>
-                      )}
-                      <p className="text-xs text-ink-400">
-                        {c.city}
-                        {c.offersOnline && ' · Online available'}
-                      </p>
-                    </div>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          )
-        ) : (
-          gyms.length === 0 ? (
-            <EmptyState icon={<Building2 className="w-6 h-6 text-teal-600" />} title="No gyms found" description="Try a different name or city." />
-          ) : (
-            <div className="space-y-3">
-              {gyms.map(g => (
-                <Card
-                  key={g.id}
-                  className="cursor-pointer hover:shadow-card-md transition-shadow"
-                  onClick={() => navigate(`/client/gym/${g.id}`)}
-                >
-                  <p className="font-semibold text-ink-900">{g.businessName}</p>
-                  <p className="text-sm text-ink-500">{g.city}</p>
-                </Card>
-              ))}
-            </div>
-          )
+                    )}
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
         )}
       </div>
     </div>

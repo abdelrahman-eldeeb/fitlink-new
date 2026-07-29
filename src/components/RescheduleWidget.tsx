@@ -1,0 +1,149 @@
+import { useEffect, useState } from 'react'
+import { CalendarClock } from 'lucide-react'
+import { Button } from './Button'
+import { bookingsApi } from '../api/bookings'
+import { rescheduleApi } from '../api/reschedule'
+import { ApiError } from '../api/client'
+import type { AvailabilitySlotResponse, BookingResponse, RescheduleRequestResponse, RescheduleRequester } from '../types'
+
+function formatSlot(date: string, start: string, end: string) {
+  const d = new Date(`${date}T${start}`)
+  return `${d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · ${start.slice(0, 5)}–${end.slice(0, 5)}`
+}
+
+/** US-60a/US-60b — request/approve/reject a new time for a confirmed
+ *  booking. Reused on both the client and coach My Bookings pages;
+ *  `myRole` and `myProfileId` say who's viewing it. */
+export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
+  booking: BookingResponse
+  myRole: RescheduleRequester
+  myProfileId: number
+  onChanged?: () => void
+}) {
+  const [pending, setPending] = useState<RescheduleRequestResponse | null>(null)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [slots, setSlots] = useState<AvailabilitySlotResponse[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  function load() {
+    rescheduleApi.listForBooking(booking.id).then(list => {
+      setPending(list.find(r => r.status === 'PENDING') ?? null)
+    }).catch(() => {})
+  }
+  useEffect(load, [booking.id])
+
+  async function openPicker() {
+    setError(null)
+    try {
+      const all = await bookingsApi.listUpcomingSlots(booking.coachProfileId)
+      setSlots(all.filter(s => !s.isBooked))
+      setPickerOpen(true)
+    } catch {
+      setError('Could not load open slots.')
+    }
+  }
+
+  async function handlePropose(slotId: number) {
+    setBusy(true); setError(null)
+    try {
+      await rescheduleApi.propose(booking.id, {
+        proposedSlotId: slotId, requestedBy: myRole, requesterProfileId: myProfileId,
+      })
+      setPickerOpen(false)
+      load()
+      onChanged?.()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not request a reschedule.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleApprove() {
+    if (!pending) return
+    setBusy(true); setError(null)
+    try {
+      await rescheduleApi.approve(pending.id, myProfileId, myRole)
+      load()
+      onChanged?.()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not approve this request.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleReject() {
+    if (!pending) return
+    setBusy(true); setError(null)
+    try {
+      await rescheduleApi.reject(pending.id, myProfileId, myRole)
+      load()
+      onChanged?.()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not reject this request.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div>
+      {error && <p className="text-xs text-red-600 mt-1">{error}</p>}
+
+      {!pending && (
+        <button onClick={openPicker} className="text-xs text-teal-700 font-semibold inline-flex items-center gap-1 mt-2">
+          <CalendarClock className="w-3.5 h-3.5" /> Request Reschedule
+        </button>
+      )}
+
+      {pending && pending.requestedBy === myRole && (
+        <p className="text-xs text-amber-600 font-medium mt-2">
+          Reschedule proposed to {formatSlot(pending.proposedSlotDate, pending.proposedStartTime, pending.proposedEndTime)}
+          {' — waiting for a response.'}
+        </p>
+      )}
+
+      {pending && pending.requestedBy !== myRole && (
+        <div className="mt-2 bg-amber-50 border border-amber-100 rounded-xl p-3">
+          <p className="text-xs font-semibold text-amber-700">
+            New time proposed: {formatSlot(pending.proposedSlotDate, pending.proposedStartTime, pending.proposedEndTime)}
+          </p>
+          <div className="flex gap-3 mt-2">
+            <button onClick={handleApprove} disabled={busy} className="text-xs text-teal-700 font-semibold">
+              {busy ? 'Saving…' : 'Approve'}
+            </button>
+            <button onClick={handleReject} disabled={busy} className="text-xs text-red-600 font-semibold">
+              Reject
+            </button>
+          </div>
+        </div>
+      )}
+
+      {pickerOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-6">
+          <div className="bg-white rounded-card w-full p-6 shadow-xl max-h-[70vh] overflow-y-auto">
+            <p className="font-bold text-ink-900 mb-3">Pick a new time</p>
+            {slots.length === 0 ? (
+              <p className="text-sm text-ink-500">No other open slots right now.</p>
+            ) : (
+              <div className="space-y-2">
+                {slots.map(s => (
+                  <button key={s.id} disabled={busy} onClick={() => handlePropose(s.id)}
+                    className="w-full text-left px-4 py-3 rounded-xl border border-ink-200 text-sm font-medium text-ink-900
+                               hover:border-teal-500 hover:bg-teal-50 transition-colors">
+                    {formatSlot(s.slotDate, s.startTime, s.endTime)}
+                  </button>
+                ))}
+              </div>
+            )}
+            <Button fullWidth variant="outline" className="mt-4" onClick={() => setPickerOpen(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

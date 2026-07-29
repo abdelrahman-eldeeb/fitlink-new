@@ -84,6 +84,15 @@ export function GymPositions() {
     setApplicationsByPosition((prev) => ({ ...prev, [positionId]: apps }))
   }
 
+  async function handleClosePosition(positionId: number) {
+    try {
+      await gymsApi.closePosition(positionId)
+      load()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not close position.')
+    }
+  }
+
   async function review(applicationId: number, decision: 'ACCEPTED' | 'REJECTED', positionId: number) {
     await gymsApi.reviewApplication(applicationId, { decision })
     // Re-fetch both the position (acceptedCount/status may have changed)
@@ -120,9 +129,9 @@ export function GymPositions() {
         search: coachSearch || undefined,
         specialtyId: coachSpecialtyId ? Number(coachSpecialtyId) : undefined,
       })
-      // Only independent coaches can be invited - an already-affiliated
-      // coach would be rejected by the backend anyway.
-      setCoachResults(result.filter((c) => c.isIndependent))
+      // Only independent coaches who aren't blocking job offers can be
+      // invited - either would be rejected by the backend anyway.
+      setCoachResults(result.filter((c) => c.isIndependent && !c.blockJobOffers))
     } finally {
       setSearchingCoaches(false)
     }
@@ -203,6 +212,12 @@ export function GymPositions() {
                         className="text-xs text-teal-700 font-semibold">
                         {invitingForPosition === p.id ? 'Hide browse coaches ↑' : 'Browse coaches →'}
                       </button>
+                      {p.status === 'OPEN' && (
+                        <button onClick={() => handleClosePosition(p.id)}
+                          className="text-xs text-red-600 font-semibold">
+                          Close position
+                        </button>
+                      )}
                     </div>
 
                     {expandedId === p.id && (

@@ -10,6 +10,7 @@ import { CalendarIcon, UsersIcon } from '../../components/Icons'
 import { EmptyState } from '../../components/EmptyState'
 import { PromptModal } from '../../components/PromptModal'
 import { StarRating } from '../../components/StarRating'
+import { RescheduleWidget } from '../../components/RescheduleWidget'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
 import { schedulesApi } from '../../api/schedules'
@@ -409,6 +410,9 @@ export function ClientMyBookings() {
                           </button>
                         )}
                       </div>
+                    )}
+                    {!finalized && future && profileId && (
+                      <RescheduleWidget booking={b} myRole="CLIENT" myProfileId={profileId} onChanged={load} />
                     )}
                   </Card>
                 )

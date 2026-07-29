@@ -1,0 +1,106 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Copy, Check, Gift, Ticket, ChevronRight } from 'lucide-react'
+import { TopHeader } from '../../components/TopHeader'
+import { Card } from '../../components/Card'
+import { Button } from '../../components/Button'
+import { Spinner } from '../../components/Spinner'
+import { useAuth } from '../../context/AuthContext'
+import { referralApi } from '../../api/referral'
+import type { ReferralSummaryResponse } from '../../types'
+
+function formatDiscount(discountType: string, discountValue: number) {
+  return discountType === 'PERCENTAGE' ? `${discountValue}% off` : `EGP ${discountValue.toFixed(2)} off`
+}
+
+export function ClientReferrals() {
+  const { profileId } = useAuth()
+  const [summary, setSummary] = useState<ReferralSummaryResponse | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    if (!profileId) return
+    referralApi.getSummary(profileId).then(setSummary).finally(() => setLoading(false))
+  }, [profileId])
+
+  if (loading) return <Spinner />
+  if (!summary) return null
+
+  const referralLink = `${window.location.origin}/register/client?ref=${summary.referralCode}`
+
+  function handleCopy() {
+    navigator.clipboard.writeText(referralLink).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    })
+  }
+
+  return (
+    <div>
+      <TopHeader title="My Referrals" subtitle="Share your link, earn loyalty points" showBack={false} />
+      <div className="px-5 space-y-4 pb-8">
+
+        <Card className="flex flex-col items-center text-center py-8">
+          <div className="w-14 h-14 rounded-full bg-teal-50 flex items-center justify-center mb-3">
+            <Gift className="w-6 h-6 text-teal-600" />
+          </div>
+          <p className="text-sm text-ink-500">Loyalty Points</p>
+          <p className="text-3xl font-bold mt-1 text-teal-700">{summary.loyaltyPoints}</p>
+        </Card>
+
+        <Link to="/client/perks">
+          <Card className="flex items-center justify-between hover:shadow-card-md transition-shadow">
+            <div>
+              <p className="font-semibold text-ink-900">Redeem your points</p>
+              <p className="text-xs text-ink-500">Browse perks you can spend loyalty points on</p>
+            </div>
+            <ChevronRight className="w-5 h-5 text-ink-400 flex-shrink-0" />
+          </Card>
+        </Link>
+
+        <Card>
+          <p className="text-sm font-semibold text-ink-900 mb-1">Your referral link</p>
+          <p className="text-xs text-ink-500 mb-3">
+            Share this link with a friend — when they sign up with it, you earn loyalty points
+            and they get a one-time welcome discount.
+          </p>
+          <div className="flex items-center gap-2">
+            <div className="flex-1 min-w-0 bg-ink-50 rounded-xl px-3 py-2.5 text-xs text-ink-700 truncate">
+              {referralLink}
+            </div>
+            <Button className="h-10 px-3 flex-shrink-0" onClick={handleCopy}>
+              {copied
+                ? <span className="inline-flex items-center gap-1.5"><Check className="w-4 h-4" /> Copied</span>
+                : <span className="inline-flex items-center gap-1.5"><Copy className="w-4 h-4" /> Copy</span>}
+            </Button>
+          </div>
+        </Card>
+
+        {summary.promoCodes.length > 0 && (
+          <div>
+            <p className="font-semibold text-ink-900 mb-2 inline-flex items-center gap-1.5">
+              <Ticket className="w-4 h-4 text-teal-600" /> Your Promo Codes
+            </p>
+            <div className="space-y-2">
+              {summary.promoCodes.map(p => (
+                <Card key={p.id} className={`flex justify-between items-center ${p.redeemed ? 'opacity-60' : ''}`}>
+                  <div>
+                    <p className="text-sm font-semibold text-ink-900">{p.code}</p>
+                    <p className="text-xs text-ink-500">
+                      {formatDiscount(p.discountType, p.discountValue)}
+                      {p.expiresAt && ` · expires ${new Date(p.expiresAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`}
+                    </p>
+                  </div>
+                  <span className={`text-xs font-semibold ${p.redeemed ? 'text-ink-400' : 'text-teal-600'}`}>
+                    {p.redeemed ? 'Used' : 'Active'}
+                  </span>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

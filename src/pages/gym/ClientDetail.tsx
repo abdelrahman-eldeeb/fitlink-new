@@ -3,6 +3,7 @@ import { Phone } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { Spinner } from '../../components/Spinner'
 import { clientsApi } from '../../api/clients'
 import type { ClientDetailResponse } from '../../types'
@@ -54,14 +55,13 @@ export function GymClientDetail() {
           </Card>
         )}
 
-        <Card>
-          <p className="font-semibold text-ink-900 mb-2">About</p>
+        <CollapsibleSection title="About" defaultOpen>
           <InfoRow label="Gender" value={client.gender ? client.gender.charAt(0).toUpperCase() + client.gender.slice(1) : null} />
           <InfoRow label="Date of birth" value={client.dateOfBirth
             ? new Date(client.dateOfBirth).toLocaleDateString(undefined, {
                 year: 'numeric', month: 'long', day: 'numeric' })
             : null} />
-        </Card>
+        </CollapsibleSection>
       </div>
     </div>
   )

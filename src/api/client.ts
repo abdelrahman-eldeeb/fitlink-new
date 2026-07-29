@@ -5,6 +5,10 @@
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
 
+// Exported for the few call sites (PDF export links) that need a direct URL
+// rather than a fetch() call - e.g. an <a href> download link.
+export const API_BASE_URL = BASE_URL
+
 export class ApiError extends Error {
   status: number
   body: unknown

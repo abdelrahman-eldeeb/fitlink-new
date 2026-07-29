@@ -1,5 +1,9 @@
 import { api } from './client'
-import type { CoachProfileResponse, GymResponse, DisputeResponse, UserResponse } from '../types'
+import type {
+  CoachProfileResponse, GymResponse, DisputeResponse, UserResponse,
+  SuspendUserRequest, ModeratedReviewResponse, ReviewType, AppealResponse, RespondAppealRequest,
+  AdminPlatformMetricsResponse, TopPerformersResponse, ReportPeriod,
+} from '../types'
 
 // ── Admin approval ────────────────────────────────────────────────────────────
 
@@ -30,6 +34,48 @@ export const adminApi = {
 
   setUserStatus: (userId: number, status: 'ACTIVE' | 'SUSPENDED') =>
     api.patch<UserResponse>(`/api/admin/users/${userId}/status`, { status }),
+
+  suspendUser: (userId: number, req: SuspendUserRequest) =>
+    api.patch<UserResponse>(`/api/admin/users/${userId}/suspend`, req),
+}
+
+// ── Platform reporting (US-32a/US-32b) ──────────────────────────────────────
+
+export const adminReportingApi = {
+  getMetrics: (period: ReportPeriod) =>
+    api.get<AdminPlatformMetricsResponse>(`/api/admin/metrics?period=${period}`),
+
+  getTopPerformers: () =>
+    api.get<TopPerformersResponse>('/api/admin/top-performers'),
+}
+
+// ── Review moderation (US-34) ──────────────────────────────────────────────
+
+export const reviewModerationApi = {
+  listPending: () =>
+    api.get<ModeratedReviewResponse[]>('/api/admin/reviews/pending'),
+
+  approve: (reviewType: ReviewType, id: number) =>
+    api.patch<void>(`/api/admin/reviews/${reviewType}/${id}/approve`),
+
+  reject: (reviewType: ReviewType, id: number) =>
+    api.patch<void>(`/api/admin/reviews/${reviewType}/${id}/reject`),
+}
+
+// ── Appeals (US-36) ─────────────────────────────────────────────────────────
+
+export const appealsApi = {
+  submit: (userId: number, reason: string) =>
+    api.post<AppealResponse>(`/api/users/${userId}/appeals`, { reason }),
+
+  getLatest: (userId: number) =>
+    api.get<AppealResponse>(`/api/users/${userId}/appeals/latest`),
+
+  listPending: () =>
+    api.get<AppealResponse[]>('/api/admin/appeals'),
+
+  respond: (appealId: number, req: RespondAppealRequest) =>
+    api.patch<AppealResponse>(`/api/admin/appeals/${appealId}/respond`, req),
 }
 
 // ── Disputes ──────────────────────────────────────────────────────────────────

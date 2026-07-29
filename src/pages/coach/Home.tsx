@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Hand, ClipboardList } from 'lucide-react'
+import { Hand, ClipboardList, UserSearch, Wallet } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
@@ -122,6 +122,9 @@ export function CoachHome() {
           <QuickAction to="/coach/clients" label="My Clients">
             <UsersIcon active size={22} />
           </QuickAction>
+          <QuickAction to="/coach/browse-clients" label="Browse Clients">
+            <UserSearch className="w-[22px] h-[22px] text-teal-600" />
+          </QuickAction>
           <QuickAction to="/coach/jobs" label="Find Gym Jobs">
             <BriefcaseIcon active size={22} />
           </QuickAction>
@@ -133,6 +136,9 @@ export function CoachHome() {
           </QuickAction>
           <QuickAction to="/coach/packages" label="Packages">
             <ClipboardList className="w-[22px] h-[22px] text-teal-600" />
+          </QuickAction>
+          <QuickAction to="/coach/earnings" label="Earnings">
+            <Wallet className="w-[22px] h-[22px] text-teal-600" />
           </QuickAction>
           <QuickAction to="/coach/profile" label="My Profile">
             <ProfileIcon active size={22} />

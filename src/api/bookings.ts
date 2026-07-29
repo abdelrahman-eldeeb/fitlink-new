@@ -17,6 +17,12 @@ export const bookingsApi = {
       `/api/coaches/${coachProfileId}/availability${fromDate ? `?fromDate=${fromDate}` : ''}`
     ),
 
+  // US-43a — same window, but includes booked slots too (for waitlisting).
+  listUpcomingSlots: (coachProfileId: number, fromDate?: string) =>
+    api.get<AvailabilitySlotResponse[]>(
+      `/api/coaches/${coachProfileId}/availability/all${fromDate ? `?fromDate=${fromDate}` : ''}`
+    ),
+
   createBooking: (req: CreateBookingRequest) => api.post<BookingResponse>('/api/bookings', req),
 
   attachCalendarEvent: (bookingId: number, req: AttachCalendarEventRequest) =>
@@ -32,6 +38,9 @@ export const bookingsApi = {
 
   cancel: (bookingId: number) =>
     api.patch<BookingResponse>(`/api/bookings/${bookingId}/cancel`),
+
+  coachCancel: (bookingId: number, coachProfileId: number) =>
+    api.patch<BookingResponse>(`/api/bookings/${bookingId}/coach-cancel?coachProfileId=${coachProfileId}`),
 
   complete: (bookingId: number, completedBy: 'COACH' | 'SYSTEM' = 'COACH') =>
     api.patch<BookingResponse>(`/api/bookings/${bookingId}/complete`, { completedBy }),

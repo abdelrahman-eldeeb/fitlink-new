@@ -1,10 +1,15 @@
-import { api } from './client'
+import { api, API_BASE_URL } from './client'
 import type {
   CoachApplicationResponse,
   CoachProfileResponse,
+  CreateGymAreaRequest,
+  GymAreaResponse,
+  GymAttendanceChurnResponse,
   GymPositionResponse,
   GymResponse,
+  GymRevenueResponse,
   CreateGymPositionRequest,
+  ReportPeriod,
   ReviewApplicationRequest,
   RegisterGymRequest,
   UpdateGymRequest,
@@ -66,6 +71,9 @@ export const gymsApi = {
       req
     ),
 
+  closePosition: (positionId: number) =>
+    api.patch<void>(`/api/positions/${positionId}/close`),
+
   listApplicationsForCoach: (coachProfileId: number) =>
     api.get<CoachApplicationResponse[]>(
       `/api/coaches/${coachProfileId}/applications`
@@ -79,4 +87,26 @@ export const gymsApi = {
     if (params?.specialtyId) q.set('specialtyId', String(params.specialtyId))
     return api.get<CoachProfileResponse[]>(`/api/coaches/search?${q}`)
   },
+
+  // ── reporting ─────────────────────────────────────────────────────────────
+
+  getRevenue: (gymId: number, period: ReportPeriod) =>
+    api.get<GymRevenueResponse>(`/api/gyms/${gymId}/revenue?period=${period}`),
+
+  getAttendanceChurn: (gymId: number, period: ReportPeriod) =>
+    api.get<GymAttendanceChurnResponse>(`/api/gyms/${gymId}/attendance-churn?period=${period}`),
+
+  revenueExportUrl: (gymId: number, period: ReportPeriod) =>
+    `${API_BASE_URL}/api/gyms/${gymId}/revenue/export?period=${period}`,
+
+  // ── 360 tour ──────────────────────────────────────────────────────────────
+
+  listAreas: (gymId: number) =>
+    api.get<GymAreaResponse[]>(`/api/gyms/${gymId}/areas`),
+
+  addArea: (gymId: number, req: CreateGymAreaRequest) =>
+    api.post<GymAreaResponse>(`/api/gyms/${gymId}/areas`, req),
+
+  deleteArea: (gymId: number, areaId: number) =>
+    api.delete<void>(`/api/gyms/${gymId}/areas/${areaId}`),
 }

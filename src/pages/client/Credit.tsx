@@ -5,6 +5,7 @@ import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Spinner } from '../../components/Spinner'
 import { WalletIcon } from '../../components/Icons'
+import { PenaltyChargesList } from '../../components/PenaltyChargesList'
 import { useAuth } from '../../context/AuthContext'
 import { usersApi } from '../../api/users'
 import { penaltyApi } from '../../api/penalty'
@@ -104,31 +105,7 @@ export function ClientCredit() {
           </p>
         </Card>
 
-        {charges.length > 0 && (
-          <div>
-            <p className="font-semibold text-ink-900 mb-2">Penalty History</p>
-            <div className="space-y-2">
-              {charges.map(c => (
-                <Card key={c.id} className="flex justify-between items-center">
-                  <div>
-                    <p className="text-sm font-medium text-ink-900">
-                      {c.coachName ? `Session with ${c.coachName}` : c.gymName ? `Class at ${c.gymName}` : 'Late cancellation'}
-                    </p>
-                    <p className="text-xs text-ink-500">
-                      {new Date(c.createdAt).toLocaleDateString(undefined, {
-                        month: 'short', day: 'numeric', year: 'numeric',
-                      })}
-                      {' · '}{c.paid ? 'Paid' : 'Unpaid'}
-                    </p>
-                  </div>
-                  <span className={`text-sm font-semibold ${c.paid ? 'text-ink-500' : 'text-red-600'}`}>
-                    -{formatEGP(c.amount)}
-                  </span>
-                </Card>
-              ))}
-            </div>
-          </div>
-        )}
+        {user && <PenaltyChargesList charges={charges} userId={user.id} />}
       </div>
 
       {/* Pay-off modal — same Visa/Cash pattern as every other checkout in the app. */}

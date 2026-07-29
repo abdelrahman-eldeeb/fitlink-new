@@ -1,5 +1,12 @@
 import { api } from './client'
-import type { AddHealthNoteRequest, HealthMetricResponse, HealthNoteResponse, LogHealthMetricRequest } from '../types'
+import type {
+  AddHealthMetricAnnotationRequest,
+  AddHealthNoteRequest,
+  HealthMetricAnnotationResponse,
+  HealthMetricResponse,
+  HealthNoteResponse,
+  LogHealthMetricRequest,
+} from '../types'
 
 export const healthApi = {
   logMetric: (clientProfileId: number, req: LogHealthMetricRequest) =>
@@ -13,4 +20,10 @@ export const healthApi = {
 
   listNotes: (clientProfileId: number) =>
     api.get<HealthNoteResponse[]>(`/api/clients/${clientProfileId}/health/notes`),
+
+  addMetricAnnotation: (healthMetricId: number, req: AddHealthMetricAnnotationRequest) =>
+    api.post<HealthMetricAnnotationResponse>(`/api/health-metrics/${healthMetricId}/annotations`, req),
+
+  listMetricAnnotations: (healthMetricId: number) =>
+    api.get<HealthMetricAnnotationResponse[]>(`/api/health-metrics/${healthMetricId}/annotations`),
 }

@@ -42,6 +42,8 @@ export function GymClasses() {
 
   const [expandedId, setExpandedId] = useState<number | null>(null)
   const [registrantsByClass, setRegistrantsByClass] = useState<Record<number, ClassRegistrantResponse[]>>({})
+  const [deactivateId, setDeactivateId] = useState<number | null>(null)
+  const [deactivating, setDeactivating] = useState(false)
 
   const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
   const [autoAssignCoaches, setAutoAssignCoaches] = useState(true)
@@ -65,6 +67,25 @@ export function GymClasses() {
   }
 
   useEffect(() => { load() }, [profileId])
+
+  function isWithinTwoHours(c: ClassScheduleResponse) {
+    return new Date(`${c.classDate}T${c.startTime}`) < new Date(Date.now() + 2 * 60 * 60 * 1000)
+  }
+
+  async function handleDeactivate() {
+    if (!profileId || deactivateId === null) return
+    setDeactivating(true)
+    try {
+      await schedulesApi.deactivate(profileId, deactivateId)
+      setDeactivateId(null)
+      showToast('Class deactivated — registered clients have been refunded.')
+      await load()
+    } catch (e: any) {
+      showToast(e?.message || 'Could not deactivate this class.')
+    } finally {
+      setDeactivating(false)
+    }
+  }
 
   useEffect(() => {
     if (!profileId) return
@@ -204,12 +225,16 @@ export function GymClasses() {
           ) : (
             <div className="space-y-2">
               {classes.map(c => (
-                <Card key={c.id}>
+                <Card key={c.id} className={c.isActive === false ? 'opacity-60' : ''}>
                   <div className="flex justify-between items-start mb-1">
                     <p className="font-semibold text-ink-900">{c.className}</p>
-                    <Badge tone={c.availableSlots > 0 ? 'teal' : 'amber'}>
-                      {c.availableSlots}/{c.totalSlots} open
-                    </Badge>
+                    {c.isActive === false ? (
+                      <Badge tone="red">Deactivated</Badge>
+                    ) : (
+                      <Badge tone={c.availableSlots > 0 ? 'teal' : 'amber'}>
+                        {c.availableSlots}/{c.totalSlots} open
+                      </Badge>
+                    )}
                   </div>
                   <p className="text-sm text-ink-500">
                     {new Date(c.classDate).toLocaleDateString(undefined, {
@@ -226,10 +251,18 @@ export function GymClasses() {
                     </p>
                   )}
 
-                  <button onClick={() => toggleRegistrants(c.id)}
-                    className="text-xs text-teal-700 font-semibold mt-2 inline-block">
-                    {expandedId === c.id ? 'Hide registrants ↑' : 'View registrants →'}
-                  </button>
+                  <div className="flex items-center justify-between mt-2">
+                    <button onClick={() => toggleRegistrants(c.id)}
+                      className="text-xs text-teal-700 font-semibold">
+                      {expandedId === c.id ? 'Hide registrants ↑' : 'View registrants →'}
+                    </button>
+                    {c.isActive !== false && new Date(`${c.classDate}T${c.startTime}`) > new Date() && (
+                      <button onClick={() => setDeactivateId(c.id)}
+                        className="text-xs text-red-600 font-semibold">
+                        Deactivate
+                      </button>
+                    )}
+                  </div>
 
                   {expandedId === c.id && (
                     <div className="mt-3 pt-3 border-t border-ink-100 space-y-2">
@@ -267,6 +300,31 @@ export function GymClasses() {
           )}
         </section>
       </div>
+
+      {deactivateId !== null && (
+        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-6">
+          <div className="bg-white rounded-card w-full p-6 shadow-xl">
+            <p className="font-bold text-ink-900 mb-1">Deactivate this class?</p>
+            <p className="text-sm text-ink-500 mb-4">
+              Registered clients will be refunded in full and notified.
+              {isWithinTwoHours(classes.find(c => c.id === deactivateId)!) &&
+                ' Since this is within 2 hours of the start time, your gym will be charged a EGP 100 penalty fee.'}
+            </p>
+            <div className="flex gap-3">
+              <button
+                className="flex-1 h-11 rounded-pill border border-ink-200 text-ink-700 text-sm font-semibold"
+                onClick={() => setDeactivateId(null)}>
+                Keep class
+              </button>
+              <button
+                className="flex-1 h-11 rounded-pill bg-red-600 text-white text-sm font-semibold disabled:opacity-60"
+                disabled={deactivating} onClick={handleDeactivate}>
+                {deactivating ? 'Deactivating…' : 'Deactivate'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

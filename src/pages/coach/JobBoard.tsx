@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Dumbbell } from 'lucide-react'
+import { Dumbbell, SlidersHorizontal } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -23,6 +23,7 @@ export function CoachJobBoard() {
   // as client coach search.
   const [city, setCity] = useState('')
   const [specialtyId, setSpecialtyId] = useState<number | ''>('')
+  const [showRefine, setShowRefine] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [applyingId, setApplyingId] = useState<number | null>(null)
@@ -73,26 +74,36 @@ export function CoachJobBoard() {
     <div>
       <TopHeader title="Job Board" subtitle="Search open gym positions" showBack={false} />
       <div className="px-5">
-        <div className="flex gap-2 mb-3">
-          <input
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            placeholder="City (e.g. Alexandria)"
-            className="flex-1 h-11 px-4 rounded-pill border border-ink-300 text-sm outline-none focus:border-teal-500"
-          />
-          <select
-            value={specialtyId}
-            onChange={(e) => setSpecialtyId(e.target.value ? Number(e.target.value) : '')}
-            className="h-11 px-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-teal-500"
-          >
-            <option value="">Any specialty</option>
-            {specialties.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <input
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+          placeholder="City (e.g. Alexandria)"
+          className="w-full h-11 px-4 mb-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-teal-500"
+        />
+
+        <button onClick={() => setShowRefine(v => !v)}
+          className="mb-3 text-xs text-teal-600 font-semibold inline-flex items-center gap-1">
+          <SlidersHorizontal className="w-3.5 h-3.5" /> Refine
+        </button>
+
+        {showRefine && (
+          <Card className="mb-4">
+            <p className="text-xs font-medium text-ink-600 mb-1">Specialty</p>
+            <select
+              value={specialtyId}
+              onChange={(e) => setSpecialtyId(e.target.value ? Number(e.target.value) : '')}
+              className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm bg-white outline-none focus:border-teal-500"
+            >
+              <option value="">Any specialty</option>
+              {specialties.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </Card>
+        )}
+
         <Button fullWidth className="h-10 mb-4" onClick={runSearch}>
           Search
         </Button>

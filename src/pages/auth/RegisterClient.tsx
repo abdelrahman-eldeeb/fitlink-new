@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { TextField, SelectField } from '../../components/Fields'
 import { PasswordField } from '../../components/PasswordField'
@@ -7,10 +7,14 @@ import { Button } from '../../components/Button'
 import { ErrorBanner } from '../../components/Spinner'
 import { useAuth } from '../../context/AuthContext'
 import { authApi } from '../../api/auth'
+import { specialtiesApi } from '../../api/specialties'
 import { ApiError } from '../../api/client'
+import type { Specialty } from '../../types'
 
 export function RegisterClient() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const referralCode = searchParams.get('ref')
   const { googleId, completeSession } = useAuth()
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -18,8 +22,22 @@ export function RegisterClient() {
   const [password, setPassword] = useState('')
   const [dateOfBirth, setDateOfBirth] = useState('')
   const [gender, setGender] = useState<'male' | 'female' | ''>('')
+  const [specialties, setSpecialties] = useState<Specialty[]>([])
+  const [fitnessGoals, setFitnessGoals] = useState<Set<number>>(new Set())
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    specialtiesApi.listActive().then(setSpecialties).catch(() => {})
+  }, [])
+
+  function toggleGoal(id: number) {
+    setFitnessGoals(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -31,6 +49,8 @@ export function RegisterClient() {
         googleId: googleId!, password, email, fullName,
         phoneNumber, profileImageUrl: null,
         dateOfBirth, gender,
+        fitnessGoalSpecialtyIds: Array.from(fitnessGoals),
+        referralCode,
       })
       await completeSession(user)
       navigate('/client/home', { replace: true })
@@ -45,6 +65,11 @@ export function RegisterClient() {
     <div className="max-w-[430px] mx-auto min-h-screen bg-white overflow-y-auto">
       <TopHeader title="Join as a Client" showBack />
       {error && <ErrorBanner message={error} />}
+      {referralCode && (
+        <div className="mx-5 mt-2 bg-teal-50 border border-teal-100 text-teal-700 text-xs rounded-xl px-4 py-3">
+          You were invited by a friend — you'll get a welcome discount code after you sign up.
+        </div>
+      )}
       <form onSubmit={handleSubmit} className="px-5 pt-2 space-y-4 pb-10">
         <TextField label="Full name" required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Full Name" />
         <TextField label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -56,6 +81,34 @@ export function RegisterClient() {
           <option value="female">Female</option>
         </SelectField>
         <PasswordField label="Password" required value={password} onChange={setPassword} />
+
+        {specialties.length > 0 && (
+          <div>
+            <p className="text-sm font-medium text-ink-700 mb-2">
+              What are your fitness goals? (optional)
+            </p>
+            <p className="text-xs text-ink-500 mb-2">
+              We'll use these to recommend coaches who specialize in your areas of interest.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {specialties.map(s => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => toggleGoal(s.id)}
+                  className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
+                    fitnessGoals.has(s.id)
+                      ? 'bg-teal-600 text-white border-teal-600'
+                      : 'border-ink-300 text-ink-700'
+                  }`}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="pt-4">
           <Button type="submit" fullWidth disabled={submitting}>
             {submitting ? 'Creating account…' : 'Create account'}

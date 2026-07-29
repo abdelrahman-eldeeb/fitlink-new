@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { AlertTriangle } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -8,8 +9,9 @@ import { Spinner, ErrorBanner } from '../../components/Spinner'
 import { useAuth } from '../../context/AuthContext'
 import { workoutsApi } from '../../api/workouts'
 import { bookingsApi } from '../../api/bookings'
+import { healthApi } from '../../api/health'
 import { ApiError } from '../../api/client'
-import type { BookingResponse, ExerciseItem, TemplateResponse, WorkoutPlanResponse } from '../../types'
+import type { BookingResponse, ExerciseItem, HealthNoteResponse, TemplateResponse, WorkoutPlanResponse } from '../../types'
 
 export function CoachBookingWorkoutPlan() {
   const { bookingId } = useParams()
@@ -17,6 +19,7 @@ export function CoachBookingWorkoutPlan() {
   const [booking, setBooking] = useState<BookingResponse | null>(null)
   const [plan, setPlan] = useState<WorkoutPlanResponse | null>(null)
   const [templates, setTemplates] = useState<TemplateResponse[]>([])
+  const [limitations, setLimitations] = useState<HealthNoteResponse[]>([])
   const [planName, setPlanName] = useState('')
   const [notes, setNotes] = useState('')
   const [exercises, setExercises] = useState<ExerciseItem[]>([
@@ -40,6 +43,10 @@ export function CoachBookingWorkoutPlan() {
         setNotes(p.notes ?? '')
         setExercises(p.exercises)
       }
+      // US-25b — surface injury/medical notes before the coach builds a plan.
+      healthApi.listNotes(b.clientProfileId)
+        .then(notes => setLimitations(notes.filter(n => n.noteType === 'INJURY' || n.noteType === 'MEDICAL')))
+        .catch(() => {})
     }).finally(() => setLoading(false))
     if (profileId) workoutsApi.listTemplates(profileId).then(setTemplates)
   }, [bookingId, profileId])
@@ -98,6 +105,22 @@ export function CoachBookingWorkoutPlan() {
       <TopHeader title="Workout Plan" subtitle={booking.clientFullName} />
       <div className="px-5 space-y-4 pb-6">
         {error && <ErrorBanner message={error} />}
+
+        {limitations.length > 0 && (
+          <Card className="border-red-200 bg-red-50">
+            <p className="text-sm font-semibold text-red-700 inline-flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4" /> Injuries &amp; limitations to consider
+            </p>
+            <div className="mt-2 space-y-1.5">
+              {limitations.map(n => (
+                <div key={n.id} className="text-sm text-red-700">
+                  <span className="text-xs font-semibold uppercase">{n.noteType}</span>
+                  {' — '}{n.description}
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
 
         {!editable && (
           <Card className="border-amber-200 bg-amber-50">

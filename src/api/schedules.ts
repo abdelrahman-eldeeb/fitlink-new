@@ -41,6 +41,9 @@ export const schedulesApi = {
   updateTotalSlots: (classScheduleId: number, totalSlots: number) =>
     api.patch<ClassScheduleResponse>(`/api/classes/${classScheduleId}/slots?totalSlots=${totalSlots}`),
 
+  deactivate: (gymId: number, classScheduleId: number) =>
+    api.patch<ClassScheduleResponse>(`/api/gyms/${gymId}/classes/${classScheduleId}/deactivate`),
+
   getClientRegistrations: (clientProfileId: number) =>
     api.get<ClientClassRegistration[]>(`/api/clients/${clientProfileId}/class-registrations`),
 

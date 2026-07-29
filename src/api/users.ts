@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { ClientProfileResponse, UpdateBasicProfileRequest, UpdateClientProfileRequest, UserResponse } from '../types'
+import type { ClientProfileResponse, UpdateBasicProfileRequest, UpdateClientFitnessGoalsRequest, UpdateClientProfileRequest, UserResponse } from '../types'
 
 export const usersApi = {
   getById: (userId: number) => api.get<UserResponse>(`/api/users/${userId}`),
@@ -12,4 +12,7 @@ export const usersApi = {
 
   updateClientProfile: (userId: number, req: UpdateClientProfileRequest) =>
     api.patch<void>(`/api/users/${userId}/client-profile`, req),
+
+  updateClientFitnessGoals: (userId: number, req: UpdateClientFitnessGoalsRequest) =>
+    api.put<ClientProfileResponse>(`/api/users/${userId}/client-profile/fitness-goals`, req),
 }

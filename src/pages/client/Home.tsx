@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Hand } from 'lucide-react'
+import { Hand, Hourglass } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
@@ -8,6 +8,7 @@ import { Card } from '../../components/Card'
 import { Badge, statusTone } from '../../components/Badge'
 import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { Mail } from 'lucide-react'
 import { BellIcon, ExploreIcon, BuildingIcon, CalendarIcon, ChartIcon, ClockIcon } from '../../components/Icons'
 import { FLLogo } from '../../components/Logo'
 import type { BookingResponse, CoachProfileResponse } from '../../types'
@@ -88,6 +89,12 @@ export function ClientHome() {
           </QuickAction>
           <QuickAction to="/client/health" label="My Progress">
             <ChartIcon active size={22} />
+          </QuickAction>
+          <QuickAction to="/client/inquiries" label="Inquiries">
+            <Mail className="w-[22px] h-[22px] text-teal-600" />
+          </QuickAction>
+          <QuickAction to="/client/waitlist" label="Waitlist">
+            <Hourglass className="w-[22px] h-[22px] text-teal-600" />
           </QuickAction>
         </div>
       </div>

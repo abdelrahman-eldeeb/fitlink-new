@@ -9,8 +9,9 @@ import { useAuth } from '../../context/AuthContext'
 import { usersApi } from '../../api/users'
 import { coachesApi } from '../../api/coaches'
 import { gymsApi } from '../../api/gyms'
+import { specialtiesApi } from '../../api/specialties'
 import { ApiError } from '../../api/client'
-import type { CoachProfileResponse, GymResponse } from '../../types'
+import type { CoachProfileResponse, GymResponse, Specialty } from '../../types'
 
 function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
   return (
@@ -27,12 +28,25 @@ export function ClientEditProfile() {
   const { user } = useAuth()
   const [gender, setGender] = useState<string | null>(null)
   const [dateOfBirth, setDateOfBirth] = useState<string | null>(null)
+  const [city, setCity] = useState('')
+  const [savingCity, setSavingCity] = useState(false)
+  const [savedCity, setSavedCity] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [savingCoach, setSavingCoach] = useState(false)
   const [savedCoach, setSavedCoach] = useState(false)
   const [savingGym, setSavingGym] = useState(false)
   const [savedGym, setSavedGym] = useState(false)
+
+  // Block coach inquiries
+  const [blockCoachInquiries, setBlockCoachInquiries] = useState(false)
+  const [savingBlock, setSavingBlock] = useState(false)
+
+  // Fitness goals
+  const [specialties, setSpecialties] = useState<Specialty[]>([])
+  const [fitnessGoals, setFitnessGoals] = useState<Set<number>>(new Set())
+  const [savingGoals, setSavingGoals] = useState(false)
+  const [savedGoals, setSavedGoals] = useState(false)
 
   // Trained previously with
   const [coachMode, setCoachMode] = useState<PickerMode>('app')
@@ -67,10 +81,60 @@ export function ClientEditProfile() {
         setGymMode('other')
         setTrainsAtGymOther(p.trainsAtGymOther)
       }
+      setBlockCoachInquiries(p.blockCoachInquiries)
+      setFitnessGoals(new Set(p.fitnessGoalSpecialtyIds))
+      setCity(p.city ?? '')
     }).catch((err) => {
       setError(err instanceof ApiError ? err.message : 'Could not load your profile.')
     }).finally(() => setLoading(false))
+    specialtiesApi.listActive().then(setSpecialties).catch(() => {})
   }, [user])
+
+  function toggleGoal(id: number) {
+    setFitnessGoals(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
+
+  async function handleSaveCity() {
+    if (!user) return
+    setSavingCity(true)
+    setError(null)
+    try {
+      await usersApi.updateClientProfile(user.id, {
+        gender,
+        previousCoachId: coachMode === 'app' ? selectedCoach?.id ?? null : null,
+        previousTrainerOther: coachMode === 'other' ? previousTrainerOther || null : null,
+        trainsAtGymId: gymMode === 'app' ? selectedGym?.id ?? null : null,
+        trainsAtGymOther: gymMode === 'other' ? trainsAtGymOther || null : null,
+        blockCoachInquiries,
+        city: city.trim() || null,
+      })
+      setSavedCity(true)
+      setTimeout(() => setSavedCity(false), 2000)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not save city.')
+    } finally {
+      setSavingCity(false)
+    }
+  }
+
+  async function handleSaveFitnessGoals() {
+    if (!user) return
+    setSavingGoals(true)
+    setError(null)
+    try {
+      await usersApi.updateClientFitnessGoals(user.id, { specialtyIds: Array.from(fitnessGoals) })
+      setSavedGoals(true)
+      setTimeout(() => setSavedGoals(false), 2000)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not save fitness goals.')
+    } finally {
+      setSavingGoals(false)
+    }
+  }
 
   // Live search — coaches
   useEffect(() => {
@@ -105,6 +169,8 @@ export function ClientEditProfile() {
         previousTrainerOther: coachMode === 'other' ? previousTrainerOther || null : null,
         trainsAtGymId: gymMode === 'app' ? selectedGym?.id ?? null : null,
         trainsAtGymOther: gymMode === 'other' ? trainsAtGymOther || null : null,
+        blockCoachInquiries,
+        city: city.trim() || null,
       })
       setDone(true)
       setTimeout(() => setDone(false), 2000)
@@ -112,6 +178,28 @@ export function ClientEditProfile() {
       setError(err instanceof ApiError ? err.message : 'Could not save profile.')
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function handleSetBlockCoachInquiries(value: boolean) {
+    if (!user) return
+    setSavingBlock(true)
+    setError(null)
+    try {
+      await usersApi.updateClientProfile(user.id, {
+        gender,
+        previousCoachId: coachMode === 'app' ? selectedCoach?.id ?? null : null,
+        previousTrainerOther: coachMode === 'other' ? previousTrainerOther || null : null,
+        trainsAtGymId: gymMode === 'app' ? selectedGym?.id ?? null : null,
+        trainsAtGymOther: gymMode === 'other' ? trainsAtGymOther || null : null,
+        blockCoachInquiries: value,
+        city: city.trim() || null,
+      })
+      setBlockCoachInquiries(value)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not save this setting.')
+    } finally {
+      setSavingBlock(false)
     }
   }
 
@@ -139,6 +227,69 @@ export function ClientEditProfile() {
             ? new Date(dateOfBirth).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
             : null} />
           <InfoRow label="Gender" value={gender ? gender.charAt(0).toUpperCase() + gender.slice(1) : null} />
+          <div className="pt-3 mt-1 border-t border-ink-100">
+            <TextField label="City" value={city} onChange={e => setCity(e.target.value)}
+              placeholder="Alexandria" />
+            <p className="text-xs text-ink-400 mt-1 mb-2">Used to recommend coaches near you.</p>
+            <Button fullWidth className="h-10" disabled={savingCity} onClick={handleSaveCity}>
+              {savedCity
+                ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
+                : savingCity ? 'Saving…' : 'Save City'}
+            </Button>
+          </div>
+        </Card>
+
+        {/* Fitness goals */}
+        <Card>
+          <p className="font-semibold text-ink-900 mb-1">Fitness Goals</p>
+          <p className="text-xs text-ink-500 mb-3">
+            Used to recommend coaches who specialize in your areas of interest.
+          </p>
+          <div className="flex flex-wrap gap-2 mb-3">
+            {specialties.map(s => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => toggleGoal(s.id)}
+                className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
+                  fitnessGoals.has(s.id)
+                    ? 'bg-teal-600 text-white border-teal-600'
+                    : 'border-ink-300 text-ink-700'
+                }`}
+              >
+                {s.name}
+              </button>
+            ))}
+          </div>
+          <Button fullWidth disabled={savingGoals} onClick={handleSaveFitnessGoals}>
+            {savedGoals
+              ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
+              : savingGoals ? 'Saving…' : 'Save Fitness Goals'}
+          </Button>
+        </Card>
+
+        {/* Block coach inquiries */}
+        <Card>
+          <p className="font-semibold text-ink-900 mb-1">Coach Inquiries</p>
+          <p className="text-xs text-ink-500 mb-3">
+            Control whether coaches can reach out to you directly with an inquiry.
+          </p>
+          <div className="flex gap-3">
+            <button onClick={() => handleSetBlockCoachInquiries(false)} disabled={savingBlock}
+              className={`flex-1 py-3 rounded-card border-2 text-sm font-semibold transition-colors ${
+                !blockCoachInquiries ? 'border-teal-600 bg-teal-50 text-teal-700' : 'border-ink-200 text-ink-900'
+              }`}>
+              Open to inquiries
+              <span className="block text-xs font-normal text-ink-500 mt-0.5">Coaches can contact you</span>
+            </button>
+            <button onClick={() => handleSetBlockCoachInquiries(true)} disabled={savingBlock}
+              className={`flex-1 py-3 rounded-card border-2 text-sm font-semibold transition-colors ${
+                blockCoachInquiries ? 'border-teal-600 bg-teal-50 text-teal-700' : 'border-ink-200 text-ink-900'
+              }`}>
+              Blocked
+              <span className="block text-xs font-normal text-ink-500 mt-0.5">No new inquiries</span>
+            </button>
+          </div>
         </Card>
 
         {/* Trained previously with */}

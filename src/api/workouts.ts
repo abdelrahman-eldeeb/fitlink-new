@@ -3,7 +3,9 @@ import type {
   ApplyTemplateRequest,
   CreateTemplateRequest,
   CreateWorkoutPlanRequest,
+  SubmitWorkoutLogRequest,
   TemplateResponse,
+  WorkoutLogResponse,
   WorkoutPlanResponse,
 } from '../types'
 
@@ -23,4 +25,10 @@ export const workoutsApi = {
   applyTemplate: (coachProfileId: number, bookingId: number, req: ApplyTemplateRequest) =>
     api.post<WorkoutPlanResponse>(
       `/api/coaches/${coachProfileId}/bookings/${bookingId}/workout-plan/apply-template`, req),
+
+  submitLog: (clientProfileId: number, bookingId: number, req: SubmitWorkoutLogRequest) =>
+    api.put<WorkoutLogResponse>(`/api/clients/${clientProfileId}/bookings/${bookingId}/workout-log`, req),
+
+  getLogForBooking: (bookingId: number) =>
+    api.get<WorkoutLogResponse>(`/api/bookings/${bookingId}/workout-log`),
 }

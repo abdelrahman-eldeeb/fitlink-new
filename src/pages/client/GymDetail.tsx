@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react'
 import {
   Calendar, CreditCard, Banknote, Check, Wallet,
-  User, Star, ClipboardList, CalendarDays, Shuffle,
+  User, Star, ClipboardList, CalendarDays, Shuffle, View,
 } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { Button } from '../../components/Button'
 import { Spinner, ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { StarRating } from '../../components/StarRating'
 import { PromoCodeField } from '../../components/PromoCodeField'
+import { PanoramaViewer } from '../../components/PanoramaViewer'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { schedulesApi } from '../../api/schedules'
@@ -18,15 +20,16 @@ import { ratingsApi } from '../../api/ratings'
 import { membershipsApi } from '../../api/memberships'
 import { packagesApi } from '../../api/packages'
 import { bookingsApi } from '../../api/bookings'
+import { waitlistApi } from '../../api/waitlist'
 import { ApiError } from '../../api/client'
 import type {
   ClassScheduleResponse, GymResponse, GymRatingResponse, MembershipTierResponse,
   CoachProfileResponse, CoachPackageResponse, CoachRatingResponse, PackageRatingResponse,
-  AvailabilitySlotResponse, ClientMembershipResponse,
+  AvailabilitySlotResponse, ClientMembershipResponse, GymAreaResponse,
 } from '../../types'
 
 type PayMethod = 'VISA' | 'CASH'
-type Panel = 'PROFILE' | 'REVIEWS' | 'MEMBERSHIPS' | 'CLASSES' | 'BOOK'
+type Panel = 'PROFILE' | 'REVIEWS' | 'MEMBERSHIPS' | 'CLASSES' | 'BOOK' | 'TOUR'
 type CoachChoice = number | 'RANDOM'
 
 function formatEGP(p: number | string) {
@@ -47,6 +50,8 @@ export function ClientGymDetail() {
   const [coachReviews, setCoachReviews] = useState<CoachRatingResponse[]>([])
   const [packageReviews, setPackageReviews] = useState<PackageRatingResponse[]>([])
   const [ownedMemberships, setOwnedMemberships] = useState<ClientMembershipResponse[]>([])
+  const [tourAreas, setTourAreas] = useState<GymAreaResponse[]>([])
+  const [selectedAreaId, setSelectedAreaId] = useState<number | null>(null)
   const [error,   setError]   = useState<string | null>(null)
   const [toast,   setToast]   = useState<string | null>(null)
   const [activePanel, setActivePanel] = useState<Panel | null>(null)
@@ -71,13 +76,20 @@ export function ClientGymDetail() {
   const [bookSlots, setBookSlots] = useState<{ slot: AvailabilitySlotResponse; coachId: number }[]>([])
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
 
+  // US-43a — classes the client has already joined the waitlist for, so the
+  // button reflects it immediately without re-fetching the class list.
+  const [waitlistedClassIds, setWaitlistedClassIds] = useState<Set<number>>(new Set())
+  const [joiningWaitlistId, setJoiningWaitlistId] = useState<number | null>(null)
+
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
 
   async function loadClasses() {
     if (!gymId) return
     const list = await schedulesApi.listUpcoming(Number(gymId)).catch(() => [])
     const now = new Date()
-    setClasses(list.filter(c => new Date(`${c.classDate}T${String(c.startTime).slice(0,5)}`) > now))
+    setClasses(list.filter(c =>
+      c.isActive !== false && new Date(`${c.classDate}T${String(c.startTime).slice(0,5)}`) > now
+    ))
   }
 
   useEffect(() => {
@@ -89,6 +101,10 @@ export function ClientGymDetail() {
     membershipsApi.listForGym(id).then(list => setTiers(list.filter(t => t.isActive))).catch(() => {})
     gymsApi.listAffiliatedCoaches(id).then(setCoaches).catch(() => {})
     packagesApi.listGymUsePackages(id).then(setGymPackages).catch(() => {})
+    gymsApi.listAreas(id).then(list => {
+      setTourAreas(list)
+      setSelectedAreaId(list[0]?.id ?? null)
+    }).catch(() => {})
     if (profileId) membershipsApi.listForClient(profileId).then(setOwnedMemberships).catch(() => {})
   }, [gymId, profileId])
 
@@ -179,6 +195,21 @@ export function ClientGymDetail() {
     }
   }
 
+  async function handleJoinClassWaitlist(classScheduleId: number) {
+    if (!profileId) return
+    setJoiningWaitlistId(classScheduleId)
+    setError(null)
+    try {
+      await waitlistApi.joinClassWaitlist(classScheduleId, profileId)
+      setWaitlistedClassIds(prev => new Set(prev).add(classScheduleId))
+      showToast("You're on the waitlist — check Waitlist on your Home tab if a spot opens up.")
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not join the waitlist.')
+    } finally {
+      setJoiningWaitlistId(null)
+    }
+  }
+
   async function handlePayModalConfirm() {
     if (!payModal || !profileId || !gym) return
     const c = payModal
@@ -241,6 +272,7 @@ export function ClientGymDetail() {
 
   const PANELS: { key: Panel; label: string; icon: React.ReactNode }[] = [
     { key: 'PROFILE',     label: 'Profile',       icon: <User className="w-4 h-4" /> },
+    ...(tourAreas.length > 0 ? [{ key: 'TOUR' as Panel, label: '360° Tour', icon: <View className="w-4 h-4" /> }] : []),
     { key: 'REVIEWS',     label: 'Reviews',       icon: <Star className="w-4 h-4" /> },
     { key: 'MEMBERSHIPS', label: 'Memberships',   icon: <Wallet className="w-4 h-4" /> },
     { key: 'CLASSES',     label: 'Classes',       icon: <ClipboardList className="w-4 h-4" /> },
@@ -281,26 +313,53 @@ export function ClientGymDetail() {
         </div>
 
         {activePanel === 'PROFILE' && (
-          <Card>
-            <p className="font-semibold text-ink-900 mb-2">About</p>
-            <div className="space-y-2 text-sm">
-              {gym.address && (
-                <div className="flex justify-between py-2 border-b border-ink-100">
-                  <span className="text-xs text-ink-500">Address</span>
-                  <span className="text-xs font-medium text-ink-900 text-right max-w-[65%]">{gym.address}</span>
+          <div className="space-y-3">
+            <CollapsibleSection title="About" defaultOpen>
+              <div className="space-y-2 text-sm pt-3">
+                {gym.address && (
+                  <div className="flex justify-between py-2 border-b border-ink-100">
+                    <span className="text-xs text-ink-500">Address</span>
+                    <span className="text-xs font-medium text-ink-900 text-right max-w-[65%]">{gym.address}</span>
+                  </div>
+                )}
+                <div className="flex justify-between py-2 border-b border-ink-100 last:border-0">
+                  <span className="text-xs text-ink-500">City</span>
+                  <span className="text-xs font-medium text-ink-900">{gym.city}</span>
                 </div>
-              )}
-              <div className="flex justify-between py-2 border-b border-ink-100 last:border-0">
-                <span className="text-xs text-ink-500">City</span>
-                <span className="text-xs font-medium text-ink-900">{gym.city}</span>
               </div>
-            </div>
+            </CollapsibleSection>
+
             {gym.bio && (
-              <div className="mt-3 pt-3 border-t border-ink-100">
-                <p className="text-xs font-semibold text-ink-700 mb-1">About this gym</p>
-                <p className="text-sm text-ink-700 leading-relaxed">{gym.bio}</p>
+              <CollapsibleSection title="About this gym">
+                <p className="text-sm text-ink-700 leading-relaxed pt-3">{gym.bio}</p>
+              </CollapsibleSection>
+            )}
+          </div>
+        )}
+
+        {activePanel === 'TOUR' && (
+          <Card>
+            <p className="font-semibold text-ink-900 mb-3">360° Tour</p>
+            {tourAreas.length > 1 && (
+              <div className="flex gap-2 mb-3 overflow-x-auto">
+                {tourAreas.map(a => (
+                  <button key={a.id} onClick={() => setSelectedAreaId(a.id)}
+                    className={`shrink-0 px-3 h-8 rounded-pill text-xs font-medium border ${
+                      selectedAreaId === a.id ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-600'
+                    }`}>
+                    {a.areaName}
+                  </button>
+                ))}
               </div>
             )}
+            {(() => {
+              const active = tourAreas.find(a => a.id === selectedAreaId) ?? tourAreas[0]
+              return active ? (
+                <PanoramaViewer panorama={active.panoramaImage} className="w-full h-72 rounded-card overflow-hidden" />
+              ) : (
+                <p className="text-sm text-ink-500">No tour available yet.</p>
+              )
+            })()}
           </Card>
         )}
 
@@ -427,18 +486,30 @@ export function ClientGymDetail() {
                           EGP {price.toFixed(2)}
                         </p>
                       )}
-                      <Button
-                        fullWidth
-                        className="mt-3 h-10"
-                        disabled={isFull || registering === c.id}
-                        onClick={() => onRegisterClick(c)}
-                      >
-                        {isFull
-                          ? 'Class Full'
-                          : registering === c.id
+                      {isFull ? (
+                        <Button
+                          fullWidth
+                          variant="outline"
+                          className="mt-3 h-10"
+                          disabled={waitlistedClassIds.has(c.id) || joiningWaitlistId === c.id}
+                          onClick={() => handleJoinClassWaitlist(c.id)}
+                        >
+                          {waitlistedClassIds.has(c.id)
+                            ? 'On Waitlist'
+                            : joiningWaitlistId === c.id ? 'Joining…' : 'Join Waitlist'}
+                        </Button>
+                      ) : (
+                        <Button
+                          fullWidth
+                          className="mt-3 h-10"
+                          disabled={registering === c.id}
+                          onClick={() => onRegisterClick(c)}
+                        >
+                          {registering === c.id
                             ? 'Registering…'
                             : price > 0 ? `Register — EGP ${price.toFixed(2)}` : 'Register (Free)'}
-                      </Button>
+                        </Button>
+                      )}
                     </Card>
                   )
                 })}

@@ -5,13 +5,27 @@ import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Spinner } from '../../components/Spinner'
 import { useAuth } from '../../context/AuthContext'
-import { adminApi } from '../../api/admin'
-import type { UserResponse } from '../../types'
+import { adminApi, adminReportingApi } from '../../api/admin'
+import type { AdminPlatformMetricsResponse, ReportPeriod, UserResponse } from '../../types'
+
+const PERIODS: { value: ReportPeriod; label: string }[] = [
+  { value: 'WEEK', label: 'Week' },
+  { value: 'MONTH', label: 'Month' },
+  { value: 'YEAR', label: 'Year' },
+  { value: 'ALL', label: 'All-time' },
+]
+
+function formatEGP(n: number) {
+  return `EGP ${n.toFixed(2)}`
+}
 
 export function AdminDashboard() {
   const { logout } = useAuth()
   const [users, setUsers]   = useState<UserResponse[]>([])
   const [loading, setLoading] = useState(true)
+  const [period, setPeriod] = useState<ReportPeriod>('MONTH')
+  const [metrics, setMetrics] = useState<AdminPlatformMetricsResponse | null>(null)
+  const [metricsLoading, setMetricsLoading] = useState(true)
 
   useEffect(() => {
     // .catch(() => []) prevents 404 from crashing the route
@@ -20,6 +34,11 @@ export function AdminDashboard() {
       .catch(() => setUsers([]))
       .finally(() => setLoading(false))
   }, [])
+
+  useEffect(() => {
+    setMetricsLoading(true)
+    adminReportingApi.getMetrics(period).then(setMetrics).finally(() => setMetricsLoading(false))
+  }, [period])
 
   const clients  = users.filter(u => u.role === 'CLIENT').length
   const coaches  = users.filter(u => u.role === 'COACH').length
@@ -43,15 +62,51 @@ export function AdminDashboard() {
           </>
         )}
 
+        <div className="flex items-center justify-between pt-2">
+          <p className="font-bold text-ink-900">Platform Metrics</p>
+          <div className="flex gap-1">
+            {PERIODS.map(p => (
+              <button key={p.value} onClick={() => setPeriod(p.value)}
+                className={`px-2.5 h-7 rounded-pill text-xs font-medium border ${
+                  period === p.value ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-600'
+                }`}>
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {metricsLoading || !metrics ? <Spinner /> : (
+          <>
+            <Card className="!bg-teal-600 text-white">
+              <p className="text-xs font-semibold uppercase opacity-80">Total revenue</p>
+              <p className="text-3xl font-bold mt-1">{formatEGP(metrics.totalRevenue)}</p>
+            </Card>
+            <div className="grid grid-cols-2 gap-3">
+              <StatCard label="Active users" count={metrics.activeUserCount} />
+              <StatCard label="Total users" count={metrics.totalUserCount} />
+              <StatCard label="Bookings" count={metrics.bookingVolume} />
+              <StatCard label="Completed" count={metrics.completedBookingVolume} />
+            </div>
+          </>
+        )}
+
         <p className="font-bold text-ink-900 pt-2">Quick Links</p>
         <div className="space-y-2">
           {[
+            { to: '/admin/top-performers', label: 'Top Performers',  desc: 'Rankings of top coaches and gyms by revenue and rating' },
             { to: '/admin/coaches',   label: 'Review Coaches',     desc: 'Approve or reject pending coach applications' },
             { to: '/admin/gyms',      label: 'Review Gyms',        desc: 'Approve or reject gym registrations' },
             { to: '/admin/documents', label: 'Review Documents',   desc: 'Approve certifications and health note PDFs' },
             { to: '/admin/disputes',  label: 'Manage Disputes',    desc: 'Review and resolve client disputes' },
+            { to: '/admin/reviews',   label: 'Flagged Reviews',    desc: 'Approve or reject reviews hidden by the content filter' },
+            { to: '/admin/appeals',   label: 'Suspension Appeals', desc: 'Review appeals from suspended accounts' },
+            { to: '/admin/penalty-appeals', label: 'Penalty Appeals', desc: 'Review appeals against cancellation penalty charges' },
             { to: '/admin/users',     label: 'All Users',          desc: 'View every registered account' },
             { to: '/admin/promo-codes', label: 'Promo Codes',      desc: 'Create discount codes and view redemption stats' },
+            { to: '/admin/loyalty-perks', label: 'Loyalty Perks',  desc: 'Configure what clients can redeem loyalty points for' },
+            { to: '/admin/flagged-coaches', label: 'Flagged Coaches', desc: 'Coaches auto-flagged for repeated session cancellations' },
+            { to: '/admin/specialties', label: 'Specialties',      desc: 'Manage the coach specialty / fitness goal list' },
+            { to: '/admin/session-count-options', label: 'Session-Count Options', desc: 'Manage the package sizes clients can search by' },
             { to: '/admin/create-admin', label: 'Create Admin',    desc: 'Add a new admin account' },
           ].map(item => (
             <Link key={item.to} to={item.to}>

@@ -3,6 +3,7 @@ import { Image, FileText, ClipboardList, Check, CreditCard, Banknote, User, Star
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { Button } from '../../components/Button'
 import { Spinner } from '../../components/Spinner'
 import { StarRating } from '../../components/StarRating'
@@ -14,10 +15,12 @@ import { bookingsApi } from '../../api/bookings'
 import { certificationsApi, CertificationResponse } from '../../api/certifications'
 import { ratingsApi } from '../../api/ratings'
 import { packagesApi } from '../../api/packages'
+import { portfolioApi } from '../../api/portfolio'
+import { waitlistApi } from '../../api/waitlist'
 import { ApiError } from '../../api/client'
 import type {
   CoachProfileResponse, AvailabilitySlotResponse, CoachRatingResponse,
-  CoachPackageResponse, ClientPackageResponse, PackageRatingResponse,
+  CoachPackageResponse, ClientPackageResponse, PackageRatingResponse, PortfolioPhotoResponse,
 } from '../../types'
 
 function formatEGP(p: number | string) {
@@ -82,6 +85,7 @@ export function ClientCoachDetail() {
   const [coach, setCoach]   = useState<CoachProfileResponse | null>(null)
   const [slots, setSlots]   = useState<AvailabilitySlotResponse[]>([])
   const [certs, setCerts]   = useState<CertificationResponse[]>([])
+  const [photos, setPhotos] = useState<PortfolioPhotoResponse[]>([])
   const [reviews, setReviews] = useState<CoachRatingResponse[]>([])
   const [packageReviews, setPackageReviews] = useState<PackageRatingResponse[]>([])
   const [packages, setPackages] = useState<CoachPackageResponse[]>([])
@@ -104,6 +108,10 @@ export function ClientCoachDetail() {
   const [hasCompletedSession, setHasCompletedSession] = useState(false)
   const [sameDayError, setSameDayError]           = useState<string | null>(null)
 
+  // US-43a — waitlisting a booked slot
+  const [waitlistedSlotIds, setWaitlistedSlotIds] = useState<Set<number>>(new Set())
+  const [joiningSlotWaitlistId, setJoiningSlotWaitlistId] = useState<number | null>(null)
+
   function loadOwnedPackages() {
     if (profileId) packagesApi.listForClient(profileId).then(setOwnedPackages).catch(() => {})
   }
@@ -113,14 +121,15 @@ export function ClientCoachDetail() {
     const id = Number(coachProfileId)
     Promise.all([
       coachesApi.getById(id),
-      bookingsApi.listOpenSlots(id),
+      bookingsApi.listUpcomingSlots(id),
       certificationsApi.listApproved(id).catch(() => [] as CertificationResponse[]),
+      portfolioApi.list(id).catch(() => [] as PortfolioPhotoResponse[]),
       profileId ? bookingsApi.listForClient(profileId).catch(() => []) : Promise.resolve([]),
       ratingsApi.listCoachRatings(id).catch(() => [] as CoachRatingResponse[]),
       packagesApi.listForCoach(id).catch(() => [] as CoachPackageResponse[]),
       ratingsApi.listPackageRatingsForCoach(id).catch(() => [] as PackageRatingResponse[]),
-    ]).then(([c, s, cv, clientBookings, ratings, pkgs, pkgRatings]) => {
-      setCoach(c); setSlots(s); setCerts(cv); setReviews(ratings)
+    ]).then(([c, s, cv, photoList, clientBookings, ratings, pkgs, pkgRatings]) => {
+      setCoach(c); setSlots(s); setCerts(cv); setPhotos(photoList); setReviews(ratings)
       setPackages(pkgs.filter(p => p.isActive))
       setPackageReviews(pkgRatings)
       const completed = (clientBookings as any[]).some(
@@ -159,6 +168,19 @@ export function ClientCoachDetail() {
       return
     }
     setBookingSlot(slot)
+  }
+
+  async function handleJoinSlotWaitlist(slot: AvailabilitySlotResponse) {
+    if (!profileId) return
+    setJoiningSlotWaitlistId(slot.id)
+    try {
+      await waitlistApi.joinSlotWaitlist(slot.id, profileId)
+      setWaitlistedSlotIds(prev => new Set(prev).add(slot.id))
+    } catch (err) {
+      setSameDayError(err instanceof ApiError ? err.message : 'Could not join the waitlist.')
+    } finally {
+      setJoiningSlotWaitlistId(null)
+    }
   }
 
   function handleSelectSessionType(type: string, label: string) {
@@ -202,12 +224,18 @@ export function ClientCoachDetail() {
     }
   }
 
-  // Group slots by date for the date-picker UI
-  const slotsByDate = slots.reduce<Record<string, AvailabilitySlotResponse[]>>((acc, s) => {
-    const d = String(s.slotDate)
-    ;(acc[d] = acc[d] ?? []).push(s)
-    return acc
-  }, {})
+  // Group slots by date for the date-picker UI — slots that fall inside the
+  // coach's minimum notice window are hidden rather than shown then rejected.
+  const noticeCutoff = coach.minNoticeHours != null
+    ? new Date(Date.now() + coach.minNoticeHours * 60 * 60 * 1000)
+    : null
+  const slotsByDate = slots
+    .filter(s => !noticeCutoff || new Date(`${s.slotDate}T${s.startTime}`) >= noticeCutoff)
+    .reduce<Record<string, AvailabilitySlotResponse[]>>((acc, s) => {
+      const d = String(s.slotDate)
+      ;(acc[d] = acc[d] ?? []).push(s)
+      return acc
+    }, {})
 
   const availableDates = Object.keys(slotsByDate).sort()
 
@@ -414,9 +442,8 @@ export function ClientCoachDetail() {
           </div>
 
           {activePanel === 'PROFILE' && (
-            <div className="space-y-4">
-              <Card>
-                <p className="font-semibold text-ink-900 mb-2">About</p>
+            <div className="space-y-3">
+              <CollapsibleSection title="About" defaultOpen>
                 <InfoRow label="Date of birth" value={coach.dateOfBirth
                   ? new Date(coach.dateOfBirth).toLocaleDateString(undefined, {
                       year: 'numeric', month: 'long', day: 'numeric' })
@@ -427,26 +454,23 @@ export function ClientCoachDetail() {
                     ? `${coach.experienceYears} year${coach.experienceYears !== 1 ? 's' : ''}`
                     : null} />
                 <InfoRow label="Gym affiliation"   value={coach.affiliatedGymDisplay} />
-              </Card>
+              </CollapsibleSection>
 
               {coach.bio && (
-                <Card>
-                  <p className="font-semibold text-ink-900 mb-2">Bio</p>
-                  <p className="text-sm text-ink-700 leading-relaxed">{coach.bio}</p>
-                </Card>
+                <CollapsibleSection title="Bio">
+                  <p className="text-sm text-ink-700 leading-relaxed pt-3">{coach.bio}</p>
+                </CollapsibleSection>
               )}
 
               {coach.experienceDescription && (
-                <Card>
-                  <p className="font-semibold text-ink-900 mb-2">Experience</p>
-                  <p className="text-sm text-ink-700 leading-relaxed">{coach.experienceDescription}</p>
-                </Card>
+                <CollapsibleSection title="Experience">
+                  <p className="text-sm text-ink-700 leading-relaxed pt-3">{coach.experienceDescription}</p>
+                </CollapsibleSection>
               )}
 
               {coach.specialtyNames.length > 0 && (
-                <Card>
-                  <p className="font-semibold text-ink-900 mb-2">Specialties</p>
-                  <div className="flex flex-wrap gap-2">
+                <CollapsibleSection title="Specialties">
+                  <div className="flex flex-wrap gap-2 pt-3">
                     {coach.specialtyNames.map(s => (
                       <span key={s}
                         className="text-xs bg-teal-50 text-teal-700 px-3 py-1 rounded-pill font-medium">
@@ -454,13 +478,12 @@ export function ClientCoachDetail() {
                       </span>
                     ))}
                   </div>
-                </Card>
+                </CollapsibleSection>
               )}
 
               {certs.length > 0 && (
-                <Card>
-                  <p className="font-semibold text-ink-900 mb-3">Certifications</p>
-                  <div className="space-y-2">
+                <CollapsibleSection title="Certifications">
+                  <div className="space-y-2 pt-3">
                     {certs.map(cert => (
                       <button key={cert.id} onClick={() => setViewingCert(cert)}
                         className="w-full flex items-center justify-between p-3 rounded-xl
@@ -479,7 +502,22 @@ export function ClientCoachDetail() {
                     ))}
                   </div>
                   <p className="text-xs text-ink-400 mt-2">All certifications verified by FitLink admin.</p>
-                </Card>
+                </CollapsibleSection>
+              )}
+
+              {photos.length > 0 && (
+                <CollapsibleSection title="Portfolio">
+                  <div className="grid grid-cols-2 gap-2 pt-3">
+                    {photos.map(photo => (
+                      <div key={photo.id} className="rounded-xl overflow-hidden border border-ink-100">
+                        <img src={photo.imageData} alt={photo.caption ?? 'Portfolio photo'} className="w-full h-32 object-cover" />
+                        {photo.caption && (
+                          <p className="text-[11px] text-ink-600 px-2 py-1 truncate">{photo.caption}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </CollapsibleSection>
               )}
 
               {!coach.bio && !coach.experienceDescription && coach.specialtyNames.length === 0 && certs.length === 0 && (
@@ -554,6 +592,13 @@ export function ClientCoachDetail() {
             <div>
               <p className="font-semibold text-ink-900 mb-3">Book a Session</p>
 
+              {coach.minNoticeHours != null && (
+                <p className="text-xs text-ink-500 mb-3">
+                  This coach requires at least {coach.minNoticeHours} hour{coach.minNoticeHours !== 1 ? 's' : ''} of
+                  advance notice for bookings.
+                </p>
+              )}
+
               {sameDayError && (
                 <div className="bg-amber-50 border border-amber-100 text-amber-700 text-xs
                                 rounded-xl px-4 py-3 mb-3">
@@ -562,7 +607,7 @@ export function ClientCoachDetail() {
               )}
 
               {availableDates.length === 0 ? (
-                <p className="text-sm text-ink-500">No open slots at the moment.</p>
+                <p className="text-sm text-ink-500">No upcoming slots at the moment.</p>
               ) : (
                 <>
                   {/* Date chips */}
@@ -589,17 +634,30 @@ export function ClientCoachDetail() {
                     })}
                   </div>
 
-                  {/* Slots for selected date */}
+                  {/* Slots for selected date — booked ones offer a waitlist instead */}
                   <div className="space-y-2">
                     {slotsForDate.map(slot => (
                       <Card key={slot.id} className="flex justify-between items-center">
-                        <p className="text-sm font-medium text-ink-900">
-                          {String(slot.startTime).slice(0, 5)} – {String(slot.endTime).slice(0, 5)}
-                        </p>
-                        <Button className="h-9 px-4 text-sm"
-                          onClick={() => handleBookSlot(slot)}>
-                          Book
-                        </Button>
+                        <div>
+                          <p className="text-sm font-medium text-ink-900">
+                            {String(slot.startTime).slice(0, 5)} – {String(slot.endTime).slice(0, 5)}
+                          </p>
+                          {slot.isBooked && <p className="text-xs text-ink-400">Booked</p>}
+                        </div>
+                        {slot.isBooked ? (
+                          <Button variant="outline" className="h-9 px-4 text-sm"
+                            disabled={waitlistedSlotIds.has(slot.id) || joiningSlotWaitlistId === slot.id}
+                            onClick={() => handleJoinSlotWaitlist(slot)}>
+                            {waitlistedSlotIds.has(slot.id)
+                              ? 'On Waitlist'
+                              : joiningSlotWaitlistId === slot.id ? 'Joining…' : 'Join Waitlist'}
+                          </Button>
+                        ) : (
+                          <Button className="h-9 px-4 text-sm"
+                            onClick={() => handleBookSlot(slot)}>
+                            Book
+                          </Button>
+                        )}
                       </Card>
                     ))}
                   </div>

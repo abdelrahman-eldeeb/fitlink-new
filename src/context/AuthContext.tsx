@@ -110,8 +110,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const fresh = await usersApi.getById(saved.user.id)
         if (fresh.status === 'SUSPENDED') {
+          // Keep the (suspended) user in state rather than nulling it out -
+          // AccountSuspended.tsx needs the id/reason to show why and let the
+          // user submit an appeal. Session storage is cleared so a plain
+          // page refresh doesn't silently restore access if reactivated
+          // elsewhere without a fresh status check.
           clearSavedSession()
-          setState({ user: null, profileId: null, googleId, loading: false, suspended: true })
+          setState({ user: fresh, profileId: saved.profileId, googleId, loading: false, suspended: true })
           return null
         }
         saveSession(fresh, saved.profileId)
@@ -130,7 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const user = await authApi.login({ googleId })
       if (user.status === 'SUSPENDED') {
-        setState({ user: null, profileId: null, googleId, loading: false, suspended: true })
+        setState({ user, profileId: null, googleId, loading: false, suspended: true })
         return null
       }
       const profileId = await resolveProfileId(user)
@@ -148,7 +153,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   function setSession(user: UserResponse, profileId: number | null, googleId: string) {
     if (user.status === 'SUSPENDED') {
-      setState({ user: null, profileId: null, googleId, loading: false, suspended: true })
+      setState({ user, profileId: null, googleId, loading: false, suspended: true })
       return
     }
     saveSession(user, profileId)
@@ -157,7 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function completeSession(user: UserResponse) {
     if (user.status === 'SUSPENDED') {
-      setState((s) => ({ ...s, user: null, profileId: null, loading: false, suspended: true }))
+      setState((s) => ({ ...s, user, profileId: null, loading: false, suspended: true }))
       return
     }
     const profileId = await resolveProfileId(user)
