@@ -220,7 +220,7 @@ export function AdminUsers() {
               {DURATION_OPTIONS.map(opt => (
                 <button key={opt.label} type="button"
                   onClick={() => setSuspendDuration(opt.days)}
-                  className={`flex-1 h-9 rounded-pill text-xs font-medium border ${
+                  className={`flex-1 h-11 rounded-pill text-xs font-medium border ${
                     suspendDuration === opt.days
                       ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
                   }`}>
@@ -230,10 +230,10 @@ export function AdminUsers() {
             </div>
 
             <div className="flex gap-2">
-              <Button variant="ghost" className="flex-1 h-10" onClick={() => setSuspending(null)}>
+              <Button variant="ghost" className="flex-1 h-11" onClick={() => setSuspending(null)}>
                 Cancel
               </Button>
-              <Button className="flex-1 h-10" disabled={!suspendReason.trim() || busyId === suspending.id}
+              <Button className="flex-1 h-11" disabled={!suspendReason.trim() || busyId === suspending.id}
                 onClick={handleConfirmSuspend}>
                 {busyId === suspending.id ? 'Suspending…' : (
                   <span className="inline-flex items-center justify-center gap-1.5">

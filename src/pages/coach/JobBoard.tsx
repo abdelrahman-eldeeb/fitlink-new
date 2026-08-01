@@ -7,6 +7,7 @@ import { Button } from '../../components/Button'
 import { Badge, statusTone } from '../../components/Badge'
 import { Spinner, ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { StarRating } from '../../components/StarRating'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { specialtiesApi } from '../../api/specialties'
@@ -104,7 +105,7 @@ export function CoachJobBoard() {
           </Card>
         )}
 
-        <Button fullWidth className="h-10 mb-4" onClick={runSearch}>
+        <Button fullWidth className="h-11 mb-4" onClick={runSearch}>
           Search
         </Button>
 
@@ -126,6 +127,15 @@ export function CoachJobBoard() {
                       <Link to={`/coach/gyms/${p.gymId}`} className="text-xs text-teal-700 font-medium">
                         {p.gymName}
                       </Link>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        {p.gymCity && <p className="text-xs text-ink-500">{p.gymCity}</p>}
+                        {p.gymAverageRating != null && (
+                          <div className="flex items-center gap-1">
+                            <StarRating value={p.gymAverageRating} size={11} />
+                            <span className="text-xs text-ink-400">{p.gymAverageRating.toFixed(1)}</span>
+                          </div>
+                        )}
+                      </div>
                       {p.specialtyName && <p className="text-xs text-ink-500">{p.specialtyName}</p>}
                     </div>
                     <span className="text-xs text-ink-500">{p.acceptedCount}/{p.requiredCount} filled</span>

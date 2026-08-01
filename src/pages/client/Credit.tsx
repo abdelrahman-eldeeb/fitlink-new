@@ -65,7 +65,7 @@ export function ClientCredit() {
 
   return (
     <div>
-      <TopHeader title="My Credit" showBack={false} />
+      <TopHeader title="My Credit" />
       <div className="px-5 pb-8 space-y-4">
         {toast && (
           <div className="bg-teal-50 border border-teal-100 text-teal-700 text-sm rounded-xl px-4 py-3">
@@ -110,7 +110,7 @@ export function ClientCredit() {
 
       {/* Pay-off modal — same Visa/Cash pattern as every other checkout in the app. */}
       {payModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-6">
+        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-white rounded-card w-full p-6 shadow-xl">
             <p className="font-bold text-ink-900 text-center mb-1">How would you like to pay?</p>
             <p className="text-sm text-ink-500 text-center mb-4">

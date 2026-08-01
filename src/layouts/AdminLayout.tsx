@@ -14,7 +14,7 @@ const ADMIN_NAV = [
 export function AdminLayout() {
   return (
     <div className="app-shell">
-      <div className="flex-1 pb-2 overflow-y-auto">
+      <div className="app-scroll flex-1 pb-2 overflow-y-auto">
         <Outlet />
       </div>
       <BottomNav items={ADMIN_NAV} />

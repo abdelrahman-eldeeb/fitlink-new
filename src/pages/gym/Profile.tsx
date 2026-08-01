@@ -7,11 +7,27 @@ import { TextField, TextArea, SelectField } from '../../components/Fields'
 import { Badge, statusTone } from '../../components/Badge'
 import { Spinner, ErrorBanner } from '../../components/Spinner'
 import { RejectionModal } from '../../components/RejectionModal'
+import { WalletIcon } from '../../components/Icons'
+import { CollapsibleSection } from '../../components/CollapsibleSection'
+import { PenaltyChargesList } from '../../components/PenaltyChargesList'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { sessionTypesApi } from '../../api/sessionTypes'
+import { penaltyApi } from '../../api/penalty'
 import { ApiError } from '../../api/client'
-import type { GymResponse, SessionTypeResponse } from '../../types'
+import type {
+  CoachProfileResponse, GymResponse, SessionTypeResponse, PenaltyChargeResponse,
+} from '../../types'
+
+/** The stored value is the gym's cut; the gym edits the coach's side of it. */
+function coachShareOf(coach: CoachProfileResponse) {
+  return coach.gymRevenueSharePercentage == null
+    ? '' : String(100 - coach.gymRevenueSharePercentage)
+}
+
+function formatEGP(n: number) {
+  return `EGP ${n.toFixed(2)}`
+}
 
 function isIndividualSessionType(name: string) {
   return name.toLowerCase().includes('individual')
@@ -49,6 +65,20 @@ export function GymProfile() {
   const [savingPrice, setSavingPrice] = useState(false)
   const [priceSaved, setPriceSaved] = useState(false)
 
+  // Per-coach revenue split — pick a coach from the dropdown, set what they
+  // keep of each session price. Stored server-side as the gym's inverse cut.
+  const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
+  const [shareCoachId, setShareCoachId] = useState('')
+  const [coachShare, setCoachShare] = useState('')
+  const [savingShare, setSavingShare] = useState(false)
+  const [shareSaved, setShareSaved] = useState(false)
+
+  // US-62b — class-deactivation penalty ledger
+  const [penaltyBalance, setPenaltyBalance] = useState<number | null>(null)
+  const [penaltyCharges, setPenaltyCharges] = useState<PenaltyChargeResponse[]>([])
+  const [compensation, setCompensation] = useState<PenaltyChargeResponse[]>([])
+  const [redeeming, setRedeeming] = useState(false)
+
   useEffect(() => {
     if (!profileId) return
     gymsApi.getById(profileId).then((g) => {
@@ -75,7 +105,52 @@ export function GymProfile() {
         setIndividualPrice(existing ? String(existing.priceEgp) : '')
       }
     })
+    gymsApi.listAffiliatedCoaches(profileId).then(setCoaches).catch(() => {})
+    penaltyApi.getGymBalance(profileId).then(b => setPenaltyBalance(b.balance)).catch(() => {})
+    penaltyApi.listChargesForGym(profileId).then(setPenaltyCharges).catch(() => {})
+    penaltyApi.listCompensationForGym(profileId).then(setCompensation).catch(() => {})
   }, [profileId])
+
+  /** Selecting a coach loads that coach's current split into the editor. */
+  function handleSelectShareCoach(value: string) {
+    setShareCoachId(value)
+    setShareSaved(false)
+    const coach = coaches.find(c => String(c.id) === value)
+    setCoachShare(coach ? coachShareOf(coach) : '')
+  }
+
+  async function handleSaveCoachShare() {
+    if (!profileId || !shareCoachId) return
+    setSavingShare(true)
+    setError(null)
+    try {
+      const updated = await gymsApi.setCoachSessionShare(
+        profileId, Number(shareCoachId), Number(coachShare),
+      )
+      setCoaches(prev => prev.map(c => (c.id === updated.id ? updated : c)))
+      setShareSaved(true)
+      setTimeout(() => setShareSaved(false), 2000)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not save the payout split.')
+    } finally {
+      setSavingShare(false)
+    }
+  }
+
+  /** Cashes out a positive credit balance, leaving it at zero. */
+  async function handleRedeemCredit() {
+    if (!profileId) return
+    setRedeeming(true)
+    setError(null)
+    try {
+      const { balance } = await penaltyApi.redeemGymCredit(profileId)
+      setPenaltyBalance(balance)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not redeem your credit.')
+    } finally {
+      setRedeeming(false)
+    }
+  }
 
   async function handleSaveIndividualPrice() {
     if (!profileId || !individualSessionType) return
@@ -160,9 +235,49 @@ export function GymProfile() {
 
         {error && <ErrorBanner message={error} />}
 
-        <Card>
-          <p className="font-semibold text-ink-900 mb-3">Edit details</p>
-          <form onSubmit={handleSave} className="space-y-3">
+        <CollapsibleSection title="My Credit">
+          <div className="pt-3 space-y-4">
+            {(() => {
+              const balance = penaltyBalance ?? 0
+              const owed = balance < 0
+              return (
+                <Card className="flex flex-col items-center text-center py-8">
+                  <div className={`w-14 h-14 rounded-full flex items-center justify-center mb-3 ${
+                    owed ? 'bg-red-50' : 'bg-teal-50'
+                  }`}>
+                    <WalletIcon active size={26} />
+                  </div>
+                  <p className="text-sm text-ink-500">{owed ? 'Amount Owed' : 'Available Balance'}</p>
+                  <p className={`text-3xl font-bold mt-1 ${owed ? 'text-red-600' : 'text-teal-700'}`}>
+                    {formatEGP(Math.abs(balance))}
+                  </p>
+                  {balance > 0 && (
+                    <Button className="mt-4 px-8" disabled={redeeming} onClick={handleRedeemCredit}>
+                      {redeeming ? 'Redeeming…' : 'Redeem'}
+                    </Button>
+                  )}
+                </Card>
+              )
+            })()}
+
+            <Card>
+              <p className="text-sm text-ink-700">
+                Deactivating a scheduled class within 2 hours of its start time incurs a flat EGP 100
+                penalty, deducted from this balance. If a deactivation was justified, you can appeal
+                any charge below.
+              </p>
+            </Card>
+
+            {user && (
+              <PenaltyChargesList charges={compensation} userId={user.id} mode="earned"
+                title="Compensation Received" />
+            )}
+            {user && <PenaltyChargesList charges={penaltyCharges} userId={user.id} title="Deactivation Penalties" />}
+          </div>
+        </CollapsibleSection>
+
+        <CollapsibleSection title="Edit details">
+          <form onSubmit={handleSave} className="space-y-3 pt-3">
             <TextField label="Business name" required value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
             <TextField label="Building number" required value={buildingNumber} onChange={(e) => setBuildingNumber(e.target.value)} />
             <TextField label="Street name" required value={streetName} onChange={(e) => setStreetName(e.target.value)} />
@@ -190,11 +305,10 @@ export function GymProfile() {
                 : saving ? 'Saving…' : 'Save Changes'}
             </Button>
           </form>
-        </Card>
+        </CollapsibleSection>
 
-        <Card>
-          <p className="font-semibold text-ink-900 mb-1">Coach Assignment</p>
-          <p className="text-xs text-ink-500 mb-3">
+        <CollapsibleSection title="Coach Assignment">
+          <p className="text-xs text-ink-500 mb-3 pt-3">
             How should sessions and classes get a coach when a client doesn't pick one,
             or when you don't assign one at class creation?
           </p>
@@ -214,12 +328,11 @@ export function GymProfile() {
               <span className="block text-xs font-normal text-ink-500 mt-0.5">I'll choose</span>
             </button>
           </div>
-        </Card>
+        </CollapsibleSection>
 
         {individualSessionType && (
-          <Card>
-            <p className="font-semibold text-ink-900 mb-1">Individual Session Pricing</p>
-            <p className="text-xs text-ink-500 mb-3">
+          <CollapsibleSection title="Individual Session Pricing">
+            <p className="text-xs text-ink-500 mb-3 pt-3">
               This is the in-person price for all of your affiliated coaches — they can still
               set their own price for online sessions.
             </p>
@@ -237,8 +350,73 @@ export function GymProfile() {
                 ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
                 : savingPrice ? 'Saving…' : 'Save Pricing'}
             </Button>
-          </Card>
+          </CollapsibleSection>
         )}
+
+        <CollapsibleSection title="Coach Session Payout">
+          <p className="text-xs text-ink-500 mb-3 pt-3">
+            Pick one of your coaches and set what they keep of each session price.
+            Your gym keeps the rest. This applies to every session they're paid for,
+            including online sessions they price themselves.
+          </p>
+
+          {coaches.length === 0 ? (
+            <p className="text-sm text-ink-500">
+              No affiliated coaches yet — hire a coach first and they'll appear here.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              <SelectField label="Coach" value={shareCoachId}
+                onChange={e => handleSelectShareCoach(e.target.value)}>
+                <option value="">Select a coach…</option>
+                {coaches.map(c => (
+                  <option key={c.id} value={c.id}>
+                    {c.fullName}
+                    {c.gymRevenueSharePercentage != null
+                      && ` — keeps ${100 - c.gymRevenueSharePercentage}%`}
+                  </option>
+                ))}
+              </SelectField>
+
+              {shareCoachId && (
+                <>
+                  <div>
+                    <label className="text-xs font-medium text-ink-700 mb-1 block">
+                      Coach keeps
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <input type="number" min="0" max="100" step="1"
+                        value={coachShare}
+                        onChange={e => { setCoachShare(e.target.value); setShareSaved(false) }}
+                        placeholder="e.g. 60"
+                        className="flex-1 h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                      <span className="text-xs text-ink-400">% per session</span>
+                    </div>
+                  </div>
+
+                  {/* Grounds the percentage in the gym's own in-person price */}
+                  {coachShare !== '' && Number(coachShare) >= 0 && Number(coachShare) <= 100
+                    && individualPrice !== '' && (
+                    <p className="text-xs text-ink-500">
+                      On an {formatEGP(parseFloat(individualPrice))} individual session, the coach
+                      gets {formatEGP(parseFloat(individualPrice) * Number(coachShare) / 100)} and
+                      your gym keeps {formatEGP(parseFloat(individualPrice) * (100 - Number(coachShare)) / 100)}.
+                    </p>
+                  )}
+
+                  <Button fullWidth disabled={
+                    savingShare || coachShare === ''
+                    || Number(coachShare) < 0 || Number(coachShare) > 100
+                  } onClick={handleSaveCoachShare}>
+                    {shareSaved
+                      ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
+                      : savingShare ? 'Saving…' : 'Save Split'}
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
+        </CollapsibleSection>
 
         <Button variant="ghost" fullWidth onClick={logout}>Sign Out</Button>
       </div>

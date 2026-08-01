@@ -44,10 +44,10 @@ export function PromptModal({ open, title, label, inputType = 'text', onCancel, 
           autoFocus
         />
         <div className="flex gap-2 mt-4">
-          <Button variant="ghost" className="flex-1 h-10" onClick={onCancel}>
+          <Button variant="ghost" className="flex-1 h-11" onClick={onCancel}>
             Cancel
           </Button>
-          <Button className="flex-1 h-10" onClick={handleConfirm} disabled={!value.trim()}>
+          <Button className="flex-1 h-11" onClick={handleConfirm} disabled={!value.trim()}>
             Confirm
           </Button>
         </div>

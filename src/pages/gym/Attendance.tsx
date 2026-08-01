@@ -46,7 +46,7 @@ export function GymAttendance() {
         <div className="flex gap-2">
           {PERIODS.map(p => (
             <button key={p.value} onClick={() => setPeriod(p.value)}
-              className={`flex-1 h-9 rounded-pill text-xs font-medium border ${
+              className={`flex-1 h-11 rounded-pill text-xs font-medium border ${
                 period === p.value ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-600'
               }`}>
               {p.label}

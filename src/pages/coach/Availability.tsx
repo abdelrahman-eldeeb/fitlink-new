@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { Spinner, ErrorBanner } from '../../components/Spinner'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
@@ -126,7 +127,7 @@ export function CoachAvailability() {
   return (
     <div>
       <TopHeader title="Availability & Pricing" showBack={false} />
-      <div className="px-5 space-y-6 pb-8">
+      <div className="px-5 space-y-4 pb-8">
 
         {toast && (
           <div className="bg-teal-50 border border-teal-100 text-teal-700 text-sm rounded-xl px-4 py-3">
@@ -137,13 +138,11 @@ export function CoachAvailability() {
 
         {/* Session Pricing */}
         {sessionTypes.length > 0 && (
-          <section>
-            <p className="font-bold text-ink-900 mb-3">Session Pricing</p>
-            <Card>
-              <p className="text-xs text-ink-500 mb-3">
-                Set your price per session type. Clients will see this before booking.
-              </p>
-              <div className="space-y-3">
+          <CollapsibleSection title="Session Pricing">
+            <p className="text-xs text-ink-500 mb-3 pt-3">
+              Set your price per session type. Clients will see this before booking.
+            </p>
+            <div className="space-y-3">
                 {sessionTypes.map(t => {
                   const gymSet = gymAffiliated && isIndividualSessionType(t.name)
                   return (
@@ -170,18 +169,15 @@ export function CoachAvailability() {
                   )
                 })}
               </div>
-              <Button fullWidth className="mt-4" disabled={savingPrices} onClick={handleSavePricing}>
-                {savingPrices ? 'Saving…' : 'Save Pricing'}
-              </Button>
-            </Card>
-          </section>
+            <Button fullWidth className="mt-4" disabled={savingPrices} onClick={handleSavePricing}>
+              {savingPrices ? 'Saving…' : 'Save Pricing'}
+            </Button>
+          </CollapsibleSection>
         )}
 
         {/* Add Slot */}
-        <section>
-          <p className="font-bold text-ink-900 mb-3">Add Availability Slot</p>
-          <Card>
-            <div className="space-y-3">
+        <CollapsibleSection title="Add Availability Slot">
+          <div className="space-y-3 pt-3">
               <div>
                 <label className="text-xs font-medium text-ink-700 mb-1 block">Date</label>
                 <input type="date" value={slotDate}
@@ -206,17 +202,16 @@ export function CoachAvailability() {
                     className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
                 </div>
               </div>
-              <Button fullWidth disabled={addingSlot || !slotDate || !startTime || !endTime}
-                onClick={handleAddSlot}>
-                {addingSlot ? 'Adding…' : 'Add Slot'}
-              </Button>
-            </div>
-          </Card>
-        </section>
+            <Button fullWidth disabled={addingSlot || !slotDate || !startTime || !endTime}
+              onClick={handleAddSlot}>
+              {addingSlot ? 'Adding…' : 'Add Slot'}
+            </Button>
+          </div>
+        </CollapsibleSection>
 
         {/* Upcoming Slots — pick a date, then see the times generated for it */}
-        <section>
-          <p className="font-bold text-ink-900 mb-3">Upcoming Slots</p>
+        <CollapsibleSection title="Upcoming Slots">
+          <div className="pt-3">
           {loading ? <Spinner /> : slots.length === 0 ? (
             <p className="text-sm text-ink-500">No open slots — add one above.</p>
           ) : (
@@ -249,7 +244,8 @@ export function CoachAvailability() {
               </div>
             </>
           )}
-        </section>
+          </div>
+        </CollapsibleSection>
       </div>
     </div>
   )

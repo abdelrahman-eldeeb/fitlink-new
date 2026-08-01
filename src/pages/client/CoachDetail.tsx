@@ -344,7 +344,7 @@ export function ClientCoachDetail() {
 
       {/* Session type selection modal */}
       {bookingSlot && (
-        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-6">
+        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-white rounded-card w-full p-6 shadow-xl">
             <div className="flex items-center gap-3 mb-4">
               <button onClick={() => setBookingSlot(null)}
@@ -443,7 +443,7 @@ export function ClientCoachDetail() {
 
           {activePanel === 'PROFILE' && (
             <div className="space-y-3">
-              <CollapsibleSection title="About" defaultOpen>
+              <CollapsibleSection title="About">
                 <InfoRow label="Date of birth" value={coach.dateOfBirth
                   ? new Date(coach.dateOfBirth).toLocaleDateString(undefined, {
                       year: 'numeric', month: 'long', day: 'numeric' })
@@ -576,7 +576,7 @@ export function ClientCoachDetail() {
                             {' · '}{formatEGP(p.price)}
                           </p>
                         </div>
-                        <Button className="h-9 px-4 text-sm" disabled={alreadyActive}
+                        <Button className="h-11 px-4 text-sm" disabled={alreadyActive}
                           onClick={() => setBuyingPackage(p)}>
                           {alreadyActive ? 'Active' : 'Buy'}
                         </Button>
@@ -645,7 +645,7 @@ export function ClientCoachDetail() {
                           {slot.isBooked && <p className="text-xs text-ink-400">Booked</p>}
                         </div>
                         {slot.isBooked ? (
-                          <Button variant="outline" className="h-9 px-4 text-sm"
+                          <Button variant="outline" className="h-11 px-4 text-sm"
                             disabled={waitlistedSlotIds.has(slot.id) || joiningSlotWaitlistId === slot.id}
                             onClick={() => handleJoinSlotWaitlist(slot)}>
                             {waitlistedSlotIds.has(slot.id)
@@ -653,7 +653,7 @@ export function ClientCoachDetail() {
                               : joiningSlotWaitlistId === slot.id ? 'Joining…' : 'Join Waitlist'}
                           </Button>
                         ) : (
-                          <Button className="h-9 px-4 text-sm"
+                          <Button className="h-11 px-4 text-sm"
                             onClick={() => handleBookSlot(slot)}>
                             Book
                           </Button>

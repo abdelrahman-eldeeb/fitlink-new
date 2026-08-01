@@ -5,6 +5,7 @@ import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { StarRating } from '../../components/StarRating'
 import { coachesApi } from '../../api/coaches'
 import { specialtiesApi } from '../../api/specialties'
 import type { CoachProfileResponse, Specialty } from '../../types'
@@ -12,10 +13,16 @@ import type { CoachProfileResponse, Specialty } from '../../types'
 /** US-03c's other half - "browse coach profiles" - which previously had
  *  no gym-side entry point at all. Gyms could only react to applications
  *  that came to them, never proactively look for a coach to invite/post
- *  a position toward. Reuses the same search the client side already has. */
+ *  a position toward. Reuses the same search the client side already has,
+ *  with the same Refine criteria that are meaningful outside a purchase
+ *  context (rating, availability, city, specialty, online-only) - package/
+ *  price filters are client-purchase-specific and don't apply to hiring. */
 export function GymBrowseCoaches() {
   const [searchTerm, setSearchTerm] = useState('')
   const [showRefine, setShowRefine] = useState(false)
+  const [city, setCity] = useState('')
+  const [minRating, setMinRating] = useState<number | ''>('')
+  const [availableOnly, setAvailableOnly] = useState(false)
   const [specialtyId, setSpecialtyId] = useState<number | ''>('')
   const [onlineOnly, setOnlineOnly] = useState(false)
   const [specialties, setSpecialties] = useState<Specialty[]>([])
@@ -31,15 +38,18 @@ export function GymBrowseCoaches() {
     const id = setTimeout(runSearch, 300)
     return () => clearTimeout(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchTerm, specialtyId, onlineOnly])
+  }, [searchTerm, city, minRating, availableOnly, specialtyId, onlineOnly])
 
   async function runSearch() {
     setLoading(true)
     try {
       const result = await coachesApi.search({
         search: searchTerm || undefined,
+        city: city || undefined,
         specialtyId: specialtyId ? Number(specialtyId) : undefined,
         onlineOnly,
+        minRating: minRating === '' ? undefined : minRating,
+        availableOnly,
       })
       setCoaches(result)
     } finally {
@@ -54,7 +64,7 @@ export function GymBrowseCoaches() {
         <input
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          placeholder="Name or city"
+          placeholder="Coach name"
           className="w-full h-11 px-4 mb-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-teal-500"
         />
 
@@ -64,7 +74,35 @@ export function GymBrowseCoaches() {
         </button>
 
         {showRefine && (
-          <Card className="mb-4 space-y-3">
+          <Card className="mb-4 space-y-4">
+            <div>
+              <p className="text-xs font-medium text-ink-600 mb-1">City</p>
+              <input type="text" value={city} onChange={e => setCity(e.target.value)}
+                placeholder="e.g. Alexandria"
+                className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+            </div>
+
+            <div>
+              <p className="text-xs font-medium text-ink-600 mb-1">Minimum rating</p>
+              <div className="flex gap-2">
+                {[0, 3, 4, 4.5].map(r => (
+                  <button key={r} onClick={() => setMinRating(r === 0 ? '' : r)}
+                    className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
+                      (minRating === '' ? 0 : minRating) === r
+                        ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                    }`}>
+                    {r === 0 ? 'Any' : `${r}+ ★`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 text-sm text-ink-700">
+              <input type="checkbox" checked={availableOnly}
+                onChange={e => setAvailableOnly(e.target.checked)} className="accent-teal-600" />
+              Has open slots only
+            </label>
+
             <div>
               <p className="text-xs font-medium text-ink-600 mb-1">Specialty</p>
               <select
@@ -102,6 +140,12 @@ export function GymBrowseCoaches() {
                   </div>
                   <div className="flex-1">
                     <p className="font-semibold text-ink-900">{c.fullName}</p>
+                    {c.ratingCount > 0 && (
+                      <div className="flex items-center gap-1 mt-0.5">
+                        <StarRating value={c.averageRating ?? 0} size={12} />
+                        <span className="text-xs text-ink-400">({c.ratingCount})</span>
+                      </div>
+                    )}
                     <p className="text-xs text-ink-500">{c.specialtyNames.join(', ') || 'General Fitness'}</p>
                     <p className="text-xs text-ink-500">
                       {c.city}

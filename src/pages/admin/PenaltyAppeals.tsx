@@ -101,11 +101,11 @@ export function AdminPenaltyAppeals() {
                   Submitted {new Date(a.submittedAt).toLocaleDateString()}
                 </p>
                 <div className="flex gap-2 mt-3">
-                  <Button className="flex-1 h-9 text-sm" disabled={busyId === a.id}
+                  <Button className="flex-1 h-11 text-sm" disabled={busyId === a.id}
                     onClick={() => openApprove(a)}>
                     Approve
                   </Button>
-                  <Button variant="outline" className="flex-1 h-9 text-sm" disabled={busyId === a.id}
+                  <Button variant="outline" className="flex-1 h-11 text-sm" disabled={busyId === a.id}
                     onClick={() => setRejectingId(a.id)}>
                     Reject
                   </Button>
@@ -117,7 +117,7 @@ export function AdminPenaltyAppeals() {
       </div>
 
       {approvingId !== null && (
-        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-6">
+        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-white rounded-card w-full p-5">
             <p className="font-semibold text-ink-900 mb-3">Approve appeal</p>
             <TextField
@@ -132,10 +132,10 @@ export function AdminPenaltyAppeals() {
               Defaults to the full amount still owed — lower it for a partial reduction.
             </p>
             <div className="flex gap-2 mt-4">
-              <Button variant="ghost" className="flex-1 h-10" onClick={() => setApprovingId(null)}>
+              <Button variant="ghost" className="flex-1 h-11" onClick={() => setApprovingId(null)}>
                 Cancel
               </Button>
-              <Button className="flex-1 h-10" disabled={!reversalAmount.trim()} onClick={handleApprove}>
+              <Button className="flex-1 h-11" disabled={!reversalAmount.trim()} onClick={handleApprove}>
                 Confirm
               </Button>
             </div>

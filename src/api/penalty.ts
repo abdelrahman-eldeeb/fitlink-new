@@ -21,8 +21,23 @@ export const penaltyApi = {
   getGymBalance: (gymId: number) =>
     api.get<PenaltyBalanceResponse>(`/api/gyms/${gymId}/penalty/balance`),
 
+  /** Late-cancellation fees this gym was compensated with (money in, not owed). */
+  listCompensationForGym: (gymId: number) =>
+    api.get<PenaltyChargeResponse[]>(`/api/gyms/${gymId}/penalty/compensation`),
+
+  /** Simulated cash-out — pays a positive balance out and resets it to zero. */
+  redeemGymCredit: (gymId: number) =>
+    api.post<PenaltyBalanceResponse>(`/api/gyms/${gymId}/penalty/redeem`),
+
   listChargesForCoach: (coachProfileId: number) =>
     api.get<PenaltyChargeResponse[]>(`/api/coaches/${coachProfileId}/penalty/charges`),
+
+  /** Late-cancellation fees this coach was compensated with (money in, not owed). */
+  listCompensationForCoach: (coachProfileId: number) =>
+    api.get<PenaltyChargeResponse[]>(`/api/coaches/${coachProfileId}/penalty/compensation`),
+
+  redeemCoachCredit: (coachProfileId: number) =>
+    api.post<PenaltyBalanceResponse>(`/api/coaches/${coachProfileId}/penalty/redeem`),
 }
 
 /** US-65 — appealing a single penalty charge. */

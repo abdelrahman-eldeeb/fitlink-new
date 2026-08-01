@@ -12,9 +12,9 @@ type Hook = ReturnType<typeof usePostSessionPrompt>
  *  modal + toast, driven by usePostSessionPrompt. Shared between
  *  ClientLayout and CoachLayout so it stays mounted (and visible) across
  *  every page in that role's section, not just Home/My Bookings. */
-/** A rating of 3 stars or below is also offered a chance to report a problem
- *  with the session — that's the only path to reporting an issue now, there's
- *  no free-floating "Report an issue" button independent of a rating. */
+/** For clients, a rating of 3 stars or below is also offered a chance to
+ *  report a problem with the session. Coaches never rate, so their only
+ *  path to reporting an issue from this popup is a direct button on it. */
 const LOW_RATING_THRESHOLD = 3
 
 export function PostSessionPrompt({
@@ -41,6 +41,10 @@ export function PostSessionPrompt({
           busyId={busyId}
           onComplete={() => handleComplete(promptBooking.id)}
           onDismiss={() => setPromptBooking(null)}
+          onReport={() => {
+            setPromptBooking(null)
+            setDisputeBookingId(promptBooking.id)
+          }}
         />
       )}
 
@@ -173,12 +177,13 @@ function PackageRatingPopup({
 }
 
 function PostSessionPopup({
-  promptBooking, busyId, onComplete, onDismiss,
+  promptBooking, busyId, onComplete, onDismiss, onReport,
 }: {
   promptBooking: BookingResponse
   busyId: string | null
   onComplete: () => void
   onDismiss: () => void
+  onReport: () => void
 }) {
   return (
     <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
@@ -196,6 +201,9 @@ function PostSessionPopup({
                 <Check className="w-4 h-4" /> Mark as completed
               </span>
             )}
+          </Button>
+          <Button fullWidth variant="outline" onClick={onReport}>
+            Report a problem
           </Button>
           <button className="w-full text-xs text-ink-500 py-2" onClick={onDismiss}>
             Remind me later

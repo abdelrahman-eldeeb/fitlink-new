@@ -108,6 +108,10 @@ export function Login() {
               required
               value={password}
               onChange={setPassword}
+              /* Signing in with an existing password — no strength meter, and
+                 no placeholder advertising the signup policy. */
+              showStrength={false}
+              placeholder="Your password"
             />
             <div className="flex justify-end mt-1.5">
               <Link to="/forgot-password" className="text-xs font-semibold text-teal-600">

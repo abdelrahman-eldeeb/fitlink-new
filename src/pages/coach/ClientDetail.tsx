@@ -3,6 +3,7 @@ import { Phone, Check } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
+import { BmrSummary } from '../../components/BmrSummary'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { Button } from '../../components/Button'
 import { Spinner } from '../../components/Spinner'
@@ -151,6 +152,11 @@ export function CoachClientDetail() {
   if (loading) return <Spinner />
   if (!client) return null
 
+  // Newest entry drives the BMR summary, same as the client's own page.
+  const latestMetric = [...metrics].sort(
+    (a, b) => new Date(b.recordedAt).getTime() - new Date(a.recordedAt).getTime()
+  )[0] ?? null
+
   return (
     <div>
       <TopHeader title={client.fullName} />
@@ -172,19 +178,24 @@ export function CoachClientDetail() {
           </div>
         )}
 
-        <Card className="flex items-center justify-between">
-          <div>
-            <p className="font-semibold text-ink-900">Introduce your services</p>
-            <p className="text-xs text-ink-500 mt-0.5">Send a short inquiry message to this client.</p>
-          </div>
-          {myInquiry ? (
-            <Badge tone={statusTone(myInquiry.status)}>{myInquiry.status}</Badge>
-          ) : (
-            <Button className="h-9 px-4 text-sm flex-shrink-0" onClick={() => setSendingInquiry(true)}>
-              Send Inquiry
-            </Button>
-          )}
-        </Card>
+        {/* Inquiries are for reaching out to prospective clients only - once
+            someone has actually trained with this coach or holds a package
+            with them, there's nothing left to "introduce". */}
+        {completedBookings.length === 0 && !isPackagedClient && (
+          <Card className="flex items-center justify-between">
+            <div>
+              <p className="font-semibold text-ink-900">Introduce your services</p>
+              <p className="text-xs text-ink-500 mt-0.5">Send a short inquiry message to this client.</p>
+            </div>
+            {myInquiry ? (
+              <Badge tone={statusTone(myInquiry.status)}>{myInquiry.status}</Badge>
+            ) : (
+              <Button className="h-11 px-4 text-sm flex-shrink-0" onClick={() => setSendingInquiry(true)}>
+                Send Inquiry
+              </Button>
+            )}
+          </Card>
+        )}
 
         {client.phoneNumber && (
           <Card>
@@ -195,7 +206,7 @@ export function CoachClientDetail() {
           </Card>
         )}
 
-        <CollapsibleSection title="About" defaultOpen>
+        <CollapsibleSection title="About">
           <InfoRow label="Gender" value={client.gender ? client.gender.charAt(0).toUpperCase() + client.gender.slice(1) : null} />
           <InfoRow label="Date of birth" value={client.dateOfBirth
             ? new Date(client.dateOfBirth).toLocaleDateString(undefined, {
@@ -227,6 +238,13 @@ export function CoachClientDetail() {
                     }))}
                 />
               </Card>
+              {latestMetric && (
+                <div className="mt-2">
+                  <BmrSummary bmr={latestMetric.bmr} activityLevel={latestMetric.activityLevel}
+                    audience="COACH" />
+                </div>
+              )}
+
               {annotationError && (
                 <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mt-2">
                   {annotationError}
@@ -245,7 +263,6 @@ export function CoachClientDetail() {
                             <p className="text-sm font-medium text-ink-900">{m.weightKg} kg · {m.heightCm} cm</p>
                             <p className="text-xs text-ink-500">{new Date(m.recordedAt).toLocaleDateString()}</p>
                           </div>
-                          <span className="text-sm font-bold text-teal-700">{m.bmr} BMR</span>
                         </div>
 
                         {annotations.length > 0 && (
@@ -274,11 +291,11 @@ export function CoachClientDetail() {
                                            focus:border-teal-500 resize-none"
                               />
                               <div className="flex gap-2 mt-2">
-                                <Button variant="ghost" className="flex-1 h-8 text-xs"
+                                <Button variant="ghost" className="flex-1 h-11 text-xs"
                                   onClick={() => { setAddingAnnotationForMetricId(null); setAnnotationText('') }}>
                                   Cancel
                                 </Button>
-                                <Button className="flex-1 h-8 text-xs" disabled={savingAnnotation || !annotationText.trim()}
+                                <Button className="flex-1 h-11 text-xs" disabled={savingAnnotation || !annotationText.trim()}
                                   onClick={() => handleAddAnnotation(m.id)}>
                                   {savingAnnotation ? 'Saving…' : 'Save'}
                                 </Button>
@@ -354,7 +371,7 @@ export function CoachClientDetail() {
                                 className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
                                            focus:border-teal-500 resize-none"
                               />
-                              <Button className="w-full h-9 text-sm mt-2" disabled={savingNoteId === b.id}
+                              <Button className="w-full h-11 text-sm mt-2" disabled={savingNoteId === b.id}
                                 onClick={() => handleSaveNote(b.id)}>
                                 {savingNoteId === b.id ? 'Saving…' : (
                                   <span className="inline-flex items-center justify-center gap-1.5">
@@ -369,7 +386,7 @@ export function CoachClientDetail() {
                                 {hasNote ? noteDrafts[b.id] : 'No note was added for this session.'}
                               </p>
                               {editable && (
-                                <Button variant="outline" className="w-full h-9 text-sm mt-2"
+                                <Button variant="outline" className="w-full h-11 text-sm mt-2"
                                   onClick={() => setEditingNoteId(b.id)}>
                                   Edit
                                 </Button>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Users, X, Check } from 'lucide-react'
+import { Users, X, Check, ClipboardList, CalendarClock } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -14,6 +15,7 @@ import type { CoachProfileResponse } from '../../types'
 
 export function GymCoaches() {
   const { profileId } = useAuth()
+  const navigate = useNavigate()
   const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -70,11 +72,21 @@ export function GymCoaches() {
                       <p className="text-xs text-ink-500 truncate">{c.specialtyNames.join(', ')}</p>
                     )}
                     {c.city && <p className="text-xs text-ink-400">{c.city}</p>}
+                    <div className="flex gap-3 mt-2">
+                      <button onClick={() => navigate('/gym/packages', { state: { coach: c } })}
+                        className="text-xs text-teal-700 font-semibold inline-flex items-center gap-1">
+                        <ClipboardList className="w-3.5 h-3.5" /> Generate package
+                      </button>
+                      <button onClick={() => navigate('/gym/sessions', { state: { coach: c } })}
+                        className="text-xs text-teal-700 font-semibold inline-flex items-center gap-1">
+                        <CalendarClock className="w-3.5 h-3.5" /> Book a session
+                      </button>
+                    </div>
                   </div>
 
                   {confirmingId === c.id ? (
                     <div className="flex items-center gap-2 flex-shrink-0">
-                      <Button className="h-9 px-3 text-xs" disabled={removingId === c.id}
+                      <Button className="h-11 px-3 text-xs" disabled={removingId === c.id}
                         onClick={() => handleRemove(c.id)}>
                         {removingId === c.id ? '…' : (
                           <span className="inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Confirm</span>

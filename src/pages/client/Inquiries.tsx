@@ -66,10 +66,10 @@ export function ClientInquiries() {
                 {inq.message && <p className="text-sm text-ink-700 mb-3">"{inq.message}"</p>}
                 {inq.status === 'PENDING' && (
                   <div className="flex gap-2">
-                    <Button className="flex-1 h-10" disabled={busyId === inq.id} onClick={() => respond(inq.id, 'ACCEPTED')}>
+                    <Button className="flex-1 h-11" disabled={busyId === inq.id} onClick={() => respond(inq.id, 'ACCEPTED')}>
                       Accept
                     </Button>
-                    <Button variant="outline" className="flex-1 h-10" disabled={busyId === inq.id} onClick={() => respond(inq.id, 'DECLINED')}>
+                    <Button variant="outline" className="flex-1 h-11" disabled={busyId === inq.id} onClick={() => respond(inq.id, 'DECLINED')}>
                       Decline
                     </Button>
                   </div>

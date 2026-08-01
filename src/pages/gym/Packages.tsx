@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { ClipboardList, ChevronLeft } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -10,7 +11,9 @@ import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { packagesApi } from '../../api/packages'
 import { ApiError } from '../../api/client'
-import type { CoachProfileResponse, CoachPackageResponse, PackageType } from '../../types'
+import type {
+  CoachProfileResponse, CoachPackageResponse, ClientPackageResponse, PackageType,
+} from '../../types'
 
 function formatEGP(p: number | string) {
   return `EGP ${parseFloat(String(p)).toFixed(2)}`
@@ -18,12 +21,40 @@ function formatEGP(p: number | string) {
 
 export function GymPackages() {
   const { profileId } = useAuth()
+  const location = useLocation()
   const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
-  const [selectedCoach, setSelectedCoach] = useState<CoachProfileResponse | null>(null)
+  // Arriving from gym/Coaches.tsx's "Generate package" button skips straight
+  // to this coach's panel instead of the picker list below.
+  const [selectedCoach, setSelectedCoach] = useState<CoachProfileResponse | null>(
+    (location.state as { coach?: CoachProfileResponse } | null)?.coach ?? null
+  )
+
+  // Cash purchases across every coach at this gym — the gym settles those,
+  // so they live on the gym-wide view rather than inside one coach's panel.
+  const [pendingPayments, setPendingPayments] = useState<ClientPackageResponse[]>([])
+  const [payBusyId, setPayBusyId] = useState<number | null>(null)
+  const [payError, setPayError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (profileId) gymsApi.listAffiliatedCoaches(profileId).then(setCoaches)
+    if (!profileId) return
+    gymsApi.listAffiliatedCoaches(profileId).then(setCoaches)
+    packagesApi.listPendingPaymentsForGym(profileId).then(setPendingPayments).catch(() => {})
   }, [profileId])
+
+  /** Confirming activates the client's package; rejecting voids the purchase. */
+  async function handlePaymentDecision(clientPackageId: number, received: boolean) {
+    setPayBusyId(clientPackageId)
+    setPayError(null)
+    try {
+      if (received) await packagesApi.confirmPayment(clientPackageId)
+      else await packagesApi.rejectPayment(clientPackageId)
+      setPendingPayments(prev => prev.filter(p => p.id !== clientPackageId))
+    } catch (err) {
+      setPayError(err instanceof ApiError ? err.message : 'Could not record that decision.')
+    } finally {
+      setPayBusyId(null)
+    }
+  }
 
   if (selectedCoach && profileId) {
     return (
@@ -39,6 +70,38 @@ export function GymPackages() {
     <div>
       <TopHeader title="Packages" subtitle="Place in-person packages for your affiliated coaches" />
       <div className="px-5 space-y-4 pb-6">
+        {payError && <ErrorBanner message={payError} />}
+
+        {pendingPayments.length > 0 && (
+          <div>
+            <p className="font-semibold text-ink-900 mb-2">
+              Cash payments to confirm ({pendingPayments.length})
+            </p>
+            <div className="space-y-2">
+              {pendingPayments.map(p => (
+                <Card key={p.id} className="border-amber-200 bg-amber-50">
+                  <p className="font-semibold text-ink-900">{p.packageName}</p>
+                  <p className="text-xs text-ink-500 mt-0.5">
+                    {p.clientName} · with {p.coachName} · {formatEGP(p.pricePaid)} in cash
+                  </p>
+                  <div className="flex gap-2 mt-3">
+                    <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, true)}
+                      className="flex-1 h-10 rounded-pill bg-teal-600 text-white text-sm font-semibold
+                                 disabled:opacity-60">
+                      {payBusyId === p.id ? 'Saving…' : 'Payment received'}
+                    </button>
+                    <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, false)}
+                      className="flex-1 h-10 rounded-pill border border-ink-200 text-ink-700 text-sm
+                                 font-semibold disabled:opacity-60">
+                      Not paid
+                    </button>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
+
         {coaches.length === 0 ? (
           <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No affiliated coaches yet" />
         ) : (
@@ -135,7 +198,7 @@ function CoachPackagesPanel({
             <div className="flex gap-2">
               {(['SESSION_COUNT', 'TIME_BASED'] as PackageType[]).map(t => (
                 <button key={t} type="button" onClick={() => setPackageType(t)}
-                  className={`flex-1 h-10 rounded-pill text-sm font-medium border ${
+                  className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
                     packageType === t ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
                   }`}>
                   {t === 'SESSION_COUNT' ? 'Session bundle' : 'Time-based'}

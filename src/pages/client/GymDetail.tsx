@@ -12,7 +12,6 @@ import { Spinner, ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { StarRating } from '../../components/StarRating'
 import { PromoCodeField } from '../../components/PromoCodeField'
-import { PanoramaViewer } from '../../components/PanoramaViewer'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { schedulesApi } from '../../api/schedules'
@@ -25,7 +24,7 @@ import { ApiError } from '../../api/client'
 import type {
   ClassScheduleResponse, GymResponse, GymRatingResponse, MembershipTierResponse,
   CoachProfileResponse, CoachPackageResponse, CoachRatingResponse, PackageRatingResponse,
-  AvailabilitySlotResponse, ClientMembershipResponse, GymAreaResponse,
+  AvailabilitySlotResponse, ClientMembershipResponse, ClientPackageResponse, GymAreaResponse,
 } from '../../types'
 
 type PayMethod = 'VISA' | 'CASH'
@@ -50,8 +49,8 @@ export function ClientGymDetail() {
   const [coachReviews, setCoachReviews] = useState<CoachRatingResponse[]>([])
   const [packageReviews, setPackageReviews] = useState<PackageRatingResponse[]>([])
   const [ownedMemberships, setOwnedMemberships] = useState<ClientMembershipResponse[]>([])
+  const [ownedPackages, setOwnedPackages] = useState<ClientPackageResponse[]>([])
   const [tourAreas, setTourAreas] = useState<GymAreaResponse[]>([])
-  const [selectedAreaId, setSelectedAreaId] = useState<number | null>(null)
   const [error,   setError]   = useState<string | null>(null)
   const [toast,   setToast]   = useState<string | null>(null)
   const [activePanel, setActivePanel] = useState<Panel | null>(null)
@@ -64,6 +63,7 @@ export function ClientGymDetail() {
   // Membership/package purchase modal state
   const [buyingTier, setBuyingTier] = useState<MembershipTierResponse | null>(null)
   const [buyingPackage, setBuyingPackage] = useState<CoachPackageResponse | null>(null)
+  const [purchasePayMethod, setPurchasePayMethod] = useState<'VISA' | 'CASH'>('VISA')
   const [purchasing, setPurchasing] = useState(false)
   const [purchaseError, setPurchaseError] = useState<string | null>(null)
   const [purchasePromo, setPurchasePromo] = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
@@ -101,11 +101,9 @@ export function ClientGymDetail() {
     membershipsApi.listForGym(id).then(list => setTiers(list.filter(t => t.isActive))).catch(() => {})
     gymsApi.listAffiliatedCoaches(id).then(setCoaches).catch(() => {})
     packagesApi.listGymUsePackages(id).then(setGymPackages).catch(() => {})
-    gymsApi.listAreas(id).then(list => {
-      setTourAreas(list)
-      setSelectedAreaId(list[0]?.id ?? null)
-    }).catch(() => {})
+    gymsApi.listAreas(id).then(setTourAreas).catch(() => {})
     if (profileId) membershipsApi.listForClient(profileId).then(setOwnedMemberships).catch(() => {})
+    if (profileId) packagesApi.listForClient(profileId).then(setOwnedPackages).catch(() => {})
   }, [gymId, profileId])
 
   // Once we know the affiliated coaches, pull their session + package reviews too
@@ -139,9 +137,11 @@ export function ClientGymDetail() {
         clientProfileId: profileId,
         membershipTierId: buyingTier.id,
         promoCode: purchasePromo?.code ?? null,
+        paymentMethod: purchasePayMethod,
       })
       setBuyingTier(null)
       setPurchasePromo(null)
+      setPurchasePayMethod('VISA')
       showToast('Membership purchased! View it under My Memberships.')
     } catch (err) {
       setPurchaseError(err instanceof ApiError ? err.message : 'Could not complete purchase.')
@@ -159,9 +159,11 @@ export function ClientGymDetail() {
         coachPackageId: buyingPackage.id,
         promoCode: purchasePromo?.code ?? null,
         randomCoach: membershipCoach === 'RANDOM',
+        paymentMethod: purchasePayMethod,
       })
       setBuyingPackage(null)
       setPurchasePromo(null)
+      setPurchasePayMethod('VISA')
       showToast('Package purchased! View it under My Packages.')
     } catch (err) {
       setPurchaseError(err instanceof ApiError ? err.message : 'Could not complete purchase.')
@@ -244,9 +246,23 @@ export function ClientGymDetail() {
 
   if (!gym) return <Spinner />
 
-  // Owning an active membership at this gym blocks buying another one.
+  // The backend allows one live purchase per gym — a membership OR a package
+  // with any of its coaches — so both Buy buttons reflect that same rule.
+  // A PENDING cash purchase counts; a REJECTED one doesn't.
+  const now = new Date()
   const hasActiveMembershipAtGym = ownedMemberships.some(m =>
-    m.gymId === gym.id && new Date(m.expiresAt) > new Date())
+    m.gymId === gym.id
+    && m.paymentConfirmationStatus !== 'REJECTED'
+    && new Date(m.expiresAt) > now)
+
+  const gymCoachIds = new Set(coaches.map(c => c.id))
+  const hasActivePackageAtGym = ownedPackages.some(p =>
+    gymCoachIds.has(p.coachProfileId)
+    && p.paymentConfirmationStatus !== 'REJECTED'
+    && (p.expiresAt == null || new Date(p.expiresAt) > now)
+    && (p.sessionsRemaining == null || p.sessionsRemaining > 0))
+
+  const hasActivePurchaseAtGym = hasActiveMembershipAtGym || hasActivePackageAtGym
 
   const membershipFilteredPackages = membershipCoach === 'RANDOM'
     ? gymPackages
@@ -314,8 +330,13 @@ export function ClientGymDetail() {
 
         {activePanel === 'PROFILE' && (
           <div className="space-y-3">
-            <CollapsibleSection title="About" defaultOpen>
+            <CollapsibleSection title="About">
               <div className="space-y-2 text-sm pt-3">
+                {gym.bio && (
+                  <p className="text-sm text-ink-700 leading-relaxed pb-2 border-b border-ink-100">
+                    {gym.bio}
+                  </p>
+                )}
                 {gym.address && (
                   <div className="flex justify-between py-2 border-b border-ink-100">
                     <span className="text-xs text-ink-500">Address</span>
@@ -328,38 +349,18 @@ export function ClientGymDetail() {
                 </div>
               </div>
             </CollapsibleSection>
-
-            {gym.bio && (
-              <CollapsibleSection title="About this gym">
-                <p className="text-sm text-ink-700 leading-relaxed pt-3">{gym.bio}</p>
-              </CollapsibleSection>
-            )}
           </div>
         )}
 
         {activePanel === 'TOUR' && (
           <Card>
-            <p className="font-semibold text-ink-900 mb-3">360° Tour</p>
-            {tourAreas.length > 1 && (
-              <div className="flex gap-2 mb-3 overflow-x-auto">
-                {tourAreas.map(a => (
-                  <button key={a.id} onClick={() => setSelectedAreaId(a.id)}
-                    className={`shrink-0 px-3 h-8 rounded-pill text-xs font-medium border ${
-                      selectedAreaId === a.id ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-600'
-                    }`}>
-                    {a.areaName}
-                  </button>
-                ))}
-              </div>
-            )}
-            {(() => {
-              const active = tourAreas.find(a => a.id === selectedAreaId) ?? tourAreas[0]
-              return active ? (
-                <PanoramaViewer panorama={active.panoramaImage} className="w-full h-72 rounded-card overflow-hidden" />
-              ) : (
-                <p className="text-sm text-ink-500">No tour available yet.</p>
-              )
-            })()}
+            <p className="font-semibold text-ink-900 mb-1">360° Tour</p>
+            <p className="text-sm text-ink-500 mb-3">
+              {tourAreas.length} area{tourAreas.length !== 1 ? 's' : ''} to explore — walk through {gym.businessName} before you visit.
+            </p>
+            <Button fullWidth onClick={() => navigate(`/client/gym/${gym.id}/tour`)}>
+              Start 360° Tour
+            </Button>
           </Card>
         )}
 
@@ -398,9 +399,10 @@ export function ClientGymDetail() {
                           <p className="text-xs text-ink-500">{t.durationDays} days access</p>
                           <p className="text-sm font-semibold text-teal-700 mt-1">{formatEGP(t.price)}</p>
                         </div>
-                        <Button className="h-10 px-5" disabled={hasActiveMembershipAtGym}
+                        <Button className="h-11 px-5" disabled={hasActivePurchaseAtGym}
                           onClick={() => setBuyingTier(t)}>
-                          {hasActiveMembershipAtGym ? 'Active' : 'Buy'}
+                          {hasActiveMembershipAtGym ? 'Active'
+                            : hasActivePurchaseAtGym ? 'Unavailable' : 'Buy'}
                         </Button>
                       </div>
                     </Card>
@@ -443,7 +445,11 @@ export function ClientGymDetail() {
                               {' · '}{formatEGP(p.price)}
                             </p>
                           </div>
-                          <Button className="h-10 px-5" onClick={() => setBuyingPackage(p)}>Buy</Button>
+                          <Button className="h-11 px-5" disabled={hasActivePurchaseAtGym}
+                            onClick={() => setBuyingPackage(p)}>
+                            {hasActivePackageAtGym ? 'Active'
+                              : hasActivePurchaseAtGym ? 'Unavailable' : 'Buy'}
+                          </Button>
                         </div>
                       </Card>
                     ))}
@@ -552,7 +558,7 @@ export function ClientGymDetail() {
                           <p className="text-sm font-medium text-ink-900">
                             {String(slot.startTime).slice(0, 5)} – {String(slot.endTime).slice(0, 5)}
                           </p>
-                          <Button className="h-9 px-4 text-sm"
+                          <Button className="h-11 px-4 text-sm"
                             onClick={() => handleBookSlot(slot, coachId)}>
                             Book
                           </Button>
@@ -569,7 +575,7 @@ export function ClientGymDetail() {
 
       {/* Payment method modal for paid classes */}
       {payModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-6">
+        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-white rounded-card w-full p-6 shadow-xl">
             <p className="font-bold text-ink-900 text-center mb-1">How would you like to pay?</p>
             <p className="text-sm text-ink-500 text-center mb-4">
@@ -633,6 +639,26 @@ export function ClientGymDetail() {
                 onCleared={() => setPurchasePromo(null)}
               />
             </div>
+            <div className="mb-4">
+              <p className="text-xs font-medium text-ink-600 mb-2">Payment method</p>
+              <div className="flex gap-2">
+                {(['VISA', 'CASH'] as const).map(m => (
+                  <button key={m} type="button" onClick={() => setPurchasePayMethod(m)}
+                    className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
+                      purchasePayMethod === m
+                        ? 'bg-teal-600 text-white border-teal-600'
+                        : 'border-ink-300 text-ink-700'
+                    }`}>
+                    {m === 'VISA' ? 'Visa' : 'Cash'}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-ink-500 mt-1.5">
+                {purchasePayMethod === 'VISA'
+                  ? 'Processed securely via Paymob.'
+                  : 'Activates now — settle the amount at the gym in person.'}
+              </p>
+            </div>
             {purchaseError && (
               <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mb-3">
                 {purchaseError}
@@ -679,6 +705,26 @@ export function ClientGymDetail() {
                 onApplied={(codeVal, discountAmount, finalAmount) => setPurchasePromo({ code: codeVal, discountAmount, finalAmount })}
                 onCleared={() => setPurchasePromo(null)}
               />
+            </div>
+            <div className="mb-4">
+              <p className="text-xs font-medium text-ink-600 mb-2">Payment method</p>
+              <div className="flex gap-2">
+                {(['VISA', 'CASH'] as const).map(m => (
+                  <button key={m} type="button" onClick={() => setPurchasePayMethod(m)}
+                    className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
+                      purchasePayMethod === m
+                        ? 'bg-teal-600 text-white border-teal-600'
+                        : 'border-ink-300 text-ink-700'
+                    }`}>
+                    {m === 'VISA' ? 'Visa' : 'Cash'}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-ink-500 mt-1.5">
+                {purchasePayMethod === 'VISA'
+                  ? 'Processed securely via Paymob.'
+                  : 'Activates now — settle the amount at the gym in person.'}
+              </p>
             </div>
             {purchaseError && (
               <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mb-3">

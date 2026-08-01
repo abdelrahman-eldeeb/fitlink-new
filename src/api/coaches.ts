@@ -10,13 +10,19 @@ export const coachesApi = {
 
   search: (params: {
     search?: string
+    city?: string
     specialtyId?: number | null
     onlineOnly?: boolean
+    minRating?: number | null
+    availableOnly?: boolean
   }) => {
     const q = new URLSearchParams()
     if (params.search)      q.set('search', params.search)
+    if (params.city)        q.set('city', params.city)
     if (params.specialtyId) q.set('specialtyId', String(params.specialtyId))
     if (params.onlineOnly)  q.set('onlineOnly', 'true')
+    if (params.minRating != null) q.set('minRating', String(params.minRating))
+    if (params.availableOnly)     q.set('availableOnly', 'true')
     return api.get<CoachProfileResponse[]>(`/api/coaches/search?${q}`)
   },
 
@@ -25,6 +31,7 @@ export const coachesApi = {
     minRating?: number | null
     availableOnly?: boolean
     search?: string
+    city?: string
     specialtyId?: number | null
     onlineOnly?: boolean
     packageType?: 'SESSION_COUNT' | 'TIME_BASED' | 'INDIVIDUAL_SESSION' | null
@@ -37,6 +44,7 @@ export const coachesApi = {
     if (params.minRating != null)   q.set('minRating', String(params.minRating))
     if (params.availableOnly)       q.set('availableOnly', 'true')
     if (params.search)              q.set('search', params.search)
+    if (params.city)                q.set('city', params.city)
     if (params.specialtyId)         q.set('specialtyId', String(params.specialtyId))
     if (params.onlineOnly)          q.set('onlineOnly', 'true')
     if (params.packageType)         q.set('packageType', params.packageType)
@@ -58,7 +66,6 @@ export const coachesApi = {
     city: string | null
     blockJobOffers: boolean
     minNoticeHours?: number | null
-    allowClientWorkoutLogging?: boolean
   }) =>
     api.put<CoachProfileResponse>(`/api/coaches/${coachProfileId}/profile`, req),
 

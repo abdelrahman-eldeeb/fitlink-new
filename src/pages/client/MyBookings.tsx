@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, Clock } from 'lucide-react'
+import { Check, Clock, Dumbbell } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -17,7 +17,10 @@ import { schedulesApi } from '../../api/schedules'
 import type { ClientClassRegistration } from '../../api/schedules'
 import { disputesApi } from '../../api/admin'
 import { ratingsApi } from '../../api/ratings'
-import type { BookingResponse, DisputeResponse } from '../../types'
+import { workoutsApi } from '../../api/workouts'
+import type {
+  BookingResponse, DisputeResponse, WorkoutPlanResponse, ReviewEligibilityResponse,
+} from '../../types'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -84,12 +87,32 @@ export function ClientMyBookings() {
   // Modals
   const [promptClass,   setPromptClass]             = useState<ClientClassRegistration | null>(null)
   const [ratingClass,   setRatingClass]             = useState<ClientClassRegistration | null>(null)
+  // One written review per coach and per gym — checked up front so the box is
+  // hidden rather than the client's text being quietly dropped on submit.
+  const [reviewEligibility, setReviewEligibility] = useState<ReviewEligibilityResponse | null>(null)
   const [disputeClassReg, setDisputeClassReg]       = useState<ClientClassRegistration | null>(null)
   const [disputeBookingId, setDisputeBookingId]     = useState<number | null>(null)
   const [cancelBookingId, setCancelBookingId]       = useState<number | null>(null)
   const [cancelClassReg, setCancelClassReg]         = useState<ClientClassRegistration | null>(null)
 
+  // Workout plan preview, expandable per booking (alongside the booking, not
+  // gated behind session completion — that's My Progress's job instead).
+  const [expandedPlanId, setExpandedPlanId] = useState<number | null>(null)
+  const [planByBooking, setPlanByBooking] = useState<Record<number, WorkoutPlanResponse | null>>({})
+
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
+
+  async function toggleWorkoutPlan(bookingId: number) {
+    if (expandedPlanId === bookingId) {
+      setExpandedPlanId(null)
+      return
+    }
+    setExpandedPlanId(bookingId)
+    if (!(bookingId in planByBooking)) {
+      const plan = await workoutsApi.getPlanForBooking(bookingId).catch(() => null)
+      setPlanByBooking(prev => ({ ...prev, [bookingId]: plan }))
+    }
+  }
 
   async function load() {
     if (!profileId) return
@@ -246,6 +269,16 @@ export function ClientMyBookings() {
     await load()
   }
 
+  // Refreshed each time the popup targets a different class, since the answer
+  // depends on which gym and coach that class belongs to.
+  useEffect(() => {
+    if (!ratingClass || !profileId) { setReviewEligibility(null); return }
+    ratingsApi.reviewEligibility(profileId, {
+      coachProfileId: ratingClass.coachProfileId ?? undefined,
+      gymId: ratingClass.gymId ?? undefined,
+    }).then(setReviewEligibility).catch(() => setReviewEligibility(null))
+  }, [ratingClass, profileId])
+
   async function handleSubmitGymRating(stars: number, reviewText: string) {
     if (!ratingClass || !profileId) return
     setBusyId(`rate-class-${ratingClass.id}`)
@@ -309,7 +342,7 @@ export function ClientMyBookings() {
         <div className="flex gap-2 mb-4">
           {(['upcoming', 'pending', 'completed'] as StatusTab[]).map(s => (
             <button key={s} onClick={() => setStatusTab(s)}
-              className={`flex-1 h-9 rounded-pill text-xs font-medium border transition-colors ${
+              className={`flex-1 h-11 rounded-pill text-xs font-medium border transition-colors ${
                 statusTab === s
                   ? 'bg-teal-600 text-white border-teal-600'
                   : 'border-ink-200 text-ink-600'
@@ -361,6 +394,34 @@ export function ClientMyBookings() {
                     <Link to={`/client/coach/${b.coachProfileId}`} className="text-xs text-ink-500 font-medium mt-1 inline-block">
                       View coach profile →
                     </Link>
+                    <button onClick={() => toggleWorkoutPlan(b.id)}
+                      className="text-xs text-teal-700 font-semibold mt-1 flex items-center gap-1">
+                      <Dumbbell className="w-3.5 h-3.5" />
+                      {expandedPlanId === b.id ? 'Hide workout plan ↑' : 'View workout plan →'}
+                    </button>
+                    {expandedPlanId === b.id && (
+                      <div className="mt-2 pt-2 border-t border-ink-100">
+                        {planByBooking[b.id] === undefined ? (
+                          <p className="text-xs text-ink-500">Loading…</p>
+                        ) : planByBooking[b.id] === null ? (
+                          <p className="text-xs text-ink-500">Your coach hasn't assigned a plan for this session yet.</p>
+                        ) : (
+                          <div className="space-y-2">
+                            {planByBooking[b.id]!.notes && (
+                              <p className="text-xs text-ink-500">{planByBooking[b.id]!.notes}</p>
+                            )}
+                            {planByBooking[b.id]!.exercises.map((ex, i) => (
+                              <div key={i} className="flex justify-between text-sm border-t border-ink-100 pt-2 first:border-0 first:pt-0">
+                                <span className="text-ink-900 font-medium">{ex.name}</span>
+                                <span className="text-ink-500">
+                                  {ex.sets ?? '-'}×{ex.reps ?? '-'} · {ex.restSeconds ?? 0}s rest
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {dispute?.resolvedAt && (
                       <div className={`mt-2 rounded-xl p-3 text-xs ${
@@ -377,7 +438,7 @@ export function ClientMyBookings() {
                           <p className="text-ink-700 mt-1">{dispute.resolutionNotes}</p>
                         )}
                         {dispute.refundIssued && !dispute.redeemed && (
-                          <Button fullWidth className="h-9 mt-2" disabled={busyId === `redeem-${dispute.id}`}
+                          <Button fullWidth className="h-11 mt-2" disabled={busyId === `redeem-${dispute.id}`}
                             onClick={() => handleRedeem(dispute.id)}>
                             {busyId === `redeem-${dispute.id}` ? 'Redeeming…' : 'Redeem to My Credit'}
                           </Button>
@@ -461,7 +522,7 @@ export function ClientMyBookings() {
                           <p className="text-ink-700 mt-1">{classDispute.resolutionNotes}</p>
                         )}
                         {classDispute.refundIssued && !classDispute.redeemed && (
-                          <Button fullWidth className="h-9 mt-2" disabled={busyId === `redeem-${classDispute.id}`}
+                          <Button fullWidth className="h-11 mt-2" disabled={busyId === `redeem-${classDispute.id}`}
                             onClick={() => handleRedeem(classDispute.id)}>
                             {busyId === `redeem-${classDispute.id}` ? 'Redeeming…' : 'Redeem to My Credit'}
                           </Button>
@@ -523,6 +584,9 @@ export function ClientMyBookings() {
       {ratingClass && (
         <GymRatingPopup
           busy={busyId === `rate-class-${ratingClass.id}`}
+          coachName={ratingClass.coachName}
+          canReviewCoach={reviewEligibility?.canReviewCoach ?? true}
+          canReviewGym={reviewEligibility?.canReviewGym ?? true}
           onSubmit={handleSubmitGymRating}
           onSubmitAndReport={handleSubmitGymRatingAndReport}
           onSkip={handleSkipGymRating}
@@ -597,9 +661,13 @@ export function ClientMyBookings() {
 const LOW_RATING_THRESHOLD = 3
 
 function GymRatingPopup({
-  busy, onSubmit, onSubmitAndReport, onSkip,
+  busy, coachName, canReviewCoach, canReviewGym,
+  onSubmit, onSubmitAndReport, onSkip,
 }: {
   busy: boolean
+  coachName: string | null
+  canReviewCoach: boolean
+  canReviewGym: boolean
   onSubmit: (stars: number, reviewText: string) => void
   onSubmitAndReport: (stars: number, reviewText: string) => void
   onSkip: () => void
@@ -608,24 +676,54 @@ function GymRatingPopup({
   const [reviewText, setReviewText] = useState('')
   const isLowRating = stars > 0 && stars <= LOW_RATING_THRESHOLD
 
+  // A written review is capped at one per gym and one per coach, independently.
+  // The box stays as long as at least one side can still take it; the note says
+  // where it will land so a half-eligible review isn't misread as covering both.
+  const coachApplies = coachName != null && canReviewCoach
+  const canWriteReview = canReviewGym || coachApplies
+  const reviewTarget = canReviewGym && coachApplies ? `the gym and ${coachName}`
+    : canReviewGym ? 'the gym'
+    : coachApplies ? coachName
+    : null
+
   return (
     <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
       <div className="bg-white rounded-card w-full p-6 shadow-xl">
-        <p className="font-bold text-ink-900 text-center mb-1">Rate this gym</p>
+        <p className="font-bold text-ink-900 text-center mb-1">
+          {coachName ? 'Rate this class' : 'Rate this gym'}
+        </p>
         <p className="text-sm text-ink-500 text-center mb-4">
           How was your class? Your feedback helps other clients choose.
         </p>
+        {/* The one star value is recorded against both the gym and the coach who
+            ran the class, so say so rather than letting it look gym-only. */}
+        {coachName && (
+          <p className="text-xs text-ink-500 text-center mb-4">
+            This rates the gym and <span className="font-medium text-ink-700">{coachName}</span>,
+            who ran the class.
+          </p>
+        )}
         <div className="flex justify-center mb-4">
           <StarRating value={stars} onChange={setStars} size={32} />
         </div>
-        <textarea
-          value={reviewText}
-          onChange={e => setReviewText(e.target.value)}
-          placeholder="Optional written review…"
-          rows={3}
-          className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
-                     focus:border-teal-500 mb-4 resize-none"
-        />
+        {canWriteReview ? (
+          <>
+            <textarea
+              value={reviewText}
+              onChange={e => setReviewText(e.target.value)}
+              placeholder="Optional written review…"
+              rows={3}
+              className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
+                         focus:border-teal-500 mb-1 resize-none"
+            />
+            <p className="text-xs text-ink-500 mb-4">Your review will be posted for {reviewTarget}.</p>
+          </>
+        ) : (
+          <p className="text-xs text-ink-500 mb-4 text-center">
+            You've already reviewed this gym{coachName ? ` and ${coachName}` : ''}, so your
+            stars are recorded without a new written review.
+          </p>
+        )}
         <div className="space-y-3">
           <Button fullWidth disabled={stars === 0 || busy} onClick={() => onSubmit(stars, reviewText)}>
             {busy ? 'Submitting…' : (

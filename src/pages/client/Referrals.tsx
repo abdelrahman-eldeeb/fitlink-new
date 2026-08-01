@@ -38,7 +38,7 @@ export function ClientReferrals() {
 
   return (
     <div>
-      <TopHeader title="My Referrals" subtitle="Share your link, earn loyalty points" showBack={false} />
+      <TopHeader title="Loyalty Points" subtitle="Share your link, earn loyalty points" />
       <div className="px-5 space-y-4 pb-8">
 
         <Card className="flex flex-col items-center text-center py-8">
@@ -69,7 +69,7 @@ export function ClientReferrals() {
             <div className="flex-1 min-w-0 bg-ink-50 rounded-xl px-3 py-2.5 text-xs text-ink-700 truncate">
               {referralLink}
             </div>
-            <Button className="h-10 px-3 flex-shrink-0" onClick={handleCopy}>
+            <Button className="h-11 px-3 flex-shrink-0" onClick={handleCopy}>
               {copied
                 ? <span className="inline-flex items-center gap-1.5"><Check className="w-4 h-4" /> Copied</span>
                 : <span className="inline-flex items-center gap-1.5"><Copy className="w-4 h-4" /> Copy</span>}

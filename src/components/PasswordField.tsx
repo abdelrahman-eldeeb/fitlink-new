@@ -7,6 +7,10 @@ interface PasswordFieldProps {
   onChange: (v: string) => void
   placeholder?: string
   required?: boolean
+  /** Strength meter + policy hints. On by default because most uses are
+   *  choosing a new password; pass false where an existing one is being
+   *  typed (login), since rating a password you can't change is just noise. */
+  showStrength?: boolean
 }
 
 function getStrength(pwd: string) {
@@ -23,7 +27,9 @@ function getStrength(pwd: string) {
   return { score, label: 'Strong', color: 'bg-teal-600' }
 }
 
-export function PasswordField({ label, value, onChange, placeholder, required }: PasswordFieldProps) {
+export function PasswordField({
+  label, value, onChange, placeholder, required, showStrength = true,
+}: PasswordFieldProps) {
   const [visible, setVisible] = useState(false)
   const strength = getStrength(value)
 
@@ -37,19 +43,23 @@ export function PasswordField({ label, value, onChange, placeholder, required }:
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder ?? 'Min 9 chars • A-z • 0-9 • !@#…'}
-          className="w-full h-12 px-4 pr-12 rounded-xl border border-ink-300 text-sm outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 transition-colors"
+          /* text-base (16px) — anything smaller makes iOS Safari zoom the page
+             in on focus, and it never zooms back out. */
+          className="w-full h-12 px-4 pr-12 rounded-xl border border-ink-300 text-base outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 transition-colors"
         />
         <button
           type="button"
           tabIndex={-1}
           onClick={() => setVisible((v) => !v)}
-          className="absolute right-3 top-1/2 -translate-y-1/2 p-1"
+          /* 44px tap area rather than the icon's ~24px, sized to sit inside the
+             input's pr-12 gutter so the visual position is unchanged. */
+          className="absolute right-0.5 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center"
           aria-label={visible ? 'Hide password' : 'Show password'}
         >
           {visible ? <EyeOffIcon /> : <EyeIcon />}
         </button>
       </div>
-      {value && (
+      {showStrength && value && (
         <div className="mt-2">
           <div className="flex gap-1 h-1">
             {[1, 2, 3, 4].map((i) => (

@@ -55,7 +55,7 @@ export function GymClientDetail() {
           </Card>
         )}
 
-        <CollapsibleSection title="About" defaultOpen>
+        <CollapsibleSection title="About">
           <InfoRow label="Gender" value={client.gender ? client.gender.charAt(0).toUpperCase() + client.gender.slice(1) : null} />
           <InfoRow label="Date of birth" value={client.dateOfBirth
             ? new Date(client.dateOfBirth).toLocaleDateString(undefined, {

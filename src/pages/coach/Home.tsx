@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Hand, ClipboardList, UserSearch, Wallet } from 'lucide-react'
+import { Hand, ClipboardList, UserSearch, Wallet, CalendarDays } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
@@ -119,6 +119,12 @@ export function CoachHome() {
           <QuickAction to="/coach/bookings" label="My Bookings">
             <CalendarIcon active size={22} />
           </QuickAction>
+          {/* US-57d — only gym-affiliated coaches can be assigned to classes. */}
+          {profile?.affiliatedGymId != null && (
+            <QuickAction to="/coach/classes" label="My Classes">
+              <CalendarDays className="w-[22px] h-[22px] text-teal-600" />
+            </QuickAction>
+          )}
           <QuickAction to="/coach/clients" label="My Clients">
             <UsersIcon active size={22} />
           </QuickAction>
@@ -159,11 +165,11 @@ export function CoachHome() {
                   credit, or let it be consumed?
                 </p>
                 <div className="flex gap-2 mt-3">
-                  <Button className="flex-1 h-9 text-sm" disabled={decidingId === d.id}
+                  <Button className="flex-1 h-11 text-sm" disabled={decidingId === d.id}
                     onClick={() => handleDecision(d.id, 'RETURN')}>
                     Return credit
                   </Button>
-                  <Button variant="outline" className="flex-1 h-9 text-sm" disabled={decidingId === d.id}
+                  <Button variant="outline" className="flex-1 h-11 text-sm" disabled={decidingId === d.id}
                     onClick={() => handleDecision(d.id, 'CONSUME')}>
                     Consume credit
                   </Button>

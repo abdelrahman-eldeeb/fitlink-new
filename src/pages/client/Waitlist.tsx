@@ -139,7 +139,7 @@ export function ClientWaitlist() {
 
   return (
     <div>
-      <TopHeader title="Waitlist" subtitle="Slots and classes you're waiting on" showBack={false} />
+      <TopHeader title="Waitlist" subtitle="Slots and classes you're waiting on" />
       <div className="px-5 space-y-4 pb-8">
         {error && (
           <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3">
@@ -148,7 +148,7 @@ export function ClientWaitlist() {
         )}
 
         {confirmingSlotEntry && (
-          <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-6">
+          <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
             <div className="bg-white rounded-card w-full p-6 shadow-xl">
               <p className="font-bold text-ink-900 mb-1">Confirm your spot</p>
               <p className="text-sm text-ink-500 mb-4">{targetLabel(confirmingSlotEntry)}</p>

@@ -90,7 +90,7 @@ export function GymPendingAssignments() {
                   <p className="text-xs text-ink-500">
                     Currently defaults to {p.coachName} · {p.sessionsRemaining ?? '∞'} sessions
                   </p>
-                  <Button className="h-9 px-4 text-sm mt-2" disabled={busyId === `pkg-${p.id}`}
+                  <Button className="h-11 px-4 text-sm mt-2" disabled={busyId === `pkg-${p.id}`}
                     onClick={() => { setAssigningPackage(p); setPackageCoachChoice('') }}>
                     Assign a coach
                   </Button>
@@ -119,7 +119,7 @@ export function GymPendingAssignments() {
                     onChange={e => setBookingCoachChoice(prev => ({ ...prev, [b.id]: e.target.value }))}>
                     {coaches.map(c => <option key={c.id} value={c.id}>{c.fullName}</option>)}
                   </SelectField>
-                  <Button className="h-9 px-4 text-sm mt-2" disabled={busyId === `booking-${b.id}`}
+                  <Button className="h-11 px-4 text-sm mt-2" disabled={busyId === `booking-${b.id}`}
                     onClick={() => handleConfirmBooking(b)}>
                     {busyId === `booking-${b.id}` ? 'Confirming…' : (
                       <span className="inline-flex items-center justify-center gap-1.5">

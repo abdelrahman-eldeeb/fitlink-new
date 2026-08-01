@@ -62,7 +62,7 @@ export function RegisterClient() {
   }
 
   return (
-    <div className="max-w-[430px] mx-auto min-h-screen bg-white overflow-y-auto">
+    <div className="app-page overflow-y-auto">
       <TopHeader title="Join as a Client" showBack />
       {error && <ErrorBanner message={error} />}
       {referralCode && (

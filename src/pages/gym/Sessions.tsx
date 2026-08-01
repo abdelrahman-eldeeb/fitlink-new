@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { CalendarClock, ChevronLeft, Check } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -22,8 +23,13 @@ interface DayState {
 
 export function GymSessions() {
   const { profileId } = useAuth()
+  const location = useLocation()
   const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
-  const [selectedCoach, setSelectedCoach] = useState<CoachProfileResponse | null>(null)
+  // Arriving from gym/Coaches.tsx's "Book a session" button skips straight
+  // to this coach's panel instead of the picker list below.
+  const [selectedCoach, setSelectedCoach] = useState<CoachProfileResponse | null>(
+    (location.state as { coach?: CoachProfileResponse } | null)?.coach ?? null
+  )
 
   useEffect(() => {
     if (profileId) gymsApi.listAffiliatedCoaches(profileId).then(setCoaches)
@@ -129,7 +135,7 @@ function CoachSessionsPanel({ coach, onBack }: { coach: CoachProfileResponse; on
                 <button type="button" onClick={() => setDays(prev => ({
                   ...prev, [day]: { ...prev[day], enabled: !prev[day].enabled },
                 }))}
-                  className={`w-24 h-9 rounded-pill text-xs font-semibold border flex-shrink-0 ${
+                  className={`w-24 h-11 rounded-pill text-xs font-semibold border flex-shrink-0 ${
                     days[day].enabled ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-500'
                   }`}>
                   {day.slice(0, 3)}

@@ -233,10 +233,10 @@ function CoachCard({
       {/* Action buttons — always visible */}
       {coach.approvalStatus === 'PENDING' && (
         <div className="flex gap-2">
-          <Button className="flex-1 h-10" disabled={busy} onClick={onApprove}>
+          <Button className="flex-1 h-11" disabled={busy} onClick={onApprove}>
             Approve
           </Button>
-          <Button variant="outline" className="flex-1 h-10" disabled={busy} onClick={onReject}>
+          <Button variant="outline" className="flex-1 h-11" disabled={busy} onClick={onReject}>
             Reject
           </Button>
         </div>

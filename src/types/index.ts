@@ -80,7 +80,6 @@ export interface CoachProfileResponse {
   affiliatedGymId: number | null   // null unless affiliated with a platform gym (not free-text "Other")
   blockJobOffers: boolean
   minNoticeHours: number | null   // US-44 — null means no minimum notice required
-  allowClientWorkoutLogging: boolean // US-56
 }
 
 // ---------------------------------------------------------------------
@@ -242,6 +241,8 @@ export interface GymPositionResponse {
   title: string
   gymId: number
   gymName: string
+  gymCity: string | null
+  gymAverageRating: number | null
   specialtyName: string | null
   status: PositionStatus
   requiredCount: number
@@ -347,7 +348,6 @@ export interface BookingResponse {
   clientPackageId: number | null
   coachAssignmentPending: boolean
   clientMembershipId: number | null
-  coachAllowsWorkoutLogging: boolean
 }
 
 export interface SessionNoteResponse {
@@ -597,6 +597,9 @@ export interface ClassScheduleResponse {
   coachProfileId: number | null
   coachFullName: string | null
   isActive: boolean | null       // US-62a — false once the gym deactivates it
+  /** US-57d — null when no coach is assigned; rejecting clears it back to null. */
+  coachAssignmentStatus: 'PENDING' | 'ACCEPTED' | null
+  gymName: string | null
 }
 
 export interface CreateClassScheduleRequest {
@@ -731,9 +734,18 @@ export interface SubmitGymRatingRequest {
   reviewText: string | null
 }
 
+/** Stars are always allowed; only the written review is one-per-target. */
+export interface ReviewEligibilityResponse {
+  canReviewCoach: boolean
+  canReviewGym: boolean
+}
+
 export interface CoachRatingResponse {
   id: number
-  bookingId: number
+  /** Set for a 1:1 session rating; null when the rating came from a gym class. */
+  bookingId: number | null
+  /** Set for a gym-class rating; null when the rating came from a booking. */
+  classRegistrationId: number | null
   clientProfileId: number
   clientFullName: string
   coachProfileId: number
@@ -909,6 +921,8 @@ export interface PurchasePackageRequest {
   coachPackageId: number
   promoCode?: string | null
   randomCoach?: boolean | null
+  /** Defaults to VISA server-side when omitted. */
+  paymentMethod?: 'VISA' | 'CASH'
 }
 
 export interface ClientPackageResponse {
@@ -924,6 +938,11 @@ export interface ClientPackageResponse {
   pricePaid: number
   isOnline: boolean
   coachAssignmentPending: boolean
+  paymentMethod: 'VISA' | 'CASH' | null
+  /** Cash purchases start PENDING until the coach/gym confirms they were paid. */
+  paymentConfirmationStatus: 'PENDING' | 'CONFIRMED' | 'REJECTED'
+  clientProfileId: number
+  clientName: string
 }
 
 export interface AssignPackageCoachRequest {
@@ -959,6 +978,8 @@ export interface CreateMembershipTierRequest {
   price: number
   durationDays: number
   description: string | null
+  /** Null for a tier covering any gym coach; set to bind it to one coach. */
+  coachProfileId?: number | null
 }
 
 export interface MembershipTierResponse {
@@ -969,12 +990,17 @@ export interface MembershipTierResponse {
   durationDays: number
   description: string | null
   isActive: boolean
+  /** Null when the tier covers any of the gym's coaches. */
+  coachProfileId: number | null
+  coachName: string | null
 }
 
 export interface PurchaseMembershipRequest {
   clientProfileId: number
   membershipTierId: number
   promoCode?: string | null
+  /** Defaults to VISA server-side when omitted. */
+  paymentMethod?: 'VISA' | 'CASH'
 }
 
 export interface ClientMembershipResponse {
@@ -987,6 +1013,9 @@ export interface ClientMembershipResponse {
   expiresAt: string
   pricePaid: number
   purchasedAt: string
+  paymentMethod: 'VISA' | 'CASH' | null
+  /** Cash purchases start PENDING until the gym confirms they were paid. */
+  paymentConfirmationStatus: 'PENDING' | 'CONFIRMED' | 'REJECTED'
 }
 
 export interface GymMembershipPurchaseResponse {
@@ -1087,15 +1116,30 @@ export interface TopPerformersResponse {
 // ---------------------------------------------------------------------
 // 360 gym tour (US-28a/US-28b)
 // ---------------------------------------------------------------------
+export type TourDirection = 'FORWARD' | 'RIGHT' | 'BACK' | 'LEFT'
+
+export interface GymAreaLinkResponse {
+  id: number
+  direction: TourDirection
+  toAreaId: number
+  toAreaName: string
+}
+
 export interface GymAreaResponse {
   id: number
   gymId: number
   areaName: string
   panoramaImage: string // data URL
   orderIndex: number
+  links: GymAreaLinkResponse[]
 }
 
 export interface CreateGymAreaRequest {
   areaName: string
   panoramaImage: string
+}
+
+export interface CreateGymAreaLinkRequest {
+  toAreaId: number
+  direction: TourDirection
 }

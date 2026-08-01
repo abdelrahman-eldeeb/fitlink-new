@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Scale, TrendingUp, ClipboardList, Dumbbell, Check, Paperclip, Plus, X } from 'lucide-react'
+import { Scale, ClipboardList, Dumbbell, Check, Paperclip, Plus, X } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -7,6 +7,10 @@ import { TextField, SelectField, TextArea } from '../../components/Fields'
 import { Spinner, ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { LineChart } from '../../components/LineChart'
+import { DropdownSelect } from '../../components/DropdownSelect'
+import { CollapsibleSection } from '../../components/CollapsibleSection'
+import { BmrSummary } from '../../components/BmrSummary'
+import { ACTIVITY_FACTORS } from '../../lib/bmr'
 import { useAuth } from '../../context/AuthContext'
 import { healthApi } from '../../api/health'
 import { workoutsApi } from '../../api/workouts'
@@ -28,10 +32,6 @@ interface SessionLog {
   log: WorkoutLogResponse | null
 }
 
-const ACTIVITY_LEVELS: ActivityLevel[] = [
-  'SEDENTARY', 'LIGHTLY_ACTIVE', 'MODERATELY_ACTIVE', 'VERY_ACTIVE', 'EXTRA_ACTIVE',
-]
-
 export function ClientHealth() {
   const { profileId } = useAuth()
   const [metrics, setMetrics]     = useState<HealthMetricResponse[]>([])
@@ -40,6 +40,7 @@ export function ClientHealth() {
   const [sessionPlans, setSessionPlans] = useState<SessionPlan[]>([])
   const [selectedPlanBookingId, setSelectedPlanBookingId] = useState<number | null>(null)
   const [sessionLogs, setSessionLogs] = useState<SessionLog[]>([])
+  const [selectedLogBookingId, setSelectedLogBookingId] = useState<number | null>(null)
   const [loggingBookingId, setLoggingBookingId] = useState<number | null>(null)
   const [logExercises, setLogExercises] = useState<LoggedExerciseItem[]>([])
   const [submittingLog, setSubmittingLog] = useState(false)
@@ -77,8 +78,13 @@ export function ClientHealth() {
         setAnnotationsByMetric(annotations)
 
         const relevant = bookings.filter(b => b.status === 'CONFIRMED' || b.status === 'COMPLETED')
+
+        // My Progress only shows a session's plan once it's actually
+        // COMPLETED - while it's still upcoming/confirmed, the plan is
+        // visible from the booking itself (client/MyBookings.tsx) instead.
+        const completed = bookings.filter(b => b.status === 'COMPLETED')
         const withPlans: SessionPlan[] = []
-        await Promise.all(relevant.map(booking =>
+        await Promise.all(completed.map(booking =>
           workoutsApi.getPlanForBooking(booking.id)
             .then(plan => { withPlans.push({ booking, plan }) })
             .catch(() => {})
@@ -86,10 +92,11 @@ export function ClientHealth() {
         withPlans.sort((a, b) => new Date(b.booking.scheduledStart).getTime() - new Date(a.booking.scheduledStart).getTime())
         setSessionPlans(withPlans)
 
-        // US-56 — sessions where the coach has enabled client exercise logging
-        // and the session has started (matches WorkoutLogServiceImpl's own gate).
-        const loggable = relevant.filter(b => b.coachAllowsWorkoutLogging
-          && (b.status === 'COMPLETED' || new Date(b.scheduledStart) <= new Date()))
+        // US-56 — sessions the client can log exercises for, once started
+        // (matches WorkoutLogServiceImpl's own gate). Logging itself is
+        // optional - there's no separate coach opt-in.
+        const loggable = relevant.filter(b =>
+          b.status === 'COMPLETED' || new Date(b.scheduledStart) <= new Date())
         const withLogs: SessionLog[] = []
         await Promise.all(loggable.map(async booking => {
           const plan = await workoutsApi.getPlanForBooking(booking.id).catch(() => null)
@@ -197,6 +204,19 @@ export function ClientHealth() {
 
   if (loading) return <Spinner />
 
+  // A coach's plan sits in Upcoming until the client logs that workout, then it
+  // moves to Completed. The log is what marks it done — not the booking status,
+  // which flips to COMPLETED the moment the session ends.
+  const loggedBookingIds = new Set(
+    sessionLogs.filter(e => e.log != null).map(e => e.booking.id))
+  const upcomingPlans = sessionPlans.filter(sp => !loggedBookingIds.has(sp.booking.id))
+  const completedLogs = sessionLogs.filter(e => e.log != null)
+
+  /** Upcoming cards need the log-form entry shape, which may not exist yet. */
+  function logEntryFor(booking: SessionPlan['booking'], plan: SessionPlan['plan']): SessionLog {
+    return sessionLogs.find(e => e.booking.id === booking.id) ?? { booking, plan, log: null }
+  }
+
   // Weight chart points — oldest first so time reads left-to-right
   const weightPoints = [...metrics]
     .sort((a, b) => new Date(a.recordedAt).getTime() - new Date(b.recordedAt).getTime())
@@ -211,16 +231,18 @@ export function ClientHealth() {
     (a, b) => new Date(b.recordedAt).getTime() - new Date(a.recordedAt).getTime()
   )
 
+  // Only the most recent BMR is shown now — the per-entry history is gone.
+  const latestMetric = sorted[0] ?? null
+
   return (
     <div>
-      <TopHeader title="My Progress" showBack={false} />
+      <TopHeader title="My Progress" />
       <div className="px-5 space-y-5 pb-8">
         {error && <ErrorBanner message={error} />}
 
         {/* Log metric form */}
-        <Card>
-          <p className="font-semibold text-ink-900 mb-3">Log a Health Metric</p>
-          <form onSubmit={handleLogMetric} className="space-y-3">
+        <CollapsibleSection title="Log a Health Metric">
+          <form onSubmit={handleLogMetric} className="space-y-3 pt-3">
             <div className="grid grid-cols-2 gap-3">
               <TextField label="Weight (kg)" type="number" required
                 value={weightKg} onChange={e => setWeightKg(e.target.value)} />
@@ -232,98 +254,68 @@ export function ClientHealth() {
             <SelectField label="Activity level (optional)" value={activityLevel}
               onChange={e => setActivityLevel(e.target.value as ActivityLevel)}>
               <option value="">Select…</option>
-              {ACTIVITY_LEVELS.map(lvl => (
-                <option key={lvl} value={lvl}>{lvl.replace(/_/g, ' ')}</option>
+              {ACTIVITY_FACTORS.map(a => (
+                <option key={a.level} value={a.level}>{a.label} — {a.blurb}</option>
               ))}
             </SelectField>
             <Button type="submit" fullWidth disabled={submitting}>
               {submitting ? 'Saving…' : 'Save Metric'}
             </Button>
           </form>
-        </Card>
+        </CollapsibleSection>
 
-        {/* Weight chart */}
-        {weightPoints.length >= 2 && (
-          <div>
-            <p className="font-semibold text-ink-900 mb-2">Weight over time (kg)</p>
-            <Card>
-              <LineChart points={weightPoints} />
-            </Card>
-          </div>
-        )}
+        {/* Weight chart + logs */}
+        <CollapsibleSection title="Weight Logs">
+          <div className="pt-3 space-y-3">
+            {latestMetric && (
+              <BmrSummary bmr={latestMetric.bmr} activityLevel={latestMetric.activityLevel} />
+            )}
 
-        {/* Weight logs — same card format as BMR history */}
-        <div>
-          <p className="font-semibold text-ink-900 mb-2">Weight logs (kg)</p>
-          {sorted.length === 0 ? (
-            <EmptyState icon={<Scale className="w-6 h-6 text-teal-600" />} title="No weight logs yet" />
-          ) : (
-            <div className="space-y-2">
-              {sorted.map(m => (
-                <Card key={m.id} className="flex justify-between items-center">
-                  <p className="text-xs text-ink-500">
-                    {new Date(m.recordedAt).toLocaleDateString()}
-                  </p>
-                  <span className="text-lg font-bold text-teal-700">{m.weightKg} kg</span>
-                </Card>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* BMR history */}
-        <div>
-          <p className="font-semibold text-ink-900 mb-2">BMR history (kcal/day)</p>
-          {sorted.length === 0 ? (
-            <EmptyState icon={<TrendingUp className="w-6 h-6 text-teal-600" />} title="No metrics logged yet" />
-          ) : (
-            <div className="space-y-2">
-              {sorted.map(m => (
-                <Card key={m.id}>
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <p className="text-sm font-medium text-ink-900">
-                        {m.weightKg} kg · {m.heightCm} cm
-                      </p>
+            {weightPoints.length >= 2 && (
+              <div className="border border-ink-100 rounded-card p-3">
+                <LineChart points={weightPoints} />
+              </div>
+            )}
+            {sorted.length === 0 ? (
+              <EmptyState icon={<Scale className="w-6 h-6 text-teal-600" />} title="No weight logs yet" />
+            ) : (
+              <div className="space-y-2">
+                {sorted.map(m => (
+                  <div key={m.id} className="border-t border-ink-100 pt-2 first:border-0 first:pt-0">
+                    <div className="flex justify-between items-center">
                       <p className="text-xs text-ink-500">
                         {new Date(m.recordedAt).toLocaleDateString()}
                       </p>
+                      <span className="text-lg font-bold text-teal-700">{m.weightKg} kg</span>
                     </div>
-                    <span className="text-lg font-bold text-teal-700">{m.bmr}</span>
+                    {/* Coach annotations lived under BMR History — they follow the
+                        metric here so removing that section doesn't hide them. */}
+                    {(annotationsByMetric[m.id] ?? []).length > 0 && (
+                      <div className="mt-2 space-y-1.5">
+                        {annotationsByMetric[m.id].map(a => (
+                          <div key={a.id} className="bg-teal-50 rounded-xl px-3 py-2">
+                            <p className="text-xs text-ink-700">{a.text}</p>
+                            <p className="text-[10px] text-ink-400 mt-0.5">
+                              {a.coachFullName} · {new Date(a.createdAt).toLocaleDateString()}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  {(annotationsByMetric[m.id] ?? []).length > 0 && (
-                    <div className="mt-2 pt-2 border-t border-ink-100 space-y-1.5">
-                      {annotationsByMetric[m.id].map(a => (
-                        <div key={a.id} className="bg-teal-50 rounded-xl px-3 py-2">
-                          <p className="text-xs text-ink-700">{a.text}</p>
-                          <p className="text-[10px] text-ink-400 mt-0.5">
-                            {a.coachFullName} · {new Date(a.createdAt).toLocaleDateString()}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </Card>
-              ))}
-            </div>
-          )}
-          <p className="text-xs text-ink-500 mt-2">
-            BMR (Basal Metabolic Rate) is the number of calories your body burns each day at
-            complete rest, without any physical activity or exercise. These calories are used to
-            support essential functions such as breathing, blood circulation, maintaining body
-            temperature, and keeping your organs functioning. It serves as the foundation for
-            estimating your daily calorie needs based on your activity level.
-          </p>
-        </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </CollapsibleSection>
 
         {/* Add note */}
-        <Card>
-          <p className="font-semibold text-ink-900 mb-3">Add a Health Note</p>
-          <form onSubmit={handleAddNote} className="space-y-3">
+        <CollapsibleSection title="Add a Health Note">
+          <form onSubmit={handleAddNote} className="space-y-3 pt-3">
             <div className="flex gap-2">
               {(['INJURY', 'MEDICAL'] as NoteType[]).map(t => (
                 <button key={t} type="button" onClick={() => setNoteType(t)}
-                  className={`flex-1 h-10 rounded-pill text-sm font-medium border ${
+                  className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
                     noteType === t ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
                   }`}>
                   {t === 'INJURY' ? 'Injury' : 'Medical'}
@@ -352,139 +344,149 @@ export function ClientHealth() {
               {submittingNote ? 'Saving…' : 'Add Note'}
             </Button>
           </form>
-        </Card>
+        </CollapsibleSection>
 
         {/* Notes list */}
-        <div>
-          <p className="font-semibold text-ink-900 mb-2">Health Notes</p>
-          {notes.length === 0 ? (
-            <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No notes yet" />
-          ) : (
-            <div className="space-y-2">
-              {notes.map(n => (
-                <Card key={n.id}>
-                  <div className="flex justify-between items-start">
-                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-pill ${
-                      n.noteType === 'INJURY' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
-                    }`}>
-                      {n.noteType}
-                    </span>
-                    <span className="text-xs text-ink-500">
-                      {new Date(n.recordedAt).toLocaleDateString()}
-                    </span>
+        <CollapsibleSection title="Health Notes">
+          <div className="pt-3">
+            {notes.length === 0 ? (
+              <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No notes yet" />
+            ) : (
+              <div className="space-y-2">
+                {notes.map(n => (
+                  <div key={n.id} className="border-t border-ink-100 pt-2 first:border-0 first:pt-0">
+                    <div className="flex justify-between items-start">
+                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-pill ${
+                        n.noteType === 'INJURY' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
+                      }`}>
+                        {n.noteType}
+                      </span>
+                      <span className="text-xs text-ink-500">
+                        {new Date(n.recordedAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <p className="text-sm text-ink-700 mt-2">{n.description}</p>
+                    {(n as any).pdfAttachment && (
+                      <a href={`data:application/pdf;base64,${(n as any).pdfAttachment}`}
+                        download={`health-note-${n.id}.pdf`}
+                        className="text-xs text-teal-700 font-semibold mt-1 inline-flex items-center gap-1">
+                        <Paperclip className="w-3.5 h-3.5" /> Download attachment
+                      </a>
+                    )}
                   </div>
-                  <p className="text-sm text-ink-700 mt-2">{n.description}</p>
-                  {(n as any).pdfAttachment && (
-                    <a href={`data:application/pdf;base64,${(n as any).pdfAttachment}`}
-                      download={`health-note-${n.id}.pdf`}
-                      className="text-xs text-teal-700 font-semibold mt-1 inline-flex items-center gap-1">
-                      <Paperclip className="w-3.5 h-3.5" /> Download attachment
-                    </a>
-                  )}
-                </Card>
-              ))}
-            </div>
-          )}
-        </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </CollapsibleSection>
 
         {/* Workout plans — one per booked session your coach assigned one for */}
-        <div>
-          <p className="font-semibold text-ink-900 mb-2">Workout Plans</p>
-          {sessionPlans.length === 0 ? (
-            <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No plans yet"
-              description="Your coach hasn't assigned one for any of your sessions yet." />
-          ) : (
-            <div className="space-y-2">
-              {sessionPlans.map(({ booking, plan }) => {
-                const selected = selectedPlanBookingId === booking.id
-                return (
-                  <Card key={booking.id}>
-                    <button className="w-full flex justify-between items-center text-left"
-                      onClick={() => setSelectedPlanBookingId(selected ? null : booking.id)}>
-                      <div>
-                        <p className="text-sm font-semibold text-ink-900">{plan.name}</p>
-                        <p className="text-xs text-ink-500">
-                          {new Date(booking.scheduledStart).toLocaleDateString(undefined, {
-                            weekday: 'short', month: 'short', day: 'numeric',
-                          })}
-                          {' · '}{booking.status === 'COMPLETED' ? 'Completed' : 'Upcoming'}
-                        </p>
-                      </div>
-                      <span className="text-xs text-teal-600 font-semibold">{selected ? 'Hide ↑' : 'Open →'}</span>
-                    </button>
-
-                    {selected && (
-                      <div className="mt-3 pt-3 border-t border-ink-100">
-                        {plan.notes && <p className="text-sm text-ink-500 mb-2">{plan.notes}</p>}
-                        <div className="space-y-2">
-                          {plan.exercises.map((ex, i) => (
-                            <div key={i} className="flex justify-between text-sm border-t border-ink-100 pt-2 first:border-0 first:pt-0">
-                              <span className="text-ink-900 font-medium">{ex.name}</span>
-                              <span className="text-ink-500">
-                                {ex.sets ?? '-'}×{ex.reps ?? '-'} · {ex.restSeconds ?? 0}s rest
-                              </span>
-                            </div>
-                          ))}
+        <CollapsibleSection title="Upcoming Workouts">
+          <div className="pt-3">
+            {upcomingPlans.length === 0 ? (
+              <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No plans yet"
+                description="Your coach hasn't assigned one for any of your sessions yet." />
+            ) : (
+              <div className="space-y-2">
+                {upcomingPlans.map(({ booking, plan }) => {
+                  const selected = selectedPlanBookingId === booking.id
+                  return (
+                    <Card key={booking.id}>
+                      <button className="w-full flex justify-between items-center text-left"
+                        onClick={() => setSelectedPlanBookingId(selected ? null : booking.id)}>
+                        <div>
+                          <p className="text-sm font-semibold text-ink-900">{plan.name}</p>
+                          <p className="text-xs text-ink-500">
+                            {new Date(booking.scheduledStart).toLocaleDateString(undefined, {
+                              weekday: 'short', month: 'short', day: 'numeric',
+                            })}
+                            {' · '}{booking.status === 'COMPLETED' ? 'Completed' : 'Upcoming'}
+                          </p>
                         </div>
-                      </div>
-                    )}
-                  </Card>
-                )
-              })}
-            </div>
-          )}
-        </div>
+                        <span className="text-xs text-teal-600 font-semibold">{selected ? 'Hide ↑' : 'Open →'}</span>
+                      </button>
+
+                      <button className="text-xs text-teal-600 font-semibold mt-2"
+                        onClick={() => openLogForm(logEntryFor(booking, plan))}>
+                        Log this workout
+                      </button>
+
+                      {selected && (
+                        <div className="mt-3 pt-3 border-t border-ink-100">
+                          {plan.notes && <p className="text-sm text-ink-500 mb-2">{plan.notes}</p>}
+                          <div className="space-y-2">
+                            {plan.exercises.map((ex, i) => (
+                              <div key={i} className="flex justify-between text-sm border-t border-ink-100 pt-2 first:border-0 first:pt-0">
+                                <span className="text-ink-900 font-medium">{ex.name}</span>
+                                <span className="text-ink-500">
+                                  {ex.sets ?? '-'}×{ex.reps ?? '-'} · {ex.restSeconds ?? 0}s rest
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </Card>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </CollapsibleSection>
 
         {/* US-56 — client's own exercise log per session, only for coaches
-            who've opted in and once the session has started. */}
-        {sessionLogs.length > 0 && (
-          <div>
-            <p className="font-semibold text-ink-900 mb-2">Workout Log</p>
-            <div className="space-y-2">
-              {sessionLogs.map(entry => {
-                const { booking, log } = entry
-                return (
-                  <Card key={booking.id}>
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <p className="text-sm font-semibold text-ink-900">
-                          {new Date(booking.scheduledStart).toLocaleDateString(undefined, {
-                            weekday: 'short', month: 'short', day: 'numeric',
-                          })}
-                        </p>
-                        <p className="text-xs text-ink-500">
-                          {booking.status === 'COMPLETED' ? 'Completed' : 'In progress'}
-                          {log && ` · Logged ${new Date(log.updatedAt ?? log.createdAt).toLocaleDateString()}`}
-                        </p>
-                      </div>
-                      <button className="text-xs text-teal-600 font-semibold whitespace-nowrap"
-                        onClick={() => openLogForm(entry)}>
-                        {log ? 'Edit log' : 'Log this workout'}
-                      </button>
+            who've opted in and once the session has started. A day picker
+            since this is "look through a specific criteria" (which session),
+            not a show-everything section. */}
+        {completedLogs.length > 0 && (() => {
+          const selected = completedLogs.find(e => e.booking.id === selectedLogBookingId) ?? completedLogs[0]
+          const { booking, log } = selected
+          return (
+            <CollapsibleSection title="Completed Workouts">
+              <div className="pt-3">
+                <DropdownSelect
+                  value={selected.booking.id}
+                  onChange={id => setSelectedLogBookingId(id)}
+                  options={completedLogs.map(e => ({
+                    value: e.booking.id,
+                    label: new Date(e.booking.scheduledStart).toLocaleDateString(undefined, {
+                      weekday: 'short', month: 'short', day: 'numeric',
+                    }),
+                  }))}
+                />
+                <div className="mt-3">
+                  <div className="flex justify-between items-start">
+                    <p className="text-xs text-ink-500">
+                      {booking.status === 'COMPLETED' ? 'Completed' : 'In progress'}
+                      {log && ` · Logged ${new Date(log.updatedAt ?? log.createdAt).toLocaleDateString()}`}
+                    </p>
+                    <button className="text-xs text-teal-600 font-semibold whitespace-nowrap"
+                      onClick={() => openLogForm(selected)}>
+                      {log ? 'Edit log' : 'Log this workout'}
+                    </button>
+                  </div>
+                  {log && log.exercises.length > 0 && (
+                    <div className="mt-3 pt-3 border-t border-ink-100 space-y-2">
+                      {log.exercises.map((ex, i) => (
+                        <div key={i} className="flex justify-between text-sm">
+                          <span className="text-ink-900 font-medium">{ex.name}</span>
+                          <span className="text-ink-500">
+                            {ex.sets ?? '-'}×{ex.reps ?? '-'}{ex.weight != null ? ` · ${ex.weight}kg` : ''}
+                          </span>
+                        </div>
+                      ))}
                     </div>
-                    {log && log.exercises.length > 0 && (
-                      <div className="mt-3 pt-3 border-t border-ink-100 space-y-2">
-                        {log.exercises.map((ex, i) => (
-                          <div key={i} className="flex justify-between text-sm">
-                            <span className="text-ink-900 font-medium">{ex.name}</span>
-                            <span className="text-ink-500">
-                              {ex.sets ?? '-'}×{ex.reps ?? '-'}{ex.weight != null ? ` · ${ex.weight}kg` : ''}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </Card>
-                )
-              })}
-            </div>
-          </div>
-        )}
+                  )}
+                </div>
+              </div>
+            </CollapsibleSection>
+          )
+        })()}
       </div>
 
       {/* Log-workout form modal */}
       {loggingBookingId !== null && (
-        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-6">
+        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-white rounded-card w-full p-5 max-h-[85vh] overflow-y-auto">
             <p className="font-semibold text-ink-900 mb-3">Log your workout</p>
             <div className="space-y-3">
@@ -529,10 +531,10 @@ export function ClientHealth() {
               </div>
             )}
             <div className="flex gap-2 mt-4">
-              <Button variant="ghost" className="flex-1 h-10" onClick={() => { setLoggingBookingId(null); setError(null) }}>
+              <Button variant="ghost" className="flex-1 h-11" onClick={() => { setLoggingBookingId(null); setError(null) }}>
                 Cancel
               </Button>
-              <Button className="flex-1 h-10" disabled={submittingLog} onClick={handleSubmitLog}>
+              <Button className="flex-1 h-11" disabled={submittingLog} onClick={handleSubmitLog}>
                 {submittingLog ? 'Saving…' : 'Save Log'}
               </Button>
             </div>

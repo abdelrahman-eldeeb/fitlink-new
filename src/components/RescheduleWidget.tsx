@@ -122,7 +122,7 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
       )}
 
       {pickerOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-6">
+        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-white rounded-card w-full p-6 shadow-xl max-h-[70vh] overflow-y-auto">
             <p className="font-bold text-ink-900 mb-3">Pick a new time</p>
             {slots.length === 0 ? (

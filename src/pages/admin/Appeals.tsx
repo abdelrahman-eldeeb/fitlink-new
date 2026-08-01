@@ -74,11 +74,11 @@ export function AdminAppeals() {
                   Submitted {new Date(a.submittedAt).toLocaleDateString()}
                 </p>
                 <div className="flex gap-2 mt-3">
-                  <Button className="flex-1 h-9 text-sm" disabled={busyId === a.id}
+                  <Button className="flex-1 h-11 text-sm" disabled={busyId === a.id}
                     onClick={() => handleApprove(a)}>
                     Approve &amp; Reactivate
                   </Button>
-                  <Button variant="outline" className="flex-1 h-9 text-sm" disabled={busyId === a.id}
+                  <Button variant="outline" className="flex-1 h-11 text-sm" disabled={busyId === a.id}
                     onClick={() => setRejectingId(a.id)}>
                     Reject
                   </Button>

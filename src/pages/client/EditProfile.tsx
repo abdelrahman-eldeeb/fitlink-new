@@ -149,7 +149,7 @@ export function ClientEditProfile() {
   useEffect(() => {
     if (gymMode !== 'app' || selectedGym) return
     const id = setTimeout(() => {
-      gymsApi.search(gymSearch).then(setGymResults)
+      gymsApi.search({ search: gymSearch }).then(setGymResults)
     }, 300)
     return () => clearTimeout(id)
   }, [gymMode, gymSearch, selectedGym])
@@ -231,7 +231,7 @@ export function ClientEditProfile() {
             <TextField label="City" value={city} onChange={e => setCity(e.target.value)}
               placeholder="Alexandria" />
             <p className="text-xs text-ink-400 mt-1 mb-2">Used to recommend coaches near you.</p>
-            <Button fullWidth className="h-10" disabled={savingCity} onClick={handleSaveCity}>
+            <Button fullWidth className="h-11" disabled={savingCity} onClick={handleSaveCity}>
               {savedCity
                 ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
                 : savingCity ? 'Saving…' : 'Save City'}
@@ -299,7 +299,7 @@ export function ClientEditProfile() {
             {(['app', 'other'] as PickerMode[]).map((m) => (
               <button key={m}
                 onClick={() => { setCoachMode(m); setSelectedCoach(null); setCoachSearch('') }}
-                className={`flex-1 h-9 rounded-pill text-xs font-medium border ${
+                className={`flex-1 h-11 rounded-pill text-xs font-medium border ${
                   coachMode === m ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-600'
                 }`}>
                 {m === 'app' ? 'FitLink Coach' : 'Other'}
@@ -355,7 +355,7 @@ export function ClientEditProfile() {
             {(['app', 'other'] as PickerMode[]).map((m) => (
               <button key={m}
                 onClick={() => { setGymMode(m); setSelectedGym(null); setGymSearch('') }}
-                className={`flex-1 h-9 rounded-pill text-xs font-medium border ${
+                className={`flex-1 h-11 rounded-pill text-xs font-medium border ${
                   gymMode === m ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-600'
                 }`}>
                 {m === 'app' ? 'FitLink Gym' : 'Other'}

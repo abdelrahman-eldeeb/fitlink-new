@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Calendar, Phone } from 'lucide-react'
+import { Calendar, Phone, Pencil } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -8,6 +8,7 @@ import { SelectField } from '../../components/Fields'
 import { Badge, statusTone } from '../../components/Badge'
 import { Spinner, ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { useAuth } from '../../context/AuthContext'
 import { schedulesApi } from '../../api/schedules'
 import { gymsApi } from '../../api/gyms'
@@ -45,6 +46,10 @@ export function GymClasses() {
   const [deactivateId, setDeactivateId] = useState<number | null>(null)
   const [deactivating, setDeactivating] = useState(false)
 
+  const [editingCapacityId, setEditingCapacityId] = useState<number | null>(null)
+  const [capacityInput, setCapacityInput] = useState('')
+  const [savingCapacity, setSavingCapacity] = useState(false)
+
   const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
   const [autoAssignCoaches, setAutoAssignCoaches] = useState(true)
 
@@ -70,6 +75,21 @@ export function GymClasses() {
 
   function isWithinTwoHours(c: ClassScheduleResponse) {
     return new Date(`${c.classDate}T${c.startTime}`) < new Date(Date.now() + 2 * 60 * 60 * 1000)
+  }
+
+  async function handleSaveCapacity(classScheduleId: number) {
+    if (!capacityInput) return
+    setSavingCapacity(true)
+    try {
+      const updated = await schedulesApi.updateTotalSlots(classScheduleId, parseInt(capacityInput))
+      setClasses(prev => prev.map(c => (c.id === classScheduleId ? updated : c)))
+      setEditingCapacityId(null)
+      showToast('Capacity updated')
+    } catch (e: any) {
+      showToast(e?.message || 'Could not update capacity.')
+    } finally {
+      setSavingCapacity(false)
+    }
   }
 
   async function handleDeactivate() {
@@ -137,6 +157,8 @@ export function GymClasses() {
     }
   }
 
+  const activeClasses = classes.filter(c => c.isActive !== false)
+
   return (
     <div>
       <TopHeader title="Classes" showBack={false} />
@@ -150,9 +172,8 @@ export function GymClasses() {
         {error && <ErrorBanner message={error} />}
 
         {/* Create class form */}
-        <section>
-          <p className="font-bold text-ink-900 mb-3">Schedule a Class</p>
-          <Card>
+        <CollapsibleSection title="Schedule a Class">
+          <Card className="mt-3">
             <div className="space-y-3">
               <div>
                 <label className="text-xs font-medium text-ink-700 mb-1 block">Class name</label>
@@ -215,27 +236,53 @@ export function GymClasses() {
               </Button>
             </div>
           </Card>
-        </section>
+        </CollapsibleSection>
 
-        {/* Upcoming classes */}
-        <section>
-          <p className="font-bold text-ink-900 mb-3">Upcoming Classes</p>
-          {loading ? <Spinner /> : classes.length === 0 ? (
+        {/* Upcoming classes — deactivated classes are dropped entirely,
+            not just greyed out; their history still lives on the class
+            itself for registrants, just not surfaced in this list. */}
+        <CollapsibleSection title="Upcoming Classes">
+          <div className="pt-3">
+          {loading ? <Spinner /> : activeClasses.length === 0 ? (
             <EmptyState icon={<Calendar className="w-6 h-6 text-teal-600" />} title="No classes scheduled" />
           ) : (
             <div className="space-y-2">
-              {classes.map(c => (
-                <Card key={c.id} className={c.isActive === false ? 'opacity-60' : ''}>
+              {activeClasses.map(c => (
+                <Card key={c.id}>
                   <div className="flex justify-between items-start mb-1">
                     <p className="font-semibold text-ink-900">{c.className}</p>
-                    {c.isActive === false ? (
-                      <Badge tone="red">Deactivated</Badge>
-                    ) : (
+                    <div className="flex items-center gap-1.5">
                       <Badge tone={c.availableSlots > 0 ? 'teal' : 'amber'}>
                         {c.availableSlots}/{c.totalSlots} open
                       </Badge>
-                    )}
+                      {new Date(`${c.classDate}T${c.startTime}`) > new Date() && (
+                        <button
+                          onClick={() => { setEditingCapacityId(c.id); setCapacityInput(String(c.totalSlots)) }}
+                          className="p-1 text-ink-400 hover:text-teal-600" aria-label="Edit capacity">
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
+
+                  {editingCapacityId === c.id && (
+                    <div className="flex items-center gap-2 mt-2 mb-1">
+                      <input type="number" min={c.totalSlots - c.availableSlots} value={capacityInput}
+                        onChange={e => setCapacityInput(e.target.value)}
+                        className="w-20 h-9 px-2 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                      <span className="text-xs text-ink-400">
+                        total slots ({c.totalSlots - c.availableSlots} registered)
+                      </span>
+                      <button disabled={savingCapacity} onClick={() => handleSaveCapacity(c.id)}
+                        className="text-xs text-teal-700 font-semibold ml-auto">
+                        {savingCapacity ? 'Saving…' : 'Save'}
+                      </button>
+                      <button onClick={() => setEditingCapacityId(null)}
+                        className="text-xs text-ink-500 font-medium">
+                        Cancel
+                      </button>
+                    </div>
+                  )}
                   <p className="text-sm text-ink-500">
                     {new Date(c.classDate).toLocaleDateString(undefined, {
                       weekday: 'short', month: 'short', day: 'numeric',
@@ -256,7 +303,7 @@ export function GymClasses() {
                       className="text-xs text-teal-700 font-semibold">
                       {expandedId === c.id ? 'Hide registrants ↑' : 'View registrants →'}
                     </button>
-                    {c.isActive !== false && new Date(`${c.classDate}T${c.startTime}`) > new Date() && (
+                    {new Date(`${c.classDate}T${c.startTime}`) > new Date() && (
                       <button onClick={() => setDeactivateId(c.id)}
                         className="text-xs text-red-600 font-semibold">
                         Deactivate
@@ -298,11 +345,12 @@ export function GymClasses() {
               ))}
             </div>
           )}
-        </section>
+          </div>
+        </CollapsibleSection>
       </div>
 
       {deactivateId !== null && (
-        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-6">
+        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-white rounded-card w-full p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-1">Deactivate this class?</p>
             <p className="text-sm text-ink-500 mb-4">

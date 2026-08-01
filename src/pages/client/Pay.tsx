@@ -72,7 +72,7 @@ export function ClientPay() {
     : booking?.sessionType
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex flex-col min-h-full">
       <TopHeader title="Payment" />
       <div className="px-5 flex-1 space-y-4 pb-4">
         {error && <ErrorBanner message={error} />}

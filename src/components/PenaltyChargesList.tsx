@@ -18,10 +18,19 @@ const STATUS_TONE: Record<string, string> = {
 
 /** US-65 — itemized penalty charges with a per-charge "Appeal" action.
  *  Shared across the client Credit page, coach Profile, and gym Revenue
- *  page, since all three surface the same charge/appeal shape. */
+ *  page, since all three surface the same charge/appeal shape.
+ *
+ *  `mode` flips whose side of the fee is being shown: 'owed' is the payer's
+ *  view (money out, appealable), 'earned' is the compensated counterparty's
+ *  view (money in, nothing to appeal). */
 export function PenaltyChargesList({
-  charges, userId, title = 'Penalty History',
-}: { charges: PenaltyChargeResponse[]; userId: number; title?: string }) {
+  charges, userId, title = 'Penalty History', mode = 'owed',
+}: {
+  charges: PenaltyChargeResponse[]
+  userId: number
+  title?: string
+  mode?: 'owed' | 'earned'
+}) {
   const [appeals, setAppeals] = useState<Record<number, PenaltyAppealResponse | null>>({})
   const [appealingId, setAppealingId] = useState<number | null>(null)
   const [reason, setReason] = useState('')
@@ -30,14 +39,16 @@ export function PenaltyChargesList({
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (charges.length === 0) return
+    // Appeals belong to the payer — in 'earned' mode there is nothing to appeal,
+    // so skip the per-charge fetch entirely.
+    if (charges.length === 0 || mode === 'earned') return
     Promise.all(charges.map(c => penaltyAppealsApi.listForCharge(c.id).catch(() => [])))
       .then(results => {
         const map: Record<number, PenaltyAppealResponse | null> = {}
         results.forEach((list, i) => { map[charges[i].id] = list[0] ?? null })
         setAppeals(map)
       })
-  }, [charges])
+  }, [charges, mode])
 
   function netOwed(c: PenaltyChargeResponse) {
     return Math.max(0, c.amount - (c.reversedAmount ?? 0))
@@ -84,13 +95,15 @@ export function PenaltyChargesList({
         {charges.map(c => {
           const appeal = appeals[c.id]
           const owed = netOwed(c)
-          const canAppeal = owed > 0 && appeal?.status !== 'PENDING'
+          const earned = mode === 'earned'
+          const canAppeal = !earned && owed > 0 && appeal?.status !== 'PENDING'
           return (
             <Card key={c.id}>
               <div className="flex justify-between items-start gap-3">
                 <div>
                   <p className="text-sm font-medium text-ink-900">
-                    {c.payerType === 'COACH' ? 'Session cancellation fee'
+                    {earned ? (c.className ? `Late cancellation: ${c.className}` : 'Client late cancellation')
+                      : c.payerType === 'COACH' ? 'Session cancellation fee'
                       : c.payerType === 'GYM' ? `Deactivated: ${c.className ?? 'Class'}`
                       : c.coachName ? `Session with ${c.coachName}`
                       : c.gymName ? `Class at ${c.gymName}` : 'Cancellation penalty'}
@@ -99,7 +112,9 @@ export function PenaltyChargesList({
                     {new Date(c.createdAt).toLocaleDateString(undefined, {
                       month: 'short', day: 'numeric', year: 'numeric',
                     })}
-                    {' · '}{c.paid ? 'Paid' : 'Unpaid'}
+                    {earned
+                      ? (owed > 0 ? ' · Compensation' : ' · Reversed on appeal')
+                      : ` · ${c.paid ? 'Paid' : 'Unpaid'}`}
                   </p>
                   {appeal && (
                     <p className={`text-xs font-medium mt-1 ${STATUS_TONE[appeal.status]}`}>
@@ -110,9 +125,10 @@ export function PenaltyChargesList({
                   )}
                 </div>
                 <span className={`text-sm font-semibold whitespace-nowrap ${
-                  owed > 0 ? 'text-red-600' : 'text-ink-400 line-through'
+                  owed <= 0 ? 'text-ink-400 line-through'
+                    : earned ? 'text-teal-600' : 'text-red-600'
                 }`}>
-                  -{formatEGP(c.amount)}
+                  {earned ? '+' : '-'}{formatEGP(c.amount)}
                 </span>
               </div>
               {canAppeal && (
@@ -129,7 +145,7 @@ export function PenaltyChargesList({
       </div>
 
       {appealingId !== null && (
-        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-6">
+        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-white rounded-card w-full p-5">
             <p className="font-semibold text-ink-900 mb-3">Appeal this penalty</p>
             {error && (
@@ -150,10 +166,10 @@ export function PenaltyChargesList({
               <input ref={evidenceRef} type="file" accept="image/*" className="text-sm" />
             </label>
             <div className="flex gap-2 mt-4">
-              <Button variant="ghost" className="flex-1 h-10" onClick={() => setAppealingId(null)}>
+              <Button variant="ghost" className="flex-1 h-11" onClick={() => setAppealingId(null)}>
                 Cancel
               </Button>
-              <Button className="flex-1 h-10" disabled={submitting || !reason.trim()} onClick={handleSubmit}>
+              <Button className="flex-1 h-11" disabled={submitting || !reason.trim()} onClick={handleSubmit}>
                 {submitting ? 'Submitting…' : 'Submit Appeal'}
               </Button>
             </div>

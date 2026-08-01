@@ -80,10 +80,10 @@ export function CoachInvitations() {
                 </div>
                 {inv.status === 'PENDING' && (
                   <div className="flex gap-2">
-                    <Button className="flex-1 h-10" disabled={busyId === inv.id} onClick={() => respond(inv.id, 'ACCEPTED')}>
+                    <Button className="flex-1 h-11" disabled={busyId === inv.id} onClick={() => respond(inv.id, 'ACCEPTED')}>
                       Accept
                     </Button>
-                    <Button variant="outline" className="flex-1 h-10" disabled={busyId === inv.id} onClick={() => respond(inv.id, 'DECLINED')}>
+                    <Button variant="outline" className="flex-1 h-11" disabled={busyId === inv.id} onClick={() => respond(inv.id, 'DECLINED')}>
                       Decline
                     </Button>
                   </div>

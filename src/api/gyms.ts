@@ -2,7 +2,9 @@ import { api, API_BASE_URL } from './client'
 import type {
   CoachApplicationResponse,
   CoachProfileResponse,
+  CreateGymAreaLinkRequest,
   CreateGymAreaRequest,
+  GymAreaLinkResponse,
   GymAreaResponse,
   GymAttendanceChurnResponse,
   GymPositionResponse,
@@ -28,6 +30,14 @@ export const gymsApi = {
   removeCoach: (gymId: number, coachProfileId: number) =>
     api.patch<CoachProfileResponse>(`/api/gyms/${gymId}/coaches/${coachProfileId}/remove`),
 
+  /** Sets what this coach keeps of each session price, 0-100. The backend
+   *  stores the inverse (the gym's cut) as gymRevenueSharePercentage. */
+  setCoachSessionShare: (gymId: number, coachProfileId: number, coachSharePercentage: number) =>
+    api.patch<CoachProfileResponse>(
+      `/api/gyms/${gymId}/coaches/${coachProfileId}/session-share`,
+      { coachSharePercentage },
+    ),
+
   updateGym: (gymId: number, req: UpdateGymRequest) =>
     api.patch<GymResponse>(`/api/gyms/${gymId}`, req),
 
@@ -37,8 +47,13 @@ export const gymsApi = {
   getByManagerId: (userId: number) =>
     api.get<GymResponse>(`/api/gyms/manager/${userId}`),
 
-  search: (search = '') =>
-    api.get<GymResponse[]>(`/api/gyms/search?search=${encodeURIComponent(search)}`),
+  search: (params: { search?: string; city?: string; classTypeId?: number | null }) => {
+    const q = new URLSearchParams()
+    if (params.search)      q.set('search', params.search)
+    if (params.city)        q.set('city', params.city)
+    if (params.classTypeId) q.set('classTypeId', String(params.classTypeId))
+    return api.get<GymResponse[]>(`/api/gyms/search?${q}`)
+  },
 
   // ── positions ────────────────────────────────────────────────────────────
 
@@ -79,15 +94,6 @@ export const gymsApi = {
       `/api/coaches/${coachProfileId}/applications`
     ),
 
-  // ── coach browsing (gym side) ─────────────────────────────────────────────
-
-  searchCoachProfiles: (params?: { search?: string; specialtyId?: number }) => {
-    const q = new URLSearchParams()
-    if (params?.search)      q.set('search', params.search)
-    if (params?.specialtyId) q.set('specialtyId', String(params.specialtyId))
-    return api.get<CoachProfileResponse[]>(`/api/coaches/search?${q}`)
-  },
-
   // ── reporting ─────────────────────────────────────────────────────────────
 
   getRevenue: (gymId: number, period: ReportPeriod) =>
@@ -109,4 +115,10 @@ export const gymsApi = {
 
   deleteArea: (gymId: number, areaId: number) =>
     api.delete<void>(`/api/gyms/${gymId}/areas/${areaId}`),
+
+  addAreaLink: (gymId: number, areaId: number, req: CreateGymAreaLinkRequest) =>
+    api.post<GymAreaLinkResponse>(`/api/gyms/${gymId}/areas/${areaId}/links`, req),
+
+  deleteAreaLink: (gymId: number, areaId: number, linkId: number) =>
+    api.delete<void>(`/api/gyms/${gymId}/areas/${areaId}/links/${linkId}`),
 }

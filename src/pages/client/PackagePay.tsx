@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CreditCard } from 'lucide-react'
+import { CreditCard, Banknote } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -21,6 +21,7 @@ export function ClientPackagePay() {
   const [paying, setPaying]   = useState(false)
   const [error, setError]     = useState<string | null>(null)
   const [promo, setPromo]     = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
+  const [payMethod, setPayMethod] = useState<'VISA' | 'CASH'>('VISA')
 
   useEffect(() => {
     if (!coachProfileId || !coachPackageId) return
@@ -40,6 +41,7 @@ export function ClientPackagePay() {
         clientProfileId: profileId,
         coachPackageId: pkg.id,
         promoCode: promo?.code ?? null,
+        paymentMethod: payMethod,
       })
       navigate('/client/packages', { replace: true })
     } catch (err) {
@@ -56,7 +58,7 @@ export function ClientPackagePay() {
   const finalPrice = promo?.finalAmount ?? price
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex flex-col min-h-full">
       <TopHeader title="Package Payment" />
       <div className="px-5 flex-1 space-y-4 pb-4">
         {error && <ErrorBanner message={error} />}
@@ -82,18 +84,39 @@ export function ClientPackagePay() {
           onCleared={() => setPromo(null)}
         />
 
-        <Card className="flex items-center gap-3 bg-ink-50">
-          <CreditCard className="w-6 h-6 text-teal-600 flex-shrink-0" />
-          <div>
-            <p className="text-sm font-semibold text-ink-900">Visa — Online payment</p>
-            <p className="text-xs text-ink-500">Processed securely via Paymob</p>
+        <Card>
+          <p className="text-xs font-medium text-ink-600 mb-3">Payment method</p>
+          <div className="flex gap-2">
+            {([
+              { value: 'VISA' as const, label: 'Visa', hint: 'Pay online now', icon: <CreditCard className="w-5 h-5 text-teal-600" /> },
+              { value: 'CASH' as const, label: 'Cash', hint: 'Pay at the gym', icon: <Banknote className="w-5 h-5 text-teal-600" /> },
+            ]).map(m => (
+              <button key={m.value} onClick={() => setPayMethod(m.value)}
+                className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
+                            transition-colors ${
+                  payMethod === m.value ? 'border-teal-600 bg-teal-50' : 'border-ink-200'
+                }`}>
+                {m.icon}
+                <span className={`text-sm font-semibold ${
+                  payMethod === m.value ? 'text-teal-700' : 'text-ink-900'
+                }`}>{m.label}</span>
+                <span className="text-xs text-ink-500">{m.hint}</span>
+              </button>
+            ))}
           </div>
+          <p className="text-xs text-ink-500 mt-3">
+            {payMethod === 'VISA'
+              ? 'Processed securely via Paymob.'
+              : 'Your package activates now — settle the amount with the coach or gym in person.'}
+          </p>
         </Card>
       </div>
 
       <div className="px-5 pb-6 pt-3 border-t border-ink-100">
         <Button fullWidth disabled={paying} onClick={handlePay}>
-          {paying ? 'Processing…' : `Pay EGP ${finalPrice.toFixed(2)}`}
+          {paying ? 'Processing…'
+            : payMethod === 'CASH' ? `Confirm — Pay EGP ${finalPrice.toFixed(2)} in cash`
+            : `Pay EGP ${finalPrice.toFixed(2)}`}
         </Button>
       </div>
     </div>

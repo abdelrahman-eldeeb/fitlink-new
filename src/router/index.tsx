@@ -24,6 +24,7 @@ import { ClientClassPay } from '../pages/client/ClassPay'
 import { ClientPackagePay } from '../pages/client/PackagePay'
 import { ClientMyBookings } from '../pages/client/MyBookings'
 import { ClientGymDetail } from '../pages/client/GymDetail'
+import { ClientGymTour } from '../pages/client/GymTour'
 import { ClientHealth } from '../pages/client/Health'
 import { ClientCredit } from '../pages/client/Credit'
 import { ClientMyPackages } from '../pages/client/MyPackages'
@@ -47,6 +48,7 @@ import { CoachTemplates } from '../pages/coach/Templates'
 import { CoachPackages } from '../pages/coach/Packages'
 import { CoachJobBoard } from '../pages/coach/JobBoard'
 import { CoachInvitations } from '../pages/coach/Invitations'
+import { CoachMyClasses } from '../pages/coach/MyClasses'
 import { CoachEarnings } from '../pages/coach/Earnings'
 import { CoachProfile } from '../pages/coach/Profile'
 
@@ -83,6 +85,7 @@ import { AdminSessionCountOptions } from '../pages/admin/SessionCountOptions'
 import { AdminReviews } from '../pages/admin/Reviews'
 import { AdminAppeals } from '../pages/admin/Appeals'
 import { AdminPenaltyAppeals } from '../pages/admin/PenaltyAppeals'
+import { AdminClassIssues } from '../pages/admin/ClassIssues'
 import { AdminTopPerformers } from '../pages/admin/TopPerformers'
 
 const router = createBrowserRouter([
@@ -114,6 +117,7 @@ const router = createBrowserRouter([
       { path: 'package-pay/:coachProfileId/:coachPackageId', element: <ClientPackagePay /> },
       { path: 'bookings',                      element: <ClientMyBookings /> },
       { path: 'gym/:gymId',                    element: <ClientGymDetail /> },
+      { path: 'gym/:gymId/tour',               element: <ClientGymTour /> },
       { path: 'health',                        element: <ClientHealth /> },
       { path: 'credit',                        element: <ClientCredit /> },
       { path: 'packages',                      element: <ClientMyPackages /> },
@@ -143,10 +147,12 @@ const router = createBrowserRouter([
       { path: 'bookings/:bookingId/plan',         element: <CoachBookingWorkoutPlan /> },
       { path: 'clients/:clientProfileId/profile', element: <CoachClientDetail /> },
       { path: 'gyms/:gymId',                     element: <CoachGymDetail /> },
+      { path: 'gyms/:gymId/tour',                element: <ClientGymTour /> },
       { path: 'templates',                       element: <CoachTemplates /> },
       { path: 'packages',                        element: <CoachPackages /> },
       { path: 'jobs',                            element: <CoachJobBoard /> },
       { path: 'invitations',                     element: <CoachInvitations /> },
+      { path: 'classes',                         element: <CoachMyClasses /> },
       { path: 'earnings',                        element: <CoachEarnings /> },
       { path: 'profile',                         element: <CoachProfile /> },
     ],
@@ -200,6 +206,7 @@ const router = createBrowserRouter([
       { path: 'reviews',      element: <AdminReviews /> },
       { path: 'appeals',      element: <AdminAppeals /> },
       { path: 'penalty-appeals', element: <AdminPenaltyAppeals /> },
+      { path: 'class-issues', element: <AdminClassIssues /> },
       { path: 'top-performers', element: <AdminTopPerformers /> },
       { path: 'create-admin', element: <AdminCreateAdmin /> },
     ],

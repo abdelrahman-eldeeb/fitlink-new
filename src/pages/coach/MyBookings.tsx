@@ -138,7 +138,7 @@ export function CoachMyBookings() {
         <div className="flex gap-2 mb-4">
           {(['upcoming', 'pending', 'completed'] as StatusTab[]).map(s => (
             <button key={s} onClick={() => setStatusTab(s)}
-              className={`flex-1 h-9 rounded-pill text-xs font-medium border transition-colors ${
+              className={`flex-1 h-11 rounded-pill text-xs font-medium border transition-colors ${
                 statusTab === s
                   ? 'bg-teal-600 text-white border-teal-600'
                   : 'border-ink-200 text-ink-600'
@@ -271,7 +271,7 @@ export function CoachMyBookings() {
         onConfirm={handleRaiseDispute} />
 
       {cancelBookingId !== null && (
-        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-6">
+        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-white rounded-card w-full p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-1">Cancel this session?</p>
             <p className="text-sm text-ink-500 mb-4">

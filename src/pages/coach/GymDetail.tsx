@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { MapPin } from 'lucide-react'
-import { useParams } from 'react-router-dom'
+import { MapPin, View } from 'lucide-react'
+import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
+import { Button } from '../../components/Button'
 import { Spinner } from '../../components/Spinner'
+import { StarRating } from '../../components/StarRating'
 import { gymsApi } from '../../api/gyms'
-import type { GymResponse } from '../../types'
+import type { GymResponse, GymAreaResponse } from '../../types'
 
 function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
   if (!value) return null
@@ -19,12 +21,16 @@ function InfoRow({ label, value }: { label: string; value: string | null | undef
 
 export function CoachGymDetail() {
   const { gymId } = useParams()
+  const navigate = useNavigate()
   const [gym, setGym] = useState<GymResponse | null>(null)
+  const [tourAreas, setTourAreas] = useState<GymAreaResponse[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     if (!gymId) return
-    gymsApi.getById(Number(gymId)).then(setGym).finally(() => setLoading(false))
+    const id = Number(gymId)
+    gymsApi.getById(id).then(setGym).finally(() => setLoading(false))
+    gymsApi.listAreas(id).then(setTourAreas).catch(() => {})
   }, [gymId])
 
   if (loading) return <Spinner />
@@ -43,8 +49,37 @@ export function CoachGymDetail() {
           <div className="flex-1 min-w-0">
             <p className="font-bold text-ink-900 text-lg">{gym.businessName}</p>
             <p className="text-sm text-ink-500">{gym.city}</p>
+            {gym.ratingCount > 0 && (
+              <div className="flex items-center gap-1.5 mt-1">
+                <StarRating value={gym.averageRating ?? 0} size={13} />
+                <span className="text-xs text-ink-400">
+                  {gym.averageRating?.toFixed(1)} ({gym.ratingCount})
+                </span>
+              </div>
+            )}
           </div>
         </Card>
+
+        {gym.bio && (
+          <Card>
+            <p className="font-semibold text-ink-900 mb-2">About this gym</p>
+            <p className="text-sm text-ink-700 leading-relaxed">{gym.bio}</p>
+          </Card>
+        )}
+
+        {tourAreas.length > 0 && (
+          <Card>
+            <p className="font-semibold text-ink-900 mb-1">360° Tour</p>
+            <p className="text-sm text-ink-500 mb-3">
+              {tourAreas.length} area{tourAreas.length !== 1 ? 's' : ''} to explore before you apply or visit.
+            </p>
+            <Button fullWidth onClick={() => navigate(`/coach/gyms/${gym.id}/tour`)}>
+              <span className="inline-flex items-center justify-center gap-1.5">
+                <View className="w-4 h-4" /> Start 360° Tour
+              </span>
+            </Button>
+          </Card>
+        )}
 
         <Card>
           <p className="font-semibold text-ink-900 mb-2">Address</p>

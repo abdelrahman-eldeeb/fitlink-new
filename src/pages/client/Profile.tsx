@@ -140,23 +140,10 @@ export function ClientProfile() {
                 <Gift className="w-5 h-5 text-teal-600" />
               </div>
               <div className="flex-1">
-                <p className="font-semibold text-ink-900">My Referrals</p>
+                <p className="font-semibold text-ink-900">Loyalty Points</p>
                 <p className="text-xs text-ink-500">
                   {loyaltyPoints == null ? 'Share your link, earn points' : `${loyaltyPoints} loyalty points`}
                 </p>
-              </div>
-              <ChevronRightIcon />
-            </Card>
-          </Link>
-
-          <Link to="/client/perks">
-            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
-                <Gift className="w-5 h-5 text-teal-600" />
-              </div>
-              <div className="flex-1">
-                <p className="font-semibold text-ink-900">Redeem Perks</p>
-                <p className="text-xs text-ink-500">Spend your loyalty points</p>
               </div>
               <ChevronRightIcon />
             </Card>

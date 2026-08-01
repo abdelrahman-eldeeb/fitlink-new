@@ -74,11 +74,11 @@ export function AdminReviews() {
                 {r.reviewText && <p className="text-sm text-ink-700 mt-2">"{r.reviewText}"</p>}
                 <p className="text-xs text-ink-400 mt-1">{new Date(r.createdAt).toLocaleDateString()}</p>
                 <div className="flex gap-2 mt-3">
-                  <Button className="flex-1 h-9 text-sm" disabled={busyId === r.id}
+                  <Button className="flex-1 h-11 text-sm" disabled={busyId === r.id}
                     onClick={() => handleDecision(r, 'approve')}>
                     Approve
                   </Button>
-                  <Button variant="outline" className="flex-1 h-9 text-sm" disabled={busyId === r.id}
+                  <Button variant="outline" className="flex-1 h-11 text-sm" disabled={busyId === r.id}
                     onClick={() => handleDecision(r, 'reject')}>
                     Reject
                   </Button>

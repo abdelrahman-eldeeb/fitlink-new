@@ -9,6 +9,7 @@ import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { Badge, statusTone } from '../../components/Badge'
 import { PromptModal } from '../../components/PromptModal'
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { specialtiesApi } from '../../api/specialties'
@@ -159,9 +160,8 @@ export function GymPositions() {
       <div className="px-5 space-y-4 pb-6">
         {error && <ErrorBanner message={error} />}
 
-        <Card>
-          <p className="font-semibold text-ink-900 mb-3">Post a position</p>
-          <form onSubmit={handleCreate} className="space-y-3">
+        <CollapsibleSection title="Post a position">
+          <form onSubmit={handleCreate} className="space-y-3 pt-3">
             <TextField label="Title" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="S&C Trainer" />
             <SelectField label="Specialty (optional)" value={specialtyId} onChange={(e) => setSpecialtyId(e.target.value ? Number(e.target.value) : '')}>
               <option value="">Any specialty</option>
@@ -181,10 +181,10 @@ export function GymPositions() {
               {submitting ? 'Posting…' : 'Post Position'}
             </Button>
           </form>
-        </Card>
+        </CollapsibleSection>
 
-        <div>
-          <p className="font-semibold text-ink-900 mb-2">Your positions</p>
+        <CollapsibleSection title="Your positions">
+          <div className="pt-3">
           {positions.length === 0 ? (
             <EmptyState icon={<Briefcase className="w-6 h-6 text-teal-600" />} title="No positions posted yet" />
           ) : (
@@ -330,7 +330,8 @@ export function GymPositions() {
               })}
             </div>
           )}
-        </div>
+          </div>
+        </CollapsibleSection>
       </div>
 
       <PromptModal

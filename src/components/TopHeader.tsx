@@ -17,7 +17,8 @@ export function TopHeader({ title, subtitle, showBack = true, action }: TopHeade
           <button
             onClick={() => navigate(-1)}
             aria-label="Go back"
-            className="w-9 h-9 flex items-center justify-center rounded-full bg-ink-100 hover:bg-ink-300 transition-colors"
+            /* 44px is the iOS HIG minimum tap target; this was 36px. */
+            className="w-11 h-11 flex items-center justify-center rounded-full bg-ink-100 hover:bg-ink-300 transition-colors"
           >
             <ArrowLeftIcon size={18} />
           </button>

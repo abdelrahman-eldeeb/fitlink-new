@@ -24,16 +24,46 @@ export function ClientMyPackages() {
 
   if (loading) return <Spinner />
 
+  // REJECTED purchases were voided — they never became packages at all.
+  const awaitingConfirmation = packages.filter(p => p.paymentConfirmationStatus === 'PENDING')
+  const activePackages = packages.filter(p => p.paymentConfirmationStatus === 'CONFIRMED')
+
   return (
     <div>
-      <TopHeader title="My Packages" showBack={false} />
+      <TopHeader title="My Packages" />
       <div className="px-5 pb-8">
-        {packages.length === 0 ? (
+        {/* A cash purchase isn't a package yet — it only becomes one once the
+            coach or gym confirms the money arrived, so it's kept out of the
+            list below rather than looking usable. */}
+        {awaitingConfirmation.length > 0 && (
+          <div className="mb-4">
+            <p className="font-semibold text-ink-900 mb-2">Awaiting confirmation</p>
+            <div className="space-y-2">
+              {awaitingConfirmation.map(p => (
+                <Card key={p.id} className="border-amber-200 bg-amber-50">
+                  <div className="flex justify-between items-start mb-1">
+                    <p className="font-semibold text-ink-900">{p.packageName}</p>
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-pill bg-amber-100 text-amber-700">
+                      Pending
+                    </span>
+                  </div>
+                  <p className="text-sm text-ink-500">with {p.coachName}</p>
+                  <p className="text-xs text-ink-500 mt-2">
+                    Pay {formatEGP(p.pricePaid)} in cash to {p.coachName}. The package activates
+                    once they confirm they've been paid.
+                  </p>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {activePackages.length === 0 ? (
           <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No packages yet"
             description="Buy a session bundle or time-based package from a coach's profile." />
         ) : (
           <div className="space-y-3">
-            {packages.map(p => {
+            {activePackages.map(p => {
               const expired = p.expiresAt != null && new Date(p.expiresAt) < new Date()
               const exhausted = p.sessionsRemaining != null && p.sessionsRemaining <= 0
               return (

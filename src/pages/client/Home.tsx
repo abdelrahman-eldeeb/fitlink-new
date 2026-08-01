@@ -9,7 +9,8 @@ import { Badge, statusTone } from '../../components/Badge'
 import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { Mail } from 'lucide-react'
-import { BellIcon, ExploreIcon, BuildingIcon, CalendarIcon, ChartIcon, ClockIcon } from '../../components/Icons'
+import { ExploreIcon, BuildingIcon, CalendarIcon, ChartIcon, ClockIcon } from '../../components/Icons'
+import { NotificationBell } from '../../components/NotificationBell'
 import { FLLogo } from '../../components/Logo'
 import type { BookingResponse, CoachProfileResponse } from '../../types'
 
@@ -63,9 +64,7 @@ export function ClientHome() {
       {/* Top bar */}
       <div className="flex items-center justify-between px-5 pt-6 pb-2">
         <FLLogo size={32} />
-        <button className="relative w-10 h-10 rounded-full bg-ink-100 flex items-center justify-center">
-          <BellIcon size={20} />
-        </button>
+        <NotificationBell userId={user?.id ?? null} />
       </div>
 
       {/* Greeting */}

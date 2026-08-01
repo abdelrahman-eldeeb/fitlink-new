@@ -9,16 +9,52 @@ html, body, #root {
   height: 100dvh;
 }
 
+html {
+  /* Stops iOS/Android inflating text in landscape or on reflow. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   font-family: 'Inter', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   background: #F8FAFC;
+  /* Kills the grey flash Android/iOS paint over every tapped element. */
+  -webkit-tap-highlight-color: transparent;
+  /* Blocks the browser's pull-to-refresh and rubber-band overscroll so the
+     shell behaves like a native screen rather than a web page. */
+  overscroll-behavior: none;
+}
+
+@layer base {
+  /* iOS Safari zooms the whole page when a focused field's text is under 16px,
+     and never zooms back out. Most fields in the app set no font-size of their
+     own, so this catches them; the shared Fields components set text-base. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  /* Drops the legacy 300ms double-tap-to-zoom delay on interactive controls. */
+  button,
+  a,
+  [role='button'],
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
 }
 
 /* Fixed-height shell: nav is ALWAYS pinned at the bottom.
    The content div gets flex-1 + overflow-y-auto so it scrolls
    inside the fixed-height shell rather than pushing the nav off screen.
    This is why coaches tab (long list) was losing the nav but gyms wasn't. */
+/* 430px is the widest phone this targets (iPhone 16 Pro Max). Real devices run
+   320 (SE) / 360 (common Android) / 390-393 (iPhone 14-16, Pixel) / 412 (Pixel
+   XL) / 430, so the shell fills the screen on all of them and only centres as a
+   column once the window is wider than a phone. */
 .app-shell {
   max-width: 430px;
   margin: 0 auto;
@@ -28,6 +64,30 @@ body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  /* Clears the notch / status bar and the left-right insets in landscape. */
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* The scrolling region inside the shell — momentum scrolling on iOS, and
+   contained overscroll so a list hitting its end doesn't scroll the shell. */
+.app-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+/* Standalone full-height screens that sit outside a layout shell (the register
+   flows), which still need the phone width ceiling and the device insets. */
+.app-page {
+  max-width: 430px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  background: white;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 :focus-visible {

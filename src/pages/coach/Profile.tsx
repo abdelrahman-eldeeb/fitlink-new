@@ -7,6 +7,7 @@ import { Badge, statusTone } from '../../components/Badge'
 import { TextField, TextArea } from '../../components/Fields'
 import { ErrorBanner, Spinner } from '../../components/Spinner'
 import { RejectionModal } from '../../components/RejectionModal'
+import { WalletIcon } from '../../components/Icons'
 import { useAuth } from '../../context/AuthContext'
 import { coachesApi } from '../../api/coaches'
 import { specialtiesApi } from '../../api/specialties'
@@ -14,6 +15,7 @@ import { certificationsApi, CertificationResponse } from '../../api/certificatio
 import { portfolioApi } from '../../api/portfolio'
 import { penaltyApi } from '../../api/penalty'
 import { PenaltyChargesList } from '../../components/PenaltyChargesList'
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { ApiError } from '../../api/client'
 import type {
   CoachCancellationStatusResponse, CoachProfileResponse, PenaltyChargeResponse, PortfolioPhotoResponse, Specialty,
@@ -45,8 +47,6 @@ export function CoachProfile() {
   const [city, setCity] = useState('')
   const [blockJobOffers, setBlockJobOffers] = useState(false)
   const [savingJobOffers, setSavingJobOffers] = useState(false)
-  const [allowClientWorkoutLogging, setAllowClientWorkoutLogging] = useState(false)
-  const [savingWorkoutLogging, setSavingWorkoutLogging] = useState(false)
   const [savingBasics, setSavingBasics] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [certTitle, setCertTitle] = useState('')
@@ -65,6 +65,8 @@ export function CoachProfile() {
   // US-58a/US-58b — cancellation penalty balance + strikes
   const [cancellationStatus, setCancellationStatus] = useState<CoachCancellationStatusResponse | null>(null)
   const [penaltyCharges, setPenaltyCharges] = useState<PenaltyChargeResponse[]>([])
+  const [compensation, setCompensation] = useState<PenaltyChargeResponse[]>([])
+  const [redeeming, setRedeeming] = useState(false)
 
   function loadCerts() {
     if (profileId) certificationsApi.list(profileId).then(setCerts).catch(() => {})
@@ -87,13 +89,28 @@ export function CoachProfile() {
       setCity(p.city ?? '')
       setBlockJobOffers(p.blockJobOffers)
       setMinNoticeHours(p.minNoticeHours != null ? String(p.minNoticeHours) : '')
-      setAllowClientWorkoutLogging(p.allowClientWorkoutLogging)
     })
     loadCerts()
     loadPhotos()
     coachesApi.getCancellationStatus(profileId).then(setCancellationStatus).catch(() => {})
     penaltyApi.listChargesForCoach(profileId).then(setPenaltyCharges).catch(() => {})
+    penaltyApi.listCompensationForCoach(profileId).then(setCompensation).catch(() => {})
   }, [profileId])
+
+  /** Cashes out a positive credit balance, leaving it at zero. */
+  async function handleRedeemCredit() {
+    if (!profileId) return
+    setRedeeming(true)
+    setError(null)
+    try {
+      const { balance } = await penaltyApi.redeemCoachCredit(profileId)
+      setCancellationStatus(s => (s ? { ...s, creditBalance: balance } : s))
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not redeem your credit.')
+    } finally {
+      setRedeeming(false)
+    }
+  }
 
   async function handleAcknowledgeRejection() {
     if (!profileId) return
@@ -122,7 +139,6 @@ export function CoachProfile() {
         city: city.trim() || null,
         blockJobOffers,
         minNoticeHours: minNoticeHours.trim() ? Number(minNoticeHours) : null,
-        allowClientWorkoutLogging,
       })
       setProfile(updated)
     } catch (err) {
@@ -144,7 +160,6 @@ export function CoachProfile() {
         city: city.trim() || null,
         blockJobOffers: value,
         minNoticeHours: minNoticeHours.trim() ? Number(minNoticeHours) : null,
-        allowClientWorkoutLogging,
       })
       setProfile(updated)
       setBlockJobOffers(updated.blockJobOffers)
@@ -152,29 +167,6 @@ export function CoachProfile() {
       setError(err instanceof ApiError ? err.message : 'Could not save this setting.')
     } finally {
       setSavingJobOffers(false)
-    }
-  }
-
-  async function handleSetWorkoutLogging(value: boolean) {
-    if (!profileId) return
-    setSavingWorkoutLogging(true)
-    setError(null)
-    try {
-      const updated = await coachesApi.updateProfile(profileId, {
-        bio: bio.trim() || null,
-        experienceYears: experienceYears.trim() ? Number(experienceYears) : null,
-        experienceDescription: experienceDescription.trim() || null,
-        city: city.trim() || null,
-        blockJobOffers,
-        minNoticeHours: minNoticeHours.trim() ? Number(minNoticeHours) : null,
-        allowClientWorkoutLogging: value,
-      })
-      setProfile(updated)
-      setAllowClientWorkoutLogging(updated.allowClientWorkoutLogging)
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not save this setting.')
-    } finally {
-      setSavingWorkoutLogging(false)
     }
   }
 
@@ -287,27 +279,59 @@ export function CoachProfile() {
 
         {error && <ErrorBanner message={error} />}
 
-        {cancellationStatus && (cancellationStatus.cancellationStrikes > 0 || cancellationStatus.creditBalance < 0) && (
-          <Card className={cancellationStatus.flaggedForReview ? 'border border-red-100 bg-red-50' : 'border border-amber-100 bg-amber-50'}>
-            <p className={`font-semibold inline-flex items-center gap-1.5 ${
-              cancellationStatus.flaggedForReview ? 'text-red-700' : 'text-amber-700'
-            }`}>
-              <AlertTriangle className="w-4 h-4" /> Cancellation Standing
-            </p>
-            <p className={`text-xs mt-1 ${cancellationStatus.flaggedForReview ? 'text-red-600' : 'text-amber-600'}`}>
-              {cancellationStatus.cancellationStrikes} cancellation strike{cancellationStatus.cancellationStrikes === 1 ? '' : 's'}
-              {' · '}EGP {cancellationStatus.creditBalance.toFixed(2)} balance
-              {cancellationStatus.flaggedForReview && ' · Flagged for admin review'}
-            </p>
-          </Card>
-        )}
+        <CollapsibleSection title="My Credit">
+          <div className="pt-3 space-y-4">
+            {(() => {
+              const balance = cancellationStatus?.creditBalance ?? 0
+              const owed = balance < 0
+              return (
+                <Card className="flex flex-col items-center text-center py-8">
+                  <div className={`w-14 h-14 rounded-full flex items-center justify-center mb-3 ${
+                    owed ? 'bg-red-50' : 'bg-teal-50'
+                  }`}>
+                    <WalletIcon active size={26} />
+                  </div>
+                  <p className="text-sm text-ink-500">{owed ? 'Amount Owed' : 'Available Balance'}</p>
+                  <p className={`text-3xl font-bold mt-1 ${owed ? 'text-red-600' : 'text-teal-700'}`}>
+                    EGP {balance.toFixed(2)}
+                  </p>
+                  {balance > 0 && (
+                    <Button className="mt-4 px-8" disabled={redeeming} onClick={handleRedeemCredit}>
+                      {redeeming ? 'Redeeming…' : 'Redeem'}
+                    </Button>
+                  )}
+                  {cancellationStatus && cancellationStatus.cancellationStrikes > 0 && (
+                    <p className={`text-xs mt-3 font-medium inline-flex items-center gap-1 ${
+                      cancellationStatus.flaggedForReview ? 'text-red-600' : 'text-amber-600'
+                    }`}>
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      {cancellationStatus.cancellationStrikes} cancellation strike{cancellationStatus.cancellationStrikes === 1 ? '' : 's'}
+                      {cancellationStatus.flaggedForReview && ' · Flagged for admin review'}
+                    </p>
+                  )}
+                </Card>
+              )
+            })()}
 
-        {user && <PenaltyChargesList charges={penaltyCharges} userId={user.id} title="Cancellation Fees" />}
+            <Card>
+              <p className="text-sm text-ink-700">
+                Cancelling a confirmed session always incurs a flat EGP 100 penalty, deducted from
+                this balance regardless of notice given. If a cancellation was justified, you can
+                appeal any charge below.
+              </p>
+            </Card>
+
+            {user && (
+              <PenaltyChargesList charges={compensation} userId={user.id} mode="earned"
+                title="Compensation Received" />
+            )}
+            {user && <PenaltyChargesList charges={penaltyCharges} userId={user.id} title="Cancellation Fees" />}
+          </div>
+        </CollapsibleSection>
 
         {/* Basic profile — bio, experience, city (shown on the client-facing profile) */}
-        <Card>
-          <p className="font-semibold text-ink-900 mb-3">Edit Profile</p>
-          <div className="space-y-3">
+        <CollapsibleSection title="Edit Profile">
+          <div className="pt-3 space-y-3">
             <TextField label="City" value={city} onChange={e => setCity(e.target.value)}
               placeholder="Alexandria" />
             <TextField label="Years of experience" type="number" min={0} value={experienceYears}
@@ -324,12 +348,11 @@ export function CoachProfile() {
           <Button fullWidth disabled={savingBasics} onClick={handleSaveBasics} className="mt-3">
             {savingBasics ? 'Saving…' : 'Save Profile'}
           </Button>
-        </Card>
+        </CollapsibleSection>
 
         {/* Job offers toggle */}
-        <Card>
-          <p className="font-semibold text-ink-900 mb-1">Gym Job Offers</p>
-          <p className="text-xs text-ink-500 mb-3">
+        <CollapsibleSection title="Gym Job Offers">
+          <p className="text-xs text-ink-500 mb-3 pt-3">
             Control whether gyms can send you an invitation to fill an open position.
           </p>
           <div className="flex gap-3">
@@ -348,37 +371,11 @@ export function CoachProfile() {
               <span className="block text-xs font-normal text-ink-500 mt-0.5">No new invitations</span>
             </button>
           </div>
-        </Card>
-
-        {/* US-56 — client exercise logging toggle */}
-        <Card>
-          <p className="font-semibold text-ink-900 mb-1">Client Workout Logging</p>
-          <p className="text-xs text-ink-500 mb-3">
-            Let your clients log their own completed exercises within a session, so you both
-            can track performance at an exercise level.
-          </p>
-          <div className="flex gap-3">
-            <button onClick={() => handleSetWorkoutLogging(false)} disabled={savingWorkoutLogging}
-              className={`flex-1 py-3 rounded-card border-2 text-sm font-semibold transition-colors ${
-                !allowClientWorkoutLogging ? 'border-teal-600 bg-teal-50 text-teal-700' : 'border-ink-200 text-ink-900'
-              }`}>
-              Off
-              <span className="block text-xs font-normal text-ink-500 mt-0.5">Clients can't log exercises</span>
-            </button>
-            <button onClick={() => handleSetWorkoutLogging(true)} disabled={savingWorkoutLogging}
-              className={`flex-1 py-3 rounded-card border-2 text-sm font-semibold transition-colors ${
-                allowClientWorkoutLogging ? 'border-teal-600 bg-teal-50 text-teal-700' : 'border-ink-200 text-ink-900'
-              }`}>
-              On
-              <span className="block text-xs font-normal text-ink-500 mt-0.5">Clients can log exercises</span>
-            </button>
-          </div>
-        </Card>
+        </CollapsibleSection>
 
         {/* Specialties */}
-        <Card>
-          <p className="font-semibold text-ink-900 mb-3">Specialties</p>
-          <div className="flex flex-wrap gap-2 mb-3">
+        <CollapsibleSection title="Specialties">
+          <div className="flex flex-wrap gap-2 mb-3 pt-3">
             {allSpecialties.map(s => (
               <button
                 key={s.id}
@@ -396,15 +393,13 @@ export function CoachProfile() {
           <Button fullWidth disabled={saving} onClick={handleSaveSpecialties}>
             {saving ? 'Saving…' : 'Save Specialties'}
           </Button>
-        </Card>
+        </CollapsibleSection>
 
         {/* Certifications */}
-        <Card>
-          <p className="font-semibold text-ink-900 mb-3">Certifications</p>
-
+        <CollapsibleSection title="Certifications">
           {/* Existing certs */}
           {certs.length > 0 && (
-            <div className="space-y-2 mb-4">
+            <div className="space-y-2 mb-4 pt-3">
               {certs.map(cert => (
                 <div
                   key={cert.id}
@@ -433,7 +428,7 @@ export function CoachProfile() {
           )}
 
           {/* Upload new */}
-          <div className="space-y-2 pt-2 border-t border-ink-100">
+          <div className={`space-y-2 ${certs.length > 0 ? 'pt-2 border-t border-ink-100' : 'pt-3'}`}>
             <p className="text-sm font-medium text-ink-700">Add a certification</p>
             <input
               type="text"
@@ -457,12 +452,11 @@ export function CoachProfile() {
               {uploading ? 'Uploading…' : 'Upload PDF'}
             </Button>
           </div>
-        </Card>
+        </CollapsibleSection>
 
         {/* Portfolio — transformation photos */}
-        <Card>
-          <p className="font-semibold text-ink-900 mb-1">Portfolio</p>
-          <p className="text-xs text-ink-500 mb-3">
+        <CollapsibleSection title="Portfolio">
+          <p className="text-xs text-ink-500 mb-3 pt-3">
             Upload before/after photos of clients' results. Only upload a photo if you have
             that client's explicit consent to share it publicly.
           </p>
@@ -517,7 +511,7 @@ export function CoachProfile() {
               {uploadingPhoto ? 'Uploading…' : 'Upload Photo'}
             </Button>
           </div>
-        </Card>
+        </CollapsibleSection>
 
         <Button variant="ghost" fullWidth onClick={logout}>
           Sign Out

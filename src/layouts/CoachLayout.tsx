@@ -24,7 +24,7 @@ export function CoachLayout() {
 
   return (
     <div className="app-shell">
-      <div className="flex-1 pb-2 overflow-y-auto">
+      <div className="app-scroll flex-1 pb-2 overflow-y-auto">
         <Outlet />
       </div>
       <BottomNav items={COACH_NAV} />

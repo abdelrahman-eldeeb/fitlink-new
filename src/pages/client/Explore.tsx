@@ -12,7 +12,8 @@ import { coachesApi } from '../../api/coaches'
 import { gymsApi } from '../../api/gyms'
 import { specialtiesApi } from '../../api/specialties'
 import { sessionCountOptionsApi } from '../../api/sessionCountOptions'
-import type { CoachProfileResponse, GymResponse, Specialty, SessionCountOption } from '../../types'
+import { sessionTypesApi } from '../../api/sessionTypes'
+import type { CoachProfileResponse, GymResponse, Specialty, SessionCountOption, SessionTypeResponse } from '../../types'
 
 type Tab = 'coaches' | 'gyms'
 type PackageFilter = 'ANY' | 'TIME_BASED' | 'SESSION_COUNT' | 'INDIVIDUAL_SESSION'
@@ -72,18 +73,22 @@ export function ClientExplore() {
     setSearchParams(t === 'gyms' ? { tab: 'gyms' } : {})
   }
 
-  // Shared search bar — matches name OR city
+  // Shared search bar — name only now; city moved into each tab's Refine panel.
   const [search, setSearch] = useState('')
 
   const [gyms, setGyms] = useState<GymResponse[]>([])
   const [loading, setLoading] = useState(false)
   const [showGymRefine, setShowGymRefine] = useState(false)
+  const [gymCity, setGymCity] = useState('')
   const [gymMinRating, setGymMinRating] = useState<number | ''>('')
+  const [gymClassTypeId, setGymClassTypeId] = useState<number | null>(null)
+  const [gymClassTypes, setGymClassTypes] = useState<SessionTypeResponse[]>([])
 
   // Refine — every coach search/filter criterion lives here. Text search
   // stays a hard filter; rating/package criteria rank results
   // closest-to-farthest instead of excluding non-matches outright.
   const [showRefine, setShowRefine] = useState(false)
+  const [city, setCity] = useState('')
   const [minRating, setMinRating] = useState<number | ''>('')
   const [availableOnly, setAvailableOnly] = useState(false)
   const [specialtyId, setSpecialtyId] = useState<number | null>(null)
@@ -103,28 +108,28 @@ export function ClientExplore() {
   const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
   const [loadingCoaches, setLoadingCoaches] = useState(false)
 
-  // Load specialties + session-count options once for the Refine controls
+  // Load specialties + session-count options + gym class types once for the Refine controls
   useEffect(() => {
     specialtiesApi.listActive().then(setSpecialties).catch(() => {})
     sessionCountOptionsApi.listActive().then(setSessionCountOptions).catch(() => {})
+    sessionTypesApi.listActive('GYM').then(setGymClassTypes).catch(() => {})
   }, [])
 
-  // Single ranked coach search — every Refine criterion (plus the name/city
+  // Single ranked coach search — every Refine criterion (plus the name
   // search box) feeds this one call, closest-to-farthest.
   useEffect(() => {
     if (tab !== 'coaches' || !profileId) return
     const id = setTimeout(runRecommend, 300) // 300ms debounce
     return () => clearTimeout(id)
-  }, [tab, profileId, search, specialtyId, onlineOnly, minRating,
+  }, [tab, profileId, search, city, specialtyId, onlineOnly, minRating,
       availableOnly, packageFilter, packageDays, packageSessionCount, packageMinPrice, packageMaxPrice])
 
-  // Gyms tab has its own lightweight Refine (rating only — that's the only
-  // dimension GymResponse currently exposes to filter by).
+  // Gyms tab has its own Refine: rating, city, and class type offered.
   useEffect(() => {
     if (tab !== 'gyms') return
     const id = setTimeout(runGymSearch, 300)
     return () => clearTimeout(id)
-  }, [tab, search, gymMinRating])
+  }, [tab, search, gymCity, gymMinRating, gymClassTypeId])
 
   async function runRecommend() {
     if (!profileId) return
@@ -133,6 +138,7 @@ export function ClientExplore() {
       const results = await coachesApi.recommend({
         clientProfileId: profileId,
         search,
+        city,
         specialtyId,
         onlineOnly,
         minRating: minRating === '' ? null : minRating,
@@ -155,7 +161,7 @@ export function ClientExplore() {
   async function runGymSearch() {
     setLoading(true)
     try {
-      const results = await gymsApi.search(search)
+      const results = await gymsApi.search({ search, city: gymCity, classTypeId: gymClassTypeId })
       // Minimum rating is a hard cutoff here too — gyms below the chosen
       // rating are excluded entirely, not just ranked lower.
       setGyms(gymMinRating === '' ? results : results.filter(g => (g.averageRating ?? 0) >= gymMinRating))
@@ -188,12 +194,12 @@ export function ClientExplore() {
           ))}
         </div>
 
-        {/* Search bar — name OR city, case-insensitive */}
+        {/* Search bar — name only, case-insensitive; city lives in Refine */}
         <input
           type="text"
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder={tab === 'coaches' ? 'Name or city…' : 'Gym name or city…'}
+          placeholder={tab === 'coaches' ? 'Coach name…' : 'Gym name…'}
           className="w-full h-11 px-4 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500"
         />
 
@@ -211,6 +217,13 @@ export function ClientExplore() {
 
             {showRefine && (
               <Card className="mb-3 space-y-4">
+                <div>
+                  <p className="text-xs font-medium text-ink-600 mb-1">City</p>
+                  <input type="text" value={city} onChange={e => setCity(e.target.value)}
+                    placeholder="e.g. Alexandria"
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                </div>
+
                 <div>
                   <p className="text-xs font-medium text-ink-600 mb-1">Minimum rating</p>
                   <div className="flex gap-2">
@@ -251,7 +264,7 @@ export function ClientExplore() {
                       onChange={e => setOnlineOnly(e.target.checked)}
                       className="accent-teal-600"
                     />
-                    Online only
+                    Online 
                   </label>
                 </div>
 
@@ -336,18 +349,41 @@ export function ClientExplore() {
             </button>
 
             {showGymRefine && (
-              <Card className="mb-3">
-                <p className="text-xs font-medium text-ink-600 mb-1">Minimum rating</p>
-                <div className="flex gap-2">
-                  {[0, 3, 4, 4.5].map(r => (
-                    <button key={r} onClick={() => setGymMinRating(r === 0 ? '' : r)}
-                      className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
-                        (gymMinRating === '' ? 0 : gymMinRating) === r
-                          ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
-                      }`}>
-                      {r === 0 ? 'Any' : `${r}+ ★`}
-                    </button>
-                  ))}
+              <Card className="mb-3 space-y-4">
+                <div>
+                  <p className="text-xs font-medium text-ink-600 mb-1">City</p>
+                  <input type="text" value={gymCity} onChange={e => setGymCity(e.target.value)}
+                    placeholder="e.g. Alexandria"
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                </div>
+
+                <div>
+                  <p className="text-xs font-medium text-ink-600 mb-1">Minimum rating</p>
+                  <div className="flex gap-2">
+                    {[0, 3, 4, 4.5].map(r => (
+                      <button key={r} onClick={() => setGymMinRating(r === 0 ? '' : r)}
+                        className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
+                          (gymMinRating === '' ? 0 : gymMinRating) === r
+                            ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                        }`}>
+                        {r === 0 ? 'Any' : `${r}+ ★`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-xs font-medium text-ink-600 mb-1">Type of classes offered</p>
+                  <select
+                    value={gymClassTypeId ?? ''}
+                    onChange={e => setGymClassTypeId(e.target.value ? Number(e.target.value) : null)}
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm bg-white outline-none focus:border-teal-500"
+                  >
+                    <option value="">Any class type</option>
+                    {gymClassTypes.map(t => (
+                      <option key={t.id} value={t.id}>{t.name}</option>
+                    ))}
+                  </select>
                 </div>
               </Card>
             )}

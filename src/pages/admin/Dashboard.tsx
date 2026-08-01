@@ -101,6 +101,7 @@ export function AdminDashboard() {
             { to: '/admin/reviews',   label: 'Flagged Reviews',    desc: 'Approve or reject reviews hidden by the content filter' },
             { to: '/admin/appeals',   label: 'Suspension Appeals', desc: 'Review appeals from suspended accounts' },
             { to: '/admin/penalty-appeals', label: 'Penalty Appeals', desc: 'Review appeals against cancellation penalty charges' },
+            { to: '/admin/class-issues', label: 'Class Issues', desc: 'Review gym-flagged classes' },
             { to: '/admin/users',     label: 'All Users',          desc: 'View every registered account' },
             { to: '/admin/promo-codes', label: 'Promo Codes',      desc: 'Create discount codes and view redemption stats' },
             { to: '/admin/loyalty-perks', label: 'Loyalty Perks',  desc: 'Configure what clients can redeem loyalty points for' },

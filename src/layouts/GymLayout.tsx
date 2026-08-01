@@ -1,6 +1,9 @@
 import { Outlet } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
+import { GymClassPrompt } from '../components/GymClassPrompt'
 import { HomeIcon, UsersIcon, BriefcaseIcon, GridIcon, BuildingIcon } from '../components/Icons'
+import { useAuth } from '../context/AuthContext'
+import { useGymClassPrompt } from '../hooks/useGymClassPrompt'
 
 const GYM_NAV = [
   { to: '/gym/home',        label: 'Home',    icon: (a: boolean) => <HomeIcon active={a} /> },
@@ -11,12 +14,16 @@ const GYM_NAV = [
 ]
 
 export function GymLayout() {
+  const { profileId } = useAuth()
+  const prompt = useGymClassPrompt(profileId)
+
   return (
     <div className="app-shell">
-      <div className="flex-1 pb-2 overflow-y-auto">
+      <div className="app-scroll flex-1 pb-2 overflow-y-auto">
         <Outlet />
       </div>
       <BottomNav items={GYM_NAV} />
+      <GymClassPrompt {...prompt} />
     </div>
   )
 }

@@ -69,7 +69,7 @@ export function RegisterGym() {
   }
 
   return (
-    <div className="max-w-[430px] mx-auto min-h-screen bg-white overflow-y-auto">
+    <div className="app-page overflow-y-auto">
       <TopHeader title="Register Your Gym" subtitle="Needs admin approval" />
       {error && <ErrorBanner message={error} />}
       <form onSubmit={handleSubmit} className="px-5 pt-2 space-y-4 pb-10">

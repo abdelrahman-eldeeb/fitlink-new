@@ -156,7 +156,7 @@ export function AdminDocuments() {
         <div className="flex gap-2 mb-4">
           {(['PENDING', 'ALL'] as FilterTab[]).map(f => (
             <button key={f} onClick={() => setFilter(f)}
-              className={`flex-1 h-10 rounded-pill text-sm font-semibold ${
+              className={`flex-1 h-11 rounded-pill text-sm font-semibold ${
                 filter === f ? 'bg-teal-600 text-white' : 'bg-ink-100 text-ink-500'
               }`}>
               {f === 'PENDING' ? 'Pending' : 'All'}

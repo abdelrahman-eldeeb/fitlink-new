@@ -88,7 +88,7 @@ export function AdminPromoCodes() {
             <div className="flex gap-2">
               {(['PERCENTAGE', 'FIXED_AMOUNT'] as DiscountType[]).map(t => (
                 <button key={t} type="button" onClick={() => setDiscountType(t)}
-                  className={`flex-1 h-10 rounded-pill text-sm font-medium border ${
+                  className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
                     discountType === t ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
                   }`}>
                   {t === 'PERCENTAGE' ? '% off' : 'EGP off'}

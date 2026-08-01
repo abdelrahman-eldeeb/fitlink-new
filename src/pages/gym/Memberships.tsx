@@ -3,13 +3,17 @@ import { Wallet, Users } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { TextField, TextArea } from '../../components/Fields'
+import { TextField, TextArea, SelectField } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { useAuth } from '../../context/AuthContext'
 import { membershipsApi } from '../../api/memberships'
+import { gymsApi } from '../../api/gyms'
 import { ApiError } from '../../api/client'
-import type { MembershipTierResponse, GymMembershipPurchaseResponse } from '../../types'
+import type {
+  MembershipTierResponse, GymMembershipPurchaseResponse, CoachProfileResponse,
+} from '../../types'
 
 function formatEGP(p: number | string) {
   return `EGP ${parseFloat(String(p)).toFixed(2)}`
@@ -51,13 +55,35 @@ export function GymMemberships() {
   const [busyId, setBusyId] = useState<number | null>(null)
   const [purchases, setPurchases] = useState<GymMembershipPurchaseResponse[]>([])
   const [selectedByClient, setSelectedByClient] = useState<Record<number, number>>({})
+  // '' = covers any coach at the gym; otherwise the tier is bound to that coach.
+  const [tierCoachId, setTierCoachId] = useState('')
+  const [pendingPayments, setPendingPayments] = useState<GymMembershipPurchaseResponse[]>([])
+  const [payBusyId, setPayBusyId] = useState<number | null>(null)
+  const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
 
   function load() {
     if (!profileId) return
     membershipsApi.listForGym(profileId).then(setTiers)
     membershipsApi.listPurchasesForGym(profileId).then(setPurchases).catch(() => {})
+    membershipsApi.listPendingPaymentsForGym(profileId).then(setPendingPayments).catch(() => {})
+    gymsApi.listAffiliatedCoaches(profileId).then(setCoaches).catch(() => {})
   }
   useEffect(load, [profileId])
+
+  /** Confirming activates the client's membership; rejecting voids the purchase. */
+  async function handlePaymentDecision(clientMembershipId: number, received: boolean) {
+    setPayBusyId(clientMembershipId)
+    setError(null)
+    try {
+      if (received) await membershipsApi.confirmPayment(clientMembershipId)
+      else await membershipsApi.rejectPayment(clientMembershipId)
+      setPendingPayments(prev => prev.filter(p => p.id !== clientMembershipId))
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not record that decision.')
+    } finally {
+      setPayBusyId(null)
+    }
+  }
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
@@ -69,8 +95,9 @@ export function GymMemberships() {
         price: Number(price),
         durationDays: Number(durationDays),
         description: description || null,
+        coachProfileId: tierCoachId ? Number(tierCoachId) : null,
       })
-      setName(''); setPrice(''); setDescription('')
+      setName(''); setPrice(''); setDescription(''); setTierCoachId('')
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not create membership tier.')
@@ -101,9 +128,42 @@ export function GymMemberships() {
       <div className="px-5 space-y-4 pb-6">
         {error && <ErrorBanner message={error} />}
 
-        <Card>
-          <p className="font-semibold text-ink-900 mb-3">New membership tier</p>
-          <form onSubmit={handleCreate} className="space-y-3">
+        <CollapsibleSection title={`Cash Payments${pendingPayments.length ? ` (${pendingPayments.length})` : ''}`}>
+          <div className="pt-3">
+            {pendingPayments.length === 0 ? (
+              <p className="text-sm text-ink-500">
+                Nothing waiting. A membership bought with cash lands here and only activates
+                once you confirm the money arrived.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {pendingPayments.map(p => (
+                  <Card key={p.id} className="border-amber-200 bg-amber-50">
+                    <p className="font-semibold text-ink-900">{p.tierName}</p>
+                    <p className="text-xs text-ink-500 mt-0.5">
+                      {p.clientFullName} · {formatEGP(p.pricePaid)} in cash
+                    </p>
+                    <div className="flex gap-2 mt-3">
+                      <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, true)}
+                        className="flex-1 h-10 rounded-pill bg-teal-600 text-white text-sm font-semibold
+                                   disabled:opacity-60">
+                        {payBusyId === p.id ? 'Saving…' : 'Payment received'}
+                      </button>
+                      <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, false)}
+                        className="flex-1 h-10 rounded-pill border border-ink-200 text-ink-700 text-sm
+                                   font-semibold disabled:opacity-60">
+                        Not paid
+                      </button>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
+        </CollapsibleSection>
+
+        <CollapsibleSection title="New membership tier">
+          <form onSubmit={handleCreate} className="space-y-3 pt-3">
             <TextField label="Tier name" required value={name} onChange={e => setName(e.target.value)}
               placeholder="Monthly Unlimited" />
 
@@ -116,14 +176,27 @@ export function GymMemberships() {
             <TextArea label="Description (optional)" value={description}
               onChange={e => setDescription(e.target.value)} placeholder="Full gym access, all classes included" />
 
+            <SelectField label="Coach" value={tierCoachId}
+              onChange={e => setTierCoachId(e.target.value)}>
+              <option value="">Any coach at this gym</option>
+              {coaches.map(c => (
+                <option key={c.id} value={c.id}>{c.fullName} only</option>
+              ))}
+            </SelectField>
+            <p className="text-xs text-ink-500 -mt-1">
+              {tierCoachId
+                ? 'Members on this tier can only book sessions with that coach.'
+                : 'Members on this tier can book any of your coaches.'}
+            </p>
+
             <Button type="submit" fullWidth disabled={submitting}>
               {submitting ? 'Saving…' : 'Create Membership Tier'}
             </Button>
           </form>
-        </Card>
+        </CollapsibleSection>
 
-        <div>
-          <p className="font-semibold text-ink-900 mb-2">Your membership tiers</p>
+        <CollapsibleSection title="Your membership tiers">
+          <div className="pt-3">
           {tiers.length === 0 ? (
             <EmptyState icon={<Wallet className="w-6 h-6 text-teal-600" />} title="No membership tiers yet" />
           ) : (
@@ -133,7 +206,10 @@ export function GymMemberships() {
                   <div className="flex justify-between items-start">
                     <div>
                       <p className="font-semibold text-ink-900">{t.name}</p>
-                      <p className="text-xs text-ink-500">{t.durationDays} days access</p>
+                      <p className="text-xs text-ink-500">
+                        {t.durationDays} days access
+                        {t.coachName ? ` · ${t.coachName} only` : ' · any coach'}
+                      </p>
                       {t.description && <p className="text-xs text-ink-500 mt-1">{t.description}</p>}
                       <p className="text-sm font-semibold text-teal-700 mt-1">{formatEGP(t.price)}</p>
                     </div>
@@ -150,11 +226,11 @@ export function GymMemberships() {
               ))}
             </div>
           )}
-        </div>
+          </div>
+        </CollapsibleSection>
 
-        <div>
-          <p className="font-semibold text-ink-900 mb-2">Purchases</p>
-
+        <CollapsibleSection title="Purchases">
+          <div className="pt-3">
           <p className="text-xs font-semibold text-ink-500 uppercase mb-1">Pending</p>
           {pendingPurchases.length === 0 ? (
             <EmptyState icon={<Users className="w-6 h-6 text-teal-600" />} title="No pending memberships" />
@@ -226,7 +302,8 @@ export function GymMemberships() {
               </div>
             </>
           )}
-        </div>
+          </div>
+        </CollapsibleSection>
       </div>
     </div>
   )

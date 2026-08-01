@@ -10,6 +10,10 @@ export interface ClientClassRegistration {
   endTime: string     // "HH:mm"
   gymName: string
   status: string      // "REGISTERED" | "CANCELLED"
+  /** Coach who ran the class — the class rating credits them too. Null if unassigned. */
+  coachProfileId: number | null
+  coachName: string | null
+  gymId: number
 }
 
 export interface ClassRegistrantResponse {
@@ -44,8 +48,24 @@ export const schedulesApi = {
   deactivate: (gymId: number, classScheduleId: number) =>
     api.patch<ClassScheduleResponse>(`/api/gyms/${gymId}/classes/${classScheduleId}/deactivate`),
 
+  markCompleted: (gymId: number, classScheduleId: number) =>
+    api.patch<void>(`/api/gyms/${gymId}/classes/${classScheduleId}/complete`),
+
   getClientRegistrations: (clientProfileId: number) =>
     api.get<ClientClassRegistration[]>(`/api/clients/${clientProfileId}/class-registrations`),
+
+  /** US-57d — classes this coach is assigned to (PENDING + ACCEPTED). */
+  listForCoach: (coachProfileId: number) =>
+    api.get<ClassScheduleResponse[]>(`/api/coaches/${coachProfileId}/classes`),
+
+  acceptAssignment: (coachProfileId: number, classScheduleId: number) =>
+    api.patch<ClassScheduleResponse>(
+      `/api/coaches/${coachProfileId}/classes/${classScheduleId}/accept`),
+
+  /** Declining unassigns the coach, so the class leaves their list entirely. */
+  rejectAssignment: (coachProfileId: number, classScheduleId: number) =>
+    api.patch<ClassScheduleResponse>(
+      `/api/coaches/${coachProfileId}/classes/${classScheduleId}/reject`),
 
   listRegistrants: (classScheduleId: number) =>
     api.get<ClassRegistrantResponse[]>(`/api/classes/${classScheduleId}/registrations`),

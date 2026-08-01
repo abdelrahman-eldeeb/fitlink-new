@@ -6,11 +6,12 @@ import { Button } from '../../components/Button'
 import { TextField } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { useAuth } from '../../context/AuthContext'
 import { packagesApi } from '../../api/packages'
 import { coachesApi } from '../../api/coaches'
 import { ApiError } from '../../api/client'
-import type { CoachPackageResponse, PackageType } from '../../types'
+import type { CoachPackageResponse, ClientPackageResponse, PackageType } from '../../types'
 
 function formatEGP(p: number | string) {
   return `EGP ${parseFloat(String(p)).toFixed(2)}`
@@ -30,12 +31,40 @@ export function CoachPackages() {
   const [submitting, setSubmitting] = useState(false)
   const [busyId, setBusyId] = useState<number | null>(null)
 
+  const [pendingPayments, setPendingPayments] = useState<ClientPackageResponse[]>([])
+  const [payBusyId, setPayBusyId] = useState<number | null>(null)
+
+  /** Confirming activates the client's package; rejecting voids the purchase. */
+  async function handlePaymentDecision(clientPackageId: number, received: boolean) {
+    setPayBusyId(clientPackageId)
+    try {
+      if (received) await packagesApi.confirmPayment(clientPackageId)
+      else await packagesApi.rejectPayment(clientPackageId)
+      setPendingPayments(prev => prev.filter(p => p.id !== clientPackageId))
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not record that decision.')
+    } finally {
+      setPayBusyId(null)
+    }
+  }
+
   function load() {
     if (!profileId) return
     packagesApi.listForCoach(profileId).then(setPackages)
+    packagesApi.listPendingPaymentsForCoach(profileId).then(setPendingPayments).catch(() => {})
     coachesApi.getById(profileId).then(c => setIsGymAffiliated(c.affiliatedGymId != null))
   }
   useEffect(load, [profileId])
+
+  // Anything a coach places here is online when they're gym-affiliated (the gym
+  // places their in-person packages instead), otherwise it follows the toggle.
+  const isOnlinePackage = isGymAffiliated || onlineOnly
+
+  // Online coaching is sold as a period of access, never a session tally — the
+  // backend rejects the combination, so keep the form from offering it.
+  useEffect(() => {
+    if (isOnlinePackage) setPackageType('TIME_BASED')
+  }, [isOnlinePackage])
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
@@ -88,28 +117,74 @@ export function CoachPackages() {
           </Card>
         )}
 
-        <Card>
-          <p className="font-semibold text-ink-900 mb-3">New package</p>
-          <form onSubmit={handleCreate} className="space-y-3">
+
+        <CollapsibleSection title={`Cash Payments${pendingPayments.length ? ` (${pendingPayments.length})` : ''}`}>
+          <div className="pt-3">
+            {pendingPayments.length === 0 ? (
+              <p className="text-sm text-ink-500">
+                Nothing waiting. A package bought with cash lands here and only activates
+                once you confirm the money arrived.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {pendingPayments.map(p => (
+                  <Card key={p.id} className="border-amber-200 bg-amber-50">
+                    <p className="font-semibold text-ink-900">{p.packageName}</p>
+                    <p className="text-xs text-ink-500 mt-0.5">
+                      {p.clientName} · EGP {Number(p.pricePaid).toFixed(2)} in cash
+                      
+                    </p>
+                    <div className="flex gap-2 mt-3">
+                      <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, true)}
+                        className="flex-1 h-10 rounded-pill bg-teal-600 text-white text-sm font-semibold
+                                   disabled:opacity-60">
+                        {payBusyId === p.id ? 'Saving…' : 'Payment received'}
+                      </button>
+                      <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, false)}
+                        className="flex-1 h-10 rounded-pill border border-ink-200 text-ink-700 text-sm
+                                   font-semibold disabled:opacity-60">
+                        Not paid
+                      </button>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
+        </CollapsibleSection>
+
+        <CollapsibleSection title="New package">
+          <form onSubmit={handleCreate} className="space-y-3 pt-3">
             <TextField label="Package name" required value={name} onChange={e => setName(e.target.value)}
               placeholder="10-Session Strength Bundle" />
 
             <div className="flex gap-2">
-              {(['SESSION_COUNT', 'TIME_BASED'] as PackageType[]).map(t => (
-                <button key={t} type="button" onClick={() => setPackageType(t)}
-                  className={`flex-1 h-10 rounded-pill text-sm font-medium border ${
-                    packageType === t ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
-                  }`}>
-                  {t === 'SESSION_COUNT' ? 'Session bundle' : 'Time-based'}
-                </button>
-              ))}
+              {(['SESSION_COUNT', 'TIME_BASED'] as PackageType[]).map(t => {
+                const locked = isOnlinePackage && t === 'SESSION_COUNT'
+                return (
+                  <button key={t} type="button" disabled={locked}
+                    onClick={() => setPackageType(t)}
+                    className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
+                      packageType === t ? 'bg-teal-600 text-white border-teal-600'
+                        : locked ? 'border-ink-200 text-ink-400'
+                        : 'border-ink-300 text-ink-700'
+                    }`}>
+                    {t === 'SESSION_COUNT' ? 'Session bundle' : 'Time-based'}
+                  </button>
+                )
+              })}
             </div>
+            {isOnlinePackage && (
+              <p className="text-xs text-ink-500 -mt-1">
+                Online packages are time-based only — clients buy a period of access.
+              </p>
+            )}
 
             {!isGymAffiliated && (
               <div className="flex gap-2">
                 {[{ label: 'In-person', value: false }, { label: 'Online', value: true }].map(o => (
                   <button key={o.label} type="button" onClick={() => setOnlineOnly(o.value)}
-                    className={`flex-1 h-10 rounded-pill text-sm font-medium border ${
+                    className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
                       onlineOnly === o.value ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
                     }`}>
                     {o.label}
@@ -133,10 +208,10 @@ export function CoachPackages() {
               {submitting ? 'Saving…' : 'Create Package'}
             </Button>
           </form>
-        </Card>
+        </CollapsibleSection>
 
-        <div>
-          <p className="font-semibold text-ink-900 mb-2">Your packages</p>
+        <CollapsibleSection title="Your packages">
+          <div className="pt-3">
           {packages.length === 0 ? (
             <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No packages yet" />
           ) : (
@@ -173,7 +248,8 @@ export function CoachPackages() {
               ))}
             </div>
           )}
-        </div>
+          </div>
+        </CollapsibleSection>
       </div>
     </div>
   )

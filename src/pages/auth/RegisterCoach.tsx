@@ -51,7 +51,7 @@ export function RegisterCoach() {
     const t = setTimeout(async () => {
       setSearchingGyms(true)
       try {
-        const results = await gymsApi.search(gymSearch.trim())
+        const results = await gymsApi.search({ search: gymSearch.trim() })
         setGymResults(results)
       } catch { setGymResults([]) }
       finally { setSearchingGyms(false) }
@@ -108,7 +108,7 @@ export function RegisterCoach() {
   }
 
   return (
-    <div className="max-w-[430px] mx-auto min-h-screen bg-white overflow-y-auto">
+    <div className="app-page overflow-y-auto">
       <TopHeader title="Join as a Coach" subtitle="Needs admin approval" />
       {error && <ErrorBanner message={error} />}
       <form onSubmit={handleSubmit} className="px-5 pt-2 space-y-4 pb-10">
@@ -137,7 +137,7 @@ export function RegisterCoach() {
                   setIsAffiliated(v)
                   if (!v) { setSelectedGym(null); setGymSearch(''); setGymResults([]); setIsOtherGym(false); setOtherGymName('') }
                 }}
-                className={`flex-1 h-10 rounded-pill text-sm font-medium border transition-colors ${
+                className={`flex-1 h-11 rounded-pill text-sm font-medium border transition-colors ${
                   isAffiliated === v
                     ? 'bg-teal-600 text-white border-teal-600'
                     : 'border-ink-300 text-ink-700'

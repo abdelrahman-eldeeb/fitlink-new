@@ -24,16 +24,46 @@ export function ClientMyMemberships() {
 
   if (loading) return <Spinner />
 
+  // REJECTED purchases were voided — they never became memberships at all.
+  const awaitingConfirmation = memberships.filter(m => m.paymentConfirmationStatus === 'PENDING')
+  const activeMemberships = memberships.filter(m => m.paymentConfirmationStatus === 'CONFIRMED')
+
   return (
     <div>
-      <TopHeader title="My Memberships" showBack={false} />
+      <TopHeader title="My Memberships" />
       <div className="px-5 pb-8">
-        {memberships.length === 0 ? (
+        {/* A cash purchase isn't a membership yet — it only becomes one once the
+            gym confirms the money arrived, so it's kept out of the list below
+            rather than looking usable. */}
+        {awaitingConfirmation.length > 0 && (
+          <div className="mb-4">
+            <p className="font-semibold text-ink-900 mb-2">Awaiting confirmation</p>
+            <div className="space-y-2">
+              {awaitingConfirmation.map(m => (
+                <Card key={m.id} className="border-amber-200 bg-amber-50">
+                  <div className="flex justify-between items-start mb-1">
+                    <p className="font-semibold text-ink-900">{m.tierName}</p>
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-pill bg-amber-100 text-amber-700">
+                      Pending
+                    </span>
+                  </div>
+                  <p className="text-sm text-ink-500">{m.gymName}</p>
+                  <p className="text-xs text-ink-500 mt-2">
+                    Pay {formatEGP(m.pricePaid)} in cash at {m.gymName}. The membership
+                    activates once they confirm they've been paid.
+                  </p>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {activeMemberships.length === 0 ? (
           <EmptyState icon={<Wallet className="w-6 h-6 text-teal-600" />} title="No memberships yet"
             description="Buy a membership tier from a gym's profile." />
         ) : (
           <div className="space-y-3">
-            {memberships.map(m => {
+            {activeMemberships.map(m => {
               const expired = new Date(m.expiresAt) < new Date()
               return (
                 <Card key={m.id}>

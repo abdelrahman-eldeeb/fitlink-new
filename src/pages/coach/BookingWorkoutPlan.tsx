@@ -102,7 +102,7 @@ export function CoachBookingWorkoutPlan() {
 
   return (
     <div>
-      <TopHeader title="Workout Plan" subtitle={booking.clientFullName} />
+      <TopHeader title="Wokrout Plan" subtitle={booking.clientFullName} />
       <div className="px-5 space-y-4 pb-6">
         {error && <ErrorBanner message={error} />}
 

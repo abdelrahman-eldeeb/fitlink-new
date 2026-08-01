@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext'
 import { loyaltyApi } from '../../api/loyalty'
 import { referralApi } from '../../api/referral'
 import { ApiError } from '../../api/client'
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import type { LoyaltyPerkResponse, LoyaltyPerkRedemptionResponse } from '../../types'
 
 function scopeLabel(p: LoyaltyPerkResponse) {
@@ -64,7 +65,7 @@ export function ClientPerks() {
 
   return (
     <div>
-      <TopHeader title="Redeem Perks" subtitle="Spend your loyalty points" showBack={false} />
+      <TopHeader title="Redeem Perks" subtitle="Spend your loyalty points" />
       <div className="px-5 space-y-4 pb-8">
         {toast && (
           <div className="bg-teal-50 border border-teal-100 text-teal-700 text-sm rounded-xl px-4 py-3">
@@ -85,8 +86,8 @@ export function ClientPerks() {
           <p className="text-3xl font-bold mt-1 text-teal-700">{points} points</p>
         </Card>
 
-        <div>
-          <p className="font-semibold text-ink-900 mb-2">Available Perks</p>
+        <CollapsibleSection title="Available Perks">
+          <div className="pt-3">
           {perks.length === 0 ? (
             <EmptyState icon={<Gift className="w-6 h-6 text-teal-600" />} title="No perks available right now" />
           ) : (
@@ -108,7 +109,7 @@ export function ClientPerks() {
                       </div>
                       <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
                         <span className="text-sm font-bold text-teal-700">{p.pointCost} pts</span>
-                        <Button className="h-8 px-3 text-xs" disabled={disabled} onClick={() => handleRedeem(p)}>
+                        <Button className="h-11 px-3 text-xs" disabled={disabled} onClick={() => handleRedeem(p)}>
                           {busyId === p.id ? 'Redeeming…' : limitReached ? 'Sold out' : !canAfford ? 'Not enough points' : 'Redeem'}
                         </Button>
                       </div>
@@ -118,14 +119,12 @@ export function ClientPerks() {
               })}
             </div>
           )}
-        </div>
+          </div>
+        </CollapsibleSection>
 
         {history.length > 0 && (
-          <div>
-            <p className="font-semibold text-ink-900 mb-2 inline-flex items-center gap-1.5">
-              <History className="w-4 h-4 text-ink-500" /> Redemption History
-            </p>
-            <div className="space-y-2">
+          <CollapsibleSection title="Redemption History" icon={<History className="w-4 h-4 text-ink-500" />}>
+            <div className="space-y-2 pt-3">
               {history.map(h => (
                 <Card key={h.id} className="flex justify-between items-center">
                   <p className="text-sm font-medium text-ink-900">{h.perkName}</p>
@@ -138,7 +137,7 @@ export function ClientPerks() {
                 </Card>
               ))}
             </div>
-          </div>
+          </CollapsibleSection>
         )}
       </div>
     </div>

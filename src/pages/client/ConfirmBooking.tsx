@@ -87,7 +87,9 @@ export function ClientConfirmBooking() {
     packagesApi.listForClient(profileId).then(pkgs => {
       const now = new Date()
       const usable = pkgs.filter(p =>
-        p.coachProfileId === Number(coachProfileId)
+        // A cash purchase awaiting confirmation can't fund a booking yet.
+        p.paymentConfirmationStatus === 'CONFIRMED'
+        && p.coachProfileId === Number(coachProfileId)
         && p.isOnline === sessionIsOnline
         && (p.expiresAt == null || new Date(p.expiresAt) > now)
         && (p.sessionsRemaining == null || p.sessionsRemaining > 0)
@@ -111,10 +113,31 @@ export function ClientConfirmBooking() {
       if (coach.affiliatedGymId == null) { setUsableMemberships([]); return }
       const now = new Date()
       setUsableMemberships(memberships.filter(m =>
-        m.gymId === coach.affiliatedGymId && new Date(m.expiresAt) > now
+        // A cash membership awaiting confirmation can't cover a booking yet.
+        m.paymentConfirmationStatus === 'CONFIRMED'
+        && m.gymId === coach.affiliatedGymId && new Date(m.expiresAt) > now
       ))
     }).catch(() => setUsableMemberships([]))
   }, [profileId, coachProfileId, sessionIsOnline])
+
+  // A package bought from a specific coach fixes who trains you — the backend
+  // rejects a mismatch, so Random must not be offered. A package still awaiting
+  // the gym's random assignment has no fixed coach yet, so it stays free.
+  const selectedPackage = usablePackages.find(p => p.id === selectedPackageId) ?? null
+  const coachLockedByPackage = payMethod === 'PACKAGE'
+    && selectedPackage != null && !selectedPackage.coachAssignmentPending
+
+  // A membership books the slot's own coach — either the tier is bound to one
+  // coach, or the client picked that coach's slot. Either way there's nothing
+  // to choose, so the question is dropped rather than shown and ignored.
+  const coachFixed = coachLockedByPackage || payMethod === 'MEMBERSHIP'
+
+  useEffect(() => {
+    if (coachFixed) {
+      setCoachChoice('SPECIFIC')
+      setCoachDropdownOpen(false)
+    }
+  }, [coachFixed])
 
   if (!slot || !profileId || !coachProfileId || !sessionType) {
     return <ErrorBanner message="Missing booking details — go back and pick a slot again." />
@@ -122,6 +145,13 @@ export function ClientConfirmBooking() {
 
   const insufficientCredit = payMethod === 'CREDIT' && price !== null
     && (creditBalance ?? 0) < price
+  // Booking through a gym vs. straight from a coach's profile. Packages belong
+  // to a coach, memberships to a gym, so each flow offers only its own:
+  // gym bookings pay by membership, coach bookings pay by package.
+  const isGymFlow = Boolean(state?.requireCoachChoice)
+  const packageAvailable = !isGymFlow && usablePackages.length > 0
+  const membershipAvailable = isGymFlow && usableMemberships.length > 0
+
   const coachChoiceMissing = Boolean(state?.requireCoachChoice) && coachChoice === null
   const randomCoach = state?.requireCoachChoice ? coachChoice === 'RANDOM' : (state?.randomCoach ?? null)
 
@@ -197,7 +227,7 @@ export function ClientConfirmBooking() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex flex-col min-h-full">
       <TopHeader title="Confirm Booking" />
       <div className="px-5 flex-1 space-y-4 pb-4">
         {error && <ErrorBanner message={error} />}
@@ -210,9 +240,21 @@ export function ClientConfirmBooking() {
           <Row label="Session type" value={sessionLabel} />
         </Card>
 
-        {state.requireCoachChoice && (
+        {state.requireCoachChoice && payMethod !== 'MEMBERSHIP' && (
           <Card>
             <p className="text-xs font-medium text-ink-600 mb-3">Who should train you?</p>
+            {coachLockedByPackage ? (
+              <>
+                <div className="w-full flex items-center gap-2 px-3.5 py-3 rounded-card border-2
+                                border-teal-600 bg-teal-50 text-sm font-semibold text-teal-700">
+                  <User className="w-4 h-4" />
+                  {selectedPackage?.coachName ?? state.coachName}
+                </div>
+                <p className="text-xs text-ink-500 mt-1.5">
+                  Fixed by your package — it can only be used with this coach.
+                </p>
+              </>
+            ) : (
             <div className="relative">
               <button onClick={() => setCoachDropdownOpen(o => !o)}
                 className={`w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-card border-2
@@ -247,12 +289,23 @@ export function ClientConfirmBooking() {
                 </div>
               )}
             </div>
+            )}
           </Card>
         )}
 
         <Card>
           <p className="text-xs font-medium text-ink-600 mb-1">Session price</p>
-          {loadingPrice ? (
+          {/* Prepaid at purchase time, so this booking itself costs nothing —
+              matches the zero the backend stores on the booking. */}
+          {payMethod === 'PACKAGE' || payMethod === 'MEMBERSHIP' ? (
+            <div>
+              <p className="text-2xl font-bold text-teal-700">EGP 0.00</p>
+              <p className="text-xs text-ink-500 mt-0.5">
+                Covered by your {payMethod === 'PACKAGE' ? 'package' : 'membership'}
+                {price !== null && price > 0 && ` — normally EGP ${price.toFixed(2)}`}
+              </p>
+            </div>
+          ) : loadingPrice ? (
             <p className="text-sm text-ink-500">Looking up price…</p>
           ) : price !== null ? (
             promo ? (
@@ -297,7 +350,7 @@ export function ClientConfirmBooking() {
                 </span>
               </button>
             ))}
-            {usablePackages.length > 0 && (
+            {packageAvailable && (
               <button onClick={() => {
                 setPayMethod('PACKAGE')
                 setPromo(null)
@@ -327,7 +380,7 @@ export function ClientConfirmBooking() {
                 <span className="text-xs text-ink-500">EGP {(creditBalance ?? 0).toFixed(2)} available</span>
               </button>
             )}
-            {usableMemberships.length > 0 && (
+            {membershipAvailable && (
               <button onClick={() => {
                 setPayMethod('MEMBERSHIP')
                 setPromo(null)
@@ -353,7 +406,7 @@ export function ClientConfirmBooking() {
             </p>
           )}
 
-          {payMethod === 'PACKAGE' && usablePackages.length > 0 && (
+          {payMethod === 'PACKAGE' && packageAvailable && (
             <div className="mt-3 pt-3 border-t border-ink-100 space-y-2">
               {usablePackages.map(p => (
                 <button key={p.id} onClick={() => setSelectedPackageId(p.id)}
@@ -369,7 +422,7 @@ export function ClientConfirmBooking() {
             </div>
           )}
 
-          {payMethod === 'MEMBERSHIP' && usableMemberships.length > 0 && (
+          {payMethod === 'MEMBERSHIP' && membershipAvailable && (
             <div className="mt-3 pt-3 border-t border-ink-100 space-y-2">
               {usableMemberships.map(m => (
                 <button key={m.id} onClick={() => setSelectedMembershipId(m.id)}
