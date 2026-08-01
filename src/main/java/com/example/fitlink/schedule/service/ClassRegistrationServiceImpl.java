@@ -9,6 +9,7 @@ import com.example.fitlink.promo.service.PromoRedemptionService;
 import com.example.fitlink.schedule.model.ClassRegistration;
 import com.example.fitlink.schedule.model.ClassSchedule;
 import com.example.fitlink.schedule.model.RegistrationStatus;
+import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.schedule.repository.ClassRegistrationRepository;
 import com.example.fitlink.schedule.repository.ClassScheduleRepository;
 import com.example.fitlink.user.model.ClientProfile;
@@ -38,6 +39,7 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
 
     private final ClassRegistrationRepository classRegistrationRepository;
     private final ClassScheduleRepository classScheduleRepository;
+    private final BookingRepository bookingRepository;
     private final ClientProfileRepository clientProfileRepository;
     private final PenaltyService penaltyService;
     private final PromoRedemptionService promoRedemptionService;
@@ -65,6 +67,15 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         // with a CANCELLED or FULL row from before is free to try again.
         if (existing.filter(r -> r.getStatus() == RegistrationStatus.REGISTERED).isPresent()) {
             throw new ConflictException("Client is already registered for this class.");
+        }
+
+        // Can't overlap a 1-on-1 session or another class already registered for.
+        java.time.LocalDateTime classStart = classSchedule.getClassDate().atTime(classSchedule.getStartTime());
+        java.time.LocalDateTime classEnd = classSchedule.getClassDate().atTime(classSchedule.getEndTime());
+        if (bookingRepository.existsOverlappingForClient(clientProfileId, classStart, classEnd)
+                || classRegistrationRepository.existsOverlappingForClient(clientProfileId,
+                        classSchedule.getClassDate(), classSchedule.getStartTime(), classSchedule.getEndTime())) {
+            throw new ConflictException("You already have a session or class at this time.");
         }
 
         if (classSchedule.getAvailableSlots() <= 0) {
@@ -145,5 +156,20 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
 
         // US-48 — attending a class earns the client loyalty points.
         loyaltyPointsService.awardForAttendedClass(registration.getClient().getId());
+    }
+
+    @Override
+    @Transactional
+    public void markAllAttendedForClass(Long classScheduleId, Long gymId) {
+        ClassSchedule classSchedule = classScheduleRepository.findById(classScheduleId)
+                .orElseThrow(() -> new ResourceNotFoundException("Class schedule not found: " + classScheduleId));
+        if (!classSchedule.getGym().getId().equals(gymId)) {
+            throw new ConflictException("This class doesn't belong to this gym.");
+        }
+        for (ClassRegistration registration : classRegistrationRepository.findByClassScheduleId(classScheduleId)) {
+            if (registration.getStatus() == RegistrationStatus.REGISTERED) {
+                markAttended(classScheduleId, registration.getClient().getId());
+            }
+        }
     }
 }

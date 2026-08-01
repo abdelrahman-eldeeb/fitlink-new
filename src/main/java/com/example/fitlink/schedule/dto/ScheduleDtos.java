@@ -28,7 +28,9 @@ public final class ScheduleDtos {
             BigDecimal priceEgp,          // ← new: shown in client browse + bookings
             Long coachProfileId,
             String coachFullName,
-            Boolean isActive              // US-62a — false once the gym deactivates it
+            Boolean isActive,             // US-62a — false once the gym deactivates it
+            String coachAssignmentStatus, // US-57d — "PENDING" | "ACCEPTED", null if unassigned
+            String gymName                // shown on the coach's own My Classes list
     ) {}
 
     public record RegisterForClassRequest(Long clientProfileId, String promoCode) {}
@@ -41,7 +43,14 @@ public final class ScheduleDtos {
             String startTime,
             String endTime,
             String gymName,
-            String status
+            String status,
+            /** US-57c — the coach who ran the class, so the client can see who
+             *  their class rating also credits. Null for an unassigned class. */
+            Long coachProfileId,
+            String coachName,
+            /** Needed to ask whether this client has a written review left for
+             *  the gym before offering them the review box. */
+            Long gymId
     ) {}
 
     /** Roster entry — who's registered for a gym's class, from the gym's side. */

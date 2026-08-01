@@ -1,0 +1,45 @@
+package com.example.fitlink.schedule.service;
+
+import com.example.fitlink.schedule.model.ClassRegistration;
+import com.example.fitlink.schedule.repository.ClassRegistrationRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+/**
+ * Same logic as BookingAutoCompletionScheduler, applied to class
+ * registrations: a client who never confirms attendance shouldn't block
+ * the gym's own rating step forever - if a registration is still
+ * REGISTERED 30 minutes after the class ended, the system marks it
+ * attended on the client's behalf.
+ */
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class ClassAttendanceAutoCompletionScheduler {
+
+    private static final int GRACE_PERIOD_MINUTES = 30;
+
+    private final ClassRegistrationRepository classRegistrationRepository;
+    private final ClassRegistrationService    classRegistrationService;
+
+    @Scheduled(fixedRate = 5 * 60 * 1000)
+    public void autoCompleteOverdueClassRegistrations() {
+        LocalDateTime cutoff = LocalDateTime.now().minusMinutes(GRACE_PERIOD_MINUTES);
+        for (ClassRegistration registration :
+                classRegistrationRepository.findRegisteredForClassesOnOrBefore(LocalDate.now())) {
+            LocalDateTime classEnd = registration.getClassSchedule().getClassDate()
+                    .atTime(registration.getClassSchedule().getEndTime());
+            if (classEnd.isBefore(cutoff)) {
+                classRegistrationService.markAttended(
+                        registration.getClassSchedule().getId(), registration.getClient().getId());
+                log.info("Auto-marked class registration {} attended (class ended {})",
+                        registration.getId(), classEnd);
+            }
+        }
+    }
+}

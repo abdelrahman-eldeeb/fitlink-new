@@ -21,10 +21,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * US-56 — a client's own log of what they actually did in a session,
- * gated on the coach having opted in (CoachProfile.allowClientWorkoutLogging)
- * and the session having started. Upsert, mirroring WorkoutPlanServiceImpl's
- * "replace on resubmit" pattern.
+ * US-56 — a client's own log of what they actually did in a session, gated
+ * only on the session having started (logging itself is optional - the
+ * client just doesn't submit one if they don't want to, no separate coach
+ * opt-in needed). Upsert, mirroring WorkoutPlanServiceImpl's "replace on
+ * resubmit" pattern.
  */
 @Service
 @RequiredArgsConstructor
@@ -40,9 +41,6 @@ class WorkoutLogServiceImpl implements WorkoutLogService {
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found: " + bookingId));
         if (!booking.getClient().getId().equals(clientProfileId)) {
             throw new ConflictException("This booking does not belong to that client.");
-        }
-        if (!Boolean.TRUE.equals(booking.getCoach().getAllowClientWorkoutLogging())) {
-            throw new ConflictException("Your coach hasn't enabled exercise logging for sessions.");
         }
         boolean sessionStarted = booking.getStatus() == BookingStatus.COMPLETED
                 || (booking.getStatus() == BookingStatus.CONFIRMED

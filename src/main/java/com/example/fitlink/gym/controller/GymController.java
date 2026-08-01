@@ -3,6 +3,7 @@ package com.example.fitlink.gym.controller;
 import com.example.fitlink.gym.dto.GymDtos.*;
 import com.example.fitlink.gym.service.GymService;
 import com.example.fitlink.user.dto.UserDtos.CoachProfileResponse;
+import com.example.fitlink.user.dto.UserDtos.SetCoachSessionShareRequest;
 import com.example.fitlink.user.service.CoachService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -30,6 +31,14 @@ public class GymController {
         return ResponseEntity.ok(coachService.removeFromGym(gymId, coachProfileId));
     }
 
+    /** What this coach keeps of each session price (the rest is the gym's cut). */
+    @PatchMapping("/{gymId}/coaches/{coachProfileId}/session-share")
+    public ResponseEntity<CoachProfileResponse> setCoachSessionShare(
+            @PathVariable Long gymId, @PathVariable Long coachProfileId,
+            @RequestBody SetCoachSessionShareRequest request) {
+        return ResponseEntity.ok(coachService.setSessionShare(gymId, coachProfileId, request));
+    }
+
     @PostMapping("/register")
     public ResponseEntity<GymResponse> registerGym(@RequestBody RegisterGymRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(gymService.registerGym(request));
@@ -46,13 +55,16 @@ public class GymController {
     }
 
     /**
-     * Client discovery — case-insensitive partial match on gym name OR city.
-     * Omit search to return every approved gym.
+     * Client discovery — case-insensitive partial match on gym name; city and
+     * classTypeId (a SessionType id) are independent Refine filters.
+     * Omit params to return every approved gym.
      */
     @GetMapping("/search")
     public ResponseEntity<List<GymResponse>> search(
-            @RequestParam(required = false, defaultValue = "") String search) {
-        return ResponseEntity.ok(gymService.search(search));
+            @RequestParam(required = false, defaultValue = "") String search,
+            @RequestParam(required = false) String city,
+            @RequestParam(required = false) Long classTypeId) {
+        return ResponseEntity.ok(gymService.search(search, city, classTypeId));
     }
 
     @PatchMapping("/{gymId}")

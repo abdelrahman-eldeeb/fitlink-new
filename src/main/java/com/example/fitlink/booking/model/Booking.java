@@ -77,6 +77,11 @@ public class Booking {
     @Builder.Default
     private Boolean coachAssignmentPending = false;
 
+    /** Set once the 4-hour reminder has gone out, so a restart or a delayed
+     *  scheduler run can't send it twice. */
+    @Column(name = "reminder_sent_at")
+    private LocalDateTime reminderSentAt;
+
     /** null means a regular paid booking; non-null means the client used an
      *  active gym membership to cover this in-person session for free
      *  (capped at one such booking per day — see BookingServiceImpl). */

@@ -1,6 +1,7 @@
 package com.example.fitlink.membership.model;
 
 import com.example.fitlink.gym.model.Gym;
+import com.example.fitlink.user.model.CoachProfile;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -25,6 +26,12 @@ public class MembershipTier {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "gym_id", nullable = false)
     private Gym gym;
+
+    /** Null = covers any of the gym's coaches. Set = a coach-specific tier that
+     *  only funds sessions with that one coach, who is then fixed at booking. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "coach_profile_id")
+    private CoachProfile coachProfile;
 
     @Column(nullable = false, length = 150)
     private String name;

@@ -17,6 +17,7 @@ import com.example.fitlink.waitlist.model.WaitlistEntry;
 import com.example.fitlink.waitlist.model.WaitlistStatus;
 import com.example.fitlink.waitlist.model.WaitlistTargetType;
 import com.example.fitlink.waitlist.repository.WaitlistEntryRepository;
+import com.example.fitlink.common.notification.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -42,6 +43,7 @@ class WaitlistOfferWriter {
     private static final int OFFER_WINDOW_MINUTES = 30;
 
     private final WaitlistEntryRepository repo;
+    private final NotificationService notificationService;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     void offerToAll(List<WaitlistEntry> waiting) {
@@ -49,6 +51,13 @@ class WaitlistOfferWriter {
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(OFFER_WINDOW_MINUTES);
         waiting.forEach(e -> { e.setStatus(WaitlistStatus.OFFERED); e.setOfferExpiresAt(expiresAt); });
         repo.saveAll(waiting);
+
+        // Everyone waiting is offered at once and the first to confirm wins, so
+        // the notification has to carry the deadline to be worth anything.
+        waiting.forEach(e -> notificationService.notify(e.getClient().getUser().getId(),
+                "A spot opened up",
+                "A place you were waiting for is now available. You have "
+                        + OFFER_WINDOW_MINUTES + " minutes to confirm it before the offer expires."));
     }
 }
 
@@ -63,6 +72,7 @@ class WaitlistServiceImpl {
     private static final List<WaitlistStatus> ACTIVE_STATUSES = List.of(WaitlistStatus.WAITING, WaitlistStatus.OFFERED);
 
     private final WaitlistEntryRepository repo;
+    private final NotificationService notificationService;
     private final ClientProfileRepository clientProfileRepository;
     private final AvailabilitySlotRepository availabilitySlotRepository;
     private final ClassScheduleRepository classScheduleRepository;

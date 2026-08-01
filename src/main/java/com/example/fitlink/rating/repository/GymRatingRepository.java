@@ -27,6 +27,14 @@ public interface GymRatingRepository extends JpaRepository<GymRating, Long> {
     @Query("SELECT r FROM GymRating r WHERE r.moderationStatus = 'PENDING' ORDER BY r.createdAt DESC")
     List<GymRating> findPending();
 
+    /** One written review per client per gym — see the CoachRating equivalent. */
+    @Query("""
+            SELECT CASE WHEN COUNT(r) > 0 THEN true ELSE false END FROM GymRating r
+            WHERE r.client.id = :clientId AND r.gym.id = :gymId
+              AND r.reviewText IS NOT NULL AND TRIM(r.reviewText) <> ''
+            """)
+    boolean hasWrittenReview(@Param("clientId") Long clientId, @Param("gymId") Long gymId);
+
     @Query("SELECT AVG(r.stars) FROM GymRating r WHERE r.gym.id = :gymId")
     Double averageStarsForGym(@Param("gymId") Long gymId);
 

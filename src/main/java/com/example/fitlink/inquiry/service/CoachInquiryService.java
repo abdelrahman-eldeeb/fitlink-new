@@ -1,11 +1,13 @@
 package com.example.fitlink.inquiry.service;
 
+import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.inquiry.dto.InquiryDtos.*;
 import com.example.fitlink.inquiry.model.CoachInquiry;
 import com.example.fitlink.inquiry.model.InquiryStatus;
 import com.example.fitlink.inquiry.repository.CoachInquiryRepository;
+import com.example.fitlink.pkg.service.ClientPackageService;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.ClientProfileRepository;
@@ -24,6 +26,8 @@ public class CoachInquiryService {
     private final CoachInquiryRepository inquiryRepo;
     private final CoachProfileRepository coachProfileRepo;
     private final ClientProfileRepository clientProfileRepo;
+    private final BookingRepository bookingRepo;
+    private final ClientPackageService clientPackageService;
 
     @Transactional
     public InquiryResponse send(Long coachProfileId, SendInquiryRequest req) {
@@ -34,6 +38,14 @@ public class CoachInquiryService {
 
         if (Boolean.TRUE.equals(client.getBlockCoachInquiries())) {
             throw new ConflictException("This client is not accepting coach inquiries right now.");
+        }
+
+        // Inquiries are for reaching prospective clients only - once someone
+        // has actually trained with this coach or holds a package with
+        // them, there's nothing left to introduce.
+        if (bookingRepo.hasCompletedSessionWithCoach(client.getId(), coach.getId())
+                || clientPackageService.hasActivePackageWithCoach(client.getId(), coach.getId())) {
+            throw new ConflictException("This client has already trained with you or holds a package with you.");
         }
 
         CoachInquiry inquiry = inquiryRepo.save(CoachInquiry.builder()

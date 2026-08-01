@@ -23,7 +23,9 @@ public interface CoachProfileRepository extends JpaRepository<CoachProfile, Long
     /**
      * Case-insensitive match: name is prefix-only (so typing "o" finds
      * "Omar" but not "Mohamed" - live-search-as-you-type needs this to
-     * stay tight), city stays a partial/contains match.
+     * stay tight). City is now an independent Refine filter (AND), not
+     * folded into the free-text search (OR) - so searching a coach's name
+     * doesn't accidentally also match on their city, and vice versa.
      * Patterns must be pre-built with % wildcards, e.g. "omar%" / "%cairo%".
      * Passing the pattern from Java (not inside JPQL CONCAT) avoids
      * Hibernate 6 issues with LOWER(CONCAT(...)) in LIKE expressions.
@@ -33,11 +35,8 @@ public interface CoachProfileRepository extends JpaRepository<CoachProfile, Long
             SELECT DISTINCT c FROM CoachProfile c
             JOIN c.user u
             WHERE c.approvalStatus = 'APPROVED'
-              AND (
-                :search = ''
-                OR LOWER(u.fullName) LIKE :namePattern
-                OR LOWER(c.city)     LIKE :cityPattern
-              )
+              AND (:search = '' OR LOWER(u.fullName) LIKE :namePattern)
+              AND (:cityPattern IS NULL OR LOWER(c.city) LIKE :cityPattern)
               AND (
                 :specialtyId IS NULL
                 OR EXISTS (SELECT 1 FROM c.specialties s WHERE s.id = :specialtyId)

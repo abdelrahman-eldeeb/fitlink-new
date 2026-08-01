@@ -76,15 +76,18 @@ public class GymServiceImpl implements GymService {
     }
 
     /**
-     * Case-insensitive partial match on business name OR city.
+     * Prefix match on business name; city and classTypeId are independent
+     * Refine filters (AND), not folded into the free-text search (OR).
      * Blank search returns all approved gyms.
      */
     @Override
     @Transactional(readOnly = true)
-    public List<GymResponse> search(String search) {
+    public List<GymResponse> search(String search, String city, Long classTypeId) {
         String trimmed = search == null ? "" : search.trim();
-        String pattern = "%" + trimmed.toLowerCase() + "%";
-        return gymRepository.search(trimmed, pattern)
+        String namePattern = "%" + trimmed.toLowerCase() + "%";
+        String trimmedCity = city == null ? "" : city.trim();
+        String cityPattern = trimmedCity.isEmpty() ? null : "%" + trimmedCity.toLowerCase() + "%";
+        return gymRepository.search(trimmed, namePattern, cityPattern, classTypeId)
                 .stream().map(this::toResponse).toList();
     }
 

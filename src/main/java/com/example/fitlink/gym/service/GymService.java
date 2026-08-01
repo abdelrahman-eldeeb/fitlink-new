@@ -14,8 +14,8 @@ public interface GymService {
 
     GymResponse getByManagerUserId(Long userId);
 
-    /** Case-insensitive partial match on gym name OR city. */
-    List<GymResponse> search(String search);
+    /** Prefix match on gym name; city and classTypeId are independent Refine filters. */
+    List<GymResponse> search(String search, String city, Long classTypeId);
 
     GymResponse updateGym(Long gymId, UpdateGymRequest request);
 

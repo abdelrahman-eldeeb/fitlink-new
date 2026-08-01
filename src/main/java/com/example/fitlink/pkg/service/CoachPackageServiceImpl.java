@@ -55,6 +55,11 @@ public class CoachPackageServiceImpl implements CoachPackageService {
 
     private CoachPackage save(CoachProfile coach, CreateCoachPackageRequest request, boolean isOnline) {
         PackageType type = PackageType.valueOf(request.packageType());
+        // Online coaching is sold as a period of access, never as a session
+        // tally — that holds for independent and gym-affiliated coaches alike.
+        if (isOnline && type != PackageType.TIME_BASED) {
+            throw new ConflictException("Online packages are time-based only — set a duration in days.");
+        }
         if (type == PackageType.SESSION_COUNT && request.sessionCount() == null) {
             throw new ConflictException("Session count is required for a session-count package.");
         }

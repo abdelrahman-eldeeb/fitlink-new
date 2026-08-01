@@ -36,9 +36,25 @@ public interface PenaltyService {
     /** US-58a — a coach's own cancellation-penalty history. */
     List<PenaltyChargeResponse> listForCoach(Long coachProfileId);
 
+    /** Late-cancellation fees this coach was compensated with (money in, not owed). */
+    List<PenaltyChargeResponse> listCompensationForCoach(Long coachProfileId);
+
+    /** Late-cancellation fees this gym was compensated with. */
+    List<PenaltyChargeResponse> listCompensationForGym(Long gymId);
+
     /** US-62b — a gym's current penalty balance (negative = amount owed). */
     PenaltyBalanceResponse getGymBalance(Long gymId);
 
     /** Simulated payment, same convention as every other "pay" flow in this app. */
     PenaltyBalanceResponse payOff(Long clientProfileId);
+
+    /** A coach's current penalty balance (negative = amount owed). */
+    PenaltyBalanceResponse getCoachBalance(Long coachProfileId);
+
+    /** Simulated cash-out — pays a positive credit balance out to the coach and
+     *  resets it to zero. Rejected when there is nothing to redeem. */
+    PenaltyBalanceResponse redeemCoachCredit(Long coachProfileId);
+
+    /** Simulated cash-out of a gym's positive credit balance. */
+    PenaltyBalanceResponse redeemGymCredit(Long gymId);
 }

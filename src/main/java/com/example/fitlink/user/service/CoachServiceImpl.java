@@ -7,10 +7,12 @@ import com.example.fitlink.common.model.ApprovalStatus;
 import com.example.fitlink.pkg.repository.CoachPackageRepository;
 import com.example.fitlink.sessiontype.model.SessionCategory;
 import com.example.fitlink.sessiontype.repository.CoachSessionPricingRepository;
+import com.example.fitlink.sessiontype.repository.GymSessionPricingRepository;
 import com.example.fitlink.sessiontype.repository.SessionTypeRepository;
 import com.example.fitlink.specialty.model.Specialty;
 import com.example.fitlink.specialty.repository.SpecialtyRepository;
 import com.example.fitlink.user.dto.UserDtos.CoachProfileResponse;
+import com.example.fitlink.user.dto.UserDtos.SetCoachSessionShareRequest;
 import com.example.fitlink.user.dto.UserDtos.UpdateCoachProfileRequest;
 import com.example.fitlink.user.dto.UserDtos.UpdateCoachSpecialtiesRequest;
 import com.example.fitlink.user.model.ClientProfile;
@@ -33,6 +35,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class CoachServiceImpl implements CoachService {
 
+    private static final BigDecimal ONE_HUNDRED = new BigDecimal("100");
+
     private final CoachProfileRepository coachProfileRepository;
     private final SpecialtyRepository    specialtyRepository;
     private final ClientProfileRepository clientProfileRepository;
@@ -40,6 +44,7 @@ public class CoachServiceImpl implements CoachService {
     private final CoachPackageRepository coachPackageRepository;
     private final SessionTypeRepository sessionTypeRepository;
     private final CoachSessionPricingRepository coachSessionPricingRepository;
+    private final GymSessionPricingRepository gymSessionPricingRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -57,14 +62,18 @@ public class CoachServiceImpl implements CoachService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<CoachProfileResponse> search(String search, Long specialtyId, boolean onlineOnly) {
+    public List<CoachProfileResponse> search(String search, String city, Long specialtyId, boolean onlineOnly,
+            BigDecimal minRating, boolean availableOnly) {
         String trimmed = search == null ? "" : search.trim();
-        String lower = trimmed.toLowerCase();
-        String namePattern = lower + "%";
-        String cityPattern = "%" + lower + "%";
+        String namePattern = trimmed.toLowerCase() + "%";
+        String trimmedCity = city == null ? "" : city.trim();
+        String cityPattern = trimmedCity.isEmpty() ? null : "%" + trimmedCity.toLowerCase() + "%";
         return coachProfileRepository
                 .search(trimmed, namePattern, cityPattern, specialtyId, onlineOnly)
                 .stream()
+                .filter(c -> minRating == null
+                        || (c.getAverageRating() != null && c.getAverageRating().compareTo(minRating) >= 0))
+                .filter(c -> !availableOnly || hasUpcomingOpenSlot(c.getId()))
                 .sorted(Comparator.comparing(c -> c.getUser().getFullName()))
                 .map(this::toResponse)
                 .toList();
@@ -103,7 +112,6 @@ public class CoachServiceImpl implements CoachService {
         coach.setCity(request.city());
         coach.setBlockJobOffers(request.blockJobOffers());
         coach.setMinNoticeHours(request.minNoticeHours());
-        coach.setAllowClientWorkoutLogging(Boolean.TRUE.equals(request.allowClientWorkoutLogging()));
         return toResponse(coachProfileRepository.save(coach));
     }
 
@@ -125,13 +133,35 @@ public class CoachServiceImpl implements CoachService {
         coach.setAffiliatedGym(null);
         coach.setAffiliatedGymName(null);
         coach.setIsIndependent(true);
+        coach.setGymRevenueSharePercentage(null);
+        return toResponse(coachProfileRepository.save(coach));
+    }
+
+    @Override
+    @Transactional
+    public CoachProfileResponse setSessionShare(Long gymId, Long coachProfileId,
+                                                SetCoachSessionShareRequest request) {
+        CoachProfile coach = findCoach(coachProfileId);
+        if (coach.getAffiliatedGym() == null || !coach.getAffiliatedGym().getId().equals(gymId)) {
+            throw new ConflictException("This coach is not affiliated with your gym.");
+        }
+        BigDecimal coachShare = request.coachSharePercentage();
+        if (coachShare == null
+                || coachShare.compareTo(BigDecimal.ZERO) < 0
+                || coachShare.compareTo(ONE_HUNDRED) > 0) {
+            throw new IllegalArgumentException("The coach's share must be between 0 and 100 percent.");
+        }
+
+        // Persisted as the gym's cut — that is the direction PaymentServiceImpl
+        // splits by — so the UI's "coach keeps 60%" becomes a 40% gym share.
+        coach.setGymRevenueSharePercentage(ONE_HUNDRED.subtract(coachShare));
         return toResponse(coachProfileRepository.save(coach));
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<CoachProfileResponse> recommend(Long clientProfileId, BigDecimal minRating,
-            Boolean availableOnly, String search, Long specialtyId, Boolean onlineOnly,
+            Boolean availableOnly, String search, String cityFilter, Long specialtyId, Boolean onlineOnly,
             String packageType, Integer packageValue,
             BigDecimal packageMinPrice, BigDecimal packageMaxPrice) {
         ClientProfile client = clientProfileRepository.findById(clientProfileId)
@@ -154,8 +184,10 @@ public class CoachServiceImpl implements CoachService {
         // farthest" doesn't meaningfully apply to a boolean.
         String trimmed = search == null ? "" : search.trim();
         String lower = trimmed.toLowerCase();
+        String trimmedCityFilter = cityFilter == null ? "" : cityFilter.trim();
+        String cityFilterPattern = trimmedCityFilter.isEmpty() ? null : "%" + trimmedCityFilter.toLowerCase() + "%";
         List<CoachProfile> candidates = coachProfileRepository
-                .search(trimmed, lower + "%", "%" + lower + "%", specialtyId, Boolean.TRUE.equals(onlineOnly));
+                .search(trimmed, lower + "%", cityFilterPattern, specialtyId, Boolean.TRUE.equals(onlineOnly));
 
         return candidates.stream()
                 .filter(c -> !Boolean.TRUE.equals(availableOnly) || hasUpcomingOpenSlot(c.getId()))
@@ -166,7 +198,12 @@ public class CoachServiceImpl implements CoachService {
                 // Hard filter: once a package type is chosen, only coaches who
                 // actually offer that kind of package (or individual-session
                 // pricing) show up at all.
-                .filter(c -> packageType == null || offersPackageType(c.getId(), packageType, individualSessionTypeId))
+                .filter(c -> packageType == null || offersPackageType(c, packageType, individualSessionTypeId))
+                // Hard cutoff: a minimum price is a floor, not a preference — a
+                // coach whose every matching price sits below it is dropped
+                // rather than merely ranked lower.
+                .filter(c -> packageType == null || packageMinPrice == null
+                        || meetsMinPrice(c, packageType, packageMinPrice, individualSessionTypeId))
                 .sorted(Comparator.comparingDouble((CoachProfile c) -> matchScore(
                         c, goalIds, clientCity, minRating, packageType, packageValue,
                         packageMinPrice, packageMaxPrice, individualSessionTypeId)).reversed())
@@ -174,13 +211,41 @@ public class CoachServiceImpl implements CoachService {
                 .toList();
     }
 
-    private boolean offersPackageType(Long coachProfileId, String packageType, Long individualSessionTypeId) {
+    /** True when at least one of this coach's prices for the chosen type reaches
+     *  the client's minimum. An unpriced coach can't meet a floor, so is dropped. */
+    private boolean meetsMinPrice(CoachProfile coach, String packageType,
+            BigDecimal minPrice, Long individualSessionTypeId) {
+        if ("INDIVIDUAL_SESSION".equals(packageType)) {
+            BigDecimal price = resolveIndividualSessionPrice(coach, individualSessionTypeId);
+            return price != null && price.compareTo(minPrice) >= 0;
+        }
+        return coachPackageRepository.findActiveByCoachId(coach.getId()).stream()
+                .filter(p -> packageType.equals(p.getPackageType().name()))
+                .anyMatch(p -> p.getPrice() != null && p.getPrice().compareTo(minPrice) >= 0);
+    }
+
+    private boolean offersPackageType(CoachProfile coach, String packageType, Long individualSessionTypeId) {
         if ("INDIVIDUAL_SESSION".equals(packageType)) {
             return individualSessionTypeId != null
-                    && coachSessionPricingRepository.findByCoachIdAndSessionTypeId(coachProfileId, individualSessionTypeId).isPresent();
+                    && resolveIndividualSessionPrice(coach, individualSessionTypeId) != null;
         }
-        return coachPackageRepository.findActiveByCoachId(coachProfileId).stream()
+        return coachPackageRepository.findActiveByCoachId(coach.getId()).stream()
                 .anyMatch(p -> packageType.equals(p.getPackageType().name()));
+    }
+
+    /** A coach's effective individual-session price: their own configured
+     *  price, or - if they're gym-affiliated (gym-affiliated coaches don't
+     *  set their own individual price, see Availability.tsx/SessionTypeServiceImpl) -
+     *  their gym's blanket price for that session type. Without this
+     *  fallback, gym-affiliated coaches could never appear in individual-
+     *  session search results even once their gym has priced it. */
+    private BigDecimal resolveIndividualSessionPrice(CoachProfile coach, Long individualSessionTypeId) {
+        return coachSessionPricingRepository.findByCoachIdAndSessionTypeId(coach.getId(), individualSessionTypeId)
+                .map(p -> p.getPriceEgp())
+                .or(() -> coach.getAffiliatedGym() == null ? java.util.Optional.empty()
+                        : gymSessionPricingRepository.findByGymIdAndSessionTypeId(
+                                coach.getAffiliatedGym().getId(), individualSessionTypeId).map(p -> p.getPriceEgp()))
+                .orElse(null);
     }
 
     /** Higher score = closer match; results are sorted descending by this,
@@ -213,7 +278,7 @@ public class CoachServiceImpl implements CoachService {
         if ("INDIVIDUAL_SESSION".equals(packageType)) {
             if (packageMinPrice != null || packageMaxPrice != null) {
                 double distance = individualSessionPriceDistance(
-                        coach.getId(), individualSessionTypeId, packageMinPrice, packageMaxPrice);
+                        coach, individualSessionTypeId, packageMinPrice, packageMaxPrice);
                 score -= distance * 0.05;
             }
         } else if (packageType != null) {
@@ -240,12 +305,11 @@ public class CoachServiceImpl implements CoachService {
         return packages.stream().mapToDouble(p -> priceBandDistance(p.getPrice(), minPrice, maxPrice)).min().orElse(NO_MATCH_PENALTY);
     }
 
-    private double individualSessionPriceDistance(Long coachProfileId, Long sessionTypeId,
+    private double individualSessionPriceDistance(CoachProfile coach, Long sessionTypeId,
             BigDecimal minPrice, BigDecimal maxPrice) {
         if (sessionTypeId == null) return NO_MATCH_PENALTY;
-        return coachSessionPricingRepository.findByCoachIdAndSessionTypeId(coachProfileId, sessionTypeId)
-                .map(p -> priceBandDistance(p.getPriceEgp(), minPrice, maxPrice))
-                .orElse(NO_MATCH_PENALTY);
+        BigDecimal price = resolveIndividualSessionPrice(coach, sessionTypeId);
+        return price == null ? NO_MATCH_PENALTY : priceBandDistance(price, minPrice, maxPrice);
     }
 
     private double priceBandDistance(BigDecimal price, BigDecimal minPrice, BigDecimal maxPrice) {
@@ -318,8 +382,7 @@ public class CoachServiceImpl implements CoachService {
                 coach.getIsVerifiedTopCoach(),
                 coach.getAffiliatedGym() != null ? coach.getAffiliatedGym().getId() : null,
                 coach.getBlockJobOffers(),
-                coach.getMinNoticeHours(),
-                coach.getAllowClientWorkoutLogging()
+                coach.getMinNoticeHours()
         );
     }
 }

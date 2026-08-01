@@ -95,6 +95,8 @@ public class GymPositionServiceImpl implements GymPositionService {
                 position.getTitle(),
                 position.getGym().getId(),
                 position.getGym().getBusinessName(),
+                position.getGym().getCity(),
+                position.getGym().getAverageRating(),
                 position.getSpecialty() == null ? null : position.getSpecialty().getName(),
                 position.getStatus().name(),
                 position.getRequiredCount(),

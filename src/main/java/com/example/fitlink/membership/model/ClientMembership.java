@@ -2,6 +2,8 @@ package com.example.fitlink.membership.model;
 
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.user.model.ClientProfile;
+import com.example.fitlink.common.model.PaymentConfirmationStatus;
+import com.example.fitlink.common.model.PaymentMethod;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -48,4 +50,16 @@ public class ClientMembership {
     @CreationTimestamp
     @Column(name = "purchased_at", updatable = false)
     private LocalDateTime purchasedAt;
+
+    /** How this purchase was paid for — CASH is settled with the gym. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method", length = 10)
+    private PaymentMethod paymentMethod;
+
+    /** A CASH membership is unusable until the gym confirms the money arrived;
+     *  VISA is CONFIRMED on creation. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_confirmation_status", nullable = false, length = 10)
+    @Builder.Default
+    private PaymentConfirmationStatus paymentConfirmationStatus = PaymentConfirmationStatus.CONFIRMED;
 }

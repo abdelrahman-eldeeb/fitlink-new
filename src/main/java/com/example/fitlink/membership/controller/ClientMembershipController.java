@@ -22,6 +22,23 @@ public class ClientMembershipController {
         return ResponseEntity.status(HttpStatus.CREATED).body(clientMembershipService.purchase(request));
     }
 
+    /** Cash memberships awaiting this gym's confirmation that they were paid. */
+    @GetMapping("/api/gyms/{gymId}/membership-payments/pending")
+    public ResponseEntity<List<GymMembershipPurchaseResponse>> pendingPaymentsForGym(
+            @PathVariable Long gymId) {
+        return ResponseEntity.ok(clientMembershipService.listPendingPaymentsForGym(gymId));
+    }
+
+    @PatchMapping("/api/client-memberships/{clientMembershipId}/payment/confirm")
+    public ResponseEntity<ClientMembershipResponse> confirmPayment(@PathVariable Long clientMembershipId) {
+        return ResponseEntity.ok(clientMembershipService.confirmPayment(clientMembershipId));
+    }
+
+    @PatchMapping("/api/client-memberships/{clientMembershipId}/payment/reject")
+    public ResponseEntity<ClientMembershipResponse> rejectPayment(@PathVariable Long clientMembershipId) {
+        return ResponseEntity.ok(clientMembershipService.rejectPayment(clientMembershipId));
+    }
+
     @GetMapping("/api/clients/{clientProfileId}/memberships")
     public ResponseEntity<List<ClientMembershipResponse>> listForClient(@PathVariable Long clientProfileId) {
         return ResponseEntity.ok(clientMembershipService.listForClient(clientProfileId));

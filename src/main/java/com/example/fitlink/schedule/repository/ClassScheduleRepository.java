@@ -19,4 +19,13 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
     List<ClassSchedule> findByGymIdAndClassDateGreaterThanEqualOrderByClassDateAscStartTimeAsc(
             @Param("gymId") Long gymId,
             @Param("fromDate") LocalDate fromDate);
+
+    /** US-57d — every class currently assigned to this coach, newest first.
+     *  Rejected assignments are absent because rejecting clears the coach. */
+    @Query("""
+            SELECT cs FROM ClassSchedule cs
+            WHERE cs.coachProfile.id = :coachProfileId
+            ORDER BY cs.classDate DESC, cs.startTime DESC
+            """)
+    List<ClassSchedule> findByCoachProfileId(@Param("coachProfileId") Long coachProfileId);
 }

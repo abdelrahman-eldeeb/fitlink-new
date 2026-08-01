@@ -10,6 +10,8 @@ import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.booking.repository.SessionNoteRepository;
 import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.common.model.PaymentConfirmationStatus;
+import com.example.fitlink.common.notification.CreditNotifier;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.loyalty.service.LoyaltyPointsService;
 import com.example.fitlink.membership.model.ClientMembership;
@@ -20,6 +22,7 @@ import com.example.fitlink.pkg.service.ClientPackageService;
 import com.example.fitlink.pkg.service.PackageCancellationService;
 import com.example.fitlink.promo.model.PromoContextType;
 import com.example.fitlink.promo.service.PromoRedemptionService;
+import com.example.fitlink.schedule.repository.ClassRegistrationRepository;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.ClientProfileRepository;
@@ -50,7 +53,9 @@ public class BookingServiceImpl implements BookingService {
     private final ClientPackageService        clientPackageService;
     private final PackageCancellationService  packageCancellationService;
     private final PromoRedemptionService      promoRedemptionService;
+    private final ClassRegistrationRepository classRegistrationRepository;
     private final LoyaltyPointsService        loyaltyPointsService;
+    private final CreditNotifier              creditNotifier;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @Override
@@ -88,13 +93,24 @@ public class BookingServiceImpl implements BookingService {
         }
 
         // ── Rule 1: one session per day per coach ─────────────────────────────
+        // Prepaid access is exempt: a client on a package or membership has
+        // already paid for the entitlement, and capping it at one session a day
+        // would make it unusable for anyone training twice in a day.
+        boolean prepaid = request.clientPackageId() != null || request.clientMembershipId() != null;
         LocalDateTime dayStart = slot.getSlotDate().atStartOfDay();
         LocalDateTime dayEnd   = dayStart.plusDays(1);
-        if (bookingRepository.existsByClientIdAndCoachIdBetween(
+        if (!prepaid && bookingRepository.existsByClientIdAndCoachIdBetween(
                 clientId, coachId, dayStart, dayEnd)) {
             throw new ConflictException(
                     "You already have a booking with this coach on " + slot.getSlotDate()
                     + ". Only one session per day is allowed.");
+        }
+
+        // ── Rule 1b: can't overlap a class the client is already registered for ──
+        if (classRegistrationRepository.existsOverlappingForClient(
+                clientId, slot.getSlotDate(), slot.getStartTime(), slot.getEndTime())) {
+            throw new ConflictException(
+                    "You already have a class registered at this time. Please choose a different slot.");
         }
 
         // ── Rule 2: assessment only for first-time clients ────────────────────
@@ -114,7 +130,8 @@ public class BookingServiceImpl implements BookingService {
         // actual decrement happens at completion time (see completeBooking).
         ClientPackage clientPackage = null;
         if (request.clientPackageId() != null) {
-            clientPackage = clientPackageService.requireValidCredit(request.clientPackageId(), isOnline(sessionType));
+            clientPackage = clientPackageService.requireValidCredit(
+                    request.clientPackageId(), isOnline(sessionType), coachId);
         }
 
         boolean useCredit = Boolean.TRUE.equals(request.useCredit());
@@ -127,7 +144,7 @@ public class BookingServiceImpl implements BookingService {
             }
         }
 
-        // A gym membership covers one free in-person session per day —
+        // A gym membership covers unlimited free in-person sessions —
         // mutually exclusive with every other payment method.
         ClientMembership clientMembership = null;
         if (request.clientMembershipId() != null) {
@@ -143,16 +160,26 @@ public class BookingServiceImpl implements BookingService {
             if (clientMembership.getExpiresAt().isBefore(LocalDateTime.now())) {
                 throw new ConflictException("This membership has expired.");
             }
+            if (clientMembership.getPaymentConfirmationStatus() != PaymentConfirmationStatus.CONFIRMED) {
+                throw new ConflictException(
+                        clientMembership.getPaymentConfirmationStatus() == PaymentConfirmationStatus.PENDING
+                        ? "This membership isn't active yet — your cash payment still needs to be confirmed."
+                        : "This membership was cancelled because the payment wasn't confirmed.");
+            }
             CoachProfile coach = slot.getCoach();
             if (coach.getAffiliatedGym() == null
                     || !coach.getAffiliatedGym().getId().equals(clientMembership.getGym().getId())) {
                 throw new ConflictException("This membership isn't valid with this coach.");
             }
+            // A coach-specific tier fixes who trains you for the life of the
+            // membership; a general tier covers any coach at the gym.
+            CoachProfile tierCoach = clientMembership.getMembershipTier().getCoachProfile();
+            if (tierCoach != null && !tierCoach.getId().equals(coach.getId())) {
+                throw new ConflictException("This membership is only valid for sessions with "
+                        + tierCoach.getUser().getFullName() + ".");
+            }
             if (isOnline(sessionType)) {
                 throw new ConflictException("Memberships only cover in-person sessions.");
-            }
-            if (bookingRepository.existsMembershipFundedBookingForClientOnDay(clientId, dayStart, dayEnd)) {
-                throw new ConflictException("You've already used your membership to book a session today.");
             }
         }
 
@@ -165,7 +192,9 @@ public class BookingServiceImpl implements BookingService {
                 .status(BookingStatus.CONFIRMED)
                 .scheduledStart(LocalDateTime.of(slot.getSlotDate(), slot.getStartTime()))
                 .scheduledEnd(LocalDateTime.of(slot.getSlotDate(), slot.getEndTime()))
-                .price(clientMembership != null ? BigDecimal.ZERO : request.price())
+                // Prepaid at purchase time, so the booking itself costs nothing.
+                .price(clientMembership != null || clientPackage != null
+                        ? BigDecimal.ZERO : request.price())
                 .clientPackage(clientPackage)
                 .clientMembership(clientMembership)
                 .coachAssignmentPending(Boolean.TRUE.equals(request.randomCoach()))
@@ -174,6 +203,8 @@ public class BookingServiceImpl implements BookingService {
         if (useCredit) {
             client.setCreditBalance(client.getCreditBalance().subtract(request.price()));
             clientProfileRepository.save(client);
+            creditNotifier.debited(client.getUser().getId(), request.price(),
+                    "a session with " + slot.getCoach().getUser().getFullName());
         } else if (request.promoCode() != null && !request.promoCode().isBlank()
                 && clientPackage == null && clientMembership == null) {
             // US-17 — package/credit/membership-covered bookings don't take a
@@ -312,6 +343,8 @@ public class BookingServiceImpl implements BookingService {
                 && booking.getPrice() != null && booking.getPrice().compareTo(BigDecimal.ZERO) > 0) {
             ClientProfile client = booking.getClient();
             client.setCreditBalance(client.getCreditBalance().add(booking.getPrice()));
+            creditNotifier.credited(client.getUser().getId(), booking.getPrice(),
+                    "your cancelled session was refunded");
             clientProfileRepository.save(client);
         }
 
@@ -418,8 +451,7 @@ public class BookingServiceImpl implements BookingService {
                 booking.getCompletedBy(),
                 booking.getClientPackage() != null ? booking.getClientPackage().getId() : null,
                 booking.getCoachAssignmentPending(),
-                booking.getClientMembership() != null ? booking.getClientMembership().getId() : null,
-                booking.getCoach().getAllowClientWorkoutLogging()
+                booking.getClientMembership() != null ? booking.getClientMembership().getId() : null
         );
     }
 

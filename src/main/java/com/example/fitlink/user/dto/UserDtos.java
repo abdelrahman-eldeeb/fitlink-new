@@ -87,8 +87,7 @@ public final class UserDtos {
             String experienceDescription,
             String city,
             Boolean blockJobOffers,
-            Integer minNoticeHours,
-            Boolean allowClientWorkoutLogging
+            Integer minNoticeHours
     ) {}
 
     public record CoachProfileResponse(
@@ -115,12 +114,16 @@ public final class UserDtos {
             Boolean isVerifiedTopCoach,
             Long    affiliatedGymId,        // null unless affiliated with a platform gym (not free-text "Other")
             Boolean blockJobOffers,
-            Integer minNoticeHours,          // US-44 — null means no minimum notice required
-            Boolean allowClientWorkoutLogging // US-56
+            Integer minNoticeHours          // US-44 — null means no minimum notice required
     ) {}
 
     public record UpdateCoachSpecialtiesRequest(List<Long> specialtyIds) {}
     public record UpdateClientFitnessGoalsRequest(List<Long> specialtyIds) {}
     public record RejectRequest(String reason) {}
     public record SetGymRevenueShareRequest(BigDecimal percentage) {}
+
+    /** What the COACH keeps of each session price, 0-100. Stored inverted as
+     *  CoachProfile.gymRevenueSharePercentage (the gym's cut), which is what
+     *  PaymentServiceImpl splits payments by. */
+    public record SetCoachSessionShareRequest(BigDecimal coachSharePercentage) {}
 }

@@ -15,16 +15,27 @@ public interface GymRepository extends JpaRepository<Gym, Long> {
 
     List<Gym> findByApprovalStatus(ApprovalStatus status);
 
+    /** City is an independent Refine filter (AND), not folded into the
+     *  free-text name search (OR) - see CoachProfileRepository.search for
+     *  the same split. classTypeId matches gyms that have at least one
+     *  active class of that session type, the same "does this profile
+     *  offer X" EXISTS pattern used for coach specialties. */
     @Query("""
-            SELECT g FROM Gym g
+            SELECT DISTINCT g FROM Gym g
             WHERE g.approvalStatus = 'APPROVED'
+              AND (:search = '' OR LOWER(g.businessName) LIKE :namePattern)
+              AND (:cityPattern IS NULL OR LOWER(g.city) LIKE :cityPattern)
               AND (
-                :search = ''
-                OR LOWER(g.businessName) LIKE :pattern
-                OR LOWER(g.city)         LIKE :pattern
+                :classTypeId IS NULL
+                OR EXISTS (
+                    SELECT 1 FROM ClassSchedule cs
+                    WHERE cs.gym = g AND cs.sessionType.id = :classTypeId AND cs.isActive = true
+                )
               )
             """)
     List<Gym> search(
-            @Param("search")  String search,
-            @Param("pattern") String pattern);
+            @Param("search")      String search,
+            @Param("namePattern") String namePattern,
+            @Param("cityPattern") String cityPattern,
+            @Param("classTypeId") Long classTypeId);
 }

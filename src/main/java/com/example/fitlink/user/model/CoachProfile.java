@@ -120,12 +120,6 @@ public class CoachProfile {
     @Builder.Default
     private Boolean flaggedForReview = false;
 
-    /** US-56 — when true, clients booked with this coach may log their own
-     *  completed-exercise performance against a session. */
-    @Column(name = "allow_client_workout_logging", nullable = false)
-    @Builder.Default
-    private Boolean allowClientWorkoutLogging = false;
-
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

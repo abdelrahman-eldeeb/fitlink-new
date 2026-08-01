@@ -24,4 +24,13 @@ public interface ClassScheduleService {
      *  flat penalty is charged to the gym if this happens within 2 hours of
      *  the class start time. */
     ClassScheduleResponse deactivate(Long classScheduleId, Long gymId);
+
+    /** US-57d — every class assigned to this coach, pending and accepted. */
+    List<ClassScheduleResponse> listForCoach(Long coachProfileId);
+
+    /** US-57d — coach commits to running an assigned class. */
+    ClassScheduleResponse acceptAssignment(Long classScheduleId, Long coachProfileId);
+
+    /** US-57d — coach declines: the class is unassigned and returns to the gym. */
+    ClassScheduleResponse rejectAssignment(Long classScheduleId, Long coachProfileId);
 }

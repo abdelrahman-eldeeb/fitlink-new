@@ -1,6 +1,7 @@
 package com.example.fitlink.penalty.service;
 
 import com.example.fitlink.booking.model.Booking;
+import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.notification.NotificationService;
 import com.example.fitlink.common.util.CancellationWindow;
@@ -50,13 +51,19 @@ public class PenaltyServiceImpl implements PenaltyService {
     @Transactional
     public void chargeForLateBookingCancellation(Booking booking) {
         if (!CancellationWindow.isWithinPenaltyWindow(booking.getScheduledStart())) return;
+        // Prepaid access — the client already paid for the package or membership
+        // up front, so there is no session fee to take a cancellation cut of.
+        // Stated explicitly rather than relying on the booking's zero price,
+        // so the exemption survives any change to how prepaid bookings are priced.
+        if (booking.getClientPackage() != null || booking.getClientMembership() != null) return;
 
         CoachProfile coach = booking.getCoach();
-        charge(booking.getClient(), booking.getPrice(), booking, null, coach, null);
+        BigDecimal compensation = charge(booking.getClient(), booking.getPrice(), booking, null, coach, null);
+        if (compensation == null) return;
 
         notificationService.notify(coach.getUser().getId(), "Late cancellation",
                 "A client cancelled a session with you within 2 hours of the start time. "
-                        + "A penalty fee has been charged to compensate you.");
+                        + "EGP " + compensation + " has been credited to your account to compensate you.");
     }
 
     @Override
@@ -68,20 +75,36 @@ public class PenaltyServiceImpl implements PenaltyService {
 
         BigDecimal price = schedule.getPriceEgp() != null ? schedule.getPriceEgp() : BigDecimal.ZERO;
         Gym gym = schedule.getGym();
-        charge(registration.getClient(), price, null, registration, null, gym);
+        BigDecimal compensation = charge(registration.getClient(), price, null, registration, null, gym);
+        if (compensation == null) return;
 
         notificationService.notify(gym.getManager().getId(), "Late cancellation",
                 "A client cancelled a class registration within 2 hours of the start time. "
-                        + "A penalty fee has been charged to compensate your gym.");
+                        + "EGP " + compensation + " has been credited to your gym to compensate you.");
     }
 
-    private void charge(ClientProfile client, BigDecimal price, Booking booking,
-                         ClassRegistration registration, CoachProfile coach, Gym gym) {
-        if (price == null || price.compareTo(BigDecimal.ZERO) <= 0) return;
+    /** Returns the fee charged (and credited to the counterparty), or null when
+     *  the booking/class was free and there was nothing to charge. */
+    private BigDecimal charge(ClientProfile client, BigDecimal price, Booking booking,
+                              ClassRegistration registration, CoachProfile coach, Gym gym) {
+        if (price == null || price.compareTo(BigDecimal.ZERO) <= 0) return null;
 
         BigDecimal amount = price.multiply(PENALTY_RATE);
         client.setCreditBalance(client.getCreditBalance().subtract(amount));
         clientProfileRepository.save(client);
+
+        // The fee exists to compensate whoever lost the slot, so the same amount
+        // moves across to them — a coach for a booking, the gym for a class.
+        // Without this the charge was only ever a debit and the "to compensate
+        // you" notification was not backed by any actual credit.
+        if (coach != null) {
+            coach.setCreditBalance(coach.getCreditBalance().add(amount));
+            coachProfileRepository.save(coach);
+        }
+        if (gym != null) {
+            gym.setCreditBalance(gym.getCreditBalance().add(amount));
+            gymRepository.save(gym);
+        }
 
         penaltyChargeRepository.save(PenaltyCharge.builder()
                 .client(client)
@@ -96,6 +119,7 @@ public class PenaltyServiceImpl implements PenaltyService {
         notificationService.notify(client.getUser().getId(), "Late cancellation fee",
                 "You cancelled within 2 hours of the start time, so a penalty fee of EGP "
                         + amount + " was added to your account.");
+        return amount;
     }
 
     @Override
@@ -166,6 +190,18 @@ public class PenaltyServiceImpl implements PenaltyService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<PenaltyChargeResponse> listCompensationForCoach(Long coachProfileId) {
+        return penaltyChargeRepository.findByCoachIdAsBeneficiary(coachProfileId).stream().map(this::toResponse).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PenaltyChargeResponse> listCompensationForGym(Long gymId) {
+        return penaltyChargeRepository.findByGymIdAsBeneficiary(gymId).stream().map(this::toResponse).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public PenaltyBalanceResponse getGymBalance(Long gymId) {
         Gym gym = gymRepository.findById(gymId)
                 .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + gymId));
@@ -186,6 +222,57 @@ public class PenaltyServiceImpl implements PenaltyService {
         client.setCreditBalance(client.getCreditBalance().max(BigDecimal.ZERO));
         clientProfileRepository.save(client);
         return new PenaltyBalanceResponse(client.getCreditBalance());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PenaltyBalanceResponse getCoachBalance(Long coachProfileId) {
+        return new PenaltyBalanceResponse(findCoach(coachProfileId).getCreditBalance());
+    }
+
+    /** Simulated cash-out — the mirror of payOff: where payOff clears what is
+     *  owed, this pays out what is owned and leaves the balance at zero. */
+    @Override
+    @Transactional
+    public PenaltyBalanceResponse redeemCoachCredit(Long coachProfileId) {
+        CoachProfile coach = findCoach(coachProfileId);
+        BigDecimal redeemed = requireRedeemable(coach.getCreditBalance());
+
+        coach.setCreditBalance(BigDecimal.ZERO);
+        coachProfileRepository.save(coach);
+
+        notificationService.notify(coach.getUser().getId(), "Credit redeemed",
+                "EGP " + redeemed + " has been paid out from your FitLink credit balance.");
+        return new PenaltyBalanceResponse(coach.getCreditBalance());
+    }
+
+    @Override
+    @Transactional
+    public PenaltyBalanceResponse redeemGymCredit(Long gymId) {
+        Gym gym = gymRepository.findById(gymId)
+                .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + gymId));
+        BigDecimal redeemed = requireRedeemable(gym.getCreditBalance());
+
+        gym.setCreditBalance(BigDecimal.ZERO);
+        gymRepository.save(gym);
+
+        notificationService.notify(gym.getManager().getId(), "Credit redeemed",
+                "EGP " + redeemed + " has been paid out from your FitLink credit balance.");
+        return new PenaltyBalanceResponse(gym.getCreditBalance());
+    }
+
+    /** Only a strictly positive balance is redeemable — a zero or negative one
+     *  means there is nothing owned to pay out. */
+    private BigDecimal requireRedeemable(BigDecimal balance) {
+        if (balance.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ConflictException("There is no credit available to redeem.");
+        }
+        return balance;
+    }
+
+    private CoachProfile findCoach(Long coachProfileId) {
+        return coachProfileRepository.findById(coachProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + coachProfileId));
     }
 
     private ClientProfile findClient(Long clientProfileId) {

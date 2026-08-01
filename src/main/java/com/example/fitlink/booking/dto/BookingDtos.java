@@ -56,8 +56,7 @@ public final class BookingDtos {
             String completedBy,   // "COACH" | "SYSTEM" | null
             Long clientPackageId, // US-16a — null for a regular paid booking
             Boolean coachAssignmentPending,
-            Long clientMembershipId, // null unless this session was covered by a gym membership
-            Boolean coachAllowsWorkoutLogging // US-56
+            Long clientMembershipId // null unless this session was covered by a gym membership
     ) {
     }
 

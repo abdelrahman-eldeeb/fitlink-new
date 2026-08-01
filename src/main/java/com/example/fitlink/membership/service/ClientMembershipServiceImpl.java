@@ -1,6 +1,9 @@
 package com.example.fitlink.membership.service;
 
 import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.common.model.PaymentConfirmationStatus;
+import com.example.fitlink.common.model.PaymentMethod;
+import com.example.fitlink.common.notification.NotificationService;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.membership.dto.MembershipDtos.ClientMembershipResponse;
 import com.example.fitlink.membership.dto.MembershipDtos.GymMembershipPurchaseResponse;
@@ -9,6 +12,7 @@ import com.example.fitlink.membership.model.ClientMembership;
 import com.example.fitlink.membership.model.MembershipTier;
 import com.example.fitlink.membership.repository.ClientMembershipRepository;
 import com.example.fitlink.membership.repository.MembershipTierRepository;
+import com.example.fitlink.pkg.service.ClientPackageService;
 import com.example.fitlink.promo.model.PromoContextType;
 import com.example.fitlink.promo.service.PromoRedemptionService;
 import com.example.fitlink.user.model.ClientProfile;
@@ -28,7 +32,9 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
     private final ClientMembershipRepository clientMembershipRepository;
     private final MembershipTierRepository   membershipTierRepository;
     private final ClientProfileRepository    clientProfileRepository;
+    private final ClientPackageService       clientPackageService;
     private final PromoRedemptionService     promoRedemptionService;
+    private final NotificationService        notificationService;
 
     @Override
     @Transactional
@@ -44,13 +50,16 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
 
         LocalDateTime now = LocalDateTime.now();
 
-        // A client can only have one active membership per gym at a time.
-        boolean hasActiveMembershipAtGym = clientMembershipRepository
-                .findByClientIdAndGymId(client.getId(), tier.getGym().getId()).stream()
-                .anyMatch(m -> m.getExpiresAt().isAfter(now));
-        if (hasActiveMembershipAtGym) {
-            throw new ConflictException("You already have an active membership at this gym.");
+        // One live purchase per gym — an active membership OR an active package
+        // with any of that gym's coaches blocks buying another. Same rule the
+        // package side enforces, so the two can't be stacked in either order.
+        if (clientPackageService.hasActivePurchaseAtGym(client.getId(), tier.getGym().getId())) {
+            throw new ConflictException(
+                    "You already have an active package or membership with " + tier.getGym().getBusinessName()
+                    + ". Use it up or let it expire before buying another.");
         }
+
+        PaymentMethod method = PaymentMethod.from(request.paymentMethod());
 
         ClientMembership saved = clientMembershipRepository.save(ClientMembership.builder()
                 .client(client)
@@ -59,6 +68,11 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
                 .startsAt(now)
                 .expiresAt(now.plusDays(tier.getDurationDays()))
                 .pricePaid(tier.getPrice())
+                .paymentMethod(method)
+                // Cash hasn't changed hands yet — the gym confirms receipt
+                // before the membership can cover any session.
+                .paymentConfirmationStatus(method == PaymentMethod.CASH
+                        ? PaymentConfirmationStatus.PENDING : PaymentConfirmationStatus.CONFIRMED)
                 .build());
 
         if (request.promoCode() != null && !request.promoCode().isBlank()) {
@@ -68,7 +82,75 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
             saved = clientMembershipRepository.save(saved);
         }
 
+        if (saved.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED) {
+            notificationService.notify(client.getUser().getId(), "Membership added",
+                    "\"" + tier.getName() + "\" at " + tier.getGym().getBusinessName()
+                            + " is now in My Memberships, valid until "
+                            + saved.getExpiresAt().toLocalDate() + ".");
+        }
+
         return toResponse(saved);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<GymMembershipPurchaseResponse> listPendingPaymentsForGym(Long gymId) {
+        return clientMembershipRepository.findPendingPaymentByGymId(gymId).stream()
+                .map(this::toGymResponse).toList();
+    }
+
+    @Override
+    @Transactional
+    public ClientMembershipResponse confirmPayment(Long clientMembershipId) {
+        ClientMembership m = requirePendingPayment(clientMembershipId);
+        m.setPaymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED);
+        ClientMembership saved = clientMembershipRepository.save(m);
+
+        notificationService.notify(saved.getClient().getUser().getId(), "Membership activated",
+                "Your cash payment for \"" + saved.getMembershipTier().getName()
+                        + "\" was confirmed. Your membership is now active.");
+        return toResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public ClientMembershipResponse rejectPayment(Long clientMembershipId) {
+        ClientMembership m = requirePendingPayment(clientMembershipId);
+        m.setPaymentConfirmationStatus(PaymentConfirmationStatus.REJECTED);
+        ClientMembership saved = clientMembershipRepository.save(m);
+
+        notificationService.notify(saved.getClient().getUser().getId(), "Membership not activated",
+                "Your cash payment for \"" + saved.getMembershipTier().getName()
+                        + "\" wasn't confirmed, so the purchase was cancelled. "
+                        + "You can buy it again once the payment is settled.");
+        return toResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public int sweepStalePendingPayments(int afterDays) {
+        LocalDateTime cutoff = LocalDateTime.now().minusDays(afterDays);
+        List<ClientMembership> stale = clientMembershipRepository.findPendingPaymentBefore(cutoff);
+        for (ClientMembership m : stale) {
+            m.setPaymentConfirmationStatus(PaymentConfirmationStatus.REJECTED);
+            notificationService.notify(m.getClient().getUser().getId(), "Membership purchase expired",
+                    "Your cash payment for \"" + m.getMembershipTier().getName() + "\" wasn't confirmed "
+                            + "within " + afterDays + " days, so the purchase was cancelled. "
+                            + "You can buy it again whenever you're ready.");
+        }
+        clientMembershipRepository.saveAll(stale);
+        return stale.size();
+    }
+
+    /** One-shot: a settled purchase can't be flipped later. */
+    private ClientMembership requirePendingPayment(Long clientMembershipId) {
+        ClientMembership m = clientMembershipRepository.findById(clientMembershipId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Membership not found: " + clientMembershipId));
+        if (m.getPaymentConfirmationStatus() != PaymentConfirmationStatus.PENDING) {
+            throw new ConflictException("This purchase has already been settled.");
+        }
+        return m;
     }
 
     @Override
@@ -80,7 +162,11 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
     @Override
     @Transactional(readOnly = true)
     public List<GymMembershipPurchaseResponse> listForGym(Long gymId) {
-        return clientMembershipRepository.findByGymId(gymId).stream().map(m -> new GymMembershipPurchaseResponse(
+        return clientMembershipRepository.findByGymId(gymId).stream().map(this::toGymResponse).toList();
+    }
+
+    private GymMembershipPurchaseResponse toGymResponse(ClientMembership m) {
+        return new GymMembershipPurchaseResponse(
                 m.getId(),
                 m.getClient().getId(),
                 m.getClient().getUser().getFullName(),
@@ -90,7 +176,7 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
                 m.getExpiresAt(),
                 m.getPricePaid(),
                 m.getPurchasedAt()
-        )).toList();
+        );
     }
 
     private ClientMembershipResponse toResponse(ClientMembership m) {
@@ -103,7 +189,9 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
                 m.getStartsAt(),
                 m.getExpiresAt(),
                 m.getPricePaid(),
-                m.getPurchasedAt()
+                m.getPurchasedAt(),
+                m.getPaymentMethod() != null ? m.getPaymentMethod().name() : null,
+                m.getPaymentConfirmationStatus().name()
         );
     }
 }

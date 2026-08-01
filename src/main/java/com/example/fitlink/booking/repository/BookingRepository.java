@@ -87,20 +87,17 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     /** Auto-completion timeout: sessions still CONFIRMED well past their end time. */
     List<Booking> findByStatusAndScheduledEndBefore(BookingStatus status, LocalDateTime cutoff);
 
-    /** A client's gym membership covers at most one free session per day. */
+    /** Confirmed sessions starting inside the reminder window that haven't
+     *  been reminded yet. The sent-marker is what makes this exactly-once. */
     @Query("""
-            SELECT CASE WHEN COUNT(b) > 0 THEN true ELSE false END
-            FROM Booking b
-            WHERE b.client.id           = :clientId
-              AND b.clientMembership IS NOT NULL
-              AND b.scheduledStart     >= :dayStart
-              AND b.scheduledStart      < :dayEnd
-              AND b.status             <> 'CANCELLED'
+            SELECT b FROM Booking b
+            WHERE b.status = 'CONFIRMED'
+              AND b.reminderSentAt IS NULL
+              AND b.scheduledStart > :now
+              AND b.scheduledStart <= :until
             """)
-    boolean existsMembershipFundedBookingForClientOnDay(
-            @Param("clientId") Long clientId,
-            @Param("dayStart") LocalDateTime dayStart,
-            @Param("dayEnd")   LocalDateTime dayEnd);
+    List<Booking> findDueForReminder(@Param("now") LocalDateTime now,
+                                     @Param("until") LocalDateTime until);
 
     /** US-29b — a coach's booking history within a reporting window. */
     @Query("SELECT b FROM Booking b WHERE b.coach.id = :coachId AND b.scheduledStart >= :since")
@@ -109,4 +106,19 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     /** US-32a — platform-wide booking volume in a reporting window. */
     @Query("SELECT b FROM Booking b WHERE b.scheduledStart >= :since")
     List<Booking> findAllSince(@Param("since") LocalDateTime since);
+
+    /** A client can't have a session and a class registered over the same
+     *  time window, regardless of coach - used when registering for a class. */
+    @Query("""
+            SELECT CASE WHEN COUNT(b) > 0 THEN true ELSE false END
+            FROM Booking b
+            WHERE b.client.id       = :clientId
+              AND b.status         <> 'CANCELLED'
+              AND b.scheduledStart  < :end
+              AND b.scheduledEnd    > :start
+            """)
+    boolean existsOverlappingForClient(
+            @Param("clientId") Long clientId,
+            @Param("start")    LocalDateTime start,
+            @Param("end")      LocalDateTime end);
 }

@@ -83,6 +83,15 @@ public class ClassScheduleController {
         return ResponseEntity.ok(classScheduleService.deactivate(classScheduleId, gymId));
     }
 
+    /** Gym-side "mark as completed" — bulk-attends every still-REGISTERED
+     *  registrant, mirroring a coach completing a session. */
+    @PatchMapping("/api/gyms/{gymId}/classes/{classScheduleId}/complete")
+    public ResponseEntity<Void> markCompleted(
+            @PathVariable Long gymId, @PathVariable Long classScheduleId) {
+        classRegistrationService.markAllAttendedForClass(classScheduleId, gymId);
+        return ResponseEntity.noContent().build();
+    }
+
     /** Roster for a gym: who's registered for one of its classes. */
     @GetMapping("/api/classes/{classScheduleId}/registrations")
     @Transactional(readOnly = true)
@@ -105,6 +114,24 @@ public class ClassScheduleController {
      * Returns every registration (past and upcoming) so MyBookings can display them
      * alongside 1-on-1 session bookings with the same card structure.
      */
+    /** US-57d — the coach's own "My Classes" list (pending + accepted). */
+    @GetMapping("/api/coaches/{coachProfileId}/classes")
+    public ResponseEntity<List<ClassScheduleResponse>> listForCoach(@PathVariable Long coachProfileId) {
+        return ResponseEntity.ok(classScheduleService.listForCoach(coachProfileId));
+    }
+
+    @PatchMapping("/api/coaches/{coachProfileId}/classes/{classScheduleId}/accept")
+    public ResponseEntity<ClassScheduleResponse> acceptAssignment(
+            @PathVariable Long coachProfileId, @PathVariable Long classScheduleId) {
+        return ResponseEntity.ok(classScheduleService.acceptAssignment(classScheduleId, coachProfileId));
+    }
+
+    @PatchMapping("/api/coaches/{coachProfileId}/classes/{classScheduleId}/reject")
+    public ResponseEntity<ClassScheduleResponse> rejectAssignment(
+            @PathVariable Long coachProfileId, @PathVariable Long classScheduleId) {
+        return ResponseEntity.ok(classScheduleService.rejectAssignment(classScheduleId, coachProfileId));
+    }
+
     @GetMapping("/api/clients/{clientProfileId}/class-registrations")
     @Transactional(readOnly = true)
     public ResponseEntity<List<ClientClassRegistrationResponse>> getClientRegistrations(
@@ -120,7 +147,12 @@ public class ClassScheduleController {
                                 r.getClassSchedule().getStartTime().toString().substring(0, 5),
                                 r.getClassSchedule().getEndTime().toString().substring(0, 5),
                                 r.getClassSchedule().getGym().getBusinessName(),
-                                String.valueOf(r.getStatus())  // works for String or enum
+                                String.valueOf(r.getStatus()),  // works for String or enum
+                                r.getClassSchedule().getCoachProfile() == null ? null
+                                        : r.getClassSchedule().getCoachProfile().getId(),
+                                r.getClassSchedule().getCoachProfile() == null ? null
+                                        : r.getClassSchedule().getCoachProfile().getUser().getFullName(),
+                                r.getClassSchedule().getGym().getId()
                         ))
                         .toList();
 

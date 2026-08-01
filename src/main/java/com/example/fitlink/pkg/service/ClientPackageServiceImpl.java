@@ -2,13 +2,18 @@ package com.example.fitlink.pkg.service;
 
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.common.model.PaymentMethod;
+import com.example.fitlink.common.notification.NotificationService;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.pkg.dto.PackageDtos.ClientPackageResponse;
 import com.example.fitlink.pkg.dto.PackageDtos.CoachPackageClientResponse;
 import com.example.fitlink.pkg.dto.PackageDtos.PurchasePackageRequest;
+import com.example.fitlink.gym.model.Gym;
+import com.example.fitlink.membership.repository.ClientMembershipRepository;
 import com.example.fitlink.pkg.model.ClientPackage;
 import com.example.fitlink.pkg.model.CoachPackage;
 import com.example.fitlink.pkg.model.PackageType;
+import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import com.example.fitlink.pkg.repository.ClientPackageRepository;
 import com.example.fitlink.pkg.repository.CoachPackageRepository;
 import com.example.fitlink.promo.model.PromoContextType;
@@ -31,7 +36,9 @@ public class ClientPackageServiceImpl implements ClientPackageService {
     private final CoachPackageRepository  coachPackageRepository;
     private final ClientProfileRepository clientProfileRepository;
     private final BookingRepository       bookingRepository;
+    private final ClientMembershipRepository clientMembershipRepository;
     private final PromoRedemptionService  promoRedemptionService;
+    private final NotificationService     notificationService;
 
     @Override
     @Transactional
@@ -51,6 +58,18 @@ public class ClientPackageServiceImpl implements ClientPackageService {
             throw new ConflictException("You already have an active package with this coach.");
         }
 
+        // One live purchase per gym: an active package with any of that gym's
+        // coaches, or an active membership there, blocks buying another. An
+        // independent coach has no gym, so only the per-coach rule above applies.
+        Gym gym = coachPackage.getCoach().getAffiliatedGym();
+        if (gym != null && hasActivePurchaseAtGym(client.getId(), gym.getId())) {
+            throw new ConflictException(
+                    "You already have an active package or membership with " + gym.getBusinessName()
+                    + ". Use it up or let it expire before buying another.");
+        }
+
+        PaymentMethod method = PaymentMethod.from(request.paymentMethod());
+
         ClientPackage saved = clientPackageRepository.save(ClientPackage.builder()
                 .client(client)
                 .coachPackage(coachPackage)
@@ -61,6 +80,11 @@ public class ClientPackageServiceImpl implements ClientPackageService {
                         ? LocalDateTime.now().plusDays(coachPackage.getDurationDays()) : null)
                 .pricePaid(coachPackage.getPrice())
                 .coachAssignmentPending(Boolean.TRUE.equals(request.randomCoach()))
+                .paymentMethod(method)
+                // Cash hasn't actually been handed over yet — the coach/gym has
+                // to confirm receipt before this package can be used.
+                .paymentConfirmationStatus(method == PaymentMethod.CASH
+                        ? PaymentConfirmationStatus.PENDING : PaymentConfirmationStatus.CONFIRMED)
                 .build());
 
         // US-17 — redeemed after the row exists so the redemption's contextId
@@ -71,6 +95,13 @@ public class ClientPackageServiceImpl implements ClientPackageService {
                     coachPackage.getPrice());
             saved.setPricePaid(discounted);
             saved = clientPackageRepository.save(saved);
+        }
+
+        if (saved.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED) {
+            notificationService.notify(client.getUser().getId(), "Package added",
+                    "\"" + coachPackage.getName() + "\" with "
+                            + coachPackage.getCoach().getUser().getFullName()
+                            + " is now in My Packages and ready to book with.");
         }
 
         return toResponse(saved);
@@ -84,8 +115,25 @@ public class ClientPackageServiceImpl implements ClientPackageService {
 
     @Override
     @Transactional(readOnly = true)
-    public ClientPackage requireValidCredit(Long clientPackageId, boolean sessionIsOnline) {
+    public ClientPackage requireValidCredit(Long clientPackageId, boolean sessionIsOnline,
+                                            Long coachProfileId) {
         ClientPackage cp = findClientPackage(clientPackageId);
+
+        // A package is bought from one specific coach, so it can only pay for
+        // that coach's sessions — who trains you is fixed by the purchase. The
+        // exception is a "Random" purchase still awaiting the gym's assignment,
+        // which has no fixed coach yet.
+        if (!Boolean.TRUE.equals(cp.getCoachAssignmentPending())
+                && !cp.getCoach().getId().equals(coachProfileId)) {
+            throw new ConflictException("This package is only valid for sessions with "
+                    + cp.getCoach().getUser().getFullName() + ".");
+        }
+
+        if (cp.getPaymentConfirmationStatus() != PaymentConfirmationStatus.CONFIRMED) {
+            throw new ConflictException(cp.getPaymentConfirmationStatus() == PaymentConfirmationStatus.PENDING
+                    ? "This package isn't active yet — your cash payment still needs to be confirmed."
+                    : "This package was cancelled because the payment wasn't confirmed.");
+        }
 
         boolean packageIsOnline = Boolean.TRUE.equals(cp.getCoachPackage().getIsOnline());
         if (packageIsOnline != sessionIsOnline) {
@@ -152,15 +200,100 @@ public class ClientPackageServiceImpl implements ClientPackageService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<ClientPackageResponse> listPendingPaymentsForCoach(Long coachProfileId) {
+        return clientPackageRepository.findPendingPaymentByCoachId(coachProfileId)
+                .stream().map(this::toResponse).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ClientPackageResponse> listPendingPaymentsForGym(Long gymId) {
+        return clientPackageRepository.findPendingPaymentByGymId(gymId)
+                .stream().map(this::toResponse).toList();
+    }
+
+    @Override
+    @Transactional
+    public ClientPackageResponse confirmPayment(Long clientPackageId) {
+        ClientPackage cp = requirePendingPayment(clientPackageId);
+        cp.setPaymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED);
+        ClientPackage saved = clientPackageRepository.save(cp);
+
+        notificationService.notify(saved.getClient().getUser().getId(), "Package activated",
+                "Your cash payment for \"" + saved.getCoachPackage().getName()
+                        + "\" was confirmed. The package is ready to use.");
+        return toResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public ClientPackageResponse rejectPayment(Long clientPackageId) {
+        ClientPackage cp = requirePendingPayment(clientPackageId);
+        cp.setPaymentConfirmationStatus(PaymentConfirmationStatus.REJECTED);
+        ClientPackage saved = clientPackageRepository.save(cp);
+
+        notificationService.notify(saved.getClient().getUser().getId(), "Package not activated",
+                "Your cash payment for \"" + saved.getCoachPackage().getName()
+                        + "\" wasn't confirmed, so the purchase was cancelled. "
+                        + "You can buy it again once the payment is settled.");
+        return toResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public int sweepStalePendingPayments(int afterDays) {
+        LocalDateTime cutoff = LocalDateTime.now().minusDays(afterDays);
+        List<ClientPackage> stale = clientPackageRepository.findPendingPaymentBefore(cutoff);
+        for (ClientPackage cp : stale) {
+            cp.setPaymentConfirmationStatus(PaymentConfirmationStatus.REJECTED);
+            notificationService.notify(cp.getClient().getUser().getId(), "Package purchase expired",
+                    "Your cash payment for \"" + cp.getCoachPackage().getName() + "\" wasn't confirmed "
+                            + "within " + afterDays + " days, so the purchase was cancelled. "
+                            + "You can buy it again whenever you're ready.");
+        }
+        clientPackageRepository.saveAll(stale);
+        return stale.size();
+    }
+
+    /** Both decisions are one-shot — a settled purchase can't be flipped later. */
+    private ClientPackage requirePendingPayment(Long clientPackageId) {
+        ClientPackage cp = findClientPackage(clientPackageId);
+        if (cp.getPaymentConfirmationStatus() != PaymentConfirmationStatus.PENDING) {
+            throw new ConflictException("This purchase has already been settled.");
+        }
+        return cp;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean hasActivePackageWithCoach(Long clientId, Long coachId) {
-        LocalDateTime now = LocalDateTime.now();
         return clientPackageRepository.findByClientIdAndCoachId(clientId, coachId).stream()
-                .anyMatch(p -> {
-                    boolean notExpired = p.getExpiresAt() == null || p.getExpiresAt().isAfter(now);
-                    boolean hasSessionsLeft = p.getSessionsRemaining() == null
-                            || p.getSessionsRemaining() - bookingRepository.countConfirmedByClientPackageId(p.getId()) > 0;
-                    return notExpired && hasSessionsLeft;
-                });
+                .anyMatch(this::isStillUsable);
+    }
+
+    /** True when the client holds an unexhausted package with any coach at this
+     *  gym, or an unexpired membership there. Shared with the membership side so
+     *  both purchase paths enforce the same one-per-gym rule. */
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasActivePurchaseAtGym(Long clientId, Long gymId) {
+        LocalDateTime now = LocalDateTime.now();
+        boolean activePackage = clientPackageRepository.findByClientIdAndGymId(clientId, gymId).stream()
+                .anyMatch(this::isStillUsable);
+        if (activePackage) return true;
+        return clientMembershipRepository.findByClientIdAndGymId(clientId, gymId).stream()
+                .anyMatch(m -> m.getPaymentConfirmationStatus() != PaymentConfirmationStatus.REJECTED
+                        && m.getExpiresAt().isAfter(now));
+    }
+
+    private boolean isStillUsable(ClientPackage p) {
+        // PENDING still blocks — an unconfirmed claim on the gym is live until
+        // it's accepted or rejected. Only REJECTED frees the client to re-buy.
+        if (p.getPaymentConfirmationStatus() == PaymentConfirmationStatus.REJECTED) return false;
+        boolean notExpired = p.getExpiresAt() == null || p.getExpiresAt().isAfter(LocalDateTime.now());
+        boolean hasSessionsLeft = p.getSessionsRemaining() == null
+                || p.getSessionsRemaining() - bookingRepository.countConfirmedByClientPackageId(p.getId()) > 0;
+        return notExpired && hasSessionsLeft;
     }
 
     private ClientPackage findClientPackage(Long clientPackageId) {
@@ -189,7 +322,11 @@ public class ClientPackageServiceImpl implements ClientPackageService {
                 p.getPurchasedAt(),
                 p.getPricePaid(),
                 p.getCoachPackage().getIsOnline(),
-                p.getCoachAssignmentPending()
+                p.getCoachAssignmentPending(),
+                p.getPaymentMethod() != null ? p.getPaymentMethod().name() : null,
+                p.getPaymentConfirmationStatus().name(),
+                p.getClient().getId(),
+                p.getClient().getUser().getFullName()
         );
     }
 }

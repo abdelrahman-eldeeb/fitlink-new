@@ -33,6 +33,12 @@ public class ClassSchedule {
     @JoinColumn(name = "coach_profile_id")
     private CoachProfile coachProfile;
 
+    /** US-57d — PENDING until the assigned coach accepts. Always null when
+     *  coachProfile is null, since a rejection clears both. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "coach_assignment_status", length = 10)
+    private CoachAssignmentStatus coachAssignmentStatus;
+
     @Column(name = "class_name", nullable = false, length = 150)
     private String className;
 

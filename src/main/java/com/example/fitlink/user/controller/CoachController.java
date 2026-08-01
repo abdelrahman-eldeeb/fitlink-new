@@ -29,15 +29,19 @@ public class CoachController {
     }
 
     /**
-     * Client discovery — case-insensitive partial match on name OR city.
+     * Client discovery — case-insensitive prefix match on name; city is an
+     * independent Refine filter, not folded into the free-text search.
      * All params are optional; omit them to return every approved coach.
      */
     @GetMapping("/search")
     public ResponseEntity<List<CoachProfileResponse>> search(
             @RequestParam(required = false, defaultValue = "") String search,
+            @RequestParam(required = false) String city,
             @RequestParam(required = false) Long specialtyId,
-            @RequestParam(required = false, defaultValue = "false") boolean onlineOnly) {
-        return ResponseEntity.ok(coachService.search(search, specialtyId, onlineOnly));
+            @RequestParam(required = false, defaultValue = "false") boolean onlineOnly,
+            @RequestParam(required = false) BigDecimal minRating,
+            @RequestParam(required = false, defaultValue = "false") boolean availableOnly) {
+        return ResponseEntity.ok(coachService.search(search, city, specialtyId, onlineOnly, minRating, availableOnly));
     }
 
     /** US-26a/US-26b — recommended coaches for a client, ranked by fitness-goal
@@ -52,6 +56,7 @@ public class CoachController {
             @RequestParam(required = false) BigDecimal minRating,
             @RequestParam(required = false) Boolean availableOnly,
             @RequestParam(required = false, defaultValue = "") String search,
+            @RequestParam(required = false) String city,
             @RequestParam(required = false) Long specialtyId,
             @RequestParam(required = false) Boolean onlineOnly,
             @RequestParam(required = false) String packageType,
@@ -59,7 +64,7 @@ public class CoachController {
             @RequestParam(required = false) BigDecimal packageMinPrice,
             @RequestParam(required = false) BigDecimal packageMaxPrice) {
         return ResponseEntity.ok(coachService.recommend(clientProfileId, minRating, availableOnly,
-                search, specialtyId, onlineOnly, packageType, packageValue, packageMinPrice, packageMaxPrice));
+                search, city, specialtyId, onlineOnly, packageType, packageValue, packageMinPrice, packageMaxPrice));
     }
 
     @PutMapping("/{coachProfileId}/specialties")

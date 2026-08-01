@@ -6,10 +6,12 @@ import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.rating.dto.RatingDtos.CoachRatingResponse;
+import com.example.fitlink.rating.dto.RatingDtos.ReviewEligibilityResponse;
 import com.example.fitlink.rating.dto.RatingDtos.SubmitCoachRatingRequest;
 import com.example.fitlink.rating.model.CoachRating;
 import com.example.fitlink.rating.model.ModerationStatus;
 import com.example.fitlink.rating.repository.CoachRatingRepository;
+import com.example.fitlink.rating.repository.GymRatingRepository;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.ClientProfileRepository;
@@ -28,6 +30,7 @@ import java.util.List;
 public class CoachRatingServiceImpl implements CoachRatingService {
 
     private final CoachRatingRepository   coachRatingRepository;
+    private final GymRatingRepository     gymRatingRepository;
     private final BookingRepository       bookingRepository;
     private final ClientProfileRepository clientProfileRepository;
     private final RatingAggregateService  ratingAggregateService;
@@ -56,19 +59,38 @@ public class CoachRatingServiceImpl implements CoachRatingService {
                         "Client not found: " + request.clientProfileId()));
         CoachProfile coach = booking.getCoach();
 
+        // One written review per client per coach. Stars stay per-session, so a
+        // repeat rating is accepted with the prose dropped rather than rejected
+        // outright — the client is still entitled to rate this session. The UI
+        // hides the review box in that case (see the eligibility endpoint), so
+        // this is a backstop rather than the normal path.
+        boolean hasReviewText = request.reviewText() != null && !request.reviewText().isBlank();
+        boolean reviewAllowed = hasReviewText
+                && !coachRatingRepository.hasWrittenReview(client.getId(), coach.getId());
+
         CoachRating rating = coachRatingRepository.save(CoachRating.builder()
                 .booking(booking)
                 .client(client)
                 .coach(coach)
                 .stars(request.stars().shortValue())
-                .reviewText(request.reviewText())
-                .moderationStatus(ReviewModerationUtil.isFlagged(request.reviewText())
+                .reviewText(reviewAllowed ? request.reviewText() : null)
+                .moderationStatus(reviewAllowed && ReviewModerationUtil.isFlagged(request.reviewText())
                         ? ModerationStatus.PENDING : ModerationStatus.VISIBLE)
                 .build());
 
         ratingAggregateService.recomputeCoach(coach.getId());
 
         return toResponse(rating);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ReviewEligibilityResponse reviewEligibility(Long clientProfileId, Long coachProfileId, Long gymId) {
+        return new ReviewEligibilityResponse(
+                coachProfileId == null
+                        || !coachRatingRepository.hasWrittenReview(clientProfileId, coachProfileId),
+                gymId == null
+                        || !gymRatingRepository.hasWrittenReview(clientProfileId, gymId));
     }
 
     @Override
@@ -80,7 +102,9 @@ public class CoachRatingServiceImpl implements CoachRatingService {
     private CoachRatingResponse toResponse(CoachRating r) {
         return new CoachRatingResponse(
                 r.getId(),
-                r.getBooking().getId(),
+                // Exactly one of these is set — a class-sourced rating has no booking.
+                r.getBooking() == null ? null : r.getBooking().getId(),
+                r.getClassRegistration() == null ? null : r.getClassRegistration().getId(),
                 r.getClient().getId(),
                 r.getClient().getUser().getFullName(),
                 r.getCoach().getId(),

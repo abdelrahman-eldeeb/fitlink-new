@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface ClientMembershipRepository extends JpaRepository<ClientMembership, Long> {
@@ -14,6 +15,16 @@ public interface ClientMembershipRepository extends JpaRepository<ClientMembersh
 
     @Query("SELECT m FROM ClientMembership m WHERE m.gym.id = :gymId ORDER BY m.purchasedAt DESC")
     List<ClientMembership> findByGymId(@Param("gymId") Long gymId);
+
+    /** Cash memberships awaiting the gym's confirmation that they were paid. */
+    @Query("SELECT m FROM ClientMembership m WHERE m.gym.id = :gymId "
+            + "AND m.paymentConfirmationStatus = 'PENDING' ORDER BY m.purchasedAt")
+    List<ClientMembership> findPendingPaymentByGymId(@Param("gymId") Long gymId);
+
+    /** Cash purchases left unconfirmed past the cutoff — swept to REJECTED. */
+    @Query("SELECT m FROM ClientMembership m WHERE m.paymentConfirmationStatus = 'PENDING' "
+            + "AND m.purchasedAt < :cutoff")
+    List<ClientMembership> findPendingPaymentBefore(@Param("cutoff") LocalDateTime cutoff);
 
     @Query("SELECT m FROM ClientMembership m WHERE m.client.id = :clientId AND m.gym.id = :gymId")
     List<ClientMembership> findByClientIdAndGymId(@Param("clientId") Long clientId, @Param("gymId") Long gymId);

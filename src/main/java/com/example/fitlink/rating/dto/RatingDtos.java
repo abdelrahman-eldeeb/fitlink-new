@@ -9,9 +9,19 @@ public final class RatingDtos {
 
     public record SubmitGymRatingRequest(Long clientProfileId, Integer stars, String reviewText) {}
 
+    /** Whether this client still has their one written review left for each
+     *  target. Stars are always allowed; only the prose is capped. */
+    public record ReviewEligibilityResponse(
+            Boolean canReviewCoach,
+            Boolean canReviewGym
+    ) {}
+
     public record CoachRatingResponse(
             Long id,
+            /** Set for a 1:1 session rating; null when the rating came from a class. */
             Long bookingId,
+            /** Set for a gym-class rating; null when the rating came from a booking. */
+            Long classRegistrationId,
             Long clientProfileId,
             String clientFullName,
             Long coachProfileId,

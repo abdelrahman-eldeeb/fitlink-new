@@ -45,6 +45,18 @@ class GymPenaltyController {
     public ResponseEntity<PenaltyBalanceResponse> getBalance(@PathVariable Long gymId) {
         return ResponseEntity.ok(penaltyService.getGymBalance(gymId));
     }
+
+    /** Late-cancellation fees this gym was compensated with. */
+    @GetMapping("/compensation")
+    public ResponseEntity<List<PenaltyChargeResponse>> listCompensation(@PathVariable Long gymId) {
+        return ResponseEntity.ok(penaltyService.listCompensationForGym(gymId));
+    }
+
+    /** Simulated cash-out of a positive credit balance. */
+    @PostMapping("/redeem")
+    public ResponseEntity<PenaltyBalanceResponse> redeem(@PathVariable Long gymId) {
+        return ResponseEntity.ok(penaltyService.redeemGymCredit(gymId));
+    }
 }
 
 /** US-58a — a coach's own cancellation-penalty history. */
@@ -58,5 +70,22 @@ class CoachPenaltyController {
     @GetMapping("/charges")
     public ResponseEntity<List<PenaltyChargeResponse>> listCharges(@PathVariable Long coachProfileId) {
         return ResponseEntity.ok(penaltyService.listForCoach(coachProfileId));
+    }
+
+    @GetMapping("/balance")
+    public ResponseEntity<PenaltyBalanceResponse> getBalance(@PathVariable Long coachProfileId) {
+        return ResponseEntity.ok(penaltyService.getCoachBalance(coachProfileId));
+    }
+
+    /** Late-cancellation fees this coach was compensated with. */
+    @GetMapping("/compensation")
+    public ResponseEntity<List<PenaltyChargeResponse>> listCompensation(@PathVariable Long coachProfileId) {
+        return ResponseEntity.ok(penaltyService.listCompensationForCoach(coachProfileId));
+    }
+
+    /** Simulated cash-out of a positive credit balance. */
+    @PostMapping("/redeem")
+    public ResponseEntity<PenaltyBalanceResponse> redeem(@PathVariable Long coachProfileId) {
+        return ResponseEntity.ok(penaltyService.redeemCoachCredit(coachProfileId));
     }
 }

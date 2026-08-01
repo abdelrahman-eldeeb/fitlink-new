@@ -13,6 +13,10 @@ public interface CoachRatingRepository extends JpaRepository<CoachRating, Long> 
     @Query("SELECT r FROM CoachRating r WHERE r.booking.id = :bookingId")
     Optional<CoachRating> findByBookingId(@Param("bookingId") Long bookingId);
 
+    /** US-57c — the class-sourced counterpart of findByBookingId. */
+    @Query("SELECT r FROM CoachRating r WHERE r.classRegistration.id = :classRegistrationId")
+    Optional<CoachRating> findByClassRegistrationId(@Param("classRegistrationId") Long classRegistrationId);
+
     @Query("SELECT r FROM CoachRating r WHERE r.coach.id = :coachId ORDER BY r.createdAt DESC")
     List<CoachRating> findByCoachId(@Param("coachId") Long coachId);
 
@@ -26,6 +30,15 @@ public interface CoachRatingRepository extends JpaRepository<CoachRating, Long> 
 
     @Query("SELECT r FROM CoachRating r WHERE r.moderationStatus = 'PENDING' ORDER BY r.createdAt DESC")
     List<CoachRating> findPending();
+
+    /** One written review per client per coach — stars stay per-session, but the
+     *  prose is capped so a single client can't stack reviews on one coach. */
+    @Query("""
+            SELECT CASE WHEN COUNT(r) > 0 THEN true ELSE false END FROM CoachRating r
+            WHERE r.client.id = :clientId AND r.coach.id = :coachId
+              AND r.reviewText IS NOT NULL AND TRIM(r.reviewText) <> ''
+            """)
+    boolean hasWrittenReview(@Param("clientId") Long clientId, @Param("coachId") Long coachId);
 
     @Query("SELECT AVG(r.stars) FROM CoachRating r WHERE r.coach.id = :coachId")
     Double averageStarsForCoach(@Param("coachId") Long coachId);

@@ -10,7 +10,9 @@ public final class MembershipDtos {
             String name,
             BigDecimal price,
             Integer durationDays,
-            String description
+            String description,
+            /** Null for a general tier; set to bind the tier to one coach. */
+            Long coachProfileId
     ) {}
 
     public record MembershipTierResponse(
@@ -20,10 +22,15 @@ public final class MembershipDtos {
             BigDecimal price,
             Integer durationDays,
             String description,
-            Boolean isActive
+            Boolean isActive,
+            /** Null when the tier covers any of the gym's coaches. */
+            Long coachProfileId,
+            String coachName
     ) {}
 
-    public record PurchaseMembershipRequest(Long clientProfileId, Long membershipTierId, String promoCode) {}
+    public record PurchaseMembershipRequest(Long clientProfileId, Long membershipTierId, String promoCode,
+            /** "VISA" | "CASH". Defaults to VISA when omitted. */
+            String paymentMethod) {}
 
     public record ClientMembershipResponse(
             Long id,
@@ -34,7 +41,11 @@ public final class MembershipDtos {
             LocalDateTime startsAt,
             LocalDateTime expiresAt,
             BigDecimal pricePaid,
-            LocalDateTime purchasedAt
+            LocalDateTime purchasedAt,
+            /** "VISA" | "CASH", null on purchases predating the choice. */
+            String paymentMethod,
+            /** "PENDING" | "CONFIRMED" | "REJECTED" — cash starts PENDING. */
+            String paymentConfirmationStatus
     ) {}
 
     /** Gym-facing view of who bought which of its membership tiers. */

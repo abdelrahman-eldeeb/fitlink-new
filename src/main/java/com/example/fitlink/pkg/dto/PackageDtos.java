@@ -30,7 +30,10 @@ public final class PackageDtos {
     /** randomCoach — client picked "Random" instead of this specific package's
      *  coach; the purchase still uses coachPackageId's price/session-count as
      *  the template, but the gym needs to confirm/assign the coach afterward. */
-    public record PurchasePackageRequest(Long clientProfileId, Long coachPackageId, String promoCode, Boolean randomCoach) {}
+    public record PurchasePackageRequest(Long clientProfileId, Long coachPackageId, String promoCode,
+            Boolean randomCoach,
+            /** "VISA" | "CASH". Defaults to VISA when omitted. */
+            String paymentMethod) {}
 
     public record ClientPackageResponse(
             Long id,
@@ -44,7 +47,14 @@ public final class PackageDtos {
             LocalDateTime purchasedAt,
             BigDecimal pricePaid,
             Boolean isOnline,
-            Boolean coachAssignmentPending
+            Boolean coachAssignmentPending,
+            /** "VISA" | "CASH", null on purchases predating the choice. */
+            String paymentMethod,
+            /** "PENDING" | "CONFIRMED" | "REJECTED" — cash starts PENDING. */
+            String paymentConfirmationStatus,
+            /** Who bought it — the coach/gym needs this to confirm a cash payment. */
+            Long clientProfileId,
+            String clientName
     ) {}
 
     public record AssignPackageCoachRequest(Long coachPackageId) {}

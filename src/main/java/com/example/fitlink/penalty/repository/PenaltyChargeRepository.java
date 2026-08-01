@@ -28,6 +28,15 @@ public interface PenaltyChargeRepository extends JpaRepository<PenaltyCharge, Lo
     @Query("SELECT p FROM PenaltyCharge p WHERE p.coach.id = :coachId AND p.payerType = 'COACH' ORDER BY p.createdAt DESC")
     List<PenaltyCharge> findByCoachIdAsPayer(@Param("coachId") Long coachId);
 
+    /** Late-cancellation fees credited TO this coach as compensation — the
+     *  attribution side of a CLIENT charge, the mirror of findByCoachIdAsPayer. */
+    @Query("SELECT p FROM PenaltyCharge p WHERE p.coach.id = :coachId AND p.payerType = 'CLIENT' ORDER BY p.createdAt DESC")
+    List<PenaltyCharge> findByCoachIdAsBeneficiary(@Param("coachId") Long coachId);
+
+    /** Same, for a gym compensated after a late class-registration cancellation. */
+    @Query("SELECT p FROM PenaltyCharge p WHERE p.gym.id = :gymId AND p.payerType = 'CLIENT' ORDER BY p.createdAt DESC")
+    List<PenaltyCharge> findByGymIdAsBeneficiary(@Param("gymId") Long gymId);
+
     @Query("SELECT p FROM PenaltyCharge p WHERE p.paid = true AND p.paidAt >= :since")
     List<PenaltyCharge> findAllPaidSince(@Param("since") LocalDateTime since);
 }

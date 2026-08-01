@@ -2,6 +2,7 @@ package com.example.fitlink.schedule.service;
 
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.common.notification.CreditNotifier;
 import com.example.fitlink.common.notification.NotificationService;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.gym.repository.GymRepository;
@@ -9,6 +10,7 @@ import com.example.fitlink.penalty.service.PenaltyService;
 import com.example.fitlink.schedule.dto.ScheduleDtos.*;
 import com.example.fitlink.schedule.model.ClassRegistration;
 import com.example.fitlink.schedule.model.ClassSchedule;
+import com.example.fitlink.schedule.model.CoachAssignmentStatus;
 import com.example.fitlink.schedule.model.RegistrationStatus;
 import com.example.fitlink.schedule.repository.ClassRegistrationRepository;
 import com.example.fitlink.schedule.repository.ClassScheduleRepository;
@@ -37,6 +39,7 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     private final ClientProfileRepository clientProfileRepository;
     private final PenaltyService penaltyService;
     private final NotificationService notificationService;
+    private final CreditNotifier      creditNotifier;
 
     @Override
     @Transactional
@@ -62,6 +65,8 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
         ClassSchedule schedule = classScheduleRepository.save(ClassSchedule.builder()
                 .gym(gym)
                 .coachProfile(coach)
+                // US-57d — an assigned coach has to accept before it's confirmed.
+                .coachAssignmentStatus(coach != null ? CoachAssignmentStatus.PENDING : null)
                 .className(request.className())
                 .classDate(request.classDate())
                 .startTime(request.startTime())
@@ -89,9 +94,66 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<ClassScheduleResponse> listForCoach(Long coachProfileId) {
+        return classScheduleRepository.findByCoachProfileId(coachProfileId)
+                .stream().map(this::toResponse).toList();
+    }
+
+    @Override
+    @Transactional
+    public ClassScheduleResponse acceptAssignment(Long classScheduleId, Long coachProfileId) {
+        ClassSchedule schedule = findAssignedTo(classScheduleId, coachProfileId);
+        if (schedule.getCoachAssignmentStatus() == CoachAssignmentStatus.ACCEPTED) {
+            throw new ConflictException("You have already accepted this class.");
+        }
+        schedule.setCoachAssignmentStatus(CoachAssignmentStatus.ACCEPTED);
+        ClassSchedule saved = classScheduleRepository.save(schedule);
+
+        notificationService.notify(saved.getGym().getManager().getId(), "Class assignment accepted",
+                saved.getCoachProfile().getUser().getFullName() + " accepted \""
+                        + saved.getClassName() + "\" on " + saved.getClassDate() + ".");
+        return toResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public ClassScheduleResponse rejectAssignment(Long classScheduleId, Long coachProfileId) {
+        ClassSchedule schedule = findAssignedTo(classScheduleId, coachProfileId);
+        String coachName = schedule.getCoachProfile().getUser().getFullName();
+
+        // Clearing the coach is what drops the class off their list; the class
+        // itself stays live so the gym can reassign it rather than lose bookings.
+        schedule.setCoachProfile(null);
+        schedule.setCoachAssignmentStatus(null);
+        ClassSchedule saved = classScheduleRepository.save(schedule);
+
+        notificationService.notify(saved.getGym().getManager().getId(), "Class assignment declined",
+                coachName + " declined \"" + saved.getClassName() + "\" on " + saved.getClassDate()
+                        + ". The class is now unassigned — assign another coach.");
+        return toResponse(saved);
+    }
+
+    /** Shared guard: the class exists and is currently assigned to this coach. */
+    private ClassSchedule findAssignedTo(Long classScheduleId, Long coachProfileId) {
+        ClassSchedule schedule = findSchedule(classScheduleId);
+        if (schedule.getCoachProfile() == null
+                || !schedule.getCoachProfile().getId().equals(coachProfileId)) {
+            throw new ConflictException("This class is not assigned to you.");
+        }
+        return schedule;
+    }
+
+    @Override
     @Transactional
     public ClassScheduleResponse updateTotalSlots(Long classScheduleId, int totalSlots) {
         ClassSchedule schedule = findSchedule(classScheduleId);
+        int registeredCount = schedule.getTotalSlots() - schedule.getAvailableSlots();
+        if (totalSlots < registeredCount) {
+            throw new ConflictException(
+                    "Can't set capacity below the " + registeredCount + " client"
+                    + (registeredCount == 1 ? "" : "s") + " already registered.");
+        }
         int diff = totalSlots - schedule.getTotalSlots();
         schedule.setTotalSlots(totalSlots);
         schedule.setAvailableSlots(Math.max(0, schedule.getAvailableSlots() + diff));
@@ -121,6 +183,8 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
             if (schedule.getPriceEgp() != null && schedule.getPriceEgp().compareTo(BigDecimal.ZERO) > 0) {
                 ClientProfile client = reg.getClient();
                 client.setCreditBalance(client.getCreditBalance().add(schedule.getPriceEgp()));
+                creditNotifier.credited(client.getUser().getId(), schedule.getPriceEgp(),
+                        "\"" + schedule.getClassName() + "\" was cancelled");
                 clientProfileRepository.save(client);
             }
             notificationService.notify(reg.getClient().getUser().getId(), "Class cancelled",
@@ -154,7 +218,9 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
                 s.getPriceEgp() != null ? s.getPriceEgp() : BigDecimal.ZERO,
                 s.getCoachProfile() != null ? s.getCoachProfile().getId() : null,
                 s.getCoachProfile() != null ? s.getCoachProfile().getUser().getFullName() : null,
-                s.getIsActive()
+                s.getIsActive(),
+                s.getCoachAssignmentStatus() != null ? s.getCoachAssignmentStatus().name() : null,
+                s.getGym() != null ? s.getGym().getBusinessName() : null
         );
     }
 }

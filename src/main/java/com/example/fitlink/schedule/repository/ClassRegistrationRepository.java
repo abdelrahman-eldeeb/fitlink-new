@@ -5,6 +5,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -38,4 +40,29 @@ public interface ClassRegistrationRepository extends JpaRepository<ClassRegistra
      *  revenue, attendance-rate, and most-popular-class calculations. */
     @Query("SELECT r FROM ClassRegistration r WHERE r.classSchedule.gym.id = :gymId")
     List<ClassRegistration> findByGymId(@Param("gymId") Long gymId);
+
+    /** A client can't be registered for two overlapping classes, or a class
+     *  that overlaps a 1-on-1 session - used from both booking creation and
+     *  class registration. */
+    @Query("""
+            SELECT CASE WHEN COUNT(r) > 0 THEN true ELSE false END
+            FROM ClassRegistration r
+            WHERE r.client.id             = :clientId
+              AND r.status                = 'REGISTERED'
+              AND r.classSchedule.classDate = :date
+              AND r.classSchedule.startTime < :endTime
+              AND r.classSchedule.endTime   > :startTime
+            """)
+    boolean existsOverlappingForClient(
+            @Param("clientId")  Long clientId,
+            @Param("date")      LocalDate date,
+            @Param("startTime") LocalTime startTime,
+            @Param("endTime")   LocalTime endTime);
+
+    /** Candidates for auto-attendance: still REGISTERED for a class that's
+     *  already over (today or earlier). classDate+endTime aren't a single
+     *  comparable timestamp column, so the precise "30 minutes past end"
+     *  cutoff is applied in Java against this bounded set, not in JPQL. */
+    @Query("SELECT r FROM ClassRegistration r WHERE r.status = 'REGISTERED' AND r.classSchedule.classDate <= :today")
+    List<ClassRegistration> findRegisteredForClassesOnOrBefore(@Param("today") LocalDate today);
 }

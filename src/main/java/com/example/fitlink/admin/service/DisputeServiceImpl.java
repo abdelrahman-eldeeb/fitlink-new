@@ -7,6 +7,8 @@ import com.example.fitlink.admin.repository.DisputeRepository;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.common.notification.CreditNotifier;
+import com.example.fitlink.common.notification.NotificationService;
 import com.example.fitlink.schedule.model.ClassRegistration;
 import com.example.fitlink.schedule.repository.ClassRegistrationRepository;
 import com.example.fitlink.user.model.ClientProfile;
@@ -36,6 +38,8 @@ public class DisputeServiceImpl implements DisputeService {
     private final ClientProfileRepository     clientProfileRepository;
     private final ClassRegistrationRepository classRegistrationRepository;
     private final SuspensionCascadeService     suspensionCascadeService;
+    private final CreditNotifier              creditNotifier;
+    private final NotificationService         notificationService;
 
     @Override
     @Transactional
@@ -109,6 +113,14 @@ public class DisputeServiceImpl implements DisputeService {
         d.setRefundIssued(request.refundIssued());
         d.setStatus(DisputeStatus.RESOLVED);
         d.setResolvedAt(LocalDateTime.now());
+
+        notificationService.notify(disputeClientUserId(d), "Dispute resolved",
+                "An admin reviewed your report and resolved it."
+                        + (Boolean.TRUE.equals(request.refundIssued())
+                                ? " A refund was approved — claim it from My Credit." : "")
+                        + (request.resolutionNotes() != null && !request.resolutionNotes().isBlank()
+                                ? " Notes: " + request.resolutionNotes() : ""));
+
         return toResponse(disputeRepository.save(d));
     }
 
@@ -154,9 +166,18 @@ public class DisputeServiceImpl implements DisputeService {
 
         client.setCreditBalance(client.getCreditBalance().add(amount));
         clientProfileRepository.save(client);
+        creditNotifier.credited(client.getUser().getId(), amount,
+                "your dispute was resolved in your favour");
 
         d.setRedeemed(true);
         return toResponse(disputeRepository.save(d));
+    }
+
+    /** A dispute hangs off either a booking or a class registration. */
+    private Long disputeClientUserId(Dispute d) {
+        return d.getBooking() != null
+                ? d.getBooking().getClient().getUser().getId()
+                : d.getClassRegistration().getClient().getUser().getId();
     }
 
     // ── helper ────────────────────────────────────────────────────────────────

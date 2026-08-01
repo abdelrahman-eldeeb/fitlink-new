@@ -67,6 +67,8 @@ public final class GymDtos {
             String title,
             Long gymId,
             String gymName,
+            String gymCity,
+            java.math.BigDecimal gymAverageRating,
             String specialtyName,
             String status,
             Integer requiredCount,

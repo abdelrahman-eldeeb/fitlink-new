@@ -131,6 +131,21 @@ class PenaltyAppealServiceImpl implements PenaltyAppealService {
                 ClientProfile client = charge.getClient();
                 client.setCreditBalance(client.getCreditBalance().add(amount));
                 clientProfileRepository.save(client);
+
+                // A late-cancellation fee was credited to the counterparty when it
+                // was charged, so reversing it has to take that compensation back
+                // out — otherwise the refund would mint money. On a CLIENT charge
+                // the coach/gym here is the beneficiary, never the payer.
+                if (charge.getCoach() != null) {
+                    CoachProfile beneficiary = charge.getCoach();
+                    beneficiary.setCreditBalance(beneficiary.getCreditBalance().subtract(amount));
+                    coachProfileRepository.save(beneficiary);
+                }
+                if (charge.getGym() != null) {
+                    Gym beneficiary = charge.getGym();
+                    beneficiary.setCreditBalance(beneficiary.getCreditBalance().subtract(amount));
+                    gymRepository.save(beneficiary);
+                }
             }
             case COACH -> {
                 CoachProfile coach = charge.getCoach();
