@@ -8,6 +8,7 @@ import { EmptyState } from '../../components/EmptyState'
 import { StarRating } from '../../components/StarRating'
 import { coachesApi } from '../../api/coaches'
 import { specialtiesApi } from '../../api/specialties'
+import { useAuth } from '../../context/AuthContext'
 import type { CoachProfileResponse, Specialty } from '../../types'
 
 /** US-03c's other half - "browse coach profiles" - which previously had
@@ -18,6 +19,7 @@ import type { CoachProfileResponse, Specialty } from '../../types'
  *  context (rating, availability, city, specialty, online-only) - package/
  *  price filters are client-purchase-specific and don't apply to hiring. */
 export function GymBrowseCoaches() {
+  const { profileId: gymId } = useAuth()
   const [searchTerm, setSearchTerm] = useState('')
   const [showRefine, setShowRefine] = useState(false)
   const [city, setCity] = useState('')
@@ -38,7 +40,7 @@ export function GymBrowseCoaches() {
     const id = setTimeout(runSearch, 300)
     return () => clearTimeout(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchTerm, city, minRating, availableOnly, specialtyId, onlineOnly])
+  }, [searchTerm, city, minRating, availableOnly, specialtyId, onlineOnly, gymId])
 
   async function runSearch() {
     setLoading(true)
@@ -51,7 +53,9 @@ export function GymBrowseCoaches() {
         minRating: minRating === '' ? undefined : minRating,
         availableOnly,
       })
-      setCoaches(result)
+      // This page is for finding coaches to hire, so anyone already on this
+      // gym's roster is noise — they're under My Coaches instead.
+      setCoaches(result.filter(c => c.affiliatedGymId !== gymId))
     } finally {
       setLoading(false)
     }

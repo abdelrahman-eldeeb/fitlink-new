@@ -15,6 +15,10 @@ export const membershipsApi = {
   deactivate: (membershipTierId: number) =>
     api.patch<MembershipTierResponse>(`/api/membership-tiers/${membershipTierId}/deactivate`),
 
+  /** Puts a deactivated tier back on sale. */
+  activate: (membershipTierId: number) =>
+    api.patch<MembershipTierResponse>(`/api/membership-tiers/${membershipTierId}/activate`),
+
   purchase: (req: PurchaseMembershipRequest) =>
     api.post<ClientMembershipResponse>('/api/client-memberships/purchase', req),
 

@@ -201,6 +201,9 @@ export function ClientConfirmBooking() {
           price: price ?? 0,
           promoCode: promo?.code ?? null,
           randomCoach,
+          // Cash is never collected online, so a coach cancellation refunds
+          // nothing — the backend needs to know which of the two this was.
+          paymentMethod: 'CASH',
         })
         navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
       } else {
@@ -215,6 +218,7 @@ export function ClientConfirmBooking() {
               price: price ?? 0,
               promoCode: promo?.code ?? null,
               randomCoach,
+              paymentMethod: 'VISA',
             },
             displayPrice: promo?.finalAmount ?? price ?? 0,
             sessionLabel,

@@ -18,6 +18,10 @@ export const bookingsApi = {
     ),
 
   // US-43a — same window, but includes booked slots too (for waitlisting).
+  /** Coach withdraws an unbooked slot, allowed until 6h before it starts. */
+  cancelSlot: (coachProfileId: number, slotId: number) =>
+    api.delete<void>(`/api/coaches/${coachProfileId}/availability/${slotId}`),
+
   listUpcomingSlots: (coachProfileId: number, fromDate?: string) =>
     api.get<AvailabilitySlotResponse[]>(
       `/api/coaches/${coachProfileId}/availability/all${fromDate ? `?fromDate=${fromDate}` : ''}`

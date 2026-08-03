@@ -1,19 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Wallet, Users } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { TextField, TextArea, SelectField } from '../../components/Fields'
+import { TextField, TextArea } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { useAuth } from '../../context/AuthContext'
 import { membershipsApi } from '../../api/memberships'
-import { gymsApi } from '../../api/gyms'
 import { ApiError } from '../../api/client'
-import type {
-  MembershipTierResponse, GymMembershipPurchaseResponse, CoachProfileResponse,
-} from '../../types'
+import type { MembershipTierResponse, GymMembershipPurchaseResponse } from '../../types'
 
 function formatEGP(p: number | string) {
   return `EGP ${parseFloat(String(p)).toFixed(2)}`
@@ -21,6 +19,21 @@ function formatEGP(p: number | string) {
 
 function isMembershipPending(m: GymMembershipPurchaseResponse) {
   return new Date(m.expiresAt) > new Date()
+}
+
+/** Anyone who bought a membership here is a client of this gym, so their
+ *  name doubles as a way into their profile — same page the gym reaches
+ *  from Attendance. */
+function ClientProfileLink({ clientProfileId, children }: {
+  clientProfileId: number
+  children: React.ReactNode
+}) {
+  return (
+    <Link to={`/gym/clients/${clientProfileId}/profile`}
+      className="font-semibold text-ink-900 hover:text-teal-700">
+      {children}
+    </Link>
+  )
 }
 
 function groupByClient(items: GymMembershipPurchaseResponse[]) {
@@ -55,18 +68,14 @@ export function GymMemberships() {
   const [busyId, setBusyId] = useState<number | null>(null)
   const [purchases, setPurchases] = useState<GymMembershipPurchaseResponse[]>([])
   const [selectedByClient, setSelectedByClient] = useState<Record<number, number>>({})
-  // '' = covers any coach at the gym; otherwise the tier is bound to that coach.
-  const [tierCoachId, setTierCoachId] = useState('')
   const [pendingPayments, setPendingPayments] = useState<GymMembershipPurchaseResponse[]>([])
   const [payBusyId, setPayBusyId] = useState<number | null>(null)
-  const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
 
   function load() {
     if (!profileId) return
     membershipsApi.listForGym(profileId).then(setTiers)
     membershipsApi.listPurchasesForGym(profileId).then(setPurchases).catch(() => {})
     membershipsApi.listPendingPaymentsForGym(profileId).then(setPendingPayments).catch(() => {})
-    gymsApi.listAffiliatedCoaches(profileId).then(setCoaches).catch(() => {})
   }
   useEffect(load, [profileId])
 
@@ -95,9 +104,8 @@ export function GymMemberships() {
         price: Number(price),
         durationDays: Number(durationDays),
         description: description || null,
-        coachProfileId: tierCoachId ? Number(tierCoachId) : null,
       })
-      setName(''); setPrice(''); setDescription(''); setTierCoachId('')
+      setName(''); setPrice(''); setDescription('')
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not create membership tier.')
@@ -106,13 +114,17 @@ export function GymMemberships() {
     }
   }
 
-  async function handleDeactivate(id: number) {
+  async function handleSetTierActive(id: number, active: boolean) {
     setBusyId(id)
+    setError(null)
     try {
-      await membershipsApi.deactivate(id)
+      if (active) await membershipsApi.activate(id)
+      else await membershipsApi.deactivate(id)
       load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not deactivate.')
+      setError(err instanceof ApiError
+        ? err.message
+        : active ? 'Could not reactivate.' : 'Could not deactivate.')
     } finally {
       setBusyId(null)
     }
@@ -141,7 +153,10 @@ export function GymMemberships() {
                   <Card key={p.id} className="border-amber-200 bg-amber-50">
                     <p className="font-semibold text-ink-900">{p.tierName}</p>
                     <p className="text-xs text-ink-500 mt-0.5">
-                      {p.clientFullName} · {formatEGP(p.pricePaid)} in cash
+                      <ClientProfileLink clientProfileId={p.clientProfileId}>
+                        {p.clientFullName}
+                      </ClientProfileLink>
+                      {' · '}{formatEGP(p.pricePaid)} in cash
                     </p>
                     <div className="flex gap-2 mt-3">
                       <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, true)}
@@ -176,17 +191,8 @@ export function GymMemberships() {
             <TextArea label="Description (optional)" value={description}
               onChange={e => setDescription(e.target.value)} placeholder="Full gym access, all classes included" />
 
-            <SelectField label="Coach" value={tierCoachId}
-              onChange={e => setTierCoachId(e.target.value)}>
-              <option value="">Any coach at this gym</option>
-              {coaches.map(c => (
-                <option key={c.id} value={c.id}>{c.fullName} only</option>
-              ))}
-            </SelectField>
-            <p className="text-xs text-ink-500 -mt-1">
-              {tierCoachId
-                ? 'Members on this tier can only book sessions with that coach.'
-                : 'Members on this tier can book any of your coaches.'}
+            <p className="text-xs text-ink-500">
+              A membership covers your whole gym — members can book any of your coaches.
             </p>
 
             <Button type="submit" fullWidth disabled={submitting}>
@@ -206,20 +212,23 @@ export function GymMemberships() {
                   <div className="flex justify-between items-start">
                     <div>
                       <p className="font-semibold text-ink-900">{t.name}</p>
-                      <p className="text-xs text-ink-500">
-                        {t.durationDays} days access
-                        {t.coachName ? ` · ${t.coachName} only` : ' · any coach'}
-                      </p>
+                      <p className="text-xs text-ink-500">{t.durationDays} days access</p>
                       {t.description && <p className="text-xs text-ink-500 mt-1">{t.description}</p>}
                       <p className="text-sm font-semibold text-teal-700 mt-1">{formatEGP(t.price)}</p>
                     </div>
                     {t.isActive ? (
-                      <button onClick={() => handleDeactivate(t.id)} disabled={busyId === t.id}
+                      <button onClick={() => handleSetTierActive(t.id, false)} disabled={busyId === t.id}
                         className="text-xs text-red-600 font-semibold">
                         {busyId === t.id ? 'Saving…' : 'Deactivate'}
                       </button>
                     ) : (
-                      <span className="text-xs text-ink-400 font-medium">Inactive</span>
+                      <div className="text-right">
+                        <span className="block text-xs text-ink-400 font-medium">Inactive</span>
+                        <button onClick={() => handleSetTierActive(t.id, true)} disabled={busyId === t.id}
+                          className="text-xs text-teal-700 font-semibold mt-1">
+                          {busyId === t.id ? 'Saving…' : 'Reactivate'}
+                        </button>
+                      </div>
                     )}
                   </div>
                 </Card>
@@ -239,7 +248,9 @@ export function GymMemberships() {
               {pendingPurchases.map(p => (
                 <Card key={p.id} className="flex justify-between items-center">
                   <div>
-                    <p className="font-semibold text-ink-900">{p.clientFullName}</p>
+                    <ClientProfileLink clientProfileId={p.clientProfileId}>
+                      {p.clientFullName}
+                    </ClientProfileLink>
                     <p className="text-xs text-ink-500">
                       {p.tierName} · expires {new Date(p.expiresAt).toLocaleDateString(undefined, {
                         month: 'short', day: 'numeric', year: 'numeric',
@@ -262,7 +273,9 @@ export function GymMemberships() {
                     return (
                       <Card key={client.id} className="flex justify-between items-center">
                         <div>
-                          <p className="font-semibold text-ink-900">{client.clientFullName}</p>
+                          <ClientProfileLink clientProfileId={client.clientProfileId}>
+                            {client.clientFullName}
+                          </ClientProfileLink>
                           <p className="text-xs text-ink-500">{client.tierName}</p>
                         </div>
                         <span className="text-sm font-semibold text-teal-700">{formatEGP(client.pricePaid)}</span>
@@ -273,7 +286,11 @@ export function GymMemberships() {
                   const selected = group.find(g => g.id === selectedId) ?? group[0]
                   return (
                     <Card key={client.clientProfileId}>
-                      <p className="font-semibold text-ink-900 mb-2">{client.clientFullName}</p>
+                      <p className="mb-2">
+                        <ClientProfileLink clientProfileId={client.clientProfileId}>
+                          {client.clientFullName}
+                        </ClientProfileLink>
+                      </p>
                       <select value={selectedId}
                         onChange={e => setSelectedByClient(prev => ({
                           ...prev, [client.clientProfileId]: Number(e.target.value),

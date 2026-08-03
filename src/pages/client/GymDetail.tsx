@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  Calendar, CreditCard, Banknote, Check, Wallet,
+  Calendar, CreditCard, Banknote, Check, Wallet, MapPin,
   User, Star, ClipboardList, CalendarDays, Shuffle, View,
 } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
@@ -33,6 +33,16 @@ type CoachChoice = number | 'RANDOM'
 
 function formatEGP(p: number | string) {
   return `EGP ${parseFloat(String(p)).toFixed(2)}`
+}
+
+function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
+  if (!value) return null
+  return (
+    <div className="flex justify-between py-2 border-b border-ink-100 last:border-0">
+      <span className="text-xs text-ink-500">{label}</span>
+      <span className="text-xs font-medium text-ink-900 text-right max-w-[65%]">{value}</span>
+    </div>
+  )
 }
 
 export function ClientGymDetail() {
@@ -337,16 +347,23 @@ export function ClientGymDetail() {
                     {gym.bio}
                   </p>
                 )}
-                {gym.address && (
-                  <div className="flex justify-between py-2 border-b border-ink-100">
-                    <span className="text-xs text-ink-500">Address</span>
-                    <span className="text-xs font-medium text-ink-900 text-right max-w-[65%]">{gym.address}</span>
-                  </div>
+                {/* Everything the gym fills in under Edit details shows here —
+                    the address used to collapse to one legacy line, hiding the
+                    building/street/area/governorate they'd actually entered. */}
+                <InfoRow label="Building"    value={gym.buildingNumber} />
+                <InfoRow label="Street"      value={gym.streetName} />
+                <InfoRow label="Area"        value={gym.area} />
+                {!gym.buildingNumber && !gym.streetName && !gym.area && (
+                  <InfoRow label="Address" value={gym.address} />
                 )}
-                <div className="flex justify-between py-2 border-b border-ink-100 last:border-0">
-                  <span className="text-xs text-ink-500">City</span>
-                  <span className="text-xs font-medium text-ink-900">{gym.city}</span>
-                </div>
+                <InfoRow label="City"        value={gym.city} />
+                <InfoRow label="Governorate" value={gym.governorate} />
+                {gym.googleMapsUrl && (
+                  <a href={gym.googleMapsUrl} target="_blank" rel="noreferrer"
+                    className="text-sm font-semibold text-teal-700 inline-flex items-center gap-1.5 pt-2">
+                    <MapPin className="w-4 h-4" /> View on Google Maps
+                  </a>
+                )}
               </div>
             </CollapsibleSection>
           </div>

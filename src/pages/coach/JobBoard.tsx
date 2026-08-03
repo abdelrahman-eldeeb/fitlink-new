@@ -25,6 +25,7 @@ export function CoachJobBoard() {
   const [city, setCity] = useState('')
   const [specialtyId, setSpecialtyId] = useState<number | ''>('')
   const [showRefine, setShowRefine] = useState(false)
+  const [minGymRating, setMinGymRating] = useState<number | ''>('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [applyingId, setApplyingId] = useState<number | null>(null)
@@ -39,6 +40,7 @@ export function CoachJobBoard() {
       const result = await gymsApi.searchOpenPositions({
         city: city || undefined,
         specialtyId: specialtyId ? Number(specialtyId) : undefined,
+        minGymRating: minGymRating ? Number(minGymRating) : undefined,
       })
       setPositions(result)
     } finally {
@@ -75,12 +77,19 @@ export function CoachJobBoard() {
     <div>
       <TopHeader title="Job Board" subtitle="Search open gym positions" showBack={false} />
       <div className="px-5">
-        <input
-          value={city}
-          onChange={(e) => setCity(e.target.value)}
-          placeholder="City (e.g. Alexandria)"
-          className="w-full h-11 px-4 mb-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-teal-500"
-        />
+        {/* Specialty is the primary search — it's a bounded list, so a picker
+            beats free text. City is a narrowing filter, so it sits in Refine. */}
+        <select
+          value={specialtyId}
+          onChange={(e) => setSpecialtyId(e.target.value ? Number(e.target.value) : '')}
+          className="w-full h-11 px-4 mb-3 rounded-pill border border-ink-300 text-sm bg-white
+                     outline-none focus:border-teal-500"
+        >
+          <option value="">Search by specialty — any</option>
+          {specialties.map((s) => (
+            <option key={s.id} value={s.id}>{s.name}</option>
+          ))}
+        </select>
 
         <button onClick={() => setShowRefine(v => !v)}
           className="mb-3 text-xs text-teal-600 font-semibold inline-flex items-center gap-1">
@@ -88,20 +97,29 @@ export function CoachJobBoard() {
         </button>
 
         {showRefine && (
-          <Card className="mb-4">
-            <p className="text-xs font-medium text-ink-600 mb-1">Specialty</p>
-            <select
-              value={specialtyId}
-              onChange={(e) => setSpecialtyId(e.target.value ? Number(e.target.value) : '')}
-              className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm bg-white outline-none focus:border-teal-500"
-            >
-              <option value="">Any specialty</option>
-              {specialties.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+          <Card className="mb-4 space-y-3">
+            <div>
+              <p className="text-xs font-medium text-ink-600 mb-1">City</p>
+              <input
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="e.g. Alexandria"
+                className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500"
+              />
+            </div>
+            <div>
+              <p className="text-xs font-medium text-ink-600 mb-1">Minimum gym rating</p>
+              <select
+                value={minGymRating}
+                onChange={(e) => setMinGymRating(e.target.value ? Number(e.target.value) : '')}
+                className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm bg-white outline-none focus:border-teal-500"
+              >
+                <option value="">Any rating</option>
+                {[3, 3.5, 4, 4.5].map(r => (
+                  <option key={r} value={r}>{r}+ stars</option>
+                ))}
+              </select>
+            </div>
           </Card>
         )}
 
@@ -114,7 +132,7 @@ export function CoachJobBoard() {
         {loading ? (
           <Spinner />
         ) : positions.length === 0 ? (
-          <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No matching positions" description="Try a different city or specialty." />
+          <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No matching positions" description="Try another specialty, or widen the city and rating filters." />
         ) : (
           <div className="space-y-3">
             {positions.map((p) => {

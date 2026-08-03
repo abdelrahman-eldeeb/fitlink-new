@@ -212,14 +212,14 @@ export function CoachClientDetail() {
             ? new Date(client.dateOfBirth).toLocaleDateString(undefined, {
                 year: 'numeric', month: 'long', day: 'numeric' })
             : null} />
+          {/* Training Background folded in here rather than sitting in its own
+              section. Clients can name several of each, so these are lists —
+              the singular fields below are the fallback for older profiles. */}
+          <InfoRow label="Trained with"
+            value={client.previousTrainers?.map(t => t.name).join(', ') || null} />
+          <InfoRow label="Trains at"
+            value={client.trainingGyms?.map(g => g.name).join(', ') || null} />
         </CollapsibleSection>
-
-        {(client.previousCoachName || client.previousTrainerOther || client.trainsAtGymName || client.trainsAtGymOther) && (
-          <CollapsibleSection title="Training Background">
-            <InfoRow label="Trained previously with" value={client.previousCoachName ?? client.previousTrainerOther} />
-            <InfoRow label="Trains in" value={client.trainsAtGymName ?? client.trainsAtGymOther} />
-          </CollapsibleSection>
-        )}
 
         <CollapsibleSection title="My Progress">
           <div className="pt-3">

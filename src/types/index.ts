@@ -25,21 +25,23 @@ export interface SuspendUserRequest {
   durationDays: number | null
 }
 
+/** One trainer or gym the client named — a platform record by id, or free text. */
+export interface TrainingBackgroundEntry {
+  id: number | null
+  name: string
+}
+
 export interface ClientProfileResponse {
   id: number
   userId: number
   gender: string | null
   creditBalance: number
-  previousCoachId: number | null
-  previousCoachName: string | null
-  previousTrainerOther: string | null
-  trainsAtGymId: number | null
-  trainsAtGymName: string | null
-  trainsAtGymOther: string | null
   blockCoachInquiries: boolean
   fitnessGoalSpecialtyIds: number[]
   fitnessGoalNames: string[]
   city: string | null
+  previousTrainers: TrainingBackgroundEntry[]
+  trainingGyms: TrainingBackgroundEntry[]
 }
 
 /** Read-only client profile as seen by a coach/gym, looked up by clientProfileId. */
@@ -49,10 +51,8 @@ export interface ClientDetailResponse {
   gender: string | null
   dateOfBirth: string | null
   phoneNumber: string | null
-  previousCoachName: string | null
-  previousTrainerOther: string | null
-  trainsAtGymName: string | null
-  trainsAtGymOther: string | null
+  previousTrainers: TrainingBackgroundEntry[]
+  trainingGyms: TrainingBackgroundEntry[]
 }
 
 export interface CoachProfileResponse {
@@ -140,12 +140,11 @@ export interface UpdateBasicProfileRequest {
 
 export interface UpdateClientProfileRequest {
   gender: string | null
-  previousCoachId: number | null
-  previousTrainerOther: string | null
-  trainsAtGymId: number | null
-  trainsAtGymOther: string | null
   blockCoachInquiries?: boolean | null
   city?: string | null
+  /** Replace-all. Omit to leave existing entries untouched. */
+  previousTrainers?: TrainingBackgroundEntry[]
+  trainingGyms?: TrainingBackgroundEntry[]
 }
 
 export interface UpdateCoachSpecialtiesRequest {
@@ -368,6 +367,9 @@ export interface CreateBookingRequest {
   promoCode?: string | null
   useCredit?: boolean | null
   randomCoach?: boolean | null
+  /** "VISA" | "CASH" — decides what a coach cancellation refunds. Package,
+   *  membership and credit are inferred server-side from the fields above. */
+  paymentMethod?: 'VISA' | 'CASH'
 }
 
 export interface AttachCalendarEventRequest {
@@ -973,13 +975,12 @@ export interface PackageCancellationDecisionResponse {
 // ---------------------------------------------------------------------
 // membership domain
 // ---------------------------------------------------------------------
+/** A membership is gym-wide — it is never bound to a single coach. */
 export interface CreateMembershipTierRequest {
   name: string
   price: number
   durationDays: number
   description: string | null
-  /** Null for a tier covering any gym coach; set to bind it to one coach. */
-  coachProfileId?: number | null
 }
 
 export interface MembershipTierResponse {
@@ -990,9 +991,6 @@ export interface MembershipTierResponse {
   durationDays: number
   description: string | null
   isActive: boolean
-  /** Null when the tier covers any of the gym's coaches. */
-  coachProfileId: number | null
-  coachName: string | null
 }
 
 export interface PurchaseMembershipRequest {

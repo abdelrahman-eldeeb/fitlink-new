@@ -9,6 +9,7 @@ import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { Badge, statusTone } from '../../components/Badge'
 import { PromptModal } from '../../components/PromptModal'
+import { ConfirmModal } from '../../components/ConfirmModal'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
@@ -40,6 +41,11 @@ export function GymPositions() {
   const [coachResults, setCoachResults] = useState<CoachProfileResponse[]>([])
   const [searchingCoaches, setSearchingCoaches] = useState(false)
   const [invitingCoach, setInvitingCoach] = useState<{ coach: CoachProfileResponse; positionId: number } | null>(null)
+
+  // Closing is one-way and takes the posting off this list for good, so it
+  // goes through a confirmation rather than firing on the first click.
+  const [closingPosition, setClosingPosition] = useState<GymPositionResponse | null>(null)
+  const [closing, setClosing] = useState(false)
 
   function load() {
     if (!profileId) return
@@ -85,12 +91,18 @@ export function GymPositions() {
     setApplicationsByPosition((prev) => ({ ...prev, [positionId]: apps }))
   }
 
-  async function handleClosePosition(positionId: number) {
+  async function handleClosePosition() {
+    if (!closingPosition) return
+    setClosing(true)
     try {
-      await gymsApi.closePosition(positionId)
+      await gymsApi.closePosition(closingPosition.id)
+      setClosingPosition(null)
+      // The backend stops listing closed positions, so this one drops out.
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not close position.')
+    } finally {
+      setClosing(false)
     }
   }
 
@@ -213,7 +225,7 @@ export function GymPositions() {
                         {invitingForPosition === p.id ? 'Hide browse coaches ↑' : 'Browse coaches →'}
                       </button>
                       {p.status === 'OPEN' && (
-                        <button onClick={() => handleClosePosition(p.id)}
+                        <button onClick={() => setClosingPosition(p)}
                           className="text-xs text-red-600 font-semibold">
                           Close position
                         </button>
@@ -333,6 +345,17 @@ export function GymPositions() {
           </div>
         </CollapsibleSection>
       </div>
+
+      <ConfirmModal
+        open={closingPosition !== null}
+        title={`Close "${closingPosition?.title}"?`}
+        message="This position stops accepting applications and is removed from your positions. You can't reopen it — you'd have to post it again."
+        confirmLabel="Close position"
+        destructive
+        busy={closing}
+        onCancel={() => setClosingPosition(null)}
+        onConfirm={handleClosePosition}
+      />
 
       <PromptModal
         open={invitingCoach !== null}

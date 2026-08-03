@@ -11,7 +11,7 @@ import { coachesApi } from '../../api/coaches'
 import { gymsApi } from '../../api/gyms'
 import { specialtiesApi } from '../../api/specialties'
 import { ApiError } from '../../api/client'
-import type { CoachProfileResponse, GymResponse, Specialty } from '../../types'
+import type { TrainingBackgroundEntry, CoachProfileResponse, GymResponse, Specialty } from '../../types'
 
 function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
   return (
@@ -54,6 +54,7 @@ export function ClientEditProfile() {
   const [coachSearch, setCoachSearch] = useState('')
   const [coachResults, setCoachResults] = useState<CoachProfileResponse[]>([])
   const [previousTrainerOther, setPreviousTrainerOther] = useState('')
+  const [trainers, setTrainers] = useState<TrainingBackgroundEntry[]>([])
 
   // Trains in
   const [gymMode, setGymMode] = useState<PickerMode>('app')
@@ -61,26 +62,15 @@ export function ClientEditProfile() {
   const [gymSearch, setGymSearch] = useState('')
   const [gymResults, setGymResults] = useState<GymResponse[]>([])
   const [trainsAtGymOther, setTrainsAtGymOther] = useState('')
+  const [trainingGyms, setTrainingGyms] = useState<TrainingBackgroundEntry[]>([])
 
   useEffect(() => {
     if (!user) return
     usersApi.getClientProfile(user.id).then((p) => {
       setGender(p.gender)
       setDateOfBirth(user.dateOfBirth)
-      if (p.previousCoachId) {
-        setCoachMode('app')
-        setSelectedCoach({ id: p.previousCoachId, name: p.previousCoachName ?? '' })
-      } else if (p.previousTrainerOther) {
-        setCoachMode('other')
-        setPreviousTrainerOther(p.previousTrainerOther)
-      }
-      if (p.trainsAtGymId) {
-        setGymMode('app')
-        setSelectedGym({ id: p.trainsAtGymId, name: p.trainsAtGymName ?? '' })
-      } else if (p.trainsAtGymOther) {
-        setGymMode('other')
-        setTrainsAtGymOther(p.trainsAtGymOther)
-      }
+      setTrainers(p.previousTrainers ?? [])
+      setTrainingGyms(p.trainingGyms ?? [])
       setBlockCoachInquiries(p.blockCoachInquiries)
       setFitnessGoals(new Set(p.fitnessGoalSpecialtyIds))
       setCity(p.city ?? '')
@@ -89,6 +79,29 @@ export function ClientEditProfile() {
     }).finally(() => setLoading(false))
     specialtiesApi.listActive().then(setSpecialties).catch(() => {})
   }, [user])
+
+  /** The picker adds one entry at a time; the list below is what gets saved. */
+  function addTrainer() {
+    const entry: TrainingBackgroundEntry | null =
+      coachMode === 'app' && selectedCoach ? { id: selectedCoach.id, name: selectedCoach.name }
+      : coachMode === 'other' && previousTrainerOther.trim() ? { id: null, name: previousTrainerOther.trim() }
+      : null
+    if (!entry) return
+    if (trainers.some(t => t.id === entry.id && t.name === entry.name)) return
+    setTrainers(prev => [...prev, entry])
+    setSelectedCoach(null); setCoachSearch(''); setPreviousTrainerOther('')
+  }
+
+  function addGym() {
+    const entry: TrainingBackgroundEntry | null =
+      gymMode === 'app' && selectedGym ? { id: selectedGym.id, name: selectedGym.name }
+      : gymMode === 'other' && trainsAtGymOther.trim() ? { id: null, name: trainsAtGymOther.trim() }
+      : null
+    if (!entry) return
+    if (trainingGyms.some(g => g.id === entry.id && g.name === entry.name)) return
+    setTrainingGyms(prev => [...prev, entry])
+    setSelectedGym(null); setGymSearch(''); setTrainsAtGymOther('')
+  }
 
   function toggleGoal(id: number) {
     setFitnessGoals(prev => {
@@ -105,10 +118,8 @@ export function ClientEditProfile() {
     try {
       await usersApi.updateClientProfile(user.id, {
         gender,
-        previousCoachId: coachMode === 'app' ? selectedCoach?.id ?? null : null,
-        previousTrainerOther: coachMode === 'other' ? previousTrainerOther || null : null,
-        trainsAtGymId: gymMode === 'app' ? selectedGym?.id ?? null : null,
-        trainsAtGymOther: gymMode === 'other' ? trainsAtGymOther || null : null,
+        previousTrainers: trainers,
+        trainingGyms,
         blockCoachInquiries,
         city: city.trim() || null,
       })
@@ -165,10 +176,8 @@ export function ClientEditProfile() {
     try {
       await usersApi.updateClientProfile(user.id, {
         gender,
-        previousCoachId: coachMode === 'app' ? selectedCoach?.id ?? null : null,
-        previousTrainerOther: coachMode === 'other' ? previousTrainerOther || null : null,
-        trainsAtGymId: gymMode === 'app' ? selectedGym?.id ?? null : null,
-        trainsAtGymOther: gymMode === 'other' ? trainsAtGymOther || null : null,
+        previousTrainers: trainers,
+        trainingGyms,
         blockCoachInquiries,
         city: city.trim() || null,
       })
@@ -188,10 +197,6 @@ export function ClientEditProfile() {
     try {
       await usersApi.updateClientProfile(user.id, {
         gender,
-        previousCoachId: coachMode === 'app' ? selectedCoach?.id ?? null : null,
-        previousTrainerOther: coachMode === 'other' ? previousTrainerOther || null : null,
-        trainsAtGymId: gymMode === 'app' ? selectedGym?.id ?? null : null,
-        trainsAtGymOther: gymMode === 'other' ? trainsAtGymOther || null : null,
         blockCoachInquiries: value,
         city: city.trim() || null,
       })
@@ -294,7 +299,21 @@ export function ClientEditProfile() {
 
         {/* Trained previously with */}
         <Card>
-          <p className="font-semibold text-ink-900 mb-3">Trained previously with</p>
+          <p className="font-semibold text-ink-900 mb-1">Trained previously with</p>
+          <p className="text-xs text-ink-500 mb-3">Add as many as you like.</p>
+          {trainers.length > 0 && (
+            <div className="flex flex-wrap gap-2 mb-3">
+              {trainers.map((e, i) => (
+                <span key={`${e.id ?? 'other'}-${i}`}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium bg-teal-50
+                             text-teal-700 border border-teal-100 rounded-pill px-3 py-1.5">
+                  {e.name}
+                  <button onClick={() => setTrainers(prev => prev.filter((_, j) => j !== i))}
+                    aria-label={`Remove ${e.name}`} className="text-teal-700/70">×</button>
+                </span>
+              ))}
+            </div>
+          )}
           <div className="flex gap-2 mb-3">
             {(['app', 'other'] as PickerMode[]).map((m) => (
               <button key={m}
@@ -340,7 +359,13 @@ export function ClientEditProfile() {
               placeholder="e.g. Ahmed Samir" />
           )}
 
-          <Button fullWidth className="mt-3" disabled={savingCoach}
+          <Button variant="outline" fullWidth className="mt-3"
+            disabled={coachMode === 'app' ? !selectedCoach : !previousTrainerOther.trim()}
+            onClick={addTrainer}>
+            + Add trainer
+          </Button>
+
+          <Button fullWidth className="mt-2" disabled={savingCoach}
             onClick={() => saveProfile(setSavingCoach, setSavedCoach)}>
             {savedCoach
               ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
@@ -350,7 +375,21 @@ export function ClientEditProfile() {
 
         {/* Trains in */}
         <Card>
-          <p className="font-semibold text-ink-900 mb-3">Trains in</p>
+          <p className="font-semibold text-ink-900 mb-1">Trains in</p>
+          <p className="text-xs text-ink-500 mb-3">Add as many as you like.</p>
+          {trainingGyms.length > 0 && (
+            <div className="flex flex-wrap gap-2 mb-3">
+              {trainingGyms.map((e, i) => (
+                <span key={`${e.id ?? 'other'}-${i}`}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium bg-teal-50
+                             text-teal-700 border border-teal-100 rounded-pill px-3 py-1.5">
+                  {e.name}
+                  <button onClick={() => setTrainingGyms(prev => prev.filter((_, j) => j !== i))}
+                    aria-label={`Remove ${e.name}`} className="text-teal-700/70">×</button>
+                </span>
+              ))}
+            </div>
+          )}
           <div className="flex gap-2 mb-3">
             {(['app', 'other'] as PickerMode[]).map((m) => (
               <button key={m}
@@ -396,7 +435,13 @@ export function ClientEditProfile() {
               placeholder="e.g. Downtown Fitness" />
           )}
 
-          <Button fullWidth className="mt-3" disabled={savingGym}
+          <Button variant="outline" fullWidth className="mt-3"
+            disabled={gymMode === 'app' ? !selectedGym : !trainsAtGymOther.trim()}
+            onClick={addGym}>
+            + Add gym
+          </Button>
+
+          <Button fullWidth className="mt-2" disabled={savingGym}
             onClick={() => saveProfile(setSavingGym, setSavedGym)}>
             {savedGym
               ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>

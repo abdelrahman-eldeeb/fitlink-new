@@ -63,10 +63,11 @@ export const gymsApi = {
   listPositionsForGym: (gymId: number) =>
     api.get<GymPositionResponse[]>(`/api/gyms/${gymId}/positions`),
 
-  searchOpenPositions: (params?: { city?: string; specialtyId?: number }) => {
+  searchOpenPositions: (params?: { city?: string; specialtyId?: number; minGymRating?: number }) => {
     const q = new URLSearchParams()
     if (params?.city)        q.set('city', params.city)
     if (params?.specialtyId) q.set('specialtyId', String(params.specialtyId))
+    if (params?.minGymRating) q.set('minGymRating', String(params.minGymRating))
     return api.get<GymPositionResponse[]>(`/api/positions/open?${q}`)
   },
 

@@ -6,6 +6,7 @@ import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { Spinner, ErrorBanner } from '../../components/Spinner'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
+import { ApiError } from '../../api/client'
 import { coachesApi } from '../../api/coaches'
 import { sessionTypesApi } from '../../api/sessionTypes'
 import type { PricingResponse } from '../../api/sessionTypes'
@@ -25,6 +26,9 @@ function currentTimeStr() {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
+/** Kept in step with AvailabilityServiceImpl.CANCELLATION_NOTICE_HOURS. */
+const SLOT_CANCEL_NOTICE_HOURS = 6
+
 export function CoachAvailability() {
   const { profileId } = useAuth()
   const [slots, setSlots]           = useState<AvailabilitySlotResponse[]>([])
@@ -37,6 +41,7 @@ export function CoachAvailability() {
   const [startTime, setStartTime]   = useState('')
   const [endTime, setEndTime]       = useState('')
   const [addingSlot, setAddingSlot] = useState(false)
+  const [cancellingId, setCancellingId] = useState<number | null>(null)
 
   const [sessionTypes, setSessionTypes]   = useState<SessionTypeResponse[]>([])
   const [prices, setPrices]               = useState<Record<number, string>>({})
@@ -85,6 +90,26 @@ export function CoachAvailability() {
   // Minimum time is now if the selected date is today
   const isToday = slotDate === todayStr()
   const minTime = isToday ? currentTimeStr() : '00:00'
+
+  /** Mirrors the server rule so the button isn't offered when it would fail. */
+  function isSlotCancellable(s: { slotDate: string; startTime: string }) {
+    const start = new Date(`${s.slotDate}T${s.startTime}`)
+    return Date.now() < start.getTime() - SLOT_CANCEL_NOTICE_HOURS * 3600_000
+  }
+
+  async function handleCancelSlot(slotId: number) {
+    if (!profileId) return
+    setCancellingId(slotId)
+    setError(null)
+    try {
+      await bookingsApi.cancelSlot(profileId, slotId)
+      setSlots(prev => prev.filter(x => x.id !== slotId))
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not cancel that slot.')
+    } finally {
+      setCancellingId(null)
+    }
+  }
 
   async function handleAddSlot() {
     if (!profileId || !slotDate || !startTime || !endTime) return
@@ -231,16 +256,33 @@ export function CoachAvailability() {
               </select>
 
               <div className="space-y-2">
-                {slotsForUpcomingDate.map(s => (
-                  <Card key={s.id} className="flex justify-between items-center py-3">
-                    <p className="text-sm font-medium text-ink-900">
-                      {s.startTime.slice(0,5)} – {s.endTime.slice(0,5)}
-                    </p>
-                    <span className="text-xs font-medium text-teal-600 bg-teal-50 px-2 py-1 rounded-full">
-                      Open
-                    </span>
-                  </Card>
-                ))}
+                {slotsForUpcomingDate.map(s => {
+                  const cancellable = isSlotCancellable(s)
+                  return (
+                    <Card key={s.id} className="py-3">
+                      <div className="flex justify-between items-center">
+                        <p className="text-sm font-medium text-ink-900">
+                          {s.startTime.slice(0,5)} – {s.endTime.slice(0,5)}
+                        </p>
+                        <span className="text-xs font-medium text-teal-600 bg-teal-50 px-2 py-1 rounded-full">
+                          Open
+                        </span>
+                      </div>
+                      {cancellable ? (
+                        <button
+                          disabled={cancellingId === s.id}
+                          onClick={() => handleCancelSlot(s.id)}
+                          className="text-xs font-semibold text-red-600 mt-2 disabled:opacity-60">
+                          {cancellingId === s.id ? 'Cancelling…' : 'Cancel slot'}
+                        </button>
+                      ) : (
+                        <p className="text-[11px] text-ink-400 mt-2">
+                          Cancellation closed — within {SLOT_CANCEL_NOTICE_HOURS}h of the start time.
+                        </p>
+                      )}
+                    </Card>
+                  )
+                })}
               </div>
             </>
           )}
