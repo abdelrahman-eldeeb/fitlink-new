@@ -77,6 +77,12 @@ public class Booking {
     @Builder.Default
     private Boolean coachAssignmentPending = false;
 
+    /** How this session was funded — decides what a cancellation returns.
+     *  Null on bookings taken before this was recorded. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method", length = 12)
+    private BookingPaymentMethod paymentMethod;
+
     /** Set once the 4-hour reminder has gone out, so a restart or a delayed
      *  scheduler run can't send it twice. */
     @Column(name = "reminder_sent_at")

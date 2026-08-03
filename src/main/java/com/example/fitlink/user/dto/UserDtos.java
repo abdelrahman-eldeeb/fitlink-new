@@ -45,12 +45,14 @@ public final class UserDtos {
     /** Returned from GET /api/users/{id}/client-profile */
     public record ClientProfileResponse(
             Long id, Long userId, String gender, BigDecimal creditBalance,
-            Long previousCoachId, String previousCoachName, String previousTrainerOther,
-            Long trainsAtGymId, String trainsAtGymName, String trainsAtGymOther,
             Boolean blockCoachInquiries,
             List<Long> fitnessGoalSpecialtyIds,
             List<String> fitnessGoalNames,
-            String city
+            String city,
+            /** Every trainer/gym the client named. Supersedes the singular
+             *  fields above, which are kept only for older clients. */
+            List<TrainingBackgroundEntry> previousTrainers,
+            List<TrainingBackgroundEntry> trainingGyms
     ) {}
 
     /** Returned from GET /api/clients/{clientProfileId} and GET
@@ -59,24 +61,26 @@ public final class UserDtos {
      *  Deliberately excludes creditBalance - that's private to the client. */
     public record ClientDetailResponse(
             Long id, String fullName, String gender, LocalDate dateOfBirth, String phoneNumber,
-            String previousCoachName, String previousTrainerOther,
-            String trainsAtGymName, String trainsAtGymOther
+            /** Training Background, shown under About on the coach's view. */
+            List<TrainingBackgroundEntry> previousTrainers,
+            List<TrainingBackgroundEntry> trainingGyms
     ) {}
 
     /** PATCH /api/users/{id}/profile — any role can update their DOB */
     public record UpdateBasicProfileRequest(LocalDate dateOfBirth) {}
 
     /** PATCH /api/users/{id}/client-profile — client-specific fields.
-     *  previousCoachId/trainsAtGymId pick an existing coach/gym on FitLink;
-     *  the matching *Other field is the free-text fallback when the
-     *  trainer/gym isn't on the app. Callers should send whichever pair
-     *  applies and leave the other pair null. */
+     *  Training background lives in previousTrainers/trainingGyms below; the
+     *  old singular previousCoachId/trainsAtGymId pairs were dropped in phase O. */
     public record UpdateClientProfileRequest(
             String gender,
-            Long previousCoachId, String previousTrainerOther,
-            Long trainsAtGymId, String trainsAtGymOther,
             Boolean blockCoachInquiries,
-            String city
+            String city,
+            /** Replace-all: whatever is sent becomes the client's full list.
+             *  Null leaves the existing entries untouched, so a caller that
+             *  doesn't know about these fields can't wipe them. */
+            List<TrainingBackgroundEntry> previousTrainers,
+            List<TrainingBackgroundEntry> trainingGyms
     ) {}
 
     /** PUT /api/coaches/{id}/profile — coach-editable fields that are shown on
@@ -116,6 +120,10 @@ public final class UserDtos {
             Boolean blockJobOffers,
             Integer minNoticeHours          // US-44 — null means no minimum notice required
     ) {}
+
+    /** One trainer or gym the client names — either a platform record by id,
+     *  or free text for someone not on the platform. */
+    public record TrainingBackgroundEntry(Long id, String name) {}
 
     public record UpdateCoachSpecialtiesRequest(List<Long> specialtyIds) {}
     public record UpdateClientFitnessGoalsRequest(List<Long> specialtyIds) {}

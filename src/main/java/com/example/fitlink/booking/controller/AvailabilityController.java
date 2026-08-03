@@ -44,4 +44,12 @@ public class AvailabilityController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate) {
         return ResponseEntity.ok(availabilityService.listUpcomingSlots(coachProfileId, fromDate));
     }
+
+    /** Coach withdraws an unbooked slot, until 04:00 on the slot's own day. */
+    @DeleteMapping("/{slotId}")
+    public ResponseEntity<Void> cancelSlot(
+            @PathVariable Long coachProfileId, @PathVariable Long slotId) {
+        availabilityService.cancelSlot(coachProfileId, slotId);
+        return ResponseEntity.noContent().build();
+    }
 }

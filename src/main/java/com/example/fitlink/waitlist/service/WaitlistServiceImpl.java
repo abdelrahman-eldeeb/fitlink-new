@@ -155,7 +155,8 @@ class WaitlistServiceImpl {
         try {
             Object booking = bookingService.createBooking(new CreateBookingRequest(
                     clientProfileId, entry.getAvailabilitySlot().getId(), body.sessionType(), body.price(),
-                    body.clientPackageId(), body.clientMembershipId(), body.promoCode(), body.useCredit(), false));
+                    body.clientPackageId(), body.clientMembershipId(), body.promoCode(), body.useCredit(),
+                    false, body.paymentMethod()));
             entry.setStatus(WaitlistStatus.CONFIRMED);
             repo.save(entry);
             expireSiblingOffers(entry);
@@ -251,7 +252,8 @@ record WaitlistEntryResponse(
 
 record ConfirmSlotOfferRequest(
         String sessionType, BigDecimal price, Long clientPackageId,
-        Long clientMembershipId, String promoCode, Boolean useCredit
+        Long clientMembershipId, String promoCode, Boolean useCredit,
+        String paymentMethod
 ) {}
 
 record ConfirmClassOfferRequest(String promoCode) {}

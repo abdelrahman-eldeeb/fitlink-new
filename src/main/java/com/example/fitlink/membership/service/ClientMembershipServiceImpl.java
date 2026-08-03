@@ -4,6 +4,7 @@ import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import com.example.fitlink.common.model.PaymentMethod;
 import com.example.fitlink.common.notification.NotificationService;
+import com.example.fitlink.loyalty.service.LoyaltyPointsService;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.membership.dto.MembershipDtos.ClientMembershipResponse;
 import com.example.fitlink.membership.dto.MembershipDtos.GymMembershipPurchaseResponse;
@@ -35,6 +36,7 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
     private final ClientPackageService       clientPackageService;
     private final PromoRedemptionService     promoRedemptionService;
     private final NotificationService        notificationService;
+    private final LoyaltyPointsService       loyaltyPointsService;
 
     @Override
     @Transactional
@@ -83,6 +85,7 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
         }
 
         if (saved.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED) {
+            loyaltyPointsService.awardForMembershipPurchase(client.getId());
             notificationService.notify(client.getUser().getId(), "Membership added",
                     "\"" + tier.getName() + "\" at " + tier.getGym().getBusinessName()
                             + " is now in My Memberships, valid until "
@@ -105,6 +108,7 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
         ClientMembership m = requirePendingPayment(clientMembershipId);
         m.setPaymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED);
         ClientMembership saved = clientMembershipRepository.save(m);
+        loyaltyPointsService.awardForMembershipPurchase(saved.getClient().getId());
 
         notificationService.notify(saved.getClient().getUser().getId(), "Membership activated",
                 "Your cash payment for \"" + saved.getMembershipTier().getName()

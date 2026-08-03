@@ -36,8 +36,10 @@ public class GymPositionController {
     @GetMapping("/api/positions/open")
     public ResponseEntity<List<GymPositionResponse>> searchOpenPositions(
             @RequestParam(required = false) String city,
-            @RequestParam(required = false) Long specialtyId) {
-        return ResponseEntity.ok(gymPositionService.searchOpenPositions(city, specialtyId));
+            @RequestParam(required = false) Long specialtyId,
+            @RequestParam(required = false) java.math.BigDecimal minGymRating) {
+        return ResponseEntity.ok(
+                gymPositionService.searchOpenPositions(city, specialtyId, minGymRating));
     }
 
     @PatchMapping("/api/positions/{positionId}/close")

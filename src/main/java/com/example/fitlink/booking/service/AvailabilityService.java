@@ -15,4 +15,8 @@ public interface AvailabilityService {
 
     /** US-43a — same window, but includes booked slots too (for waitlisting). */
     List<AvailabilitySlotResponse> listUpcomingSlots(Long coachProfileId, LocalDate fromDate);
+
+    /** Coach withdraws an unbooked slot. Closes at 04:00 on the slot's own day,
+     *  so clients aren't left with same-morning withdrawals. */
+    void cancelSlot(Long coachProfileId, Long slotId);
 }

@@ -53,6 +53,10 @@ public interface ClientPackageService {
      *  package with this coach ("packaged client" gate for coach annotations). */
     boolean hasActivePackageWithCoach(Long clientId, Long coachId);
 
+    /** True if the client holds a usable package with ANY coach — used to keep
+     *  already-committed clients out of coach browse results. */
+    boolean hasAnyActivePackage(Long clientId);
+
     /** One live purchase per gym — an active package with any of that gym's
      *  coaches, or an unexpired membership there. */
     boolean hasActivePurchaseAtGym(Long clientId, Long gymId);

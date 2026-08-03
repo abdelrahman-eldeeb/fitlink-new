@@ -12,4 +12,6 @@ public interface MembershipTierService {
     List<MembershipTierResponse> listForGym(Long gymId);
 
     MembershipTierResponse deactivate(Long membershipTierId);
+
+    MembershipTierResponse activate(Long membershipTierId);
 }

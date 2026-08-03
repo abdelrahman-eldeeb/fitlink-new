@@ -31,4 +31,9 @@ public class MembershipTierController {
     public ResponseEntity<MembershipTierResponse> deactivate(@PathVariable Long membershipTierId) {
         return ResponseEntity.ok(membershipTierService.deactivate(membershipTierId));
     }
+
+    @PatchMapping("/api/membership-tiers/{membershipTierId}/activate")
+    public ResponseEntity<MembershipTierResponse> activate(@PathVariable Long membershipTierId) {
+        return ResponseEntity.ok(membershipTierService.activate(membershipTierId));
+    }
 }

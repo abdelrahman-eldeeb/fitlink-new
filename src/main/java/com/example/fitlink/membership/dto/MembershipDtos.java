@@ -6,13 +6,12 @@ import java.time.LocalDateTime;
 public final class MembershipDtos {
     private MembershipDtos() {}
 
+    /** A membership is gym-wide — it is never bound to one coach. */
     public record CreateMembershipTierRequest(
             String name,
             BigDecimal price,
             Integer durationDays,
-            String description,
-            /** Null for a general tier; set to bind the tier to one coach. */
-            Long coachProfileId
+            String description
     ) {}
 
     public record MembershipTierResponse(
@@ -22,10 +21,7 @@ public final class MembershipDtos {
             BigDecimal price,
             Integer durationDays,
             String description,
-            Boolean isActive,
-            /** Null when the tier covers any of the gym's coaches. */
-            Long coachProfileId,
-            String coachName
+            Boolean isActive
     ) {}
 
     public record PurchaseMembershipRequest(Long clientProfileId, Long membershipTierId, String promoCode,

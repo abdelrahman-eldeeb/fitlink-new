@@ -38,7 +38,8 @@ public final class BookingDtos {
             Long clientMembershipId, // optional; free in-person session covered by an active gym membership
             String promoCode,        // US-17 — optional
             Boolean useCredit,       // optional; pay via the client's My Credit balance instead
-            Boolean randomCoach      // client picked "Random" on a gym-generated slot; gym assigns/confirms after
+            Boolean randomCoach,     // client picked "Random" on a gym-generated slot; gym assigns/confirms after
+            String paymentMethod     // "VISA" | "CASH"; package/membership/credit are inferred from the fields above
     ) {
     }
 

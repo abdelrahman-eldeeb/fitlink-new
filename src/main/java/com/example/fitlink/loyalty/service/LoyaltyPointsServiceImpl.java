@@ -15,8 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class LoyaltyPointsServiceImpl implements LoyaltyPointsService {
 
-    private static final int POINTS_PER_COMPLETED_BOOKING = 20;
-    private static final int POINTS_PER_ATTENDED_CLASS = 15;
+    private static final int POINTS_PER_COMPLETED_BOOKING = 5;
+    private static final int POINTS_PER_ATTENDED_CLASS = 5;
+    private static final int POINTS_PER_PURCHASE = 10;
 
     private final ClientProfileRepository clientProfileRepository;
     private final NotificationService notificationService;
@@ -24,23 +25,35 @@ public class LoyaltyPointsServiceImpl implements LoyaltyPointsService {
     @Override
     @Transactional
     public void awardForCompletedBooking(Long clientProfileId) {
-        award(clientProfileId, POINTS_PER_COMPLETED_BOOKING);
+        award(clientProfileId, POINTS_PER_COMPLETED_BOOKING, "completing a session");
     }
 
     @Override
     @Transactional
     public void awardForAttendedClass(Long clientProfileId) {
-        award(clientProfileId, POINTS_PER_ATTENDED_CLASS);
+        award(clientProfileId, POINTS_PER_ATTENDED_CLASS, "attending a class");
     }
 
-    private void award(Long clientProfileId, int points) {
+    @Override
+    @Transactional
+    public void awardForPackagePurchase(Long clientProfileId) {
+        award(clientProfileId, POINTS_PER_PURCHASE, "buying a package");
+    }
+
+    @Override
+    @Transactional
+    public void awardForMembershipPurchase(Long clientProfileId) {
+        award(clientProfileId, POINTS_PER_PURCHASE, "buying a membership");
+    }
+
+    private void award(Long clientProfileId, int points, String reason) {
         ClientProfile client = clientProfileRepository.findById(clientProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + clientProfileId));
         client.setLoyaltyPoints(client.getLoyaltyPoints() + points);
         clientProfileRepository.save(client);
 
         notificationService.notify(client.getUser().getId(), "Loyalty points earned",
-                "You earned " + points + " loyalty points — you now have "
+                "You earned " + points + " loyalty points for " + reason + " — you now have "
                         + client.getLoyaltyPoints() + ". Spend them under Referrals → Redeem Perks.");
     }
 }

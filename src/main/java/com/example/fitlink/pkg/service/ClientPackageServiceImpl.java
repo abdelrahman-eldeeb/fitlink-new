@@ -4,6 +4,7 @@ import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.model.PaymentMethod;
 import com.example.fitlink.common.notification.NotificationService;
+import com.example.fitlink.loyalty.service.LoyaltyPointsService;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.pkg.dto.PackageDtos.ClientPackageResponse;
 import com.example.fitlink.pkg.dto.PackageDtos.CoachPackageClientResponse;
@@ -39,6 +40,7 @@ public class ClientPackageServiceImpl implements ClientPackageService {
     private final ClientMembershipRepository clientMembershipRepository;
     private final PromoRedemptionService  promoRedemptionService;
     private final NotificationService     notificationService;
+    private final LoyaltyPointsService    loyaltyPointsService;
 
     @Override
     @Transactional
@@ -98,6 +100,9 @@ public class ClientPackageServiceImpl implements ClientPackageService {
         }
 
         if (saved.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED) {
+            // Points ride on the package being usable, not merely paid for — a
+            // pending cash purchase earns them when it's confirmed instead.
+            loyaltyPointsService.awardForPackagePurchase(client.getId());
             notificationService.notify(client.getUser().getId(), "Package added",
                     "\"" + coachPackage.getName() + "\" with "
                             + coachPackage.getCoach().getUser().getFullName()
@@ -218,6 +223,7 @@ public class ClientPackageServiceImpl implements ClientPackageService {
         ClientPackage cp = requirePendingPayment(clientPackageId);
         cp.setPaymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED);
         ClientPackage saved = clientPackageRepository.save(cp);
+        loyaltyPointsService.awardForPackagePurchase(saved.getClient().getId());
 
         notificationService.notify(saved.getClient().getUser().getId(), "Package activated",
                 "Your cash payment for \"" + saved.getCoachPackage().getName()
@@ -262,6 +268,12 @@ public class ClientPackageServiceImpl implements ClientPackageService {
             throw new ConflictException("This purchase has already been settled.");
         }
         return cp;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasAnyActivePackage(Long clientId) {
+        return clientPackageRepository.findByClientId(clientId).stream().anyMatch(this::isStillUsable);
     }
 
     @Override

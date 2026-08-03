@@ -3,6 +3,7 @@ package com.example.fitlink.booking.service;
 import com.example.fitlink.booking.dto.BookingDtos.*;
 import com.example.fitlink.booking.model.AvailabilitySlot;
 import com.example.fitlink.booking.model.Booking;
+import com.example.fitlink.booking.model.BookingPaymentMethod;
 import com.example.fitlink.booking.model.BookingStatus;
 import com.example.fitlink.booking.model.SessionNote;
 import com.example.fitlink.booking.model.SessionType;
@@ -198,6 +199,7 @@ public class BookingServiceImpl implements BookingService {
                 .clientPackage(clientPackage)
                 .clientMembership(clientMembership)
                 .coachAssignmentPending(Boolean.TRUE.equals(request.randomCoach()))
+                .paymentMethod(resolvePaymentMethod(request, clientPackage, clientMembership, useCredit))
                 .build());
 
         if (useCredit) {
@@ -336,17 +338,7 @@ public class BookingServiceImpl implements BookingService {
         if (booking.getScheduledStart().isBefore(LocalDateTime.now()))
             throw new ConflictException("Cannot cancel a booking that has already started.");
 
-        // Package/membership-funded sessions carry no money to refund - the
-        // reserved session credit is already returned automatically once
-        // this booking stops counting as CONFIRMED (see requireValidCredit).
-        if (booking.getClientPackage() == null && booking.getClientMembership() == null
-                && booking.getPrice() != null && booking.getPrice().compareTo(BigDecimal.ZERO) > 0) {
-            ClientProfile client = booking.getClient();
-            client.setCreditBalance(client.getCreditBalance().add(booking.getPrice()));
-            creditNotifier.credited(client.getUser().getId(), booking.getPrice(),
-                    "your cancelled session was refunded");
-            clientProfileRepository.save(client);
-        }
+        refundForCoachCancellation(booking);
 
         booking.setStatus(BookingStatus.CANCELLED);
         bookingRepository.save(booking);
@@ -387,6 +379,49 @@ public class BookingServiceImpl implements BookingService {
         loyaltyPointsService.awardForCompletedBooking(booking.getClient().getId());
 
         return toResponse(saved);
+    }
+
+    /**
+     * What the client gets back when the coach cancels on them, by how they paid:
+     *
+     *  - PACKAGE / MEMBERSHIP — nothing to return in money. The reserved session
+     *    frees itself the moment this booking stops counting as CONFIRMED, so
+     *    the package credit comes back on its own (see requireValidCredit).
+     *  - VISA / CREDIT — money actually left the client, so it goes to My Credit.
+     *  - CASH — never collected, so there is nothing to hand back.
+     *
+     * A booking taken before paymentMethod was recorded falls back to refunding,
+     * which is what used to happen unconditionally.
+     */
+    private void refundForCoachCancellation(Booking booking) {
+        if (booking.getClientPackage() != null || booking.getClientMembership() != null) return;
+
+        BookingPaymentMethod method = booking.getPaymentMethod();
+        boolean refunds = method == null || method.refundsToCredit();
+        if (!refunds) return;
+
+        BigDecimal amount = booking.getPrice();
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) return;
+
+        ClientProfile client = booking.getClient();
+        client.setCreditBalance(client.getCreditBalance().add(amount));
+        clientProfileRepository.save(client);
+        creditNotifier.credited(client.getUser().getId(), amount,
+                "your cancelled session was refunded");
+    }
+
+    /** How the booking was funded. The package/membership/credit paths are
+     *  authoritative — the request's VISA/CASH only applies when none of them
+     *  covered it. Defaults to VISA so an older client that omits it behaves
+     *  as before (refund on cancellation). */
+    private BookingPaymentMethod resolvePaymentMethod(
+            CreateBookingRequest request, ClientPackage clientPackage,
+            ClientMembership clientMembership, boolean useCredit) {
+        if (clientPackage != null)    return BookingPaymentMethod.PACKAGE;
+        if (clientMembership != null) return BookingPaymentMethod.MEMBERSHIP;
+        if (useCredit)                return BookingPaymentMethod.CREDIT;
+        return "CASH".equalsIgnoreCase(request.paymentMethod())
+                ? BookingPaymentMethod.CASH : BookingPaymentMethod.VISA;
     }
 
     private boolean isOnline(SessionType sessionType) {

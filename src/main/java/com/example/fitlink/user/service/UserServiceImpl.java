@@ -9,6 +9,12 @@ import com.example.fitlink.user.dto.UserDtos.ClientDetailResponse;
 import com.example.fitlink.user.dto.UserDtos.ClientProfileResponse;
 import com.example.fitlink.user.dto.UserDtos.UpdateBasicProfileRequest;
 import com.example.fitlink.user.dto.UserDtos.UpdateClientFitnessGoalsRequest;
+import com.example.fitlink.pkg.service.ClientPackageService;
+import com.example.fitlink.user.dto.UserDtos.TrainingBackgroundEntry;
+import com.example.fitlink.user.repository.ClientTrainingGymRepository;
+import com.example.fitlink.user.repository.ClientPreviousTrainerRepository;
+import com.example.fitlink.user.model.ClientTrainingGym;
+import com.example.fitlink.user.model.ClientPreviousTrainer;
 import com.example.fitlink.user.dto.UserDtos.UpdateClientProfileRequest;
 import com.example.fitlink.user.dto.UserDtos.SuspendUserRequest;
 import com.example.fitlink.user.dto.UserDtos.UserResponse;
@@ -40,6 +46,9 @@ public class UserServiceImpl implements UserService {
     private final GymRepository gymRepository;
     private final SpecialtyRepository specialtyRepository;
     private final SuspensionCascadeService suspensionCascadeService;
+    private final ClientPackageService clientPackageService;
+    private final ClientPreviousTrainerRepository previousTrainerRepository;
+    private final ClientTrainingGymRepository     trainingGymRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -66,10 +75,8 @@ public class UserServiceImpl implements UserService {
                 profile.getGender(),
                 profile.getUser().getDateOfBirth(),
                 profile.getUser().getPhoneNumber(),
-                profile.getPreviousCoach() == null ? null : profile.getPreviousCoach().getUser().getFullName(),
-                profile.getPreviousTrainerOther(),
-                profile.getTrainsAtGym() == null ? null : profile.getTrainsAtGym().getBusinessName(),
-                profile.getTrainsAtGymOther()
+                trainersFor(profile.getId()),
+                gymsFor(profile.getId())
         );
     }
 
@@ -91,31 +98,11 @@ public class UserServiceImpl implements UserService {
                 .orElseThrow(() -> new ResourceNotFoundException("Client profile not found for user " + userId));
 
         profile.setGender(request.gender());
-
-        if (request.previousCoachId() != null) {
-            CoachProfile coach = coachProfileRepository.findById(request.previousCoachId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + request.previousCoachId()));
-            profile.setPreviousCoach(coach);
-            profile.setPreviousTrainerOther(null);
-        } else {
-            profile.setPreviousCoach(null);
-            profile.setPreviousTrainerOther(request.previousTrainerOther());
-        }
-
-        if (request.trainsAtGymId() != null) {
-            Gym gym = gymRepository.findById(request.trainsAtGymId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + request.trainsAtGymId()));
-            profile.setTrainsAtGym(gym);
-            profile.setTrainsAtGymOther(null);
-        } else {
-            profile.setTrainsAtGym(null);
-            profile.setTrainsAtGymOther(request.trainsAtGymOther());
-        }
-
         profile.setBlockCoachInquiries(request.blockCoachInquiries());
         profile.setCity(request.city());
 
         clientProfileRepository.save(profile);
+        replaceTrainingBackground(profile, request);
     }
 
     @Override
@@ -136,6 +123,10 @@ public class UserServiceImpl implements UserService {
         String trimmed = search == null ? "" : search.trim();
         String namePattern = trimmed.toLowerCase() + "%";
         return clientProfileRepository.search(trimmed, namePattern, gender).stream()
+                // Browse is for finding clients to take on. Anyone already on an
+                // active package is committed to a coach, so they're not a lead —
+                // they'd only be reachable to poach.
+                .filter(c -> !clientPackageService.hasAnyActivePackage(c.getId()))
                 .sorted((a, b) -> a.getUser().getFullName().compareToIgnoreCase(b.getUser().getFullName()))
                 .map(profile -> new ClientDetailResponse(
                         profile.getId(),
@@ -143,11 +134,52 @@ public class UserServiceImpl implements UserService {
                         profile.getGender(),
                         profile.getUser().getDateOfBirth(),
                         profile.getUser().getPhoneNumber(),
-                        profile.getPreviousCoach() == null ? null : profile.getPreviousCoach().getUser().getFullName(),
-                        profile.getPreviousTrainerOther(),
-                        profile.getTrainsAtGym() == null ? null : profile.getTrainsAtGym().getBusinessName(),
-                        profile.getTrainsAtGymOther()
+                        trainersFor(profile.getId()),
+                        gymsFor(profile.getId())
                 ))
+                .toList();
+    }
+
+    /** Replace-all, and only when the caller actually sent a list — a null
+     *  means "not editing these", so an older client can't silently wipe them. */
+    private void replaceTrainingBackground(ClientProfile profile, UpdateClientProfileRequest request) {
+        if (request.previousTrainers() != null) {
+            previousTrainerRepository.deleteByClientId(profile.getId());
+            for (TrainingBackgroundEntry e : request.previousTrainers()) {
+                if (e.id() == null && (e.name() == null || e.name().isBlank())) continue;
+                previousTrainerRepository.save(ClientPreviousTrainer.builder()
+                        .client(profile)
+                        .coach(e.id() == null ? null : coachProfileRepository.findById(e.id())
+                                .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + e.id())))
+                        .otherName(e.id() == null ? e.name().trim() : null)
+                        .build());
+            }
+        }
+        if (request.trainingGyms() != null) {
+            trainingGymRepository.deleteByClientId(profile.getId());
+            for (TrainingBackgroundEntry e : request.trainingGyms()) {
+                if (e.id() == null && (e.name() == null || e.name().isBlank())) continue;
+                trainingGymRepository.save(ClientTrainingGym.builder()
+                        .client(profile)
+                        .gym(e.id() == null ? null : gymRepository.findById(e.id())
+                                .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + e.id())))
+                        .otherName(e.id() == null ? e.name().trim() : null)
+                        .build());
+            }
+        }
+    }
+
+    private List<TrainingBackgroundEntry> trainersFor(Long clientProfileId) {
+        return previousTrainerRepository.findByClientId(clientProfileId).stream()
+                .map(t -> new TrainingBackgroundEntry(
+                        t.getCoach() == null ? null : t.getCoach().getId(), t.displayName()))
+                .toList();
+    }
+
+    private List<TrainingBackgroundEntry> gymsFor(Long clientProfileId) {
+        return trainingGymRepository.findByClientId(clientProfileId).stream()
+                .map(g -> new TrainingBackgroundEntry(
+                        g.getGym() == null ? null : g.getGym().getId(), g.displayName()))
                 .toList();
     }
 
@@ -203,16 +235,12 @@ public class UserServiceImpl implements UserService {
                 userId,
                 profile.getGender(),
                 profile.getCreditBalance(),
-                profile.getPreviousCoach() == null ? null : profile.getPreviousCoach().getId(),
-                profile.getPreviousCoach() == null ? null : profile.getPreviousCoach().getUser().getFullName(),
-                profile.getPreviousTrainerOther(),
-                profile.getTrainsAtGym() == null ? null : profile.getTrainsAtGym().getId(),
-                profile.getTrainsAtGym() == null ? null : profile.getTrainsAtGym().getBusinessName(),
-                profile.getTrainsAtGymOther(),
                 profile.getBlockCoachInquiries(),
                 goals.stream().map(Specialty::getId).toList(),
                 goals.stream().map(Specialty::getName).toList(),
-                profile.getCity()
+                profile.getCity(),
+                trainersFor(profile.getId()),
+                gymsFor(profile.getId())
         );
     }
 

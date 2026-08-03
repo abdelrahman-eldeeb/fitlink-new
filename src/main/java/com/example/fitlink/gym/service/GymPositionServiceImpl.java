@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /** US-03c: gym posts/manages positions. US-03b: coaches browse them. */
@@ -61,16 +62,27 @@ public class GymPositionServiceImpl implements GymPositionService {
      *  method (mapping included) runs inside one transaction. */
     @Override
     @Transactional(readOnly = true)
-    public List<GymPositionResponse> searchOpenPositions(String city, Long specialtyId) {
+    public List<GymPositionResponse> searchOpenPositions(String city, Long specialtyId,
+                                                        BigDecimal minGymRating) {
         return gymPositionRepository.search(city, specialtyId).stream()
                 .map(this::toResponse)
+                // Hard cutoff, matching how minRating works in coach search: an
+                // unrated gym can't clear a bar, so it drops out too.
+                .filter(p -> minGymRating == null
+                        || (p.gymAverageRating() != null
+                            && p.gymAverageRating().compareTo(minGymRating) >= 0))
                 .toList();
     }
 
+    /** Only live postings — a position the gym closed (or that auto-closed on
+     *  being filled) drops off the gym's list rather than lingering as clutter.
+     *  The row itself is kept: its accepted applications, and the coaches hired
+     *  through them, still reference it. */
     @Override
     @Transactional(readOnly = true)
     public List<GymPositionResponse> listForGym(Long gymId) {
         return gymPositionRepository.findByGymId(gymId).stream()
+                .filter(p -> p.getStatus() != PositionStatus.CLOSED)
                 .map(this::toResponse)
                 .toList();
     }

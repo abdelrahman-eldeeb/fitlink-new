@@ -70,23 +70,10 @@ public class ClientProfile {
     )
     private Set<Specialty> fitnessGoals;
 
-    /** "Trained previously with" - set when the client picks an existing coach. */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "previous_coach_profile_id")
-    private CoachProfile previousCoach;
-
-    /** Free-text fallback when the previous trainer isn't on FitLink. */
-    @Column(name = "previous_trainer_other")
-    private String previousTrainerOther;
-
-    /** "Trains in" - set when the client picks an existing gym. */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "trains_at_gym_id")
-    private Gym trainsAtGym;
-
-    /** Free-text fallback when the gym isn't on FitLink. */
-    @Column(name = "trains_at_gym_other")
-    private String trainsAtGymOther;
+    // Training background moved to client_previous_trainers / client_training_gyms
+    // in phase O — a client can name several of each. The four singular columns
+    // that used to live here (previous_coach_profile_id, previous_trainer_other,
+    // trains_at_gym_id, trains_at_gym_other) have been dropped.
 
     /** US-47a — this client's own shareable code; every client gets one at
      *  registration, whether or not they were themselves referred. */
