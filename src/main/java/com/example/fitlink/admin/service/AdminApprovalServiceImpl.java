@@ -98,6 +98,7 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
 
         return new CoachProfileResponse(
                 c.getId(), c.getUser().getId(), c.getUser().getFullName(), c.getBio(),
+                c.getPhotoImage(),
                 c.getExperienceYears(), c.getExperienceDescription(),
                 c.getIsIndependent(), c.getOffersOnline(), c.getCity(),
                 c.getApprovalStatus().name(), pendingRejection, specialtyNames,
@@ -120,7 +121,8 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
                 && Boolean.FALSE.equals(g.getRejectionSeen())) ? g.getRejectionReason() : null;
         return new GymResponse(g.getId(), g.getBusinessName(), g.getBuildingNumber(),
                 g.getStreetName(), g.getArea(), g.getAddress(), g.getCity(),
-                g.getGovernorate(), g.getGoogleMapsUrl(), g.getBio(), g.getApprovalStatus().name(),
+                g.getGovernorate(), g.getGoogleMapsUrl(), g.getBio(), g.getCoverImage(),
+                g.getApprovalStatus().name(),
                 pendingRejection, g.getAverageRating(), g.getRatingCount(), g.getAutoAssignCoaches());
     }
 }

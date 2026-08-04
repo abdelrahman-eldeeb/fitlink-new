@@ -27,6 +27,14 @@ public class CoachProfile {
     @Column(length = 2000)
     private String bio;
 
+    /**
+     * Base64-encoded profile photo (data URL), shown on the coach's card in
+     * search results and at the top of their profile. Stored inline like
+     * Gym.coverImage — there is no object store in this deployment.
+     */
+    @Column(name = "photo_image", columnDefinition = "TEXT")
+    private String photoImage;
+
     @Column(name = "is_independent", nullable = false)
     @Builder.Default
     private Boolean isIndependent = true;

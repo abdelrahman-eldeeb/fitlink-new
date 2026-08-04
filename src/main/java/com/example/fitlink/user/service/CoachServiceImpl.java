@@ -112,6 +112,10 @@ public class CoachServiceImpl implements CoachService {
         coach.setCity(request.city());
         coach.setBlockJobOffers(request.blockJobOffers());
         coach.setMinNoticeHours(request.minNoticeHours());
+        // Null-guarded unlike the fields above: the photo is uploaded from its
+        // own control, so the profile form's save must not wipe it by omitting
+        // it from the payload.
+        if (request.photoImage() != null) coach.setPhotoImage(request.photoImage());
         return toResponse(coachProfileRepository.save(coach));
     }
 
@@ -363,6 +367,7 @@ public class CoachServiceImpl implements CoachService {
                 coach.getUser().getId(),
                 coach.getUser().getFullName(),
                 coach.getBio(),
+                coach.getPhotoImage(),
                 coach.getExperienceYears(),
                 coach.getExperienceDescription(),
                 coach.getIsIndependent(),

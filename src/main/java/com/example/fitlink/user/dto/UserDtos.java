@@ -87,6 +87,7 @@ public final class UserDtos {
      *  the client-facing coach profile but had no edit surface until now. */
     public record UpdateCoachProfileRequest(
             String bio,
+            String photoImage,
             Integer experienceYears,
             String experienceDescription,
             String city,
@@ -99,6 +100,7 @@ public final class UserDtos {
             Long   userId,
             String fullName,
             String bio,
+            String photoImage,
             Integer experienceYears,
             String  experienceDescription,
             Boolean isIndependent,

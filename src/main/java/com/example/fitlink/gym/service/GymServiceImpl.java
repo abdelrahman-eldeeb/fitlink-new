@@ -103,6 +103,7 @@ public class GymServiceImpl implements GymService {
         if (request.governorate() != null)    gym.setGovernorate(request.governorate());
         if (request.googleMapsUrl() != null)  gym.setGoogleMapsUrl(request.googleMapsUrl());
         if (request.bio() != null)            gym.setBio(request.bio());
+        if (request.coverImage() != null)     gym.setCoverImage(request.coverImage());
         if (request.autoAssignCoaches() != null) gym.setAutoAssignCoaches(request.autoAssignCoaches());
         return toResponse(gymRepository.save(gym));
     }
@@ -138,6 +139,7 @@ public class GymServiceImpl implements GymService {
                 gym.getGovernorate(),
                 gym.getGoogleMapsUrl(),
                 gym.getBio(),
+                gym.getCoverImage(),
                 gym.getApprovalStatus().name(),
                 pendingRejection,
                 gym.getAverageRating(),

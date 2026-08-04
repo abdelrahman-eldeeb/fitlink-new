@@ -67,6 +67,14 @@ public class Gym {
     @Column(length = 2000)
     private String bio;
 
+    /**
+     * Base64-encoded cover photo (data URL), shown on venue cards and at the top
+     * of the gym's profile. Stored inline like GymArea.panoramaImage rather than
+     * as a file reference — there is no object store in this deployment.
+     */
+    @Column(name = "cover_image", columnDefinition = "TEXT")
+    private String coverImage;
+
     private Double latitude;
     private Double longitude;
 
