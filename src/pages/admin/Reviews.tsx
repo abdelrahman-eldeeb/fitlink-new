@@ -4,9 +4,10 @@ import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Badge } from '../../components/Badge'
-import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { StarRating } from '../../components/StarRating'
+import { SkeletonList } from '../../components/Skeleton'
 import { reviewModerationApi } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import type { ModeratedReviewResponse } from '../../types'
@@ -47,7 +48,14 @@ export function AdminReviews() {
     }
   }
 
-  if (loading) return <Spinner />
+  // Keeps the header (and its back button) on screen while the page's own
+  // shape loads, instead of blanking to a centred spinner.
+  if (loading) return (
+    <div>
+      <TopHeader title="Flagged Reviews" subtitle="Hidden from clients until you decide" />
+      <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
+    </div>
+  )
 
   return (
     <div>

@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { BellIcon } from './Icons'
-import { notificationsApi } from '../api/notifications'
-import type { NotificationResponse } from '../api/notifications'
+import { useNotifications } from '../context/NotificationsContext'
 
 function timeAgo(iso: string) {
   const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000)
@@ -17,29 +16,19 @@ function timeAgo(iso: string) {
 /** The bell on Home: a dot while anything is unread, and a panel listing the
  *  messages. Opening the panel marks everything read, which is why the unread
  *  flag is kept per-item too — the list still distinguishes what was new when
- *  it opened, rather than everything going flat the instant it renders. */
-export function NotificationBell({ userId }: { userId: number | null }) {
-  const [items, setItems] = useState<NotificationResponse[]>([])
-  const [unread, setUnread] = useState(0)
+ *  it opened, rather than everything going flat the instant it renders.
+ *
+ *  The inbox itself lives in NotificationsContext, which polls for it; the bell
+ *  only reads that state, so the dot and the live toasts can never disagree. */
+export function NotificationBell() {
+  const { items, unread, refresh, markAllRead } = useNotifications()
   const [open, setOpen] = useState(false)
 
-  useEffect(() => {
-    if (!userId) return
-    notificationsApi.unreadCount(userId)
-      .then(r => setUnread(r.unread))
-      .catch(() => {})
-  }, [userId])
-
   async function handleOpen() {
-    if (!userId) return
     setOpen(true)
     try {
-      const list = await notificationsApi.list(userId)
-      setItems(list)
-      if (list.some(n => !n.isRead)) {
-        await notificationsApi.markAllRead(userId)
-        setUnread(0)
-      }
+      await refresh()
+      await markAllRead()
     } catch { /* an empty panel is better than a broken Home */ }
   }
 

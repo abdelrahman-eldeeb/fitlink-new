@@ -3,10 +3,12 @@ import { Dumbbell, Building2, Sparkles, SlidersHorizontal } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
-import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
-import { StarRating } from '../../components/StarRating'
+import { StarIcon } from '../../components/Icons'
 import { VerifiedBadge } from '../../components/VerifiedBadge'
+import { SkeletonList } from '../../components/Skeleton'
+import { VenueImage } from '../../components/VenueImage'
+import { VenueCard } from '../../components/VenueCard'
 import { useAuth } from '../../context/AuthContext'
 import { coachesApi } from '../../api/coaches'
 import { gymsApi } from '../../api/gyms'
@@ -27,35 +29,42 @@ const DURATION_OPTIONS: { label: string; days: number }[] = [
 
 function CoachCard({ c, onClick }: { c: CoachProfileResponse; onClick: () => void }) {
   return (
-    <Card className="cursor-pointer hover:shadow-card-md transition-shadow" onClick={onClick}>
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-teal-100 flex items-center justify-center
-                        text-sm font-bold text-teal-700 flex-shrink-0">
-          {c.fullName.charAt(0)}
+    <button onClick={onClick} className="w-full text-left group">
+      <VenueImage
+        name={c.fullName}
+        image={c.photoImage}
+        aspect="16/9"
+        className="transition-transform duration-200 group-active:scale-[0.99]"
+      >
+        {c.ratingCount > 0 && (
+          <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1
+                           rounded-lg bg-black/60 backdrop-blur-sm px-2 py-1">
+            <StarIcon size={11} />
+            <span className="text-[11px] font-semibold text-white">
+              {(c.averageRating ?? 0).toFixed(1)}
+            </span>
+            <span className="text-[11px] text-white/70">({c.ratingCount})</span>
+          </span>
+        )}
+        {c.offersOnline && (
+          <span className="absolute top-2.5 right-2.5 rounded-lg bg-white/90 px-2 py-1
+                           text-[10px] font-bold uppercase tracking-wide text-ink-900">
+            Online
+          </span>
+        )}
+      </VenueImage>
+
+      <div className="pt-2.5">
+        <div className="flex items-center gap-1.5">
+          <p className="font-semibold text-ink-900 truncate">{c.fullName}</p>
+          {c.isVerifiedTopCoach && <VerifiedBadge />}
         </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <p className="font-semibold text-ink-900 truncate">{c.fullName}</p>
-            {c.isVerifiedTopCoach && <VerifiedBadge />}
-          </div>
-          {c.ratingCount > 0 && (
-            <div className="flex items-center gap-1 mt-0.5">
-              <StarRating value={c.averageRating ?? 0} size={12} />
-              <span className="text-xs text-ink-400">({c.ratingCount})</span>
-            </div>
-          )}
-          {c.specialtyNames.length > 0 && (
-            <p className="text-xs text-ink-500 truncate">
-              {c.specialtyNames.join(', ')}
-            </p>
-          )}
-          <p className="text-xs text-ink-400">
-            {c.city}
-            {c.offersOnline && ' · Online available'}
-          </p>
-        </div>
+        {c.specialtyNames.length > 0 && (
+          <p className="text-xs text-ink-600 mt-1 truncate">{c.specialtyNames.join(' · ')}</p>
+        )}
+        <p className="text-xs text-ink-400 mt-0.5">{c.city}</p>
       </div>
-    </Card>
+    </button>
   )
 }
 
@@ -328,9 +337,16 @@ export function ClientExplore() {
             )}
 
             {loadingCoaches ? (
-              <Spinner />
+              <SkeletonList rows={3} />
             ) : coaches.length === 0 ? (
-              <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No coaches found" description="Try a different name or city." />
+              <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No coaches found"
+                description="Try a different name or city."
+                action={{ label: 'Clear filters', onClick: () => {
+                  setSearch(''); setCity(''); setMinRating(''); setAvailableOnly(false)
+                  setSpecialtyId(null); setOnlineOnly(false); setPackageFilter('ANY')
+                  setPackageDays(null); setPackageSessionCount(null)
+                  setPackageMinPrice(''); setPackageMaxPrice('')
+                } }} />
             ) : (
               <div className="space-y-3">
                 {coaches.map(c => (
@@ -389,28 +405,27 @@ export function ClientExplore() {
             )}
 
             {loading ? (
-              <Spinner />
+              <SkeletonList rows={3} />
             ) : gyms.length === 0 ? (
-              <EmptyState icon={<Building2 className="w-6 h-6 text-teal-600" />} title="No gyms found" description="Try a different name or city." />
+              <EmptyState icon={<Building2 className="w-6 h-6 text-teal-600" />} title="No gyms found"
+                description="Try a different name or city."
+                action={{ label: 'Clear filters', onClick: () => {
+                  setSearch(''); setGymCity(''); setGymMinRating(''); setGymClassTypeId(null)
+                } }} />
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-5">
                 {gyms.map(g => (
-                  <Card
+                  <VenueCard
                     key={g.id}
-                    className="cursor-pointer hover:shadow-card-md transition-shadow"
-                    onClick={() => navigate(`/client/gym/${g.id}`)}
-                  >
-                    <p className="font-semibold text-ink-900">{g.businessName}</p>
-                    <p className="text-sm text-ink-500">{g.city}</p>
-                    {g.ratingCount > 0 && (
-                      <div className="flex items-center gap-1.5 mt-1">
-                        <StarRating value={g.averageRating ?? 0} size={12} />
-                        <span className="text-xs text-ink-400">
-                          {g.averageRating?.toFixed(1)} ({g.ratingCount})
-                        </span>
-                      </div>
-                    )}
-                  </Card>
+                    variant="full"
+                    to={`/client/gym/${g.id}`}
+                    name={g.businessName}
+                    image={g.coverImage}
+                    meta={g.area ?? undefined}
+                    location={g.city}
+                    rating={g.averageRating != null ? Number(g.averageRating) : null}
+                    ratingCount={g.ratingCount}
+                  />
                 ))}
               </div>
             )}

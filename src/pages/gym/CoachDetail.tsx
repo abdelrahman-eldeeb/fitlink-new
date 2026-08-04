@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Phone, Image, FileText } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
-import { Spinner } from '../../components/Spinner'
 import { StarRating } from '../../components/StarRating'
+import { ErrorBanner } from '../../components/Spinner'
+import { Skeleton, SkeletonList } from '../../components/Skeleton'
+import { SectionBody } from '../../components/SectionBody'
+import { useSection } from '../../lib/useSection'
 import { coachesApi } from '../../api/coaches'
 import { certificationsApi, CertificationResponse } from '../../api/certifications'
 import { portfolioApi } from '../../api/portfolio'
@@ -47,27 +50,44 @@ function InfoRow({ label, value }: { label: string; value: string | number | nul
 
 export function GymCoachDetail() {
   const { coachProfileId } = useParams()
-  const [coach, setCoach] = useState<CoachProfileResponse | null>(null)
-  const [certs, setCerts] = useState<CertificationResponse[]>([])
-  const [photos, setPhotos] = useState<PortfolioPhotoResponse[]>([])
-  const [reviews, setReviews] = useState<CoachRatingResponse[]>([])
-  const [packageReviews, setPackageReviews] = useState<PackageRatingResponse[]>([])
-  const [loading, setLoading] = useState(true)
   const [viewingCert, setViewingCert] = useState<CertificationResponse | null>(null)
 
-  useEffect(() => {
-    if (!coachProfileId) return
-    const id = Number(coachProfileId)
-    Promise.all([
-      coachesApi.getById(id),
-      certificationsApi.listApproved(id).catch(() => [] as CertificationResponse[]),
-      portfolioApi.list(id).catch(() => [] as PortfolioPhotoResponse[]),
-      ratingsApi.listCoachRatings(id).catch(() => [] as CoachRatingResponse[]),
-      ratingsApi.listPackageRatingsForCoach(id).catch(() => [] as PackageRatingResponse[]),
-    ]).then(([c, cv, photoList, ratings, pkgRatings]) => {
-      setCoach(c); setCerts(cv); setPhotos(photoList); setReviews(ratings); setPackageReviews(pkgRatings)
-    }).finally(() => setLoading(false))
-  }, [coachProfileId])
+  /* The coach is the page's subject; certifications, portfolio and reviews are
+     supporting detail. Behind one Promise.all the name and photo waited on four
+     extra round trips, so the identity card now lands on its own and the rest
+     fill in behind it. */
+  const coachSection = useSection(
+    () => (coachProfileId ? coachesApi.getById(Number(coachProfileId)) : null),
+    [coachProfileId], null as CoachProfileResponse | null, 'Could not load this coach.',
+  )
+  const certsSection = useSection(
+    () => (coachProfileId ? certificationsApi.listApproved(Number(coachProfileId)) : null),
+    [coachProfileId], [] as CertificationResponse[], 'Could not load certifications.',
+  )
+  const photosSection = useSection(
+    () => (coachProfileId ? portfolioApi.list(Number(coachProfileId)) : null),
+    [coachProfileId], [] as PortfolioPhotoResponse[], 'Could not load the portfolio.',
+  )
+  // Session and package ratings merge into one list, so they share a section.
+  const reviewsSection = useSection(
+    () => {
+      if (!coachProfileId) return null
+      const id = Number(coachProfileId)
+      return Promise.all([
+        ratingsApi.listCoachRatings(id),
+        ratingsApi.listPackageRatingsForCoach(id),
+      ]).then(([session, pkg]) => ({ session, pkg }))
+    },
+    [coachProfileId],
+    { session: [] as CoachRatingResponse[], pkg: [] as PackageRatingResponse[] },
+    'Could not load reviews.',
+  )
+
+  const coach = coachSection.data
+  const certs = certsSection.data
+  const photos = photosSection.data
+  const reviews = reviewsSection.data.session
+  const packageReviews = reviewsSection.data.pkg
 
   const writtenReviews = [
     ...reviews.map(r => ({ key: `session-${r.id}`, clientFullName: r.clientFullName, stars: r.stars, reviewText: r.reviewText, createdAt: r.createdAt })),
@@ -76,7 +96,20 @@ export function GymCoachDetail() {
     .filter(r => r.reviewText && r.reviewText.trim().length > 0)
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 
-  if (loading) return <Spinner />
+  // Keeps the header (and its back button) on screen while the page's own
+  // shape loads, instead of blanking to a centred spinner.
+  if (coachSection.loading) return (
+    <div>
+      <TopHeader title="" showBack />
+      <div className="px-5 pt-1 space-y-4"><Skeleton className="h-5 w-40 rounded-full" /><SkeletonList rows={3} /></div>
+    </div>
+  )
+  if (coachSection.error) return (
+    <div>
+      <TopHeader title="" showBack />
+      <ErrorBanner message={coachSection.error} onRetry={coachSection.reload} />
+    </div>
+  )
   if (!coach) return null
 
   return (
@@ -88,9 +121,11 @@ export function GymCoachDetail() {
         <div className="px-5 space-y-4 pb-8">
 
           <Card className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-teal-100 flex items-center justify-center
-                            text-2xl font-bold text-teal-700 flex-shrink-0">
-              {coach.fullName.charAt(0)}
+            <div className="w-16 h-16 rounded-full bg-teal-100 overflow-hidden flex items-center
+                            justify-center text-2xl font-bold text-teal-700 flex-shrink-0">
+              {coach.photoImage
+                ? <img src={coach.photoImage} alt="" className="w-full h-full object-cover" />
+                : coach.fullName.charAt(0)}
             </div>
             <div className="flex-1 min-w-0">
               <p className="font-bold text-ink-900 text-lg">{coach.fullName}</p>
@@ -141,6 +176,7 @@ export function GymCoachDetail() {
           {coach.ratingCount > 0 && (
             <CollapsibleSection title="Reviews">
               <div className="pt-3">
+                <SectionBody section={reviewsSection} rows={2}>
                 {writtenReviews.length === 0 ? (
                   <p className="text-sm text-ink-500">No written reviews yet.</p>
                 ) : (
@@ -156,6 +192,7 @@ export function GymCoachDetail() {
                     ))}
                   </div>
                 )}
+                </SectionBody>
               </div>
             </CollapsibleSection>
           )}
@@ -184,6 +221,7 @@ export function GymCoachDetail() {
             </CollapsibleSection>
           )}
 
+          <SectionBody section={certsSection} rows={1} skeleton={null}>
           {certs.length > 0 && (
             <CollapsibleSection title="Certifications">
               <div className="space-y-2 pt-3">
@@ -208,6 +246,9 @@ export function GymCoachDetail() {
             </CollapsibleSection>
           )}
 
+          </SectionBody>
+
+          <SectionBody section={photosSection} rows={1} skeleton={null}>
           {photos.length > 0 && (
             <CollapsibleSection title="Portfolio">
               <div className="grid grid-cols-2 gap-2 pt-3">
@@ -222,6 +263,7 @@ export function GymCoachDetail() {
               </div>
             </CollapsibleSection>
           )}
+          </SectionBody>
 
         </div>
       </div>

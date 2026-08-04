@@ -6,6 +6,7 @@ import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { bookingsApi } from '../../api/bookings'
@@ -44,7 +45,9 @@ export function GymSessions() {
       <TopHeader title="Book a Session" subtitle="Generate individual session slots for your affiliated coaches" />
       <div className="px-5 space-y-4 pb-6">
         {coaches.length === 0 ? (
-          <EmptyState icon={<CalendarClock className="w-6 h-6 text-teal-600" />} title="No affiliated coaches yet" />
+          <EmptyState icon={<CalendarClock className="w-6 h-6 text-teal-600" />} title="No affiliated coaches yet"
+            description="Affiliate a coach and their sessions show up here."
+            action={{ label: 'Browse coaches', to: '/gym/browse-coaches' }} />
         ) : (
           <div className="space-y-2">
             {coaches.map(c => (
@@ -73,23 +76,31 @@ function CoachSessionsPanel({ coach, onBack }: { coach: CoachProfileResponse; on
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const { showToast } = useToast()
+
+  /* The weekly-hours form and the open-slot list are separate regions fed by
+     separate endpoints — one Promise.all meant a failure in either silently
+     emptied both. */
+  function loadHours() {
+    workingHoursApi.get(coach.id).then(hours => {
+      if (hours.length === 0) return
+      setDays(prev => {
+        const next = { ...prev }
+        hours.forEach(h => {
+          next[h.dayOfWeek] = { enabled: true, startTime: h.startTime.slice(0, 5), endTime: h.endTime.slice(0, 5) }
+        })
+        return next
+      })
+    }).catch(() => {})
+  }
+
+  function loadSlots() {
+    bookingsApi.listOpenSlots(coach.id).then(setSlots).catch(() => {})
+  }
 
   function load() {
-    Promise.all([
-      workingHoursApi.get(coach.id),
-      bookingsApi.listOpenSlots(coach.id),
-    ]).then(([hours, slotList]) => {
-      setSlots(slotList)
-      if (hours.length > 0) {
-        setDays(prev => {
-          const next = { ...prev }
-          hours.forEach(h => {
-            next[h.dayOfWeek] = { enabled: true, startTime: h.startTime.slice(0, 5), endTime: h.endTime.slice(0, 5) }
-          })
-          return next
-        })
-      }
-    }).catch(() => {})
+    loadHours()
+    loadSlots()
   }
   useEffect(load, [coach.id])
 
@@ -103,6 +114,7 @@ function CoachSessionsPanel({ coach, onBack }: { coach: CoachProfileResponse; on
           slotsPerHour: 1, maxClientsPerSlot: 1,
         }))
       await workingHoursApi.set(coach.id, entries)
+      showToast('Working hours saved')
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
       load()
@@ -152,7 +164,7 @@ function CoachSessionsPanel({ coach, onBack }: { coach: CoachProfileResponse; on
               </div>
             ))}
           </div>
-          <Button fullWidth className="mt-4" disabled={saving} onClick={handleSave}>
+          <Button fullWidth className="mt-4" loading={saving} onClick={handleSave}>
             {saved
               ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
               : saving ? 'Saving…' : 'Save & Generate Slots'}

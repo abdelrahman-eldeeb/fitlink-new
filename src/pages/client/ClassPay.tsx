@@ -4,12 +4,14 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { Spinner } from '../../components/Spinner'
 import { PromoCodeField } from '../../components/PromoCodeField'
+import { SkeletonList } from '../../components/Skeleton'
 import { useAuth } from '../../context/AuthContext'
 import { schedulesApi } from '../../api/schedules'
 import { gymsApi } from '../../api/gyms'
 import { ApiError } from '../../api/client'
+import { ErrorModal } from '../../components/ErrorModal'
+import { isUnpaidFeeError, UNPAID_FEE_MODAL } from '../../lib/blockingErrors'
 import type { ClassScheduleResponse, GymResponse } from '../../types'
 
 export function ClientClassPay() {
@@ -26,6 +28,7 @@ export function ClientClassPay() {
   const [gym, setGym] = useState<GymResponse | null>(null)
   const [paying, setPaying]   = useState(false)
   const [error,  setError]    = useState<string | null>(null)
+  const [feeBlocked, setFeeBlocked] = useState(false)
   const [promo, setPromo]     = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
 
   useEffect(() => {
@@ -48,13 +51,21 @@ export function ClientClassPay() {
       })
       navigate('/client/bookings', { replace: true })
     } catch (err) {
+      if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
       setError(err instanceof ApiError ? err.message : 'Payment failed — try again.')
     } finally {
       setPaying(false)
     }
   }
 
-  if (!classSchedule) return <Spinner />
+  // Header stays put while the body loads — blanking it takes the back
+  // button with it, which strands the user mid-flow.
+  if (!classSchedule) return (
+    <div>
+      <TopHeader title="Class Payment" />
+      <div className="px-5 pt-1"><SkeletonList rows={2} /></div>
+    </div>
+  )
 
   const price = parseFloat(String(classSchedule.priceEgp ?? 0))
   const finalPrice = promo?.finalAmount ?? price
@@ -107,10 +118,18 @@ export function ClientClassPay() {
       </div>
 
       <div className="px-5 pb-6 pt-3 border-t border-ink-100">
-        <Button fullWidth disabled={paying} onClick={handlePay}>
+        <Button fullWidth loading={paying} onClick={handlePay}>
           {paying ? 'Processing…' : `Pay EGP ${finalPrice.toFixed(2)}`}
         </Button>
       </div>
+
+      <ErrorModal
+        open={feeBlocked}
+        title={UNPAID_FEE_MODAL.title}
+        message={UNPAID_FEE_MODAL.message}
+        fix={UNPAID_FEE_MODAL.fix}
+        onDismiss={() => setFeeBlocked(false)}
+      />
     </div>
   )
 }

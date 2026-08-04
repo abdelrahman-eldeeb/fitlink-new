@@ -4,8 +4,10 @@ import { useParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
-import { Spinner } from '../../components/Spinner'
+import { Skeleton, SkeletonList } from '../../components/Skeleton'
+import { ErrorBanner } from '../../components/Spinner'
 import { clientsApi } from '../../api/clients'
+import { ApiError } from '../../api/client'
 import type { ClientDetailResponse } from '../../types'
 
 function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
@@ -22,18 +24,30 @@ export function GymClientDetail() {
   const { clientProfileId } = useParams()
   const [client, setClient] = useState<ClientDetailResponse | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     if (!clientProfileId) return
-    clientsApi.getById(Number(clientProfileId)).then(setClient).finally(() => setLoading(false))
-  }, [clientProfileId])
+    clientsApi.getById(Number(clientProfileId)).then(setClient)
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load this client.'))
+      .finally(() => setLoading(false))
+  }, [clientProfileId, reloadKey])
 
-  if (loading) return <Spinner />
+  // Keeps the header (and its back button) on screen while the page's own
+  // shape loads, instead of blanking to a centred spinner.
+  if (loading) return (
+    <div>
+      <TopHeader title="" showBack />
+      <div className="px-5 pt-1 space-y-4"><Skeleton className="h-5 w-40 rounded-full" /><SkeletonList rows={3} /></div>
+    </div>
+  )
   if (!client) return null
 
   return (
     <div>
       <TopHeader title={client.fullName} />
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 space-y-4 pb-8">
 
         <Card className="flex items-center gap-4">

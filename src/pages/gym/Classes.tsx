@@ -6,13 +6,16 @@ import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { SelectField } from '../../components/Fields'
 import { Badge, statusTone } from '../../components/Badge'
-import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
+import { useToast } from '../../components/Toast'
+import { SkeletonList } from '../../components/Skeleton'
 import { useAuth } from '../../context/AuthContext'
 import { schedulesApi } from '../../api/schedules'
 import { gymsApi } from '../../api/gyms'
 import type { ClassRegistrantResponse } from '../../api/schedules'
+import { ApiError } from '../../api/client'
 import type { ClassScheduleResponse, CoachProfileResponse } from '../../types'
 
 // ── helpers ───────────────────────────────────────────────────────────────────
@@ -28,9 +31,12 @@ function currentTimeStr() {
 export function GymClasses() {
   const { profileId } = useAuth()
   const [classes, setClasses] = useState<ClassScheduleResponse[]>([])
+  const [scheduleOpen, setScheduleOpen] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
   const [error,   setError]   = useState<string | null>(null)
-  const [toast,   setToast]   = useState<string | null>(null)
+  const { showToast } = useToast()
   const [creating, setCreating] = useState(false)
 
   const [className,  setClassName]  = useState('')
@@ -53,7 +59,6 @@ export function GymClasses() {
   const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
   const [autoAssignCoaches, setAutoAssignCoaches] = useState(true)
 
-  function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
 
   async function toggleRegistrants(classScheduleId: number) {
     if (expandedId === classScheduleId) {
@@ -68,10 +73,13 @@ export function GymClasses() {
   async function load() {
     if (!profileId) return
     setLoading(true)
-    schedulesApi.listUpcoming(profileId).then(setClasses).finally(() => setLoading(false))
+    setLoadError(null)
+    schedulesApi.listUpcoming(profileId).then(setClasses)
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load your classes.'))
+      .finally(() => setLoading(false))
   }
 
-  useEffect(() => { load() }, [profileId])
+  useEffect(() => { load() }, [profileId, reloadKey])
 
   function isWithinTwoHours(c: ClassScheduleResponse) {
     return new Date(`${c.classDate}T${c.startTime}`) < new Date(Date.now() + 2 * 60 * 60 * 1000)
@@ -86,7 +94,7 @@ export function GymClasses() {
       setEditingCapacityId(null)
       showToast('Capacity updated')
     } catch (e: any) {
-      showToast(e?.message || 'Could not update capacity.')
+      showToast(e?.message || 'Could not update capacity.', 'error')
     } finally {
       setSavingCapacity(false)
     }
@@ -98,10 +106,10 @@ export function GymClasses() {
     try {
       await schedulesApi.deactivate(profileId, deactivateId)
       setDeactivateId(null)
-      showToast('Class deactivated — registered clients have been refunded.')
+      showToast('Class deactivated — clients refunded')
       await load()
     } catch (e: any) {
-      showToast(e?.message || 'Could not deactivate this class.')
+      showToast(e?.message || 'Could not deactivate this class.', 'error')
     } finally {
       setDeactivating(false)
     }
@@ -162,17 +170,13 @@ export function GymClasses() {
   return (
     <div>
       <TopHeader title="Classes" showBack={false} />
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 space-y-6 pb-8">
 
-        {toast && (
-          <div className="bg-teal-50 border border-teal-100 text-teal-700 text-sm rounded-xl px-4 py-3">
-            {toast}
-          </div>
-        )}
         {error && <ErrorBanner message={error} />}
 
         {/* Create class form */}
-        <CollapsibleSection title="Schedule a Class">
+        <CollapsibleSection title="Schedule a Class" open={scheduleOpen} onOpenChange={setScheduleOpen}>
           <Card className="mt-3">
             <div className="space-y-3">
               <div>
@@ -243,8 +247,9 @@ export function GymClasses() {
             itself for registrants, just not surfaced in this list. */}
         <CollapsibleSection title="Upcoming Classes">
           <div className="pt-3">
-          {loading ? <Spinner /> : activeClasses.length === 0 ? (
-            <EmptyState icon={<Calendar className="w-6 h-6 text-teal-600" />} title="No classes scheduled" />
+          {loading ? <SkeletonList rows={3} /> : activeClasses.length === 0 ? (
+            <EmptyState icon={<Calendar className="w-6 h-6 text-teal-600" />} title="No classes scheduled"
+              action={{ label: 'Schedule a class', onClick: () => setScheduleOpen(true) }} />
           ) : (
             <div className="space-y-2">
               {activeClasses.map(c => (

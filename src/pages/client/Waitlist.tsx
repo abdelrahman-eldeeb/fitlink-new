@@ -4,8 +4,10 @@ import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { ErrorBanner } from '../../components/Spinner'
+import { SkeletonList } from '../../components/Skeleton'
+import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { waitlistApi } from '../../api/waitlist'
 import { sessionTypesApi } from '../../api/sessionTypes'
@@ -19,6 +21,7 @@ function formatDate(d: string | null) {
 
 function Countdown({ expiresAt }: { expiresAt: string }) {
   const [now, setNow] = useState(Date.now())
+  const { showToast } = useToast()
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(id)
@@ -39,16 +42,20 @@ export function ClientWaitlist() {
   const navigate = useNavigate()
   const [entries, setEntries] = useState<WaitlistEntryResponse[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [confirmingSlotEntry, setConfirmingSlotEntry] = useState<WaitlistEntryResponse | null>(null)
   const [sessionType, setSessionType] = useState<'INDIVIDUAL' | 'ONLINE'>('INDIVIDUAL')
   const [prices, setPrices] = useState<Record<string, number>>({})
   const [confirming, setConfirming] = useState(false)
   const [busyId, setBusyId] = useState<number | null>(null)
+  const { showToast } = useToast()
 
   function load() {
     if (!profileId) return
-    waitlistApi.listForClient(profileId).then(setEntries).finally(() => setLoading(false))
+    waitlistApi.listForClient(profileId).then(setEntries)
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load your waitlist.'))
+      .finally(() => setLoading(false))
   }
 
   useEffect(load, [profileId])
@@ -86,6 +93,7 @@ export function ClientWaitlist() {
         sessionType,
         price: prices[sessionType] ?? 0,
       })
+      showToast('Slot confirmed')
       setConfirmingSlotEntry(null)
       load()
       navigate('/client/bookings')
@@ -103,6 +111,7 @@ export function ClientWaitlist() {
     setBusyId(entry.id); setError(null)
     try {
       await waitlistApi.confirmClassOffer(entry.id, profileId, null)
+      showToast('Spot confirmed')
       load()
       navigate('/client/bookings')
     } catch (err) {
@@ -118,6 +127,7 @@ export function ClientWaitlist() {
     setBusyId(entryId)
     try {
       await waitlistApi.leave(entryId, profileId)
+      showToast('Left the waitlist')
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not leave this waitlist.')
@@ -126,7 +136,14 @@ export function ClientWaitlist() {
     }
   }
 
-  if (loading) return <Spinner />
+  // Keeps the header (and its back button) on screen while the page's own
+  // shape loads, instead of blanking to a centred spinner.
+  if (loading) return (
+    <div>
+      <TopHeader title="Waitlist" subtitle="Slots and classes you're waiting on" />
+      <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
+    </div>
+  )
 
   const offers = entries.filter(e => e.status === 'OFFERED')
   const waiting = entries.filter(e => e.status === 'WAITING')
@@ -140,6 +157,7 @@ export function ClientWaitlist() {
   return (
     <div>
       <TopHeader title="Waitlist" subtitle="Slots and classes you're waiting on" />
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); load() }} />}
       <div className="px-5 space-y-4 pb-8">
         {error && (
           <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3">
@@ -206,7 +224,8 @@ export function ClientWaitlist() {
           </p>
           {waiting.length === 0 ? (
             <EmptyState icon={<Hourglass className="w-6 h-6 text-teal-600" />} title="Not waiting on anything"
-              description="Join a waitlist from a full class or a booked coach slot." />
+              description="Join a waitlist from a full class or a booked coach slot."
+              action={{ label: 'Browse gyms', to: '/client/explore?tab=gyms' }} />
           ) : (
             <div className="space-y-2">
               {waiting.map(e => (

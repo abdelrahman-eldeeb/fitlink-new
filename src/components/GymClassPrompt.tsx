@@ -5,24 +5,18 @@ import { useGymClassPrompt } from '../hooks/useGymClassPrompt'
 
 type Hook = ReturnType<typeof useGymClassPrompt>
 
-/** Renders the "How did this class go?" popup + its report-an-issue modal
- *  + toast, driven by useGymClassPrompt. Lives at the GymLayout level so it
- *  stays visible across every gym page, mirroring PostSessionPrompt. */
+/** Renders the "How did this class go?" popup + its report-an-issue modal,
+ *  driven by useGymClassPrompt. Lives at the GymLayout level so it stays
+ *  visible across every gym page, mirroring PostSessionPrompt. Confirmation
+ *  goes through the shared toast, which the hook fires directly. */
 export function GymClassPrompt({
   promptClass, setPromptClass,
   issueClass, setIssueClass,
-  busyId, toast,
+  busyId,
   handleMarkCompleted, handleReportIssue,
 }: Hook) {
   return (
     <>
-      {toast && (
-        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[60] bg-teal-50 border border-teal-100
-                        text-teal-700 text-sm rounded-xl px-4 py-3 shadow-lg max-w-[90%]">
-          {toast}
-        </div>
-      )}
-
       {promptClass && (
         <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
           <div className="bg-white rounded-card w-full p-6 shadow-xl">

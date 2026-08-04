@@ -3,7 +3,10 @@ import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
-import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { ErrorBanner } from '../../components/Spinner'
+import { useToast } from '../../components/Toast'
+import { SkeletonList } from '../../components/Skeleton'
+import { useSection } from '../../lib/useSection'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
 import { ApiError } from '../../api/client'
@@ -34,7 +37,7 @@ export function CoachAvailability() {
   const [slots, setSlots]           = useState<AvailabilitySlotResponse[]>([])
   const [loading, setLoading]       = useState(true)
   const [error, setError]           = useState<string | null>(null)
-  const [toast, setToast]           = useState<string | null>(null)
+  const { showToast }               = useToast()
   const [upcomingDate, setUpcomingDate] = useState('')
 
   const [slotDate, setSlotDate]     = useState('')
@@ -48,27 +51,41 @@ export function CoachAvailability() {
   const [savingPrices, setSavingPrices]   = useState(false)
   const [gymAffiliated, setGymAffiliated] = useState(false)
 
-  function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
+  /* Pricing and the slot list are two independent regions of this page; they
+     used to share one Promise.all, so neither appeared until both had. */
+  const pricingSection = useSection(
+    () => {
+      if (!profileId) return null
+      return Promise.all([
+        sessionTypesApi.listActive('COACH'),
+        sessionTypesApi.getCoachPricing(profileId),
+        coachesApi.getById(profileId),
+      ]).then(([types, existing, coach]) => ({ types, existing, gymAffiliated: coach.affiliatedGymId != null }))
+    },
+    [profileId],
+    { types: [] as SessionTypeResponse[], existing: [] as PricingResponse[], gymAffiliated: false },
+    'Could not load your pricing.',
+  )
+
+  useEffect(() => {
+    const { types, existing, gymAffiliated } = pricingSection.data
+    setSessionTypes(types)
+    setGymAffiliated(gymAffiliated)
+    const map: Record<number, string> = {}
+    types.forEach(t => {
+      const found = existing.find(p => p.sessionTypeId === t.id)
+      map[t.id] = found ? String(found.priceEgp) : ''
+    })
+    setPrices(map)
+  }, [pricingSection.data])
+
 
   async function loadAll() {
     if (!profileId) return
     setLoading(true)
     try {
-      const [slotList, types, existing, coach] = await Promise.all([
-        bookingsApi.listOpenSlots(profileId),
-        sessionTypesApi.listActive('COACH'),
-        sessionTypesApi.getCoachPricing(profileId).catch(() => [] as PricingResponse[]),
-        coachesApi.getById(profileId),
-      ])
+      const slotList = await bookingsApi.listOpenSlots(profileId)
       setSlots(slotList)
-      setSessionTypes(types)
-      setGymAffiliated(coach.affiliatedGymId != null)
-      const map: Record<number, string> = {}
-      types.forEach(t => {
-        const found = existing.find(p => p.sessionTypeId === t.id)
-        map[t.id] = found ? String(found.priceEgp) : ''
-      })
-      setPrices(map)
     } finally { setLoading(false) }
   }
 
@@ -129,7 +146,7 @@ export function CoachAvailability() {
     try {
       await bookingsApi.createSlot(profileId, { slotDate, startTime, endTime })
       setSlotDate(''); setStartTime(''); setEndTime('')
-      showToast('Slot added.')
+      showToast('Slot added')
       await loadAll()
     } catch (e: any) { setError(e?.message || 'Could not add slot.') }
     finally { setAddingSlot(false) }
@@ -154,11 +171,6 @@ export function CoachAvailability() {
       <TopHeader title="Availability & Pricing" showBack={false} />
       <div className="px-5 space-y-4 pb-8">
 
-        {toast && (
-          <div className="bg-teal-50 border border-teal-100 text-teal-700 text-sm rounded-xl px-4 py-3">
-            {toast}
-          </div>
-        )}
         {error && <ErrorBanner message={error} />}
 
         {/* Session Pricing */}
@@ -194,7 +206,7 @@ export function CoachAvailability() {
                   )
                 })}
               </div>
-            <Button fullWidth className="mt-4" disabled={savingPrices} onClick={handleSavePricing}>
+            <Button fullWidth className="mt-4" loading={savingPrices} onClick={handleSavePricing}>
               {savingPrices ? 'Saving…' : 'Save Pricing'}
             </Button>
           </CollapsibleSection>
@@ -237,7 +249,7 @@ export function CoachAvailability() {
         {/* Upcoming Slots — pick a date, then see the times generated for it */}
         <CollapsibleSection title="Upcoming Slots">
           <div className="pt-3">
-          {loading ? <Spinner /> : slots.length === 0 ? (
+          {loading ? <SkeletonList rows={3} /> : slots.length === 0 ? (
             <p className="text-sm text-ink-500">No open slots — add one above.</p>
           ) : (
             <>

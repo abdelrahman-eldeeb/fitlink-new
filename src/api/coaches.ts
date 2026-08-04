@@ -66,6 +66,9 @@ export const coachesApi = {
     city: string | null
     blockJobOffers: boolean
     minNoticeHours?: number | null
+    /** Omitted leaves the existing photo alone; the backend only writes it
+     *  when present, so the profile form can't wipe it. */
+    photoImage?: string | null
   }) =>
     api.put<CoachProfileResponse>(`/api/coaches/${coachProfileId}/profile`, req),
 

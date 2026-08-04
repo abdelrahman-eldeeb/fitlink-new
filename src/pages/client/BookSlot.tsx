@@ -3,9 +3,11 @@ import { Calendar } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Button } from '../../components/Button'
-import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { ErrorBanner } from '../../components/Spinner'
+import { SkeletonList } from '../../components/Skeleton'
 import { bookingsApi } from '../../api/bookings'
+import { ApiError } from '../../api/client'
 import type { AvailabilitySlotResponse } from '../../types'
 
 export function ClientBookSlot() {
@@ -14,14 +16,17 @@ export function ClientBookSlot() {
   const [slots, setSlots] = useState<AvailabilitySlotResponse[]>([])
   const [selected, setSelected] = useState<AvailabilitySlotResponse | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     if (!coachProfileId) return
     bookingsApi
       .listOpenSlots(Number(coachProfileId))
       .then(setSlots)
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load open slots.'))
       .finally(() => setLoading(false))
-  }, [coachProfileId])
+  }, [coachProfileId, reloadKey])
 
   // Group slots by date so they render like the mockup's calendar + time grid.
   const byDate = slots.reduce<Record<string, AvailabilitySlotResponse[]>>((acc, slot) => {
@@ -33,11 +38,14 @@ export function ClientBookSlot() {
   return (
     <div className="flex flex-col h-full">
       <TopHeader title="Select Date & Time" subtitle="Pick an open slot this coach has set" />
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 flex-1">
         {loading ? (
-          <Spinner />
+          <SkeletonList rows={3} />
         ) : slots.length === 0 ? (
-          <EmptyState icon={<Calendar className="w-6 h-6 text-teal-600" />} title="No open slots" description="This coach hasn't opened any availability yet." />
+          <EmptyState icon={<Calendar className="w-6 h-6 text-teal-600" />} title="No open slots"
+            description="This coach hasn't opened any availability yet."
+            action={{ label: 'Find another coach', to: '/client/explore' }} />
         ) : (
           Object.entries(byDate).map(([date, daySlots]) => (
             <div key={date} className="mb-5">

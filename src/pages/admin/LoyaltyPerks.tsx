@@ -6,12 +6,15 @@ import { Button } from '../../components/Button'
 import { TextField, SelectField } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { useToast } from '../../components/Toast'
+import { focusField } from '../../lib/form'
 import { loyaltyApi } from '../../api/loyalty'
 import { ApiError } from '../../api/client'
 import type { LoyaltyPerkScope, LoyaltyPerkResponse } from '../../types'
 
 export function AdminLoyaltyPerks() {
   const [perks, setPerks] = useState<LoyaltyPerkResponse[]>([])
+  const { showToast } = useToast()
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [pointCost, setPointCost] = useState('')
@@ -41,6 +44,7 @@ export function AdminLoyaltyPerks() {
         coachProfileId: scope === 'COACH' ? Number(coachProfileId) : null,
         gymId: scope === 'GYM' ? Number(gymId) : null,
       })
+      showToast('Perk created')
       setName(''); setDescription(''); setPointCost(''); setRedemptionLimit('')
       setCoachProfileId(''); setGymId('')
       load()
@@ -55,6 +59,7 @@ export function AdminLoyaltyPerks() {
     setBusyId(id)
     try {
       await loyaltyApi.toggleActive(id)
+      showToast('Perk updated')
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not update perk.')
@@ -72,7 +77,7 @@ export function AdminLoyaltyPerks() {
         <Card>
           <p className="font-semibold text-ink-900 mb-3">New perk</p>
           <form onSubmit={handleCreate} className="space-y-3">
-            <TextField label="Name" required value={name}
+            <TextField id="perk-name" label="Name" required value={name}
               onChange={e => setName(e.target.value)} placeholder="Free protein shake" />
             <TextField label="Description (optional)" value={description}
               onChange={e => setDescription(e.target.value)} placeholder="Redeemable at the front desk" />
@@ -96,7 +101,7 @@ export function AdminLoyaltyPerks() {
                 value={gymId} onChange={e => setGymId(e.target.value)} />
             )}
 
-            <Button type="submit" fullWidth disabled={submitting}>
+            <Button type="submit" fullWidth loading={submitting}>
               {submitting ? 'Saving…' : 'Create Perk'}
             </Button>
           </form>
@@ -105,7 +110,8 @@ export function AdminLoyaltyPerks() {
         <div>
           <p className="font-semibold text-ink-900 mb-2">All perks</p>
           {perks.length === 0 ? (
-            <EmptyState icon={<Gift className="w-6 h-6 text-teal-600" />} title="No perks yet" />
+            <EmptyState icon={<Gift className="w-6 h-6 text-teal-600" />} title="No perks yet"
+              action={{ label: 'Create a perk', onClick: () => focusField('perk-name') }} />
           ) : (
             <div className="space-y-2">
               {perks.map(p => (

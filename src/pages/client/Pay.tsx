@@ -4,7 +4,8 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { ErrorBanner } from '../../components/Spinner'
+import { SkeletonList } from '../../components/Skeleton'
 import { bookingsApi } from '../../api/bookings'
 import { ApiError } from '../../api/client'
 import type { BookingResponse } from '../../types'
@@ -61,7 +62,14 @@ export function ClientPay() {
     } finally { setPaying(false) }
   }
 
-  if (loading) return <Spinner />
+  // Header stays put while the body loads — blanking it takes the back
+  // button with it, which strands the user mid-flow.
+  if (loading) return (
+    <div>
+      <TopHeader title="Payment" />
+      <div className="px-5 pt-1"><SkeletonList rows={2} /></div>
+    </div>
+  )
 
   // Data to display
   const displayPrice = isPending
@@ -99,7 +107,7 @@ export function ClientPay() {
       </div>
 
       <div className="px-5 pb-6 pt-3 border-t border-ink-100">
-        <Button fullWidth disabled={paying} onClick={handlePay}>
+        <Button fullWidth loading={paying} onClick={handlePay}>
           {paying ? 'Processing…' : `Pay EGP ${Number(displayPrice).toFixed(2)}`}
         </Button>
       </div>

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
-import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { PanoramaViewer } from '../../components/PanoramaViewer'
+import { ErrorBanner } from '../../components/Spinner'
+import { Skeleton, SkeletonList } from '../../components/Skeleton'
 import { gymsApi } from '../../api/gyms'
+import { ApiError } from '../../api/client'
 import type { GymAreaResponse, GymResponse } from '../../types'
 
 /** Full-screen walkthrough: tapping a directional arrow inside the panorama
@@ -17,6 +19,8 @@ export function ClientGymTour() {
   const [areas, setAreas] = useState<GymAreaResponse[]>([])
   const [currentAreaId, setCurrentAreaId] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     if (!gymId) return
@@ -27,10 +31,18 @@ export function ClientGymTour() {
         setAreas(areaList)
         setCurrentAreaId(areaList[0]?.id ?? null)
       })
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load this tour.'))
       .finally(() => setLoading(false))
-  }, [gymId])
+  }, [gymId, reloadKey])
 
-  if (loading) return <Spinner />
+  // Keeps the header (and its back button) on screen while the page's own
+  // shape loads, instead of blanking to a centred spinner.
+  if (loading) return (
+    <div>
+      <TopHeader title="" showBack />
+      <div className="px-5 pt-1 space-y-4"><Skeleton className="h-5 w-40 rounded-full" /><SkeletonList rows={3} /></div>
+    </div>
+  )
   if (!gym) return null
 
   const current = areas.find(a => a.id === currentAreaId) ?? null
@@ -38,6 +50,7 @@ export function ClientGymTour() {
   return (
     <div>
       <TopHeader title={gym.businessName} subtitle={current ? current.areaName : '360° Tour'} />
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 pb-8 space-y-3">
         {areas.length === 0 || !current ? (
           <EmptyState icon="🌐" title="No tour available" description="This gym hasn't uploaded a 360° tour yet." />

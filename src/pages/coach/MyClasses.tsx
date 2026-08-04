@@ -3,8 +3,9 @@ import { CalendarDays, Check, X } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Badge } from '../../components/Badge'
-import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { useToast } from '../../components/Toast'
+import { SkeletonList } from '../../components/Skeleton'
 import { useAuth } from '../../context/AuthContext'
 import { schedulesApi } from '../../api/schedules'
 import { ApiError } from '../../api/client'
@@ -35,10 +36,9 @@ export function CoachMyClasses() {
   const [tab, setTab] = useState<Tab>('upcoming')
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState<number | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const { showToast } = useToast()
 
-  function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
 
   useEffect(() => {
     if (!profileId) return
@@ -63,7 +63,7 @@ export function CoachMyClasses() {
     try {
       const updated = await schedulesApi.acceptAssignment(profileId, c.id)
       setClasses(prev => prev.map(x => (x.id === c.id ? updated : x)))
-      showToast(`Accepted "${c.className}".`)
+      showToast(`Accepted "${c.className}"`)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not accept this class.')
     } finally {
@@ -79,7 +79,7 @@ export function CoachMyClasses() {
       await schedulesApi.rejectAssignment(profileId, c.id)
       // Server cleared the assignment — drop it locally rather than refetching.
       setClasses(prev => prev.filter(x => x.id !== c.id))
-      showToast(`Declined "${c.className}". Your gym has been notified.`)
+      showToast(`Declined "${c.className}" — your gym was notified`)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not decline this class.')
     } finally {
@@ -92,10 +92,6 @@ export function CoachMyClasses() {
       <TopHeader title="My Classes" subtitle="Classes your gym assigned to you" showBack={false} />
       <div className="px-5 pb-6">
 
-        {toast && (
-          <div className="bg-teal-50 border border-teal-100 text-teal-700 text-sm rounded-xl
-                          px-4 py-3 mb-3">{toast}</div>
-        )}
         {error && (
           <div className="bg-red-50 border border-red-100 text-red-700 text-sm rounded-xl
                           px-4 py-3 mb-3">{error}</div>
@@ -115,7 +111,7 @@ export function CoachMyClasses() {
         </div>
 
         {loading ? (
-          <Spinner />
+          <SkeletonList rows={3} />
         ) : shown.length === 0 ? (
           <EmptyState
             icon={<CalendarDays className="w-6 h-6 text-teal-600" />}

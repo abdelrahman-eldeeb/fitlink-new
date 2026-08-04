@@ -4,9 +4,11 @@ import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Badge, statusTone } from '../../components/Badge'
-import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { ErrorBanner } from '../../components/Spinner'
+import { useToast } from '../../components/Toast'
 import { EmptyState } from '../../components/EmptyState'
 import { PromptModal } from '../../components/PromptModal'
+import { SkeletonList } from '../../components/Skeleton'
 import { adminApi } from '../../api/admin'
 import { certificationsApi, CertificationResponse } from '../../api/certifications'
 import { usersApi } from '../../api/users'
@@ -71,6 +73,7 @@ function CoachCard({
   const [certs, setCerts]       = useState<CertificationResponse[]>([])
   const [loadingCerts, setLoadingCerts] = useState(false)
   const [viewingCert, setViewingCert] = useState<{ title: string; raw: string } | null>(null)
+  const { showToast } = useToast()
 
   async function loadProfile() {
     if (expanded) { setExpanded(false); return }
@@ -104,7 +107,7 @@ function CoachCard({
       if (cert && (cert as any).pdfData) {
         setViewingCert({ title, raw: (cert as any).pdfData })
       } else {
-        alert('Document preview not available — view from the Documents tab.')
+        showToast('Preview unavailable — open it from the Documents tab.', 'error')
       }
     }
   }
@@ -233,10 +236,10 @@ function CoachCard({
       {/* Action buttons — always visible */}
       {coach.approvalStatus === 'PENDING' && (
         <div className="flex gap-2">
-          <Button className="flex-1 h-11" disabled={busy} onClick={onApprove}>
+          <Button className="flex-1 h-11" loading={busy} onClick={onApprove}>
             Approve
           </Button>
-          <Button variant="outline" className="flex-1 h-11" disabled={busy} onClick={onReject}>
+          <Button variant="outline" className="flex-1 h-11" loading={busy} onClick={onReject}>
             Reject
           </Button>
         </div>
@@ -261,6 +264,7 @@ export function AdminCoaches() {
   const [coaches, setCoaches]         = useState<CoachProfileResponse[]>([])
   const [loading, setLoading]         = useState(true)
   const [error, setError]             = useState<string | null>(null)
+  const { showToast }                 = useToast()
   const [busyId, setBusyId]           = useState<number | null>(null)
   const [rejectingCoach, setRejectingCoach] = useState<CoachProfileResponse | null>(null)
 
@@ -277,6 +281,7 @@ export function AdminCoaches() {
     setBusyId(coachProfileId); setError(null)
     try {
       const updated = await adminApi.approveCoach(coachProfileId)
+      showToast('Coach approved')
       setCoaches(prev => prev.map(c => c.id === coachProfileId ? updated : c))
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not approve.')
@@ -289,6 +294,7 @@ export function AdminCoaches() {
     setRejectingCoach(null); setBusyId(id); setError(null)
     try {
       const updated = await adminApi.rejectCoach(id, { reason })
+      showToast('Coach rejected')
       setCoaches(prev => prev.map(c => c.id === id ? updated : c))
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not reject.')
@@ -307,7 +313,7 @@ export function AdminCoaches() {
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
 
-        {loading ? <Spinner /> : coaches.length === 0 ? (
+        {loading ? <SkeletonList rows={3} /> : coaches.length === 0 ? (
           <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No coaches pending" />
         ) : (
           <div className="space-y-3">

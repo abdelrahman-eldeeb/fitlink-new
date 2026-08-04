@@ -9,9 +9,10 @@ import type { BookingResponse } from '../types'
 type Hook = ReturnType<typeof usePostSessionPrompt>
 
 /** Renders the "How did your session go?" popup + its report-a-problem
- *  modal + toast, driven by usePostSessionPrompt. Shared between
- *  ClientLayout and CoachLayout so it stays mounted (and visible) across
- *  every page in that role's section, not just Home/My Bookings. */
+ *  modal, driven by usePostSessionPrompt. Shared between ClientLayout and
+ *  CoachLayout so it stays mounted (and visible) across every page in that
+ *  role's section, not just Home/My Bookings. Confirmation goes through the
+ *  shared toast, which the hook fires directly. */
 /** For clients, a rating of 3 stars or below is also offered a chance to
  *  report a problem with the session. Coaches never rate, so their only
  *  path to reporting an issue from this popup is a direct button on it. */
@@ -22,19 +23,12 @@ export function PostSessionPrompt({
   disputeBookingId, setDisputeBookingId,
   ratingBooking,
   ratingPackage,
-  busyId, toast, role,
+  busyId, role,
   handleComplete, handleRaiseDispute, submitRating, submitRatingAndReport, skipRating,
   submitPackageRating, skipPackageRating,
 }: Hook) {
   return (
     <>
-      {toast && (
-        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[60] bg-teal-50 border border-teal-100
-                        text-teal-700 text-sm rounded-xl px-4 py-3 shadow-lg max-w-[90%]">
-          {toast}
-        </div>
-      )}
-
       {promptBooking && (
         <PostSessionPopup
           promptBooking={promptBooking}
@@ -105,7 +99,7 @@ function RatingPopup({
                      focus:border-teal-500 mb-4 resize-none"
         />
         <div className="space-y-3">
-          <Button fullWidth disabled={stars === 0 || submitting}
+          <Button fullWidth loading={submitting} disabled={stars === 0}
             onClick={() => onSubmit(stars, reviewText)}>
             {submitting ? 'Submitting…' : (
               <span className="inline-flex items-center justify-center gap-1.5">
@@ -159,7 +153,7 @@ function PackageRatingPopup({
                      focus:border-teal-500 mb-4 resize-none"
         />
         <div className="space-y-3">
-          <Button fullWidth disabled={stars === 0 || submitting}
+          <Button fullWidth loading={submitting} disabled={stars === 0}
             onClick={() => onSubmit(stars, reviewText)}>
             {submitting ? 'Submitting…' : (
               <span className="inline-flex items-center justify-center gap-1.5">
@@ -195,7 +189,7 @@ function PostSessionPopup({
           })}
         </p>
         <div className="space-y-3">
-          <Button fullWidth disabled={busyId === `complete-${promptBooking.id}`} onClick={onComplete}>
+          <Button fullWidth loading={busyId === `complete-${promptBooking.id}`} onClick={onComplete}>
             {busyId === `complete-${promptBooking.id}` ? 'Saving…' : (
               <span className="inline-flex items-center justify-center gap-1.5">
                 <Check className="w-4 h-4" /> Mark as completed

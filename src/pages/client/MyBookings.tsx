@@ -5,12 +5,13 @@ import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Badge, statusTone } from '../../components/Badge'
 import { Button } from '../../components/Button'
-import { Spinner } from '../../components/Spinner'
 import { CalendarIcon, UsersIcon } from '../../components/Icons'
 import { EmptyState } from '../../components/EmptyState'
 import { PromptModal } from '../../components/PromptModal'
 import { StarRating } from '../../components/StarRating'
 import { RescheduleWidget } from '../../components/RescheduleWidget'
+import { useToast } from '../../components/Toast'
+import { SkeletonList } from '../../components/Skeleton'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
 import { schedulesApi } from '../../api/schedules'
@@ -76,9 +77,10 @@ export function ClientMyBookings() {
   const [classRegs, setClassRegs] = useState<ClientClassRegistration[]>([])
   const [bookingDisputes, setBookingDisputes] = useState<Record<number, DisputeResponse>>({})
   const [classDisputes,   setClassDisputes]   = useState<Record<number, DisputeResponse>>({})
-  const [loading, setLoading]     = useState(true)
+  const [sessionsLoading, setSessionsLoading] = useState(true)
+  const [classesLoading, setClassesLoading]   = useState(true)
   const [busyId, setBusyId]       = useState<string | null>(null)
-  const [toast, setToast]         = useState<string | null>(null)
+  const { showToast } = useToast()
 
   // Filter state
   const [typeTab,   setTypeTab]   = useState<TypeTab>('sessions')
@@ -100,7 +102,6 @@ export function ClientMyBookings() {
   const [expandedPlanId, setExpandedPlanId] = useState<number | null>(null)
   const [planByBooking, setPlanByBooking] = useState<Record<number, WorkoutPlanResponse | null>>({})
 
-  function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
 
   async function toggleWorkoutPlan(bookingId: number) {
     if (expandedPlanId === bookingId) {
@@ -114,17 +115,19 @@ export function ClientMyBookings() {
     }
   }
 
-  async function load() {
-    if (!profileId) return
-    try {
-      const [list, regs] = await Promise.all([
-        bookingsApi.listForClient(profileId),
-        schedulesApi.getClientRegistrations(profileId).catch(() => [] as ClientClassRegistration[]),
-      ])
-      setBookings(list)
-      setClassRegs(regs)
+  /* Sessions and classes are separate tabs fed by separate endpoints, each
+     followed by its own fan-out of dispute lookups. They used to share one
+     Promise.all and one loading flag, so the Sessions tab — the default —
+     waited on every class registration and every class dispute before it could
+     render a thing. Two chains now, one per tab. */
 
-      // Load disputes for confirmed bookings
+  async function loadSessions() {
+    if (!profileId) return
+    setSessionsLoading(true)
+    try {
+      const list = await bookingsApi.listForClient(profileId)
+      setBookings(list)
+
       const settled = await Promise.allSettled(
         list.filter(b => b.status === 'CONFIRMED')
           .map(b => disputesApi.getByBookingId(b.id).then(d => ({ id: b.id, dispute: d })))
@@ -132,8 +135,17 @@ export function ClientMyBookings() {
       const bMap: Record<number, DisputeResponse> = {}
       settled.forEach(r => { if (r.status === 'fulfilled') bMap[r.value.id] = r.value.dispute })
       setBookingDisputes(bMap)
+    } finally { setSessionsLoading(false) }
+  }
 
-      // Load disputes for registered class registrations
+  async function loadClasses() {
+    if (!profileId) return
+    setClassesLoading(true)
+    try {
+      const regs = await schedulesApi.getClientRegistrations(profileId)
+        .catch(() => [] as ClientClassRegistration[])
+      setClassRegs(regs)
+
       const classSettled = await Promise.allSettled(
         regs.filter(r => r.status === 'REGISTERED')
           .map(r => disputesApi.getByClassRegId(r.id).then(d => ({ id: r.id, dispute: d })))
@@ -158,7 +170,11 @@ export function ClientMyBookings() {
         const needsClassRating = regs.find(r => r.status === 'ATTENDED' && !isClassRated(r.id))
         setRatingClass(needsClassRating ?? null)
       }
-    } finally { setLoading(false) }
+    } finally { setClassesLoading(false) }
+  }
+
+  async function load() {
+    await Promise.all([loadSessions(), loadClasses()])
   }
 
   useEffect(() => { load() }, [profileId])
@@ -206,9 +222,9 @@ export function ClientMyBookings() {
     setBusyId(`cancel-${bookingId}`)
     try {
       await bookingsApi.cancel(bookingId)
-      setCancelBookingId(null); showToast('Booking cancelled.')
+      setCancelBookingId(null); showToast('Booking cancelled')
       await load()
-    } catch (e: any) { showToast(e?.message || 'Could not cancel.') }
+    } catch (e: any) { showToast(e?.message || 'Could not cancel.', 'error') }
     finally { setBusyId(null) }
   }
 
@@ -217,9 +233,9 @@ export function ClientMyBookings() {
     setBusyId(`cancel-class-${cancelClassReg.id}`)
     try {
       await schedulesApi.cancelRegistration(cancelClassReg.classScheduleId, profileId)
-      setCancelClassReg(null); showToast('Registration cancelled.')
+      setCancelClassReg(null); showToast('Registration cancelled')
       await load()
-    } catch (e: any) { showToast(e?.message || 'Could not cancel.') }
+    } catch (e: any) { showToast(e?.message || 'Could not cancel.', 'error') }
     finally { setBusyId(null) }
   }
 
@@ -231,9 +247,9 @@ export function ClientMyBookings() {
     setPromptClass(null)
     try {
       await disputesApi.raise({ classRegistrationId: reg.id, raisedByUserId: user.id, reason })
-      showToast('Issue reported — admin will review it.')
+      showToast('Issue reported')
       await load()
-    } catch { showToast('Could not submit issue.') }
+    } catch { showToast('Could not submit issue.', 'error') }
   }
 
   async function handleRaiseDispute(reason: string) {
@@ -242,8 +258,8 @@ export function ClientMyBookings() {
     setDisputeBookingId(null)
     try {
       await disputesApi.raise({ bookingId: id, raisedByUserId: user.id, reason })
-      showToast('Issue reported.'); await load()
-    } catch { showToast('Could not submit issue.') }
+      showToast('Issue reported'); await load()
+    } catch { showToast('Could not submit issue.', 'error') }
   }
 
   async function handleRedeem(disputeId: number) {
@@ -252,7 +268,7 @@ export function ClientMyBookings() {
       await disputesApi.redeem(disputeId)
       showToast('Refund added to My Credit')
       await load()
-    } catch (e: any) { showToast(e?.message || 'Could not redeem refund.') }
+    } catch (e: any) { showToast(e?.message || 'Could not redeem refund.', 'error') }
     finally { setBusyId(null) }
   }
 
@@ -287,9 +303,9 @@ export function ClientMyBookings() {
         clientProfileId: profileId, stars, reviewText: reviewText || null,
       })
       markClassRated(ratingClass.id)
-      showToast('Thanks for your rating!')
+      showToast('Rating submitted')
       setRatingClass(null)
-    } catch (e: any) { showToast(e?.message || 'Could not submit rating.') }
+    } catch (e: any) { showToast(e?.message || 'Could not submit rating.', 'error') }
     finally { setBusyId(null) }
   }
 
@@ -305,7 +321,7 @@ export function ClientMyBookings() {
       markClassRated(cls.id)
       setRatingClass(null)
       setDisputeClassReg(cls)
-    } catch (e: any) { showToast(e?.message || 'Could not submit rating.') }
+    } catch (e: any) { showToast(e?.message || 'Could not submit rating.', 'error') }
     finally { setBusyId(null) }
   }
 
@@ -320,11 +336,6 @@ export function ClientMyBookings() {
     <div>
       <TopHeader title="My Bookings" showBack={false} />
       <div className="px-5 pb-6">
-
-        {toast && (
-          <div className="bg-teal-50 border border-teal-100 text-teal-700 text-sm rounded-xl
-                          px-4 py-3 mb-3">{toast}</div>
-        )}
 
         {/* Type toggle: Sessions | Classes */}
         <div className="flex gap-2 bg-ink-100 p-1 rounded-full mb-3">
@@ -352,12 +363,13 @@ export function ClientMyBookings() {
           ))}
         </div>
 
-        {loading ? <Spinner /> : typeTab === 'sessions' ? (
+        {(typeTab === 'sessions' ? sessionsLoading : classesLoading) ? <SkeletonList rows={3} /> : typeTab === 'sessions' ? (
           filteredSessions.length === 0 ? (
             <EmptyState
               icon={<CalendarIcon active size={28} />}
               title={statusTab === 'upcoming' ? 'No upcoming sessions' : statusTab === 'pending' ? 'No pending sessions' : 'No completed sessions'}
               description={statusTab === 'upcoming' ? 'Book a coach to get started.' : statusTab === 'pending' ? 'Sessions awaiting review will appear here.' : ''}
+              action={statusTab === 'upcoming' ? { label: 'Find a coach', to: '/client/explore' } : undefined}
             />
           ) : (
             <div className="space-y-3">
@@ -487,6 +499,7 @@ export function ClientMyBookings() {
               icon={<UsersIcon active size={28} />}
               title={statusTab === 'upcoming' ? 'No upcoming classes' : statusTab === 'pending' ? 'No ongoing classes' : 'No completed classes'}
               description={statusTab === 'upcoming' ? 'Register for a gym class to get started.' : ''}
+              action={statusTab === 'upcoming' ? { label: 'Browse gyms', to: '/client/explore?tab=gyms' } : undefined}
             />
           ) : (
             <div className="space-y-3">
@@ -725,7 +738,7 @@ function GymRatingPopup({
           </p>
         )}
         <div className="space-y-3">
-          <Button fullWidth disabled={stars === 0 || busy} onClick={() => onSubmit(stars, reviewText)}>
+          <Button fullWidth loading={busy} disabled={stars === 0} onClick={() => onSubmit(stars, reviewText)}>
             {busy ? 'Submitting…' : (
               <span className="inline-flex items-center justify-center gap-1.5">
                 <Check className="w-4 h-4" /> Submit rating

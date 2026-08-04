@@ -4,9 +4,11 @@ import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Badge, statusTone } from '../../components/Badge'
-import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { PromptModal } from '../../components/PromptModal'
+import { SkeletonList } from '../../components/Skeleton'
+import { useToast } from '../../components/Toast'
 import { adminApi } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import type { GymResponse } from '../../types'
@@ -15,13 +17,17 @@ type ModalMode = { type: 'reject'; gymId: number } | null
 
 export function AdminGyms() {
   const [pending, setPending] = useState<GymResponse[]>([])
+  const { showToast } = useToast()
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<number | null>(null)
   const [modal, setModal] = useState<ModalMode>(null)
 
   function load() {
-    adminApi.listPendingGyms().then(setPending).finally(() => setLoading(false))
+    adminApi.listPendingGyms().then(setPending)
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load pending gyms.'))
+      .finally(() => setLoading(false))
   }
   useEffect(load, [])
 
@@ -30,6 +36,7 @@ export function AdminGyms() {
     setError(null)
     try {
       await adminApi.approveGym(gymId)
+      showToast('Gym approved')
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not approve.')
@@ -44,6 +51,7 @@ export function AdminGyms() {
     setError(null)
     try {
       await adminApi.rejectGym(modal.gymId, { reason })
+      showToast('Gym rejected')
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not reject.')
@@ -53,11 +61,19 @@ export function AdminGyms() {
     }
   }
 
-  if (loading) return <Spinner />
+  // Keeps the header (and its back button) on screen while the page's own
+  // shape loads, instead of blanking to a centred spinner.
+  if (loading) return (
+    <div>
+      <TopHeader title="Gyms" subtitle="Pending approval" showBack={false} />
+      <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
+    </div>
+  )
 
   return (
     <div>
       <TopHeader title="Gyms" subtitle="Pending approval" showBack={false} />
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); load() }} />}
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
         {pending.length === 0 ? (

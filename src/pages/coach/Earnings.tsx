@@ -2,11 +2,15 @@ import { useEffect, useState } from 'react'
 import { Download, Gift } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
-import { Spinner } from '../../components/Spinner'
 import { LineChart } from '../../components/LineChart'
+import { ErrorBanner } from '../../components/Spinner'
+import { SkeletonStats } from '../../components/Skeleton'
+import { SectionBody } from '../../components/SectionBody'
+import { useSection } from '../../lib/useSection'
 import { useAuth } from '../../context/AuthContext'
 import { coachesApi } from '../../api/coaches'
 import { loyaltyApi } from '../../api/loyalty'
+import { ApiError } from '../../api/client'
 import type { CoachEarningsResponse, CoachOperationalStatsResponse, ReportPeriod, PerkAnalyticsResponse } from '../../types'
 
 const PERIODS: { value: ReportPeriod; label: string }[] = [
@@ -34,20 +38,25 @@ function StatCard({ label, value }: { label: string; value: string | number }) {
 export function CoachEarnings() {
   const { profileId } = useAuth()
   const [period, setPeriod] = useState<ReportPeriod>('MONTH')
-  const [earnings, setEarnings] = useState<CoachEarningsResponse | null>(null)
-  const [stats, setStats] = useState<CoachOperationalStatsResponse | null>(null)
   const [perkAnalytics, setPerkAnalytics] = useState<PerkAnalyticsResponse[]>([])
-  const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    if (!profileId) return
-    setLoading(true)
-    Promise.all([
-      coachesApi.getEarnings(profileId, period),
-      coachesApi.getOperationalStats(profileId, period),
-    ]).then(([e, s]) => { setEarnings(e); setStats(s) })
-      .finally(() => setLoading(false))
-  }, [profileId, period])
+  /* Money and operational stats are separate reports over the same period.
+     Behind one Promise.all, a failure in either wiped both — and the earnings
+     card, which is what the page is for, waited on the stats query. */
+  const earningsSection = useSection(
+    () => (profileId ? coachesApi.getEarnings(profileId, period) : null),
+    [profileId, period],
+    null as CoachEarningsResponse | null,
+    'Could not load your earnings.',
+  )
+  const statsSection = useSection(
+    () => (profileId ? coachesApi.getOperationalStats(profileId, period) : null),
+    [profileId, period],
+    null as CoachOperationalStatsResponse | null,
+    'Could not load your operational stats.',
+  )
+  const earnings = earningsSection.data
+  const stats = statsSection.data
 
   useEffect(() => {
     if (!profileId) return
@@ -70,7 +79,8 @@ export function CoachEarnings() {
           ))}
         </div>
 
-        {loading || !earnings || !stats ? <Spinner /> : (
+        <SectionBody section={earningsSection} skeleton={<SkeletonStats tiles={2} />}>
+          {earnings && (
           <>
             <Card className="!bg-teal-600 text-white">
               <p className="text-xs font-semibold uppercase opacity-80">Total earnings</p>
@@ -93,7 +103,13 @@ export function CoachEarnings() {
               <Download className="w-4 h-4" /> Export PDF
             </a>
 
-            <p className="font-bold text-ink-900 pt-2">Operational Stats</p>
+          </>
+          )}
+        </SectionBody>
+
+        <p className="font-bold text-ink-900 pt-2">Operational Stats</p>
+        <SectionBody section={statsSection} skeleton={<SkeletonStats tiles={4} />}>
+          {stats && (
             <div className="grid grid-cols-2 gap-3">
               <StatCard label="Total bookings" value={stats.totalBookings} />
               <StatCard label="Completed" value={stats.completedCount} />
@@ -102,7 +118,10 @@ export function CoachEarnings() {
               <StatCard label="Client roster" value={stats.clientRosterSize} />
               <StatCard label="Active clients" value={stats.activeClientCount} />
             </div>
+          )}
+        </SectionBody>
 
+        <>
             {perkAnalytics.length > 0 && (
               <div>
                 <p className="font-bold text-ink-900 pt-2 mb-2 inline-flex items-center gap-1.5">
@@ -135,8 +154,7 @@ export function CoachEarnings() {
                 </div>
               </div>
             )}
-          </>
-        )}
+        </>
       </div>
     </div>
   )

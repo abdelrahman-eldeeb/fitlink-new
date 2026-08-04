@@ -113,7 +113,7 @@ export function AccountSuspended() {
                 className="w-full px-4 py-3 rounded-2xl border border-ink-200 text-sm outline-none
                            focus:border-teal-500 resize-none"
               />
-              <Button type="submit" fullWidth disabled={submitting || !reason.trim()}>
+              <Button type="submit" fullWidth loading={submitting} disabled={!reason.trim()}>
                 {submitting ? 'Submitting…' : (
                   <span className="inline-flex items-center justify-center gap-1.5">
                     <Check className="w-4 h-4" /> Submit Appeal

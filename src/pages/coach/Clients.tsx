@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { EmptyState } from '../../components/EmptyState'
-import { Spinner } from '../../components/Spinner'
+import { SectionBody } from '../../components/SectionBody'
+import { useSection } from '../../lib/useSection'
 import { useAuth } from '../../context/AuthContext'
 import { coachesApi } from '../../api/coaches'
 import { packagesApi } from '../../api/packages'
@@ -49,28 +50,33 @@ function keepMostRecentPerClient<T extends { clientProfileId: number; purchasedA
 
 export function CoachClients() {
   const { profileId } = useAuth()
-  const [packageClients, setPackageClients] = useState<CoachPackageClientResponse[]>([])
-  const [membershipClients, setMembershipClients] = useState<GymMembershipPurchaseResponse[]>([])
-  const [gymName, setGymName] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
   const [selectedPackageByClient, setSelectedPackageByClient] = useState<Record<number, number>>({})
   const [selectedMembershipByClient, setSelectedMembershipByClient] = useState<Record<number, number>>({})
 
-  useEffect(() => {
-    if (!profileId) return
-    setLoading(true)
-    Promise.all([
-      packagesApi.listClientsForCoach(profileId).catch(() => []),
-      coachesApi.getById(profileId),
-    ]).then(async ([pkgClients, coach]) => {
-      setPackageClients(pkgClients)
-      if (coach.affiliatedGymId != null) {
-        setGymName(coach.affiliatedGymDisplay)
-        const purchases = await membershipsApi.listPurchasesForGym(coach.affiliatedGymId).catch(() => [])
-        setMembershipClients(purchases)
-      }
-    }).finally(() => setLoading(false))
-  }, [profileId])
+  /* Package clients and gym-membership clients are two independent lists, and
+     the membership one needs an extra hop through the coach's gym. Behind one
+     Promise.all the package list waited on both. */
+  const packageSection = useSection(
+    () => (profileId ? packagesApi.listClientsForCoach(profileId) : null),
+    [profileId], [] as CoachPackageClientResponse[], 'Could not load your package clients.',
+  )
+  const membershipSection = useSection(
+    () => {
+      if (!profileId) return null
+      return coachesApi.getById(profileId).then(async coach => {
+        if (coach.affiliatedGymId == null) return { gymName: null, purchases: [] as GymMembershipPurchaseResponse[] }
+        const purchases = await membershipsApi.listPurchasesForGym(coach.affiliatedGymId)
+        return { gymName: coach.affiliatedGymDisplay, purchases }
+      })
+    },
+    [profileId],
+    { gymName: null as string | null, purchases: [] as GymMembershipPurchaseResponse[] },
+    'Could not load your gym members.',
+  )
+
+  const packageClients = packageSection.data
+  const membershipClients = membershipSection.data.purchases
+  const gymName = membershipSection.data.gymName
 
   const packagePending   = useMemo(
     () => keepMostRecentPerClient(packageClients.filter(isPackagePending)), [packageClients])
@@ -79,8 +85,6 @@ export function CoachClients() {
     () => keepMostRecentPerClient(membershipClients.filter(isMembershipPending)), [membershipClients])
   const membershipCompleted = useMemo(() => groupByClient(membershipClients.filter(m => !isMembershipPending(m))), [membershipClients])
 
-  if (loading) return <Spinner />
-
   return (
     <div>
       <TopHeader title="My Clients" subtitle="Everyone subscribed to your packages or gym membership" showBack={false} />
@@ -88,6 +92,7 @@ export function CoachClients() {
 
         <div>
           <p className="font-semibold text-ink-900 mb-2">Package clients</p>
+          <SectionBody section={packageSection} rows={3}>
 
           <p className="text-xs font-semibold text-ink-500 uppercase mb-1">Pending</p>
           {packagePending.length === 0 ? (
@@ -166,8 +171,10 @@ export function CoachClients() {
               </div>
             </>
           )}
+          </SectionBody>
         </div>
 
+        <SectionBody section={membershipSection} rows={3}>
         {gymName && (
           <div>
             <p className="font-semibold text-ink-900 mb-2">Gym membership clients</p>
@@ -250,6 +257,7 @@ export function CoachClients() {
             )}
           </div>
         )}
+        </SectionBody>
       </div>
     </div>
   )

@@ -11,6 +11,7 @@ import { Badge, statusTone } from '../../components/Badge'
 import { PromptModal } from '../../components/PromptModal'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
+import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { specialtiesApi } from '../../api/specialties'
@@ -22,6 +23,7 @@ import type { CoachApplicationResponse, CoachProfileResponse, GymPositionRespons
 export function GymPositions() {
   const { profileId } = useAuth()
   const [positions, setPositions] = useState<GymPositionResponse[]>([])
+  const { showToast } = useToast()
   const [specialties, setSpecialties] = useState<Specialty[]>([])
   const [applicationsByPosition, setApplicationsByPosition] = useState<Record<number, CoachApplicationResponse[]>>({})
   const [expandedId, setExpandedId] = useState<number | null>(null)
@@ -69,6 +71,7 @@ export function GymPositions() {
         description: description || null,
         requiredCount: Number(requiredCount) || 1,
       })
+      showToast('Position posted')
       setTitle('')
       setDescription('')
       setRequiredCount('1')
@@ -96,6 +99,7 @@ export function GymPositions() {
     setClosing(true)
     try {
       await gymsApi.closePosition(closingPosition.id)
+      showToast('Position closed')
       setClosingPosition(null)
       // The backend stops listing closed positions, so this one drops out.
       load()
@@ -108,6 +112,7 @@ export function GymPositions() {
 
   async function review(applicationId: number, decision: 'ACCEPTED' | 'REJECTED', positionId: number) {
     await gymsApi.reviewApplication(applicationId, { decision })
+    showToast('Application reviewed')
     // Re-fetch both the position (acceptedCount/status may have changed)
     // and its application list (rejected/auto-purged ones disappear).
     load()
@@ -154,6 +159,7 @@ export function GymPositions() {
     if (!profileId || !invitingCoach) return
     try {
       await invitationsApi.send(profileId, invitingCoach.coach.id, invitingCoach.positionId, message)
+      showToast('Invitation sent')
       setInvitingCoach(null)
       invitationsApi.listForGym(profileId).then(setInvitations)
     } catch (err) {
@@ -189,7 +195,7 @@ export function GymPositions() {
               onChange={(e) => setRequiredCount(e.target.value)}
             />
             <TextArea label="Description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} />
-            <Button type="submit" fullWidth disabled={submitting}>
+            <Button type="submit" fullWidth loading={submitting}>
               {submitting ? 'Posting…' : 'Post Position'}
             </Button>
           </form>

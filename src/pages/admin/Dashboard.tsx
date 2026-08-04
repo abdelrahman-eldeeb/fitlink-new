@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { Spinner } from '../../components/Spinner'
+import { SkeletonStats } from '../../components/Skeleton'
 import { useAuth } from '../../context/AuthContext'
 import { adminApi, adminReportingApi } from '../../api/admin'
 import type { AdminPlatformMetricsResponse, ReportPeriod, UserResponse } from '../../types'
@@ -50,7 +50,7 @@ export function AdminDashboard() {
       <TopHeader title="Admin Dashboard" showBack={false} />
       <div className="px-5 space-y-4 pb-8">
 
-        {loading ? <Spinner /> : (
+        {loading ? <SkeletonStats tiles={4} /> : (
           <>
             <p className="font-bold text-ink-900 mt-2">Platform Overview</p>
             <div className="grid grid-cols-2 gap-3">
@@ -75,7 +75,7 @@ export function AdminDashboard() {
             ))}
           </div>
         </div>
-        {metricsLoading || !metrics ? <Spinner /> : (
+        {metricsLoading || !metrics ? <SkeletonStats tiles={4} /> : (
           <>
             <Card className="!bg-teal-600 text-white">
               <p className="text-xs font-semibold uppercase opacity-80">Total revenue</p>
@@ -107,6 +107,8 @@ export function AdminDashboard() {
             { to: '/admin/loyalty-perks', label: 'Loyalty Perks',  desc: 'Configure what clients can redeem loyalty points for' },
             { to: '/admin/flagged-coaches', label: 'Flagged Coaches', desc: 'Coaches auto-flagged for repeated session cancellations' },
             { to: '/admin/specialties', label: 'Specialties',      desc: 'Manage the coach specialty / fitness goal list' },
+            { to: '/admin/hero-slides', label: 'Sign-up Slideshow', desc: 'The three photos new visitors see on the welcome screen' },
+            { to: '/admin/gym-tours', label: '360° Tours', desc: "Upload panoramas and link walkthroughs on a gym's behalf" },
             { to: '/admin/session-count-options', label: 'Session-Count Options', desc: 'Manage the package sizes clients can search by' },
             { to: '/admin/create-admin', label: 'Create Admin',    desc: 'Add a new admin account' },
           ].map(item => (

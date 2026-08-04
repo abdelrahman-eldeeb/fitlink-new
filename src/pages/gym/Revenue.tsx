@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react'
 import { Download, Gift, AlertTriangle } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
-import { Spinner } from '../../components/Spinner'
 import { LineChart } from '../../components/LineChart'
 import { PenaltyChargesList } from '../../components/PenaltyChargesList'
+import { SkeletonStats } from '../../components/Skeleton'
+import { ErrorBanner } from '../../components/Spinner'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { loyaltyApi } from '../../api/loyalty'
 import { penaltyApi } from '../../api/penalty'
+import { ApiError } from '../../api/client'
 import type { GymRevenueResponse, PenaltyChargeResponse, ReportPeriod, PerkAnalyticsResponse } from '../../types'
 
 const PERIODS: { value: ReportPeriod; label: string }[] = [
@@ -42,12 +44,17 @@ export function GymRevenue() {
   const [penaltyBalance, setPenaltyBalance] = useState<number | null>(null)
   const [penaltyCharges, setPenaltyCharges] = useState<PenaltyChargeResponse[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     if (!profileId) return
     setLoading(true)
-    gymsApi.getRevenue(profileId, period).then(setRevenue).finally(() => setLoading(false))
-  }, [profileId, period])
+    setLoadError(null)
+    gymsApi.getRevenue(profileId, period).then(setRevenue)
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load revenue.'))
+      .finally(() => setLoading(false))
+  }, [profileId, period, reloadKey])
 
   useEffect(() => {
     if (!profileId) return
@@ -59,6 +66,7 @@ export function GymRevenue() {
   return (
     <div>
       <TopHeader title="Revenue" subtitle="Your gym's income breakdown" showBack={false} />
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 space-y-4 pb-8">
 
         <div className="flex gap-2">
@@ -85,7 +93,7 @@ export function GymRevenue() {
 
         {user && <PenaltyChargesList charges={penaltyCharges} userId={user.id} title="Deactivation Penalties" />}
 
-        {loading || !revenue ? <Spinner /> : (
+        {loading || !revenue ? <SkeletonStats tiles={4} /> : (
           <>
             <Card className="!bg-teal-600 text-white">
               <p className="text-xs font-semibold uppercase opacity-80">Total revenue</p>

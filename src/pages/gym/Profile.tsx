@@ -1,20 +1,24 @@
-import { useEffect, useState } from 'react'
-import { Check } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Camera, Check } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TextField, TextArea, SelectField } from '../../components/Fields'
 import { Badge, statusTone } from '../../components/Badge'
-import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { ErrorBanner, Spinner } from '../../components/Spinner'
 import { RejectionModal } from '../../components/RejectionModal'
 import { WalletIcon } from '../../components/Icons'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { PenaltyChargesList } from '../../components/PenaltyChargesList'
+import { SkeletonList } from '../../components/Skeleton'
+import { VenueImage } from '../../components/VenueImage'
+import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { sessionTypesApi } from '../../api/sessionTypes'
 import { penaltyApi } from '../../api/penalty'
 import { ApiError } from '../../api/client'
+import { fileToScaledDataUrl } from '../../lib/image'
 import type {
   CoachProfileResponse, GymResponse, SessionTypeResponse, PenaltyChargeResponse,
 } from '../../types'
@@ -43,6 +47,7 @@ const GOVERNORATES = [
 export function GymProfile() {
   const { user, profileId, logout } = useAuth()
   const [gym, setGym] = useState<GymResponse | null>(null)
+  const { showToast } = useToast()
   const [businessName, setBusinessName] = useState('')
   const [buildingNumber, setBuildingNumber] = useState('')
   const [streetName, setStreetName] = useState('')
@@ -51,6 +56,8 @@ export function GymProfile() {
   const [governorate, setGovernorate] = useState('')
   const [googleMapsUrl, setGoogleMapsUrl] = useState('')
   const [bio, setBio] = useState('')
+  const [uploadingCover, setUploadingCover] = useState(false)
+  const coverFileRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -180,6 +187,7 @@ export function GymProfile() {
         bio: bio || null,
         autoAssignCoaches: value,
       })
+      showToast('Profile saved')
       setGym(updated)
       setAutoAssignCoaches(updated.autoAssignCoaches)
     } catch (err) {
@@ -189,10 +197,33 @@ export function GymProfile() {
     }
   }
 
+  async function handleUploadCover(file: File) {
+    if (!profileId) return
+    setUploadingCover(true)
+    setError(null)
+    try {
+      // Downscaled first — see lib/image.ts for why.
+      const coverImage = await fileToScaledDataUrl(file)
+      const updated = await gymsApi.updateGym(profileId, {
+        businessName, buildingNumber, streetName, area, city, governorate,
+        googleMapsUrl: googleMapsUrl || null,
+        bio: bio || null,
+        coverImage,
+      })
+      setGym(updated)
+      showToast('Cover photo updated')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not upload the cover photo.')
+    } finally {
+      setUploadingCover(false)
+    }
+  }
+
   async function handleAcknowledgeRejection() {
     if (!profileId) return
     setShowRejection(false)
     await gymsApi.acknowledgeRejection(profileId)
+    showToast('Dismissed')
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -206,6 +237,7 @@ export function GymProfile() {
         googleMapsUrl: googleMapsUrl || null,
         bio: bio || null,
       })
+      showToast('Profile saved')
       setGym(updated)
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
@@ -216,7 +248,14 @@ export function GymProfile() {
     }
   }
 
-  if (!gym) return <Spinner />
+  // Header stays put while the body loads — blanking it takes the back
+  // button with it, which strands the user mid-flow.
+  if (!gym) return (
+    <div>
+      <TopHeader title="Gym Profile" showBack={false} />
+      <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
+    </div>
+  )
 
   return (
     <div>
@@ -225,13 +264,49 @@ export function GymProfile() {
       )}
       <TopHeader title="Gym Profile" showBack={false} />
       <div className="px-5 space-y-4">
-        <Card className="flex justify-between items-start">
-          <div>
-            <p className="font-semibold text-ink-900">{gym.businessName}</p>
-            <p className="text-xs text-ink-500 mt-1">Managed by {user?.fullName}</p>
-          </div>
-          <Badge tone={statusTone(gym.approvalStatus)}>{gym.approvalStatus}</Badge>
-        </Card>
+        {/* Photo header: the cover is what clients see on every venue card, so
+            it's edited where its effect is visible rather than buried in a form. */}
+        <div className="relative">
+          <VenueImage name={gym.businessName} image={gym.coverImage} aspect="16/9">
+            <div className="absolute inset-x-0 bottom-0 p-4 flex justify-between items-end gap-3">
+              <div className="min-w-0">
+                <p className="font-bold text-white text-lg leading-tight truncate">
+                  {gym.businessName}
+                </p>
+                <p className="text-xs text-white/80 mt-0.5 truncate">
+                  Managed by {user?.fullName}
+                </p>
+              </div>
+              <Badge tone={statusTone(gym.approvalStatus)}>{gym.approvalStatus}</Badge>
+            </div>
+          </VenueImage>
+
+          <input
+            ref={coverFileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={e => {
+              const file = e.target.files?.[0]
+              if (file) handleUploadCover(file)
+              e.target.value = ''
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => coverFileRef.current?.click()}
+            disabled={uploadingCover}
+            aria-label={gym.coverImage ? 'Change cover photo' : 'Add cover photo'}
+            className="absolute top-3 right-3 h-11 px-4 rounded-pill bg-black/55 backdrop-blur-sm
+                       text-white text-xs font-semibold inline-flex items-center gap-1.5
+                       transition-colors hover:bg-black/70 disabled:opacity-70"
+          >
+            {uploadingCover
+              ? <Spinner inline tone="light" />
+              : <Camera className="w-4 h-4" />}
+            {uploadingCover ? 'Uploading…' : gym.coverImage ? 'Change cover' : 'Add cover'}
+          </button>
+        </div>
 
         {error && <ErrorBanner message={error} />}
 
@@ -252,7 +327,7 @@ export function GymProfile() {
                     {formatEGP(Math.abs(balance))}
                   </p>
                   {balance > 0 && (
-                    <Button className="mt-4 px-8" disabled={redeeming} onClick={handleRedeemCredit}>
+                    <Button className="mt-4 px-8" loading={redeeming} onClick={handleRedeemCredit}>
                       {redeeming ? 'Redeeming…' : 'Redeem'}
                     </Button>
                   )}
@@ -299,7 +374,7 @@ export function GymProfile() {
               onChange={(e) => setBio(e.target.value)}
               placeholder="A brief introduction clients will see on your gym's profile"
             />
-            <Button type="submit" fullWidth disabled={saving}>
+            <Button type="submit" fullWidth loading={saving}>
               {saved
                 ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
                 : saving ? 'Saving…' : 'Save Changes'}

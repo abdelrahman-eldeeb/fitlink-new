@@ -4,9 +4,11 @@ import { Copy, Check, Gift, Ticket, ChevronRight } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { Spinner } from '../../components/Spinner'
+import { ErrorBanner } from '../../components/Spinner'
+import { SkeletonList } from '../../components/Skeleton'
 import { useAuth } from '../../context/AuthContext'
 import { referralApi } from '../../api/referral'
+import { ApiError } from '../../api/client'
 import type { ReferralSummaryResponse } from '../../types'
 
 function formatDiscount(discountType: string, discountValue: number) {
@@ -17,14 +19,25 @@ export function ClientReferrals() {
   const { profileId } = useAuth()
   const [summary, setSummary] = useState<ReferralSummaryResponse | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     if (!profileId) return
-    referralApi.getSummary(profileId).then(setSummary).finally(() => setLoading(false))
-  }, [profileId])
+    referralApi.getSummary(profileId).then(setSummary)
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load your loyalty points.'))
+      .finally(() => setLoading(false))
+  }, [profileId, reloadKey])
 
-  if (loading) return <Spinner />
+  // Keeps the header (and its back button) on screen while the page's own
+  // shape loads, instead of blanking to a centred spinner.
+  if (loading) return (
+    <div>
+      <TopHeader title="Loyalty Points" subtitle="Share your link, earn loyalty points" />
+      <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
+    </div>
+  )
   if (!summary) return null
 
   const referralLink = `${window.location.origin}/register/client?ref=${summary.referralCode}`
@@ -39,6 +52,7 @@ export function ClientReferrals() {
   return (
     <div>
       <TopHeader title="Loyalty Points" subtitle="Share your link, earn loyalty points" />
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 space-y-4 pb-8">
 
         <Card className="flex flex-col items-center text-center py-8">

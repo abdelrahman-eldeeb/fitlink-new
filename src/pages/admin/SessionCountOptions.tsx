@@ -6,6 +6,8 @@ import { Button } from '../../components/Button'
 import { TextField } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { useToast } from '../../components/Toast'
+import { focusField } from '../../lib/form'
 import { sessionCountOptionsApi } from '../../api/sessionCountOptions'
 import { ApiError } from '../../api/client'
 import type { SessionCountOption } from '../../types'
@@ -15,6 +17,7 @@ import type { SessionCountOption } from '../../types'
  *  list pattern. */
 export function AdminSessionCountOptions() {
   const [options, setOptions] = useState<SessionCountOption[]>([])
+  const { showToast } = useToast()
   const [count, setCount] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -32,6 +35,7 @@ export function AdminSessionCountOptions() {
     setSubmitting(true); setError(null)
     try {
       await sessionCountOptionsApi.create(Number(count))
+      showToast('Option added')
       setCount('')
       load()
     } catch (err) {
@@ -45,6 +49,7 @@ export function AdminSessionCountOptions() {
     setBusyId(o.id); setError(null)
     try {
       await sessionCountOptionsApi.update(o.id, { isActive: !o.isActive })
+      showToast('Option updated')
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not update option.')
@@ -59,6 +64,7 @@ export function AdminSessionCountOptions() {
     setBusyId(o.id); setError(null)
     try {
       await sessionCountOptionsApi.update(o.id, { sessionCount: next })
+      showToast('Option updated')
       setEditingId(null)
       load()
     } catch (err) {
@@ -78,10 +84,10 @@ export function AdminSessionCountOptions() {
           <p className="font-semibold text-ink-900 mb-3">New option</p>
           <form onSubmit={handleCreate} className="flex gap-2 items-end">
             <div className="flex-1">
-              <TextField label="Session count" type="number" min={1} required value={count}
+              <TextField id="session-count" label="Session count" type="number" min={1} required value={count}
                 onChange={e => setCount(e.target.value)} placeholder="e.g. 14" />
             </div>
-            <Button type="submit" disabled={submitting} className="h-11 px-4">
+            <Button type="submit" loading={submitting} className="h-11 px-4">
               {submitting ? 'Adding…' : 'Add'}
             </Button>
           </form>
@@ -90,7 +96,8 @@ export function AdminSessionCountOptions() {
         <div>
           <p className="font-semibold text-ink-900 mb-2">All options</p>
           {options.length === 0 ? (
-            <EmptyState icon={<Hash className="w-6 h-6 text-teal-600" />} title="No options yet" />
+            <EmptyState icon={<Hash className="w-6 h-6 text-teal-600" />} title="No options yet"
+              action={{ label: 'Add an option', onClick: () => focusField('session-count') }} />
           ) : (
             <div className="space-y-2">
               {options.map(o => (

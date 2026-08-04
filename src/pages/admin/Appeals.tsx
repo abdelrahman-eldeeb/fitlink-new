@@ -3,9 +3,11 @@ import { Gavel } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { PromptModal } from '../../components/PromptModal'
+import { SkeletonList } from '../../components/Skeleton'
+import { useToast } from '../../components/Toast'
 import { appealsApi } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import type { AppealResponse } from '../../types'
@@ -14,6 +16,7 @@ import type { AppealResponse } from '../../types'
  *  reactivates the account (see AppealServiceImpl.respond on the backend). */
 export function AdminAppeals() {
   const [appeals, setAppeals] = useState<AppealResponse[]>([])
+  const { showToast } = useToast()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<number | null>(null)
@@ -31,6 +34,7 @@ export function AdminAppeals() {
     setBusyId(a.id); setError(null)
     try {
       await appealsApi.respond(a.id, { decision: 'APPROVED', adminNotes: null })
+      showToast('Appeal approved')
       setAppeals(prev => prev.filter(x => x.id !== a.id))
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not approve this appeal.')
@@ -46,6 +50,7 @@ export function AdminAppeals() {
     setBusyId(id); setError(null)
     try {
       await appealsApi.respond(id, { decision: 'REJECTED', adminNotes })
+      showToast('Appeal rejected')
       setAppeals(prev => prev.filter(x => x.id !== id))
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not reject this appeal.')
@@ -54,7 +59,14 @@ export function AdminAppeals() {
     }
   }
 
-  if (loading) return <Spinner />
+  // Keeps the header (and its back button) on screen while the page's own
+  // shape loads, instead of blanking to a centred spinner.
+  if (loading) return (
+    <div>
+      <TopHeader title="Suspension Appeals" subtitle="Review appeals from suspended accounts" />
+      <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
+    </div>
+  )
 
   return (
     <div>

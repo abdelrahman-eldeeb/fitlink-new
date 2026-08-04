@@ -8,10 +8,12 @@ import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { Button } from '../../components/Button'
-import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { StarRating } from '../../components/StarRating'
 import { PromoCodeField } from '../../components/PromoCodeField'
+import { useToast } from '../../components/Toast'
+import { SkeletonList } from '../../components/Skeleton'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { schedulesApi } from '../../api/schedules'
@@ -21,6 +23,8 @@ import { packagesApi } from '../../api/packages'
 import { bookingsApi } from '../../api/bookings'
 import { waitlistApi } from '../../api/waitlist'
 import { ApiError } from '../../api/client'
+import { ErrorModal } from '../../components/ErrorModal'
+import { isUnpaidFeeError, UNPAID_FEE_MODAL } from '../../lib/blockingErrors'
 import type {
   ClassScheduleResponse, GymResponse, GymRatingResponse, MembershipTierResponse,
   CoachProfileResponse, CoachPackageResponse, CoachRatingResponse, PackageRatingResponse,
@@ -62,7 +66,9 @@ export function ClientGymDetail() {
   const [ownedPackages, setOwnedPackages] = useState<ClientPackageResponse[]>([])
   const [tourAreas, setTourAreas] = useState<GymAreaResponse[]>([])
   const [error,   setError]   = useState<string | null>(null)
-  const [toast,   setToast]   = useState<string | null>(null)
+  // Blocked by something fixed on another screen — gets a modal, not a banner.
+  const [feeBlocked, setFeeBlocked] = useState(false)
+  const { showToast } = useToast()
   const [activePanel, setActivePanel] = useState<Panel | null>(null)
 
   // Payment method modal state
@@ -91,7 +97,6 @@ export function ClientGymDetail() {
   const [waitlistedClassIds, setWaitlistedClassIds] = useState<Set<number>>(new Set())
   const [joiningWaitlistId, setJoiningWaitlistId] = useState<number | null>(null)
 
-  function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
 
   async function loadClasses() {
     if (!gymId) return
@@ -152,7 +157,7 @@ export function ClientGymDetail() {
       setBuyingTier(null)
       setPurchasePromo(null)
       setPurchasePayMethod('VISA')
-      showToast('Membership purchased! View it under My Memberships.')
+      showToast('Membership purchased')
     } catch (err) {
       setPurchaseError(err instanceof ApiError ? err.message : 'Could not complete purchase.')
     } finally {
@@ -174,7 +179,7 @@ export function ClientGymDetail() {
       setBuyingPackage(null)
       setPurchasePromo(null)
       setPurchasePayMethod('VISA')
-      showToast('Package purchased! View it under My Packages.')
+      showToast('Package purchased')
     } catch (err) {
       setPurchaseError(err instanceof ApiError ? err.message : 'Could not complete purchase.')
     } finally {
@@ -201,6 +206,7 @@ export function ClientGymDetail() {
       showToast('Registered successfully')
       await loadClasses()
     } catch (err) {
+      if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
       setError(err instanceof ApiError ? err.message : 'Could not register.')
     } finally {
       setRegistering(null)
@@ -214,7 +220,7 @@ export function ClientGymDetail() {
     try {
       await waitlistApi.joinClassWaitlist(classScheduleId, profileId)
       setWaitlistedClassIds(prev => new Set(prev).add(classScheduleId))
-      showToast("You're on the waitlist — check Waitlist on your Home tab if a spot opens up.")
+      showToast("You're on the waitlist")
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not join the waitlist.')
     } finally {
@@ -254,7 +260,14 @@ export function ClientGymDetail() {
     })
   }
 
-  if (!gym) return <Spinner />
+  // Header stays put while the body loads — blanking it takes the back
+  // button with it, which strands the user mid-flow.
+  if (!gym) return (
+    <div>
+      <TopHeader title="" showBack />
+      <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
+    </div>
+  )
 
   // The backend allows one live purchase per gym — a membership OR a package
   // with any of its coaches — so both Buy buttons reflect that same rule.
@@ -310,11 +323,6 @@ export function ClientGymDetail() {
       <TopHeader title={gym.businessName} subtitle={gym.city} />
       <div className="px-5 pb-6 space-y-4">
 
-        {toast && (
-          <div className="bg-teal-50 border border-teal-100 text-teal-700 text-sm rounded-xl px-4 py-3">
-            {toast}
-          </div>
-        )}
         {error && <ErrorBanner message={error} />}
 
         {gym.ratingCount > 0 && (
@@ -683,7 +691,7 @@ export function ClientGymDetail() {
             )}
             <div className="flex gap-3">
               <Button fullWidth variant="outline" onClick={() => { setBuyingTier(null); setPurchasePromo(null) }}>Cancel</Button>
-              <Button fullWidth disabled={purchasing} onClick={handlePurchaseMembership}>
+              <Button fullWidth loading={purchasing} onClick={handlePurchaseMembership}>
                 {purchasing ? 'Processing…' : (
                   <span className="inline-flex items-center justify-center gap-1.5">
                     <Check className="w-4 h-4" /> Confirm
@@ -750,7 +758,7 @@ export function ClientGymDetail() {
             )}
             <div className="flex gap-3">
               <Button fullWidth variant="outline" onClick={() => { setBuyingPackage(null); setPurchasePromo(null) }}>Cancel</Button>
-              <Button fullWidth disabled={purchasing} onClick={handlePurchasePackage}>
+              <Button fullWidth loading={purchasing} onClick={handlePurchasePackage}>
                 {purchasing ? 'Processing…' : (
                   <span className="inline-flex items-center justify-center gap-1.5">
                     <Check className="w-4 h-4" /> Confirm
@@ -762,6 +770,14 @@ export function ClientGymDetail() {
         </div>
       )}
 
+
+      <ErrorModal
+        open={feeBlocked}
+        title={UNPAID_FEE_MODAL.title}
+        message={UNPAID_FEE_MODAL.message}
+        fix={UNPAID_FEE_MODAL.fix}
+        onDismiss={() => setFeeBlocked(false)}
+      />
     </div>
   )
 }

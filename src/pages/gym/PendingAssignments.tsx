@@ -6,6 +6,7 @@ import { Button } from '../../components/Button'
 import { SelectField } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { packagesApi } from '../../api/packages'
 import { bookingsApi } from '../../api/bookings'
@@ -16,6 +17,7 @@ import type { ClientPackageResponse, BookingResponse, CoachPackageResponse, Coac
 export function GymPendingAssignments() {
   const { profileId } = useAuth()
   const [packages, setPackages] = useState<ClientPackageResponse[]>([])
+  const { showToast } = useToast()
   const [bookings, setBookings] = useState<BookingResponse[]>([])
   const [gymPackages, setGymPackages] = useState<CoachPackageResponse[]>([])
   const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
@@ -43,6 +45,7 @@ export function GymPendingAssignments() {
     setBusyId(`pkg-${assigningPackage.id}`)
     try {
       await packagesApi.assignCoach(assigningPackage.id, { coachPackageId: Number(packageCoachChoice) })
+      showToast('Coach assigned')
       setAssigningPackage(null)
       setPackageCoachChoice('')
       load()

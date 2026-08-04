@@ -4,7 +4,9 @@ import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TextField } from '../../components/Fields'
-import { ErrorBanner, Spinner } from '../../components/Spinner'
+import { ErrorBanner } from '../../components/Spinner'
+import { SkeletonList } from '../../components/Skeleton'
+import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { usersApi } from '../../api/users'
 import { coachesApi } from '../../api/coaches'
@@ -27,6 +29,7 @@ type PickerMode = 'app' | 'other'
 export function ClientEditProfile() {
   const { user } = useAuth()
   const [gender, setGender] = useState<string | null>(null)
+  const { showToast } = useToast()
   const [dateOfBirth, setDateOfBirth] = useState<string | null>(null)
   const [city, setCity] = useState('')
   const [savingCity, setSavingCity] = useState(false)
@@ -123,6 +126,7 @@ export function ClientEditProfile() {
         blockCoachInquiries,
         city: city.trim() || null,
       })
+      showToast('Profile saved')
       setSavedCity(true)
       setTimeout(() => setSavedCity(false), 2000)
     } catch (err) {
@@ -138,6 +142,7 @@ export function ClientEditProfile() {
     setError(null)
     try {
       await usersApi.updateClientFitnessGoals(user.id, { specialtyIds: Array.from(fitnessGoals) })
+      showToast('Goals saved')
       setSavedGoals(true)
       setTimeout(() => setSavedGoals(false), 2000)
     } catch (err) {
@@ -181,6 +186,7 @@ export function ClientEditProfile() {
         blockCoachInquiries,
         city: city.trim() || null,
       })
+      showToast('Profile saved')
       setDone(true)
       setTimeout(() => setDone(false), 2000)
     } catch (err) {
@@ -200,6 +206,7 @@ export function ClientEditProfile() {
         blockCoachInquiries: value,
         city: city.trim() || null,
       })
+      showToast('Profile saved')
       setBlockCoachInquiries(value)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save this setting.')
@@ -208,7 +215,14 @@ export function ClientEditProfile() {
     }
   }
 
-  if (loading) return <Spinner />
+  // Keeps the header (and its back button) on screen while the page's own
+  // shape loads, instead of blanking to a centred spinner.
+  if (loading) return (
+    <div>
+      <TopHeader title="My Profile" />
+      <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
+    </div>
+  )
 
   return (
     <div>
@@ -236,7 +250,7 @@ export function ClientEditProfile() {
             <TextField label="City" value={city} onChange={e => setCity(e.target.value)}
               placeholder="Alexandria" />
             <p className="text-xs text-ink-400 mt-1 mb-2">Used to recommend coaches near you.</p>
-            <Button fullWidth className="h-11" disabled={savingCity} onClick={handleSaveCity}>
+            <Button fullWidth className="h-11" loading={savingCity} onClick={handleSaveCity}>
               {savedCity
                 ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
                 : savingCity ? 'Saving…' : 'Save City'}
@@ -266,7 +280,7 @@ export function ClientEditProfile() {
               </button>
             ))}
           </div>
-          <Button fullWidth disabled={savingGoals} onClick={handleSaveFitnessGoals}>
+          <Button fullWidth loading={savingGoals} onClick={handleSaveFitnessGoals}>
             {savedGoals
               ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
               : savingGoals ? 'Saving…' : 'Save Fitness Goals'}
@@ -365,7 +379,7 @@ export function ClientEditProfile() {
             + Add trainer
           </Button>
 
-          <Button fullWidth className="mt-2" disabled={savingCoach}
+          <Button fullWidth className="mt-2" loading={savingCoach}
             onClick={() => saveProfile(setSavingCoach, setSavedCoach)}>
             {savedCoach
               ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
@@ -441,7 +455,7 @@ export function ClientEditProfile() {
             + Add gym
           </Button>
 
-          <Button fullWidth className="mt-2" disabled={savingGym}
+          <Button fullWidth className="mt-2" loading={savingGym}
             onClick={() => saveProfile(setSavingGym, setSavedGym)}>
             {savedGym
               ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>

@@ -4,8 +4,9 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { ErrorBanner } from '../../components/Spinner'
 import { PromoCodeField } from '../../components/PromoCodeField'
+import { SkeletonList } from '../../components/Skeleton'
 import { useAuth } from '../../context/AuthContext'
 import { packagesApi } from '../../api/packages'
 import { ApiError } from '../../api/client'
@@ -52,7 +53,14 @@ export function ClientPackagePay() {
   }
 
   if (notFound) return <ErrorBanner message="Package not found." />
-  if (!pkg) return <Spinner />
+  // Header stays put while the body loads — blanking it takes the back
+  // button with it, which strands the user mid-flow.
+  if (!pkg) return (
+    <div>
+      <TopHeader title="Package Payment" />
+      <div className="px-5 pt-1"><SkeletonList rows={2} /></div>
+    </div>
+  )
 
   const price = Number(pkg.price)
   const finalPrice = promo?.finalAmount ?? price
@@ -113,7 +121,7 @@ export function ClientPackagePay() {
       </div>
 
       <div className="px-5 pb-6 pt-3 border-t border-ink-100">
-        <Button fullWidth disabled={paying} onClick={handlePay}>
+        <Button fullWidth loading={paying} onClick={handlePay}>
           {paying ? 'Processing…'
             : payMethod === 'CASH' ? `Confirm — Pay EGP ${finalPrice.toFixed(2)} in cash`
             : `Pay EGP ${finalPrice.toFixed(2)}`}

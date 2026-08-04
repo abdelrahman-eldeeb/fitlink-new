@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 import { ClipboardList } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
-import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { ErrorBanner } from '../../components/Spinner'
+import { SkeletonList } from '../../components/Skeleton'
 import { useAuth } from '../../context/AuthContext'
 import { packagesApi } from '../../api/packages'
+import { ApiError } from '../../api/client'
 import type { ClientPackageResponse } from '../../types'
 
 function formatEGP(p: number | string) {
@@ -16,13 +18,24 @@ export function ClientMyPackages() {
   const { profileId } = useAuth()
   const [packages, setPackages] = useState<ClientPackageResponse[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     if (!profileId) return
-    packagesApi.listForClient(profileId).then(setPackages).finally(() => setLoading(false))
-  }, [profileId])
+    packagesApi.listForClient(profileId).then(setPackages)
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load your packages.'))
+      .finally(() => setLoading(false))
+  }, [profileId, reloadKey])
 
-  if (loading) return <Spinner />
+  // Keeps the header (and its back button) on screen while the page's own
+  // shape loads, instead of blanking to a centred spinner.
+  if (loading) return (
+    <div>
+      <TopHeader title="My Packages" />
+      <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
+    </div>
+  )
 
   // REJECTED purchases were voided — they never became packages at all.
   const awaitingConfirmation = packages.filter(p => p.paymentConfirmationStatus === 'PENDING')
@@ -31,6 +44,7 @@ export function ClientMyPackages() {
   return (
     <div>
       <TopHeader title="My Packages" />
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 pb-8">
         {/* A cash purchase isn't a package yet — it only becomes one once the
             coach or gym confirms the money arrived, so it's kept out of the
@@ -60,7 +74,8 @@ export function ClientMyPackages() {
 
         {activePackages.length === 0 ? (
           <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No packages yet"
-            description="Buy a session bundle or time-based package from a coach's profile." />
+            description="Buy a session bundle or time-based package from a coach's profile."
+            action={{ label: 'Find a coach', to: '/client/explore' }} />
         ) : (
           <div className="space-y-3">
             {activePackages.map(p => {

@@ -1,16 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Scale, ClipboardList, Dumbbell, Check, Paperclip, Plus, X } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TextField, SelectField, TextArea } from '../../components/Fields'
-import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { LineChart } from '../../components/LineChart'
 import { DropdownSelect } from '../../components/DropdownSelect'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { BmrSummary } from '../../components/BmrSummary'
+import { SectionBody } from '../../components/SectionBody'
+import { useToast } from '../../components/Toast'
 import { ACTIVITY_FACTORS } from '../../lib/bmr'
+import { useSection } from '../../lib/useSection'
 import { useAuth } from '../../context/AuthContext'
 import { healthApi } from '../../api/health'
 import { workoutsApi } from '../../api/workouts'
@@ -34,19 +37,91 @@ interface SessionLog {
 
 export function ClientHealth() {
   const { profileId } = useAuth()
-  const [metrics, setMetrics]     = useState<HealthMetricResponse[]>([])
-  const [notes, setNotes]         = useState<HealthNoteResponse[]>([])
-  const [annotationsByMetric, setAnnotationsByMetric] = useState<Record<number, HealthMetricAnnotationResponse[]>>({})
-  const [sessionPlans, setSessionPlans] = useState<SessionPlan[]>([])
   const [selectedPlanBookingId, setSelectedPlanBookingId] = useState<number | null>(null)
-  const [sessionLogs, setSessionLogs] = useState<SessionLog[]>([])
+  const { showToast } = useToast()
   const [selectedLogBookingId, setSelectedLogBookingId] = useState<number | null>(null)
   const [loggingBookingId, setLoggingBookingId] = useState<number | null>(null)
   const [logExercises, setLogExercises] = useState<LoggedExerciseItem[]>([])
   const [submittingLog, setSubmittingLog] = useState(false)
-  const [loading, setLoading]     = useState(true)
   const [error, setError]         = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+
+  /* Three independent regions. This page used to open with one Promise.all over
+     every endpoint below — including a per-booking fan-out for plans and logs —
+     so the weight chart waited on however many sessions the client had ever
+     booked, and one dead endpoint blanked the lot. Each region now loads, fails
+     and retries on its own, and the two forms render immediately because they
+     need no data at all. */
+
+  const metricsSection = useSection(
+    () => {
+      if (!profileId) return null
+      return healthApi.getProgressSeries(profileId).then(async metrics => {
+        const annotations: Record<number, HealthMetricAnnotationResponse[]> = {}
+        await Promise.all(metrics.map(metric =>
+          healthApi.listMetricAnnotations(metric.id)
+            .then(list => { annotations[metric.id] = list })
+            .catch(() => {})   // one metric's annotations missing ≠ no chart
+        ))
+        return { metrics, annotations }
+      })
+    },
+    [profileId],
+    { metrics: [] as HealthMetricResponse[], annotations: {} as Record<number, HealthMetricAnnotationResponse[]> },
+    'Could not load your weight logs.',
+  )
+
+  const notesSection = useSection(
+    () => (profileId ? healthApi.listNotes(profileId) : null),
+    [profileId],
+    [] as HealthNoteResponse[],
+    'Could not load your health notes.',
+  )
+
+  const sessionsSection = useSection(
+    () => {
+      if (!profileId) return null
+      return bookingsApi.listForClient(profileId).then(async bookings => {
+        const relevant = bookings.filter(b => b.status === 'CONFIRMED' || b.status === 'COMPLETED')
+
+        // My Progress only shows a session's plan once it's actually
+        // COMPLETED - while it's still upcoming/confirmed, the plan is
+        // visible from the booking itself (client/MyBookings.tsx) instead.
+        const completed = bookings.filter(b => b.status === 'COMPLETED')
+        const plans: SessionPlan[] = []
+        await Promise.all(completed.map(booking =>
+          workoutsApi.getPlanForBooking(booking.id)
+            .then(plan => { plans.push({ booking, plan }) })
+            .catch(() => {})
+        ))
+        plans.sort((a, b) => new Date(b.booking.scheduledStart).getTime() - new Date(a.booking.scheduledStart).getTime())
+
+        // US-56 — sessions the client can log exercises for, once started
+        // (matches WorkoutLogServiceImpl's own gate). Logging itself is
+        // optional - there's no separate coach opt-in.
+        const loggable = relevant.filter(b =>
+          b.status === 'COMPLETED' || new Date(b.scheduledStart) <= new Date())
+        const logs: SessionLog[] = []
+        await Promise.all(loggable.map(async booking => {
+          const plan = await workoutsApi.getPlanForBooking(booking.id).catch(() => null)
+          const log = await workoutsApi.getLogForBooking(booking.id).catch(() => null)
+          logs.push({ booking, plan, log })
+        }))
+        logs.sort((a, b) => new Date(b.booking.scheduledStart).getTime() - new Date(a.booking.scheduledStart).getTime())
+
+        return { plans, logs }
+      })
+    },
+    [profileId],
+    { plans: [] as SessionPlan[], logs: [] as SessionLog[] },
+    'Could not load your workouts.',
+  )
+
+  const metrics = metricsSection.data.metrics
+  const annotationsByMetric = metricsSection.data.annotations
+  const notes = notesSection.data
+  const sessionPlans = sessionsSection.data.plans
+  const sessionLogs = sessionsSection.data.logs
 
   const [weightKg, setWeightKg]           = useState('')
   const [heightCm, setHeightCm]           = useState('')
@@ -58,58 +133,6 @@ export function ClientHealth() {
   const [notePdf, setNotePdf]                 = useState<File | null>(null)
   const [submittingNote, setSubmittingNote]   = useState(false)
 
-  function loadAll() {
-    if (!profileId) return
-    setLoading(true)
-    Promise.all([
-      healthApi.getProgressSeries(profileId),
-      healthApi.listNotes(profileId),
-      bookingsApi.listForClient(profileId),
-    ])
-      .then(async ([m, n, bookings]) => {
-        setMetrics(m); setNotes(n)
-
-        const annotations: Record<number, HealthMetricAnnotationResponse[]> = {}
-        await Promise.all(m.map(metric =>
-          healthApi.listMetricAnnotations(metric.id)
-            .then(list => { annotations[metric.id] = list })
-            .catch(() => {})
-        ))
-        setAnnotationsByMetric(annotations)
-
-        const relevant = bookings.filter(b => b.status === 'CONFIRMED' || b.status === 'COMPLETED')
-
-        // My Progress only shows a session's plan once it's actually
-        // COMPLETED - while it's still upcoming/confirmed, the plan is
-        // visible from the booking itself (client/MyBookings.tsx) instead.
-        const completed = bookings.filter(b => b.status === 'COMPLETED')
-        const withPlans: SessionPlan[] = []
-        await Promise.all(completed.map(booking =>
-          workoutsApi.getPlanForBooking(booking.id)
-            .then(plan => { withPlans.push({ booking, plan }) })
-            .catch(() => {})
-        ))
-        withPlans.sort((a, b) => new Date(b.booking.scheduledStart).getTime() - new Date(a.booking.scheduledStart).getTime())
-        setSessionPlans(withPlans)
-
-        // US-56 — sessions the client can log exercises for, once started
-        // (matches WorkoutLogServiceImpl's own gate). Logging itself is
-        // optional - there's no separate coach opt-in.
-        const loggable = relevant.filter(b =>
-          b.status === 'COMPLETED' || new Date(b.scheduledStart) <= new Date())
-        const withLogs: SessionLog[] = []
-        await Promise.all(loggable.map(async booking => {
-          const plan = await workoutsApi.getPlanForBooking(booking.id).catch(() => null)
-          const log = await workoutsApi.getLogForBooking(booking.id).catch(() => null)
-          withLogs.push({ booking, plan, log })
-        }))
-        withLogs.sort((a, b) => new Date(b.booking.scheduledStart).getTime() - new Date(a.booking.scheduledStart).getTime())
-        setSessionLogs(withLogs)
-      })
-      .finally(() => setLoading(false))
-  }
-
-  useEffect(loadAll, [profileId])
 
   async function handleLogMetric(e: React.FormEvent) {
     e.preventDefault()
@@ -123,8 +146,9 @@ export function ClientHealth() {
         activityLevel: activityLevel || null,
         medicalInfo: null,
       })
+      showToast('Metric logged')
       setWeightKg(''); setHeightCm(''); setFitnessGoal(''); setActivityLevel('')
-      loadAll()
+      metricsSection.reload()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not log metric.')
     } finally { setSubmitting(false) }
@@ -150,8 +174,9 @@ export function ClientHealth() {
         description: noteDescription.trim(),
         pdfAttachment,
       })
+      showToast('Note added')
       setNoteDescription(''); setNotePdf(null)
-      loadAll()
+      notesSection.reload()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not add note.')
     } finally { setSubmittingNote(false) }
@@ -192,8 +217,11 @@ export function ClientHealth() {
         .filter(ex => ex.name.trim())
         .map((ex, i) => ({ ...ex, name: ex.name.trim(), orderIndex: i }))
       const saved = await workoutsApi.submitLog(profileId, loggingBookingId, { exercises: cleaned })
-      setSessionLogs(prev => prev.map(entry =>
-        entry.booking.id === loggingBookingId ? { ...entry, log: saved } : entry))
+      sessionsSection.setData(prev => ({
+        ...prev,
+        logs: prev.logs.map(entry =>
+          entry.booking.id === loggingBookingId ? { ...entry, log: saved } : entry),
+      }))
       setLoggingBookingId(null)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save your workout log.')
@@ -201,8 +229,6 @@ export function ClientHealth() {
       setSubmittingLog(false)
     }
   }
-
-  if (loading) return <Spinner />
 
   // A coach's plan sits in Upcoming until the client logs that workout, then it
   // moves to Completed. The log is what marks it done — not the booking status,
@@ -258,7 +284,7 @@ export function ClientHealth() {
                 <option key={a.level} value={a.level}>{a.label} — {a.blurb}</option>
               ))}
             </SelectField>
-            <Button type="submit" fullWidth disabled={submitting}>
+            <Button type="submit" fullWidth loading={submitting}>
               {submitting ? 'Saving…' : 'Save Metric'}
             </Button>
           </form>
@@ -267,6 +293,7 @@ export function ClientHealth() {
         {/* Weight chart + logs */}
         <CollapsibleSection title="Weight Logs">
           <div className="pt-3 space-y-3">
+            <SectionBody section={metricsSection} rows={2}>
             {latestMetric && (
               <BmrSummary bmr={latestMetric.bmr} activityLevel={latestMetric.activityLevel} />
             )}
@@ -306,6 +333,7 @@ export function ClientHealth() {
                 ))}
               </div>
             )}
+            </SectionBody>
           </div>
         </CollapsibleSection>
 
@@ -340,7 +368,7 @@ export function ClientHealth() {
                 </p>
               )}
             </label>
-            <Button type="submit" fullWidth disabled={submittingNote}>
+            <Button type="submit" fullWidth loading={submittingNote}>
               {submittingNote ? 'Saving…' : 'Add Note'}
             </Button>
           </form>
@@ -349,6 +377,7 @@ export function ClientHealth() {
         {/* Notes list */}
         <CollapsibleSection title="Health Notes">
           <div className="pt-3">
+            <SectionBody section={notesSection} rows={2}>
             {notes.length === 0 ? (
               <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No notes yet" />
             ) : (
@@ -377,12 +406,14 @@ export function ClientHealth() {
                 ))}
               </div>
             )}
+            </SectionBody>
           </div>
         </CollapsibleSection>
 
         {/* Workout plans — one per booked session your coach assigned one for */}
         <CollapsibleSection title="Upcoming Workouts">
           <div className="pt-3">
+            <SectionBody section={sessionsSection} rows={2}>
             {upcomingPlans.length === 0 ? (
               <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No plans yet"
                 description="Your coach hasn't assigned one for any of your sessions yet." />
@@ -431,6 +462,7 @@ export function ClientHealth() {
                 })}
               </div>
             )}
+            </SectionBody>
           </div>
         </CollapsibleSection>
 
@@ -534,7 +566,7 @@ export function ClientHealth() {
               <Button variant="ghost" className="flex-1 h-11" onClick={() => { setLoggingBookingId(null); setError(null) }}>
                 Cancel
               </Button>
-              <Button className="flex-1 h-11" disabled={submittingLog} onClick={handleSubmitLog}>
+              <Button className="flex-1 h-11" loading={submittingLog} onClick={handleSubmitLog}>
                 {submittingLog ? 'Saving…' : 'Save Log'}
               </Button>
             </div>

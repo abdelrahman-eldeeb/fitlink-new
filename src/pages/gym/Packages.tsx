@@ -7,6 +7,7 @@ import { Button } from '../../components/Button'
 import { TextField } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { packagesApi } from '../../api/packages'
@@ -23,6 +24,7 @@ export function GymPackages() {
   const { profileId } = useAuth()
   const location = useLocation()
   const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
+  const { showToast } = useToast()
   // Arriving from gym/Coaches.tsx's "Generate package" button skips straight
   // to this coach's panel instead of the picker list below.
   const [selectedCoach, setSelectedCoach] = useState<CoachProfileResponse | null>(
@@ -48,6 +50,7 @@ export function GymPackages() {
     try {
       if (received) await packagesApi.confirmPayment(clientPackageId)
       else await packagesApi.rejectPayment(clientPackageId)
+      showToast(received ? 'Payment confirmed' : 'Payment rejected')
       setPendingPayments(prev => prev.filter(p => p.id !== clientPackageId))
     } catch (err) {
       setPayError(err instanceof ApiError ? err.message : 'Could not record that decision.')
@@ -103,7 +106,9 @@ export function GymPackages() {
         )}
 
         {coaches.length === 0 ? (
-          <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No affiliated coaches yet" />
+          <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No affiliated coaches yet"
+            description="Affiliate a coach and their sessions show up here."
+            action={{ label: 'Browse coaches', to: '/gym/browse-coaches' }} />
         ) : (
           <div className="space-y-2">
             {coaches.map(c => (
@@ -132,6 +137,7 @@ function CoachPackagesPanel({
   onBack: () => void
 }) {
   const [packages, setPackages] = useState<CoachPackageResponse[]>([])
+  const { showToast } = useToast()
   const [name, setName] = useState('')
   const [packageType, setPackageType] = useState<PackageType>('SESSION_COUNT')
   const [sessionCount, setSessionCount] = useState('10')
@@ -158,6 +164,7 @@ function CoachPackagesPanel({
         price: Number(price),
         isOnline: false,
       })
+      showToast('Package created')
       setName(''); setPrice('')
       load()
     } catch (err) {
@@ -171,6 +178,7 @@ function CoachPackagesPanel({
     setBusyId(id)
     try {
       await packagesApi.deactivate(id)
+      showToast('Package deactivated')
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not deactivate.')
@@ -217,7 +225,7 @@ function CoachPackagesPanel({
             <TextField label="Price (EGP)" type="number" min={0} step="0.01" required
               value={price} onChange={e => setPrice(e.target.value)} placeholder="2000" />
 
-            <Button type="submit" fullWidth disabled={submitting}>
+            <Button type="submit" fullWidth loading={submitting}>
               {submitting ? 'Saving…' : 'Create Package'}
             </Button>
           </form>

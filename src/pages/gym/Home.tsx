@@ -5,7 +5,7 @@ import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { Card } from '../../components/Card'
 import { Badge, statusTone } from '../../components/Badge'
-import { Spinner } from '../../components/Spinner'
+import { SkeletonList } from '../../components/Skeleton'
 import {
   UsersIcon,
   GridIcon,
@@ -50,7 +50,7 @@ export function GymHome() {
     )
   }, [profileId])
 
-  if (!gym) return <Spinner />
+  if (!gym) return <div className="px-5 pt-6"><SkeletonList rows={3} /></div>
 
   return (
     <div className="pb-4">

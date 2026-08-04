@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { Trophy } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
-import { Spinner } from '../../components/Spinner'
 import { StarRating } from '../../components/StarRating'
+import { ErrorBanner } from '../../components/Spinner'
+import { SkeletonList } from '../../components/Skeleton'
 import { adminReportingApi } from '../../api/admin'
+import { ApiError } from '../../api/client'
 import type { TopCoachResponse, TopGymResponse, TopPerformersResponse } from '../../types'
 
 function formatEGP(n: number) {
@@ -62,16 +64,28 @@ export function AdminTopPerformers() {
   const [tab, setTab] = useState<Tab>('coaches')
   const [data, setData] = useState<TopPerformersResponse | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
-    adminReportingApi.getTopPerformers().then(setData).finally(() => setLoading(false))
-  }, [])
+    adminReportingApi.getTopPerformers().then(setData)
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load the rankings.'))
+      .finally(() => setLoading(false))
+  }, [reloadKey])
 
-  if (loading || !data) return <Spinner />
+  // Header stays put while the body loads — blanking it takes the back
+  // button with it, which strands the user mid-flow.
+  if (loading || !data) return (
+    <div>
+      <TopHeader title="Top Performers" subtitle="All-time rankings by revenue and rating" />
+      <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
+    </div>
+  )
 
   return (
     <div>
       <TopHeader title="Top Performers" subtitle="All-time rankings by revenue and rating" />
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 pb-8">
         <div className="flex gap-2 bg-ink-100 p-1 rounded-full mb-4">
           {(['coaches', 'gyms'] as Tab[]).map(t => (

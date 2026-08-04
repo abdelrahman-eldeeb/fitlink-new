@@ -6,6 +6,7 @@ import { Button } from '../../components/Button'
 import { TextField } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { workoutsApi } from '../../api/workouts'
 import { ApiError } from '../../api/client'
@@ -14,6 +15,7 @@ import type { ExerciseItem, TemplateResponse } from '../../types'
 export function CoachTemplates() {
   const { profileId } = useAuth()
   const [templates, setTemplates] = useState<TemplateResponse[]>([])
+  const { showToast } = useToast()
   const [name, setName] = useState('')
   const [exercises, setExercises] = useState<ExerciseItem[]>([
     { name: '', sets: 3, reps: 10, restSeconds: 60, notes: null, orderIndex: 1 },
@@ -37,6 +39,7 @@ export function CoachTemplates() {
     setError(null)
     try {
       await workoutsApi.createTemplate(profileId, { name, exercises })
+      showToast('Template created')
       setName('')
       setExercises([{ name: '', sets: 3, reps: 10, restSeconds: 60, notes: null, orderIndex: 1 }])
       load()
@@ -56,7 +59,7 @@ export function CoachTemplates() {
         <Card>
           <p className="font-semibold text-ink-900 mb-3">New template</p>
           <form onSubmit={handleCreate} className="space-y-3">
-            <TextField label="Template name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Beginner Full Body" />
+            <TextField id="template-name" label="Template name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Beginner Full Body" />
             {/* sets/reps/rest were always stored, but the form only asked for a
                 name and silently saved 3x10 — the coach sets them here now. */}
             {exercises.map((ex, i) => (
@@ -106,7 +109,7 @@ export function CoachTemplates() {
             >
               + Add exercise
             </button>
-            <Button type="submit" fullWidth disabled={submitting}>
+            <Button type="submit" fullWidth loading={submitting}>
               {submitting ? 'Saving…' : 'Save Template'}
             </Button>
           </form>
@@ -115,7 +118,13 @@ export function CoachTemplates() {
         <div>
           <p className="font-semibold text-ink-900 mb-2">Your templates</p>
           {templates.length === 0 ? (
-            <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No templates yet" />
+            <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No templates yet"
+              description="Build one once and reuse it across every client."
+              action={{ label: 'Build a template', onClick: () => {
+                const field = document.getElementById('template-name')
+                field?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                field?.focus({ preventScroll: true })
+              } }} />
           ) : (
             <div className="space-y-2">
               {templates.map((t) => (

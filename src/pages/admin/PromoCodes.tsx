@@ -6,12 +6,15 @@ import { Button } from '../../components/Button'
 import { TextField, SelectField } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { useToast } from '../../components/Toast'
+import { focusField } from '../../lib/form'
 import { promoCodesApi } from '../../api/promoCodes'
 import { ApiError } from '../../api/client'
 import type { DiscountType, PromoScope, PromoCodeResponse, PromoUsageStatsResponse } from '../../types'
 
 export function AdminPromoCodes() {
   const [codes, setCodes]     = useState<PromoCodeResponse[]>([])
+  const { showToast } = useToast()
   const [code, setCode]       = useState('')
   const [discountType, setDiscountType] = useState<DiscountType>('PERCENTAGE')
   const [discountValue, setDiscountValue] = useState('')
@@ -43,6 +46,7 @@ export function AdminPromoCodes() {
         gymId: scope === 'GYM' ? Number(gymId) : null,
         expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
       })
+      showToast('Promo code created')
       setCode(''); setDiscountValue(''); setCoachProfileId(''); setGymId(''); setExpiresAt('')
       load()
     } catch (err) {
@@ -56,6 +60,7 @@ export function AdminPromoCodes() {
     setBusyId(id)
     try {
       await promoCodesApi.toggleActive(id)
+      showToast('Promo code updated')
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not update promo code.')
@@ -82,7 +87,7 @@ export function AdminPromoCodes() {
         <Card>
           <p className="font-semibold text-ink-900 mb-3">New promo code</p>
           <form onSubmit={handleCreate} className="space-y-3">
-            <TextField label="Code" required value={code}
+            <TextField id="promo-code" label="Code" required value={code}
               onChange={e => setCode(e.target.value.toUpperCase())} placeholder="SUMMER25" />
 
             <div className="flex gap-2">
@@ -118,7 +123,7 @@ export function AdminPromoCodes() {
             <TextField label="Expires at (optional)" type="date"
               value={expiresAt} onChange={e => setExpiresAt(e.target.value)} />
 
-            <Button type="submit" fullWidth disabled={submitting}>
+            <Button type="submit" fullWidth loading={submitting}>
               {submitting ? 'Saving…' : 'Create Promo Code'}
             </Button>
           </form>
@@ -127,7 +132,8 @@ export function AdminPromoCodes() {
         <div>
           <p className="font-semibold text-ink-900 mb-2">All promo codes</p>
           {codes.length === 0 ? (
-            <EmptyState icon={<Tag className="w-6 h-6 text-teal-600" />} title="No promo codes yet" />
+            <EmptyState icon={<Tag className="w-6 h-6 text-teal-600" />} title="No promo codes yet"
+              action={{ label: 'Create a promo code', onClick: () => focusField('promo-code') }} />
           ) : (
             <div className="space-y-2">
               {codes.map(c => (

@@ -60,6 +60,9 @@ export interface CoachProfileResponse {
   userId: number
   fullName: string
   bio: string | null
+  /** Base64 data URL. Null until the coach uploads one — cards fall back to a
+   *  branded gradient, see lib/venueImage.ts. */
+  photoImage: string | null
   experienceYears: number | null
   experienceDescription: string | null
   isIndependent: boolean
@@ -193,6 +196,9 @@ export interface GymResponse {
   governorate: string | null
   googleMapsUrl: string | null
   bio: string | null
+  /** Base64 data URL. Null until the gym uploads one — venue cards fall back to
+   *  a category image, see lib/venueImage.ts. */
+  coverImage: string | null
   approvalStatus: ApprovalStatus
   pendingRejectionReason: string | null
   averageRating: number | null
@@ -229,6 +235,7 @@ export interface UpdateGymRequest {
   governorate: string
   googleMapsUrl: string | null
   bio?: string | null
+  coverImage?: string | null
   autoAssignCoaches?: boolean | null
 }
 

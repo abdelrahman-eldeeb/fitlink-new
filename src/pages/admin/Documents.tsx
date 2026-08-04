@@ -3,9 +3,10 @@ import { FileText, Check, X } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Badge } from '../../components/Badge'
-import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { PromptModal } from '../../components/PromptModal'
+import { SkeletonList } from '../../components/Skeleton'
 import { api } from '../../api/client'
 import { ApiError } from '../../api/client'
 
@@ -164,7 +165,7 @@ export function AdminDocuments() {
           ))}
         </div>
 
-        {loading ? <Spinner /> : docs.length === 0 ? (
+        {loading ? <SkeletonList rows={3} /> : docs.length === 0 ? (
           <EmptyState icon={<FileText className="w-6 h-6 text-teal-600" />}
             title={filter === 'PENDING' ? 'No documents pending' : 'No documents uploaded yet'} />
         ) : (

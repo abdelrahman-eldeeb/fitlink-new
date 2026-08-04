@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 import { Wallet } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
-import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { ErrorBanner } from '../../components/Spinner'
+import { SkeletonList } from '../../components/Skeleton'
 import { useAuth } from '../../context/AuthContext'
 import { membershipsApi } from '../../api/memberships'
+import { ApiError } from '../../api/client'
 import type { ClientMembershipResponse } from '../../types'
 
 function formatEGP(p: number | string) {
@@ -16,13 +18,24 @@ export function ClientMyMemberships() {
   const { profileId } = useAuth()
   const [memberships, setMemberships] = useState<ClientMembershipResponse[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     if (!profileId) return
-    membershipsApi.listForClient(profileId).then(setMemberships).finally(() => setLoading(false))
-  }, [profileId])
+    membershipsApi.listForClient(profileId).then(setMemberships)
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load your memberships.'))
+      .finally(() => setLoading(false))
+  }, [profileId, reloadKey])
 
-  if (loading) return <Spinner />
+  // Keeps the header (and its back button) on screen while the page's own
+  // shape loads, instead of blanking to a centred spinner.
+  if (loading) return (
+    <div>
+      <TopHeader title="My Memberships" />
+      <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
+    </div>
+  )
 
   // REJECTED purchases were voided — they never became memberships at all.
   const awaitingConfirmation = memberships.filter(m => m.paymentConfirmationStatus === 'PENDING')
@@ -31,6 +44,7 @@ export function ClientMyMemberships() {
   return (
     <div>
       <TopHeader title="My Memberships" />
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 pb-8">
         {/* A cash purchase isn't a membership yet — it only becomes one once the
             gym confirms the money arrived, so it's kept out of the list below
@@ -60,7 +74,8 @@ export function ClientMyMemberships() {
 
         {activeMemberships.length === 0 ? (
           <EmptyState icon={<Wallet className="w-6 h-6 text-teal-600" />} title="No memberships yet"
-            description="Buy a membership tier from a gym's profile." />
+            description="Buy a membership tier from a gym's profile."
+            action={{ label: 'Browse gyms', to: '/client/explore' }} />
         ) : (
           <div className="space-y-3">
             {activeMemberships.map(m => {

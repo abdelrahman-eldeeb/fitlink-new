@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
-import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { SkeletonStats } from '../../components/Skeleton'
+import { ErrorBanner } from '../../components/Spinner'
 import { Users } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
+import { ApiError } from '../../api/client'
 import type { GymAttendanceChurnResponse, ReportPeriod } from '../../types'
 
 const PERIODS: { value: ReportPeriod; label: string }[] = [
@@ -31,16 +33,22 @@ export function GymAttendance() {
   const [period, setPeriod] = useState<ReportPeriod>('MONTH')
   const [data, setData] = useState<GymAttendanceChurnResponse | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     if (!profileId) return
     setLoading(true)
-    gymsApi.getAttendanceChurn(profileId, period).then(setData).finally(() => setLoading(false))
-  }, [profileId, period])
+    setLoadError(null)
+    gymsApi.getAttendanceChurn(profileId, period).then(setData)
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load attendance.'))
+      .finally(() => setLoading(false))
+  }, [profileId, period, reloadKey])
 
   return (
     <div>
       <TopHeader title="Attendance & Churn" subtitle="Class turnout and membership retention" showBack={false} />
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 space-y-4 pb-8">
 
         <div className="flex gap-2">
@@ -54,7 +62,7 @@ export function GymAttendance() {
           ))}
         </div>
 
-        {loading || !data ? <Spinner /> : (
+        {loading || !data ? <SkeletonStats tiles={4} /> : (
           <>
             <div className="grid grid-cols-2 gap-3">
               <StatCard label="Class attendance rate" value={`${data.classAttendanceRatePercent}%`} />

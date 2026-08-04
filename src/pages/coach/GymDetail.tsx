@@ -4,9 +4,11 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { Spinner } from '../../components/Spinner'
 import { StarRating } from '../../components/StarRating'
+import { Skeleton, SkeletonList } from '../../components/Skeleton'
+import { ErrorBanner } from '../../components/Spinner'
 import { gymsApi } from '../../api/gyms'
+import { ApiError } from '../../api/client'
 import type { GymResponse, GymAreaResponse } from '../../types'
 
 function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
@@ -25,20 +27,32 @@ export function CoachGymDetail() {
   const [gym, setGym] = useState<GymResponse | null>(null)
   const [tourAreas, setTourAreas] = useState<GymAreaResponse[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     if (!gymId) return
     const id = Number(gymId)
-    gymsApi.getById(id).then(setGym).finally(() => setLoading(false))
+    gymsApi.getById(id).then(setGym)
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load this gym.'))
+      .finally(() => setLoading(false))
     gymsApi.listAreas(id).then(setTourAreas).catch(() => {})
-  }, [gymId])
+  }, [gymId, reloadKey])
 
-  if (loading) return <Spinner />
+  // Keeps the header (and its back button) on screen while the page's own
+  // shape loads, instead of blanking to a centred spinner.
+  if (loading) return (
+    <div>
+      <TopHeader title="" showBack />
+      <div className="px-5 pt-1 space-y-4"><Skeleton className="h-5 w-40 rounded-full" /><SkeletonList rows={3} /></div>
+    </div>
+  )
   if (!gym) return null
 
   return (
     <div>
       <TopHeader title={gym.businessName} subtitle={gym.city} />
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 space-y-4 pb-8">
 
         <Card className="flex items-center gap-4">

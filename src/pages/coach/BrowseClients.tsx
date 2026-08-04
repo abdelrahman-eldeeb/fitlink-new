@@ -3,8 +3,8 @@ import { UserSearch, SlidersHorizontal } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
-import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { SkeletonList } from '../../components/Skeleton'
 import { clientsApi } from '../../api/clients'
 import type { ClientDetailResponse } from '../../types'
 
@@ -75,9 +75,11 @@ export function CoachBrowseClients() {
         )}
 
         {loading ? (
-          <Spinner />
+          <SkeletonList rows={3} />
         ) : clients.length === 0 ? (
-          <EmptyState icon={<UserSearch className="w-6 h-6 text-teal-600" />} title="No clients found" description="Try a different name or filter." />
+          <EmptyState icon={<UserSearch className="w-6 h-6 text-teal-600" />} title="No clients found"
+            description="Try a different name or filter."
+            action={{ label: 'Clear filters', onClick: () => { setSearchTerm(''); setGender(null) } }} />
         ) : (
           <div className="space-y-3">
             {clients.map((c) => (

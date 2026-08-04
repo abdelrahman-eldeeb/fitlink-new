@@ -87,6 +87,8 @@ import { AdminAppeals } from '../pages/admin/Appeals'
 import { AdminPenaltyAppeals } from '../pages/admin/PenaltyAppeals'
 import { AdminClassIssues } from '../pages/admin/ClassIssues'
 import { AdminTopPerformers } from '../pages/admin/TopPerformers'
+import { AdminHeroSlides } from '../pages/admin/HeroSlides'
+import { AdminGymTours } from '../pages/admin/GymTours'
 
 const router = createBrowserRouter([
   { path: '/', element: <Welcome /> },
@@ -208,6 +210,8 @@ const router = createBrowserRouter([
       { path: 'penalty-appeals', element: <AdminPenaltyAppeals /> },
       { path: 'class-issues', element: <AdminClassIssues /> },
       { path: 'top-performers', element: <AdminTopPerformers /> },
+      { path: 'hero-slides',  element: <AdminHeroSlides /> },
+      { path: 'gym-tours',    element: <AdminGymTours /> },
       { path: 'create-admin', element: <AdminCreateAdmin /> },
     ],
   },

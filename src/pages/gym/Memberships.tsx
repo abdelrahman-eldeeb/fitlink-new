@@ -8,6 +8,7 @@ import { TextField, TextArea } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
+import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { membershipsApi } from '../../api/memberships'
 import { ApiError } from '../../api/client'
@@ -59,6 +60,8 @@ function keepMostRecentPerClient(items: GymMembershipPurchaseResponse[]) {
 export function GymMemberships() {
   const { profileId } = useAuth()
   const [tiers, setTiers] = useState<MembershipTierResponse[]>([])
+  const { showToast } = useToast()
+  const [newTierOpen, setNewTierOpen] = useState(false)
   const [name, setName] = useState('')
   const [price, setPrice] = useState('')
   const [durationDays, setDurationDays] = useState('30')
@@ -86,6 +89,7 @@ export function GymMemberships() {
     try {
       if (received) await membershipsApi.confirmPayment(clientMembershipId)
       else await membershipsApi.rejectPayment(clientMembershipId)
+      showToast(received ? 'Payment confirmed' : 'Payment rejected')
       setPendingPayments(prev => prev.filter(p => p.id !== clientMembershipId))
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not record that decision.')
@@ -105,6 +109,7 @@ export function GymMemberships() {
         durationDays: Number(durationDays),
         description: description || null,
       })
+      showToast('Tier created')
       setName(''); setPrice(''); setDescription('')
       load()
     } catch (err) {
@@ -120,6 +125,7 @@ export function GymMemberships() {
     try {
       if (active) await membershipsApi.activate(id)
       else await membershipsApi.deactivate(id)
+      showToast(active ? 'Tier activated' : 'Tier deactivated')
       load()
     } catch (err) {
       setError(err instanceof ApiError
@@ -177,7 +183,7 @@ export function GymMemberships() {
           </div>
         </CollapsibleSection>
 
-        <CollapsibleSection title="New membership tier">
+        <CollapsibleSection title="New membership tier" open={newTierOpen} onOpenChange={setNewTierOpen}>
           <form onSubmit={handleCreate} className="space-y-3 pt-3">
             <TextField label="Tier name" required value={name} onChange={e => setName(e.target.value)}
               placeholder="Monthly Unlimited" />
@@ -195,7 +201,7 @@ export function GymMemberships() {
               A membership covers your whole gym — members can book any of your coaches.
             </p>
 
-            <Button type="submit" fullWidth disabled={submitting}>
+            <Button type="submit" fullWidth loading={submitting}>
               {submitting ? 'Saving…' : 'Create Membership Tier'}
             </Button>
           </form>
@@ -204,7 +210,8 @@ export function GymMemberships() {
         <CollapsibleSection title="Your membership tiers">
           <div className="pt-3">
           {tiers.length === 0 ? (
-            <EmptyState icon={<Wallet className="w-6 h-6 text-teal-600" />} title="No membership tiers yet" />
+            <EmptyState icon={<Wallet className="w-6 h-6 text-teal-600" />} title="No membership tiers yet"
+              action={{ label: 'Create a tier', onClick: () => setNewTierOpen(true) }} />
           ) : (
             <div className="space-y-2">
               {tiers.map(t => (

@@ -93,7 +93,7 @@ export function ResetPassword() {
           value={confirm}
           onChange={setConfirm}
         />
-        <Button type="submit" fullWidth disabled={submitting || !token}>
+        <Button type="submit" fullWidth loading={submitting} disabled={!token}>
           {submitting ? 'Updating…' : 'Update password'}
         </Button>
       </form>

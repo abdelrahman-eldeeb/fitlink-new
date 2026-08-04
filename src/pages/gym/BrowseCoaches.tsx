@@ -3,9 +3,9 @@ import { UserSearch, SlidersHorizontal } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
-import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { StarRating } from '../../components/StarRating'
+import { SkeletonList } from '../../components/Skeleton'
 import { coachesApi } from '../../api/coaches'
 import { specialtiesApi } from '../../api/specialties'
 import { useAuth } from '../../context/AuthContext'
@@ -131,7 +131,7 @@ export function GymBrowseCoaches() {
         )}
 
         {loading ? (
-          <Spinner />
+          <SkeletonList rows={3} />
         ) : coaches.length === 0 ? (
           <EmptyState icon={<UserSearch className="w-6 h-6 text-teal-600" />} title="No coaches found" description="Try a different name, city, or specialty." />
         ) : (

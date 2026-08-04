@@ -119,7 +119,7 @@ export function Login() {
               </Link>
             </div>
           </div>
-          <Button type="submit" fullWidth disabled={submitting}>
+          <Button type="submit" fullWidth loading={submitting}>
             {submitting ? 'Logging in…' : 'Log In'}
           </Button>
         </form>

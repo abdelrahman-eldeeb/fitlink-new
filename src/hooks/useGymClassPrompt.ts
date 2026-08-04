@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useToast } from '../components/Toast'
 import { schedulesApi } from '../api/schedules'
 import { classIssuesApi } from '../api/classIssues'
 import type { ClassScheduleResponse } from '../types'
@@ -31,9 +32,7 @@ export function useGymClassPrompt(gymId: number | null) {
   const [promptClass, setPromptClass] = useState<ClassScheduleResponse | null>(null)
   const [issueClass, setIssueClass] = useState<ClassScheduleResponse | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
-
-  function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
+  const { showToast } = useToast()
 
   function reload() {
     if (!gymId) return
@@ -55,10 +54,10 @@ export function useGymClassPrompt(gymId: number | null) {
       await schedulesApi.markCompleted(gymId, classScheduleId)
       markDone(classScheduleId)
       setPromptClass(null)
-      showToast('Class marked as completed.')
+      showToast('Class marked as completed')
       reload()
     } catch (e: any) {
-      showToast(e?.message || 'Could not mark as completed.')
+      showToast(e?.message || 'Could not mark as completed.', 'error')
     } finally {
       setBusyId(null)
     }
@@ -71,17 +70,17 @@ export function useGymClassPrompt(gymId: number | null) {
     markDone(cls.id)
     try {
       await classIssuesApi.raise(gymId, cls.id, reason)
-      showToast('Issue reported — admin will review it.')
+      showToast('Issue reported — admin will review it')
       reload()
     } catch {
-      showToast('Could not submit issue.')
+      showToast('Could not submit issue.', 'error')
     }
   }
 
   return {
     promptClass, setPromptClass,
     issueClass, setIssueClass,
-    busyId, toast,
+    busyId,
     handleMarkCompleted, handleReportIssue,
   }
 }

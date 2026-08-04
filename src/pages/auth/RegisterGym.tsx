@@ -6,6 +6,7 @@ import { PasswordField } from '../../components/PasswordField'
 import { Button } from '../../components/Button'
 import { ErrorBanner } from '../../components/Spinner'
 import { useAuth } from '../../context/AuthContext'
+import { allFilled } from '../../lib/form'
 import { authApi } from '../../api/auth'
 import { gymsApi } from '../../api/gyms'
 import { ApiError } from '../../api/client'
@@ -37,6 +38,15 @@ export function RegisterGym() {
   const [googleMapsUrl, setGoogleMapsUrl] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+
+  // Every required field on the form, so the submit button stays grey until the
+  // form can actually be submitted — no live-looking button, no native bubble.
+  const complete = allFilled(
+    fullName, email, phoneNumber, dateOfBirth, gender,
+    businessName, registrationNumber,
+    buildingNumber, streetName, area, city, governorate,
+    password,
+  )
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -112,7 +122,7 @@ export function RegisterGym() {
 
         <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide pt-2">Account Security</p>
         <PasswordField label="Password" required value={password} onChange={setPassword} />
-        <Button type="submit" fullWidth disabled={submitting}>
+        <Button type="submit" fullWidth loading={submitting} disabled={!complete}>
           {submitting ? 'Submitting…' : 'Submit for approval'}
         </Button>
       </form>

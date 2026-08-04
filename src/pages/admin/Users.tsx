@@ -3,8 +3,9 @@ import { User, Check, SlidersHorizontal } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { SkeletonList } from '../../components/Skeleton'
+import { useToast } from '../../components/Toast'
 import { adminApi } from '../../api/admin'
 import { useAuth } from '../../context/AuthContext'
 import { ApiError } from '../../api/client'
@@ -19,6 +20,7 @@ const DURATION_OPTIONS = [
 export function AdminUsers() {
   const { user: currentUser } = useAuth()
   const [users,      setUsers]      = useState<UserResponse[]>([])
+  const { showToast } = useToast()
   const [loading,    setLoading]    = useState(true)
   const [error,      setError]      = useState<string | null>(null)
   const [search,     setSearch]     = useState('')
@@ -45,6 +47,7 @@ export function AdminUsers() {
     setBusyId(u.id); setError(null)
     try {
       const updated = await adminApi.setUserStatus(u.id, 'ACTIVE')
+      showToast('User reactivated')
       setUsers(prev => prev.map(x => x.id === u.id ? updated : x))
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not update account status.')
@@ -65,6 +68,7 @@ export function AdminUsers() {
         reason: suspendReason.trim(),
         durationDays: suspendDuration,
       })
+      showToast('User suspended')
       setUsers(prev => prev.map(x => x.id === suspending.id ? updated : x))
       setSuspending(null)
     } catch (err) {
@@ -143,8 +147,9 @@ export function AdminUsers() {
                           rounded-xl px-4 py-3">{error}</div>
         )}
 
-        {loading ? <Spinner /> : filtered.length === 0 ? (
-          <EmptyState icon={<User className="w-6 h-6 text-teal-600" />} title="No users found" />
+        {loading ? <SkeletonList rows={4} /> : filtered.length === 0 ? (
+          <EmptyState icon={<User className="w-6 h-6 text-teal-600" />} title="No users found"
+            action={{ label: 'Clear filters', onClick: () => { setSearch(''); setRoleFilter('ALL') } }} />
         ) : (
           <div className="space-y-2">
             {filtered.map(u => (

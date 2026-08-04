@@ -5,8 +5,10 @@ import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Badge, statusTone } from '../../components/Badge'
-import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { SkeletonList } from '../../components/Skeleton'
+import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { invitationsApi, InvitationResponse } from '../../api/invitations'
 import { ApiError } from '../../api/client'
@@ -14,13 +16,17 @@ import { ApiError } from '../../api/client'
 export function CoachInvitations() {
   const { profileId } = useAuth()
   const [invitations, setInvitations] = useState<InvitationResponse[]>([])
+  const { showToast } = useToast()
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<number | null>(null)
 
   function load() {
     if (!profileId) return
-    invitationsApi.listForCoach(profileId).then(setInvitations).finally(() => setLoading(false))
+    invitationsApi.listForCoach(profileId).then(setInvitations)
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load your invitations.'))
+      .finally(() => setLoading(false))
   }
 
   useEffect(load, [profileId])
@@ -30,6 +36,7 @@ export function CoachInvitations() {
     setError(null)
     try {
       await invitationsApi.respond(id, decision)
+      showToast('Response sent')
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not respond.')
@@ -38,15 +45,25 @@ export function CoachInvitations() {
     }
   }
 
-  if (loading) return <Spinner />
+  // Keeps the header (and its back button) on screen while the page's own
+  // shape loads, instead of blanking to a centred spinner.
+  if (loading) return (
+    <div>
+      <TopHeader title="Gym Invitations" subtitle="Gyms interested in hiring you" />
+      <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
+    </div>
+  )
 
   return (
     <div>
       <TopHeader title="Gym Invitations" subtitle="Gyms interested in hiring you" />
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); load() }} />}
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
         {invitations.length === 0 ? (
-          <EmptyState icon={<Mail className="w-6 h-6 text-teal-600" />} title="No invitations yet" description="Gyms can invite you directly when you're listed as independent." />
+          <EmptyState icon={<Mail className="w-6 h-6 text-teal-600" />} title="No invitations yet"
+            description="Gyms can invite you directly when you're listed as independent."
+            action={{ label: 'Browse open positions', to: '/coach/jobs' }} />
         ) : (
           <div className="space-y-3 mt-3">
             {invitations.map(inv => (

@@ -7,6 +7,7 @@ import { TextField } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
+import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { packagesApi } from '../../api/packages'
 import { coachesApi } from '../../api/coaches'
@@ -20,6 +21,8 @@ function formatEGP(p: number | string) {
 export function CoachPackages() {
   const { profileId } = useAuth()
   const [packages, setPackages] = useState<CoachPackageResponse[]>([])
+  const { showToast } = useToast()
+  const [newOpen, setNewOpen] = useState(false)
   const [isGymAffiliated, setIsGymAffiliated] = useState(false)
   const [name, setName] = useState('')
   const [packageType, setPackageType] = useState<PackageType>('SESSION_COUNT')
@@ -40,6 +43,7 @@ export function CoachPackages() {
     try {
       if (received) await packagesApi.confirmPayment(clientPackageId)
       else await packagesApi.rejectPayment(clientPackageId)
+      showToast(received ? 'Payment confirmed' : 'Payment rejected')
       setPendingPayments(prev => prev.filter(p => p.id !== clientPackageId))
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not record that decision.')
@@ -81,6 +85,7 @@ export function CoachPackages() {
         // the gym places in-person ones on their behalf.
         isOnline: isGymAffiliated ? true : onlineOnly,
       })
+      showToast('Package created')
       setName(''); setPrice('')
       load()
     } catch (err) {
@@ -94,6 +99,7 @@ export function CoachPackages() {
     setBusyId(id)
     try {
       await packagesApi.deactivate(id)
+      showToast('Package deactivated')
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not deactivate.')
@@ -153,7 +159,7 @@ export function CoachPackages() {
           </div>
         </CollapsibleSection>
 
-        <CollapsibleSection title="New package">
+        <CollapsibleSection title="New package" open={newOpen} onOpenChange={setNewOpen}>
           <form onSubmit={handleCreate} className="space-y-3 pt-3">
             <TextField label="Package name" required value={name} onChange={e => setName(e.target.value)}
               placeholder="10-Session Strength Bundle" />
@@ -204,7 +210,7 @@ export function CoachPackages() {
             <TextField label="Price (EGP)" type="number" min={0} step="0.01" required
               value={price} onChange={e => setPrice(e.target.value)} placeholder="2000" />
 
-            <Button type="submit" fullWidth disabled={submitting}>
+            <Button type="submit" fullWidth loading={submitting}>
               {submitting ? 'Saving…' : 'Create Package'}
             </Button>
           </form>
@@ -213,7 +219,8 @@ export function CoachPackages() {
         <CollapsibleSection title="Your packages">
           <div className="pt-3">
           {packages.length === 0 ? (
-            <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No packages yet" />
+            <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No packages yet"
+              action={{ label: 'Create a package', onClick: () => setNewOpen(true) }} />
           ) : (
             <div className="space-y-2">
               {packages.map(p => (

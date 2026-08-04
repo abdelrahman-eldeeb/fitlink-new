@@ -5,7 +5,9 @@ import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TextField, TextArea } from '../../components/Fields'
-import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { ErrorBanner } from '../../components/Spinner'
+import { Skeleton, SkeletonList } from '../../components/Skeleton'
+import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { workoutsApi } from '../../api/workouts'
 import { bookingsApi } from '../../api/bookings'
@@ -17,6 +19,7 @@ export function CoachBookingWorkoutPlan() {
   const { bookingId } = useParams()
   const { profileId } = useAuth()
   const [booking, setBooking] = useState<BookingResponse | null>(null)
+  const { showToast } = useToast()
   const [plan, setPlan] = useState<WorkoutPlanResponse | null>(null)
   const [templates, setTemplates] = useState<TemplateResponse[]>([])
   const [limitations, setLimitations] = useState<HealthNoteResponse[]>([])
@@ -72,6 +75,7 @@ export function CoachBookingWorkoutPlan() {
         notes: notes || null,
         exercises,
       })
+      showToast('Plan assigned')
       setPlan(saved)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save plan.')
@@ -97,12 +101,19 @@ export function CoachBookingWorkoutPlan() {
     }
   }
 
-  if (loading) return <Spinner />
+  // Keeps the header (and its back button) on screen while the page's own
+  // shape loads, instead of blanking to a centred spinner.
+  if (loading) return (
+    <div>
+      <TopHeader title="" showBack />
+      <div className="px-5 pt-1 space-y-4"><Skeleton className="h-5 w-40 rounded-full" /><SkeletonList rows={3} /></div>
+    </div>
+  )
   if (!booking) return <ErrorBanner message="Booking not found." />
 
   return (
     <div>
-      <TopHeader title="Wokrout Plan" subtitle={booking.clientFullName} />
+      <TopHeader title="Workout Plan" subtitle={booking.clientFullName} />
       <div className="px-5 space-y-4 pb-6">
         {error && <ErrorBanner message={error} />}
 
@@ -221,7 +232,7 @@ export function CoachBookingWorkoutPlan() {
                   + Add exercise
                 </button>
 
-                <Button type="submit" fullWidth disabled={submitting}>
+                <Button type="submit" fullWidth loading={submitting}>
                   {submitting ? 'Saving…' : plan ? 'Save Changes' : 'Assign Plan'}
                 </Button>
               </form>

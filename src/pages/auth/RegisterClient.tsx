@@ -6,6 +6,7 @@ import { PasswordField } from '../../components/PasswordField'
 import { Button } from '../../components/Button'
 import { ErrorBanner } from '../../components/Spinner'
 import { useAuth } from '../../context/AuthContext'
+import { allFilled } from '../../lib/form'
 import { authApi } from '../../api/auth'
 import { specialtiesApi } from '../../api/specialties'
 import { ApiError } from '../../api/client'
@@ -39,9 +40,13 @@ export function RegisterClient() {
     })
   }
 
+  // Every required field, in one place: the submit button stays grey until all
+  // of them are filled, so nobody presses a live-looking button only to be
+  // bounced by the browser's own validation bubble.
+  const complete = allFilled(fullName, email, phoneNumber, dateOfBirth, gender, password)
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!gender) { setError('Please select a gender.'); return }
     setSubmitting(true)
     setError(null)
     try {
@@ -110,7 +115,7 @@ export function RegisterClient() {
         )}
 
         <div className="pt-4">
-          <Button type="submit" fullWidth disabled={submitting}>
+          <Button type="submit" fullWidth loading={submitting} disabled={!complete}>
             {submitting ? 'Creating account…' : 'Create account'}
           </Button>
         </div>

@@ -1,15 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Check, CreditCard, Banknote } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { Spinner } from '../../components/Spinner'
 import { WalletIcon } from '../../components/Icons'
 import { PenaltyChargesList } from '../../components/PenaltyChargesList'
+import { useToast } from '../../components/Toast'
+import { ErrorBanner } from '../../components/Spinner'
+import { SectionBody } from '../../components/SectionBody'
+import { Skeleton } from '../../components/Skeleton'
+import { useSection } from '../../lib/useSection'
+import { ApiError } from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
 import { usersApi } from '../../api/users'
 import { penaltyApi } from '../../api/penalty'
-import { ApiError } from '../../api/client'
 import type { PenaltyChargeResponse } from '../../types'
 
 type PayMethod = 'VISA' | 'CASH'
@@ -20,29 +24,36 @@ function formatEGP(amount: number | null | undefined) {
 
 export function ClientCredit() {
   const { user, profileId } = useAuth()
-  const [creditBalance, setCreditBalance] = useState<number | null>(null)
-  const [charges, setCharges] = useState<PenaltyChargeResponse[]>([])
-  const [loading, setLoading] = useState(true)
   const [payModal, setPayModal] = useState(false)
   const [payMethod, setPayMethod] = useState<PayMethod>('VISA')
   const [paying, setPaying] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
+  const { showToast } = useToast()
 
-  function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
+
+  /* The balance and the penalty history came from two endpoints behind one
+     Promise.all, so the balance card — the reason people open this page — waited
+     on the charge list, and either failing hid both. */
+  const balanceSection = useSection(
+    () => (user ? usersApi.getClientProfile(user.id).then(p => p.creditBalance) : null),
+    [user],
+    null as number | null,
+    'Could not load your balance.',
+  )
+  const chargesSection = useSection(
+    () => (profileId ? penaltyApi.listCharges(profileId) : null),
+    [profileId],
+    [] as PenaltyChargeResponse[],
+    'Could not load your penalty history.',
+  )
+
+  const creditBalance = balanceSection.data
+  const charges = chargesSection.data
 
   function load() {
-    if (!user || !profileId) return
-    setLoading(true)
-    Promise.all([
-      usersApi.getClientProfile(user.id),
-      penaltyApi.listCharges(profileId),
-    ])
-      .then(([p, c]) => { setCreditBalance(p.creditBalance); setCharges(c) })
-      .finally(() => setLoading(false))
+    balanceSection.reload()
+    chargesSection.reload()
   }
-
-  useEffect(load, [user, profileId])
 
   const owed = (creditBalance ?? 0) < 0
 
@@ -52,7 +63,7 @@ export function ClientCredit() {
     try {
       await penaltyApi.payOff(profileId)
       setPayModal(false)
-      showToast('Penalty fee paid — you can book again.')
+      showToast('Penalty paid — you can book again')
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not process payment.')
@@ -61,18 +72,18 @@ export function ClientCredit() {
     }
   }
 
-  if (loading) return <Spinner />
-
   return (
     <div>
       <TopHeader title="My Credit" />
       <div className="px-5 pb-8 space-y-4">
-        {toast && (
-          <div className="bg-teal-50 border border-teal-100 text-teal-700 text-sm rounded-xl px-4 py-3">
-            {toast}
-          </div>
-        )}
 
+        <SectionBody section={balanceSection} skeleton={
+          <Card className="flex flex-col items-center gap-3 py-8">
+            <Skeleton className="w-14 h-14 rounded-full" />
+            <Skeleton className="h-3 w-24 rounded-full" />
+            <Skeleton className="h-7 w-32 rounded-lg" />
+          </Card>
+        }>
         <Card className="flex flex-col items-center text-center py-8">
           <div className={`w-14 h-14 rounded-full flex items-center justify-center mb-3 ${
             owed ? 'bg-red-50' : 'bg-teal-50'
@@ -91,6 +102,7 @@ export function ClientCredit() {
             </Button>
           )}
         </Card>
+        </SectionBody>
 
         <Card>
           <p className="text-sm text-ink-700">
@@ -105,7 +117,9 @@ export function ClientCredit() {
           </p>
         </Card>
 
-        {user && <PenaltyChargesList charges={charges} userId={user.id} />}
+        <SectionBody section={chargesSection} rows={2}>
+          {user && <PenaltyChargesList charges={charges} userId={user.id} />}
+        </SectionBody>
       </div>
 
       {/* Pay-off modal — same Visa/Cash pattern as every other checkout in the app. */}
@@ -137,7 +151,7 @@ export function ClientCredit() {
                 </button>
               ))}
             </div>
-            <Button fullWidth disabled={paying} onClick={handlePay}>
+            <Button fullWidth loading={paying} onClick={handlePay}>
               {paying ? 'Processing…' : `Pay ${formatEGP(Math.abs(creditBalance ?? 0))}`}
             </Button>
             <button className="w-full text-xs text-ink-500 py-2 mt-1"

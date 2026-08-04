@@ -4,15 +4,25 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
 import { coachesApi } from '../../api/coaches'
+import { gymsApi } from '../../api/gyms'
+import { useSection } from '../../lib/useSection'
 import { Card } from '../../components/Card'
 import { Badge, statusTone } from '../../components/Badge'
-import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { Mail } from 'lucide-react'
 import { ExploreIcon, BuildingIcon, CalendarIcon, ChartIcon, ClockIcon } from '../../components/Icons'
 import { NotificationBell } from '../../components/NotificationBell'
 import { FLLogo } from '../../components/Logo'
-import type { BookingResponse, CoachProfileResponse } from '../../types'
+import { Skeleton, SkeletonList } from '../../components/Skeleton'
+import { SectionBody } from '../../components/SectionBody'
+import { Rail } from '../../components/Rail'
+import { VenueCard } from '../../components/VenueCard'
+import type { BookingResponse, CoachProfileResponse, GymResponse } from '../../types'
+
+/** Highest rated first; unrated gyms sink rather than sorting as zero-star. */
+function byRating(a: GymResponse, b: GymResponse) {
+  return (Number(b.averageRating ?? -1)) - (Number(a.averageRating ?? -1))
+}
 
 function QuickAction({ to, label, children }: {
   to: string; label: string; children: React.ReactNode
@@ -34,6 +44,17 @@ export function ClientHome() {
   const [upcoming, setUpcoming]   = useState<BookingResponse[]>([])
   const [coaches, setCoaches]     = useState<Record<number, CoachProfileResponse>>({})
   const [loading, setLoading]     = useState(true)
+
+  /* Discovery rails. Each loads on its own so a slow recommendation query never
+     holds up the schedule, and a failing one costs only its own row. */
+  const coachesSection = useSection(
+    () => (profileId ? coachesApi.recommend({ clientProfileId: profileId }) : null),
+    [profileId], [] as CoachProfileResponse[], 'Could not load recommendations.',
+  )
+  const gymsSection = useSection(
+    () => gymsApi.search({}).then(list => [...list].sort(byRating).slice(0, 10)),
+    [], [] as GymResponse[], 'Could not load gyms.',
+  )
 
   useEffect(() => {
     if (!profileId) return
@@ -64,7 +85,7 @@ export function ClientHome() {
       {/* Top bar */}
       <div className="flex items-center justify-between px-5 pt-6 pb-2">
         <FLLogo size={32} />
-        <NotificationBell userId={user?.id ?? null} />
+        <NotificationBell />
       </div>
 
       {/* Greeting */}
@@ -109,11 +130,12 @@ export function ClientHome() {
           </Link>
         </div>
 
-        {loading ? <Spinner /> : upcoming.length === 0 ? (
+        {loading ? <SkeletonList rows={2} /> : upcoming.length === 0 ? (
           <EmptyState
             icon={<CalendarIcon active size={28} />}
             title="No upcoming sessions"
-            description="Find a coach to book your first session." />
+            description="Find a coach to book your first session."
+            action={{ label: 'Find a coach', to: '/client/explore' }} />
         ) : (
           <div className="space-y-2">
             {upcoming.slice(0, 3).map(b => {
@@ -147,6 +169,75 @@ export function ClientHome() {
           </div>
         )}
       </div>
+
+      {/* Discovery — the reason to open the app on a day with nothing booked. */}
+      <Rail
+        title="Picked for your goals"
+        subtitle="Coaches matched to the specialties on your profile."
+        seeAllTo="/client/explore?tab=coaches"
+      >
+        <SectionBody section={coachesSection} skeleton={<RailSkeleton />}>
+          {coachesSection.data.slice(0, 10).map(c => (
+            <VenueCard
+              key={c.id}
+              to={`/client/coach/${c.id}`}
+              name={c.fullName}
+              image={c.photoImage}
+              meta={c.specialtyNames.slice(0, 3).join(' · ') || 'Personal training'}
+              location={c.city}
+              rating={c.averageRating}
+              ratingCount={c.ratingCount}
+              badge={c.offersOnline ? 'Online' : undefined}
+            />
+          ))}
+          {coachesSection.data.length === 0 && <RailEmpty message="No coaches match your goals yet." />}
+        </SectionBody>
+      </Rail>
+
+      <Rail
+        title="Top-rated gyms"
+        subtitle="The best-reviewed places to train near you."
+        seeAllTo="/client/explore?tab=gyms"
+      >
+        <SectionBody section={gymsSection} skeleton={<RailSkeleton />}>
+          {gymsSection.data.map(g => (
+            <VenueCard
+              key={g.id}
+              to={`/client/gym/${g.id}`}
+              name={g.businessName}
+              image={g.coverImage}
+              meta={g.area ?? g.city}
+              location={g.governorate ?? g.city}
+              rating={g.averageRating != null ? Number(g.averageRating) : null}
+              ratingCount={g.ratingCount}
+            />
+          ))}
+          {gymsSection.data.length === 0 && <RailEmpty message="No gyms listed yet." />}
+        </SectionBody>
+      </Rail>
+    </div>
+  )
+}
+
+/** Rail-shaped placeholder — same card footprint, so nothing shifts on load. */
+function RailSkeleton() {
+  return (
+    <>
+      {[0, 1].map(i => (
+        <div key={i} className="w-[248px] shrink-0">
+          <Skeleton className="w-full rounded-card" style={{ aspectRatio: '4 / 3' }} />
+          <Skeleton className="h-3.5 w-2/3 rounded-full mt-2.5" />
+          <Skeleton className="h-3 w-1/2 rounded-full mt-1.5" />
+        </div>
+      ))}
+    </>
+  )
+}
+
+function RailEmpty({ message }: { message: string }) {
+  return (
+    <div className="w-full py-6 text-center">
+      <p className="text-sm text-ink-500">{message}</p>
     </div>
   )
 }

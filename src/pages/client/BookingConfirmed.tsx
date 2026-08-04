@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
 import { useParams, Link } from 'react-router-dom'
 import { Button } from '../../components/Button'
-import { Spinner } from '../../components/Spinner'
+import { SkeletonList } from '../../components/Skeleton'
 import { bookingsApi } from '../../api/bookings'
 import { coachesApi } from '../../api/coaches'
 import type { BookingResponse } from '../../types'
@@ -21,7 +21,7 @@ export function ClientBookingConfirmed() {
     })
   }, [bookingId])
 
-  if (!booking) return <Spinner />
+  if (!booking) return <div className="px-5 pt-6"><SkeletonList rows={2} /></div>
 
   return (
     <div className="flex flex-col h-full px-6 pt-16 pb-8">

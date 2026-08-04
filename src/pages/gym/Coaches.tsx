@@ -4,10 +4,12 @@ import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { StarRating } from '../../components/StarRating'
 import { VerifiedBadge } from '../../components/VerifiedBadge'
+import { SkeletonList } from '../../components/Skeleton'
+import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { ApiError } from '../../api/client'
@@ -17,14 +19,18 @@ export function GymCoaches() {
   const { profileId } = useAuth()
   const navigate = useNavigate()
   const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
+  const { showToast } = useToast()
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [removingId, setRemovingId] = useState<number | null>(null)
   const [confirmingId, setConfirmingId] = useState<number | null>(null)
 
   function load() {
     if (!profileId) return
-    gymsApi.listAffiliatedCoaches(profileId).then(setCoaches).finally(() => setLoading(false))
+    gymsApi.listAffiliatedCoaches(profileId).then(setCoaches)
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load your coaches.'))
+      .finally(() => setLoading(false))
   }
   useEffect(load, [profileId])
 
@@ -34,6 +40,7 @@ export function GymCoaches() {
     setError(null)
     try {
       await gymsApi.removeCoach(profileId, coachProfileId)
+      showToast('Coach removed')
       setConfirmingId(null)
       load()
     } catch (err) {
@@ -43,15 +50,25 @@ export function GymCoaches() {
     }
   }
 
-  if (loading) return <Spinner />
+  // Keeps the header (and its back button) on screen while the page's own
+  // shape loads, instead of blanking to a centred spinner.
+  if (loading) return (
+    <div>
+      <TopHeader title="Coaches" subtitle="Coaches affiliated with your gym" showBack={false} />
+      <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
+    </div>
+  )
 
   return (
     <div>
       <TopHeader title="Coaches" subtitle="Coaches affiliated with your gym" showBack={false} />
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); load() }} />}
       <div className="px-5 pb-6">
         {error && <ErrorBanner message={error} />}
         {coaches.length === 0 ? (
-          <EmptyState icon={<Users className="w-6 h-6 text-teal-600" />} title="No affiliated coaches yet" />
+          <EmptyState icon={<Users className="w-6 h-6 text-teal-600" />} title="No affiliated coaches yet"
+            description="Affiliate a coach and their sessions show up here."
+            action={{ label: 'Browse coaches', to: '/gym/browse-coaches' }} />
         ) : (
           <div className="space-y-2">
             {coaches.map(c => (

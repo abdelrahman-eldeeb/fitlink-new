@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { useToast } from '../components/Toast'
 import { bookingsApi } from '../api/bookings'
 import { disputesApi } from '../api/admin'
 import { ratingsApi } from '../api/ratings'
@@ -62,9 +63,7 @@ export function usePostSessionPrompt(
   const [ratingBooking, setRatingBooking] = useState<BookingResponse | null>(null)
   const [ratingPackage, setRatingPackage] = useState<ClientPackageResponse | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
-
-  function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
+  const { showToast } = useToast()
 
   function reload() {
     if (!profileId) return
@@ -110,13 +109,13 @@ export function usePostSessionPrompt(
       await bookingsApi.complete(bookingId, 'COACH')
       markDone(doneKey, bookingId)
       setPromptBooking(null)
-      showToast('Session marked as completed')
+      showToast('Session completed')
       // US-13a — rating is a separate, independently-triggered step (see the
       // COMPLETED-but-unrated effect above), not chained directly onto
       // completion — reload() below is what lets that effect pick it up.
       reload()
     } catch (e: any) {
-      showToast(e?.message || 'Could not mark as completed.')
+      showToast(e?.message || 'Could not mark as completed.', 'error')
     } finally {
       setBusyId(null)
     }
@@ -130,10 +129,10 @@ export function usePostSessionPrompt(
         clientProfileId: profileId, stars, reviewText: reviewText || null,
       })
       markRated(ratingBooking.id)
-      showToast('Thanks for your rating!')
+      showToast('Rating submitted')
       setRatingBooking(null)
     } catch (e: any) {
-      showToast(e?.message || 'Could not submit rating.')
+      showToast(e?.message || 'Could not submit rating.', 'error')
     } finally {
       setBusyId(null)
     }
@@ -153,7 +152,7 @@ export function usePostSessionPrompt(
       setRatingBooking(null)
       setDisputeBookingId(booking.id)
     } catch (e: any) {
-      showToast(e?.message || 'Could not submit rating.')
+      showToast(e?.message || 'Could not submit rating.', 'error')
     } finally {
       setBusyId(null)
     }
@@ -172,10 +171,10 @@ export function usePostSessionPrompt(
         clientProfileId: profileId, stars, reviewText: reviewText || null,
       })
       markPackageRated(ratingPackage.id)
-      showToast('Thanks for your rating!')
+      showToast('Rating submitted')
       setRatingPackage(null)
     } catch (e: any) {
-      showToast(e?.message || 'Could not submit rating.')
+      showToast(e?.message || 'Could not submit rating.', 'error')
     } finally {
       setBusyId(null)
     }
@@ -194,10 +193,10 @@ export function usePostSessionPrompt(
     if (promptBooking?.id === id) setPromptBooking(null)
     try {
       await disputesApi.raise({ bookingId: id, raisedByUserId: user.id, reason })
-      showToast('Issue reported.')
+      showToast('Issue reported')
       reload()
     } catch {
-      showToast('Could not submit issue.')
+      showToast('Could not submit issue.', 'error')
     }
   }
 
@@ -206,7 +205,7 @@ export function usePostSessionPrompt(
     disputeBookingId, setDisputeBookingId,
     ratingBooking, setRatingBooking,
     ratingPackage, setRatingPackage,
-    busyId, toast, role,
+    busyId, role,
     handleComplete, handleRaiseDispute, submitRating, submitRatingAndReport, skipRating,
     submitPackageRating, skipPackageRating,
   }

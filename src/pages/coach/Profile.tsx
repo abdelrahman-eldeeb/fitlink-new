@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, X, Clock, AlertTriangle } from 'lucide-react'
+import { Camera, Check, X, Clock, AlertTriangle } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -11,11 +11,14 @@ import { WalletIcon } from '../../components/Icons'
 import { useAuth } from '../../context/AuthContext'
 import { coachesApi } from '../../api/coaches'
 import { specialtiesApi } from '../../api/specialties'
+import { fileToScaledDataUrl } from '../../lib/image'
 import { certificationsApi, CertificationResponse } from '../../api/certifications'
 import { portfolioApi } from '../../api/portfolio'
 import { penaltyApi } from '../../api/penalty'
 import { PenaltyChargesList } from '../../components/PenaltyChargesList'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
+import { SkeletonList } from '../../components/Skeleton'
+import { useToast } from '../../components/Toast'
 import { ApiError } from '../../api/client'
 import type {
   CoachCancellationStatusResponse, CoachProfileResponse, PenaltyChargeResponse, PortfolioPhotoResponse, Specialty,
@@ -33,6 +36,7 @@ function CertStatusLabel({ status }: { status: string }) {
 export function CoachProfile() {
   const { user, profileId, logout } = useAuth()
   const [profile, setProfile] = useState<CoachProfileResponse | null>(null)
+  const { showToast } = useToast()
   const [allSpecialties, setAllSpecialties] = useState<Specialty[]>([])
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [certs, setCerts] = useState<CertificationResponse[]>([])
@@ -57,6 +61,8 @@ export function CoachProfile() {
 
   // US-42a — transformation photo portfolio
   const [photos, setPhotos] = useState<PortfolioPhotoResponse[]>([])
+  const [uploadingProfilePhoto, setUploadingProfilePhoto] = useState(false)
+  const profilePhotoRef = useRef<HTMLInputElement>(null)
   const [photoCaption, setPhotoCaption] = useState('')
   const [consentConfirmed, setConsentConfirmed] = useState(false)
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
@@ -116,6 +122,7 @@ export function CoachProfile() {
     if (!profileId) return
     setShowRejection(false)
     const updated = await coachesApi.acknowledgeRejection(profileId)
+    showToast('Dismissed')
     setProfile(updated)
   }
 
@@ -140,6 +147,7 @@ export function CoachProfile() {
         blockJobOffers,
         minNoticeHours: minNoticeHours.trim() ? Number(minNoticeHours) : null,
       })
+      showToast('Profile saved')
       setProfile(updated)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save profile.')
@@ -161,6 +169,7 @@ export function CoachProfile() {
         blockJobOffers: value,
         minNoticeHours: minNoticeHours.trim() ? Number(minNoticeHours) : null,
       })
+      showToast('Profile saved')
       setProfile(updated)
       setBlockJobOffers(updated.blockJobOffers)
     } catch (err) {
@@ -176,6 +185,7 @@ export function CoachProfile() {
     setError(null)
     try {
       const updated = await coachesApi.updateSpecialties(profileId, Array.from(selected))
+      showToast('Specialties saved')
       setProfile(updated)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save specialties.')
@@ -197,6 +207,7 @@ export function CoachProfile() {
         r.readAsDataURL(file)
       })
       await certificationsApi.add(profileId, certTitle || file.name, base64)
+      showToast('Certificate uploaded')
       setCertTitle('')
       if (certFileRef.current) certFileRef.current.value = ''
       loadCerts()
@@ -211,6 +222,7 @@ export function CoachProfile() {
     if (!profileId) return
     try {
       await certificationsApi.delete(profileId, certId)
+      showToast('Certificate deleted')
       loadCerts()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not delete certification.')
@@ -247,6 +259,31 @@ export function CoachProfile() {
     }
   }
 
+  async function handleUploadProfilePhoto(file: File) {
+    if (!profileId) return
+    setUploadingProfilePhoto(true)
+    setError(null)
+    try {
+      // Downscaled first — see lib/image.ts for why.
+      const photoImage = await fileToScaledDataUrl(file)
+      const updated = await coachesApi.updateProfile(profileId, {
+        bio: bio.trim() || null,
+        experienceYears: experienceYears.trim() ? Number(experienceYears) : null,
+        experienceDescription: experienceDescription.trim() || null,
+        city: city.trim() || null,
+        blockJobOffers,
+        minNoticeHours: minNoticeHours.trim() ? Number(minNoticeHours) : null,
+        photoImage,
+      })
+      setProfile(updated)
+      showToast('Photo updated')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not upload your photo.')
+    } finally {
+      setUploadingProfilePhoto(false)
+    }
+  }
+
   async function handleDeletePhoto(photoId: number) {
     if (!profileId) return
     try {
@@ -257,7 +294,14 @@ export function CoachProfile() {
     }
   }
 
-  if (!profile) return <Spinner />
+  // Header stays put while the body loads — blanking it takes the back
+  // button with it, which strands the user mid-flow.
+  if (!profile) return (
+    <div>
+      <TopHeader title="Profile" showBack={false} />
+      <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
+    </div>
+  )
 
   return (
     <div>
@@ -267,9 +311,37 @@ export function CoachProfile() {
       <TopHeader title="Profile" showBack={false} />
       <div className="px-5 space-y-4 pb-6">
         <Card className="flex items-center gap-3">
-          <div className="w-14 h-14 rounded-full bg-teal-100 flex items-center justify-center text-xl font-bold text-teal-700">
-            {user?.fullName.charAt(0)}
-          </div>
+          {/* The photo is what clients see on every search result, so it's
+              edited here on the identity card rather than inside a form. */}
+          <button
+            type="button"
+            onClick={() => profilePhotoRef.current?.click()}
+            disabled={uploadingProfilePhoto}
+            aria-label={profile.photoImage ? 'Change your photo' : 'Add a photo'}
+            className="relative w-14 h-14 rounded-full overflow-hidden shrink-0
+                       bg-teal-100 flex items-center justify-center
+                       text-xl font-bold text-teal-700"
+          >
+            {profile.photoImage
+              ? <img src={profile.photoImage} alt="" className="w-full h-full object-cover" />
+              : user?.fullName.charAt(0)}
+            <span className="absolute inset-x-0 bottom-0 h-4 bg-black/50 flex items-center justify-center">
+              {uploadingProfilePhoto
+                ? <Spinner inline tone="light" />
+                : <Camera className="w-3 h-3 text-white" />}
+            </span>
+          </button>
+          <input
+            ref={profilePhotoRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={e => {
+              const file = e.target.files?.[0]
+              if (file) handleUploadProfilePhoto(file)
+              e.target.value = ''
+            }}
+          />
           <div className="flex-1">
             <p className="font-semibold text-ink-900">{user?.fullName}</p>
             <p className="text-sm text-ink-500">{profile.city}</p>
@@ -296,7 +368,7 @@ export function CoachProfile() {
                     EGP {balance.toFixed(2)}
                   </p>
                   {balance > 0 && (
-                    <Button className="mt-4 px-8" disabled={redeeming} onClick={handleRedeemCredit}>
+                    <Button className="mt-4 px-8" loading={redeeming} onClick={handleRedeemCredit}>
                       {redeeming ? 'Redeeming…' : 'Redeem'}
                     </Button>
                   )}
@@ -345,7 +417,7 @@ export function CoachProfile() {
               onChange={e => setMinNoticeHours(e.target.value)}
               placeholder="e.g. 24 — leave blank for no minimum" />
           </div>
-          <Button fullWidth disabled={savingBasics} onClick={handleSaveBasics} className="mt-3">
+          <Button fullWidth loading={savingBasics} onClick={handleSaveBasics} className="mt-3">
             {savingBasics ? 'Saving…' : 'Save Profile'}
           </Button>
         </CollapsibleSection>
@@ -390,7 +462,7 @@ export function CoachProfile() {
               </button>
             ))}
           </div>
-          <Button fullWidth disabled={saving} onClick={handleSaveSpecialties}>
+          <Button fullWidth loading={saving} onClick={handleSaveSpecialties}>
             {saving ? 'Saving…' : 'Save Specialties'}
           </Button>
         </CollapsibleSection>
@@ -445,7 +517,7 @@ export function CoachProfile() {
             />
             <Button
               fullWidth
-              disabled={uploading}
+              loading={uploading}
               onClick={handleUploadCert}
               className="h-10"
             >

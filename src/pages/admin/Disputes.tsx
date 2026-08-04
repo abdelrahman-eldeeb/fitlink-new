@@ -3,9 +3,10 @@ import { Scale } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { PromptModal } from '../../components/PromptModal'
+import { SkeletonList } from '../../components/Skeleton'
 import { disputesApi } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import type { DisputeResponse } from '../../types'
@@ -15,13 +16,16 @@ type ResolveTarget = { disputeId: number; refundIssued: boolean } | null
 export function AdminDisputes() {
   const [disputes, setDisputes] = useState<DisputeResponse[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<number | null>(null)
   // Replaces window.prompt() - same fragility as the coach/gym reject bug.
   const [resolving, setResolving] = useState<ResolveTarget>(null)
 
   function load() {
-    disputesApi.listOpen().then(setDisputes).finally(() => setLoading(false))
+    disputesApi.listOpen().then(setDisputes)
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load open disputes.'))
+      .finally(() => setLoading(false))
   }
   useEffect(load, [])
 
@@ -40,11 +44,19 @@ export function AdminDisputes() {
     }
   }
 
-  if (loading) return <Spinner />
+  // Keeps the header (and its back button) on screen while the page's own
+  // shape loads, instead of blanking to a centred spinner.
+  if (loading) return (
+    <div>
+      <TopHeader title="Disputes" subtitle="Open cases needing review" showBack={false} />
+      <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
+    </div>
+  )
 
   return (
     <div>
       <TopHeader title="Disputes" subtitle="Open cases needing review" showBack={false} />
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); load() }} />}
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
         {disputes.length === 0 ? (

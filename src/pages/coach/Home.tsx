@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Hand, ClipboardList, UserSearch, Wallet, CalendarDays } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useSection } from '../../lib/useSection'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
 import { coachesApi } from '../../api/coaches'
@@ -8,7 +9,7 @@ import { packagesApi } from '../../api/packages'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Badge, statusTone } from '../../components/Badge'
-import { Spinner } from '../../components/Spinner'
+import { SectionBody } from '../../components/SectionBody'
 import {
   ClockIcon,
   BriefcaseIcon,
@@ -44,10 +45,7 @@ function QuickAction({
 
 export function CoachHome() {
   const { user, profileId } = useAuth()
-  const [profile, setProfile] = useState<CoachProfileResponse | null>(null)
-  const [bookings, setBookings] = useState<BookingResponse[]>([])
   const [pendingCancellations, setPendingCancellations] = useState<PackageCancellationDecisionResponse[]>([])
-  const [loading, setLoading] = useState(true)
   const [decidingId, setDecidingId] = useState<number | null>(null)
 
   function loadPendingCancellations() {
@@ -55,13 +53,21 @@ export function CoachHome() {
     packagesApi.listPendingCancellations(profileId).then(setPendingCancellations).catch(() => {})
   }
 
-  useEffect(() => {
-    if (!profileId) return
-    Promise.all([coachesApi.getById(profileId), bookingsApi.listForCoach(profileId)])
-      .then(([p, b]) => { setProfile(p); setBookings(b) })
-      .finally(() => setLoading(false))
-    loadPendingCancellations()
-  }, [profileId])
+  /* The approval banner and the schedule came from two endpoints behind one
+     Promise.all, so a coach awaiting approval couldn't see that until their
+     booking list had loaded too. */
+  const profileSection = useSection(
+    () => (profileId ? coachesApi.getById(profileId) : null),
+    [profileId], null as CoachProfileResponse | null, 'Could not load your profile.',
+  )
+  const bookingsSection = useSection(
+    () => (profileId ? bookingsApi.listForCoach(profileId) : null),
+    [profileId], [] as BookingResponse[], 'Could not load your schedule.',
+  )
+  const profile = profileSection.data
+  const bookings = bookingsSection.data
+
+  useEffect(() => { loadPendingCancellations() }, [profileId])
 
   async function handleDecision(decisionId: number, decision: 'RETURN' | 'CONSUME') {
     setDecidingId(decisionId)
@@ -73,7 +79,6 @@ export function CoachHome() {
     }
   }
 
-  if (loading) return <Spinner />
 
   const upcoming = bookings.filter((b) => b.status === 'CONFIRMED' && new Date(b.scheduledStart) > new Date())
 
@@ -84,7 +89,7 @@ export function CoachHome() {
         <h1 className="text-xl font-bold text-ink-900">Coach Dashboard</h1>
       </div>
 
-      {profile?.approvalStatus !== 'APPROVED' && (
+      {!profileSection.loading && profile?.approvalStatus !== 'APPROVED' && (
         <div className="px-5 mt-2">
           <Card className="border-amber-200 bg-amber-50">
             <p className="text-sm font-semibold text-amber-700">
@@ -183,6 +188,7 @@ export function CoachHome() {
       {/* Next Up */}
       <div className="px-5 mt-6">
         <p className="font-bold text-ink-900 mb-3">Next Up</p>
+        <SectionBody section={bookingsSection} rows={2}>
         {upcoming.length === 0 ? (
           <p className="text-sm text-ink-500">No upcoming sessions.</p>
         ) : (
@@ -206,6 +212,7 @@ export function CoachHome() {
             ))}
           </div>
         )}
+        </SectionBody>
       </div>
     </div>
   )

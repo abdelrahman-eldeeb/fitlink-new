@@ -6,6 +6,8 @@ import { Button } from '../../components/Button'
 import { TextField } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { useToast } from '../../components/Toast'
+import { focusField } from '../../lib/form'
 import { specialtiesApi } from '../../api/specialties'
 import { ApiError } from '../../api/client'
 import type { Specialty } from '../../types'
@@ -15,6 +17,7 @@ import type { Specialty } from '../../types'
  *  form + list pattern. */
 export function AdminSpecialties() {
   const [specialties, setSpecialties] = useState<Specialty[]>([])
+  const { showToast } = useToast()
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -32,6 +35,7 @@ export function AdminSpecialties() {
     setSubmitting(true); setError(null)
     try {
       await specialtiesApi.create(name.trim())
+      showToast('Specialty added')
       setName('')
       load()
     } catch (err) {
@@ -45,6 +49,7 @@ export function AdminSpecialties() {
     setBusyId(s.id); setError(null)
     try {
       await specialtiesApi.update(s.id, { isActive: !s.isActive })
+      showToast('Specialty updated')
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not update specialty.')
@@ -58,6 +63,7 @@ export function AdminSpecialties() {
     setBusyId(s.id); setError(null)
     try {
       await specialtiesApi.update(s.id, { name: editName.trim() })
+      showToast('Specialty renamed')
       setEditingId(null)
       load()
     } catch (err) {
@@ -77,10 +83,10 @@ export function AdminSpecialties() {
           <p className="font-semibold text-ink-900 mb-3">New specialty</p>
           <form onSubmit={handleCreate} className="flex gap-2 items-end">
             <div className="flex-1">
-              <TextField label="Name" required value={name}
+              <TextField id="specialty-name" label="Name" required value={name}
                 onChange={e => setName(e.target.value)} placeholder="e.g. Boxing" />
             </div>
-            <Button type="submit" disabled={submitting} className="h-11 px-4">
+            <Button type="submit" loading={submitting} className="h-11 px-4">
               {submitting ? 'Adding…' : 'Add'}
             </Button>
           </form>
@@ -89,7 +95,8 @@ export function AdminSpecialties() {
         <div>
           <p className="font-semibold text-ink-900 mb-2">All specialties</p>
           {specialties.length === 0 ? (
-            <EmptyState icon={<Tag className="w-6 h-6 text-teal-600" />} title="No specialties yet" />
+            <EmptyState icon={<Tag className="w-6 h-6 text-teal-600" />} title="No specialties yet"
+              action={{ label: 'Add a specialty', onClick: () => focusField('specialty-name') }} />
           ) : (
             <div className="space-y-2">
               {specialties.map(s => (

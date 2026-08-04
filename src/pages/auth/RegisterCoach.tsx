@@ -7,6 +7,7 @@ import { PasswordField } from '../../components/PasswordField'
 import { Button } from '../../components/Button'
 import { ErrorBanner } from '../../components/Spinner'
 import { useAuth } from '../../context/AuthContext'
+import { allFilled } from '../../lib/form'
 import { authApi } from '../../api/auth'
 import { gymsApi } from '../../api/gyms'
 import { ApiError } from '../../api/client'
@@ -42,6 +43,18 @@ export function RegisterCoach() {
   const [error, setError]         = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
+  /* The gym question is a required choice with a conditional follow-up, so it
+     belongs in the same gate as the plain fields — the submit button stays grey
+     until the whole form, branches included, is answerable. */
+  const gymChoiceComplete =
+    isAffiliated === false
+    || (isAffiliated === true
+        && (selectedGym != null || (isOtherGym && otherGymName.trim().length > 0)))
+
+  const complete =
+    allFilled(fullName, email, phoneNumber, dateOfBirth, gender, password)
+    && gymChoiceComplete
+
   // Debounced gym search
   useEffect(() => {
     if (!isAffiliated || isOtherGym || gymSearch.trim().length < 2) {
@@ -70,6 +83,8 @@ export function RegisterCoach() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    // Kept as a backstop: a disabled submit button doesn't stop every browser
+    // from submitting on Enter from inside a field.
     if (!gender) { setError('Please select a gender.'); return }
     if (isAffiliated === null) { setError('Please specify whether you are affiliated with a gym.'); return }
     if (isAffiliated && !selectedGym && !isOtherGym) {
@@ -243,7 +258,7 @@ export function RegisterCoach() {
         </label>
 
         <PasswordField label="Password" required value={password} onChange={setPassword} />
-        <Button type="submit" fullWidth disabled={submitting}>
+        <Button type="submit" fullWidth loading={submitting} disabled={!complete}>
           {submitting ? 'Submitting…' : 'Submit for approval'}
         </Button>
       </form>

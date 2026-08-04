@@ -169,7 +169,7 @@ export function PenaltyChargesList({
               <Button variant="ghost" className="flex-1 h-11" onClick={() => setAppealingId(null)}>
                 Cancel
               </Button>
-              <Button className="flex-1 h-11" disabled={submitting || !reason.trim()} onClick={handleSubmit}>
+              <Button className="flex-1 h-11" loading={submitting} disabled={!reason.trim()} onClick={handleSubmit}>
                 {submitting ? 'Submitting…' : 'Submit Appeal'}
               </Button>
             </div>

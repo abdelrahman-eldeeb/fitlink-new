@@ -14,6 +14,8 @@ import { membershipsApi } from '../../api/memberships'
 import { coachesApi } from '../../api/coaches'
 import { usersApi } from '../../api/users'
 import { ApiError } from '../../api/client'
+import { ErrorModal } from '../../components/ErrorModal'
+import { isUnpaidFeeError, UNPAID_FEE_MODAL } from '../../lib/blockingErrors'
 import type { AvailabilitySlotResponse, ClientPackageResponse, ClientMembershipResponse } from '../../types'
 import type { PricingResponse } from '../../api/sessionTypes'
 
@@ -57,6 +59,8 @@ export function ClientConfirmBooking() {
   const [payMethod, setPayMethod]     = useState<PayMethod>('VISA')
   const [submitting, setSubmitting]   = useState(false)
   const [error, setError]             = useState<string | null>(null)
+  // Blocked by something fixed on another screen — gets a modal, not a banner.
+  const [feeBlocked, setFeeBlocked]   = useState(false)
   const [usablePackages, setUsablePackages] = useState<ClientPackageResponse[]>([])
   const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null)
   const [usableMemberships, setUsableMemberships] = useState<ClientMembershipResponse[]>([])
@@ -226,6 +230,7 @@ export function ClientConfirmBooking() {
         })
       }
     } catch (err) {
+      if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
       setError(err instanceof ApiError ? err.message : 'Could not book.')
     } finally { setSubmitting(false) }
   }
@@ -403,11 +408,19 @@ export function ClientConfirmBooking() {
             )}
           </div>
 
+          {/* Fixable right here by picking another method, so it stays inline and
+              names the way out instead of only stating the shortfall. */}
           {payMethod === 'CREDIT' && insufficientCredit && (
-            <p className="text-xs text-red-600 mt-3 pt-3 border-t border-ink-100">
-              Insufficient credit — you have EGP {(creditBalance ?? 0).toFixed(2)}, this session costs
-              EGP {(price ?? 0).toFixed(2)}.
-            </p>
+            <div className="mt-3 pt-3 border-t border-ink-100">
+              <p className="text-xs text-red-600">
+                Insufficient credit — you have EGP {(creditBalance ?? 0).toFixed(2)}, this session costs
+                EGP {(price ?? 0).toFixed(2)}.
+              </p>
+              <button type="button" onClick={() => { setPayMethod('VISA'); setError(null) }}
+                className="text-xs font-semibold text-teal-600 underline underline-offset-2 mt-1.5">
+                Pay by card instead
+              </button>
+            </div>
           )}
 
           {payMethod === 'PACKAGE' && packageAvailable && (
@@ -448,7 +461,7 @@ export function ClientConfirmBooking() {
       </div>
 
       <div className="px-5 pb-6 pt-3 border-t border-ink-100">
-        <Button fullWidth disabled={submitting || loadingPrice || insufficientCredit || coachChoiceMissing} onClick={handleConfirm}>
+        <Button fullWidth loading={submitting} disabled={loadingPrice || insufficientCredit || coachChoiceMissing} onClick={handleConfirm}>
           {submitting ? 'Booking…'
             : payMethod === 'PACKAGE' ? 'Book with Package'
             : payMethod === 'MEMBERSHIP' ? 'Book with Membership'
@@ -456,6 +469,14 @@ export function ClientConfirmBooking() {
             : payMethod === 'CASH' ? 'Book (Pay by Cash)' : 'Proceed to Payment'}
         </Button>
       </div>
+
+      <ErrorModal
+        open={feeBlocked}
+        title={UNPAID_FEE_MODAL.title}
+        message={UNPAID_FEE_MODAL.message}
+        fix={UNPAID_FEE_MODAL.fix}
+        onDismiss={() => setFeeBlocked(false)}
+      />
     </div>
   )
 }

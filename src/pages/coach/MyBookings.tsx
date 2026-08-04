@@ -4,10 +4,11 @@ import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Badge, statusTone } from '../../components/Badge'
-import { Spinner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { PromptModal } from '../../components/PromptModal'
 import { RescheduleWidget } from '../../components/RescheduleWidget'
+import { useToast } from '../../components/Toast'
+import { SkeletonList } from '../../components/Skeleton'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
 import { disputesApi } from '../../api/admin'
@@ -39,15 +40,14 @@ export function CoachMyBookings() {
   const [bookingDisputes, setBookingDisputes] = useState<Record<number, DisputeResponse>>({})
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState<string | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
   const [statusTab, setStatusTab] = useState<StatusTab>('upcoming')
+  const { showToast } = useToast()
 
   // Modals
   const [disputeBookingId, setDisputeBookingId] = useState<number | null>(null)
   const [cancelBookingId, setCancelBookingId] = useState<number | null>(null)
   const [cancelling, setCancelling] = useState(false)
 
-  function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 3000) }
 
   async function load() {
     if (!profileId) return
@@ -94,7 +94,7 @@ export function CoachMyBookings() {
       markDone(bookingId)
       showToast('Session marked as completed')
       await load()
-    } catch (e: any) { showToast(e?.message || 'Could not mark as completed.') }
+    } catch (e: any) { showToast(e?.message || 'Could not mark as completed.', 'error') }
     finally { setBusyId(null) }
   }
 
@@ -104,10 +104,10 @@ export function CoachMyBookings() {
     try {
       await bookingsApi.coachCancel(cancelBookingId, profileId)
       setCancelBookingId(null)
-      showToast('Session cancelled — client has been refunded in full.')
+      showToast('Session cancelled — client refunded in full')
       await load()
     } catch (e: any) {
-      showToast(e?.message || 'Could not cancel this session.')
+      showToast(e?.message || 'Could not cancel this session.', 'error')
     } finally {
       setCancelling(false)
     }
@@ -120,19 +120,14 @@ export function CoachMyBookings() {
     markDone(id)
     try {
       await disputesApi.raise({ bookingId: id, raisedByUserId: user.id, reason })
-      showToast('Issue reported.'); await load()
-    } catch { showToast('Could not submit issue.') }
+      showToast('Issue reported'); await load()
+    } catch { showToast('Could not submit issue.', 'error') }
   }
 
   return (
     <div>
       <TopHeader title="My Bookings" showBack={false} />
       <div className="px-5 pb-6">
-
-        {toast && (
-          <div className="bg-teal-50 border border-teal-100 text-teal-700 text-sm rounded-xl
-                          px-4 py-3 mb-3">{toast}</div>
-        )}
 
         {/* Status toggle: Upcoming | Pending | Completed */}
         <div className="flex gap-2 mb-4">
@@ -149,11 +144,13 @@ export function CoachMyBookings() {
         </div>
 
         {loading ? (
-          <Spinner />
+          <SkeletonList rows={3} />
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={<Calendar className="w-6 h-6 text-teal-600" />}
             title={statusTab === 'upcoming' ? 'No upcoming sessions' : statusTab === 'pending' ? 'No pending sessions' : 'No completed sessions'}
+            description={statusTab === 'upcoming' ? 'Open some slots and clients can book you.' : undefined}
+            action={statusTab === 'upcoming' ? { label: 'Set availability', to: '/coach/availability' } : undefined}
           />
         ) : (
           <div className="space-y-3">

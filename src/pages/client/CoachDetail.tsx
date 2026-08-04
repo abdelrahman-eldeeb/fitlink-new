@@ -5,10 +5,13 @@ import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { Button } from '../../components/Button'
-import { Spinner } from '../../components/Spinner'
 import { StarRating } from '../../components/StarRating'
 import { VerifiedBadge } from '../../components/VerifiedBadge'
 import { PromoCodeField } from '../../components/PromoCodeField'
+import { Skeleton, SkeletonList } from '../../components/Skeleton'
+import { ErrorBanner } from '../../components/Spinner'
+import { SectionBody } from '../../components/SectionBody'
+import { useSection } from '../../lib/useSection'
 import { useAuth } from '../../context/AuthContext'
 import { coachesApi } from '../../api/coaches'
 import { bookingsApi } from '../../api/bookings'
@@ -82,15 +85,7 @@ export function ClientCoachDetail() {
   const navigate           = useNavigate()
   const { profileId }      = useAuth()
 
-  const [coach, setCoach]   = useState<CoachProfileResponse | null>(null)
-  const [slots, setSlots]   = useState<AvailabilitySlotResponse[]>([])
-  const [certs, setCerts]   = useState<CertificationResponse[]>([])
-  const [photos, setPhotos] = useState<PortfolioPhotoResponse[]>([])
-  const [reviews, setReviews] = useState<CoachRatingResponse[]>([])
-  const [packageReviews, setPackageReviews] = useState<PackageRatingResponse[]>([])
-  const [packages, setPackages] = useState<CoachPackageResponse[]>([])
   const [ownedPackages, setOwnedPackages] = useState<ClientPackageResponse[]>([])
-  const [loading, setLoading] = useState(true)
   const [viewingCert, setViewingCert] = useState<CertificationResponse | null>(null)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [activePanel, setActivePanel] = useState<Panel | null>(null)
@@ -116,33 +111,87 @@ export function ClientCoachDetail() {
     if (profileId) packagesApi.listForClient(profileId).then(setOwnedPackages).catch(() => {})
   }
 
+  /* Eight endpoints used to sit behind a single Promise.all, so the coach's
+     name, photo and rating — everything the visitor came for — waited on the
+     slot calendar, the portfolio, both review lists and the package catalogue.
+     Each region now loads on its own. */
+  const coachSection = useSection(
+    () => (coachProfileId ? coachesApi.getById(Number(coachProfileId)) : null),
+    [coachProfileId], null as CoachProfileResponse | null, 'Could not load this coach.',
+  )
+  const slotsSection = useSection(
+    () => (coachProfileId ? bookingsApi.listUpcomingSlots(Number(coachProfileId)) : null),
+    [coachProfileId], [] as AvailabilitySlotResponse[], 'Could not load open slots.',
+  )
+  const certsSection = useSection(
+    () => (coachProfileId ? certificationsApi.listApproved(Number(coachProfileId)) : null),
+    [coachProfileId], [] as CertificationResponse[], 'Could not load certifications.',
+  )
+  const photosSection = useSection(
+    () => (coachProfileId ? portfolioApi.list(Number(coachProfileId)) : null),
+    [coachProfileId], [] as PortfolioPhotoResponse[], 'Could not load the portfolio.',
+  )
+  const packagesSection = useSection(
+    () => (coachProfileId
+      ? packagesApi.listForCoach(Number(coachProfileId)).then(pkgs => pkgs.filter(p => p.isActive))
+      : null),
+    [coachProfileId], [] as CoachPackageResponse[], 'Could not load packages.',
+  )
+  // Session and package ratings merge into one list, so they share a section.
+  const reviewsSection = useSection(
+    () => {
+      if (!coachProfileId) return null
+      const id = Number(coachProfileId)
+      return Promise.all([
+        ratingsApi.listCoachRatings(id),
+        ratingsApi.listPackageRatingsForCoach(id),
+      ]).then(([session, pkg]) => ({ session, pkg }))
+    },
+    [coachProfileId],
+    { session: [] as CoachRatingResponse[], pkg: [] as PackageRatingResponse[] },
+    'Could not load reviews.',
+  )
+
+  const coach = coachSection.data
+  const slots = slotsSection.data
+  const certs = certsSection.data
+  const photos = photosSection.data
+  const packages = packagesSection.data
+  const reviews = reviewsSection.data.session
+  const packageReviews = reviewsSection.data.pkg
+
   useEffect(() => {
-    if (!coachProfileId) return
+    // Whether this client has trained with the coach before gates the inquiry
+    // and review affordances — its own small fetch, not a page blocker.
+    if (!coachProfileId || !profileId) return
     const id = Number(coachProfileId)
-    Promise.all([
-      coachesApi.getById(id),
-      bookingsApi.listUpcomingSlots(id),
-      certificationsApi.listApproved(id).catch(() => [] as CertificationResponse[]),
-      portfolioApi.list(id).catch(() => [] as PortfolioPhotoResponse[]),
-      profileId ? bookingsApi.listForClient(profileId).catch(() => []) : Promise.resolve([]),
-      ratingsApi.listCoachRatings(id).catch(() => [] as CoachRatingResponse[]),
-      packagesApi.listForCoach(id).catch(() => [] as CoachPackageResponse[]),
-      ratingsApi.listPackageRatingsForCoach(id).catch(() => [] as PackageRatingResponse[]),
-    ]).then(([c, s, cv, photoList, clientBookings, ratings, pkgs, pkgRatings]) => {
-      setCoach(c); setSlots(s); setCerts(cv); setPhotos(photoList); setReviews(ratings)
-      setPackages(pkgs.filter(p => p.isActive))
-      setPackageReviews(pkgRatings)
-      const completed = (clientBookings as any[]).some(
-        (b: any) => b.coachProfileId === id && b.status === 'COMPLETED'
-      )
-      setHasCompletedSession(completed)
-      const dates = [...new Set(s.map(sl => String(sl.slotDate)))].sort()
-      if (dates.length > 0) setSelectedDate(dates[0])
-    }).finally(() => setLoading(false))
+    bookingsApi.listForClient(profileId)
+      .then(bs => setHasCompletedSession(
+        bs.some(b => b.coachProfileId === id && b.status === 'COMPLETED')))
+      .catch(() => {})
     loadOwnedPackages()
   }, [coachProfileId, profileId])
 
-  if (loading) return <Spinner />
+  useEffect(() => {
+    // First day with an open slot, once the calendar lands.
+    const dates = [...new Set(slots.map(sl => String(sl.slotDate)))].sort()
+    if (dates.length > 0) setSelectedDate(prev => prev ?? dates[0])
+  }, [slots])
+
+  // Keeps the header (and its back button) on screen while the page's own
+  // shape loads, instead of blanking to a centred spinner.
+  if (coachSection.loading) return (
+    <div>
+      <TopHeader title="" showBack />
+      <div className="px-5 pt-1 space-y-4"><Skeleton className="h-5 w-40 rounded-full" /><SkeletonList rows={3} /></div>
+    </div>
+  )
+  if (coachSection.error) return (
+    <div>
+      <TopHeader title="" showBack />
+      <ErrorBanner message={coachSection.error} onRetry={coachSection.reload} />
+    </div>
+  )
   if (!coach)  return null
 
   const id = Number(coachProfileId)
@@ -330,7 +379,7 @@ export function ClientCoachDetail() {
             )}
             <div className="flex gap-3">
               <Button fullWidth variant="outline" onClick={() => { setBuyingPackage(null); setPackagePromo(null) }}>Cancel</Button>
-              <Button fullWidth disabled={purchasing} onClick={handlePackagePayConfirm}>
+              <Button fullWidth loading={purchasing} onClick={handlePackagePayConfirm}>
                 {purchasing ? 'Processing…' : (
                   <span className="inline-flex items-center justify-center gap-1.5">
                     <Check className="w-4 h-4" /> {packagePayMethod === 'CASH' ? 'Confirm' : 'Continue to Payment'}
@@ -396,9 +445,11 @@ export function ClientCoachDetail() {
         <div className="px-5 space-y-4 pb-8">
 
           <Card className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-teal-100 flex items-center justify-center
-                            text-2xl font-bold text-teal-700 flex-shrink-0">
-              {coach.fullName.charAt(0)}
+            <div className="w-16 h-16 rounded-full bg-teal-100 overflow-hidden flex items-center
+                            justify-center text-2xl font-bold text-teal-700 flex-shrink-0">
+              {coach.photoImage
+                ? <img src={coach.photoImage} alt="" className="w-full h-full object-cover" />
+                : coach.fullName.charAt(0)}
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
@@ -529,6 +580,7 @@ export function ClientCoachDetail() {
           {activePanel === 'REVIEWS' && (
             <Card>
               <p className="font-semibold text-ink-900 mb-3">Reviews</p>
+              <SectionBody section={reviewsSection} rows={2}>
               {writtenReviews.length === 0 ? (
                 <p className="text-sm text-ink-500">No written reviews yet.</p>
               ) : (
@@ -544,6 +596,7 @@ export function ClientCoachDetail() {
                   ))}
                 </div>
               )}
+              </SectionBody>
             </Card>
           )}
 
@@ -552,6 +605,7 @@ export function ClientCoachDetail() {
               <p className="font-semibold text-ink-900 mb-3 inline-flex items-center gap-1.5">
                 <ClipboardList className="w-4 h-4 text-teal-600" /> Packages
               </p>
+              <SectionBody section={packagesSection} rows={2}>
               {packages.length === 0 ? (
                 <p className="text-sm text-ink-500">No packages available.</p>
               ) : (
@@ -585,6 +639,7 @@ export function ClientCoachDetail() {
                   })}
                 </div>
               )}
+              </SectionBody>
             </Card>
           )}
 
@@ -606,6 +661,7 @@ export function ClientCoachDetail() {
                 </div>
               )}
 
+              <SectionBody section={slotsSection} rows={2}>
               {availableDates.length === 0 ? (
                 <p className="text-sm text-ink-500">No upcoming slots at the moment.</p>
               ) : (
@@ -663,6 +719,7 @@ export function ClientCoachDetail() {
                   </div>
                 </>
               )}
+              </SectionBody>
             </div>
           )}
 

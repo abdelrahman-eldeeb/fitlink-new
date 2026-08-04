@@ -6,10 +6,14 @@ import { Card } from '../../components/Card'
 import { BmrSummary } from '../../components/BmrSummary'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { Button } from '../../components/Button'
-import { Spinner } from '../../components/Spinner'
 import { LineChart } from '../../components/LineChart'
 import { Badge, statusTone } from '../../components/Badge'
 import { PromptModal } from '../../components/PromptModal'
+import { Skeleton, SkeletonList } from '../../components/Skeleton'
+import { ErrorBanner } from '../../components/Spinner'
+import { SectionBody } from '../../components/SectionBody'
+import { useToast } from '../../components/Toast'
+import { useSection } from '../../lib/useSection'
 import { useAuth } from '../../context/AuthContext'
 import { clientsApi } from '../../api/clients'
 import { healthApi } from '../../api/health'
@@ -34,14 +38,10 @@ function InfoRow({ label, value }: { label: string; value: string | null | undef
 export function CoachClientDetail() {
   const { clientProfileId } = useParams()
   const { profileId } = useAuth()
-  const [client, setClient] = useState<ClientDetailResponse | null>(null)
-  const [metrics, setMetrics] = useState<HealthMetricResponse[]>([])
-  const [notes, setNotes] = useState<HealthNoteResponse[]>([])
-  const [completedBookings, setCompletedBookings] = useState<BookingResponse[]>([])
   const [noteDrafts, setNoteDrafts] = useState<Record<number, string>>({})
+  const { showToast } = useToast()
   const [savingNoteId, setSavingNoteId] = useState<number | null>(null)
   const [noteError, setNoteError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
   const [selectedNoteBookingId, setSelectedNoteBookingId] = useState<number | null>(null)
   const [editingNoteId, setEditingNoteId] = useState<number | null>(null)
   const [myInquiry, setMyInquiry] = useState<InquiryResponse | null>(null)
@@ -61,50 +61,85 @@ export function CoachClientDetail() {
     return Date.now() < new Date(booking.scheduledEnd).getTime() + 24 * 60 * 60 * 1000
   }
 
-  useEffect(() => {
-    if (!clientProfileId || !profileId) return
-    Promise.all([
-      clientsApi.getById(Number(clientProfileId)),
-      healthApi.getProgressSeries(Number(clientProfileId)).catch(() => [] as HealthMetricResponse[]),
-      healthApi.listNotes(Number(clientProfileId)).catch(() => [] as HealthNoteResponse[]),
-      bookingsApi.listForCoach(profileId).catch(() => [] as BookingResponse[]),
-      packagesApi.listClientsForCoach(profileId).catch(() => []),
-    ]).then(async ([c, m, n, bookings, packageClients]) => {
-      setClient(c); setMetrics(m); setNotes(n)
-      const completed = bookings.filter(
-        b => b.clientProfileId === Number(clientProfileId) && b.status === 'COMPLETED'
-      )
-      setCompletedBookings(completed)
+  /* The client is the subject; their health history and this coach's session
+     notes are supporting regions. All five endpoints — plus two per-row fan-outs
+     over every completed session and every metric — used to sit behind one
+     Promise.all, so the client's name waited on all of it. */
+  const clientSection = useSection(
+    () => (clientProfileId ? clientsApi.getById(Number(clientProfileId)) : null),
+    [clientProfileId], null as ClientDetailResponse | null, 'Could not load this client.',
+  )
 
+  const healthSection = useSection(
+    () => {
+      if (!clientProfileId) return null
+      const id = Number(clientProfileId)
+      return Promise.all([
+        healthApi.getProgressSeries(id),
+        healthApi.listNotes(id),
+      ]).then(async ([metrics, notes]) => {
+        const annotations: Record<number, HealthMetricAnnotationResponse[]> = {}
+        await Promise.all(metrics.map(metric =>
+          healthApi.listMetricAnnotations(metric.id)
+            .then(list => { annotations[metric.id] = list })
+            .catch(() => {})
+        ))
+        return { metrics, notes, annotations }
+      })
+    },
+    [clientProfileId],
+    {
+      metrics: [] as HealthMetricResponse[],
+      notes: [] as HealthNoteResponse[],
+      annotations: {} as Record<number, HealthMetricAnnotationResponse[]>,
+    },
+    'Could not load this client\'s health history.',
+  )
+
+  const sessionsSection = useSection(
+    () => {
+      if (!clientProfileId || !profileId) return null
+      const id = Number(clientProfileId)
+      return bookingsApi.listForCoach(profileId).then(async bookings => {
+        const completed = bookings.filter(b => b.clientProfileId === id && b.status === 'COMPLETED')
+        const drafts: Record<number, string> = {}
+        await Promise.all(completed.map(b =>
+          bookingsApi.getSessionNote(b.id, profileId)
+            .then(note => { drafts[b.id] = note.noteText })
+            .catch(() => {})
+        ))
+        return { completed, drafts }
+      })
+    },
+    [clientProfileId, profileId],
+    { completed: [] as BookingResponse[], drafts: {} as Record<number, string> },
+    'Could not load your sessions with this client.',
+  )
+
+  const client = clientSection.data
+  const metrics = healthSection.data.metrics
+  const notes = healthSection.data.notes
+  const completedBookings = sessionsSection.data.completed
+
+  // Session-note drafts start from what the server has, then become local edits.
+  useEffect(() => { setNoteDrafts(sessionsSection.data.drafts) }, [sessionsSection.data.drafts])
+  useEffect(() => { setAnnotationsByMetric(healthSection.data.annotations) }, [healthSection.data.annotations])
+
+  useEffect(() => {
+    // Gates the "send an inquiry" affordance — never a reason to hold the page.
+    if (!clientProfileId || !profileId) return
+    packagesApi.listClientsForCoach(profileId).then(packageClients => {
       const now = new Date()
       setIsPackagedClient(packageClients.some(p =>
         p.clientProfileId === Number(clientProfileId)
         && (p.sessionsRemaining == null || p.sessionsRemaining > 0)
         && (p.expiresAt == null || new Date(p.expiresAt) > now)
       ))
+    }).catch(() => {})
 
-      const drafts: Record<number, string> = {}
-      await Promise.all(completed.map(b =>
-        bookingsApi.getSessionNote(b.id, profileId)
-          .then(note => { drafts[b.id] = note.noteText })
-          .catch(() => {})
-      ))
-      setNoteDrafts(drafts)
-
-      const annotations: Record<number, HealthMetricAnnotationResponse[]> = {}
-      await Promise.all(m.map(metric =>
-        healthApi.listMetricAnnotations(metric.id)
-          .then(list => { annotations[metric.id] = list })
-          .catch(() => {})
-      ))
-      setAnnotationsByMetric(annotations)
-    }).finally(() => setLoading(false))
-
-    if (profileId) {
-      inquiriesApi.listForCoach(profileId).then(inquiries => {
-        setMyInquiry(inquiries.find(i => i.clientProfileId === Number(clientProfileId)) ?? null)
-      }).catch(() => {})
-    }
+    inquiriesApi.listForCoach(profileId).then(inquiries => {
+      setMyInquiry(inquiries.find(i => i.clientProfileId === Number(clientProfileId)) ?? null)
+    }).catch(() => {})
   }, [clientProfileId, profileId])
 
   async function handleSendInquiry(message: string) {
@@ -124,6 +159,7 @@ export function CoachClientDetail() {
     setSavingNoteId(bookingId); setNoteError(null)
     try {
       await bookingsApi.saveSessionNote(bookingId, profileId, noteDrafts[bookingId] ?? '')
+      showToast('Note saved')
       setEditingNoteId(null)
     } catch (err) {
       setNoteError(err instanceof ApiError ? err.message : 'Could not save note.')
@@ -139,6 +175,7 @@ export function CoachClientDetail() {
       const saved = await healthApi.addMetricAnnotation(metricId, {
         coachProfileId: profileId, text: annotationText.trim(),
       })
+      showToast('Note added')
       setAnnotationsByMetric(prev => ({ ...prev, [metricId]: [saved, ...(prev[metricId] ?? [])] }))
       setAddingAnnotationForMetricId(null)
       setAnnotationText('')
@@ -149,7 +186,20 @@ export function CoachClientDetail() {
     }
   }
 
-  if (loading) return <Spinner />
+  // Keeps the header (and its back button) on screen while the page's own
+  // shape loads, instead of blanking to a centred spinner.
+  if (clientSection.loading) return (
+    <div>
+      <TopHeader title="" showBack />
+      <div className="px-5 pt-1 space-y-4"><Skeleton className="h-5 w-40 rounded-full" /><SkeletonList rows={3} /></div>
+    </div>
+  )
+  if (clientSection.error) return (
+    <div>
+      <TopHeader title="" showBack />
+      <ErrorBanner message={clientSection.error} onRetry={clientSection.reload} />
+    </div>
+  )
   if (!client) return null
 
   // Newest entry drives the BMR summary, same as the client's own page.
@@ -223,6 +273,7 @@ export function CoachClientDetail() {
 
         <CollapsibleSection title="My Progress">
           <div className="pt-3">
+          <SectionBody section={healthSection} rows={2}>
           {metrics.length === 0 ? (
             <p className="text-sm text-ink-500">No health metrics logged yet.</p>
           ) : (
@@ -315,6 +366,7 @@ export function CoachClientDetail() {
               </div>
             </>
           )}
+          </SectionBody>
           </div>
         </CollapsibleSection>
 

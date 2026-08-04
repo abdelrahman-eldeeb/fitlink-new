@@ -35,7 +35,13 @@ export function PasswordField({
 
   return (
     <label className="block">
-      <span className="text-sm font-medium text-ink-700 mb-1.5 block">{label}</span>
+      <span className="text-sm font-medium text-ink-700 mb-1.5 block">
+        {label}
+        {/* Same required marker as Fields.tsx — this field is hand-rolled
+            rather than built on FieldWrap, so it needs its own copy. */}
+        {required && <span className="text-red-500 ml-0.5" aria-hidden>*</span>}
+        {required && <span className="sr-only"> (required)</span>}
+      </span>
       <div className="relative">
         <input
           type={visible ? 'text' : 'password'}

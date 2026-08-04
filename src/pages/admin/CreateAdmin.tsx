@@ -6,12 +6,14 @@ import { TextField } from '../../components/Fields'
 import { PasswordField } from '../../components/PasswordField'
 import { Button } from '../../components/Button'
 import { ErrorBanner } from '../../components/Spinner'
+import { useToast } from '../../components/Toast'
 import { adminAccountsApi } from '../../api/adminAccounts'
 import { ApiError } from '../../api/client'
 
 export function AdminCreateAdmin() {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
+  const { showToast } = useToast()
   const [password, setPassword] = useState('')
   const [fullName, setFullName] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -24,6 +26,7 @@ export function AdminCreateAdmin() {
     setError(null)
     try {
       await adminAccountsApi.createAdmin({ email, password, fullName })
+      showToast('Admin account created')
       setDone(true)
       setEmail(''); setPassword(''); setFullName('')
     } catch (err) {
@@ -69,7 +72,7 @@ export function AdminCreateAdmin() {
             No DOB, gender, or approval needed — admin accounts are created
             directly by existing admins, not through the public registration flow.
           </p>
-          <Button type="submit" fullWidth disabled={submitting}>
+          <Button type="submit" fullWidth loading={submitting}>
             {submitting ? 'Creating…' : 'Create Admin Account'}
           </Button>
         </form>

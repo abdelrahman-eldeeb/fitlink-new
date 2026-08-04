@@ -5,8 +5,10 @@ import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Badge, statusTone } from '../../components/Badge'
-import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { SkeletonList } from '../../components/Skeleton'
+import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { inquiriesApi, InquiryResponse } from '../../api/inquiries'
 import { ApiError } from '../../api/client'
@@ -16,13 +18,17 @@ import { ApiError } from '../../api/client'
 export function ClientInquiries() {
   const { profileId } = useAuth()
   const [inquiries, setInquiries] = useState<InquiryResponse[]>([])
+  const { showToast } = useToast()
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<number | null>(null)
 
   function load() {
     if (!profileId) return
-    inquiriesApi.listForClient(profileId).then(setInquiries).finally(() => setLoading(false))
+    inquiriesApi.listForClient(profileId).then(setInquiries)
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load your inquiries.'))
+      .finally(() => setLoading(false))
   }
 
   useEffect(load, [profileId])
@@ -32,6 +38,7 @@ export function ClientInquiries() {
     setError(null)
     try {
       await inquiriesApi.respond(id, decision)
+      showToast('Response sent')
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not respond.')
@@ -40,15 +47,25 @@ export function ClientInquiries() {
     }
   }
 
-  if (loading) return <Spinner />
+  // Keeps the header (and its back button) on screen while the page's own
+  // shape loads, instead of blanking to a centred spinner.
+  if (loading) return (
+    <div>
+      <TopHeader title="Coach Inquiries" subtitle="Coaches interested in working with you" />
+      <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
+    </div>
+  )
 
   return (
     <div>
       <TopHeader title="Coach Inquiries" subtitle="Coaches interested in working with you" />
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); load() }} />}
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
         {inquiries.length === 0 ? (
-          <EmptyState icon={<Mail className="w-6 h-6 text-teal-600" />} title="No inquiries yet" description="Coaches can reach out to you directly to introduce their services." />
+          <EmptyState icon={<Mail className="w-6 h-6 text-teal-600" />} title="No inquiries yet"
+            description="Coaches can reach out to you directly to introduce their services."
+            action={{ label: 'Find a coach', to: '/client/explore' }} />
         ) : (
           <div className="space-y-3 mt-3">
             {inquiries.map(inq => (

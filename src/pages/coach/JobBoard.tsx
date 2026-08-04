@@ -5,9 +5,10 @@ import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Badge, statusTone } from '../../components/Badge'
-import { Spinner, ErrorBanner } from '../../components/Spinner'
+import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { StarRating } from '../../components/StarRating'
+import { SkeletonList } from '../../components/Skeleton'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { specialtiesApi } from '../../api/specialties'
@@ -130,9 +131,11 @@ export function CoachJobBoard() {
         {error && <ErrorBanner message={error} />}
 
         {loading ? (
-          <Spinner />
+          <SkeletonList rows={3} />
         ) : positions.length === 0 ? (
-          <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No matching positions" description="Try another specialty, or widen the city and rating filters." />
+          <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No matching positions"
+            description="Try another specialty, or widen the city and rating filters."
+            action={{ label: 'Clear filters', onClick: () => { setCity(''); setSpecialtyId(''); setMinGymRating('') } }} />
         ) : (
           <div className="space-y-3">
             {positions.map((p) => {
