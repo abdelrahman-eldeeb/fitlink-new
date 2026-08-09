@@ -20,9 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.Period;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -36,11 +34,8 @@ public class AuthServiceImpl implements AuthService {
     private final SpecialtyRepository           specialtyRepository;
     private final PasswordEncoder               passwordEncoder;
     private final ReferralService                referralService;
-
-    private static final Pattern PHONE_PATTERN =
-            Pattern.compile("^01[0125][0-9]{8}$");
-    private static final Pattern PASSWORD_PATTERN =
-            Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z\\d]).{9,}$");
+    private final RegistrationValidator          registrationValidator;
+    private final CoachTrainingHistoryWriter     trainingHistoryWriter;
 
     // ── Client ─────────────────────────────────────────────────────────────────
 
@@ -85,6 +80,7 @@ public class AuthServiceImpl implements AuthService {
     public UserResponse registerCoach(RegisterCoachRequest request) {
         validateCommonRegistration(request.email(), request.password(),
                 request.phoneNumber(), request.dateOfBirth(), request.gender());
+        validateCoachRegistration(request);
 
         User user = userRepository.save(User.builder()
                 .googleId(request.googleId())
@@ -99,21 +95,22 @@ public class AuthServiceImpl implements AuthService {
                 .build());
 
         // Resolve gym affiliation: platform gym takes priority over "other" name.
+        // Independence is taken from the coach's own answer rather than inferred
+        // from an empty gym — validateCoachRegistration has already established
+        // that the two agree, so inferring here would only hide a mismatch.
         Gym affiliatedGym = null;
         if (request.affiliatedGymId() != null) {
-            affiliatedGym = gymRepository.findById(request.affiliatedGymId()).orElse(null);
+            affiliatedGym = gymRepository.findById(request.affiliatedGymId())
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Gym not found: " + request.affiliatedGymId()));
         }
-        boolean independent = (affiliatedGym == null)
-                && (request.affiliatedGymName() == null
-                    || request.affiliatedGymName().isBlank());
 
         CoachProfile coach = coachProfileRepository.save(CoachProfile.builder()
                 .user(user)
                 .bio(request.bio())
-                .isIndependent(independent)
+                .isIndependent(request.isIndependent())
                 .offersOnline(Boolean.TRUE.equals(request.offersOnline()))
                 .city(request.city())
-                .experienceYears(request.experienceYears())
                 .experienceDescription(request.experienceDescription())
                 .affiliatedGym(affiliatedGym)
                 .affiliatedGymName(
@@ -121,15 +118,18 @@ public class AuthServiceImpl implements AuthService {
                 .approvalStatus(ApprovalStatus.PENDING)
                 .build());
 
-        // Save certification document if uploaded
-        if (request.certificationPdf() != null && !request.certificationPdf().isBlank()) {
-            coachCertificationRepository.save(CoachCertification.builder()
-                    .coach(coach)
-                    .title("Registration Certification")
-                    .pdfData(request.certificationPdf())
-                    .status("PENDING")
-                    .build());
-        }
+        // Training background, and the experienceYears derived from it. Written
+        // after the profile exists because each row points back at the coach.
+        trainingHistoryWriter.replace(coach, request.trainingHistory());
+        coach.setExperienceYears(trainingHistoryWriter.recomputeExperienceYears(coach.getId()));
+        coachProfileRepository.save(coach);
+
+        coachCertificationRepository.save(CoachCertification.builder()
+                .coach(coach)
+                .title("Registration Certification")
+                .pdfData(request.certificationPdf())
+                .status("PENDING")
+                .build());
 
         return toUserResponse(user);
     }
@@ -173,25 +173,34 @@ public class AuthServiceImpl implements AuthService {
 
     // ── Helpers ────────────────────────────────────────────────────────────────
 
+    // Shared with gym-manager signup in GymServiceImpl — see RegistrationValidator.
     private void validateCommonRegistration(String email, String password,
                                              String phone, LocalDate dob, String gender) {
-        if (userRepository.existsByEmail(email))
-            throw new ConflictException("An account with this email already exists.");
-        if (password == null || !PASSWORD_PATTERN.matcher(password).matches())
-            throw new ConflictException(
-                    "Password must be at least 9 characters and include uppercase, " +
-                    "lowercase, a number, and a special character.");
-        if (phone == null || !PHONE_PATTERN.matcher(phone).matches())
-            throw new ConflictException(
-                    "Phone must be a valid Egyptian mobile number (e.g. 01012345678).");
-        if (userRepository.existsByPhoneNumber(phone))
-            throw new ConflictException("This phone number is already registered.");
-        if (dob == null || dob.isAfter(LocalDate.now()))
-            throw new ConflictException("Date of birth is required and cannot be in the future.");
-        if (Period.between(dob, LocalDate.now()).getYears() < 16)
-            throw new ConflictException("You must be at least 16 years old to register.");
-        if (gender == null || (!gender.equalsIgnoreCase("male") && !gender.equalsIgnoreCase("female")))
-            throw new ConflictException("Gender is required.");
+        registrationValidator.validate(email, password, phone, dob, gender);
+    }
+
+    /**
+     * Experience, certification and gym affiliation are all mandatory for a
+     * coach. Enforced here rather than only in the form because admin approval
+     * depends on all three being present — a coach with no certification is not
+     * reviewable, and one with no history has nothing for search to rank on.
+     */
+    private void validateCoachRegistration(RegisterCoachRequest request) {
+        if (request.trainingHistory() == null || request.trainingHistory().isEmpty())
+            throw new ConflictException("Add at least one place you have trained.");
+        if (request.certificationPdf() == null || request.certificationPdf().isBlank())
+            throw new ConflictException("A certification document is required.");
+        if (request.isIndependent() == null)
+            throw new ConflictException("Tell us whether you are affiliated with a gym.");
+
+        boolean namedAGym = request.affiliatedGymId() != null
+                || (request.affiliatedGymName() != null && !request.affiliatedGymName().isBlank());
+        // "No" plus a gym, or "Yes" with none, means the form and the answer
+        // disagree — storing either would leave the profile self-contradictory.
+        if (request.isIndependent() && namedAGym)
+            throw new ConflictException("You said you are independent but also named a gym.");
+        if (!request.isIndependent() && !namedAGym)
+            throw new ConflictException("Select your gym, or type its name if it isn't listed.");
     }
 
     private UserResponse toUserResponse(User user) {

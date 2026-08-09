@@ -57,6 +57,7 @@ public class BookingServiceImpl implements BookingService {
     private final ClassRegistrationRepository classRegistrationRepository;
     private final LoyaltyPointsService        loyaltyPointsService;
     private final CreditNotifier              creditNotifier;
+    private final SlotCapacityService         slotCapacityService;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @Override
@@ -76,11 +77,18 @@ public class BookingServiceImpl implements BookingService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Slot not found: " + request.availabilitySlotId()));
 
-        if (Boolean.TRUE.equals(slot.getIsBooked()))
-            throw new ConflictException("This slot is already booked.");
-
         Long coachId  = slot.getCoach().getId();
         Long clientId = client.getId();
+
+        // A slot seats maxClients people, so "taken" is a seat count, not a flag.
+        if (slotCapacityService.isFull(slot)) {
+            throw new ConflictException(slotCapacityService.capacityOf(slot) > 1
+                    ? "This session is full."
+                    : "This slot is already booked.");
+        }
+        if (bookingRepository.existsLiveBySlotIdAndClientId(slot.getId(), clientId)) {
+            throw new ConflictException("You're already booked into this session.");
+        }
 
         // ── Rule 0: minimum booking notice period (US-44) ─────────────────────
         Integer minNoticeHours = slot.getCoach().getMinNoticeHours();
@@ -123,9 +131,6 @@ public class BookingServiceImpl implements BookingService {
                     "Assessment sessions are only available for clients who have not yet "
                     + "completed a session with this coach.");
         }
-
-        slot.setIsBooked(true);
-        availabilitySlotRepository.save(slot);
 
         // US-16a — booking-time only validates/reserves package credit; the
         // actual decrement happens at completion time (see completeBooking).
@@ -185,6 +190,9 @@ public class BookingServiceImpl implements BookingService {
         }
 
         // ── git Booking entity uses field name "slot", not "availabilitySlot" ──
+        BookingPaymentMethod method =
+                resolvePaymentMethod(request, clientPackage, clientMembership, useCredit);
+
         Booking booking = bookingRepository.save(Booking.builder()
                 .client(client)
                 .coach(slot.getCoach())
@@ -199,8 +207,17 @@ public class BookingServiceImpl implements BookingService {
                 .clientPackage(clientPackage)
                 .clientMembership(clientMembership)
                 .coachAssignmentPending(Boolean.TRUE.equals(request.randomCoach()))
-                .paymentMethod(resolvePaymentMethod(request, clientPackage, clientMembership, useCredit))
+                .paymentMethod(method)
+                // Cash hasn't actually arrived yet — it counts once the coach
+                // (or the gym, for an affiliated coach) says they were paid.
+                .paymentConfirmationStatus(method == BookingPaymentMethod.CASH
+                        ? PaymentConfirmationStatus.PENDING
+                        : PaymentConfirmationStatus.CONFIRMED)
                 .build());
+
+        // The booking row has to exist before the seat count can see it.
+        bookingRepository.flush();
+        slotCapacityService.refreshFullFlag(slot);
 
         if (useCredit) {
             client.setCreditBalance(client.getCreditBalance().subtract(request.price()));
@@ -280,19 +297,18 @@ public class BookingServiceImpl implements BookingService {
                         "This coach doesn't have an open slot at this time."));
 
         try {
-            newSlot.setIsBooked(true);
-            availabilitySlotRepository.saveAndFlush(newSlot);
             booking.setCoach(newCoach);
             booking.setAvailabilitySlot(newSlot);
             booking.setCoachAssignmentPending(false);
             // saveAndFlush (not save) — forces the unique-constraint check to
             // happen here, inside the try, instead of silently at commit time.
             BookingResponse response = toResponse(bookingRepository.saveAndFlush(booking));
+            slotCapacityService.refreshFullFlag(newSlot);
+            slotCapacityService.refreshFullFlag(oldSlot);
             return response;
         } catch (DataIntegrityViolationException e) {
-            // A slot that was ever touched by any booking (even cancelled)
-            // can permanently violate the DB's per-slot uniqueness constraint
-            // even if it currently reads as "open" — see AvailabilitySlot docs.
+            // uq_bookings_slot_client — this client already holds a live
+            // booking on the new coach's slot at this time.
             throw new ConflictException("This coach's slot at this time can't be used — pick another.");
         }
     }

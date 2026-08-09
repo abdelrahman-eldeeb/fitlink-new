@@ -1,6 +1,7 @@
 package com.example.fitlink.booking.model;
 
 import com.example.fitlink.user.model.CoachProfile;
+import com.example.fitlink.workinghours.model.DeliveryMode;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -48,6 +49,13 @@ public class AvailabilitySlot {
     @Column(name = "max_clients", nullable = false)
     @Builder.Default
     private Integer maxClients = 1;
+
+    /** Whether this slot is delivered online or in person, carried over from
+     *  the working-hours shift that generated it (phase Q). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "delivery_mode", nullable = false, length = 20)
+    @Builder.Default
+    private DeliveryMode deliveryMode = DeliveryMode.IN_PERSON;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

@@ -9,10 +9,15 @@ import com.example.fitlink.sessiontype.model.SessionCategory;
 import com.example.fitlink.sessiontype.repository.CoachSessionPricingRepository;
 import com.example.fitlink.sessiontype.repository.GymSessionPricingRepository;
 import com.example.fitlink.sessiontype.repository.SessionTypeRepository;
+import com.example.fitlink.sessiontype.service.SessionPricingResolver;
 import com.example.fitlink.specialty.model.Specialty;
 import com.example.fitlink.specialty.repository.SpecialtyRepository;
 import com.example.fitlink.user.dto.UserDtos.CoachProfileResponse;
+import com.example.fitlink.gym.repository.GymRepository;
 import com.example.fitlink.user.dto.UserDtos.SetCoachSessionShareRequest;
+import com.example.fitlink.user.dto.UserDtos.TrainingHistoryEntry;
+import com.example.fitlink.user.model.CoachTrainingHistory;
+import com.example.fitlink.user.repository.CoachTrainingHistoryRepository;
 import com.example.fitlink.user.dto.UserDtos.UpdateCoachProfileRequest;
 import com.example.fitlink.user.dto.UserDtos.UpdateCoachSpecialtiesRequest;
 import com.example.fitlink.user.model.ClientProfile;
@@ -38,6 +43,9 @@ public class CoachServiceImpl implements CoachService {
     private static final BigDecimal ONE_HUNDRED = new BigDecimal("100");
 
     private final CoachProfileRepository coachProfileRepository;
+    private final CoachTrainingHistoryRepository trainingHistoryRepository;
+    private final CoachTrainingHistoryWriter trainingHistoryWriter;
+    private final GymRepository gymRepository;
     private final SpecialtyRepository    specialtyRepository;
     private final ClientProfileRepository clientProfileRepository;
     private final AvailabilitySlotRepository availabilitySlotRepository;
@@ -45,6 +53,7 @@ public class CoachServiceImpl implements CoachService {
     private final SessionTypeRepository sessionTypeRepository;
     private final CoachSessionPricingRepository coachSessionPricingRepository;
     private final GymSessionPricingRepository gymSessionPricingRepository;
+    private final SessionPricingResolver      sessionPricing;
 
     @Override
     @Transactional(readOnly = true)
@@ -107,7 +116,6 @@ public class CoachServiceImpl implements CoachService {
     public CoachProfileResponse updateProfile(Long coachProfileId, UpdateCoachProfileRequest request) {
         CoachProfile coach = findCoach(coachProfileId);
         coach.setBio(request.bio());
-        coach.setExperienceYears(request.experienceYears());
         coach.setExperienceDescription(request.experienceDescription());
         coach.setCity(request.city());
         coach.setBlockJobOffers(request.blockJobOffers());
@@ -116,7 +124,28 @@ public class CoachServiceImpl implements CoachService {
         // own control, so the profile form's save must not wipe it by omitting
         // it from the payload.
         if (request.photoImage() != null) coach.setPhotoImage(request.photoImage());
+
+        // Replace-all, and only when the caller sent a list — the photo-upload
+        // path posts the rest of the form without one and must not wipe it.
+        if (request.trainingHistory() != null) {
+            trainingHistoryWriter.replace(coach, request.trainingHistory());
+        }
+        // Recomputed either way: entries could have changed, and a stale
+        // experienceYears is worse than none since search ranks on it.
+        coach.setExperienceYears(trainingHistoryWriter.recomputeExperienceYears(coachProfileId));
+
         return toResponse(coachProfileRepository.save(coach));
+    }
+
+    /** gymName carries the display name on the way out, whichever source it came
+     *  from — the client shouldn't have to resolve a gym id to show a row. */
+    private static TrainingHistoryEntry toHistoryEntry(CoachTrainingHistory h) {
+        return new TrainingHistoryEntry(
+                h.getId(),
+                h.getGym() != null ? h.getGym().getId() : null,
+                h.getGym() != null ? h.getGym().getBusinessName() : h.getGymName(),
+                h.getStartYear(),
+                h.getEndYear());
     }
 
     @Override
@@ -178,8 +207,7 @@ public class CoachServiceImpl implements CoachService {
         // Only resolve the "Individual Session" SessionType once (not per
         // coach) when the client is filtering by it.
         Long individualSessionTypeId = "INDIVIDUAL_SESSION".equals(packageType)
-                ? sessionTypeRepository.findFirstByCategoryAndNameContainingIgnoreCase(SessionCategory.COACH, "individual")
-                        .map(t -> t.getId()).orElse(null)
+                ? sessionPricing.sessionTypeId()
                 : null;
 
         // Hard filters: approval status, name/city text, specialty, online-only
@@ -194,6 +222,13 @@ public class CoachServiceImpl implements CoachService {
                 .search(trimmed, lower + "%", cityFilterPattern, specialtyId, Boolean.TRUE.equals(onlineOnly));
 
         return candidates.stream()
+                // "Pick for you" honours the client's chosen specialties: once
+                // they have picked any, only coaches who actually cover at least
+                // one are recommended — ranking alone still surfaced unrelated
+                // coaches at the bottom of a list the client asked to be about
+                // their goals. A client who picked none gets everyone, since
+                // there is nothing to narrow by.
+                .filter(c -> goalIds.isEmpty() || coversAnyGoal(c, goalIds))
                 .filter(c -> !Boolean.TRUE.equals(availableOnly) || hasUpcomingOpenSlot(c.getId()))
                 // Hard cutoff: a coach rated below the chosen minimum is excluded
                 // entirely, not just ranked lower.
@@ -213,6 +248,12 @@ public class CoachServiceImpl implements CoachService {
                         packageMinPrice, packageMaxPrice, individualSessionTypeId)).reversed())
                 .map(this::toResponse)
                 .toList();
+    }
+
+    /** Whether this coach lists at least one of the client's fitness goals. */
+    private boolean coversAnyGoal(CoachProfile coach, Set<Long> goalIds) {
+        return coach.getSpecialties() != null
+                && coach.getSpecialties().stream().anyMatch(s -> goalIds.contains(s.getId()));
     }
 
     /** True when at least one of this coach's prices for the chosen type reaches
@@ -244,12 +285,7 @@ public class CoachServiceImpl implements CoachService {
      *  fallback, gym-affiliated coaches could never appear in individual-
      *  session search results even once their gym has priced it. */
     private BigDecimal resolveIndividualSessionPrice(CoachProfile coach, Long individualSessionTypeId) {
-        return coachSessionPricingRepository.findByCoachIdAndSessionTypeId(coach.getId(), individualSessionTypeId)
-                .map(p -> p.getPriceEgp())
-                .or(() -> coach.getAffiliatedGym() == null ? java.util.Optional.empty()
-                        : gymSessionPricingRepository.findByGymIdAndSessionTypeId(
-                                coach.getAffiliatedGym().getId(), individualSessionTypeId).map(p -> p.getPriceEgp()))
-                .orElse(null);
+        return sessionPricing.resolve(coach, individualSessionTypeId);
     }
 
     /** Higher score = closer match; results are sorted descending by this,
@@ -369,6 +405,8 @@ public class CoachServiceImpl implements CoachService {
                 coach.getBio(),
                 coach.getPhotoImage(),
                 coach.getExperienceYears(),
+                trainingHistoryRepository.findByCoachId(coach.getId()).stream()
+                        .map(CoachServiceImpl::toHistoryEntry).toList(),
                 coach.getExperienceDescription(),
                 coach.getIsIndependent(),
                 coach.getOffersOnline(),

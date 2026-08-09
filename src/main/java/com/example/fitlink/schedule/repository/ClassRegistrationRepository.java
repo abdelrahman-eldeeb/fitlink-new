@@ -65,4 +65,10 @@ public interface ClassRegistrationRepository extends JpaRepository<ClassRegistra
      *  cutoff is applied in Java against this bounded set, not in JPQL. */
     @Query("SELECT r FROM ClassRegistration r WHERE r.status = 'REGISTERED' AND r.classSchedule.classDate <= :today")
     List<ClassRegistration> findRegisteredForClassesOnOrBefore(@Param("today") LocalDate today);
+
+    /** Cash class registrations awaiting the gym's confirmation of receipt. */
+    @Query("SELECT r FROM ClassRegistration r WHERE r.classSchedule.gym.id = :gymId "
+            + "AND r.paymentConfirmationStatus = 'PENDING' "
+            + "ORDER BY r.classSchedule.classDate, r.classSchedule.startTime")
+    List<ClassRegistration> findPendingPaymentByGymId(@Param("gymId") Long gymId);
 }

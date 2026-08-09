@@ -3,6 +3,7 @@ package com.example.fitlink.inquiry.service;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.common.notification.NotificationService;
 import com.example.fitlink.inquiry.dto.InquiryDtos.*;
 import com.example.fitlink.inquiry.model.CoachInquiry;
 import com.example.fitlink.inquiry.model.InquiryStatus;
@@ -28,6 +29,7 @@ public class CoachInquiryService {
     private final ClientProfileRepository clientProfileRepo;
     private final BookingRepository bookingRepo;
     private final ClientPackageService clientPackageService;
+    private final NotificationService notificationService;
 
     @Transactional
     public InquiryResponse send(Long coachProfileId, SendInquiryRequest req) {
@@ -54,6 +56,13 @@ public class CoachInquiryService {
                 .message(req.message())
                 .status(InquiryStatus.PENDING)
                 .build());
+
+        // An inquiry is unsolicited by definition — the client has never met
+        // this coach — so it is only worth sending if they hear about it.
+        notificationService.notify(client.getUser().getId(),
+                "New coach inquiry",
+                coach.getUser().getFullName() + " would like to work with you. "
+                        + "Open Inquiries from your profile to reply.");
 
         return toResponse(inquiry);
     }

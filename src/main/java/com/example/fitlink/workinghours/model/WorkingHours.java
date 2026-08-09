@@ -27,14 +27,31 @@ public class WorkingHours {
     @Column(name = "end_time", nullable = false)
     private LocalTime endTime;
 
-    /** How many bookable slots to generate per clock hour.
-     *  1 = one 60-minute slot per hour; 2 = two 30-minute slots; etc. */
-    @Column(name = "slots_per_hour", nullable = false)
+    /**
+     * How long one bookable slot runs, in minutes.
+     *
+     * Replaces the old slotsPerHour, which could only express durations that
+     * divide 60 exactly — a 45-minute session had no representation at all.
+     * The final slot of a shift may be shorter than this when the shift doesn't
+     * divide evenly; see WorkingHoursService.generateSlots.
+     */
+    @Column(name = "slot_duration_minutes", nullable = false)
     @Builder.Default
-    private Integer slotsPerHour = 1;
+    private Integer slotDurationMinutes = 60;
 
     /** Max simultaneous clients per slot (1 = individual, >1 = group). */
     @Column(name = "max_clients_per_slot", nullable = false)
     @Builder.Default
     private Integer maxClientsPerSlot = 1;
+
+    /**
+     * Online and in-person schedules are kept separately, so a coach can run
+     * (say) evenings online and mornings at a gym. A coach cannot be in both at
+     * once, which is why the two schedules are not allowed to overlap on the
+     * same day.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "delivery_mode", nullable = false, length = 20)
+    @Builder.Default
+    private DeliveryMode deliveryMode = DeliveryMode.IN_PERSON;
 }

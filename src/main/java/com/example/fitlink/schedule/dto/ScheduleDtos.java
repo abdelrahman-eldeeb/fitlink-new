@@ -30,10 +30,14 @@ public final class ScheduleDtos {
             String coachFullName,
             Boolean isActive,             // US-62a — false once the gym deactivates it
             String coachAssignmentStatus, // US-57d — "PENDING" | "ACCEPTED", null if unassigned
-            String gymName                // shown on the coach's own My Classes list
+            String gymName,               // shown on the coach's own My Classes list
+            Long gymId                    // needed to link a browse card to its gym
     ) {}
 
-    public record RegisterForClassRequest(Long clientProfileId, String promoCode) {}
+    /** paymentMethod is "VISA" | "CASH"; null means VISA. A CASH registration is
+     *  held PENDING until the gym confirms the money arrived. */
+    public record RegisterForClassRequest(Long clientProfileId, String promoCode,
+                                          String paymentMethod) {}
 
     public record ClientClassRegistrationResponse(
             Long id,

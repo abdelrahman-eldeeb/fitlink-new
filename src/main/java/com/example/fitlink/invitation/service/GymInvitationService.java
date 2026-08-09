@@ -1,5 +1,6 @@
 package com.example.fitlink.invitation.service;
 
+import com.example.fitlink.common.notification.NotificationService;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.gym.model.Gym;
@@ -27,6 +28,7 @@ public class GymInvitationService {
     private final GymRepository gymRepo;
     private final CoachProfileRepository coachProfileRepo;
     private final GymPositionRepository gymPositionRepo;
+    private final NotificationService notificationService;
 
     @Transactional
     public InvitationResponse send(Long gymId, SendInvitationRequest req) {
@@ -57,6 +59,13 @@ public class GymInvitationService {
                 .contactPhone(gym.getManager().getPhoneNumber())
                 .status(InvitationStatus.PENDING)
                 .build());
+
+        // An invitation is the gym reaching out cold; without a notification it
+        // sits unseen until the coach happens to open the Hiring tab.
+        notificationService.notify(inv.getCoach().getUser().getId(),
+                "Gym invitation",
+                gym.getBusinessName() + " has invited you to join them. "
+                        + "Open Hiring to accept or decline.");
 
         return toResponse(inv);
     }

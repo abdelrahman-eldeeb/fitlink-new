@@ -2,6 +2,7 @@ package com.example.fitlink.booking.controller;
 
 import com.example.fitlink.booking.dto.BookingDtos.AvailabilitySlotResponse;
 import com.example.fitlink.booking.dto.BookingDtos.CreateAvailabilitySlotRequest;
+import com.example.fitlink.booking.dto.BookingDtos.UpdateAvailabilitySlotRequest;
 import com.example.fitlink.booking.service.AvailabilityService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -43,6 +44,15 @@ public class AvailabilityController {
             @PathVariable Long coachProfileId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate) {
         return ResponseEntity.ok(availabilityService.listUpcomingSlots(coachProfileId, fromDate));
+    }
+
+    /** Retime a slot, or change how many clients it seats. Also how a gym
+     *  edits the slots it generated for one of its affiliated coaches. */
+    @PatchMapping("/{slotId}")
+    public ResponseEntity<AvailabilitySlotResponse> updateSlot(
+            @PathVariable Long coachProfileId, @PathVariable Long slotId,
+            @RequestBody UpdateAvailabilitySlotRequest request) {
+        return ResponseEntity.ok(availabilityService.updateSlot(coachProfileId, slotId, request));
     }
 
     /** Coach withdraws an unbooked slot, until 04:00 on the slot's own day. */

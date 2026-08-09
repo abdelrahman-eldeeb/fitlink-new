@@ -169,10 +169,12 @@ class WaitlistServiceImpl {
     }
 
     @Transactional
-    void confirmClassOffer(Long entryId, Long clientProfileId, String promoCode) {
+    void confirmClassOffer(Long entryId, Long clientProfileId, String promoCode,
+                           String paymentMethod) {
         WaitlistEntry entry = requireLiveOffer(entryId, clientProfileId, WaitlistTargetType.GYM_CLASS);
         try {
-            classRegistrationService.register(entry.getClassSchedule().getId(), clientProfileId, promoCode);
+            classRegistrationService.register(entry.getClassSchedule().getId(), clientProfileId,
+                    promoCode, paymentMethod);
             entry.setStatus(WaitlistStatus.CONFIRMED);
             repo.save(entry);
             expireSiblingOffers(entry);
@@ -256,7 +258,7 @@ record ConfirmSlotOfferRequest(
         String paymentMethod
 ) {}
 
-record ConfirmClassOfferRequest(String promoCode) {}
+record ConfirmClassOfferRequest(String promoCode, String paymentMethod) {}
 
 @RestController
 @RequestMapping("/api/waitlist")
@@ -299,7 +301,8 @@ class WaitlistController {
     public ResponseEntity<Void> confirmClassOffer(
             @PathVariable Long entryId, @RequestParam Long clientProfileId,
             @RequestBody ConfirmClassOfferRequest request) {
-        service.confirmClassOffer(entryId, clientProfileId, request.promoCode());
+        service.confirmClassOffer(entryId, clientProfileId, request.promoCode(),
+                request.paymentMethod());
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 }

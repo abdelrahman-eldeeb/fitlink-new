@@ -39,4 +39,15 @@ public interface PenaltyChargeRepository extends JpaRepository<PenaltyCharge, Lo
 
     @Query("SELECT p FROM PenaltyCharge p WHERE p.paid = true AND p.paidAt >= :since")
     List<PenaltyCharge> findAllPaidSince(@Param("since") LocalDateTime since);
+
+    /** A coach's own unpaid penalties. Scoped by payerType because coach.id also
+     *  appears on CLIENT-payer charges, where the coach is the one compensated —
+     *  settling those would wipe money owed *to* them. */
+    @Query("SELECT p FROM PenaltyCharge p WHERE p.coach.id = :coachId "
+            + "AND p.payerType = 'COACH' AND p.paid = false")
+    List<PenaltyCharge> findByCoachIdAndPaidFalse(@Param("coachId") Long coachId);
+
+    @Query("SELECT p FROM PenaltyCharge p WHERE p.gym.id = :gymId "
+            + "AND p.payerType = 'GYM' AND p.paid = false")
+    List<PenaltyCharge> findByGymIdAndPaidFalse(@Param("gymId") Long gymId);
 }

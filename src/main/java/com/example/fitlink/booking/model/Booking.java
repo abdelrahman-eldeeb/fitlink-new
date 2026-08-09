@@ -4,6 +4,7 @@ import com.example.fitlink.membership.model.ClientMembership;
 import com.example.fitlink.pkg.model.ClientPackage;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
+import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -82,6 +83,20 @@ public class Booking {
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_method", length = 12)
     private BookingPaymentMethod paymentMethod;
+
+    /**
+     * Whether the money for this session has actually landed.
+     *
+     * VISA/CREDIT/PACKAGE/MEMBERSHIP settle the moment the booking is made, so
+     * they are CONFIRMED immediately. CASH starts PENDING and only counts once
+     * the coach — or the gym, for a gym-affiliated coach — confirms they were
+     * handed the money in person.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_confirmation_status", nullable = false, length = 10)
+    @Builder.Default
+    private PaymentConfirmationStatus paymentConfirmationStatus =
+            PaymentConfirmationStatus.CONFIRMED;
 
     /** Set once the 4-hour reminder has gone out, so a restart or a delayed
      *  scheduler run can't send it twice. */

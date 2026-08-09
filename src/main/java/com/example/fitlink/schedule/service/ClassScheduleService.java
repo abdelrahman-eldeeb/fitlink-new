@@ -14,6 +14,9 @@ public interface ClassScheduleService {
     /** US-08 — clients view upcoming classes with real-time availability. */
     List<ClassScheduleResponse> listUpcomingForGym(Long gymId, LocalDate fromDate);
 
+    /** Upcoming active classes across every gym — the client's browse feed. */
+    List<ClassScheduleResponse> listUpcomingAcrossGyms(LocalDate fromDate, int limit);
+
     ClassScheduleResponse getById(Long classScheduleId);
 
     /** Gym/coach edits capacity after the class is created. */

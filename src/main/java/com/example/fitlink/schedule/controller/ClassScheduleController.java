@@ -39,6 +39,22 @@ public class ClassScheduleController {
                 classScheduleService.listUpcomingForGym(gymId, fromDate != null ? fromDate : LocalDate.now()));
     }
 
+    /**
+     * Browse feed: what is on across every gym, soonest first.
+     *
+     * Mapped on the collection rather than /api/classes/upcoming — this app
+     * routes that to /api/classes/{classScheduleId} and then fails trying to
+     * parse "upcoming" as a Long.
+     */
+    @GetMapping("/api/classes")
+    public ResponseEntity<List<ClassScheduleResponse>> listUpcomingAcrossGyms(
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(defaultValue = "20") int limit) {
+        return ResponseEntity.ok(classScheduleService.listUpcomingAcrossGyms(
+                fromDate != null ? fromDate : LocalDate.now(), limit));
+    }
+
     @GetMapping("/api/classes/{classScheduleId}")
     public ResponseEntity<ClassScheduleResponse> getById(@PathVariable Long classScheduleId) {
         return ResponseEntity.ok(classScheduleService.getById(classScheduleId));
@@ -48,7 +64,8 @@ public class ClassScheduleController {
     public ResponseEntity<Void> register(
             @PathVariable Long classScheduleId,
             @RequestBody RegisterForClassRequest request) {
-        classRegistrationService.register(classScheduleId, request.clientProfileId(), request.promoCode());
+        classRegistrationService.register(classScheduleId, request.clientProfileId(),
+                request.promoCode(), request.paymentMethod());
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 

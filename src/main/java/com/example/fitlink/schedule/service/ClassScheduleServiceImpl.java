@@ -1,5 +1,6 @@
 package com.example.fitlink.schedule.service;
 
+import com.example.fitlink.booking.service.AvailabilityServiceImpl;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.notification.CreditNotifier;
@@ -47,6 +48,13 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
         Gym gym = gymRepository.findById(gymId)
                 .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + gymId));
 
+        // A gym in debt is stopped like anyone else: no new classes on sale
+        // until the penalty balance is cleared.
+        if (penaltyService.gymHasUnpaidBalance(gymId)) {
+            throw new ConflictException(
+                    "You have an unpaid penalty balance. Settle it before scheduling classes.");
+        }
+
         CoachProfile coach = null;
         if (request.coachProfileId() != null) {
             coach = coachProfileRepository.findById(request.coachProfileId())
@@ -85,6 +93,13 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
         return classScheduleRepository
                 .findByGymIdAndClassDateGreaterThanEqualOrderByClassDateAscStartTimeAsc(gymId, fromDate)
                 .stream().map(this::toResponse).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ClassScheduleResponse> listUpcomingAcrossGyms(LocalDate fromDate, int limit) {
+        return classScheduleRepository.findUpcomingAcrossGyms(fromDate)
+                .stream().limit(limit).map(this::toResponse).toList();
     }
 
     @Override
@@ -170,9 +185,19 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
         if (!Boolean.TRUE.equals(schedule.getIsActive())) {
             throw new ConflictException("This class is already deactivated.");
         }
+        // Held to the same notice window as a coach withdrawing a slot: clients
+        // get real warning, not a cancellation an hour before they were due to
+        // turn up. This is a hard refusal, not a penalty — a gym that pulls a
+        // class inside the window has to honour it.
         LocalDateTime classStart = LocalDateTime.of(schedule.getClassDate(), schedule.getStartTime());
-        if (classStart.isBefore(LocalDateTime.now())) {
-            throw new ConflictException("Cannot deactivate a class that has already started.");
+        LocalDateTime cutoff = classStart.minusHours(AvailabilityServiceImpl.CANCELLATION_NOTICE_HOURS);
+        if (!LocalDateTime.now().isBefore(cutoff)) {
+            throw new ConflictException(
+                    classStart.isBefore(LocalDateTime.now())
+                        ? "Cannot deactivate a class that has already started."
+                        : "Classes can only be deactivated up to "
+                            + AvailabilityServiceImpl.CANCELLATION_NOTICE_HOURS
+                            + " hours before they start.");
         }
 
         for (ClassRegistration reg : classRegistrationRepository.findByClassScheduleId(classScheduleId)) {
@@ -195,7 +220,10 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
         schedule.setIsActive(false);
         ClassSchedule saved = classScheduleRepository.save(schedule);
 
-        penaltyService.chargeGymForClassDeactivation(saved);
+        // No late-deactivation penalty any more: deactivating inside the notice
+        // window is refused outright above, so there is no late case left to
+        // charge for. PenaltyService.chargeGymForClassDeactivation is retained
+        // but no longer called from here.
 
         return toResponse(saved);
     }
@@ -220,7 +248,8 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
                 s.getCoachProfile() != null ? s.getCoachProfile().getUser().getFullName() : null,
                 s.getIsActive(),
                 s.getCoachAssignmentStatus() != null ? s.getCoachAssignmentStatus().name() : null,
-                s.getGym() != null ? s.getGym().getBusinessName() : null
+                s.getGym() != null ? s.getGym().getBusinessName() : null,
+                s.getGym() != null ? s.getGym().getId() : null
         );
     }
 }

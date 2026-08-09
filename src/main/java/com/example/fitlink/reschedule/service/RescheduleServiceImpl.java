@@ -37,6 +37,7 @@ class RescheduleServiceImpl {
     private final BookingRepository bookingRepository;
     private final AvailabilitySlotRepository availabilitySlotRepository;
     private final NotificationService notificationService;
+    private final com.example.fitlink.booking.service.SlotCapacityService slotCapacityService;
 
     @Transactional
     RescheduleRequestResponse propose(Long bookingId, ProposeRescheduleRequest request) {
@@ -59,23 +60,23 @@ class RescheduleServiceImpl {
         if (!proposedSlot.getCoach().getId().equals(booking.getCoach().getId())) {
             throw new ConflictException("The proposed slot must belong to the same coach.");
         }
-        if (Boolean.TRUE.equals(proposedSlot.getIsBooked())) {
+        if (slotCapacityService.isFull(proposedSlot)) {
             throw new ConflictException("That slot is no longer available.");
         }
         if (proposedSlot.getId().equals(booking.getAvailabilitySlot().getId())) {
             throw new ConflictException("That's already the current time for this session.");
         }
 
-        // Reserve it immediately so it can't be double-booked while pending.
-        proposedSlot.setIsBooked(true);
-        availabilitySlotRepository.save(proposedSlot);
-
-        RescheduleRequest saved = rescheduleRequestRepository.save(RescheduleRequest.builder()
+        // Saving the request is what reserves the seat — a pending proposal
+        // counts toward the slot's capacity, so nobody else can take the last
+        // one while this is outstanding.
+        RescheduleRequest saved = rescheduleRequestRepository.saveAndFlush(RescheduleRequest.builder()
                 .booking(booking)
                 .proposedSlot(proposedSlot)
                 .requestedBy(requester)
                 .status(RescheduleStatus.PENDING)
                 .build());
+        slotCapacityService.refreshFullFlag(proposedSlot);
 
         Long notifyUserId = requester == RescheduleRequester.CLIENT
                 ? booking.getCoach().getUser().getId()
@@ -103,7 +104,6 @@ class RescheduleServiceImpl {
         AvailabilitySlot oldSlot = booking.getAvailabilitySlot();
         AvailabilitySlot newSlot = req.getProposedSlot();
 
-        freeSlot(oldSlot);
         booking.setAvailabilitySlot(newSlot);
         booking.setScheduledStart(LocalDateTime.of(newSlot.getSlotDate(), newSlot.getStartTime()));
         booking.setScheduledEnd(LocalDateTime.of(newSlot.getSlotDate(), newSlot.getEndTime()));
@@ -112,6 +112,12 @@ class RescheduleServiceImpl {
         req.setStatus(RescheduleStatus.APPROVED);
         req.setRespondedAt(LocalDateTime.now());
         rescheduleRequestRepository.save(req);
+
+        // The seat the pending proposal held on newSlot is now held by the
+        // booking itself, and oldSlot has one back — recompute both only once
+        // neither change is still sitting in the persistence context.
+        freeSlot(oldSlot);
+        freeSlot(newSlot);
 
         notifyOriginator(req, "Reschedule approved",
                 "Your proposed new time for the session on " + newSlot.getSlotDate() + " was approved.");
@@ -124,10 +130,10 @@ class RescheduleServiceImpl {
         RescheduleRequest req = requireLiveRequest(requestId);
         requireOtherParty(req.getBooking(), req.getRequestedBy(), RescheduleRequester.valueOf(approverRole), approverProfileId);
 
-        freeSlot(req.getProposedSlot());
         req.setStatus(RescheduleStatus.REJECTED);
         req.setRespondedAt(LocalDateTime.now());
         rescheduleRequestRepository.save(req);
+        freeSlot(req.getProposedSlot());
 
         notifyOriginator(req, "Reschedule rejected",
                 "Your proposed new time was rejected. The original session time stays as booked.");
@@ -142,9 +148,17 @@ class RescheduleServiceImpl {
 
     // ── helpers ──────────────────────────────────────────────────────────
 
+    /**
+     * Recomputes the slot's "no seats left" flag.
+     *
+     * Flushes first: the caller has just changed a request's status or a
+     * booking's slot, and the seat count is a query — it would still see the
+     * pre-change rows otherwise.
+     */
     private void freeSlot(AvailabilitySlot slot) {
-        slot.setIsBooked(false);
-        availabilitySlotRepository.save(slot);
+        rescheduleRequestRepository.flush();
+        bookingRepository.flush();
+        slotCapacityService.refreshFullFlag(slot);
     }
 
     private void notifyOriginator(RescheduleRequest req, String subject, String message) {

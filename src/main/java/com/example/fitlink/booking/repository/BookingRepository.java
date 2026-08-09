@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 public interface BookingRepository extends JpaRepository<Booking, Long> {
@@ -17,6 +18,36 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     @Query("SELECT b FROM Booking b WHERE b.coach.id = :coachId ORDER BY b.scheduledStart DESC")
     List<Booking> findByCoachIdOrderByScheduledStartDesc(@Param("coachId") Long coachId);
+
+    /** Seats a slot has given out. A cancelled booking gives its seat back,
+     *  which is why it is excluded rather than counted. */
+    @Query("""
+            SELECT COUNT(b) FROM Booking b
+            WHERE b.availabilitySlot.id = :slotId
+              AND b.status <> 'CANCELLED'
+            """)
+    int countLiveBySlotId(@Param("slotId") Long slotId);
+
+    /** Batch form of countLiveBySlotId, so listing a month of slots is one
+     *  query rather than one per slot. Slots with no bookings are absent. */
+    @Query("""
+            SELECT b.availabilitySlot.id, COUNT(b) FROM Booking b
+            WHERE b.availabilitySlot.id IN :slotIds
+              AND b.status <> 'CANCELLED'
+            GROUP BY b.availabilitySlot.id
+            """)
+    List<Object[]> countLiveBySlotIds(@Param("slotIds") Collection<Long> slotIds);
+
+    /** Guards the same client taking two seats on one group slot. */
+    @Query("""
+            SELECT CASE WHEN COUNT(b) > 0 THEN true ELSE false END
+            FROM Booking b
+            WHERE b.availabilitySlot.id = :slotId
+              AND b.client.id           = :clientId
+              AND b.status             <> 'CANCELLED'
+            """)
+    boolean existsLiveBySlotIdAndClientId(@Param("slotId") Long slotId,
+                                          @Param("clientId") Long clientId);
 
     /**
      * Spring Data JPA automatically calls .name() on the SessionType enum
@@ -121,4 +152,14 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             @Param("clientId") Long clientId,
             @Param("start")    LocalDateTime start,
             @Param("end")      LocalDateTime end);
+
+    /** Cash sessions with this coach awaiting their confirmation of receipt. */
+    @Query("SELECT b FROM Booking b WHERE b.availabilitySlot.coach.id = :coachId "
+            + "AND b.paymentConfirmationStatus = 'PENDING' ORDER BY b.availabilitySlot.slotDate, b.availabilitySlot.startTime")
+    List<Booking> findPendingPaymentByCoachId(@Param("coachId") Long coachId);
+
+    /** Same, for every coach at a gym — the gym settles cash for its own coaches. */
+    @Query("SELECT b FROM Booking b WHERE b.availabilitySlot.coach.affiliatedGym.id = :gymId "
+            + "AND b.paymentConfirmationStatus = 'PENDING' ORDER BY b.availabilitySlot.slotDate, b.availabilitySlot.startTime")
+    List<Booking> findPendingPaymentByGymId(@Param("gymId") Long gymId);
 }

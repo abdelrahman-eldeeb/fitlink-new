@@ -140,11 +140,23 @@ class PenaltyAppealServiceImpl implements PenaltyAppealService {
                     CoachProfile beneficiary = charge.getCoach();
                     beneficiary.setCreditBalance(beneficiary.getCreditBalance().subtract(amount));
                     coachProfileRepository.save(beneficiary);
+                    // Money leaving a balance with no explanation is the one
+                    // change nobody should have to discover for themselves.
+                    notificationService.notify(beneficiary.getUser().getId(),
+                            "Compensation reversed",
+                            "A late-cancellation fee you were compensated for was appealed "
+                                    + "successfully, so " + amount + " has been taken back out "
+                                    + "of your credit.");
                 }
                 if (charge.getGym() != null) {
                     Gym beneficiary = charge.getGym();
                     beneficiary.setCreditBalance(beneficiary.getCreditBalance().subtract(amount));
                     gymRepository.save(beneficiary);
+                    notificationService.notify(beneficiary.getManager().getId(),
+                            "Compensation reversed",
+                            "A late-cancellation fee you were compensated for was appealed "
+                                    + "successfully, so " + amount + " has been taken back out "
+                                    + "of your credit.");
                 }
             }
             case COACH -> {

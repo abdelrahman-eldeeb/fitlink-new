@@ -15,7 +15,23 @@ public final class BookingDtos {
     public record CreateAvailabilitySlotRequest(
             LocalDate slotDate,
             LocalTime startTime,
-            LocalTime endTime
+            LocalTime endTime,
+            Integer maxClients,  // null = 1, the individual-session default
+            /**
+             * "IN_PERSON" | "ONLINE"; null defaults to IN_PERSON.
+             *
+             * A gym-affiliated coach may only add ONLINE slots — their in-person
+             * schedule belongs to the gym, which generates it from working hours.
+             */
+            String deliveryMode
+    ) {
+    }
+
+    /** Partial edit of an existing slot — any null field is left alone. */
+    public record UpdateAvailabilitySlotRequest(
+            LocalTime startTime,
+            LocalTime endTime,
+            Integer maxClients
     ) {
     }
 
@@ -24,7 +40,10 @@ public final class BookingDtos {
             LocalDate slotDate,
             LocalTime startTime,
             LocalTime endTime,
-            Boolean isBooked   // US-43a — included so a booked slot can offer "Join Waitlist" instead of "Book"
+            Boolean isBooked,   // US-43a — no seats left, so offer "Join Waitlist" instead of "Book"
+            Integer maxClients,
+            Integer bookedCount,
+            String deliveryMode
     ) {
     }
 

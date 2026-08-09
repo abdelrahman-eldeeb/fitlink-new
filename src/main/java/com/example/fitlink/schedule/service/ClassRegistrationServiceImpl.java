@@ -1,6 +1,8 @@
 package com.example.fitlink.schedule.service;
 
 import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.common.model.PaymentConfirmationStatus;
+import com.example.fitlink.schedule.model.ClassPaymentMethod;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.loyalty.service.LoyaltyPointsService;
 import com.example.fitlink.penalty.service.PenaltyService;
@@ -48,7 +50,10 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
 
     @Override
     @Transactional
-    public void register(Long classScheduleId, Long clientProfileId, String promoCode) {
+    public void register(Long classScheduleId, Long clientProfileId, String promoCode,
+                         String paymentMethod) {
+        ClassPaymentMethod method = "CASH".equalsIgnoreCase(paymentMethod)
+                ? ClassPaymentMethod.CASH : ClassPaymentMethod.VISA;
         ClassSchedule classSchedule = classScheduleRepository.findById(classScheduleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Class schedule not found: " + classScheduleId));
         ClientProfile client = clientProfileRepository.findById(clientProfileId)
@@ -103,6 +108,11 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
                 .client(client)
                 .build());
         registration.setStatus(RegistrationStatus.REGISTERED);
+        registration.setPaymentMethod(method);
+        // Cash is only money once the gym says it arrived; card settles at once.
+        registration.setPaymentConfirmationStatus(method == ClassPaymentMethod.CASH
+                ? PaymentConfirmationStatus.PENDING
+                : PaymentConfirmationStatus.CONFIRMED);
         registration = classRegistrationRepository.save(registration);
 
         // US-17 — analytics/audit only; the class price itself isn't adjusted anywhere

@@ -8,6 +8,24 @@
       "port": 5174
     },
     {
+      "name": "frontend-tunnel",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd /Users/deeebb/fitlink--frontend && TUNNEL=1 npx vite --port 5173"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "backend",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd /Users/deeebb/IdeaProjects/fitlink && JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw -o spring-boot:run"
+      ],
+      "port": 8080
+    },
+    {
       "name": "backend-verify",
       "runtimeExecutable": "bash",
       "runtimeArgs": [

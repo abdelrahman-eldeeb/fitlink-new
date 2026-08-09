@@ -1,6 +1,5 @@
 package com.example.fitlink.gym.service;
 
-import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.model.ApprovalStatus;
 import com.example.fitlink.gym.dto.GymDtos.*;
@@ -9,12 +8,15 @@ import com.example.fitlink.gym.repository.GymRepository;
 import com.example.fitlink.user.model.User;
 import com.example.fitlink.user.model.UserRole;
 import com.example.fitlink.user.repository.UserRepository;
+import com.example.fitlink.user.service.RegistrationValidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -23,16 +25,13 @@ public class GymServiceImpl implements GymService {
     private final GymRepository gymRepository;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final RegistrationValidator registrationValidator;
 
     @Override
     @Transactional
     public GymResponse registerGym(RegisterGymRequest request) {
-        if (userRepository.existsByEmail(request.email())) {
-            throw new ConflictException("An account with this email already exists.");
-        }
-        if (request.password() == null || request.password().length() < 8) {
-            throw new ConflictException("Password must be at least 8 characters.");
-        }
+        registrationValidator.validate(request.email(), request.password(),
+                request.phoneNumber(), request.dateOfBirth(), request.gender());
 
         User manager = userRepository.save(User.builder()
                 .googleId(request.googleId())
@@ -40,6 +39,8 @@ public class GymServiceImpl implements GymService {
                 .email(request.email())
                 .fullName(request.fullName())
                 .phoneNumber(request.phoneNumber())
+                .dateOfBirth(request.dateOfBirth())
+                .gender(request.gender())
                 .role(UserRole.GYM_MANAGER)
                 .build());
 
@@ -50,6 +51,7 @@ public class GymServiceImpl implements GymService {
                 .buildingNumber(request.buildingNumber())
                 .streetName(request.streetName())
                 .area(request.area())
+                .address(composeAddress(request))
                 .city(request.city())
                 .governorate(request.governorate())
                 .latitude(request.latitude())
@@ -105,6 +107,10 @@ public class GymServiceImpl implements GymService {
         if (request.bio() != null)            gym.setBio(request.bio());
         if (request.coverImage() != null)     gym.setCoverImage(request.coverImage());
         if (request.autoAssignCoaches() != null) gym.setAutoAssignCoaches(request.autoAssignCoaches());
+        // Keep the legacy display string in step with the structured parts it
+        // is derived from, otherwise an address edit leaves `address` stale.
+        gym.setAddress(composeAddress(gym.getBuildingNumber(), gym.getStreetName(),
+                gym.getArea(), gym.getCity()));
         return toResponse(gymRepository.save(gym));
     }
 
@@ -121,6 +127,26 @@ public class GymServiceImpl implements GymService {
     private Gym findGym(Long gymId) {
         return gymRepository.findById(gymId)
                 .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + gymId));
+    }
+
+    private String composeAddress(RegisterGymRequest request) {
+        return composeAddress(request.buildingNumber(), request.streetName(),
+                request.area(), request.city());
+    }
+
+    /**
+     * `gyms.address` predates the structured building/street/area columns but is
+     * still NOT NULL in the database and is still what GymResponse.address
+     * returns, so it has to be derived rather than left unset. Blank parts are
+     * skipped so a missing optional field can't produce ", , Alexandria".
+     */
+    private String composeAddress(String buildingNumber, String streetName,
+                                  String area, String city) {
+        String composed = Stream.of(buildingNumber, streetName, area, city)
+                .filter(part -> part != null && !part.isBlank())
+                .map(String::trim)
+                .collect(Collectors.joining(", "));
+        return composed.isEmpty() ? "—" : composed;
     }
 
     private GymResponse toResponse(Gym gym) {

@@ -18,8 +18,21 @@ public final class UserDtos {
     public record RegisterCoachRequest(
             String googleId, String password, String email, String fullName,
             String phoneNumber, String profileImageUrl, LocalDate dateOfBirth, String gender,
-            String bio, Integer experienceYears, String experienceDescription,
+            String bio,
+            /**
+             * Where the coach has trained, and for how long. Required at signup:
+             * experienceYears is derived from these, so there is no raw number to
+             * send. At least one entry must be present.
+             */
+            List<TrainingHistoryEntry> trainingHistory,
+            String experienceDescription,
+            /** Required at signup — a coach is not reviewable without one. */
             String certificationPdf,
+            /**
+             * Required (non-null): false means the coach declared independence,
+             * which is a valid answer. Null means the question was never answered
+             * and is rejected.
+             */
             Boolean isIndependent, Boolean offersOnline, String city,
             Long affiliatedGymId, String affiliatedGymName
     ) {}
@@ -88,7 +101,14 @@ public final class UserDtos {
     public record UpdateCoachProfileRequest(
             String bio,
             String photoImage,
-            Integer experienceYears,
+            /**
+             * Replace-all. Null leaves the existing history untouched, which is
+             * what the photo-only upload path relies on.
+             *
+             * experienceYears is deliberately absent: it is computed from these
+             * entries, so accepting a number here would let the two disagree.
+             */
+            List<TrainingHistoryEntry> trainingHistory,
             String experienceDescription,
             String city,
             Boolean blockJobOffers,
@@ -101,7 +121,9 @@ public final class UserDtos {
             String fullName,
             String bio,
             String photoImage,
+            /** Derived from trainingHistory — never set directly. */
             Integer experienceYears,
+            List<TrainingHistoryEntry> trainingHistory,
             String  experienceDescription,
             Boolean isIndependent,
             Boolean offersOnline,
@@ -121,6 +143,19 @@ public final class UserDtos {
             Long    affiliatedGymId,        // null unless affiliated with a platform gym (not free-text "Other")
             Boolean blockJobOffers,
             Integer minNoticeHours          // US-44 — null means no minimum notice required
+    ) {}
+
+    /**
+     * One place a coach trained clients. Exactly one of gymId / gymName is set:
+     * gymId when they picked a gym off the platform list, gymName when they
+     * typed somewhere that isn't on it.
+     */
+    public record TrainingHistoryEntry(
+            Long id,
+            Long gymId,
+            String gymName,      // free text on input; on output, always the display name
+            Integer startYear,
+            Integer endYear
     ) {}
 
     /** One trainer or gym the client names — either a platform record by id,

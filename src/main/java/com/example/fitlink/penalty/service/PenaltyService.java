@@ -24,9 +24,22 @@ public interface PenaltyService {
      *  deactivated within 2 hours of its start time. */
     void chargeGymForClassDeactivation(ClassSchedule schedule);
 
+    /** Client never handed over the cash they promised for a session — charged
+     *  the full unpaid amount, not a percentage of it. */
+    void chargeForUnpaidCashSession(Booking booking);
+
+    /** Same, for a class place taken on cash that never arrived. */
+    void chargeForUnpaidCashClass(ClassRegistration registration);
+
     /** US-22b — used by BookingService/ClassRegistrationService to block new bookings.
      *  True when the client's credit_balance has gone negative. */
     boolean hasUnpaidBalance(Long clientProfileId);
+
+    /** A negative balance is debt. Coaches and gyms are held to the same rule as
+     *  clients: owe money, and your actions on the platform stop until you pay. */
+    boolean coachHasUnpaidBalance(Long coachProfileId);
+
+    boolean gymHasUnpaidBalance(Long gymId);
 
     List<PenaltyChargeResponse> listForClient(Long clientProfileId);
 
@@ -47,6 +60,12 @@ public interface PenaltyService {
 
     /** Simulated payment, same convention as every other "pay" flow in this app. */
     PenaltyBalanceResponse payOff(Long clientProfileId);
+
+    /** Settle a coach's own penalties — the mirror of payOff for a coach. Without
+     *  this a coach blocked for debt would have no way back. */
+    PenaltyBalanceResponse payOffCoach(Long coachProfileId);
+
+    PenaltyBalanceResponse payOffGym(Long gymId);
 
     /** A coach's current penalty balance (negative = amount owed). */
     PenaltyBalanceResponse getCoachBalance(Long coachProfileId);

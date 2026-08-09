@@ -5,15 +5,22 @@ import java.util.List;
 public final class WorkingHoursDtos {
     private WorkingHoursDtos() {}
 
-    /** One entry per working day. slotsPerHour controls granularity:
-     *  1 = hourly (60-min slots), 2 = half-hourly (30-min), etc. */
+    /**
+     * One entry per working day per delivery mode — a coach who works mornings
+     * in person and evenings online sends two entries for that day.
+     *
+     * slotDurationMinutes replaces the old slotsPerHour: a shift is divided into
+     * slots of that length, and if the last one doesn't fit, it is generated
+     * with whatever time is actually left rather than dropped.
+     */
     public record SetWorkingHoursRequest(List<WorkingDayEntry> days) {
         public record WorkingDayEntry(
                 String dayOfWeek,
                 String startTime,  // "HH:mm"
                 String endTime,    // "HH:mm"
-                Integer slotsPerHour,
-                Integer maxClientsPerSlot
+                Integer slotDurationMinutes,
+                Integer maxClientsPerSlot,
+                String deliveryMode   // "IN_PERSON" | "ONLINE"; defaults to IN_PERSON
         ) {}
     }
 
@@ -22,7 +29,8 @@ public final class WorkingHoursDtos {
             String dayOfWeek,
             String startTime,
             String endTime,
-            int slotsPerHour,
-            int maxClientsPerSlot
+            int slotDurationMinutes,
+            int maxClientsPerSlot,
+            String deliveryMode
     ) {}
 }

@@ -27,6 +27,19 @@ final class TrendBucketUtil {
         LocalDate today = LocalDate.now();
 
         switch (period) {
+            case DAY -> {
+                // Three-hour blocks across the day: hourly would be 24 mostly
+                // empty columns on a phone-width chart.
+                DateTimeFormatter fmt = DateTimeFormatter.ofPattern("HH:mm");
+                for (int h = 0; h < 24; h += 3) {
+                    buckets.put(LocalDate.now().atStartOfDay().plusHours(h).format(fmt), BigDecimal.ZERO);
+                }
+                for (Entry e : entries) {
+                    int block = (e.timestamp().getHour() / 3) * 3;
+                    String key = LocalDate.now().atStartOfDay().plusHours(block).format(fmt);
+                    if (buckets.containsKey(key)) buckets.merge(key, e.amount(), BigDecimal::add);
+                }
+            }
             case WEEK -> {
                 DateTimeFormatter fmt = DateTimeFormatter.ofPattern("EEE d");
                 for (int i = 6; i >= 0; i--) buckets.put(today.minusDays(i).format(fmt), BigDecimal.ZERO);

@@ -99,7 +99,11 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
         return new CoachProfileResponse(
                 c.getId(), c.getUser().getId(), c.getUser().getFullName(), c.getBio(),
                 c.getPhotoImage(),
-                c.getExperienceYears(), c.getExperienceDescription(),
+                c.getExperienceYears(),
+                // Admin approval screens don't render the history, so the extra
+                // per-coach query isn't worth paying for on a list endpoint.
+                List.of(),
+                c.getExperienceDescription(),
                 c.getIsIndependent(), c.getOffersOnline(), c.getCity(),
                 c.getApprovalStatus().name(), pendingRejection, specialtyNames,
                 c.getGymRevenueSharePercentage(),

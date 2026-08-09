@@ -18,7 +18,7 @@ The prior hand-maintained version was stale in several places. What it got wrong
 |---|---|
 | "57 tables" | 58 — the table inventory itself was right, the count was off |
 | `bookings` "unchanged from the prior pull" | Missing 6 columns: `completed_by`, `client_package_id`, `coach_assignment_pending`, `client_membership_id`, `reminder_sent_at`, `payment_method` |
-| `bookings.availability_slot_id` is `UNIQUE` | It is a **partial** unique index (`uq_bookings_slot … WHERE status <> 'CANCELLED'`). A cancelled booking releases its slot — see the note under `bookings` |
+| `bookings.availability_slot_id` is `UNIQUE` | It is a **partial** unique index, and on `(availability_slot_id, client_profile_id)` since Phase P (`uq_bookings_slot_client … WHERE status <> 'CANCELLED'`). A slot seats `max_clients` different people; a cancelled booking releases that client's seat — see the note under `bookings` |
 | `client_profiles` "unchanged" | Missing 5 columns: `credit_balance`, `block_coach_inquiries`, `city`, `referral_code`, `loyalty_points` |
 | `coach_profiles` | Missing 10 columns, from `affiliated_gym_name` through `allow_client_workout_logging` |
 | `gyms` | Missing `average_rating`, `rating_count`, `bio`, `auto_assign_coaches`, `credit_balance` |
@@ -464,7 +464,9 @@ One row per coach per weekday — no split morning/evening shifts.
 
 CHECK: `end_time > start_time`.
 
-`max_clients` is not read by booking logic — it is dead metadata, not group booking.
+`max_clients` is the slot's seat count (Phase P). A seat is taken by a live booking or a
+pending reschedule proposal; `is_booked` is the derived "no seats left" flag, kept in step
+by `SlotCapacityService`, not a record of whether anyone booked.
 
 ### class_schedules
 | Column | Type | Null | Default | Key |
@@ -565,11 +567,17 @@ CHECK: `requested_by` ∈ CLIENT/COACH · `status` ∈ PENDING/APPROVED/REJECTED
 | reminder_sent_at | timestamp | YES | | |
 | payment_method | varchar(12) | YES | | |
 
-**Slot uniqueness is partial**:
-`CREATE UNIQUE INDEX uq_bookings_slot ON bookings (availability_slot_id) WHERE status <> 'CANCELLED'`.
-So a slot may hold at most one live (CONFIRMED or COMPLETED) booking, and cancelling
-frees it for re-booking. The JPA mapping declares `unique = true` on the join column,
-which is only a mapping hint — the database is the partial index above.
+**Slot uniqueness is partial, and per client since Phase P**:
+`CREATE UNIQUE INDEX uq_bookings_slot_client ON bookings (availability_slot_id,
+client_profile_id) WHERE status <> 'CANCELLED'`.
+So one client may hold at most one live (CONFIRMED or COMPLETED) booking on a slot, and
+cancelling frees their seat for re-booking. How many *different* clients a slot takes is
+`availability_slots.max_clients`, enforced in `SlotCapacityService`, not by an index. The
+JPA mapping declares `unique = true` on the join column, which is only a stale mapping
+hint — the database is the partial index above.
+
+Before Phase P this index was `uq_bookings_slot ON bookings (availability_slot_id)`, which
+capped every slot at one live booking whatever `max_clients` said.
 
 CHECK: `scheduled_end > scheduled_start` · `price >= 0` · `status` ∈
 CONFIRMED/CANCELLED/COMPLETED · `completed_by` ∈ COACH/CLIENT/SYSTEM · `session_type` ∈

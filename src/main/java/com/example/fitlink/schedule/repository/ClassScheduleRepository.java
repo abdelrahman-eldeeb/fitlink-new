@@ -20,6 +20,21 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
             @Param("gymId") Long gymId,
             @Param("fromDate") LocalDate fromDate);
 
+    /**
+     * Upcoming classes across every gym, for the client's browse rail.
+     *
+     * Deactivated classes are excluded here rather than filtered afterwards: a
+     * cancelled class is not something to advertise, and paging a list that is
+     * later thinned client-side gives the wrong count.
+     */
+    @Query("""
+            SELECT cs FROM ClassSchedule cs
+            WHERE cs.classDate >= :fromDate
+              AND cs.isActive = true
+            ORDER BY cs.classDate ASC, cs.startTime ASC
+            """)
+    List<ClassSchedule> findUpcomingAcrossGyms(@Param("fromDate") LocalDate fromDate);
+
     /** US-57d — every class currently assigned to this coach, newest first.
      *  Rejected assignments are absent because rejecting clears the coach. */
     @Query("""

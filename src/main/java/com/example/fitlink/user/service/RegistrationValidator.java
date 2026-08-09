@@ -1,0 +1,52 @@
+package com.example.fitlink.user.service;
+
+import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.user.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+import java.time.LocalDate;
+import java.time.Period;
+import java.util.regex.Pattern;
+
+/**
+ * The registration rules every signup path shares, regardless of role.
+ *
+ * This lives outside AuthServiceImpl because gym-manager signup runs through
+ * GymServiceImpl instead, and previously enforced a weaker, hand-rolled subset
+ * (email uniqueness + an 8-character password) — so gym managers could register
+ * with passwords and phone numbers that would have been rejected for a client
+ * or a coach. Both callers now go through here.
+ */
+@Component
+@RequiredArgsConstructor
+public class RegistrationValidator {
+
+    private final UserRepository userRepository;
+
+    private static final Pattern PHONE_PATTERN =
+            Pattern.compile("^01[0125][0-9]{8}$");
+    private static final Pattern PASSWORD_PATTERN =
+            Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z\\d]).{9,}$");
+
+    public void validate(String email, String password,
+                         String phone, LocalDate dob, String gender) {
+        if (userRepository.existsByEmail(email))
+            throw new ConflictException("An account with this email already exists.");
+        if (password == null || !PASSWORD_PATTERN.matcher(password).matches())
+            throw new ConflictException(
+                    "Password must be at least 9 characters and include uppercase, " +
+                    "lowercase, a number, and a special character.");
+        if (phone == null || !PHONE_PATTERN.matcher(phone).matches())
+            throw new ConflictException(
+                    "Phone must be a valid Egyptian mobile number (e.g. 01012345678).");
+        if (userRepository.existsByPhoneNumber(phone))
+            throw new ConflictException("This phone number is already registered.");
+        if (dob == null || dob.isAfter(LocalDate.now()))
+            throw new ConflictException("Date of birth is required and cannot be in the future.");
+        if (Period.between(dob, LocalDate.now()).getYears() < 16)
+            throw new ConflictException("You must be at least 16 years old to register.");
+        if (gender == null || (!gender.equalsIgnoreCase("male") && !gender.equalsIgnoreCase("female")))
+            throw new ConflictException("Gender is required.");
+    }
+}

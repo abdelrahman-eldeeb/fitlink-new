@@ -53,6 +53,12 @@ class GymPenaltyController {
     }
 
     /** Simulated cash-out of a positive credit balance. */
+    /** Settle what this gym owes, so its blocked actions unblock. */
+    @PostMapping("/pay")
+    public ResponseEntity<PenaltyBalanceResponse> payOff(@PathVariable Long gymId) {
+        return ResponseEntity.ok(penaltyService.payOffGym(gymId));
+    }
+
     @PostMapping("/redeem")
     public ResponseEntity<PenaltyBalanceResponse> redeem(@PathVariable Long gymId) {
         return ResponseEntity.ok(penaltyService.redeemGymCredit(gymId));
@@ -84,6 +90,12 @@ class CoachPenaltyController {
     }
 
     /** Simulated cash-out of a positive credit balance. */
+    /** Settle what this coach owes, so their blocked actions unblock. */
+    @PostMapping("/pay")
+    public ResponseEntity<PenaltyBalanceResponse> payOff(@PathVariable Long coachProfileId) {
+        return ResponseEntity.ok(penaltyService.payOffCoach(coachProfileId));
+    }
+
     @PostMapping("/redeem")
     public ResponseEntity<PenaltyBalanceResponse> redeem(@PathVariable Long coachProfileId) {
         return ResponseEntity.ok(penaltyService.redeemCoachCredit(coachProfileId));

@@ -52,15 +52,31 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        // Vite's default dev port is 5173, but it auto-increments
-        // (5174, 5175...) if 5173 is already taken when you start it -
-        // covering a small range here so a second terminal/tab doesn't
-        // silently break this again.
-        config.setAllowedOrigins(List.of(
-                "http://localhost:5173",
-                "http://localhost:5174",
-                "http://localhost:5175",
-                "http://127.0.0.1:5173"
+        /*
+         * Patterns, not a fixed list of "http://localhost:517x".
+         *
+         * The old list broke every write from a phone in a way that looked
+         * like it should have worked: a same-origin GET sends no Origin
+         * header at all, so Spring never treats it as a CORS request and it
+         * sails through — but a same-origin PATCH/POST/PUT/DELETE *always*
+         * carries Origin. Served over a LAN IP or an ngrok tunnel, that
+         * Origin wasn't on the list, so reads returned 200 and every write
+         * returned 403. (The list also had a trailing slash on the
+         * 192.168.8.254 entry, which no Origin header ever has, so that
+         * entry could never match anything.)
+         *
+         * Nothing here relies on cookies — the session lives in localStorage
+         * — so allowCredentials stays off and these patterns are safe.
+         */
+        config.setAllowedOriginPatterns(List.of(
+                "http://localhost:*",
+                "http://127.0.0.1:*",
+                "http://192.168.*:*",   // phone or laptop on the same Wi-Fi
+                "http://10.*:*",
+                "https://*.ngrok-free.dev",
+                "https://*.ngrok-free.app",
+                "https://*.ngrok.app",
+                "https://*.ngrok.io"
         ));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));

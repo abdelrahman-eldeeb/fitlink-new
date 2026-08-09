@@ -3,7 +3,10 @@ package com.example.fitlink.booking.service;
 import com.example.fitlink.booking.dto.BookingDtos.*;
 import com.example.fitlink.booking.model.AvailabilitySlot;
 import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
+import com.example.fitlink.sessiontype.service.SessionPricingResolver;
+import com.example.fitlink.workinghours.model.DeliveryMode;
 import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.penalty.service.PenaltyService;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.CoachProfileRepository;
@@ -15,6 +18,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -22,34 +26,127 @@ public class AvailabilityServiceImpl implements AvailabilityService {
 
     private final AvailabilitySlotRepository availabilitySlotRepository;
     private final CoachProfileRepository     coachProfileRepository;
+    private final SlotCapacityService        slotCapacityService;
+    private final SessionPricingResolver     sessionPricing;
+    private final PenaltyService             penaltyService;
 
     /** A slot can be withdrawn until 6 hours before it starts, so a client
      *  browsing that slot isn't left with a same-morning withdrawal. */
-    static final int CANCELLATION_NOTICE_HOURS = 6;
+    public static final int CANCELLATION_NOTICE_HOURS = 6;
 
     @Override
     @Transactional
     public void cancelSlot(Long coachProfileId, Long slotId) {
-        AvailabilitySlot slot = availabilitySlotRepository.findById(slotId)
-                .orElseThrow(() -> new ResourceNotFoundException("Slot not found: " + slotId));
+        AvailabilitySlot slot = requireOwnSlot(coachProfileId, slotId);
 
-        if (!slot.getCoach().getId().equals(coachProfileId)) {
-            throw new ConflictException("This slot doesn't belong to you.");
-        }
-        if (Boolean.TRUE.equals(slot.getIsBooked())) {
+        if (slotCapacityService.seatsTaken(slotId) > 0) {
             throw new ConflictException(
                     "This slot is booked. Cancel the session itself rather than the slot.");
         }
+        requireNoticeWindow(slot, "cancelled");
 
+        availabilitySlotRepository.delete(slot);
+    }
+
+    @Override
+    @Transactional
+    public AvailabilitySlotResponse updateSlot(Long coachProfileId, Long slotId,
+                                               UpdateAvailabilitySlotRequest request) {
+        AvailabilitySlot slot = requireOwnSlot(coachProfileId, slotId);
+        int taken = slotCapacityService.seatsTaken(slotId);
+
+        boolean retiming = (request.startTime() != null && !request.startTime().equals(slot.getStartTime()))
+                || (request.endTime() != null && !request.endTime().equals(slot.getEndTime()));
+        if (retiming) {
+            // Moving a slot somebody has booked would silently move their
+            // session — that's what a reschedule request is for.
+            if (taken > 0) {
+                throw new ConflictException(
+                        "This slot is booked. Reschedule the session instead of retiming the slot.");
+            }
+            requireNoticeWindow(slot, "changed");
+
+            LocalTime start = request.startTime() != null ? request.startTime() : slot.getStartTime();
+            LocalTime end   = request.endTime()   != null ? request.endTime()   : slot.getEndTime();
+            if (!end.isAfter(start)) {
+                throw new ConflictException("End time must be after start time.");
+            }
+            if (!start.equals(slot.getStartTime())
+                    && availabilitySlotRepository.existsByCoachIdAndSlotDateAndStartTime(
+                            coachProfileId, slot.getSlotDate(), start)) {
+                throw new ConflictException(
+                        "There's already a slot for this coach at " + slot.getSlotDate() + " " + start);
+            }
+            slot.setStartTime(start);
+            slot.setEndTime(end);
+        }
+
+        if (request.maxClients() != null) {
+            int max = request.maxClients();
+            if (max < 1) {
+                throw new ConflictException("A slot has to seat at least one client.");
+            }
+            // Raising capacity is always safe. Lowering it below the people
+            // already in would mean un-booking somebody.
+            if (max < taken) {
+                throw new ConflictException(
+                        "This slot already has " + taken + " booked — it can't be capped below that.");
+            }
+            slot.setMaxClients(max);
+        }
+
+        AvailabilitySlot saved = availabilitySlotRepository.save(slot);
+        slotCapacityService.refreshFullFlag(saved);
+        return toResponse(saved, taken);
+    }
+
+    /**
+     * Which modes a coach may publish for themselves.
+     *
+     * An independent coach runs their own diary, so they add in-person and
+     * online slots separately, as they choose. A gym-affiliated coach only adds
+     * online: their in-person hours are the gym's to schedule (the gym generates
+     * them from working hours), and letting the coach add in-person slots on top
+     * would put two owners on the same physical calendar.
+     */
+    private DeliveryMode resolveDeliveryMode(CoachProfile coach, String requested) {
+        boolean gymAffiliated = coach.getAffiliatedGym() != null;
+
+        if (requested == null) {
+            return gymAffiliated ? DeliveryMode.ONLINE : DeliveryMode.IN_PERSON;
+        }
+
+        DeliveryMode mode;
+        try {
+            mode = DeliveryMode.valueOf(requested.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new ConflictException("Delivery mode must be IN_PERSON or ONLINE.");
+        }
+
+        if (gymAffiliated && mode == DeliveryMode.IN_PERSON) {
+            throw new ConflictException(
+                    "Your gym schedules your in-person sessions. You can add online slots here.");
+        }
+        return mode;
+    }
+
+    private AvailabilitySlot requireOwnSlot(Long coachProfileId, Long slotId) {
+        AvailabilitySlot slot = availabilitySlotRepository.findById(slotId)
+                .orElseThrow(() -> new ResourceNotFoundException("Slot not found: " + slotId));
+        if (!slot.getCoach().getId().equals(coachProfileId)) {
+            throw new ConflictException("This slot doesn't belong to you.");
+        }
+        return slot;
+    }
+
+    private void requireNoticeWindow(AvailabilitySlot slot, String verb) {
         LocalDateTime start  = LocalDateTime.of(slot.getSlotDate(), slot.getStartTime());
         LocalDateTime cutoff = start.minusHours(CANCELLATION_NOTICE_HOURS);
         if (!LocalDateTime.now().isBefore(cutoff)) {
             throw new ConflictException(
-                    "Slots can only be cancelled up to " + CANCELLATION_NOTICE_HOURS
+                    "Slots can only be " + verb + " up to " + CANCELLATION_NOTICE_HOURS
                             + " hours before they start.");
         }
-
-        availabilitySlotRepository.delete(slot);
     }
 
     @Override
@@ -60,6 +157,27 @@ public class AvailabilityServiceImpl implements AvailabilityService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Coach not found: " + coachProfileId));
 
+        // Debt stops the platform for a coach exactly as it does for a client:
+        // no new availability until what they owe is cleared.
+        if (penaltyService.coachHasUnpaidBalance(coachProfileId)) {
+            throw new ConflictException(
+                    "You have an unpaid penalty balance. Settle it before publishing availability.");
+        }
+
+        DeliveryMode mode = resolveDeliveryMode(coach, request.deliveryMode());
+
+        // A slot with no price is unbookable and invisible in search, so it is
+        // refused at the point of creation rather than published as a slot that
+        // silently goes nowhere. Checked per mode: online and in-person are
+        // priced separately, so pricing one does not license the other.
+        if (!sessionPricing.isPricedFor(coach, mode)) {
+            throw new ConflictException(
+                    "Set your " + sessionPricing.priceLabelFor(mode)
+                            + " price before publishing availability.");
+        }
+
+        // One slot per coach per start time regardless of mode — a coach can't
+        // take an online client and an in-person client at the same moment.
         if (availabilitySlotRepository.existsByCoachIdAndSlotDateAndStartTime(
                 coachProfileId, request.slotDate(), request.startTime())) {
             throw new ConflictException(
@@ -73,10 +191,12 @@ public class AvailabilityServiceImpl implements AvailabilityService {
                         .slotDate(request.slotDate())
                         .startTime(request.startTime())
                         .endTime(request.endTime())
+                        .maxClients(request.maxClients() == null ? 1 : Math.max(1, request.maxClients()))
+                        .deliveryMode(mode)
                         .isBooked(false)
                         .build());
 
-        return toResponse(slot);
+        return toResponse(slot, 0);
     }
 
     @Override
@@ -87,11 +207,8 @@ public class AvailabilityServiceImpl implements AvailabilityService {
         LocalDate effectiveDate = fromDate != null && fromDate.isAfter(LocalDate.now())
                 ? fromDate
                 : LocalDate.now();
-        return availabilitySlotRepository
-                .findUpcomingOpenSlots(coachProfileId, effectiveDate, LocalTime.now())
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        return withSeatCounts(availabilitySlotRepository
+                .findUpcomingOpenSlots(coachProfileId, effectiveDate, LocalTime.now()));
     }
 
     /** US-43a — same as listOpenSlots but includes booked slots too, so the
@@ -103,22 +220,31 @@ public class AvailabilityServiceImpl implements AvailabilityService {
         LocalDate effectiveDate = fromDate != null && fromDate.isAfter(LocalDate.now())
                 ? fromDate
                 : LocalDate.now();
-        return availabilitySlotRepository
-                .findUpcomingSlots(coachProfileId, effectiveDate, LocalTime.now())
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        return withSeatCounts(availabilitySlotRepository
+                .findUpcomingSlots(coachProfileId, effectiveDate, LocalTime.now()));
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────
 
-    private AvailabilitySlotResponse toResponse(AvailabilitySlot s) {
+    /** One seat-count query for the whole list rather than one per slot. */
+    private List<AvailabilitySlotResponse> withSeatCounts(List<AvailabilitySlot> slots) {
+        Map<Long, Integer> taken = slotCapacityService.seatsTakenBySlot(
+                slots.stream().map(AvailabilitySlot::getId).toList());
+        return slots.stream()
+                .map(s -> toResponse(s, taken.getOrDefault(s.getId(), 0)))
+                .toList();
+    }
+
+    private AvailabilitySlotResponse toResponse(AvailabilitySlot s, int bookedCount) {
         return new AvailabilitySlotResponse(
                 s.getId(),
                 s.getSlotDate(),
                 s.getStartTime(),
                 s.getEndTime(),
-                s.getIsBooked()
+                s.getIsBooked(),
+                slotCapacityService.capacityOf(s),
+                bookedCount,
+                s.getDeliveryMode().name()
         );
     }
 }

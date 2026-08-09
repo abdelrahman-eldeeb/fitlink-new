@@ -45,6 +45,12 @@ public class BookingReminderScheduler {
             notificationService.notify(b.getClient().getUser().getId(), "Session reminder",
                     "Your session with " + b.getCoach().getUser().getFullName() + " starts at "
                             + b.getScheduledStart().format(TIME) + " today.");
+
+            // The coach is the other half of the same appointment and was never
+            // reminded of it — the one participant expected to be ready.
+            notificationService.notify(b.getCoach().getUser().getId(), "Session reminder",
+                    "Your session with " + b.getClient().getUser().getFullName() + " starts at "
+                            + b.getScheduledStart().format(TIME) + " today.");
             b.setReminderSentAt(now);
         }
         bookingRepository.saveAll(due);

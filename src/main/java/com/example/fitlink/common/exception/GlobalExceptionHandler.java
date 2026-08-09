@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * match it.
  */
 @RestControllerAdvice
+@lombok.extern.slf4j.Slf4j
 public class GlobalExceptionHandler {
 
     /** Any service throwing ResourceNotFoundException -> HTTP 404. */
@@ -45,9 +46,14 @@ public class GlobalExceptionHandler {
 
     /** Catch-all safety net: anything we didn't anticipate -> HTTP 500.
      *  Deliberately doesn't leak ex.getMessage() to the client here -
-     *  unexpected errors might contain internal details we don't want exposed. */
+     *  unexpected errors might contain internal details we don't want exposed.
+     *
+     *  It is logged in full on the server, though. Without that, an unexpected
+     *  failure is invisible: the client sees "Something went wrong." and the
+     *  logs say nothing at all, which makes any 500 here undiagnosable. */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex) {
+        log.error("Unhandled exception", ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ErrorResponse.of(500, "INTERNAL_ERROR", "Something went wrong."));
     }

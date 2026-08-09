@@ -88,8 +88,23 @@ public class PenaltyServiceImpl implements PenaltyService {
     private BigDecimal charge(ClientProfile client, BigDecimal price, Booking booking,
                               ClassRegistration registration, CoachProfile coach, Gym gym) {
         if (price == null || price.compareTo(BigDecimal.ZERO) <= 0) return null;
+        return applyCharge(client, price.multiply(PENALTY_RATE), booking, registration, coach, gym,
+                "Late cancellation fee",
+                "You cancelled within 2 hours of the start time, so a penalty fee of EGP "
+                        + price.multiply(PENALTY_RATE) + " was added to your account.");
+    }
 
-        BigDecimal amount = price.multiply(PENALTY_RATE);
+    /**
+     * Moves `amount` from the client to whoever lost out, records the charge and
+     * tells the client why.
+     *
+     * Split out from charge() because unpaid cash is not a percentage of
+     * anything — the penalty is the money that never arrived, in full.
+     */
+    private BigDecimal applyCharge(ClientProfile client, BigDecimal amount, Booking booking,
+                                   ClassRegistration registration, CoachProfile coach, Gym gym,
+                                   String notificationTitle, String notificationBody) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) return null;
         client.setCreditBalance(client.getCreditBalance().subtract(amount));
         clientProfileRepository.save(client);
 
@@ -116,10 +131,49 @@ public class PenaltyServiceImpl implements PenaltyService {
                 .amount(amount)
                 .build());
 
-        notificationService.notify(client.getUser().getId(), "Late cancellation fee",
-                "You cancelled within 2 hours of the start time, so a penalty fee of EGP "
-                        + amount + " was added to your account.");
+        notificationService.notify(client.getUser().getId(), notificationTitle, notificationBody);
         return amount;
+    }
+
+    /**
+     * The client took a session on cash and never paid. The penalty is the whole
+     * unpaid amount rather than the usual cancellation percentage: this is not a
+     * late change of mind, it is money owed for a slot that was held and a coach
+     * whose time was blocked out.
+     */
+    @Override
+    @Transactional
+    public void chargeForUnpaidCashSession(Booking booking) {
+        BigDecimal owed = booking.getPrice();
+        CoachProfile coach = booking.getCoach();
+        BigDecimal amount = applyCharge(booking.getClient(), owed, booking, null, coach, null,
+                "Unpaid cash fee",
+                "Your cash payment of EGP " + owed + " for the session on "
+                        + booking.getScheduledStart().toLocalDate()
+                        + " was never received, so it has been charged to your account.");
+        if (amount == null || coach == null) return;
+
+        notificationService.notify(coach.getUser().getId(), "Unpaid cash recovered",
+                "A client did not pay cash for their session. EGP " + amount
+                        + " has been credited to your account to cover it.");
+    }
+
+    /** Same, for a class place. The gym is the one left out of pocket. */
+    @Override
+    @Transactional
+    public void chargeForUnpaidCashClass(ClassRegistration registration) {
+        ClassSchedule schedule = registration.getClassSchedule();
+        BigDecimal owed = schedule.getPriceEgp();
+        Gym gym = schedule.getGym();
+        BigDecimal amount = applyCharge(registration.getClient(), owed, null, registration, null, gym,
+                "Unpaid cash fee",
+                "Your cash payment of EGP " + owed + " for \"" + schedule.getClassName()
+                        + "\" was never received, so it has been charged to your account.");
+        if (amount == null || gym == null) return;
+
+        notificationService.notify(gym.getManager().getId(), "Unpaid cash recovered",
+                "A client did not pay cash for their class place. EGP " + amount
+                        + " has been credited to your gym to cover it.");
     }
 
     @Override
@@ -168,6 +222,52 @@ public class PenaltyServiceImpl implements PenaltyService {
     @Transactional(readOnly = true)
     public boolean hasUnpaidBalance(Long clientProfileId) {
         return findClient(clientProfileId).getCreditBalance().compareTo(BigDecimal.ZERO) < 0;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean coachHasUnpaidBalance(Long coachProfileId) {
+        return findCoach(coachProfileId).getCreditBalance().compareTo(BigDecimal.ZERO) < 0;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean gymHasUnpaidBalance(Long gymId) {
+        return gymRepository.findById(gymId)
+                .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + gymId))
+                .getCreditBalance().compareTo(BigDecimal.ZERO) < 0;
+    }
+
+    /**
+     * Settle a coach's penalties. Mirrors the client payOff: unpaid charges flip
+     * to paid and a negative balance comes back to zero, never touching credit
+     * they had actually earned.
+     */
+    @Override
+    @Transactional
+    public PenaltyBalanceResponse payOffCoach(Long coachProfileId) {
+        CoachProfile coach = findCoach(coachProfileId);
+        settleUnpaid(penaltyChargeRepository.findByCoachIdAndPaidFalse(coachProfileId));
+        coach.setCreditBalance(coach.getCreditBalance().max(BigDecimal.ZERO));
+        coachProfileRepository.save(coach);
+        return new PenaltyBalanceResponse(coach.getCreditBalance());
+    }
+
+    @Override
+    @Transactional
+    public PenaltyBalanceResponse payOffGym(Long gymId) {
+        Gym gym = gymRepository.findById(gymId)
+                .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + gymId));
+        settleUnpaid(penaltyChargeRepository.findByGymIdAndPaidFalse(gymId));
+        gym.setCreditBalance(gym.getCreditBalance().max(BigDecimal.ZERO));
+        gymRepository.save(gym);
+        return new PenaltyBalanceResponse(gym.getCreditBalance());
+    }
+
+    private void settleUnpaid(List<PenaltyCharge> unpaid) {
+        LocalDateTime now = LocalDateTime.now();
+        unpaid.forEach(c -> { c.setPaid(true); c.setPaidAt(now); });
+        penaltyChargeRepository.saveAll(unpaid);
     }
 
     @Override
