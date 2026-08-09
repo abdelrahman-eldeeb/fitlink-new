@@ -11,7 +11,11 @@ import { allFilled } from '../../lib/form'
 import { authApi } from '../../api/auth'
 import { gymsApi } from '../../api/gyms'
 import { ApiError } from '../../api/client'
-import type { GymResponse } from '../../types'
+import {
+  TrainingHistoryEditor,
+  trainingHistoryComplete,
+} from '../../components/TrainingHistoryEditor'
+import type { GymResponse, TrainingHistoryEntry } from '../../types'
 
 export function RegisterCoach() {
   const navigate = useNavigate()
@@ -26,10 +30,14 @@ export function RegisterCoach() {
   const [gender, setGender]                           = useState<'male' | 'female' | ''>('')
   const [city, setCity]                               = useState('')
   const [bio, setBio]                                 = useState('')
-  const [experienceYears, setExperienceYears]         = useState('')
+  const [trainingHistory, setTrainingHistory]         = useState<TrainingHistoryEntry[]>([])
   const [experienceDescription, setExperienceDescription] = useState('')
   const [offersOnline, setOffersOnline]               = useState(false)
   const [certFile, setCertFile]                       = useState<File | null>(null)
+
+  // Platform gyms for the "where you trained" picker. Loaded once — the picker
+  // is a dropdown, unlike the affiliation field's debounced search.
+  const [allGyms, setAllGyms]                         = useState<GymResponse[]>([])
 
   // Gym affiliation
   const [isAffiliated, setIsAffiliated]               = useState<boolean | null>(null)
@@ -51,9 +59,18 @@ export function RegisterCoach() {
     || (isAffiliated === true
         && (selectedGym != null || (isOtherGym && otherGymName.trim().length > 0)))
 
+  /* Experience and certification join the same gate: both are mandatory for a
+     coach, since admin approval reviews the document and search ranks on the
+     years derived from the history. */
   const complete =
     allFilled(fullName, email, phoneNumber, dateOfBirth, gender, password)
     && gymChoiceComplete
+    && trainingHistoryComplete(trainingHistory)
+    && certFile != null
+
+  useEffect(() => {
+    gymsApi.search({}).then(setAllGyms).catch(() => setAllGyms([]))
+  }, [])
 
   // Debounced gym search
   useEffect(() => {
@@ -93,9 +110,13 @@ export function RegisterCoach() {
     if (isAffiliated && isOtherGym && !otherGymName.trim()) {
       setError('Please enter your gym name.'); return
     }
+    if (!trainingHistoryComplete(trainingHistory)) {
+      setError('Add at least one place you have trained, with valid years.'); return
+    }
+    if (!certFile) { setError('Please attach your certification document.'); return }
     setSubmitting(true); setError(null)
     try {
-      const certificationPdf = certFile ? await readFileAsDataUrl(certFile) : null
+      const certificationPdf = await readFileAsDataUrl(certFile)
       const user = await authApi.registerCoach({
         googleId: googleId!,
         password,
@@ -106,7 +127,7 @@ export function RegisterCoach() {
         dateOfBirth,
         gender,
         bio: bio || null,
-        experienceYears: experienceYears ? Number(experienceYears) : null,
+        trainingHistory,
         experienceDescription: experienceDescription || null,
         certificationPdf,
         isIndependent: !isAffiliated,
@@ -130,17 +151,23 @@ export function RegisterCoach() {
 
         <TextField label="Full name" required value={fullName} onChange={e => setFullName(e.target.value)} />
         <TextField label="Email" type="email" required value={email} onChange={e => setEmail(e.target.value)} />
-        <TextField label="Phone number" required value={phoneNumber} onChange={e => setPhoneNumber(e.target.value)} placeholder="01012345678" />
+        <TextField label="Phone number" required value={phoneNumber} onChange={e => setPhoneNumber(e.target.value)} />
         <TextField label="Date of birth" type="date" required value={dateOfBirth} onChange={e => setDateOfBirth(e.target.value)} />
         <SelectField label="Gender" required value={gender} onChange={e => setGender(e.target.value as 'male' | 'female')}>
           <option value="">Select gender…</option>
           <option value="male">Male</option>
           <option value="female">Female</option>
         </SelectField>
-        <TextField label="City" value={city} onChange={e => setCity(e.target.value)} placeholder="Alexandria" />
-        <TextField label="Years of experience" type="number" min={0} value={experienceYears} onChange={e => setExperienceYears(e.target.value)} />
-        <TextArea label="Experience description" value={experienceDescription} onChange={e => setExperienceDescription(e.target.value)} placeholder="Certified strength & conditioning coach with 5 years coaching athletes…" />
-        <TextArea label="Bio" value={bio} onChange={e => setBio(e.target.value)} placeholder="I help clients build strength through evidence-based training." />
+        <TextField label="City" value={city} onChange={e => setCity(e.target.value)} />
+        {/* Years of experience is no longer typed in — it is derived from these
+            entries server-side, so the two can never disagree. */}
+        <TrainingHistoryEditor
+          history={trainingHistory}
+          gyms={allGyms}
+          onChange={setTrainingHistory}
+        />
+        <TextArea label="Experience description" value={experienceDescription} onChange={e => setExperienceDescription(e.target.value)} />
+        <TextArea label="Bio" value={bio} onChange={e => setBio(e.target.value)} />
 
         {/* ── Gym affiliation ── */}
         <div>
@@ -218,7 +245,6 @@ export function RegisterCoach() {
                 required
                 value={otherGymName}
                 onChange={e => setOtherGymName(e.target.value)}
-                placeholder="e.g. Gold's Gym Sporting"
               />
             )}
 
@@ -239,7 +265,8 @@ export function RegisterCoach() {
         {/* Certification upload */}
         <label className="block">
           <span className="text-sm font-medium text-ink-700 mb-1.5 block">
-            Certification document (PDF or photo, optional)
+            Certification document (PDF or photo)
+            <span className="text-red-500 ml-0.5" aria-hidden>*</span>
           </span>
           <input type="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.webp"
             onChange={e => setCertFile(e.target.files?.[0] ?? null)}

@@ -1,4 +1,4 @@
-import { createBrowserRouter, RouterProvider } from 'react-router-dom'
+import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom'
 import { ProtectedRoute } from '../components/ProtectedRoute'
 import { useAuth } from '../context/AuthContext'
 
@@ -48,6 +48,7 @@ import { CoachTemplates } from '../pages/coach/Templates'
 import { CoachPackages } from '../pages/coach/Packages'
 import { CoachJobBoard } from '../pages/coach/JobBoard'
 import { CoachInvitations } from '../pages/coach/Invitations'
+import { CoachHiring } from '../pages/coach/Hiring'
 import { CoachMyClasses } from '../pages/coach/MyClasses'
 import { CoachEarnings } from '../pages/coach/Earnings'
 import { CoachProfile } from '../pages/coach/Profile'
@@ -56,9 +57,7 @@ import { GymLayout } from '../layouts/GymLayout'
 import { GymHome } from '../pages/gym/Home'
 import { GymMemberships } from '../pages/gym/Memberships'
 import { GymPackages } from '../pages/gym/Packages'
-import { GymSessions } from '../pages/gym/Sessions'
 import { GymPendingAssignments } from '../pages/gym/PendingAssignments'
-import { GymPositions } from '../pages/gym/Positions'
 import { GymClasses } from '../pages/gym/Classes'
 import { GymBrowseCoaches } from '../pages/gym/BrowseCoaches'
 import { GymCoaches } from '../pages/gym/Coaches'
@@ -152,8 +151,11 @@ const router = createBrowserRouter([
       { path: 'gyms/:gymId/tour',                element: <ClientGymTour /> },
       { path: 'templates',                       element: <CoachTemplates /> },
       { path: 'packages',                        element: <CoachPackages /> },
-      { path: 'jobs',                            element: <CoachJobBoard /> },
-      { path: 'invitations',                     element: <CoachInvitations /> },
+      { path: 'hiring',                          element: <CoachHiring /> },
+      // Old destinations kept as redirects: bookmarks and the odd deep link
+      // shouldn't 404 just because the two pages were merged.
+      { path: 'jobs',                            element: <Navigate to="/coach/hiring" replace /> },
+      { path: 'invitations',                     element: <Navigate to="/coach/hiring?tab=invites" replace /> },
       { path: 'classes',                         element: <CoachMyClasses /> },
       { path: 'earnings',                        element: <CoachEarnings /> },
       { path: 'profile',                         element: <CoachProfile /> },
@@ -169,7 +171,7 @@ const router = createBrowserRouter([
     ),
     children: [
       { path: 'home',           element: <GymHome /> },
-      { path: 'positions',      element: <GymPositions /> },
+      { path: 'positions',      element: <Navigate to="/gym/coaches?tab=hiring" replace /> },
       { path: 'classes',        element: <GymClasses /> },
       { path: 'browse-coaches', element: <GymBrowseCoaches /> },
       { path: 'coaches',        element: <GymCoaches /> },
@@ -177,7 +179,7 @@ const router = createBrowserRouter([
       { path: 'clients/:clientProfileId/profile', element: <GymClientDetail /> },
       { path: 'memberships',    element: <GymMemberships /> },
       { path: 'packages',       element: <GymPackages /> },
-      { path: 'sessions',       element: <GymSessions /> },
+      { path: 'sessions',       element: <Navigate to="/gym/coaches?tab=sessions" replace /> },
       { path: 'pending-assignments', element: <GymPendingAssignments /> },
       { path: 'revenue',        element: <GymRevenue /> },
       { path: 'attendance',     element: <GymAttendance /> },

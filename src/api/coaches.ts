@@ -1,5 +1,6 @@
 import { api, API_BASE_URL } from './client'
-import type { CoachEarningsResponse, CoachOperationalStatsResponse, CoachProfileResponse, ReportPeriod, CoachCancellationStatusResponse, FlaggedCoachResponse } from '../types'
+import type {
+  TrainingHistoryEntry, CoachEarningsResponse, CoachOperationalStatsResponse, CoachProfileResponse, ReportPeriod, CoachCancellationStatusResponse, FlaggedCoachResponse } from '../types'
 
 export const coachesApi = {
   getById: (coachProfileId: number) =>
@@ -61,11 +62,13 @@ export const coachesApi = {
 
   updateProfile: (coachProfileId: number, req: {
     bio: string | null
-    experienceYears: number | null
     experienceDescription: string | null
     city: string | null
     blockJobOffers: boolean
     minNoticeHours?: number | null
+    /** Replace-all. Omit to leave the existing history untouched — the photo
+     *  upload path relies on that. Experience years is derived from it. */
+    trainingHistory?: TrainingHistoryEntry[]
     /** Omitted leaves the existing photo alone; the backend only writes it
      *  when present, so the profile form can't wipe it. */
     photoImage?: string | null

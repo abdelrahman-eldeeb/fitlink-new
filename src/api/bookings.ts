@@ -6,6 +6,7 @@ import type {
   CreateAvailabilitySlotRequest,
   CreateBookingRequest,
   SessionNoteResponse,
+  UpdateAvailabilitySlotRequest,
 } from '../types'
 
 export const bookingsApi = {
@@ -21,6 +22,12 @@ export const bookingsApi = {
   /** Coach withdraws an unbooked slot, allowed until 6h before it starts. */
   cancelSlot: (coachProfileId: number, slotId: number) =>
     api.delete<void>(`/api/coaches/${coachProfileId}/availability/${slotId}`),
+
+  /** Retime a slot or change how many clients it seats. Same 6h notice rule
+   *  as cancelling, except that raising capacity is allowed at any time. */
+  updateSlot: (coachProfileId: number, slotId: number, req: UpdateAvailabilitySlotRequest) =>
+    api.patch<AvailabilitySlotResponse>(
+      `/api/coaches/${coachProfileId}/availability/${slotId}`, req),
 
   listUpcomingSlots: (coachProfileId: number, fromDate?: string) =>
     api.get<AvailabilitySlotResponse[]>(

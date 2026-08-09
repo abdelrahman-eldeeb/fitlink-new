@@ -47,12 +47,16 @@ const docApi = {
 // Builds a viewable data URL from whatever format is stored:
 // - New format: full data URL already e.g. "data:image/jpeg;base64,..."
 // - Legacy format: bare base64 → assume PDF
+// Guarded: the API omits null fields entirely, so an absent document arrives as
+// undefined despite the string type. Without this an exception white-screens the
+// whole admin route — there is no error boundary above it.
 function toDataUrl(raw: string): string {
+  if (!raw) return ''
   return raw.startsWith('data:') ? raw : `data:application/pdf;base64,${raw}`
 }
 
 function isImage(raw: string): boolean {
-  return raw.startsWith('data:image/')
+  return !!raw && raw.startsWith('data:image/')
 }
 
 function DocumentViewer({ title, raw, onClose }: { title: string; raw: string; onClose: () => void }) {
@@ -66,7 +70,9 @@ function DocumentViewer({ title, raw, onClose }: { title: string; raw: string; o
         <p className="text-sm font-semibold text-ink-900 truncate">{title}</p>
       </div>
       <div className="flex-1 overflow-auto bg-ink-50 flex items-start justify-center">
-        {isImage(url) ? (
+        {!url ? (
+          <p className="text-sm text-ink-500 p-8">This document could not be loaded.</p>
+        ) : isImage(url) ? (
           <img src={url} alt={title} className="max-w-full h-auto" />
         ) : (
           <iframe src={url} title={title} className="w-full h-full border-none" style={{ minHeight: '80vh' }} />

@@ -16,9 +16,12 @@ const ROLE_HOME: Record<UserRole, string> = {
 }
 
 /**
- * One slide per audience the product serves. The rotating headline is the brief:
- * in three screens a visitor sees that FitLink is for training, for coaching,
- * and for running a gym — before being asked which one they are.
+ * The rotating headline is the brief: in four screens a visitor sees that
+ * FitLink is for finding a coach, for finding a gym, for coaching, and for
+ * running a gym — before being asked which one they are.
+ *
+ * Clients get two of the four because they arrive wanting one of two different
+ * things, and a single slide can only sell one of them.
  *
  * The copy lives here; the artwork is uploaded by an admin (Admin → Sign-up
  * Slideshow) and fetched below. A slot with no photo yet falls back to its
@@ -26,11 +29,18 @@ const ROLE_HOME: Record<UserRole, string> = {
  */
 const SLIDES = [
   {
-    slot: 'CLIENT' as HeroSlot,
+    slot: 'CLIENT_COACH' as HeroSlot,
     gradient: 'linear-gradient(160deg, #0F172A 0%, #00575A 55%, #00ACB3 100%)',
     lead: 'Discover a great new',
     word: 'coach',
-    body: 'Book sessions with certified coaches and premium gyms across Alexandria.',
+    body: 'Book sessions with certified coaches, in person or online.',
+  },
+  {
+    slot: 'CLIENT_GYM' as HeroSlot,
+    gradient: 'linear-gradient(160deg, #0F172A 0%, #00696E 55%, #4DDFEA 100%)',
+    lead: 'Find your kind of',
+    word: 'gym',
+    body: 'Browse gyms across Alexandria, join a class, and walk through before you go.',
   },
   {
     slot: 'COACH' as HeroSlot,

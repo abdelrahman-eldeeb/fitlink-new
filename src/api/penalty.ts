@@ -25,6 +25,10 @@ export const penaltyApi = {
   listCompensationForGym: (gymId: number) =>
     api.get<PenaltyChargeResponse[]>(`/api/gyms/${gymId}/penalty/compensation`),
 
+  /** Settle what the gym owes, unblocking its scheduling actions. */
+  payOffGym: (gymId: number) =>
+    api.post<PenaltyBalanceResponse>(`/api/gyms/${gymId}/penalty/pay`),
+
   /** Simulated cash-out — pays a positive balance out and resets it to zero. */
   redeemGymCredit: (gymId: number) =>
     api.post<PenaltyBalanceResponse>(`/api/gyms/${gymId}/penalty/redeem`),
@@ -35,6 +39,10 @@ export const penaltyApi = {
   /** Late-cancellation fees this coach was compensated with (money in, not owed). */
   listCompensationForCoach: (coachProfileId: number) =>
     api.get<PenaltyChargeResponse[]>(`/api/coaches/${coachProfileId}/penalty/compensation`),
+
+  /** Settle what the coach owes, unblocking their availability actions. */
+  payOffCoach: (coachProfileId: number) =>
+    api.post<PenaltyBalanceResponse>(`/api/coaches/${coachProfileId}/penalty/pay`),
 
   redeemCoachCredit: (coachProfileId: number) =>
     api.post<PenaltyBalanceResponse>(`/api/coaches/${coachProfileId}/penalty/redeem`),

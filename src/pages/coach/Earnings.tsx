@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Download, Gift } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
+import { PendingCashPayments } from '../../components/PendingCashPayments'
+import { cashPaymentsApi } from '../../api/cashPayments'
 import { Card } from '../../components/Card'
 import { LineChart } from '../../components/LineChart'
 import { ErrorBanner } from '../../components/Spinner'
@@ -67,6 +69,15 @@ export function CoachEarnings() {
     <div>
       <TopHeader title="Earnings" subtitle="Your revenue and operational stats" showBack={false} />
       <div className="px-5 space-y-4 pb-8">
+
+        {/* Cash a client said they would hand over but hasn't been confirmed
+            yet — it isn't earnings until the coach says it arrived. */}
+        {profileId && (
+          <PendingCashPayments
+            title="Pending cash payments"
+            load={() => cashPaymentsApi.pendingSessionsForCoach(profileId)}
+          />
+        )}
 
         <div className="flex gap-2">
           {PERIODS.map(p => (

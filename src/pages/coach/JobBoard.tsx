@@ -15,7 +15,9 @@ import { specialtiesApi } from '../../api/specialties'
 import { ApiError } from '../../api/client'
 import type { CoachApplicationResponse, GymPositionResponse, Specialty } from '../../types'
 
-export function CoachJobBoard() {
+/** `embedded` drops the page header when this renders inside Hiring, which
+ *  supplies its own. Standalone use is unchanged. */
+export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {}) {
   const { profileId } = useAuth()
   const [positions, setPositions] = useState<GymPositionResponse[]>([])
   const [applications, setApplications] = useState<CoachApplicationResponse[]>([])
@@ -29,6 +31,8 @@ export function CoachJobBoard() {
   const [minGymRating, setMinGymRating] = useState<number | ''>('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  const hasFilters = city.trim() !== '' || specialtyId !== '' || minGymRating !== ''
   const [applyingId, setApplyingId] = useState<number | null>(null)
 
   function loadApplications() {
@@ -76,7 +80,7 @@ export function CoachJobBoard() {
 
   return (
     <div>
-      <TopHeader title="Job Board" subtitle="Search open gym positions" showBack={false} />
+      {!embedded && <TopHeader title="Job Board" subtitle="Search open gym positions" showBack={false} />}
       <div className="px-5">
         {/* Specialty is the primary search — it's a bounded list, so a picker
             beats free text. City is a narrowing filter, so it sits in Refine. */}
@@ -134,8 +138,14 @@ export function CoachJobBoard() {
           <SkeletonList rows={3} />
         ) : positions.length === 0 ? (
           <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No matching positions"
-            description="Try another specialty, or widen the city and rating filters."
-            action={{ label: 'Clear filters', onClick: () => { setCity(''); setSpecialtyId(''); setMinGymRating('') } }} />
+            description={hasFilters
+              ? 'Try another specialty, or widen the city and rating filters.'
+              : 'No gyms are hiring right now. Check back soon.'}
+            /* Offering to clear filters nobody set reads as a bug — the list is
+               empty because nothing is open, not because it was narrowed. */
+            action={hasFilters
+              ? { label: 'Clear filters', onClick: () => { setCity(''); setSpecialtyId(''); setMinGymRating('') } }
+              : undefined} />
         ) : (
           <div className="space-y-3">
             {positions.map((p) => {

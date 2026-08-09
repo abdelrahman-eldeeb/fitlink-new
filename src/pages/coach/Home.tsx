@@ -1,49 +1,30 @@
 import { useEffect, useState } from 'react'
-import { Hand, ClipboardList, UserSearch, Wallet, CalendarDays } from 'lucide-react'
+import { Hand } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useSection } from '../../lib/useSection'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
 import { coachesApi } from '../../api/coaches'
 import { packagesApi } from '../../api/packages'
+import { workoutsApi } from '../../api/workouts'
+import { invitationsApi } from '../../api/invitations'
+import type { InvitationResponse } from '../../api/invitations'
+import type { CoachEarningsResponse, ReportPeriod } from '../../types'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Badge, statusTone } from '../../components/Badge'
 import { SectionBody } from '../../components/SectionBody'
+import { Skeleton, SkeletonStats } from '../../components/Skeleton'
 import {
-  ClockIcon,
   BriefcaseIcon,
   DocumentIcon,
   CalendarIcon,
-  EnvelopeIcon,
-  ProfileIcon,
-  UsersIcon,
+  ChevronRightIcon
 } from '../../components/Icons'
 import type { BookingResponse, CoachProfileResponse, PackageCancellationDecisionResponse } from '../../types'
 
-function QuickAction({
-  to,
-  label,
-  children,
-}: {
-  to: string
-  label: string
-  children: React.ReactNode
-}) {
-  return (
-    <Link
-      to={to}
-      className="flex flex-col items-center gap-2 p-3 rounded-card bg-white shadow-card hover:shadow-card-md transition-shadow"
-    >
-      <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center">
-        {children}
-      </div>
-      <span className="text-[10px] font-medium text-ink-700 text-center leading-tight">{label}</span>
-    </Link>
-  )
-}
-
 export function CoachHome() {
+  const [period, setPeriod] = useState<ReportPeriod>('MONTH')
   const { user, profileId } = useAuth()
   const [pendingCancellations, setPendingCancellations] = useState<PackageCancellationDecisionResponse[]>([])
   const [decidingId, setDecidingId] = useState<number | null>(null)
@@ -66,6 +47,37 @@ export function CoachHome() {
   )
   const profile = profileSection.data
   const bookings = bookingsSection.data
+
+  const invitationsSection = useSection(
+    () => (profileId ? invitationsApi.listForCoach(profileId) : null),
+    [profileId], [] as InvitationResponse[], 'Could not load invitations.',
+  )
+  const earningsSection = useSection(
+    () => (profileId ? coachesApi.getEarnings(profileId, period) : null),
+    [profileId, period], null as CoachEarningsResponse | null, 'Could not load revenue.',
+  )
+
+  /* Sessions that still need a plan written. There is no "request a plan"
+     action anywhere in the product, so this is derived rather than counted:
+     an upcoming confirmed session with no plan attached is work the coach owes.
+     Fetched per booking because plans have no bulk endpoint. */
+  const plansSection = useSection(
+    () => {
+      const soon = bookings.filter(b =>
+        b.status === 'CONFIRMED' && new Date(b.scheduledStart) > new Date())
+      if (soon.length === 0) return Promise.resolve([] as BookingResponse[])
+      return Promise.all(soon.map(b =>
+        workoutsApi.getPlanForBooking(b.id).then(() => null).catch(() => b)))
+        .then(rows => rows.filter((b): b is BookingResponse => b !== null))
+    },
+    [bookings], [] as BookingResponse[], 'Could not check workout plans.',
+  )
+
+  const today = new Date().toDateString()
+  const sessionsToday = bookings.filter(b =>
+    b.status === 'CONFIRMED' && new Date(b.scheduledStart).toDateString() === today)
+  const newInvitations = invitationsSection.data.filter(i => i.status === 'PENDING')
+  const plansOwed = plansSection.data
 
   useEffect(() => { loadPendingCancellations() }, [profileId])
 
@@ -102,59 +114,76 @@ export function CoachHome() {
         </div>
       )}
 
-      {/* Stats */}
-      <div className="px-5 grid grid-cols-2 gap-3 mt-5">
-        <Card>
-          <p className="text-2xl font-bold text-ink-900">{upcoming.length}</p>
-          <p className="text-xs text-ink-500">Upcoming Sessions</p>
-        </Card>
-        <Card>
-          <p className="text-2xl font-bold text-ink-900">{profile?.specialtyNames.length ?? 0}</p>
-          <p className="text-xs text-ink-500">Specialties Listed</p>
+      {/* Today's Overview — what needs the coach's attention right now, each
+          line a link to the place it gets dealt with. Rows with a count of zero
+          are dropped rather than shown as "0", so the list is a to-do rather
+          than a scoreboard. */}
+      <div className="px-5 mt-5">
+        <p className="font-bold text-ink-900 mb-3">Today's Overview</p>
+        <Card className="divide-y divide-ink-100 !p-0">
+          <OverviewRow
+            to="/coach/bookings"
+            count={sessionsToday.length}
+            singular="session today"
+            plural="sessions today"
+            icon={<CalendarIcon active size={20} />}
+            loading={bookingsSection.loading}
+            emptyLabel="No sessions today"
+          />
+          <OverviewRow
+            to="/coach/bookings"
+            count={plansOwed.length}
+            singular="workout plan to write"
+            plural="workout plans to write"
+            icon={<DocumentIcon active size={20} />}
+            loading={plansSection.loading}
+          />
+          <OverviewRow
+            to="/coach/hiring?tab=invites"
+            count={newInvitations.length}
+            singular="new invitation"
+            plural="new invitations"
+            icon={<BriefcaseIcon active size={20} />}
+            loading={invitationsSection.loading}
+          />
         </Card>
       </div>
 
-      {/* Quick Actions */}
+      {/* Revenue */}
       <div className="px-5 mt-6">
-        <p className="font-bold text-ink-900 mb-3">Quick Actions</p>
-        <div className="grid grid-cols-3 gap-3">
-          <QuickAction to="/coach/availability" label="Add Slots">
-            <ClockIcon active size={22} />
-          </QuickAction>
-          <QuickAction to="/coach/bookings" label="My Bookings">
-            <CalendarIcon active size={22} />
-          </QuickAction>
-          {/* US-57d — only gym-affiliated coaches can be assigned to classes. */}
-          {profile?.affiliatedGymId != null && (
-            <QuickAction to="/coach/classes" label="My Classes">
-              <CalendarDays className="w-[22px] h-[22px] text-teal-600" />
-            </QuickAction>
-          )}
-          <QuickAction to="/coach/clients" label="My Clients">
-            <UsersIcon active size={22} />
-          </QuickAction>
-          <QuickAction to="/coach/browse-clients" label="Browse Clients">
-            <UserSearch className="w-[22px] h-[22px] text-teal-600" />
-          </QuickAction>
-          <QuickAction to="/coach/jobs" label="Find Gym Jobs">
-            <BriefcaseIcon active size={22} />
-          </QuickAction>
-          <QuickAction to="/coach/invitations" label="Invitations">
-            <EnvelopeIcon active size={22} />
-          </QuickAction>
-          <QuickAction to="/coach/templates" label="Templates">
-            <DocumentIcon active size={22} />
-          </QuickAction>
-          <QuickAction to="/coach/packages" label="Packages">
-            <ClipboardList className="w-[22px] h-[22px] text-teal-600" />
-          </QuickAction>
-          <QuickAction to="/coach/earnings" label="Earnings">
-            <Wallet className="w-[22px] h-[22px] text-teal-600" />
-          </QuickAction>
-          <QuickAction to="/coach/profile" label="My Profile">
-            <ProfileIcon active size={22} />
-          </QuickAction>
+        <div className="flex items-center justify-between mb-3">
+          <p className="font-bold text-ink-900">Revenue</p>
+          <div className="flex gap-1">
+            {(['DAY', 'WEEK', 'MONTH'] as ReportPeriod[]).map(p => (
+              <button key={p} onClick={() => setPeriod(p)}
+                className={`px-2.5 h-8 rounded-pill text-xs font-medium border ${
+                  period === p ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-600'
+                }`}>
+                {p === 'DAY' ? 'Day' : p === 'WEEK' ? 'Week' : 'Month'}
+              </button>
+            ))}
+          </div>
         </div>
+        <SectionBody section={earningsSection} skeleton={<SkeletonStats tiles={2} />}>
+          {earningsSection.data && (
+            <Link to="/coach/earnings" className="block">
+              <Card className="!bg-teal-600 text-white">
+                <p className="text-xs font-semibold uppercase opacity-80">
+                  {period === 'DAY' ? 'Today' : period === 'WEEK' ? 'This week' : 'This month'}
+                </p>
+                <p className="text-3xl font-bold mt-1">
+                  EGP {Number(earningsSection.data.totalEarnings).toFixed(2)}
+                </p>
+                <p className="text-xs opacity-80 mt-1">
+                  {earningsSection.data.sessionCount} session{earningsSection.data.sessionCount !== 1 ? 's' : ''}
+                  {' · '}
+                  {earningsSection.data.packageCount} package{earningsSection.data.packageCount !== 1 ? 's' : ''}
+                  {' · see full breakdown →'}
+                </p>
+              </Card>
+            </Link>
+          )}
+        </SectionBody>
       </div>
 
       {/* US-16b — pending package cancellation decisions */}
@@ -215,5 +244,49 @@ export function CoachHome() {
         </SectionBody>
       </div>
     </div>
+  )
+}
+
+/**
+ * One line of Today's Overview. Renders nothing at all when the count is zero —
+ * the panel is a list of what needs doing, and "0 invitations" is not a task.
+ * The exception is sessions, where "no sessions today" is genuinely useful.
+ */
+function OverviewRow({
+  to, count, singular, plural, icon, loading, emptyLabel,
+}: {
+  to: string
+  count: number
+  singular: string
+  plural: string
+  icon: React.ReactNode
+  loading: boolean
+  emptyLabel?: string
+}) {
+  if (loading) {
+    return (
+      <div className="flex items-center gap-3 px-4 py-3.5">
+        <Skeleton className="w-9 h-9 rounded-2xl" />
+        <Skeleton className="h-3.5 w-40 rounded-full" />
+      </div>
+    )
+  }
+  if (count === 0 && !emptyLabel) return null
+
+  return (
+    <Link to={to} className="flex items-center gap-3 px-4 py-3.5 active:bg-ink-100/60 transition-colors">
+      <div className="w-9 h-9 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
+        {icon}
+      </div>
+      <p className="flex-1 text-sm text-ink-900">
+        {count === 0 ? emptyLabel : (
+          <>
+            <span className="font-bold">{count}</span>{' '}
+            {count === 1 ? singular : plural}
+          </>
+        )}
+      </p>
+      {count > 0 && <ChevronRightIcon />}
+    </Link>
   )
 }

@@ -86,7 +86,7 @@ export function RegisterGym() {
         <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide">Manager Details</p>
         <TextField label="Manager full name" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
         <TextField label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <TextField label="Phone number" required value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="01012345678" />
+        <TextField label="Phone number" required value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} />
         <TextField label="Date of birth" type="date" required value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
         <SelectField label="Gender" required value={gender} onChange={(e) => setGender(e.target.value as 'male' | 'female')}>
           <option value="">Select gender…</option>
@@ -95,20 +95,19 @@ export function RegisterGym() {
         </SelectField>
 
         <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide pt-2">Business Details</p>
-        <TextField label="Business name" required value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="Iron Temple Gym" />
+        <TextField label="Business name" required value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
         <TextField
           label="Registration number"
           required value={registrationNumber}
           onChange={(e) => setRegistrationNumber(e.target.value)}
-          placeholder="EG-REG-12345"
         />
         <p className="text-xs text-ink-500 -mt-2">Letters, digits, / or - only (3-30 characters)</p>
 
         <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide pt-2">Address</p>
-        <TextField label="Building number" required value={buildingNumber} onChange={(e) => setBuildingNumber(e.target.value)} placeholder="12" />
-        <TextField label="Street name" required value={streetName} onChange={(e) => setStreetName(e.target.value)} placeholder="Corniche St" />
-        <TextField label="Area / District" required value={area} onChange={(e) => setArea(e.target.value)} placeholder="Sidi Gaber" />
-        <TextField label="City" required value={city} onChange={(e) => setCity(e.target.value)} placeholder="Alexandria" />
+        <TextField label="Building number" required value={buildingNumber} onChange={(e) => setBuildingNumber(e.target.value)} />
+        <TextField label="Street name" required value={streetName} onChange={(e) => setStreetName(e.target.value)} />
+        <TextField label="Area / District" required value={area} onChange={(e) => setArea(e.target.value)} />
+        <TextField label="City" required value={city} onChange={(e) => setCity(e.target.value)} />
         <SelectField label="Governorate" required value={governorate} onChange={(e) => setGovernorate(e.target.value)}>
           <option value="">Select governorate…</option>
           {GOVERNORATES.map((g) => <option key={g} value={g}>{g}</option>)}

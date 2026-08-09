@@ -1,40 +1,50 @@
 import { useEffect, useState } from 'react'
-import { Hand, Hourglass } from 'lucide-react'
+import { Hand } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
 import { coachesApi } from '../../api/coaches'
 import { gymsApi } from '../../api/gyms'
+import { packagesApi } from '../../api/packages'
+import { membershipsApi } from '../../api/memberships'
+import { schedulesApi } from '../../api/schedules'
 import { useSection } from '../../lib/useSection'
 import { Card } from '../../components/Card'
 import { Badge, statusTone } from '../../components/Badge'
 import { EmptyState } from '../../components/EmptyState'
-import { Mail } from 'lucide-react'
-import { ExploreIcon, BuildingIcon, CalendarIcon, ChartIcon, ClockIcon } from '../../components/Icons'
+import { CalendarIcon, UsersIcon } from '../../components/Icons'
 import { NotificationBell } from '../../components/NotificationBell'
 import { FLLogo } from '../../components/Logo'
 import { Skeleton, SkeletonList } from '../../components/Skeleton'
 import { SectionBody } from '../../components/SectionBody'
 import { Rail } from '../../components/Rail'
 import { VenueCard } from '../../components/VenueCard'
-import type { BookingResponse, CoachProfileResponse, GymResponse } from '../../types'
+import type {
+  BookingResponse, CoachProfileResponse, GymResponse,
+  ClientPackageResponse, ClientMembershipResponse, ClassScheduleResponse,
+} from '../../types'
 
 /** Highest rated first; unrated gyms sink rather than sorting as zero-star. */
 function byRating(a: GymResponse, b: GymResponse) {
   return (Number(b.averageRating ?? -1)) - (Number(a.averageRating ?? -1))
 }
 
-function QuickAction({ to, label, children }: {
-  to: string; label: string; children: React.ReactNode
+/** One of the two things a client comes here to do. Bigger than the old
+ *  quick-action tiles because there are now two of them, not six. */
+function PrimaryAction({ to, label, hint, icon }: {
+  to: string; label: string; hint: string; icon: React.ReactNode
 }) {
   return (
     <Link to={to}
-      className="flex flex-col items-center gap-2 p-3 rounded-card bg-white shadow-card
-                 hover:shadow-card-md transition-shadow">
+      className="flex flex-col gap-2 p-4 rounded-card bg-white shadow-card
+                 hover:shadow-card-md active:scale-[0.99] transition-all">
       <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center">
-        {children}
+        {icon}
       </div>
-      <span className="text-[10px] font-medium text-ink-700 text-center leading-tight">{label}</span>
+      <div>
+        <p className="font-semibold text-ink-900 text-sm leading-tight">{label}</p>
+        <p className="text-[11px] text-ink-500 mt-0.5 truncate">{hint}</p>
+      </div>
     </Link>
   )
 }
@@ -45,6 +55,40 @@ export function ClientHome() {
   const [coaches, setCoaches]     = useState<Record<number, CoachProfileResponse>>({})
   const [loading, setLoading]     = useState(true)
 
+  /* What the two primary buttons should do depends on what the client already
+     holds. Someone with a package has already chosen their coach, so sending
+     them to a search page is a step backwards — they go straight to that
+     coach's slots. Same for a member and their gym's timetable. Everyone else
+     lands on Explore, pre-filtered so every result is actually bookable. */
+  const entitlementsSection = useSection(
+    () => {
+      if (!profileId) return null
+      return Promise.all([
+        packagesApi.listForClient(profileId),
+        membershipsApi.listForClient(profileId),
+      ]).then(([packages, memberships]) => ({ packages, memberships }))
+    },
+    [profileId],
+    { packages: [] as ClientPackageResponse[], memberships: [] as ClientMembershipResponse[] },
+    'Could not check your packages.',
+  )
+
+  const activePackage = entitlementsSection.data.packages.find(p =>
+    (p.sessionsRemaining == null || p.sessionsRemaining > 0)
+    && (p.expiresAt == null || new Date(p.expiresAt) > new Date())
+    && !p.coachAssignmentPending)
+
+  const activeMembership = entitlementsSection.data.memberships.find(m =>
+    m.paymentConfirmationStatus === 'CONFIRMED' && new Date(m.expiresAt) > new Date())
+
+  const sessionTo = activePackage
+    ? `/client/coach/${activePackage.coachProfileId}/book`
+    : '/client/explore?tab=coaches&bookable=1'
+
+  const classTo = activeMembership
+    ? `/client/gym/${activeMembership.gymId}?panel=classes`
+    : '/client/explore?tab=gyms&withClasses=1'
+
   /* Discovery rails. Each loads on its own so a slow recommendation query never
      holds up the schedule, and a failing one costs only its own row. */
   const coachesSection = useSection(
@@ -54,6 +98,10 @@ export function ClientHome() {
   const gymsSection = useSection(
     () => gymsApi.search({}).then(list => [...list].sort(byRating).slice(0, 10)),
     [], [] as GymResponse[], 'Could not load gyms.',
+  )
+  const classesSection = useSection(
+    () => schedulesApi.listUpcomingAcrossGyms(12),
+    [], [] as ClassScheduleResponse[], 'Could not load classes.',
   )
 
   useEffect(() => {
@@ -94,29 +142,21 @@ export function ClientHome() {
         <h1 className="text-xl font-bold text-ink-900">Ready to crush your goals today?</h1>
       </div>
 
-      {/* Quick Actions */}
-      <div className="px-5 mb-6">
-        <p className="font-bold text-ink-900 mb-3">Quick Actions</p>
-        <div className="grid grid-cols-4 gap-3">
-          <QuickAction to="/client/explore?tab=coaches" label="Find Trainers">
-            <ExploreIcon active size={22} />
-          </QuickAction>
-          <QuickAction to="/client/explore?tab=gyms" label="Find Gyms">
-            <BuildingIcon active size={22} />
-          </QuickAction>
-          <QuickAction to="/client/bookings" label="My Schedule">
-            <ClockIcon active size={22} />
-          </QuickAction>
-          <QuickAction to="/client/health" label="My Progress">
-            <ChartIcon active size={22} />
-          </QuickAction>
-          <QuickAction to="/client/inquiries" label="Inquiries">
-            <Mail className="w-[22px] h-[22px] text-teal-600" />
-          </QuickAction>
-          <QuickAction to="/client/waitlist" label="Waitlist">
-            <Hourglass className="w-[22px] h-[22px] text-teal-600" />
-          </QuickAction>
-        </div>
+      {/* The two things a client opens this app to do. Where each one leads
+          depends on what they already hold — see sessionTo / classTo. */}
+      <div className="px-5 grid grid-cols-2 gap-3 mb-6">
+        <PrimaryAction
+          to={sessionTo}
+          label="Book a session"
+          hint={activePackage ? `with ${activePackage.coachName ?? 'your coach'}` : 'Find a coach'}
+          icon={<CalendarIcon active size={22} />}
+        />
+        <PrimaryAction
+          to={classTo}
+          label="Book a class"
+          hint={activeMembership ? `at ${activeMembership.gymName}` : 'Find a gym'}
+          icon={<UsersIcon active size={22} />}
+        />
       </div>
 
       {/* Upcoming sessions — shown directly on home so tapping My Schedule
@@ -195,6 +235,19 @@ export function ClientHome() {
       </Rail>
 
       <Rail
+        title="Classes near you"
+        subtitle="What's on across gyms this week."
+        seeAllTo="/client/explore?tab=gyms&withClasses=1"
+      >
+        <SectionBody section={classesSection} skeleton={<RailSkeleton />}>
+          {classesSection.data.map(c => (
+            <ClassCard key={c.id} cls={c} />
+          ))}
+          {classesSection.data.length === 0 && <RailEmpty message="No classes scheduled yet." />}
+        </SectionBody>
+      </Rail>
+
+      <Rail
         title="Top-rated gyms"
         subtitle="The best-reviewed places to train near you."
         seeAllTo="/client/explore?tab=gyms"
@@ -216,6 +269,36 @@ export function ClientHome() {
         </SectionBody>
       </Rail>
     </div>
+  )
+}
+
+/** A class is a time before it is a place, so the date leads and the gym
+ *  follows — the opposite emphasis to a venue card. */
+function ClassCard({ cls }: { cls: ClassScheduleResponse }) {
+  const when = new Date(`${cls.classDate}T${String(cls.startTime).slice(0, 5)}`)
+  const full = cls.availableSlots <= 0
+
+  return (
+    <Link
+      to={cls.gymId ? `/client/gym/${cls.gymId}?panel=classes` : '/client/explore?tab=gyms'}
+      className="w-[220px] shrink-0 snap-start block"
+    >
+      <div className="rounded-card bg-white shadow-card p-3.5 h-full flex flex-col gap-1">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-teal-600">
+          {when.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+          {' · '}
+          {when.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+        </p>
+        <p className="font-semibold text-ink-900 text-sm leading-tight truncate">{cls.className}</p>
+        {cls.gymName && <p className="text-xs text-ink-500 truncate">{cls.gymName}</p>}
+        {cls.coachFullName && (
+          <p className="text-xs text-ink-400 truncate">with {cls.coachFullName}</p>
+        )}
+        <p className={`text-xs font-medium mt-auto pt-1 ${full ? 'text-red-600' : 'text-ink-500'}`}>
+          {full ? 'Full — join the waitlist' : `${cls.availableSlots} of ${cls.totalSlots} spots left`}
+        </p>
+      </div>
+    </Link>
   )
 }
 

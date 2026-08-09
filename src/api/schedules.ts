@@ -28,6 +28,10 @@ export const schedulesApi = {
   createClass: (gymId: number, req: CreateClassScheduleRequest) =>
     api.post<ClassScheduleResponse>(`/api/gyms/${gymId}/classes`, req),
 
+  /** Upcoming active classes across every gym — the client's browse feed. */
+  listUpcomingAcrossGyms: (limit = 12) =>
+    api.get<ClassScheduleResponse[]>(`/api/classes?limit=${limit}`),
+
   listUpcoming: (gymId: number, fromDate?: string) =>
     api.get<ClassScheduleResponse[]>(
       `/api/gyms/${gymId}/classes${fromDate ? `?fromDate=${fromDate}` : ''}`

@@ -1,7 +1,12 @@
 import { api } from './client'
 
-/** The three audiences the sign-up slideshow introduces, in display order. */
-export type HeroSlot = 'CLIENT' | 'COACH' | 'GYM'
+/**
+ * The sign-up slideshow's slots, in display order.
+ *
+ * Clients get two: they arrive looking for either a coach or a gym, and one
+ * slide can only sell one of those. Coaches and gyms get one each.
+ */
+export type HeroSlot = 'CLIENT_COACH' | 'CLIENT_GYM' | 'COACH' | 'GYM'
 
 export interface HeroSlideResponse {
   slot: HeroSlot

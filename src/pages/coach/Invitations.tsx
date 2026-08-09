@@ -13,7 +13,8 @@ import { useAuth } from '../../context/AuthContext'
 import { invitationsApi, InvitationResponse } from '../../api/invitations'
 import { ApiError } from '../../api/client'
 
-export function CoachInvitations() {
+/** `embedded` drops the page header when this renders inside Hiring. */
+export function CoachInvitations({ embedded = false }: { embedded?: boolean } = {}) {
   const { profileId } = useAuth()
   const [invitations, setInvitations] = useState<InvitationResponse[]>([])
   const { showToast } = useToast()
@@ -49,21 +50,21 @@ export function CoachInvitations() {
   // shape loads, instead of blanking to a centred spinner.
   if (loading) return (
     <div>
-      <TopHeader title="Gym Invitations" subtitle="Gyms interested in hiring you" />
+      {!embedded && <TopHeader title="Gym Invitations" subtitle="Gyms interested in hiring you" />}
       <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
     </div>
   )
 
   return (
     <div>
-      <TopHeader title="Gym Invitations" subtitle="Gyms interested in hiring you" />
+      {!embedded && <TopHeader title="Gym Invitations" subtitle="Gyms interested in hiring you" />}
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); load() }} />}
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
         {invitations.length === 0 ? (
           <EmptyState icon={<Mail className="w-6 h-6 text-teal-600" />} title="No invitations yet"
             description="Gyms can invite you directly when you're listed as independent."
-            action={{ label: 'Browse open positions', to: '/coach/jobs' }} />
+            action={{ label: 'Browse open positions', to: '/coach/hiring' }} />
         ) : (
           <div className="space-y-3 mt-3">
             {invitations.map(inv => (

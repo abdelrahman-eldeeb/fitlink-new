@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera, Check } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Camera, Check, ChevronRight, ClipboardList, Shuffle, View } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -22,6 +23,30 @@ import { fileToScaledDataUrl } from '../../lib/image'
 import type {
   CoachProfileResponse, GymResponse, SessionTypeResponse, PenaltyChargeResponse,
 } from '../../types'
+
+function SetupLink({
+  to, label, description, icon,
+}: {
+  to: string
+  label: string
+  description: string
+  icon: React.ReactNode
+}) {
+  return (
+    <Link to={to}>
+      <Card className="flex items-center gap-3 py-3 hover:shadow-card-md transition-shadow">
+        <div className="w-9 h-9 rounded-xl bg-teal-50 flex items-center justify-center flex-shrink-0">
+          {icon}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-ink-900">{label}</p>
+          <p className="text-xs text-ink-500 truncate">{description}</p>
+        </div>
+        <ChevronRight className="w-4 h-4 text-ink-400 flex-shrink-0" />
+      </Card>
+    </Link>
+  )
+}
 
 /** The stored value is the gym's cut; the gym edits the coach's side of it. */
 function coachShareOf(coach: CoachProfileResponse) {
@@ -85,6 +110,7 @@ export function GymProfile() {
   const [penaltyCharges, setPenaltyCharges] = useState<PenaltyChargeResponse[]>([])
   const [compensation, setCompensation] = useState<PenaltyChargeResponse[]>([])
   const [redeeming, setRedeeming] = useState(false)
+  const [payingOff, setPayingOff] = useState(false)
 
   useEffect(() => {
     if (!profileId) return
@@ -141,6 +167,22 @@ export function GymProfile() {
       setError(err instanceof ApiError ? err.message : 'Could not save the payout split.')
     } finally {
       setSavingShare(false)
+    }
+  }
+
+  /** Settles a negative balance. Debt blocks scheduling classes, so this is
+   *  the way back rather than a convenience. */
+  async function handlePayOff() {
+    if (!profileId) return
+    setPayingOff(true)
+    setError(null)
+    try {
+      const { balance } = await penaltyApi.payOffGym(profileId)
+      setPenaltyBalance(balance)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not settle your balance.')
+    } finally {
+      setPayingOff(false)
     }
   }
 
@@ -310,6 +352,22 @@ export function GymProfile() {
 
         {error && <ErrorBanner message={error} />}
 
+        {/* Setup rather than daily numbers, so these sit with the gym's own
+            details instead of competing with the dashboard's four metrics. */}
+        <CollapsibleSection title="Manage">
+          <div className="pt-3 space-y-2">
+            <SetupLink to="/gym/packages" label="Coach packages"
+              description="Session bundles clients can buy from your coaches"
+              icon={<ClipboardList className="w-[18px] h-[18px] text-teal-600" />} />
+            <SetupLink to="/gym/pending-assignments" label="Random assignments"
+              description="Bookings waiting for you to pick the coach"
+              icon={<Shuffle className="w-[18px] h-[18px] text-teal-600" />} />
+            <SetupLink to="/gym/tour" label="360° tour"
+              description="Panorama photos shown on your venue page"
+              icon={<View className="w-[18px] h-[18px] text-teal-600" />} />
+          </div>
+        </CollapsibleSection>
+
         <CollapsibleSection title="My Credit">
           <div className="pt-3 space-y-4">
             {(() => {
@@ -330,6 +388,16 @@ export function GymProfile() {
                     <Button className="mt-4 px-8" loading={redeeming} onClick={handleRedeemCredit}>
                       {redeeming ? 'Redeeming…' : 'Redeem'}
                     </Button>
+                  )}
+                  {owed && (
+                    <>
+                      <p className="text-xs text-red-600 mt-3 max-w-[15rem]">
+                        Scheduling classes is paused until this is settled.
+                      </p>
+                      <Button className="mt-3 px-8" loading={payingOff} onClick={handlePayOff}>
+                        {payingOff ? 'Paying…' : 'Pay now'}
+                      </Button>
+                    </>
                   )}
                 </Card>
               )

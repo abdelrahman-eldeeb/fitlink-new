@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Download, Gift, AlertTriangle } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
+import { PendingCashPayments } from '../../components/PendingCashPayments'
+import { cashPaymentsApi } from '../../api/cashPayments'
 import { Card } from '../../components/Card'
 import { LineChart } from '../../components/LineChart'
 import { PenaltyChargesList } from '../../components/PenaltyChargesList'
@@ -14,6 +16,7 @@ import { ApiError } from '../../api/client'
 import type { GymRevenueResponse, PenaltyChargeResponse, ReportPeriod, PerkAnalyticsResponse } from '../../types'
 
 const PERIODS: { value: ReportPeriod; label: string }[] = [
+  { value: 'DAY', label: 'Day' },
   { value: 'WEEK', label: 'Week' },
   { value: 'MONTH', label: 'Month' },
   { value: 'YEAR', label: 'Year' },
@@ -68,6 +71,21 @@ export function GymRevenue() {
       <TopHeader title="Revenue" subtitle="Your gym's income breakdown" showBack={false} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 space-y-4 pb-8">
+
+        {/* Cash owed to this gym: its own classes, plus sessions run by the
+            coaches affiliated to it — that money changes hands at the desk. */}
+        {profileId && (
+          <>
+            <PendingCashPayments
+              title="Pending class payments"
+              load={() => cashPaymentsApi.pendingClassesForGym(profileId)}
+            />
+            <PendingCashPayments
+              title="Pending session payments"
+              load={() => cashPaymentsApi.pendingSessionsForGym(profileId)}
+            />
+          </>
+        )}
 
         <div className="flex gap-2">
           {PERIODS.map(p => (

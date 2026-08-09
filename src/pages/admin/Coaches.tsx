@@ -17,11 +17,17 @@ import type { CoachProfileResponse, UserResponse } from '../../types'
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
+// `raw` is typed as string, but it arrives from an API response that omits null
+// fields entirely (spring.jackson.default-property-inclusion=non_null), so a
+// missing document reaches here as undefined at runtime. Guard rather than let
+// it throw — this renders inside a route with no error boundary, so an
+// exception here white-screens the entire admin page.
 function toDataUrl(raw: string): string {
+  if (!raw) return ''
   return raw.startsWith('data:') ? raw : `data:application/pdf;base64,${raw}`
 }
 
-function isImage(raw: string) { return raw.startsWith('data:image/') }
+function isImage(raw: string) { return !!raw && raw.startsWith('data:image/') }
 
 function DocumentViewer({ title, raw, onClose }: { title: string; raw: string; onClose: () => void }) {
   const url = toDataUrl(raw)
@@ -34,7 +40,9 @@ function DocumentViewer({ title, raw, onClose }: { title: string; raw: string; o
         <p className="text-sm font-semibold text-ink-900 truncate">{title}</p>
       </div>
       <div className="flex-1 overflow-auto bg-ink-50 flex items-start justify-center">
-        {isImage(url) ? (
+        {!url ? (
+          <p className="text-sm text-ink-500 p-8">This document could not be loaded.</p>
+        ) : isImage(url) ? (
           <img src={url} alt={title} className="max-w-full h-auto" />
         ) : (
           <iframe src={url} title={title} className="w-full h-full border-none" style={{ minHeight: '80vh' }} />
@@ -92,23 +100,15 @@ function CoachCard({
     }
   }
 
-  async function viewCert(certId: number) {
-    const title = certs.find(c => c.id === certId)?.title ?? 'Document'
-    try {
-      // Fetch the cert detail which includes pdfData
-      const detail = await (certificationsApi as any).getDetail
-        ? (certificationsApi as any).getDetail(coach.id, certId)
-        : Promise.reject('no detail endpoint')
-
-      setViewingCert({ title, raw: detail.pdfData })
-    } catch {
-      // Fallback: list already has the data URL if backend returns it
-      const cert = certs.find(c => c.id === certId)
-      if (cert && (cert as any).pdfData) {
-        setViewingCert({ title, raw: (cert as any).pdfData })
-      } else {
-        showToast('Preview unavailable — open it from the Documents tab.', 'error')
-      }
+  // GET /api/coaches/{id}/certifications already returns pdfData on every row,
+  // so the cert is fully loaded by the time its row is clickable — no second
+  // fetch is needed.
+  function viewCert(certId: number) {
+    const cert = certs.find(c => c.id === certId)
+    if (cert?.pdfData) {
+      setViewingCert({ title: cert.title, raw: cert.pdfData })
+    } else {
+      showToast('Preview unavailable — open it from the Documents tab.', 'error')
     }
   }
 
@@ -155,6 +155,14 @@ function CoachCard({
             <Field label="City"                  value={coach.city} />
             <Field label="Experience"            value={coach.experienceYears != null ? `${coach.experienceYears} yr${coach.experienceYears !== 1 ? 's' : ''}` : null} />
             <Field label="Independent"           value={coach.isIndependent} />
+            {/* The gym a coach claims is part of what the admin is approving,
+                so it belongs on the review card next to the independence flag.
+                affiliatedGymDisplay covers both cases — a platform gym's name
+                and a free-text one the coach typed. */}
+            <Field label="Gym affiliation"
+                   value={coach.isIndependent
+                     ? 'Independent'
+                     : coach.affiliatedGymDisplay ?? '—'} />
             <Field label="Offers online sessions" value={coach.offersOnline} />
           </div>
 

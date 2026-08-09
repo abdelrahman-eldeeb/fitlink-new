@@ -7,11 +7,11 @@ export interface CertificationResponse {
   status: 'PENDING' | 'APPROVED' | 'REJECTED'
   rejectionReason: string | null
   uploadedAt: string
-  pdfData?: string   // only present when backend returns it (approved certs for clients)
+  pdfData?: string   // full data URL; returned by every certifications endpoint
 }
 
 export const certificationsApi = {
-  /** Coach sees all their own certs (all statuses, no pdfData in list). */
+  /** Coach sees all their own certs (all statuses). Includes pdfData on each row. */
   list: (coachProfileId: number) =>
     api.get<CertificationResponse[]>(`/api/coaches/${coachProfileId}/certifications`),
 

@@ -60,10 +60,14 @@ function heroProblem(width: number, height: number): string | null {
 /** Mirrors the copy baked into the sign-up screen, so the admin can see which
  *  headline each image will sit behind before choosing it. */
 const SLOT_COPY: Record<HeroSlot, { title: string; headline: string }> = {
-  CLIENT: { title: 'Slide 1 — Clients', headline: '"Discover a great new coach"' },
-  COACH:  { title: 'Slide 2 — Coaches', headline: '"Grow your client base"' },
-  GYM:    { title: 'Slide 3 — Gyms',    headline: '"Fill every class"' },
+  CLIENT_COACH: { title: 'Slide 1 — Clients looking for a coach', headline: '"Discover a great new coach"' },
+  CLIENT_GYM:   { title: 'Slide 2 — Clients looking for a gym',   headline: '"Find your kind of gym"' },
+  COACH:        { title: 'Slide 3 — Coaches',                     headline: '"Grow your client base"' },
+  GYM:          { title: 'Slide 4 — Gyms',                        headline: '"Fill every class"' },
 }
+
+/** Display order, and the authoritative list of what this build can render. */
+const SLOT_ORDER = Object.keys(SLOT_COPY) as HeroSlot[]
 
 export function AdminHeroSlides() {
   const { showToast } = useToast()
@@ -77,6 +81,13 @@ export function AdminHeroSlides() {
     [] as HeroSlideResponse[],
     'Could not load the sign-up slides.',
   )
+
+  // A slot the server knows but this build doesn't means the two are out of
+  // step — worth saying so plainly rather than quietly dropping the row.
+  const unknownSlots = slidesSection.data
+    .map(s => s.slot)
+    .filter(slot => !SLOT_ORDER.includes(slot))
+  const staleApi = unknownSlots.length > 0
 
   async function handleUpload(slot: HeroSlot, file: File) {
     setUploading(slot)
@@ -96,8 +107,13 @@ export function AdminHeroSlides() {
       // the taller ceiling rather than the card-sized default.
       const image = await fileToScaledDataUrl(file, 1600)
       const updated = await heroSlidesApi.update(slot, image)
+      // Append rather than only map: if the server's list didn't include this
+      // slot (an older backend that predates it), `map` matches nothing and the
+      // upload silently fails to appear even though it saved.
       slidesSection.setData(prev =>
-        prev.map(s => (s.slot === slot ? updated : s)))
+        prev.some(s => s.slot === slot)
+          ? prev.map(s => (s.slot === slot ? updated : s))
+          : [...prev, updated])
       showToast('Slide updated')
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not upload this slide.')
@@ -108,7 +124,7 @@ export function AdminHeroSlides() {
 
   return (
     <div>
-      <TopHeader title="Sign-up Slideshow" subtitle="The three photos new visitors see first" />
+      <TopHeader title="Sign-up Slideshow" subtitle="The four photos new visitors see first" />
       {error && <ErrorBanner message={error} />}
       <div className="px-5 space-y-4 pb-8">
         <Card>
@@ -122,16 +138,33 @@ export function AdminHeroSlides() {
           </p>
         </Card>
 
-        <SectionBody section={slidesSection} rows={3}>
-          {slidesSection.data.map(slide => (
-            <SlideRow
-              key={slide.slot}
-              slide={slide}
-              busy={uploading === slide.slot}
-              rejected={rejected[slide.slot]}
-              onPick={file => handleUpload(slide.slot, file)}
-            />
-          ))}
+        <SectionBody section={slidesSection} rows={4}>
+          {staleApi && (
+            <div role="alert" className="bg-amber-50 border border-amber-100 text-amber-800
+                                         text-xs rounded-xl px-4 py-3 mb-4 leading-relaxed">
+              The server is returning slide slots this build doesn't know
+              ({unknownSlots.join(', ')}), which means the backend is running older
+              code than the app. Restart it — until then the slides below may not
+              match what visitors actually see.
+            </div>
+          )}
+
+          {/* Driven off the slots this build knows, not off whatever the server
+              sends. A server that is ahead or behind on the slot list then costs
+              a missing row or an ignored one, rather than a crashed page. */}
+          {SLOT_ORDER.map(slot => {
+            const slide = slidesSection.data.find(s => s.slot === slot)
+              ?? { slot, image: null }
+            return (
+              <SlideRow
+                key={slot}
+                slide={slide}
+                busy={uploading === slot}
+                rejected={rejected[slot]}
+                onPick={file => handleUpload(slot, file)}
+              />
+            )
+          })}
         </SectionBody>
       </div>
     </div>

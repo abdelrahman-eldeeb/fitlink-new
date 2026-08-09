@@ -43,12 +43,14 @@ export function NotificationBell() {
         )}
       </button>
 
+      {/* A full-height opaque panel rather than a partial sheet over a
+          translucent scrim: reading notifications shouldn't leave the
+          dashboard showing through behind them. */}
       {open && (
-        <div className="fixed inset-0 bg-black/40 z-[60] flex items-end" onClick={() => setOpen(false)}>
+        <div className="fixed inset-0 bg-white z-[60] flex flex-col">
           {/* Fixed children escape the app shell, so match the nav's own
-              max-width or the sheet runs edge-to-edge on desktop. */}
-          <div className="bg-white rounded-t-card w-full max-w-[430px] mx-auto max-h-[75vh] flex flex-col"
-            onClick={e => e.stopPropagation()}>
+              max-width or the panel runs edge-to-edge on desktop. */}
+          <div className="bg-white w-full max-w-[430px] mx-auto h-full flex flex-col">
             <div className="flex justify-between items-center px-5 pt-5 pb-3 border-b border-ink-100">
               <p className="font-bold text-ink-900">Notifications</p>
               <button className="text-xs font-semibold text-teal-600" onClick={() => setOpen(false)}>
@@ -56,7 +58,7 @@ export function NotificationBell() {
               </button>
             </div>
 
-            <div className="overflow-y-auto px-5 py-3">
+            <div className="overflow-y-auto px-5 py-3 flex-1">
               {items.length === 0 ? (
                 <p className="text-sm text-ink-500 py-8 text-center">
                   Nothing yet. Booking reminders, credit changes and offers land here.

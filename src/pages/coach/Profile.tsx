@@ -4,25 +4,28 @@ import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Badge, statusTone } from '../../components/Badge'
-import { TextField, TextArea } from '../../components/Fields'
+import { TextField, TextArea, SelectField } from '../../components/Fields'
 import { ErrorBanner, Spinner } from '../../components/Spinner'
 import { RejectionModal } from '../../components/RejectionModal'
 import { WalletIcon } from '../../components/Icons'
 import { useAuth } from '../../context/AuthContext'
 import { coachesApi } from '../../api/coaches'
 import { specialtiesApi } from '../../api/specialties'
+import { gymsApi } from '../../api/gyms'
 import { fileToScaledDataUrl } from '../../lib/image'
+import { mergedYears } from '../../lib/experience'
 import { certificationsApi, CertificationResponse } from '../../api/certifications'
 import { portfolioApi } from '../../api/portfolio'
 import { penaltyApi } from '../../api/penalty'
 import { PenaltyChargesList } from '../../components/PenaltyChargesList'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
+import { TrainingHistoryEditor } from '../../components/TrainingHistoryEditor'
 import { SkeletonList } from '../../components/Skeleton'
 import { useToast } from '../../components/Toast'
 import { ApiError } from '../../api/client'
 import type {
-  CoachCancellationStatusResponse, CoachProfileResponse, PenaltyChargeResponse, PortfolioPhotoResponse, Specialty,
-} from '../../types'
+  CoachCancellationStatusResponse, CoachProfileResponse, PenaltyChargeResponse, PortfolioPhotoResponse, Specialty, TrainingHistoryEntry, GymResponse,
+}  from '../../types'
 
 const certStatusTone = (s: string) =>
   s === 'APPROVED' ? 'teal' : s === 'REJECTED' ? 'red' : 'amber'
@@ -46,7 +49,8 @@ export function CoachProfile() {
 
   // Basic profile fields (bio, experience, city) — shown to clients but had no edit form
   const [bio, setBio] = useState('')
-  const [experienceYears, setExperienceYears] = useState('')
+  const [history, setHistory] = useState<TrainingHistoryEntry[]>([])
+  const [gyms, setGyms] = useState<GymResponse[]>([])
   const [experienceDescription, setExperienceDescription] = useState('')
   const [city, setCity] = useState('')
   const [blockJobOffers, setBlockJobOffers] = useState(false)
@@ -54,6 +58,7 @@ export function CoachProfile() {
   const [savingBasics, setSavingBasics] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [certTitle, setCertTitle] = useState('')
+  const [certFileChosen, setCertFileChosen] = useState(false)
   const certFileRef = useRef<HTMLInputElement>(null)
 
   // US-44 — minimum booking notice period
@@ -62,6 +67,12 @@ export function CoachProfile() {
   // US-42a — transformation photo portfolio
   const [photos, setPhotos] = useState<PortfolioPhotoResponse[]>([])
   const [uploadingProfilePhoto, setUploadingProfilePhoto] = useState(false)
+
+  // Same merge rule the server applies, so the number on screen matches the one
+  // that gets saved rather than appearing to change on reload.
+  const derivedYears = mergedYears(history)
+  const historyValid = history.length > 0 && history.every(h =>
+    (h.gymId != null || h.gymName.trim() !== '') && h.endYear >= h.startYear)
   const profilePhotoRef = useRef<HTMLInputElement>(null)
   const [photoCaption, setPhotoCaption] = useState('')
   const [consentConfirmed, setConsentConfirmed] = useState(false)
@@ -73,6 +84,7 @@ export function CoachProfile() {
   const [penaltyCharges, setPenaltyCharges] = useState<PenaltyChargeResponse[]>([])
   const [compensation, setCompensation] = useState<PenaltyChargeResponse[]>([])
   const [redeeming, setRedeeming] = useState(false)
+  const [payingOff, setPayingOff] = useState(false)
 
   function loadCerts() {
     if (profileId) certificationsApi.list(profileId).then(setCerts).catch(() => {})
@@ -81,6 +93,11 @@ export function CoachProfile() {
   function loadPhotos() {
     if (profileId) portfolioApi.list(profileId).then(setPhotos).catch(() => {})
   }
+  useEffect(() => {
+    // Only platform gyms — "somewhere else" is free text, so no lookup needed.
+    gymsApi.search({}).then(setGyms).catch(() => {})
+  }, [])
+
 
   useEffect(() => {
     if (!profileId) return
@@ -90,7 +107,7 @@ export function CoachProfile() {
       setSelected(new Set(all.filter(s => p.specialtyNames.includes(s.name)).map(s => s.id)))
       if (p.pendingRejectionReason) setShowRejection(true)
       setBio(p.bio ?? '')
-      setExperienceYears(p.experienceYears != null ? String(p.experienceYears) : '')
+      setHistory(p.trainingHistory ?? [])
       setExperienceDescription(p.experienceDescription ?? '')
       setCity(p.city ?? '')
       setBlockJobOffers(p.blockJobOffers)
@@ -102,6 +119,22 @@ export function CoachProfile() {
     penaltyApi.listChargesForCoach(profileId).then(setPenaltyCharges).catch(() => {})
     penaltyApi.listCompensationForCoach(profileId).then(setCompensation).catch(() => {})
   }, [profileId])
+
+  /** Settles a negative balance. Debt blocks publishing availability, so this is
+   *  the way back rather than a convenience. */
+  async function handlePayOff() {
+    if (!profileId) return
+    setPayingOff(true)
+    setError(null)
+    try {
+      const { balance } = await penaltyApi.payOffCoach(profileId)
+      setCancellationStatus(s => (s ? { ...s, creditBalance: balance } : s))
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not settle your balance.')
+    } finally {
+      setPayingOff(false)
+    }
+  }
 
   /** Cashes out a positive credit balance, leaving it at zero. */
   async function handleRedeemCredit() {
@@ -141,7 +174,7 @@ export function CoachProfile() {
     try {
       const updated = await coachesApi.updateProfile(profileId, {
         bio: bio.trim() || null,
-        experienceYears: experienceYears.trim() ? Number(experienceYears) : null,
+        trainingHistory: history,
         experienceDescription: experienceDescription.trim() || null,
         city: city.trim() || null,
         blockJobOffers,
@@ -163,7 +196,7 @@ export function CoachProfile() {
     try {
       const updated = await coachesApi.updateProfile(profileId, {
         bio: bio.trim() || null,
-        experienceYears: experienceYears.trim() ? Number(experienceYears) : null,
+        trainingHistory: history,
         experienceDescription: experienceDescription.trim() || null,
         city: city.trim() || null,
         blockJobOffers: value,
@@ -210,6 +243,7 @@ export function CoachProfile() {
       showToast('Certificate uploaded')
       setCertTitle('')
       if (certFileRef.current) certFileRef.current.value = ''
+      setCertFileChosen(false)
       loadCerts()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not upload certification.')
@@ -268,7 +302,7 @@ export function CoachProfile() {
       const photoImage = await fileToScaledDataUrl(file)
       const updated = await coachesApi.updateProfile(profileId, {
         bio: bio.trim() || null,
-        experienceYears: experienceYears.trim() ? Number(experienceYears) : null,
+        trainingHistory: history,
         experienceDescription: experienceDescription.trim() || null,
         city: city.trim() || null,
         blockJobOffers,
@@ -372,6 +406,16 @@ export function CoachProfile() {
                       {redeeming ? 'Redeeming…' : 'Redeem'}
                     </Button>
                   )}
+                  {owed && (
+                    <>
+                      <p className="text-xs text-red-600 mt-3 max-w-[15rem]">
+                        Publishing availability is paused until this is settled.
+                      </p>
+                      <Button className="mt-3 px-8" loading={payingOff} onClick={handlePayOff}>
+                        {payingOff ? 'Paying…' : 'Pay now'}
+                      </Button>
+                    </>
+                  )}
                   {cancellationStatus && cancellationStatus.cancellationStrikes > 0 && (
                     <p className={`text-xs mt-3 font-medium inline-flex items-center gap-1 ${
                       cancellationStatus.flaggedForReview ? 'text-red-600' : 'text-amber-600'
@@ -406,8 +450,27 @@ export function CoachProfile() {
           <div className="pt-3 space-y-3">
             <TextField label="City" value={city} onChange={e => setCity(e.target.value)}
               placeholder="Alexandria" />
-            <TextField label="Years of experience" type="number" min={0} value={experienceYears}
-              onChange={e => setExperienceYears(e.target.value)} placeholder="5" />
+            {/* Where you've trained — the source of truth for experience. */}
+            <TrainingHistoryEditor
+              history={history}
+              gyms={gyms}
+              onChange={setHistory}
+            />
+
+            {/* Read-only: typing a number here and listing three gyms elsewhere
+                would give two different answers to the same question. */}
+            <div>
+              <span className="text-sm font-medium text-ink-700 mb-1.5 block">
+                Years of experience
+              </span>
+              <div className="w-full h-12 px-4 rounded-xl border border-ink-200 bg-ink-100
+                              flex items-center text-base text-ink-700">
+                {derivedYears} year{derivedYears === 1 ? '' : 's'}
+              </div>
+              <p className="text-xs text-ink-500 mt-1.5">
+                Worked out from the places above. Overlapping years count once.
+              </p>
+            </div>
             <TextArea label="Bio" value={bio} onChange={e => setBio(e.target.value)}
               placeholder="A short introduction clients will see on your profile" />
             <TextArea label="Experience" value={experienceDescription}
@@ -417,7 +480,10 @@ export function CoachProfile() {
               onChange={e => setMinNoticeHours(e.target.value)}
               placeholder="e.g. 24 — leave blank for no minimum" />
           </div>
-          <Button fullWidth loading={savingBasics} onClick={handleSaveBasics} className="mt-3">
+          {/* Required, so the form can't be saved into a state where the
+              derived experience figure has nothing behind it. */}
+          <Button fullWidth loading={savingBasics} onClick={handleSaveBasics} className="mt-3"
+            disabled={!historyValid}>
             {savingBasics ? 'Saving…' : 'Save Profile'}
           </Button>
         </CollapsibleSection>
@@ -462,7 +528,13 @@ export function CoachProfile() {
               </button>
             ))}
           </div>
-          <Button fullWidth loading={saving} onClick={handleSaveSpecialties}>
+          {/* A coach with no specialty is unsearchable — they'd vanish from every
+              filtered result and from the client recommendation feed. */}
+          {selected.size === 0 && (
+            <p className="text-xs text-red-600 mb-2">Pick at least one specialty.</p>
+          )}
+          <Button fullWidth loading={saving} disabled={selected.size === 0}
+            onClick={handleSaveSpecialties}>
             {saving ? 'Saving…' : 'Save Specialties'}
           </Button>
         </CollapsibleSection>
@@ -514,15 +586,22 @@ export function CoachProfile() {
               type="file"
               accept=".pdf"
               className="text-sm text-ink-700"
+              onChange={e => setCertFileChosen(!!e.target.files?.length)}
             />
+            {/* Disabled until a file exists: pressing Upload with nothing
+                selected used to return silently, which reads as a dead button. */}
             <Button
               fullWidth
               loading={uploading}
+              disabled={!certFileChosen}
               onClick={handleUploadCert}
               className="h-10"
             >
               {uploading ? 'Uploading…' : 'Upload PDF'}
             </Button>
+            {!certFileChosen && (
+              <p className="text-xs text-ink-500">Choose a PDF to upload.</p>
+            )}
           </div>
         </CollapsibleSection>
 
@@ -592,3 +671,4 @@ export function CoachProfile() {
     </div>
   )
 }
+

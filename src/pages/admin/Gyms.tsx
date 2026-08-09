@@ -15,8 +15,21 @@ import type { GymResponse } from '../../types'
 
 type ModalMode = { type: 'reject'; gymId: number } | null
 
+/** One label/value row in the expanded gym profile. Blanks are dropped rather
+ *  than rendered as empty rows. */
+function GymField({ label, value }: { label: string; value: string | null | undefined }) {
+  if (value == null || value === '') return null
+  return (
+    <div className="flex justify-between gap-3 py-1.5 border-b border-ink-100 last:border-0">
+      <span className="text-xs text-ink-500 flex-shrink-0">{label}</span>
+      <span className="text-xs font-medium text-ink-900 text-right">{value}</span>
+    </div>
+  )
+}
+
 export function AdminGyms() {
   const [pending, setPending] = useState<GymResponse[]>([])
+  const [expandedId, setExpandedId] = useState<number | null>(null)
   const { showToast } = useToast()
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -105,6 +118,49 @@ export function AdminGyms() {
                   </div>
                   <Badge tone={statusTone(g.approvalStatus)}>{g.approvalStatus}</Badge>
                 </div>
+
+                {/* The approve/reject decision was being made off a name and a
+                    city line. Expanding shows the rest of what the gym filed. */}
+                <button
+                  type="button"
+                  onClick={() => setExpandedId(expandedId === g.id ? null : g.id)}
+                  className="text-xs font-semibold text-teal-600 mb-2"
+                >
+                  {expandedId === g.id ? 'Hide profile' : 'View profile'}
+                </button>
+
+                {expandedId === g.id && (
+                  <div className="mb-3 rounded-card border border-ink-100 px-3 py-2">
+                    {g.coverImage && (
+                      <img
+                        src={g.coverImage}
+                        alt={g.businessName}
+                        className="w-full h-32 object-cover rounded-xl mb-2"
+                      />
+                    )}
+                    <GymField label="Business name" value={g.businessName} />
+                    <GymField label="Building" value={g.buildingNumber} />
+                    <GymField label="Street" value={g.streetName} />
+                    <GymField label="Area / District" value={g.area} />
+                    <GymField label="City" value={g.city} />
+                    <GymField label="Governorate" value={g.governorate} />
+                    <GymField label="Bio" value={g.bio} />
+                    <GymField
+                      label="Rating"
+                      value={g.averageRating != null
+                        ? `${g.averageRating} (${g.ratingCount})`
+                        : 'Not rated yet'}
+                    />
+                    <GymField
+                      label="Auto-assign coaches"
+                      value={g.autoAssignCoaches ? 'Yes' : 'No'}
+                    />
+                    {g.pendingRejectionReason && (
+                      <GymField label="Rejection reason" value={g.pendingRejectionReason} />
+                    )}
+                  </div>
+                )}
+
                 <div className="flex gap-2">
                   <Button
                     className="flex-1 h-10"

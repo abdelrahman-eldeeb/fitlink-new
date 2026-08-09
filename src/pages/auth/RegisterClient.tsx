@@ -78,7 +78,7 @@ export function RegisterClient() {
       <form onSubmit={handleSubmit} className="px-5 pt-2 space-y-4 pb-10">
         <TextField label="Full name" required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Full Name" />
         <TextField label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <TextField label="Phone number" required value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="01012345678" />
+        <TextField label="Phone number" required value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} />
         <TextField label="Date of birth" type="date" required value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
         <SelectField label="Gender" required value={gender} onChange={(e) => setGender(e.target.value as 'male' | 'female')}>
           <option value="">Select gender…</option>

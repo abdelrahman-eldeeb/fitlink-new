@@ -1,13 +1,19 @@
 import { api } from './client'
 
+export type DeliveryMode = 'IN_PERSON' | 'ONLINE'
+
 export interface WorkingHoursResponse {
   id: number; dayOfWeek: string; startTime: string; endTime: string;
-  slotsPerHour: number; maxClientsPerSlot: number;
+  /** Length of one generated slot. The last slot of a shift may be shorter. */
+  slotDurationMinutes: number; maxClientsPerSlot: number;
+  deliveryMode: DeliveryMode;
 }
 
 export interface WorkingDayEntry {
   dayOfWeek: string; startTime: string; endTime: string;
-  slotsPerHour: number; maxClientsPerSlot: number;
+  slotDurationMinutes: number; maxClientsPerSlot: number;
+  /** Online and in-person are separate schedules; they may not overlap. */
+  deliveryMode: DeliveryMode;
 }
 
 export const workingHoursApi = {

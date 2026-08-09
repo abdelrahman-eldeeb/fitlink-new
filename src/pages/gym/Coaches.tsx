@@ -1,130 +1,84 @@
-import { useEffect, useState } from 'react'
-import { Users, X, Check, ClipboardList, CalendarClock } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Search } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
-import { Card } from '../../components/Card'
-import { Button } from '../../components/Button'
-import { ErrorBanner } from '../../components/Spinner'
-import { EmptyState } from '../../components/EmptyState'
-import { StarRating } from '../../components/StarRating'
-import { VerifiedBadge } from '../../components/VerifiedBadge'
-import { SkeletonList } from '../../components/Skeleton'
-import { useToast } from '../../components/Toast'
-import { useAuth } from '../../context/AuthContext'
-import { gymsApi } from '../../api/gyms'
-import { ApiError } from '../../api/client'
+import { GymMyCoaches } from './MyCoaches'
+import { GymSessions } from './Sessions'
+import { GymPositions } from './Positions'
 import type { CoachProfileResponse } from '../../types'
 
+type Tab = 'roster' | 'sessions' | 'hiring'
+
+const TABS: [Tab, string][] = [
+  ['roster', 'My coaches'],
+  ['sessions', 'Sessions'],
+  ['hiring', 'Hiring'],
+]
+
+function tabFrom(value: string | null): Tab {
+  return TABS.some(([key]) => key === value) ? (value as Tab) : 'roster'
+}
+
+/**
+ * Everything about the gym's coaches in one place.
+ *
+ * Hiring used to be its own bottom-nav entry, but posting a position and
+ * managing the people who answered it are the same job seen at two moments —
+ * and the roster is where you end up either way. Sessions joins them because a
+ * slot only exists for a coach you already have.
+ *
+ * Each half keeps its own page component; this owns the header, the switch and
+ * the browse entry point, so none of them had to be rewritten to live here.
+ */
 export function GymCoaches() {
-  const { profileId } = useAuth()
-  const navigate = useNavigate()
-  const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
-  const { showToast } = useToast()
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [removingId, setRemovingId] = useState<number | null>(null)
-  const [confirmingId, setConfirmingId] = useState<number | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [tab, setTab] = useState<Tab>(tabFrom(searchParams.get('tab')))
+  // Set when the roster hands a coach over — the Sessions tab opens straight
+  // on that coach instead of asking which one again.
+  const [sessionCoach, setSessionCoach] = useState<CoachProfileResponse | null>(null)
 
-  function load() {
-    if (!profileId) return
-    gymsApi.listAffiliatedCoaches(profileId).then(setCoaches)
-      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load your coaches.'))
-      .finally(() => setLoading(false))
-  }
-  useEffect(load, [profileId])
-
-  async function handleRemove(coachProfileId: number) {
-    if (!profileId) return
-    setRemovingId(coachProfileId)
-    setError(null)
-    try {
-      await gymsApi.removeCoach(profileId, coachProfileId)
-      showToast('Coach removed')
-      setConfirmingId(null)
-      load()
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not remove this coach.')
-    } finally {
-      setRemovingId(null)
-    }
+  function selectTab(next: Tab) {
+    setTab(next)
+    // Kept in the URL so returning from a coach detail lands on the same half.
+    setSearchParams(next === 'roster' ? {} : { tab: next }, { replace: true })
   }
 
-  // Keeps the header (and its back button) on screen while the page's own
-  // shape loads, instead of blanking to a centred spinner.
-  if (loading) return (
-    <div>
-      <TopHeader title="Coaches" subtitle="Coaches affiliated with your gym" showBack={false} />
-      <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
-    </div>
-  )
+  function manageSessions(coach: CoachProfileResponse) {
+    setSessionCoach(coach)
+    selectTab('sessions')
+  }
 
   return (
     <div>
-      <TopHeader title="Coaches" subtitle="Coaches affiliated with your gym" showBack={false} />
-      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); load() }} />}
-      <div className="px-5 pb-6">
-        {error && <ErrorBanner message={error} />}
-        {coaches.length === 0 ? (
-          <EmptyState icon={<Users className="w-6 h-6 text-teal-600" />} title="No affiliated coaches yet"
-            description="Affiliate a coach and their sessions show up here."
-            action={{ label: 'Browse coaches', to: '/gym/browse-coaches' }} />
-        ) : (
-          <div className="space-y-2">
-            {coaches.map(c => (
-              <Card key={c.id}>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <p className="font-semibold text-ink-900 truncate">{c.fullName}</p>
-                      {c.isVerifiedTopCoach && <VerifiedBadge />}
-                    </div>
-                    {c.ratingCount > 0 && (
-                      <div className="flex items-center gap-1 mt-0.5">
-                        <StarRating value={c.averageRating ?? 0} size={12} />
-                        <span className="text-xs text-ink-400">({c.ratingCount})</span>
-                      </div>
-                    )}
-                    {c.specialtyNames.length > 0 && (
-                      <p className="text-xs text-ink-500 truncate">{c.specialtyNames.join(', ')}</p>
-                    )}
-                    {c.city && <p className="text-xs text-ink-400">{c.city}</p>}
-                    <div className="flex gap-3 mt-2">
-                      <button onClick={() => navigate('/gym/packages', { state: { coach: c } })}
-                        className="text-xs text-teal-700 font-semibold inline-flex items-center gap-1">
-                        <ClipboardList className="w-3.5 h-3.5" /> Generate package
-                      </button>
-                      <button onClick={() => navigate('/gym/sessions', { state: { coach: c } })}
-                        className="text-xs text-teal-700 font-semibold inline-flex items-center gap-1">
-                        <CalendarClock className="w-3.5 h-3.5" /> Book a session
-                      </button>
-                    </div>
-                  </div>
+      <TopHeader title="Coaches" subtitle="Your roster, their sessions, and hiring" showBack={false} />
 
-                  {confirmingId === c.id ? (
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <Button className="h-11 px-3 text-xs" disabled={removingId === c.id}
-                        onClick={() => handleRemove(c.id)}>
-                        {removingId === c.id ? '…' : (
-                          <span className="inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Confirm</span>
-                        )}
-                      </Button>
-                      <button className="text-xs text-ink-500 font-medium" onClick={() => setConfirmingId(null)}>
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ) : (
-                    <button className="text-xs text-red-600 font-semibold flex-shrink-0"
-                      onClick={() => setConfirmingId(c.id)}>
-                      Remove
-                    </button>
-                  )}
-                </div>
-              </Card>
-            ))}
-          </div>
-        )}
+      <div className="px-5 space-y-3">
+        <Link
+          to="/gym/browse-coaches"
+          className="w-full h-11 rounded-pill bg-teal-600 text-white text-sm font-semibold
+                     flex items-center justify-center gap-2"
+        >
+          <Search className="w-4 h-4" /> Browse coaches
+        </Link>
+
+        <div className="flex bg-ink-100 rounded-pill p-1">
+          {TABS.map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => selectTab(key)}
+              className={`flex-1 h-11 rounded-pill text-sm font-semibold transition-colors ${
+                tab === key ? 'bg-teal-600 text-white' : 'text-ink-700'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {tab === 'roster' && <GymMyCoaches embedded onManageSessions={manageSessions} />}
+      {tab === 'sessions' && <GymSessions embedded initialCoach={sessionCoach} />}
+      {tab === 'hiring' && <GymPositions embedded />}
     </div>
   )
 }

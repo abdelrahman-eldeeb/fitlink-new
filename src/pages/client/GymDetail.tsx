@@ -3,7 +3,7 @@ import {
   Calendar, CreditCard, Banknote, Check, Wallet, MapPin,
   User, Star, ClipboardList, CalendarDays, Shuffle, View,
 } from 'lucide-react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
@@ -33,6 +33,10 @@ import type {
 
 type PayMethod = 'VISA' | 'CASH'
 type Panel = 'PROFILE' | 'REVIEWS' | 'MEMBERSHIPS' | 'CLASSES' | 'BOOK' | 'TOUR'
+
+/** Guards the ?panel= deep link so an unknown value opens nothing rather than
+ *  putting the page into a state that renders no content. */
+const PANEL_KEYS: Panel[] = ['PROFILE', 'REVIEWS', 'MEMBERSHIPS', 'CLASSES', 'BOOK', 'TOUR']
 type CoachChoice = number | 'RANDOM'
 
 function formatEGP(p: number | string) {
@@ -69,7 +73,14 @@ export function ClientGymDetail() {
   // Blocked by something fixed on another screen — gets a modal, not a banner.
   const [feeBlocked, setFeeBlocked] = useState(false)
   const { showToast } = useToast()
-  const [activePanel, setActivePanel] = useState<Panel | null>(null)
+  /* Deep-linkable: Home's "Book a class" sends members straight here with
+     ?panel=classes, so they land on the timetable rather than on a profile they
+     then have to navigate out of. */
+  const [searchParams] = useSearchParams()
+  const [activePanel, setActivePanel] = useState<Panel | null>(() => {
+    const requested = searchParams.get('panel')?.toUpperCase()
+    return requested && PANEL_KEYS.includes(requested as Panel) ? (requested as Panel) : null
+  })
 
   // Payment method modal state
   const [payModal,   setPayModal]   = useState<ClassScheduleResponse | null>(null)

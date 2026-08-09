@@ -81,8 +81,14 @@ export function GymClasses() {
 
   useEffect(() => { load() }, [profileId, reloadKey])
 
-  function isWithinTwoHours(c: ClassScheduleResponse) {
-    return new Date(`${c.classDate}T${c.startTime}`) < new Date(Date.now() + 2 * 60 * 60 * 1000)
+  /** Mirrors AvailabilityServiceImpl.CANCELLATION_NOTICE_HOURS — the same
+   *  window a coach withdrawing a slot is held to. Deactivating inside it is
+   *  refused by the server, so the control isn't offered. */
+  const CLASS_CANCEL_NOTICE_HOURS = 6
+
+  function isWithinNoticeWindow(c: ClassScheduleResponse) {
+    return new Date(`${c.classDate}T${c.startTime}`)
+      < new Date(Date.now() + CLASS_CANCEL_NOTICE_HOURS * 60 * 60 * 1000)
   }
 
   async function handleSaveCapacity(classScheduleId: number) {
@@ -308,7 +314,7 @@ export function GymClasses() {
                       className="text-xs text-teal-700 font-semibold">
                       {expandedId === c.id ? 'Hide registrants ↑' : 'View registrants →'}
                     </button>
-                    {new Date(`${c.classDate}T${c.startTime}`) > new Date() && (
+                    {!isWithinNoticeWindow(c) && (
                       <button onClick={() => setDeactivateId(c.id)}
                         className="text-xs text-red-600 font-semibold">
                         Deactivate
@@ -360,8 +366,6 @@ export function GymClasses() {
             <p className="font-bold text-ink-900 mb-1">Deactivate this class?</p>
             <p className="text-sm text-ink-500 mb-4">
               Registered clients will be refunded in full and notified.
-              {isWithinTwoHours(classes.find(c => c.id === deactivateId)!) &&
-                ' Since this is within 2 hours of the start time, your gym will be charged a EGP 100 penalty fee.'}
             </p>
             <div className="flex gap-3">
               <button

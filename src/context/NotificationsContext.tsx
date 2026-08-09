@@ -25,6 +25,22 @@ import { useToast } from '../components/Toast'
 
 const POLL_MS = 20000
 
+/** Highest notification id the user has already been told about, kept per user
+ *  so the watermark survives the app being closed. Without it every reopen
+ *  either re-announces the whole inbox or announces nothing. */
+const SEEN_KEY = 'fitlink_notifications_seen'
+
+function loadSeenId(userId: number): number | null {
+  try {
+    const raw = localStorage.getItem(`${SEEN_KEY}_${userId}`)
+    return raw ? Number(raw) || null : null
+  } catch { return null }
+}
+
+function saveSeenId(userId: number, id: number) {
+  try { localStorage.setItem(`${SEEN_KEY}_${userId}`, String(id)) } catch { /* private mode */ }
+}
+
 interface NotificationsApi {
   items: NotificationResponse[]
   unread: number
@@ -50,7 +66,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
   // fetching. Ids remain the source of truth for what is actually new.
   const lastCount = useRef<number | null>(null)
 
-  const load = useCallback(async (uid: number, toastNew: boolean) => {
+  const load = useCallback(async (uid: number, announce: boolean) => {
     const list = await notificationsApi.list(uid)
     setItems(list)
 
@@ -59,20 +75,29 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     lastCount.current = unreadNow
 
     const highest = list.reduce((max, n) => Math.max(max, n.id), 0)
-    if (toastNew && lastSeenId.current !== null) {
+
+    // Two conditions, and both matter. `announce` is false when the user opened
+    // the bell — toasting at someone already reading the list is noise. The null
+    // watermark is a device that has never seen this account, where every
+    // notification is technically "new" and announcing the backlog is wrong.
+    if (announce && lastSeenId.current !== null) {
       const fresh = list.filter(n => n.id > lastSeenId.current! && !n.isRead)
-      // One new notification gets its own title; a burst gets a count, because
-      // three stacked toasts is a wall, not a message.
       if (fresh.length === 1) showToast(fresh[0].title, 'info')
-      else if (fresh.length > 1) showToast(`${fresh.length} new notifications`, 'info')
+      else if (fresh.length > 1) showToast(`You have ${fresh.length} new notifications`, 'info')
     }
-    lastSeenId.current = Math.max(lastSeenId.current ?? 0, highest)
+
+    // Advances regardless, so opening the bell also counts as having seen them.
+    if (highest > (lastSeenId.current ?? 0)) {
+      lastSeenId.current = highest
+      saveSeenId(uid, highest)
+    }
   }, [showToast])
 
-  // Reset on sign-out / user switch so the next account doesn't inherit the
-  // previous one's watermark and silently swallow its first notifications.
+  // Per-user watermark, restored from storage so a reopen can tell what arrived
+  // while the app was closed. Null for an account this device has never seen,
+  // which is the one case where nothing should be announced.
   useEffect(() => {
-    lastSeenId.current = null
+    lastSeenId.current = userId ? loadSeenId(userId) : null
     lastCount.current = null
     setItems([])
     setUnread(0)
@@ -82,9 +107,9 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     if (!userId) return
     let cancelled = false
 
-    // Seeds the watermark without toasting: everything already in the inbox
-    // when the app opens is history, not news.
-    load(userId, false).catch(() => {})
+    // On a device that already knows this user, this first load is what catches
+    // anything that arrived while the app was closed.
+    load(userId, true).catch(() => {})
 
     async function poll() {
       // A hidden tab doesn't need to know yet, and letting it accumulate means

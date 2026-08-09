@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ClipboardList, Wallet, Gift } from 'lucide-react'
+import { ClipboardList, Wallet, Gift, Mail, Hourglass } from 'lucide-react'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TopHeader } from '../../components/TopHeader'
@@ -129,6 +129,32 @@ export function ClientProfile() {
               <div className="flex-1">
                 <p className="font-semibold text-ink-900">My Memberships</p>
                 <p className="text-xs text-ink-500">Gym membership access</p>
+              </div>
+              <ChevronRightIcon />
+            </Card>
+          </Link>
+
+          <Link to="/client/inquiries">
+            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
+              <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
+                <Mail className="w-5 h-5 text-teal-600" />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-ink-900">Inquiries</p>
+                <p className="text-xs text-ink-500">Coaches who've reached out to you</p>
+              </div>
+              <ChevronRightIcon />
+            </Card>
+          </Link>
+
+          <Link to="/client/waitlist">
+            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
+              <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
+                <Hourglass className="w-5 h-5 text-teal-600" />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-ink-900">Waitlist</p>
+                <p className="text-xs text-ink-500">Slots and classes you're waiting on</p>
               </div>
               <ChevronRightIcon />
             </Card>

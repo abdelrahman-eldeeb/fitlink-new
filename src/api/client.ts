@@ -3,7 +3,16 @@
 // fetch() directly - if auth headers or error handling ever need to
 // change, this is the only file that changes.
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
+// Empty by default, so every call is a *relative* /api/... path against
+// whatever origin the page was served from. That's what makes the app work on
+// a phone or through an ngrok tunnel: it used to hardcode
+// http://localhost:8080, which on any device other than this Mac points the
+// request at that device itself. Vite's dev-server proxy (see vite.config.ts)
+// forwards /api to the real backend, so there is one origin and no CORS.
+//
+// Set VITE_API_BASE_URL to talk to a backend on a different origin — the
+// frontend-verify launch config uses it to reach port 8081.
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 
 // Exported for the few call sites (PDF export links) that need a direct URL
 // rather than a fetch() call - e.g. an <a href> download link.

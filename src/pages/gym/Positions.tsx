@@ -20,7 +20,9 @@ import { invitationsApi, InvitationResponse } from '../../api/invitations'
 import { ApiError } from '../../api/client'
 import type { CoachApplicationResponse, CoachProfileResponse, GymPositionResponse, Specialty } from '../../types'
 
-export function GymPositions() {
+/** `embedded` drops the page header and the browse link when this renders
+ *  inside the Coaches tabs, which already carry both. */
+export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) {
   const { profileId } = useAuth()
   const [positions, setPositions] = useState<GymPositionResponse[]>([])
   const { showToast } = useToast()
@@ -169,13 +171,17 @@ export function GymPositions() {
 
   return (
     <div>
-      <TopHeader title="Hiring" subtitle="Post positions, review applications" showBack={false} />
-      <div className="px-5 -mt-1 mb-3">
-        <Link to="/gym/browse-coaches" className="text-sm text-teal-700 font-semibold">
-          Browse coach profiles →
-        </Link>
-      </div>
-      <div className="px-5 space-y-4 pb-6">
+      {!embedded && (
+        <>
+          <TopHeader title="Hiring" subtitle="Post positions, review applications" showBack={false} />
+          <div className="px-5 -mt-1 mb-3">
+            <Link to="/gym/browse-coaches" className="text-sm text-teal-700 font-semibold">
+              Browse coach profiles →
+            </Link>
+          </div>
+        </>
+      )}
+      <div className="px-5 space-y-4 pb-6 pt-4">
         {error && <ErrorBanner message={error} />}
 
         <CollapsibleSection title="Post a position">

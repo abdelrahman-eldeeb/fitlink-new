@@ -12,6 +12,7 @@ import { VenueCard } from '../../components/VenueCard'
 import { useAuth } from '../../context/AuthContext'
 import { coachesApi } from '../../api/coaches'
 import { gymsApi } from '../../api/gyms'
+import { schedulesApi } from '../../api/schedules'
 import { specialtiesApi } from '../../api/specialties'
 import { sessionCountOptionsApi } from '../../api/sessionCountOptions'
 import { sessionTypesApi } from '../../api/sessionTypes'
@@ -99,7 +100,7 @@ export function ClientExplore() {
   const [showRefine, setShowRefine] = useState(false)
   const [city, setCity] = useState('')
   const [minRating, setMinRating] = useState<number | ''>('')
-  const [availableOnly, setAvailableOnly] = useState(false)
+  const [availableOnly, setAvailableOnly] = useState(searchParams.get('bookable') === '1')
   const [specialtyId, setSpecialtyId] = useState<number | null>(null)
   const [onlineOnly, setOnlineOnly] = useState(false)
   const [specialties, setSpecialties] = useState<Specialty[]>([])
@@ -107,7 +108,15 @@ export function ClientExplore() {
   // Packages — desired duration, session count, or a single individual
   // session; picking one reveals a price range scoped to that selection,
   // and the closest-matching coaches for it rank first.
-  const [packageFilter, setPackageFilter] = useState<PackageFilter>('ANY')
+  /* Home's "Book a session" / "Book a class" buttons arrive here with a filter
+     already applied, so every result is something the client can actually book
+     rather than a list they have to narrow themselves. Both are dismissible —
+     an invisible filter is worse than no filter. */
+  const [bookableOnly, setBookableOnly] = useState(searchParams.get('bookable') === '1')
+  const [withClassesOnly, setWithClassesOnly] = useState(searchParams.get('withClasses') === '1')
+
+  const [packageFilter, setPackageFilter] = useState<PackageFilter>(
+    searchParams.get('bookable') === '1' ? 'INDIVIDUAL_SESSION' : 'ANY')
   const [packageDays, setPackageDays] = useState<number | null>(null)
   const [packageSessionCount, setPackageSessionCount] = useState<number | null>(null)
   const [packageMinPrice, setPackageMinPrice] = useState('')
@@ -138,7 +147,7 @@ export function ClientExplore() {
     if (tab !== 'gyms') return
     const id = setTimeout(runGymSearch, 300)
     return () => clearTimeout(id)
-  }, [tab, search, gymCity, gymMinRating, gymClassTypeId])
+  }, [tab, search, gymCity, gymMinRating, gymClassTypeId, withClassesOnly])
 
   async function runRecommend() {
     if (!profileId) return
@@ -173,7 +182,16 @@ export function ClientExplore() {
       const results = await gymsApi.search({ search, city: gymCity, classTypeId: gymClassTypeId })
       // Minimum rating is a hard cutoff here too — gyms below the chosen
       // rating are excluded entirely, not just ranked lower.
-      setGyms(gymMinRating === '' ? results : results.filter(g => (g.averageRating ?? 0) >= gymMinRating))
+      let filtered = gymMinRating === '' ? results : results.filter(g => (g.averageRating ?? 0) >= gymMinRating)
+
+      // "Has classes" isn't a field on a gym, so it's derived: pull the upcoming
+      // class feed and keep the gyms that appear in it.
+      if (withClassesOnly) {
+        const classes = await schedulesApi.listUpcomingAcrossGyms(200).catch(() => [])
+        const gymIdsWithClasses = new Set(classes.map(c => c.gymId).filter(Boolean))
+        filtered = filtered.filter(g => gymIdsWithClasses.has(g.id))
+      }
+      setGyms(filtered)
     } catch {
       // silently ignore errors — empty list is safe
     } finally {
@@ -223,6 +241,13 @@ export function ClientExplore() {
                 <SlidersHorizontal className="w-3.5 h-3.5" /> Refine
               </button>
             </div>
+
+            {bookableOnly && (
+              <FilterChip
+                label="Coaches with individual sessions open"
+                onClear={() => { setBookableOnly(false); setPackageFilter('ANY'); setAvailableOnly(false) }}
+              />
+            )}
 
             {showRefine && (
               <Card className="mb-3 space-y-4">
@@ -404,6 +429,13 @@ export function ClientExplore() {
               </Card>
             )}
 
+            {withClassesOnly && (
+              <FilterChip
+                label="Gyms running classes"
+                onClear={() => setWithClassesOnly(false)}
+              />
+            )}
+
             {loading ? (
               <SkeletonList rows={3} />
             ) : gyms.length === 0 ? (
@@ -432,6 +464,26 @@ export function ClientExplore() {
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+/** A filter the user didn't set themselves, arriving from Home. Shown so the
+ *  shortened result list is explained, and clearable so they aren't stuck in it. */
+function FilterChip({ label, onClear }: { label: string; onClear: () => void }) {
+  return (
+    <div className="flex items-center gap-2 mb-3">
+      <span className="inline-flex items-center gap-1.5 rounded-pill bg-teal-50 border
+                       border-teal-100 pl-3 pr-1 h-9 text-xs font-semibold text-teal-700">
+        {label}
+        <button
+          onClick={onClear}
+          aria-label={`Clear filter: ${label}`}
+          className="w-7 h-7 rounded-full flex items-center justify-center text-teal-700"
+        >
+          ×
+        </button>
+      </span>
     </div>
   )
 }

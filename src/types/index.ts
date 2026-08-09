@@ -55,6 +55,16 @@ export interface ClientDetailResponse {
   trainingGyms: TrainingBackgroundEntry[]
 }
 
+/** One place a coach trained clients. `gymId` is set when they picked a gym off
+ *  the platform list; `gymName` always carries the display name either way. */
+export interface TrainingHistoryEntry {
+  id: number | null
+  gymId: number | null
+  gymName: string
+  startYear: number
+  endYear: number
+}
+
 export interface CoachProfileResponse {
   id: number
   userId: number
@@ -63,7 +73,9 @@ export interface CoachProfileResponse {
   /** Base64 data URL. Null until the coach uploads one — cards fall back to a
    *  branded gradient, see lib/venueImage.ts. */
   photoImage: string | null
+  /** Derived from trainingHistory, never set directly. */
   experienceYears: number | null
+  trainingHistory: TrainingHistoryEntry[]
   experienceDescription: string | null
   isIndependent: boolean
   offersOnline: boolean
@@ -118,9 +130,11 @@ export interface RegisterCoachRequest {
   dateOfBirth: string
   gender: string
   bio: string | null
-  experienceYears: number | null
+  /** Required: at least one entry. experienceYears is derived from these. */
+  trainingHistory: TrainingHistoryEntry[]
   experienceDescription: string | null
-  certificationPdf: string | null
+  /** Required at signup. */
+  certificationPdf: string
   isIndependent: boolean
   offersOnline: boolean
   city: string | null
@@ -286,7 +300,11 @@ export interface AvailabilitySlotResponse {
   slotDate: string
   startTime: string
   endTime: string
+  /** No seats left — not "somebody booked it". See maxClients/bookedCount. */
   isBooked: boolean | null
+  maxClients: number
+  bookedCount: number
+  deliveryMode: 'IN_PERSON' | 'ONLINE'
 }
 
 // ---------------------------------------------------------------------
@@ -337,6 +355,17 @@ export interface CreateAvailabilitySlotRequest {
   slotDate: string
   startTime: string
   endTime: string
+  maxClients?: number
+  /** Gym-affiliated coaches may only send ONLINE — the gym schedules their
+   *  in-person hours. Omitted defaults to ONLINE for them, IN_PERSON otherwise. */
+  deliveryMode?: 'IN_PERSON' | 'ONLINE'
+}
+
+/** Partial edit — omitted fields are left as they are. */
+export interface UpdateAvailabilitySlotRequest {
+  startTime?: string
+  endTime?: string
+  maxClients?: number
 }
 
 export interface BookingResponse {
@@ -609,6 +638,9 @@ export interface ClassScheduleResponse {
   /** US-57d — null when no coach is assigned; rejecting clears it back to null. */
   coachAssignmentStatus: 'PENDING' | 'ACCEPTED' | null
   gymName: string | null
+  /** Null only for a class whose gym row is missing — a browse card needs it
+   *  to link anywhere. */
+  gymId: number | null
 }
 
 export interface CreateClassScheduleRequest {
@@ -1038,7 +1070,7 @@ export interface GymMembershipPurchaseResponse {
 // ---------------------------------------------------------------------
 // reporting domain (US-29a/29b/30a/30b/31/32a/32b)
 // ---------------------------------------------------------------------
-export type ReportPeriod = 'WEEK' | 'MONTH' | 'YEAR' | 'ALL'
+export type ReportPeriod = 'DAY' | 'WEEK' | 'MONTH' | 'YEAR' | 'ALL'
 
 export interface TrendPoint {
   label: string
