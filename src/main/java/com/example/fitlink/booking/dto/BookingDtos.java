@@ -76,7 +76,14 @@ public final class BookingDtos {
             String completedBy,   // "COACH" | "SYSTEM" | null
             Long clientPackageId, // US-16a — null for a regular paid booking
             Boolean coachAssignmentPending,
-            Long clientMembershipId // null unless this session was covered by a gym membership
+            Long clientMembershipId, // null unless this session was covered by a gym membership
+            /** The slot this booking sits in, so a coach can jump from a slot to
+             *  the people in it. */
+            Long availabilitySlotId,
+            /** PENDING/CONFIRMED/REJECTED — an unconfirmed session can't be rated. */
+            String paymentConfirmationStatus,
+            /** "IN_PERSON" | "ONLINE", from the slot this booking sits in. */
+            String deliveryMode
     ) {
     }
 

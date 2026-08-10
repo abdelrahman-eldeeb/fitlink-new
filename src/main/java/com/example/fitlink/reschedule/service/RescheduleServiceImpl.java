@@ -9,7 +9,15 @@ import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.notification.NotificationService;
 import com.example.fitlink.common.util.CancellationWindow;
+import com.example.fitlink.reschedule.dto.RescheduleDtos.ApproveRescheduleRequest;
 import com.example.fitlink.reschedule.dto.RescheduleDtos.ProposeRescheduleRequest;
+import com.example.fitlink.sessiontype.service.SessionPricingResolver;
+import com.example.fitlink.user.model.ClientProfile;
+import com.example.fitlink.user.model.CoachProfile;
+import com.example.fitlink.user.repository.ClientProfileRepository;
+import com.example.fitlink.workinghours.model.DeliveryMode;
+
+import java.math.BigDecimal;
 import com.example.fitlink.reschedule.dto.RescheduleDtos.RescheduleRequestResponse;
 import com.example.fitlink.reschedule.model.RescheduleRequest;
 import com.example.fitlink.reschedule.model.RescheduleRequester;
@@ -34,10 +42,21 @@ import java.util.List;
 class RescheduleServiceImpl {
 
     private final RescheduleRequestRepository rescheduleRequestRepository;
+    private final SessionPricingResolver sessionPricing;
+    private final ClientProfileRepository clientProfileRepository;
     private final BookingRepository bookingRepository;
     private final AvailabilitySlotRepository availabilitySlotRepository;
     private final NotificationService notificationService;
     private final com.example.fitlink.booking.service.SlotCapacityService slotCapacityService;
+
+    /**
+     * How many times one session may be moved.
+     *
+     * A slot held and released repeatedly blocks other clients from booking it,
+     * and a coach can't plan around a time that keeps shifting. Two is enough
+     * for a genuine clash without turning the booking into a moving target.
+     */
+    static final int MAX_RESCHEDULES = 2;
 
     @Transactional
     RescheduleRequestResponse propose(Long bookingId, ProposeRescheduleRequest request) {
@@ -50,6 +69,13 @@ class RescheduleServiceImpl {
         }
         if (rescheduleRequestRepository.findByBookingIdAndStatus(bookingId, RescheduleStatus.PENDING).isPresent()) {
             throw new ConflictException("There's already a pending reschedule request for this session.");
+        }
+        // Only approved moves count against the cap — a proposal the other side
+        // turned down cost nobody anything.
+        if (rescheduleRequestRepository.countApprovedForBooking(bookingId) >= MAX_RESCHEDULES) {
+            throw new ConflictException(
+                    "This session has already been rescheduled " + MAX_RESCHEDULES
+                            + " times. Cancel and book again if you need a different time.");
         }
 
         RescheduleRequester requester = RescheduleRequester.valueOf(request.requestedBy());
@@ -89,7 +115,8 @@ class RescheduleServiceImpl {
     }
 
     @Transactional
-    RescheduleRequestResponse approve(Long requestId, Long approverProfileId, String approverRole) {
+    RescheduleRequestResponse approve(Long requestId, Long approverProfileId,
+                                      String approverRole, String paymentMethod) {
         RescheduleRequest req = requireLiveRequest(requestId);
         Booking booking = req.getBooking();
         requireOtherParty(booking, req.getRequestedBy(), RescheduleRequester.valueOf(approverRole), approverProfileId);
@@ -103,6 +130,8 @@ class RescheduleServiceImpl {
 
         AvailabilitySlot oldSlot = booking.getAvailabilitySlot();
         AvailabilitySlot newSlot = req.getProposedSlot();
+
+        settleModeChange(booking, oldSlot, newSlot, paymentMethod);
 
         booking.setAvailabilitySlot(newSlot);
         booking.setScheduledStart(LocalDateTime.of(newSlot.getSlotDate(), newSlot.getStartTime()));
@@ -123,6 +152,90 @@ class RescheduleServiceImpl {
                 "Your proposed new time for the session on " + newSlot.getSlotDate() + " was approved.");
 
         return toResponse(req);
+    }
+
+    /**
+     * Charges or refunds the difference when a reschedule crosses delivery modes.
+     *
+     * Costs more: the client pays by card before it goes through — the same
+     * card-only rule penalties use, since there is no desk to hand cash to
+     * mid-reschedule. Costs less: the gap goes back to their credit, which is
+     * where every other refund on the platform lands.
+     */
+    private void settleModeChange(Booking booking, AvailabilitySlot oldSlot,
+                                  AvailabilitySlot newSlot, String paymentMethod) {
+        BigDecimal diff = priceDifference(booking.getCoach(), oldSlot, newSlot);
+        if (diff.signum() == 0) return;
+
+        /*
+         * Prepaid sessions can move down in value, never up.
+         *
+         * The money is already spent, and the booking itself carries no price to
+         * adjust — so a cheaper format is simply allowed, free, with nothing
+         * refunded: the client chose to use their credit on something worth
+         * less. A dearer one is refused rather than topped up, because there is
+         * no per-session payment to add to. Which direction is "cheaper" comes
+         * from the coach's own prices, so this works whichever way they price
+         * online against in-person.
+         */
+        boolean prepaid = booking.getClientPackage() != null
+                || booking.getClientMembership() != null;
+        if (prepaid) {
+            // Returning to the format the package actually covers is always
+            // allowed, whatever it costs — that is what the client paid for. It
+            // only matters going the other way, into a format the package
+            // doesn't cover and that costs more.
+            if (coversMode(booking, newSlot.getDeliveryMode())) return;
+
+            if (diff.signum() > 0) {
+                throw new ConflictException(
+                        "Your " + (booking.getClientPackage() != null ? "package" : "membership")
+                                + " doesn't cover " + label(newSlot) + " — it costs EGP " + diff
+                                + " more than " + label(oldSlot) + ". Pick a slot of the same"
+                                + " format, or book the other one separately.");
+            }
+            return;   // cheaper or equal: allowed, and nothing to settle
+        }
+
+        ClientProfile client = booking.getClient();
+
+        if (diff.signum() > 0) {
+            if (paymentMethod == null || !paymentMethod.equalsIgnoreCase("VISA")) {
+                throw new ConflictException(
+                        "Moving to " + label(newSlot) + " costs EGP " + diff
+                                + " more. Confirm card payment to continue.");
+            }
+            booking.setPrice(booking.getPrice() == null ? diff : booking.getPrice().add(diff));
+            notificationService.notify(client.getUser().getId(), "Reschedule payment taken",
+                    "EGP " + diff + " was charged for moving your session to "
+                            + label(newSlot) + ".");
+        } else {
+            BigDecimal refund = diff.negate();
+            client.setCreditBalance(client.getCreditBalance().add(refund));
+            clientProfileRepository.save(client);
+            // Never below zero — the DB enforces it, and a negative price would
+            // mean the platform owed money on the booking itself.
+            booking.setPrice(booking.getPrice() == null
+                    ? BigDecimal.ZERO
+                    : booking.getPrice().subtract(refund).max(BigDecimal.ZERO));
+            notificationService.notify(client.getUser().getId(), "Reschedule refund",
+                    "EGP " + refund + " was returned to your credit for moving your session to "
+                            + label(newSlot) + ".");
+        }
+    }
+
+    /** Whether the purchase funding this booking is for that delivery mode.
+     *  Memberships aren't format-specific, so they cover neither exclusively and
+     *  fall through to the cheaper-only rule. */
+    private static boolean coversMode(Booking booking, DeliveryMode mode) {
+        if (booking.getClientPackage() == null) return false;
+        boolean packageIsOnline = Boolean.TRUE.equals(
+                booking.getClientPackage().getCoachPackage().getIsOnline());
+        return packageIsOnline == (mode == DeliveryMode.ONLINE);
+    }
+
+    private static String label(AvailabilitySlot s) {
+        return s.getDeliveryMode() == DeliveryMode.ONLINE ? "an online session" : "an in-person session";
     }
 
     @Transactional
@@ -201,9 +314,32 @@ class RescheduleServiceImpl {
 
     private RescheduleRequestResponse toResponse(RescheduleRequest r) {
         AvailabilitySlot s = r.getProposedSlot();
+        AvailabilitySlot current = r.getBooking().getAvailabilitySlot();
         return new RescheduleRequestResponse(
                 r.getId(), r.getBooking().getId(), r.getRequestedBy().name(), r.getStatus().name(),
-                s.getSlotDate(), s.getStartTime(), s.getEndTime(), r.getCreatedAt(), r.getRespondedAt());
+                s.getSlotDate(), s.getStartTime(), s.getEndTime(), r.getCreatedAt(), r.getRespondedAt(),
+                current.getDeliveryMode().name(), s.getDeliveryMode().name(),
+                priceDifference(r.getBooking().getCoach(), current, s));
+    }
+
+    /**
+     * What moving between delivery modes costs, from the client's side.
+     *
+     * In-person and online are priced separately, so switching is not free.
+     * Positive means the new mode costs more and the client owes the gap;
+     * negative means it costs less and the gap comes back to them. Same mode on
+     * both sides is always zero, whatever the individual prices are.
+     */
+    private BigDecimal priceDifference(CoachProfile coach,
+                                       AvailabilitySlot from, AvailabilitySlot to) {
+        if (from.getDeliveryMode() == to.getDeliveryMode()) return BigDecimal.ZERO;
+
+        BigDecimal fromPrice = sessionPricing.resolve(
+                coach, sessionPricing.sessionTypeIdFor(from.getDeliveryMode()));
+        BigDecimal toPrice = sessionPricing.resolve(
+                coach, sessionPricing.sessionTypeIdFor(to.getDeliveryMode()));
+        if (fromPrice == null || toPrice == null) return BigDecimal.ZERO;
+        return toPrice.subtract(fromPrice);
     }
 }
 
@@ -226,8 +362,11 @@ class RescheduleController {
 
     @PatchMapping("/api/reschedule-requests/{requestId}/approve")
     public ResponseEntity<RescheduleRequestResponse> approve(
-            @PathVariable Long requestId, @RequestParam Long approverProfileId, @RequestParam String approverRole) {
-        return ResponseEntity.ok(service.approve(requestId, approverProfileId, approverRole));
+            @PathVariable Long requestId, @RequestParam Long approverProfileId,
+            @RequestParam String approverRole,
+            @RequestBody(required = false) ApproveRescheduleRequest body) {
+        return ResponseEntity.ok(service.approve(requestId, approverProfileId, approverRole,
+                body == null ? null : body.paymentMethod()));
     }
 
     @PatchMapping("/api/reschedule-requests/{requestId}/reject")

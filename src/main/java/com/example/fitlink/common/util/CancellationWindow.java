@@ -12,7 +12,21 @@ public final class CancellationWindow {
 
     public static final int PENALTY_WINDOW_HOURS = 2;
 
+    /**
+     * Package-paid sessions get their own, wider window.
+     *
+     * The consequence differs: a cash cancellation is charged a fee, whereas a
+     * package one costs the client a session credit and leaves the coach to
+     * decide whether to give it back. That decision needs more notice than a
+     * simple fee does.
+     */
+    public static final int PACKAGE_WINDOW_HOURS = 4;
+
     public static boolean isWithinPenaltyWindow(LocalDateTime scheduledStart) {
         return scheduledStart.isBefore(LocalDateTime.now().plusHours(PENALTY_WINDOW_HOURS));
+    }
+
+    public static boolean isWithinPackageWindow(LocalDateTime scheduledStart) {
+        return scheduledStart.isBefore(LocalDateTime.now().plusHours(PACKAGE_WINDOW_HOURS));
     }
 }

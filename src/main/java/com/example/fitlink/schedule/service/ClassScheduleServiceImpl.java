@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
@@ -84,21 +85,83 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
                 .priceEgp(request.priceEgp() != null ? request.priceEgp() : BigDecimal.ZERO)
                 .build());
 
+        // A coach assigned at creation is told the same way as one assigned
+        // later — otherwise a class only shows up in their list silently, and
+        // an assignment they have to accept can sit unnoticed.
+        if (coach != null) {
+            notificationService.notify(coach.getUser().getId(), "New class assigned",
+                    "Your gym assigned you \"" + schedule.getClassName() + "\" on "
+                            + schedule.getClassDate() + ". Accept or decline it in My Classes.");
+        }
+
         return toResponse(schedule);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<ClassScheduleResponse> listUpcomingForGym(Long gymId, LocalDate fromDate) {
+        // Today's already-finished classes are excluded by the time comparison,
+        // so "upcoming" means still to come rather than merely not yesterday.
+        LocalTime fromTime = fromDate.isEqual(LocalDate.now()) ? LocalTime.now() : LocalTime.MIN;
         return classScheduleRepository
-                .findByGymIdAndClassDateGreaterThanEqualOrderByClassDateAscStartTimeAsc(gymId, fromDate)
+                .findByGymIdAndClassDateGreaterThanEqualOrderByClassDateAscStartTimeAsc(
+                        gymId, fromDate, fromTime)
+                .stream().map(this::toResponse).toList();
+    }
+
+    /**
+     * Assign, reassign or unassign a class's coach after it was created.
+     *
+     * The assignment goes back to PENDING every time, including a reassignment:
+     * a coach who has already accepted can't hand the commitment to someone else
+     * on their behalf, and the new coach has to accept for themselves.
+     */
+    @Override
+    @Transactional
+    public ClassScheduleResponse assignCoach(Long gymId, Long classScheduleId, Long coachProfileId) {
+        ClassSchedule schedule = findSchedule(classScheduleId);
+        if (!schedule.getGym().getId().equals(gymId)) {
+            throw new ConflictException("This class doesn't belong to this gym.");
+        }
+
+        if (coachProfileId == null) {
+            schedule.setCoachProfile(null);
+            schedule.setCoachAssignmentStatus(null);
+            return toResponse(classScheduleRepository.save(schedule));
+        }
+
+        CoachProfile coach = coachProfileRepository.findById(coachProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Coach not found: " + coachProfileId));
+        if (coach.getAffiliatedGym() == null
+                || !coach.getAffiliatedGym().getId().equals(gymId)) {
+            throw new ConflictException("You can only assign classes to your own coaches.");
+        }
+
+        schedule.setCoachProfile(coach);
+        schedule.setCoachAssignmentStatus(CoachAssignmentStatus.PENDING);
+        ClassScheduleResponse saved = toResponse(classScheduleRepository.save(schedule));
+
+        notificationService.notify(coach.getUser().getId(), "New class assigned",
+                "Your gym assigned you \"" + schedule.getClassName() + "\" on "
+                        + schedule.getClassDate() + ". Accept or decline it in My Classes.");
+        return saved;
+    }
+
+    /** Classes this gym has already run — the counterpart to the upcoming list. */
+    @Override
+    @Transactional(readOnly = true)
+    public List<ClassScheduleResponse> listCompletedForGym(Long gymId) {
+        return classScheduleRepository
+                .findCompletedForGym(gymId, LocalDate.now(), LocalTime.now())
                 .stream().map(this::toResponse).toList();
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<ClassScheduleResponse> listUpcomingAcrossGyms(LocalDate fromDate, int limit) {
-        return classScheduleRepository.findUpcomingAcrossGyms(fromDate)
+        LocalTime fromTime = fromDate.isEqual(LocalDate.now()) ? LocalTime.now() : LocalTime.MIN;
+        return classScheduleRepository.findUpcomingAcrossGyms(fromDate, fromTime)
                 .stream().limit(limit).map(this::toResponse).toList();
     }
 

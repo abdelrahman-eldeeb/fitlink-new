@@ -14,6 +14,9 @@ public interface ClassScheduleService {
     /** US-08 — clients view upcoming classes with real-time availability. */
     List<ClassScheduleResponse> listUpcomingForGym(Long gymId, LocalDate fromDate);
 
+    /** Classes already run, most recent first. */
+    List<ClassScheduleResponse> listCompletedForGym(Long gymId);
+
     /** Upcoming active classes across every gym — the client's browse feed. */
     List<ClassScheduleResponse> listUpcomingAcrossGyms(LocalDate fromDate, int limit);
 
@@ -27,6 +30,10 @@ public interface ClassScheduleService {
      *  flat penalty is charged to the gym if this happens within 2 hours of
      *  the class start time. */
     ClassScheduleResponse deactivate(Long classScheduleId, Long gymId);
+
+    /** Gym assigns (or reassigns) a class to one of its coaches after creation.
+     *  Passing a null coach clears the assignment. */
+    ClassScheduleResponse assignCoach(Long gymId, Long classScheduleId, Long coachProfileId);
 
     /** US-57d — every class assigned to this coach, pending and accepted. */
     List<ClassScheduleResponse> listForCoach(Long coachProfileId);

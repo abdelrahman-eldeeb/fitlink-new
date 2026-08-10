@@ -22,6 +22,18 @@ public final class RescheduleDtos {
             LocalTime proposedStartTime,
             LocalTime proposedEndTime,
             LocalDateTime createdAt,
-            LocalDateTime respondedAt
+            LocalDateTime respondedAt,
+            /** "IN_PERSON" | "ONLINE" for the current booking and the proposal —
+             *  moving between them changes the price. */
+            String currentDeliveryMode,
+            String proposedDeliveryMode,
+            /**
+             * What the client owes (positive) or is owed back (negative) if this
+             * proposal is approved. Zero when the mode is unchanged.
+             */
+            java.math.BigDecimal priceDifference
     ) {}
+
+    /** Approval body. paymentMethod is required only when priceDifference > 0. */
+    public record ApproveRescheduleRequest(String paymentMethod) {}
 }

@@ -11,6 +11,7 @@ import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.booking.repository.SessionNoteRepository;
 import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.workinghours.model.DeliveryMode;
 import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import com.example.fitlink.common.notification.CreditNotifier;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
@@ -192,6 +193,27 @@ public class BookingServiceImpl implements BookingService {
         // ── git Booking entity uses field name "slot", not "availabilitySlot" ──
         BookingPaymentMethod method =
                 resolvePaymentMethod(request, clientPackage, clientMembership, useCredit);
+
+        // A slot's delivery mode decides what can be booked into it. An
+        // in-person slot is a room and a time; it can't host an online session,
+        // and an online slot has no room to turn up to.
+        boolean slotIsOnline = slot.getDeliveryMode() == DeliveryMode.ONLINE;
+        boolean typeIsOnline = request.sessionType() != null
+                && request.sessionType().contains("ONLINE");
+        if (slotIsOnline != typeIsOnline) {
+            throw new ConflictException(slotIsOnline
+                    ? "This is an online slot — pick an online session type."
+                    : "This is an in-person slot — pick an in-person session type.");
+        }
+
+        // Cash can't be handed over through a screen. An online session has no
+        // desk to pay at, so it must be settled up front — card, credit, or a
+        // package/membership the client already bought.
+        if (method == BookingPaymentMethod.CASH
+                && slot.getDeliveryMode() == DeliveryMode.ONLINE) {
+            throw new ConflictException(
+                    "Online sessions can't be paid in cash. Pay by card, credit, or use a package.");
+        }
 
         Booking booking = bookingRepository.save(Booking.builder()
                 .client(client)
@@ -391,8 +413,19 @@ public class BookingServiceImpl implements BookingService {
             clientPackageService.consumeSessionIfApplicable(booking.getClientPackage().getId());
         }
 
-        // US-48 — completing a session earns the client loyalty points.
-        loyaltyPointsService.awardForCompletedBooking(booking.getClient().getId());
+        // Runs after the package credit is consumed above. The two are
+        // arithmetically independent (-1 then +1 either way), but the return is
+        // capped at the purchased count so an already-empty package can't gain
+        // a credit from the clamped decrement.
+        penaltyService.chargeCoachForMissingOnlinePlan(saved);
+
+        // US-48 — completing a session earns the client loyalty points, but only
+        // if it was actually paid for. A session whose cash never arrived is
+        // penalised, not rewarded; a still-pending one hasn't been settled yet,
+        // and the auto-confirm sweep will award it once the window closes.
+        if (booking.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED) {
+            loyaltyPointsService.awardForCompletedBooking(booking.getClient().getId());
+        }
 
         return toResponse(saved);
     }
@@ -502,7 +535,12 @@ public class BookingServiceImpl implements BookingService {
                 booking.getCompletedBy(),
                 booking.getClientPackage() != null ? booking.getClientPackage().getId() : null,
                 booking.getCoachAssignmentPending(),
-                booking.getClientMembership() != null ? booking.getClientMembership().getId() : null
+                booking.getClientMembership() != null ? booking.getClientMembership().getId() : null,
+                booking.getAvailabilitySlot() != null ? booking.getAvailabilitySlot().getId() : null,
+                booking.getPaymentConfirmationStatus() != null
+                        ? booking.getPaymentConfirmationStatus().name() : null,
+                booking.getAvailabilitySlot() != null
+                        ? booking.getAvailabilitySlot().getDeliveryMode().name() : null
         );
     }
 

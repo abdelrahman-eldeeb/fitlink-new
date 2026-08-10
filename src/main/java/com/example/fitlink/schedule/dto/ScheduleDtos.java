@@ -36,6 +36,9 @@ public final class ScheduleDtos {
 
     /** paymentMethod is "VISA" | "CASH"; null means VISA. A CASH registration is
      *  held PENDING until the gym confirms the money arrived. */
+    /** Null coachProfileId unassigns the class. */
+    public record AssignClassCoachRequest(Long coachProfileId) {}
+
     public record RegisterForClassRequest(Long clientProfileId, String promoCode,
                                           String paymentMethod) {}
 

@@ -16,6 +16,9 @@ public record PendingCashPaymentResponse(
         String title,
         String date,          // ISO date
         String startTime,
+        /** When it ends — the unpaid window opens here and closes an hour later,
+         *  so the UI can offer the action only while it would actually work. */
+        String endTime,
         BigDecimal amountEgp,
         String paymentConfirmationStatus
 ) {}

@@ -162,4 +162,21 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Query("SELECT b FROM Booking b WHERE b.availabilitySlot.coach.affiliatedGym.id = :gymId "
             + "AND b.paymentConfirmationStatus = 'PENDING' ORDER BY b.availabilitySlot.slotDate, b.availabilitySlot.startTime")
     List<Booking> findPendingPaymentByGymId(@Param("gymId") Long gymId);
+
+    /** Every cash session still awaiting a decision, for the auto-confirm sweep. */
+    @Query("SELECT b FROM Booking b WHERE b.paymentConfirmationStatus = 'PENDING'")
+    List<Booking> findAllPendingPayment();
+
+    /** A session bought with this package that still lies ahead, or has happened
+     *  but hasn't been finalised. Used to tell "last session booked" apart from
+     *  "last session actually done". */
+    @Query("""
+            SELECT CASE WHEN COUNT(b) > 0 THEN true ELSE false END
+            FROM Booking b
+            WHERE b.clientPackage.id = :clientPackageId
+              AND b.status = 'CONFIRMED'
+              AND b.scheduledEnd > :now
+            """)
+    boolean existsUnfinishedForClientPackage(@Param("clientPackageId") Long clientPackageId,
+                                             @Param("now") LocalDateTime now);
 }

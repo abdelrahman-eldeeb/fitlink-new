@@ -30,11 +30,11 @@ public class Payment {
     private Long id;
 
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "booking_id", nullable = false, unique = true)
+    @JoinColumn(name = "booking_id", unique = true)
     private Booking booking;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "client_profile_id", nullable = false)
+    @JoinColumn(name = "client_profile_id")
     private ClientProfile client;
 
     /** The full price the client pays - always 100% of the booking price,
@@ -62,6 +62,27 @@ public class Payment {
 
     @Column(name = "paid_at")
     private LocalDateTime paidAt;
+
+    /** Who paid. A booking is always a client; a penalty settlement can be any
+     *  of the three. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payer_type", nullable = false, length = 10)
+    @Builder.Default
+    private PaymentPayerType payerType = PaymentPayerType.CLIENT;
+
+    /** What the money was for — see the shape constraint in phase_s. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    @Builder.Default
+    private PaymentPurpose purpose = PaymentPurpose.BOOKING;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "coach_profile_id")
+    private com.example.fitlink.user.model.CoachProfile coach;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "gym_id")
+    private com.example.fitlink.gym.model.Gym gym;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

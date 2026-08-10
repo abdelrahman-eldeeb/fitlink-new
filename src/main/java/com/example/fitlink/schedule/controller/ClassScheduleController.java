@@ -94,6 +94,21 @@ public class ClassScheduleController {
     }
 
     /** US-62a — gym deactivates a class; registrations cancelled/refunded. */
+    /** Classes this gym has already run. */
+    @GetMapping("/api/gyms/{gymId}/classes/completed")
+    public ResponseEntity<List<ClassScheduleResponse>> listCompleted(@PathVariable Long gymId) {
+        return ResponseEntity.ok(classScheduleService.listCompletedForGym(gymId));
+    }
+
+    /** Assign, reassign or (with a null coachProfileId) unassign a class's coach. */
+    @PatchMapping("/api/gyms/{gymId}/classes/{classScheduleId}/assign-coach")
+    public ResponseEntity<ClassScheduleResponse> assignCoach(
+            @PathVariable Long gymId, @PathVariable Long classScheduleId,
+            @RequestBody AssignClassCoachRequest request) {
+        return ResponseEntity.ok(
+                classScheduleService.assignCoach(gymId, classScheduleId, request.coachProfileId()));
+    }
+
     @PatchMapping("/api/gyms/{gymId}/classes/{classScheduleId}/deactivate")
     public ResponseEntity<ClassScheduleResponse> deactivate(
             @PathVariable Long gymId, @PathVariable Long classScheduleId) {

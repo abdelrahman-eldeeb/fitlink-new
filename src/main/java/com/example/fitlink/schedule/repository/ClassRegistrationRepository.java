@@ -71,4 +71,8 @@ public interface ClassRegistrationRepository extends JpaRepository<ClassRegistra
             + "AND r.paymentConfirmationStatus = 'PENDING' "
             + "ORDER BY r.classSchedule.classDate, r.classSchedule.startTime")
     List<ClassRegistration> findPendingPaymentByGymId(@Param("gymId") Long gymId);
+
+    /** Every cash class place still awaiting a decision, for the auto-confirm sweep. */
+    @Query("SELECT r FROM ClassRegistration r WHERE r.paymentConfirmationStatus = 'PENDING'")
+    List<ClassRegistration> findAllPendingPayment();
 }

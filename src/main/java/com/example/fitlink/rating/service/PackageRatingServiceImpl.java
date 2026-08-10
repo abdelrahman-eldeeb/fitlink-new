@@ -24,6 +24,7 @@ public class PackageRatingServiceImpl implements PackageRatingService {
 
     private final PackageRatingRepository packageRatingRepository;
     private final ClientPackageRepository clientPackageRepository;
+    private final com.example.fitlink.booking.repository.BookingRepository bookingRepository;
     private final ClientProfileRepository clientProfileRepository;
     private final RatingAggregateService  ratingAggregateService;
 
@@ -71,9 +72,21 @@ public class PackageRatingServiceImpl implements PackageRatingService {
         return packageRatingRepository.findVisibleByCoachId(coachProfileId).stream().map(this::toResponse).toList();
     }
 
+    /**
+     * Whether the package is genuinely finished, and so reviewable.
+     *
+     * Running the session count down to zero is not enough: the count drops when
+     * the last session is *booked*, which can be weeks before it happens. Rating
+     * then would be reviewing a package the client hasn't finished using. So a
+     * session-count package has ended only once nothing bought with it is still
+     * ahead. A time-based one ends when its final day does.
+     */
     private boolean hasEnded(ClientPackage cp) {
-        boolean expired = cp.getExpiresAt() != null && cp.getExpiresAt().isBefore(LocalDateTime.now());
-        boolean exhausted = cp.getSessionsRemaining() != null && cp.getSessionsRemaining() <= 0;
+        LocalDateTime now = LocalDateTime.now();
+        boolean expired = cp.getExpiresAt() != null && cp.getExpiresAt().isBefore(now);
+        boolean exhausted = cp.getSessionsRemaining() != null
+                && cp.getSessionsRemaining() <= 0
+                && !bookingRepository.existsUnfinishedForClientPackage(cp.getId(), now);
         return expired || exhausted;
     }
 

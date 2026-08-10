@@ -72,8 +72,8 @@ public class AvailabilityServiceImpl implements AvailabilityService {
                 throw new ConflictException("End time must be after start time.");
             }
             if (!start.equals(slot.getStartTime())
-                    && availabilitySlotRepository.existsByCoachIdAndSlotDateAndStartTime(
-                            coachProfileId, slot.getSlotDate(), start)) {
+                    && availabilitySlotRepository.existsByCoachIdAndSlotDateAndStartTimeAndMode(
+                            coachProfileId, slot.getSlotDate(), start, slot.getDeliveryMode())) {
                 throw new ConflictException(
                         "There's already a slot for this coach at " + slot.getSlotDate() + " " + start);
             }
@@ -176,10 +176,11 @@ public class AvailabilityServiceImpl implements AvailabilityService {
                             + " price before publishing availability.");
         }
 
-        // One slot per coach per start time regardless of mode — a coach can't
-        // take an online client and an in-person client at the same moment.
-        if (availabilitySlotRepository.existsByCoachIdAndSlotDateAndStartTime(
-                coachProfileId, request.slotDate(), request.startTime())) {
+        // Duplicate check is per mode: in-person and online are independent
+        // schedules and may run at the same time, so an online 09:00 does not
+        // collide with an in-person 09:00.
+        if (availabilitySlotRepository.existsByCoachIdAndSlotDateAndStartTimeAndMode(
+                coachProfileId, request.slotDate(), request.startTime(), mode)) {
             throw new ConflictException(
                     "A slot already exists for this coach at " + request.slotDate()
                             + " " + request.startTime());

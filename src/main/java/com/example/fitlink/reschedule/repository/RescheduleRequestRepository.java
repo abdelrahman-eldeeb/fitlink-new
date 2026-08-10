@@ -34,4 +34,12 @@ public interface RescheduleRequestRepository extends JpaRepository<RescheduleReq
             GROUP BY r.proposedSlot.id
             """)
     List<Object[]> countPendingByProposedSlotIds(@Param("slotIds") Collection<Long> slotIds);
+
+    /** How many times this session has actually been moved. Only approvals
+     *  count — a rejected or withdrawn proposal didn't change anything. */
+    @Query("""
+            SELECT COUNT(r) FROM RescheduleRequest r
+            WHERE r.booking.id = :bookingId AND r.status = 'APPROVED'
+            """)
+    long countApprovedForBooking(@Param("bookingId") Long bookingId);
 }

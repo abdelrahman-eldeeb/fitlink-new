@@ -34,6 +34,11 @@ public class CoachPackageController {
         return ResponseEntity.ok(coachPackageService.deactivate(packageId));
     }
 
+    @PatchMapping("/api/packages/{packageId}/reactivate")
+    public ResponseEntity<CoachPackageResponse> reactivate(@PathVariable Long packageId) {
+        return ResponseEntity.ok(coachPackageService.reactivate(packageId));
+    }
+
     /** Gym places an in-person package on behalf of one of its affiliated coaches. */
     @PostMapping("/api/gyms/{gymId}/coaches/{coachProfileId}/packages")
     public ResponseEntity<CoachPackageResponse> createForGymCoach(

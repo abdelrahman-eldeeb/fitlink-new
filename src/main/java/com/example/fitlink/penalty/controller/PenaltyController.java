@@ -23,8 +23,10 @@ public class PenaltyController {
 
     /** Simulated payment — flips unpaid charges to paid and zeroes the balance. */
     @PostMapping("/pay")
-    public ResponseEntity<PenaltyBalanceResponse> payOff(@PathVariable Long clientProfileId) {
-        return ResponseEntity.ok(penaltyService.payOff(clientProfileId));
+    public ResponseEntity<PenaltyBalanceResponse> payOff(
+            @PathVariable Long clientProfileId, @RequestBody PayPenaltyRequest request) {
+        request.requireVisa();
+        return ResponseEntity.ok(penaltyService.payOff(clientProfileId, request.paymobTransactionId()));
     }
 }
 
@@ -55,8 +57,10 @@ class GymPenaltyController {
     /** Simulated cash-out of a positive credit balance. */
     /** Settle what this gym owes, so its blocked actions unblock. */
     @PostMapping("/pay")
-    public ResponseEntity<PenaltyBalanceResponse> payOff(@PathVariable Long gymId) {
-        return ResponseEntity.ok(penaltyService.payOffGym(gymId));
+    public ResponseEntity<PenaltyBalanceResponse> payOff(
+            @PathVariable Long gymId, @RequestBody PayPenaltyRequest request) {
+        request.requireVisa();
+        return ResponseEntity.ok(penaltyService.payOffGym(gymId, request.paymobTransactionId()));
     }
 
     @PostMapping("/redeem")
@@ -92,12 +96,40 @@ class CoachPenaltyController {
     /** Simulated cash-out of a positive credit balance. */
     /** Settle what this coach owes, so their blocked actions unblock. */
     @PostMapping("/pay")
-    public ResponseEntity<PenaltyBalanceResponse> payOff(@PathVariable Long coachProfileId) {
-        return ResponseEntity.ok(penaltyService.payOffCoach(coachProfileId));
+    public ResponseEntity<PenaltyBalanceResponse> payOff(
+            @PathVariable Long coachProfileId, @RequestBody PayPenaltyRequest request) {
+        request.requireVisa();
+        return ResponseEntity.ok(penaltyService.payOffCoach(coachProfileId, request.paymobTransactionId()));
     }
 
     @PostMapping("/redeem")
     public ResponseEntity<PenaltyBalanceResponse> redeem(@PathVariable Long coachProfileId) {
         return ResponseEntity.ok(penaltyService.redeemCoachCredit(coachProfileId));
+    }
+}
+
+/**
+ * Settling a penalty is a real payment, so it needs a real payment method.
+ *
+ * Card only: cash has nobody to hand it to (the debt is owed to the platform,
+ * not to a coach or gym), and letting credit clear it would be circular — the
+ * credit balance is the debt.
+ */
+record PayPenaltyRequest(String paymentMethod, String paymobTransactionId) {
+
+    /**
+     * A settlement is a card charge like any other purchase here, so it needs
+     * both the method and the transaction the gateway returned. Without the
+     * reference there is nothing to reconcile the charge against later.
+     */
+    void requireVisa() {
+        if (paymentMethod == null || !paymentMethod.equalsIgnoreCase("VISA")) {
+            throw new com.example.fitlink.common.exception.ConflictException(
+                    "Penalties can only be settled by card.");
+        }
+        if (paymobTransactionId == null || paymobTransactionId.isBlank()) {
+            throw new com.example.fitlink.common.exception.ConflictException(
+                    "A card transaction reference is required to settle a penalty.");
+        }
     }
 }

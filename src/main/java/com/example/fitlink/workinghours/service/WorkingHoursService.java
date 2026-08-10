@@ -19,6 +19,8 @@ import com.example.fitlink.penalty.service.PenaltyService;
 import com.example.fitlink.workinghours.model.DeliveryMode;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.List;
 
 @Service
@@ -29,6 +31,16 @@ public class WorkingHoursService {
     private final AvailabilitySlotRepository availabilitySlotRepo;
     private final CoachProfileRepository coachProfileRepo;
     private final PenaltyService penaltyService;
+
+    /**
+     * How far ahead bookable slots are generated.
+     *
+     * Slots are a materialised view of the working hours, not the schedule
+     * itself, so the window has to be rolled forward as days pass — see
+     * topUpRollingWindow(). Without that a coach's availability quietly drains
+     * to nothing 28 days after they last saved their hours.
+     */
+    public static final int GENERATION_HORIZON_DAYS = 28;
 
     @Transactional(readOnly = true)
     public List<WorkingHoursResponse> getForCoach(Long coachProfileId) {
@@ -53,8 +65,6 @@ public class WorkingHoursService {
         // proceeding so the DELETE hits the DB before we re-insert.
         workingHoursRepo.deleteByCoachId(coachProfileId);
         workingHoursRepo.flush();
-
-        validateNoOverlap(request);
 
         List<WorkingHours> saved = request.days().stream().map(d -> {
             LocalTime start = LocalTime.parse(d.startTime());
@@ -86,9 +96,34 @@ public class WorkingHoursService {
                     .build());
         }).toList();
 
-        generateSlots(coach, saved, LocalDate.now(), LocalDate.now().plusDays(28));
+        generateSlots(coach, saved, LocalDate.now(),
+                LocalDate.now().plusDays(GENERATION_HORIZON_DAYS));
 
         return saved.stream().map(this::toResponse).toList();
+    }
+
+    /**
+     * Extends every coach's slots to the far edge of the rolling window.
+     *
+     * Existing slots are left untouched — generateSlots skips any start time
+     * that already exists for that mode — so this only ever adds the newly
+     * uncovered days at the end.
+     */
+    @Transactional
+    public int topUpRollingWindow() {
+        LocalDate from = LocalDate.now();
+        LocalDate to   = from.plusDays(GENERATION_HORIZON_DAYS);
+
+        Map<Long, List<WorkingHours>> byCoach = workingHoursRepo.findAll().stream()
+                .collect(Collectors.groupingBy(wh -> wh.getCoach().getId()));
+
+        int coaches = 0;
+        for (List<WorkingHours> schedule : byCoach.values()) {
+            if (schedule.isEmpty()) continue;
+            generateSlots(schedule.get(0).getCoach(), schedule, from, to);
+            coaches++;
+        }
+        return coaches;
     }
 
     private void generateSlots(CoachProfile coach,
@@ -124,8 +159,8 @@ public class WorkingHoursService {
                             }
 
                             boolean exists = availabilitySlotRepo
-                                    .existsByCoachIdAndSlotDateAndStartTime(
-                                            coach.getId(), date, slotStart);
+                                    .existsByCoachIdAndSlotDateAndStartTimeAndMode(
+                                            coach.getId(), date, slotStart, wh.getDeliveryMode());
                             if (!exists) {
                                 toCreate.add(AvailabilitySlot.builder()
                                         .coach(coach)
@@ -144,34 +179,6 @@ public class WorkingHoursService {
         }
 
         availabilitySlotRepo.saveAll(toCreate);
-    }
-
-    /**
-     * Online and in-person shifts are separate schedules, but they share one
-     * coach: nobody can take an online client and an in-person client at the
-     * same moment. Overlapping shifts on the same day are rejected here rather
-     * than silently losing slots to the duplicate-start-time check later.
-     */
-    private void validateNoOverlap(SetWorkingHoursRequest request) {
-        List<SetWorkingHoursRequest.WorkingDayEntry> days = request.days();
-        for (int i = 0; i < days.size(); i++) {
-            for (int j = i + 1; j < days.size(); j++) {
-                var a = days.get(i);
-                var b = days.get(j);
-                if (!a.dayOfWeek().equalsIgnoreCase(b.dayOfWeek())) continue;
-
-                LocalTime aStart = LocalTime.parse(a.startTime());
-                LocalTime aEnd   = LocalTime.parse(a.endTime());
-                LocalTime bStart = LocalTime.parse(b.startTime());
-                LocalTime bEnd   = LocalTime.parse(b.endTime());
-
-                if (aStart.isBefore(bEnd) && bStart.isBefore(aEnd)) {
-                    throw new ConflictException(
-                            "Your " + a.dayOfWeek().toLowerCase() + " shifts overlap. "
-                            + "Online and in-person hours can't run at the same time.");
-                }
-            }
-        }
     }
 
     private WorkingHoursResponse toResponse(WorkingHours wh) {

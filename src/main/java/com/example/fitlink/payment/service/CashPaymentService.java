@@ -8,6 +8,7 @@ import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import com.example.fitlink.common.notification.NotificationService;
+import com.example.fitlink.loyalty.service.LoyaltyPointsService;
 import com.example.fitlink.penalty.service.PenaltyService;
 import com.example.fitlink.schedule.model.ClassRegistration;
 import com.example.fitlink.schedule.model.ClassSchedule;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -46,6 +48,19 @@ public class CashPaymentService {
     private final SlotCapacityService slotCapacityService;
     private final NotificationService notificationService;
     private final PenaltyService penaltyService;
+    private final LoyaltyPointsService loyaltyPointsService;
+
+    /**
+     * How long after a session or class ends the money can still be declared
+     * unpaid.
+     *
+     * The window opens at the end, not the start: whoever takes the cash can
+     * only know it never arrived once the client has been and gone. It closes an
+     * hour later so a client isn't left indefinitely exposed to a charge, and
+     * anything still undecided at that point is auto-confirmed — silence means
+     * the money turned up.
+     */
+    public static final int UNPAID_WINDOW_HOURS = 1;
 
     // ── listing ──────────────────────────────────────────────────────────────
 
@@ -74,6 +89,7 @@ public class CashPaymentService {
         Booking b = requirePendingBooking(bookingId);
         b.setPaymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED);
         bookingRepository.save(b);
+        awardPointsIfEarned(b);
         notificationService.notify(b.getClient().getUser().getId(), "Payment confirmed",
                 "Your cash payment for the session on "
                         + b.getAvailabilitySlot().getSlotDate() + " was confirmed.");
@@ -83,6 +99,7 @@ public class CashPaymentService {
     @Transactional
     public PendingCashPaymentResponse rejectSession(Long bookingId) {
         Booking b = requirePendingBooking(bookingId);
+        requireUnpaidWindow(b.getScheduledEnd(), "session");
         b.setPaymentConfirmationStatus(PaymentConfirmationStatus.REJECTED);
         // The seat goes back: money never came, so the booking never stood.
         b.setStatus(BookingStatus.CANCELLED);
@@ -108,6 +125,7 @@ public class CashPaymentService {
         ClassRegistration r = requirePendingRegistration(registrationId);
         r.setPaymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED);
         classRegistrationRepository.save(r);
+        awardPointsIfEarned(r);
         notificationService.notify(r.getClient().getUser().getId(), "Payment confirmed",
                 "Your cash payment for \"" + r.getClassSchedule().getClassName()
                         + "\" was confirmed.");
@@ -117,6 +135,7 @@ public class CashPaymentService {
     @Transactional
     public PendingCashPaymentResponse rejectClass(Long registrationId) {
         ClassRegistration r = requirePendingRegistration(registrationId);
+        requireUnpaidWindow(classEnd(r.getClassSchedule()), "class");
         r.setPaymentConfirmationStatus(PaymentConfirmationStatus.REJECTED);
         r.setStatus(RegistrationStatus.CANCELLED);
         classRegistrationRepository.save(r);
@@ -138,6 +157,76 @@ public class CashPaymentService {
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    /**
+     * Marking something unpaid is only possible in the window after it ends.
+     * Before the end nobody can know, and after the window it has already been
+     * auto-confirmed.
+     */
+    private void requireUnpaidWindow(LocalDateTime endsAt, String noun) {
+        LocalDateTime now = LocalDateTime.now();
+        if (now.isBefore(endsAt)) {
+            throw new ConflictException(
+                    "You can only mark this unpaid once the " + noun + " has finished.");
+        }
+        if (now.isAfter(endsAt.plusHours(UNPAID_WINDOW_HOURS))) {
+            throw new ConflictException(
+                    "The " + UNPAID_WINDOW_HOURS + "-hour window to mark this unpaid has closed.");
+        }
+    }
+
+    /**
+     * Loyalty points are awarded on completion, but a cash session is still
+     * PENDING at that moment, so completion skips it. Confirming afterwards is
+     * when the client has actually earned them — guarded on the session already
+     * being done, so confirming early doesn't pay out for something unattended.
+     */
+    private void awardPointsIfEarned(Booking b) {
+        if (b.getStatus() == BookingStatus.COMPLETED) {
+            loyaltyPointsService.awardForCompletedBooking(b.getClient().getId());
+        }
+    }
+
+    private void awardPointsIfEarned(ClassRegistration r) {
+        if (r.getStatus() == RegistrationStatus.ATTENDED) {
+            loyaltyPointsService.awardForAttendedClass(r.getClient().getId());
+        }
+    }
+
+    static LocalDateTime classEnd(ClassSchedule s) {
+        return LocalDateTime.of(s.getClassDate(), s.getEndTime());
+    }
+
+    /**
+     * Auto-confirms anything left undecided past its window. Run on a schedule:
+     * without it a pending cash payment would sit forever, and the client would
+     * never know whether they were about to be charged.
+     */
+    @Transactional
+    public int autoConfirmExpired() {
+        LocalDateTime now = LocalDateTime.now();
+        int confirmed = 0;
+
+        for (Booking b : bookingRepository.findAllPendingPayment()) {
+            if (b.getScheduledEnd() == null) continue;
+            if (now.isAfter(b.getScheduledEnd().plusHours(UNPAID_WINDOW_HOURS))) {
+                b.setPaymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED);
+                bookingRepository.save(b);
+                awardPointsIfEarned(b);
+                confirmed++;
+            }
+        }
+
+        for (ClassRegistration r : classRegistrationRepository.findAllPendingPayment()) {
+            if (now.isAfter(classEnd(r.getClassSchedule()).plusHours(UNPAID_WINDOW_HOURS))) {
+                r.setPaymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED);
+                classRegistrationRepository.save(r);
+                awardPointsIfEarned(r);
+                confirmed++;
+            }
+        }
+        return confirmed;
+    }
 
     /** Both decisions are one-shot — a settled payment can't be flipped later. */
     private Booking requirePendingBooking(Long bookingId) {
@@ -167,6 +256,7 @@ public class CashPaymentService {
                 "Session with " + b.getAvailabilitySlot().getCoach().getUser().getFullName(),
                 b.getAvailabilitySlot().getSlotDate().toString(),
                 b.getAvailabilitySlot().getStartTime().toString(),
+                b.getAvailabilitySlot().getEndTime().toString(),
                 b.getPrice() == null ? BigDecimal.ZERO : b.getPrice(),
                 b.getPaymentConfirmationStatus().name());
     }
@@ -180,6 +270,7 @@ public class CashPaymentService {
                 s.getClassName(),
                 s.getClassDate().toString(),
                 s.getStartTime().toString(),
+                s.getEndTime().toString(),
                 s.getPriceEgp() == null ? BigDecimal.ZERO : s.getPriceEgp(),
                 r.getPaymentConfirmationStatus().name());
     }

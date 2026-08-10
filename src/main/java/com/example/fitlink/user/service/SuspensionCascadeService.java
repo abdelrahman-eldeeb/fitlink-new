@@ -81,7 +81,8 @@ public class SuspensionCascadeService {
     private void cascadeForGym(Gym gym) {
         LocalDateTime now = LocalDateTime.now();
         for (ClassSchedule schedule : classScheduleRepository
-                .findByGymIdAndClassDateGreaterThanEqualOrderByClassDateAscStartTimeAsc(gym.getId(), LocalDate.now())) {
+                .findByGymIdAndClassDateGreaterThanEqualOrderByClassDateAscStartTimeAsc(
+                        gym.getId(), LocalDate.now(), java.time.LocalTime.MIN)) {
             if (LocalDateTime.of(schedule.getClassDate(), schedule.getStartTime()).isAfter(now)) {
                 cancelAndRefundRegistrations(schedule);
             }

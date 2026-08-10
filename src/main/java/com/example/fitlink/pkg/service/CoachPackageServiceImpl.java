@@ -99,6 +99,19 @@ public class CoachPackageServiceImpl implements CoachPackageService {
         return toResponse(coachPackageRepository.save(pkg));
     }
 
+    /**
+     * Back on sale. Deactivating is a pause, not a delete — the row and its
+     * purchase history stay, so bringing it back is just flipping the flag.
+     */
+    @Override
+    @Transactional
+    public CoachPackageResponse reactivate(Long packageId) {
+        CoachPackage pkg = coachPackageRepository.findById(packageId)
+                .orElseThrow(() -> new ResourceNotFoundException("Package not found: " + packageId));
+        pkg.setIsActive(true);
+        return toResponse(coachPackageRepository.save(pkg));
+    }
+
     private CoachPackageResponse toResponse(CoachPackage p) {
         return new CoachPackageResponse(
                 p.getId(),

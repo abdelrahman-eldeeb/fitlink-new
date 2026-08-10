@@ -164,8 +164,11 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         registration.setStatus(RegistrationStatus.ATTENDED);
         classRegistrationRepository.save(registration);
 
-        // US-48 — attending a class earns the client loyalty points.
-        loyaltyPointsService.awardForAttendedClass(registration.getClient().getId());
+        // US-48 — attending a class earns loyalty points, but only when the
+        // place was actually paid for. Unpaid cash is penalised, not rewarded.
+        if (registration.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED) {
+            loyaltyPointsService.awardForAttendedClass(registration.getClient().getId());
+        }
     }
 
     @Override

@@ -21,4 +21,8 @@ public interface CoachPackageService {
 
     /** Soft-delete — never hard-deleted, matches the app's lifecycle convention. */
     CoachPackageResponse deactivate(Long packageId);
+
+    /** Put a retired package back on sale. Deactivating is how a coach pauses
+     *  an offer, so it has to be reversible. */
+    CoachPackageResponse reactivate(Long packageId);
 }

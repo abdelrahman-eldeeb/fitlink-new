@@ -31,6 +31,10 @@ public interface PenaltyService {
     /** Same, for a class place taken on cash that never arrived. */
     void chargeForUnpaidCashClass(ClassRegistration registration);
 
+    /** An online session delivered without the workout plan the client was owed.
+     *  No-op for in-person sessions and for sessions that did get a plan. */
+    void chargeCoachForMissingOnlinePlan(Booking booking);
+
     /** US-22b — used by BookingService/ClassRegistrationService to block new bookings.
      *  True when the client's credit_balance has gone negative. */
     boolean hasUnpaidBalance(Long clientProfileId);
@@ -59,13 +63,13 @@ public interface PenaltyService {
     PenaltyBalanceResponse getGymBalance(Long gymId);
 
     /** Simulated payment, same convention as every other "pay" flow in this app. */
-    PenaltyBalanceResponse payOff(Long clientProfileId);
+    PenaltyBalanceResponse payOff(Long clientProfileId, String paymobTransactionId);
 
     /** Settle a coach's own penalties — the mirror of payOff for a coach. Without
      *  this a coach blocked for debt would have no way back. */
-    PenaltyBalanceResponse payOffCoach(Long coachProfileId);
+    PenaltyBalanceResponse payOffCoach(Long coachProfileId, String paymobTransactionId);
 
-    PenaltyBalanceResponse payOffGym(Long gymId);
+    PenaltyBalanceResponse payOffGym(Long gymId, String paymobTransactionId);
 
     /** A coach's current penalty balance (negative = amount owed). */
     PenaltyBalanceResponse getCoachBalance(Long coachProfileId);

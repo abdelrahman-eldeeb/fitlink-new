@@ -6,6 +6,8 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.example.fitlink.workinghours.model.DeliveryMode;
+
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -51,17 +53,26 @@ public interface AvailabilitySlotRepository extends JpaRepository<AvailabilitySl
             @Param("today")          LocalDate today,
             @Param("currentTime")    LocalTime currentTime);
 
+    /**
+     * Whether this coach already has a slot of this kind at this time.
+     *
+     * Scoped by delivery mode: in-person and online run as independent
+     * schedules and are allowed to overlap, so 09:00 in person and 09:00 online
+     * are two different slots rather than a duplicate.
+     */
     @Query("""
             SELECT CASE WHEN COUNT(s) > 0 THEN true ELSE false END
             FROM AvailabilitySlot s
-            WHERE s.coach.id   = :coachProfileId
-              AND s.slotDate   = :slotDate
-              AND s.startTime  = :startTime
+            WHERE s.coach.id      = :coachProfileId
+              AND s.slotDate      = :slotDate
+              AND s.startTime     = :startTime
+              AND s.deliveryMode  = :deliveryMode
             """)
-    boolean existsByCoachIdAndSlotDateAndStartTime(
+    boolean existsByCoachIdAndSlotDateAndStartTimeAndMode(
             @Param("coachProfileId") Long coachProfileId,
             @Param("slotDate")       LocalDate slotDate,
-            @Param("startTime")      LocalTime startTime);
+            @Param("startTime")      LocalTime startTime,
+            @Param("deliveryMode")   DeliveryMode deliveryMode);
 
     @Modifying
     @Query(value = "UPDATE availability_slots SET is_booked = false " +

@@ -31,7 +31,7 @@ public class PackageCancellationServiceImpl implements PackageCancellationServic
     public void createPendingDecisionIfApplicable(Booking booking) {
         ClientPackage clientPackage = booking.getClientPackage();
         if (clientPackage == null) return;
-        if (!CancellationWindow.isWithinPenaltyWindow(booking.getScheduledStart())) return;
+        if (!CancellationWindow.isWithinPackageWindow(booking.getScheduledStart())) return;
 
         decisionRepository.save(PackageCancellationDecision.builder()
                 .booking(booking)
@@ -40,7 +40,8 @@ public class PackageCancellationServiceImpl implements PackageCancellationServic
                 .build());
 
         notificationService.notify(booking.getCoach().getUser().getId(), "Package session cancelled late",
-                "A client cancelled a package-paid session within 2 hours of the start time. "
+                "A client cancelled a package-paid session within "
+                        + CancellationWindow.PACKAGE_WINDOW_HOURS + " hours of the start time. "
                         + "Decide whether to return the session credit or let it be consumed.");
     }
 

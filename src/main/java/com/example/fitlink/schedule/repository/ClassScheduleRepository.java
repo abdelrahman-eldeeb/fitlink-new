@@ -6,19 +6,42 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 
 public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Long> {
 
+    /**
+     * Upcoming classes for one gym.
+     *
+     * The time comparison matters: classDate >= today alone kept a class that
+     * finished this morning in an "upcoming" list all day. A class is upcoming
+     * until it has actually ended.
+     */
     @Query("""
             SELECT cs FROM ClassSchedule cs
             WHERE cs.gym.id = :gymId
-              AND cs.classDate >= :fromDate
+              AND (cs.classDate > :fromDate
+                   OR (cs.classDate = :fromDate AND cs.endTime > :fromTime))
             ORDER BY cs.classDate ASC, cs.startTime ASC
             """)
     List<ClassSchedule> findByGymIdAndClassDateGreaterThanEqualOrderByClassDateAscStartTimeAsc(
             @Param("gymId") Long gymId,
-            @Param("fromDate") LocalDate fromDate);
+            @Param("fromDate") LocalDate fromDate,
+            @Param("fromTime") LocalTime fromTime);
+
+    /** Classes this gym has already run, most recent first. */
+    @Query("""
+            SELECT cs FROM ClassSchedule cs
+            WHERE cs.gym.id = :gymId
+              AND (cs.classDate < :fromDate
+                   OR (cs.classDate = :fromDate AND cs.endTime <= :fromTime))
+            ORDER BY cs.classDate DESC, cs.startTime DESC
+            """)
+    List<ClassSchedule> findCompletedForGym(
+            @Param("gymId") Long gymId,
+            @Param("fromDate") LocalDate fromDate,
+            @Param("fromTime") LocalTime fromTime);
 
     /**
      * Upcoming classes across every gym, for the client's browse rail.
@@ -29,11 +52,13 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
      */
     @Query("""
             SELECT cs FROM ClassSchedule cs
-            WHERE cs.classDate >= :fromDate
+            WHERE (cs.classDate > :fromDate
+                   OR (cs.classDate = :fromDate AND cs.endTime > :fromTime))
               AND cs.isActive = true
             ORDER BY cs.classDate ASC, cs.startTime ASC
             """)
-    List<ClassSchedule> findUpcomingAcrossGyms(@Param("fromDate") LocalDate fromDate);
+    List<ClassSchedule> findUpcomingAcrossGyms(@Param("fromDate") LocalDate fromDate,
+                                               @Param("fromTime") LocalTime fromTime);
 
     /** US-57d — every class currently assigned to this coach, newest first.
      *  Rejected assignments are absent because rejecting clears the coach. */

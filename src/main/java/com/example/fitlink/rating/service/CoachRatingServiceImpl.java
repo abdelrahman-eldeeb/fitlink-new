@@ -4,6 +4,7 @@ import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.booking.model.BookingStatus;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.rating.dto.RatingDtos.CoachRatingResponse;
 import com.example.fitlink.rating.dto.RatingDtos.ReviewEligibilityResponse;
@@ -46,6 +47,14 @@ public class CoachRatingServiceImpl implements CoachRatingService {
         }
         if (booking.getStatus() != BookingStatus.COMPLETED) {
             throw new ConflictException("Only completed sessions can be rated.");
+        }
+        // A session whose cash never arrived isn't a session the client is
+        // entitled to review — the booking was cancelled and penalised. While
+        // it is still PENDING the money hasn't been settled either way, so the
+        // rating waits for the confirmation (or the auto-confirm sweep).
+        if (booking.getPaymentConfirmationStatus() != PaymentConfirmationStatus.CONFIRMED) {
+            throw new ConflictException(
+                    "This session's payment hasn't been confirmed yet, so it can't be rated.");
         }
         if (coachRatingRepository.findByBookingId(bookingId).isPresent()) {
             throw new ConflictException("This session has already been rated.");

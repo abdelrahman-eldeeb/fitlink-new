@@ -1,6 +1,7 @@
 package com.example.fitlink.rating.service;
 
 import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.rating.dto.RatingDtos.GymRatingResponse;
@@ -47,6 +48,11 @@ public class GymRatingServiceImpl implements GymRatingService {
         }
         if (reg.getStatus() != RegistrationStatus.ATTENDED) {
             throw new ConflictException("Only attended classes can be rated.");
+        }
+        // Same rule as sessions: an unpaid place isn't a reviewable one.
+        if (reg.getPaymentConfirmationStatus() != PaymentConfirmationStatus.CONFIRMED) {
+            throw new ConflictException(
+                    "This class's payment hasn't been confirmed yet, so it can't be rated.");
         }
         if (gymRatingRepository.findByClassRegistrationId(classRegistrationId).isPresent()) {
             throw new ConflictException("This class has already been rated.");

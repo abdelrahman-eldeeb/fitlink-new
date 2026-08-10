@@ -11,7 +11,18 @@ import com.example.fitlink.penalty.dto.PenaltyDtos.PenaltyBalanceResponse;
 import com.example.fitlink.penalty.dto.PenaltyDtos.PenaltyChargeResponse;
 import com.example.fitlink.penalty.model.PenaltyCharge;
 import com.example.fitlink.penalty.model.PenaltyPayerType;
+import com.example.fitlink.payment.model.Payment;
+import com.example.fitlink.payment.model.PaymentPayerType;
+import com.example.fitlink.payment.model.PaymentPurpose;
+import com.example.fitlink.payment.model.PaymentStatus;
+import com.example.fitlink.payment.repository.PaymentRepository;
 import com.example.fitlink.penalty.repository.PenaltyChargeRepository;
+import com.example.fitlink.pkg.model.ClientPackage;
+import com.example.fitlink.pkg.model.PackageType;
+import com.example.fitlink.pkg.repository.ClientPackageRepository;
+import com.example.fitlink.sessiontype.service.SessionPricingResolver;
+import com.example.fitlink.workinghours.model.DeliveryMode;
+import com.example.fitlink.workout.repository.WorkoutPlanRepository;
 import com.example.fitlink.schedule.model.ClassRegistration;
 import com.example.fitlink.schedule.model.ClassSchedule;
 import com.example.fitlink.user.model.ClientProfile;
@@ -42,6 +53,10 @@ public class PenaltyServiceImpl implements PenaltyService {
     static final BigDecimal GYM_CLASS_DEACTIVATION_PENALTY = new BigDecimal("100.00");
 
     private final PenaltyChargeRepository penaltyChargeRepository;
+    private final PaymentRepository paymentRepository;
+    private final ClientPackageRepository clientPackageRepository;
+    private final WorkoutPlanRepository workoutPlanRepository;
+    private final SessionPricingResolver sessionPricing;
     private final ClientProfileRepository clientProfileRepository;
     private final CoachProfileRepository coachProfileRepository;
     private final GymRepository gymRepository;
@@ -158,6 +173,81 @@ public class PenaltyServiceImpl implements PenaltyService {
                         + " has been credited to your account to cover it.");
     }
 
+    /**
+     * An online session is the plan — there is no room, no equipment handed
+     * over, nothing but the programme the coach was supposed to write. Ending
+     * one without a plan means the client got nothing, so the coach is charged
+     * the price of that session and the client is made whole.
+     *
+     * How they are made whole depends on what they paid with. Money (or a
+     * time-based package, where the session isn't a countable unit) comes back
+     * as credit. A session-count package gets the session itself back — putting
+     * cash into an account that was never charged cash would hand the client
+     * more than they lost.
+     */
+    @Override
+    @Transactional
+    public void chargeCoachForMissingOnlinePlan(Booking booking) {
+        if (booking.getAvailabilitySlot() == null
+                || booking.getAvailabilitySlot().getDeliveryMode() != DeliveryMode.ONLINE) return;
+        if (workoutPlanRepository.findByBookingId(booking.getId()).isPresent()) return;
+
+        CoachProfile coach = booking.getCoach();
+        ClientProfile client = booking.getClient();
+        ClientPackage pkg = booking.getClientPackage();
+
+        boolean sessionCountPackage = pkg != null
+                && pkg.getCoachPackage().getPackageType() == PackageType.SESSION_COUNT;
+
+        if (sessionCountPackage) {
+            // Hand the session back rather than money: this booking consumed a
+            // credit the client never got the benefit of.
+            //
+            // Capped at what they actually bought. consumeSessionIfApplicable
+            // clamps at zero, so on an already-empty package the decrement is a
+            // no-op while this +1 is not — without the cap that pair would mint
+            // a credit out of nothing.
+            int purchased = pkg.getCoachPackage().getSessionCount() != null
+                    ? pkg.getCoachPackage().getSessionCount() : Integer.MAX_VALUE;
+            int current = pkg.getSessionsRemaining() == null ? 0 : pkg.getSessionsRemaining();
+            pkg.setSessionsRemaining(Math.min(purchased, current + 1));
+            clientPackageRepository.save(pkg);
+
+            notificationService.notify(client.getUser().getId(), "Session credit returned",
+                    "Your online session had no workout plan, so the session has been "
+                            + "returned to your package.");
+            notificationService.notify(coach.getUser().getId(), "Session returned to client",
+                    "An online session you ran had no workout plan, so the client's session "
+                            + "credit was returned.");
+            return;
+        }
+
+        BigDecimal amount = sessionPricing.resolve(
+                coach, sessionPricing.sessionTypeIdFor(DeliveryMode.ONLINE));
+        if (amount == null || amount.signum() <= 0) return;
+
+        coach.setCreditBalance(coach.getCreditBalance().subtract(amount));
+        coachProfileRepository.save(coach);
+
+        client.setCreditBalance(client.getCreditBalance().add(amount));
+        clientProfileRepository.save(client);
+
+        penaltyChargeRepository.save(PenaltyCharge.builder()
+                .client(client)
+                .payerType(PenaltyPayerType.COACH)
+                .booking(booking)
+                .coach(coach)
+                .amount(amount)
+                .build());
+
+        notificationService.notify(client.getUser().getId(), "Refund for missing workout plan",
+                "Your online session had no workout plan, so EGP " + amount
+                        + " has been added to your credit.");
+        notificationService.notify(coach.getUser().getId(), "Missing workout plan fee",
+                "An online session you ran had no workout plan, so EGP " + amount
+                        + " was charged to your account and refunded to the client.");
+    }
+
     /** Same, for a class place. The gym is the one left out of pocket. */
     @Override
     @Transactional
@@ -245,23 +335,64 @@ public class PenaltyServiceImpl implements PenaltyService {
      */
     @Override
     @Transactional
-    public PenaltyBalanceResponse payOffCoach(Long coachProfileId) {
+    public PenaltyBalanceResponse payOffCoach(Long coachProfileId, String paymobTransactionId) {
         CoachProfile coach = findCoach(coachProfileId);
+        BigDecimal owed = amountOwed(coach.getCreditBalance());
         settleUnpaid(penaltyChargeRepository.findByCoachIdAndPaidFalse(coachProfileId));
         coach.setCreditBalance(coach.getCreditBalance().max(BigDecimal.ZERO));
         coachProfileRepository.save(coach);
+
+        recordPenaltyPayment(owed, paymobTransactionId,
+                PaymentPayerType.COACH, null, coach, null);
         return new PenaltyBalanceResponse(coach.getCreditBalance());
     }
 
     @Override
     @Transactional
-    public PenaltyBalanceResponse payOffGym(Long gymId) {
+    public PenaltyBalanceResponse payOffGym(Long gymId, String paymobTransactionId) {
         Gym gym = gymRepository.findById(gymId)
                 .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + gymId));
+        BigDecimal owed = amountOwed(gym.getCreditBalance());
         settleUnpaid(penaltyChargeRepository.findByGymIdAndPaidFalse(gymId));
         gym.setCreditBalance(gym.getCreditBalance().max(BigDecimal.ZERO));
         gymRepository.save(gym);
+
+        recordPenaltyPayment(owed, paymobTransactionId,
+                PaymentPayerType.GYM, null, null, gym);
         return new PenaltyBalanceResponse(gym.getCreditBalance());
+    }
+
+    /** Debt is the negative part of the balance; a positive balance owes nothing. */
+    private static BigDecimal amountOwed(BigDecimal balance) {
+        return balance.signum() < 0 ? balance.negate() : BigDecimal.ZERO;
+    }
+
+    /**
+     * Writes the settlement into the same table every other payment lands in.
+     *
+     * Clearing a debt used to leave no trace beyond a flipped boolean — no
+     * amount, no transaction id, nothing to reconcile a card charge against.
+     * Payouts are null because nobody is being paid out: this money settles a
+     * balance rather than splitting between a coach and a gym.
+     */
+    private void recordPenaltyPayment(BigDecimal amount, String paymobTransactionId,
+                                      PaymentPayerType payerType, ClientProfile client,
+                                      CoachProfile coach, Gym gym) {
+        if (amount.signum() <= 0) return;   // nothing was owed, nothing charged
+
+        paymentRepository.save(Payment.builder()
+                .purpose(PaymentPurpose.PENALTY)
+                .payerType(payerType)
+                .client(client)
+                .coach(coach)
+                .gym(gym)
+                .amount(amount)
+                .coachPayoutAmount(BigDecimal.ZERO)
+                .gymPayoutAmount(null)
+                .paymobTransactionId(paymobTransactionId)
+                .status(PaymentStatus.COMPLETED)
+                .paidAt(LocalDateTime.now())
+                .build());
     }
 
     private void settleUnpaid(List<PenaltyCharge> unpaid) {
@@ -312,15 +443,16 @@ public class PenaltyServiceImpl implements PenaltyService {
      *  credit balance back up to zero (never touches an already-positive balance). */
     @Override
     @Transactional
-    public PenaltyBalanceResponse payOff(Long clientProfileId) {
+    public PenaltyBalanceResponse payOff(Long clientProfileId, String paymobTransactionId) {
         ClientProfile client = findClient(clientProfileId);
-        List<PenaltyCharge> unpaid = penaltyChargeRepository.findByClientIdAndPaidFalse(clientProfileId);
-        LocalDateTime now = LocalDateTime.now();
-        unpaid.forEach(c -> { c.setPaid(true); c.setPaidAt(now); });
-        penaltyChargeRepository.saveAll(unpaid);
+        BigDecimal owed = amountOwed(client.getCreditBalance());
+        settleUnpaid(penaltyChargeRepository.findByClientIdAndPaidFalse(clientProfileId));
 
         client.setCreditBalance(client.getCreditBalance().max(BigDecimal.ZERO));
         clientProfileRepository.save(client);
+
+        recordPenaltyPayment(owed, paymobTransactionId,
+                PaymentPayerType.CLIENT, client, null, null);
         return new PenaltyBalanceResponse(client.getCreditBalance());
     }
 
