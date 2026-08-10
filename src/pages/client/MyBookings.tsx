@@ -400,7 +400,12 @@ export function ClientMyBookings() {
                       {new Date(b.scheduledEnd).toLocaleTimeString(undefined, {
                         hour: '2-digit', minute: '2-digit',
                       })}
-                      {' · '}{b.sessionType === 'IN_PERSON' ? 'In Person' : 'Online'}
+                      {/* deliveryMode is the slot's own flag. sessionType alone
+                          was wrong: only the legacy value is 'IN_PERSON', so an
+                          INDIVIDUAL session was being labelled Online. */}
+                      {' · '}{(b.deliveryMode
+                        ? b.deliveryMode === 'ONLINE'
+                        : b.sessionType.includes('ONLINE')) ? 'Online' : 'In Person'}
                     </p>
                     <p className="text-sm font-semibold text-teal-700 mt-1">{formatEGP(b.price)}</p>
                     <Link to={`/client/coach/${b.coachProfileId}`} className="text-xs text-ink-500 font-medium mt-1 inline-block">

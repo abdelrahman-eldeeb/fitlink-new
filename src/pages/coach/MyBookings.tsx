@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Calendar, Check, Clock } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
+import { PendingCashPayments } from '../../components/PendingCashPayments'
+import { cashPaymentsApi } from '../../api/cashPayments'
 import { Card } from '../../components/Card'
 import { Badge, statusTone } from '../../components/Badge'
 import { EmptyState } from '../../components/EmptyState'
@@ -41,6 +43,7 @@ export function CoachMyBookings() {
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [statusTab, setStatusTab] = useState<StatusTab>('upcoming')
+  const [searchParams, setSearchParams] = useSearchParams()
   const { showToast } = useToast()
 
   // Modals
@@ -67,7 +70,13 @@ export function CoachMyBookings() {
 
   useEffect(() => { load() }, [profileId])
 
+  /* Arriving from a slot on the Availability page (?slotId=) narrows the list
+     to that slot's bookings, so "who is in this slot" is one tap away. */
+  const slotFilter = searchParams.get('slotId')
+  const slotFilterId = slotFilter ? Number(slotFilter) : null
+
   const filtered = bookings.filter(b => {
+    if (slotFilterId != null && b.availabilitySlotId !== slotFilterId) return false
     const dispute = bookingDisputes[b.id]
     const awaitingReview = !!dispute && dispute.status === 'OPEN'
     const disputeResolved = !!dispute && !!dispute.resolvedAt
@@ -127,7 +136,34 @@ export function CoachMyBookings() {
   return (
     <div>
       <TopHeader title="My Bookings" showBack={false} />
-      <div className="px-5 pb-6">
+      {/* Make the narrowed view obvious and easy to leave — otherwise an empty
+          tab looks like the coach has no bookings at all. */}
+      {slotFilterId != null && (
+        <div className="mx-5 mt-3 flex items-center justify-between gap-3 rounded-card
+                        bg-teal-50 border border-teal-100 px-3 py-2">
+          <p className="text-xs text-teal-900">Showing one slot's bookings.</p>
+          <button
+            onClick={() => setSearchParams({})}
+            className="text-xs font-semibold text-teal-700 flex-shrink-0">
+            Show all
+          </button>
+        </div>
+      )}
+      <div className="px-5 pb-6 pt-4">
+
+        {/* Cash still owed on sessions this coach ran. It belongs here as well
+            as on Earnings: Bookings is where a coach looks after a session,
+            which is exactly when the money question comes up. Inside the page
+            container so it picks up the same gutters and sits clear of the
+            status tabs rather than flush against them. */}
+        {profileId && (
+          <div className="mb-4">
+            <PendingCashPayments
+              title="Pending cash payments"
+              load={() => cashPaymentsApi.pendingSessionsForCoach(profileId)}
+            />
+          </div>
+        )}
 
         {/* Status toggle: Upcoming | Pending | Completed */}
         <div className="flex gap-2 mb-4">

@@ -58,6 +58,22 @@ export function GymClasses() {
 
   const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
   const [autoAssignCoaches, setAutoAssignCoaches] = useState(true)
+  const [assigningId, setAssigningId] = useState<number | null>(null)
+  const [completed, setCompleted] = useState<ClassScheduleResponse[]>([])
+
+  async function handleAssignCoach(classScheduleId: number, coachId: number | null) {
+    if (!profileId) return
+    setAssigningId(classScheduleId)
+    try {
+      const updated = await schedulesApi.assignCoach(profileId, classScheduleId, coachId)
+      setClasses(prev => prev.map(c => (c.id === classScheduleId ? updated : c)))
+      showToast(coachId ? 'Coach assigned — awaiting their acceptance' : 'Coach unassigned')
+    } catch (e: any) {
+      showToast(e?.message || 'Could not assign that coach.', 'error')
+    } finally {
+      setAssigningId(null)
+    }
+  }
 
 
   async function toggleRegistrants(classScheduleId: number) {
@@ -74,6 +90,7 @@ export function GymClasses() {
     if (!profileId) return
     setLoading(true)
     setLoadError(null)
+    schedulesApi.listCompleted(profileId).then(setCompleted).catch(() => {})
     schedulesApi.listUpcoming(profileId).then(setClasses)
       .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load your classes.'))
       .finally(() => setLoading(false))
@@ -309,6 +326,23 @@ export function GymClasses() {
                     </p>
                   )}
 
+                  {/* Reassigning always returns the class to PENDING, so the new
+                      coach accepts for themselves. */}
+                  <div className="mt-2">
+                    <label className="text-[11px] text-ink-500 block mb-1">Assign coach</label>
+                    <select
+                      value={c.coachProfileId ?? ''}
+                      disabled={assigningId === c.id}
+                      onChange={e => handleAssignCoach(c.id, e.target.value ? Number(e.target.value) : null)}
+                      className="w-full h-9 px-2 rounded-xl border border-ink-200 text-sm bg-white
+                                 outline-none focus:border-teal-500 disabled:opacity-50">
+                      <option value="">Unassigned</option>
+                      {coaches.map(gc => (
+                        <option key={gc.id} value={gc.id}>{gc.fullName}</option>
+                      ))}
+                    </select>
+                  </div>
+
                   <div className="flex items-center justify-between mt-2">
                     <button onClick={() => toggleRegistrants(c.id)}
                       className="text-xs text-teal-700 font-semibold">
@@ -358,6 +392,51 @@ export function GymClasses() {
           )}
           </div>
         </CollapsibleSection>
+
+        {/* Classes already run. Kept out of the main list so "Classes" means
+            what is still to come, and history stays available. */}
+        {completed.length > 0 && (
+          <CollapsibleSection title={`Completed classes (${completed.length})`}>
+            <div className="space-y-2 pt-3">
+              {completed.map(c => (
+                <Card key={c.id} className="!p-3">
+                  <div className="flex justify-between items-baseline gap-3">
+                    <p className="text-sm font-semibold text-ink-900">{c.className}</p>
+                    {c.priceEgp != null && parseFloat(String(c.priceEgp)) > 0 && (
+                      <span className="text-xs font-semibold text-teal-700 whitespace-nowrap">
+                        EGP {parseFloat(String(c.priceEgp)).toFixed(2)}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-ink-500">
+                    {new Date(c.classDate).toLocaleDateString(undefined, {
+                      weekday: 'short', month: 'short', day: 'numeric',
+                    })}
+                    {' · '}{String(c.startTime).slice(0,5)} – {String(c.endTime).slice(0,5)}
+                  </p>
+                  {c.coachFullName && <p className="text-[11px] text-ink-400">Coach: {c.coachFullName}</p>}
+                  <button onClick={() => toggleRegistrants(c.id)}
+                    className="text-xs text-teal-700 font-semibold mt-1.5">
+                    {expandedId === c.id ? 'Hide attendees ↑' : 'View attendees →'}
+                  </button>
+                  {expandedId === c.id && (
+                    <div className="mt-2 pt-2 border-t border-ink-100 space-y-1">
+                      {(registrantsByClass[c.id] ?? []).length === 0 ? (
+                        <p className="text-xs text-ink-400">Nobody registered.</p>
+                      ) : (
+                        (registrantsByClass[c.id] ?? []).map(r => (
+                          <p key={r.clientProfileId} className="text-xs text-ink-700">
+                            {r.clientFullName}
+                          </p>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </Card>
+              ))}
+            </div>
+          </CollapsibleSection>
+        )}
       </div>
 
       {deactivateId !== null && (

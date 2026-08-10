@@ -33,9 +33,21 @@ function markRated(id: number) { markDone(RATED_KEY, id) }
 const PACKAGE_RATED_KEY = 'fitlink_client_rated_packages'
 function isPackageRated(id: number) { return getDone(PACKAGE_RATED_KEY).has(id) }
 function markPackageRated(id: number) { markDone(PACKAGE_RATED_KEY, id) }
-function packageHasEnded(p: ClientPackageResponse) {
-  const expired = p.expiresAt != null && new Date(p.expiresAt) < new Date()
-  const exhausted = p.sessionsRemaining != null && p.sessionsRemaining <= 0
+/**
+ * Mirrors PackageRatingServiceImpl.hasEnded.
+ *
+ * sessionsRemaining hits zero when the last session is *booked*, which can be
+ * well before it happens — so a package is only finished once nothing bought
+ * with it is still upcoming.
+ */
+function packageHasEnded(p: ClientPackageResponse, bookings: BookingResponse[]) {
+  const now = new Date()
+  const expired = p.expiresAt != null && new Date(p.expiresAt) < now
+  const stillToCome = bookings.some(
+    b => b.clientPackageId === p.id
+      && b.status === 'CONFIRMED'
+      && new Date(b.scheduledEnd) > now)
+  const exhausted = p.sessionsRemaining != null && p.sessionsRemaining <= 0 && !stillToCome
   return expired || exhausted
 }
 
@@ -90,13 +102,21 @@ export function usePostSessionPrompt(
     // whether completed by the coach or auto-completed by the system —
     // neither touches this client's own rating step above.
     if (role === 'CLIENT') {
-      const needsRating = bookings.find((b) => b.status === 'COMPLETED' && !isRated(b.id))
+      // Only a session whose payment actually settled can be rated — the server
+      // rejects the rest, so prompting for them would be a dead end. A cash
+      // session stays PENDING until confirmed (or auto-confirmed an hour after
+      // it ends), and one marked unpaid is REJECTED and cancelled.
+      const needsRating = bookings.find(
+        (b) => b.status === 'COMPLETED'
+          && b.paymentConfirmationStatus === 'CONFIRMED'
+          && !isRated(b.id))
       setRatingBooking(needsRating ?? null)
 
       // Package rating is its own independent step too — only surfaced once
       // there's no session rating already showing, so they never stack.
       if (!needsRating) {
-        const needsPackageRating = packages.find((p) => packageHasEnded(p) && !isPackageRated(p.id))
+        const needsPackageRating = packages.find(
+          (p) => packageHasEnded(p, bookings) && !isPackageRated(p.id))
         setRatingPackage(needsPackageRating ?? null)
       }
     }

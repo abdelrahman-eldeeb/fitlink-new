@@ -58,6 +58,15 @@ export const schedulesApi = {
   getClientRegistrations: (clientProfileId: number) =>
     api.get<ClientClassRegistration[]>(`/api/clients/${clientProfileId}/class-registrations`),
 
+  /** Classes this gym has already run. */
+  listCompleted: (gymId: number) =>
+    api.get<ClassScheduleResponse[]>(`/api/gyms/${gymId}/classes/completed`),
+
+  /** Assign, reassign or (null) unassign the coach running a class. */
+  assignCoach: (gymId: number, classScheduleId: number, coachProfileId: number | null) =>
+    api.patch<ClassScheduleResponse>(
+      `/api/gyms/${gymId}/classes/${classScheduleId}/assign-coach`, { coachProfileId }),
+
   /** US-57d — classes this coach is assigned to (PENDING + ACCEPTED). */
   listForCoach: (coachProfileId: number) =>
     api.get<ClassScheduleResponse[]>(`/api/coaches/${coachProfileId}/classes`),

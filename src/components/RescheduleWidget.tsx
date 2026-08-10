@@ -64,7 +64,8 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
     if (!pending) return
     setBusy(true); setError(null)
     try {
-      await rescheduleApi.approve(pending.id, myProfileId, myRole)
+      await rescheduleApi.approve(pending.id, myProfileId, myRole,
+        pending.priceDifference > 0 ? 'VISA' : undefined)
       load()
       onChanged?.()
     } catch (err) {
@@ -109,7 +110,15 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
         <div className="mt-2 bg-amber-50 border border-amber-100 rounded-xl p-3">
           <p className="text-xs font-semibold text-amber-700">
             New time proposed: {formatSlot(pending.proposedSlotDate, pending.proposedStartTime, pending.proposedEndTime)}
+            {' · '}{pending.proposedDeliveryMode === 'ONLINE' ? 'Online' : 'In person'}
           </p>
+          {pending.priceDifference !== 0 && (
+            <p className="text-xs text-amber-700 mt-0.5">
+              {pending.priceDifference > 0
+                ? `Costs EGP ${pending.priceDifference} more — approving takes card payment.`
+                : `EGP ${Math.abs(pending.priceDifference)} comes back as credit.`}
+            </p>
+          )}
           <div className="flex gap-3 mt-2">
             <button onClick={handleApprove} disabled={busy} className="text-xs text-teal-700 font-semibold">
               {busy ? 'Saving…' : 'Approve'}
@@ -133,7 +142,16 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
                   <button key={s.id} disabled={busy} onClick={() => handlePropose(s.id)}
                     className="w-full text-left px-4 py-3 rounded-xl border border-ink-200 text-sm font-medium text-ink-900
                                hover:border-teal-500 hover:bg-teal-50 transition-colors">
-                    {formatSlot(s.slotDate, s.startTime, s.endTime)}
+                    <span className="block">{formatSlot(s.slotDate, s.startTime, s.endTime)}</span>
+                    {/* Mode is visible before proposing: switching between
+                        online and in-person changes what the session costs. */}
+                    <span className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded-full mt-1 ${
+                      s.deliveryMode === 'ONLINE'
+                        ? 'text-indigo-700 bg-indigo-50'
+                        : 'text-ink-600 bg-ink-100'
+                    }`}>
+                      {s.deliveryMode === 'ONLINE' ? 'Online' : 'In person'}
+                    </span>
                   </button>
                 ))}
               </div>

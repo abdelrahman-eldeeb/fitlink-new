@@ -7,13 +7,26 @@ import type {
   SubmitPenaltyAppealRequest,
 } from '../types'
 
+
+/**
+ * Stands in for the reference Paymob returns on a successful charge.
+ *
+ * Card payments in this app are simulated end to end, but the reference is
+ * still persisted so a settlement can be reconciled later — the server rejects
+ * a payoff without one.
+ */
+function simulatedCardTransaction() {
+  return `sim-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
+
 export const penaltyApi = {
   listCharges: (clientProfileId: number) =>
     api.get<PenaltyChargeResponse[]>(`/api/clients/${clientProfileId}/penalty/charges`),
 
-  /** Simulated payment — brings a negative My Credit balance back up to zero. */
+  /** Card only — the server rejects anything else. */
   payOff: (clientProfileId: number) =>
-    api.post<PenaltyBalanceResponse>(`/api/clients/${clientProfileId}/penalty/pay`),
+    api.post<PenaltyBalanceResponse>(`/api/clients/${clientProfileId}/penalty/pay`,
+      { paymentMethod: 'VISA', paymobTransactionId: simulatedCardTransaction() }),
 
   listChargesForGym: (gymId: number) =>
     api.get<PenaltyChargeResponse[]>(`/api/gyms/${gymId}/penalty/charges`),
@@ -27,7 +40,8 @@ export const penaltyApi = {
 
   /** Settle what the gym owes, unblocking its scheduling actions. */
   payOffGym: (gymId: number) =>
-    api.post<PenaltyBalanceResponse>(`/api/gyms/${gymId}/penalty/pay`),
+    api.post<PenaltyBalanceResponse>(`/api/gyms/${gymId}/penalty/pay`,
+      { paymentMethod: 'VISA', paymobTransactionId: simulatedCardTransaction() }),
 
   /** Simulated cash-out — pays a positive balance out and resets it to zero. */
   redeemGymCredit: (gymId: number) =>
@@ -42,7 +56,8 @@ export const penaltyApi = {
 
   /** Settle what the coach owes, unblocking their availability actions. */
   payOffCoach: (coachProfileId: number) =>
-    api.post<PenaltyBalanceResponse>(`/api/coaches/${coachProfileId}/penalty/pay`),
+    api.post<PenaltyBalanceResponse>(`/api/coaches/${coachProfileId}/penalty/pay`,
+      { paymentMethod: 'VISA', paymobTransactionId: simulatedCardTransaction() }),
 
   redeemCoachCredit: (coachProfileId: number) =>
     api.post<PenaltyBalanceResponse>(`/api/coaches/${coachProfileId}/penalty/redeem`),

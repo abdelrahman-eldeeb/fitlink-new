@@ -57,13 +57,18 @@ export function ClientBookSlot() {
                   <button
                     key={slot.id}
                     onClick={() => setSelected(slot)}
-                    className={`h-11 rounded-pill text-sm font-medium border ${
+                    className={`h-12 rounded-2xl text-sm font-medium border ${
                       selected?.id === slot.id
                         ? 'bg-teal-600 text-white border-teal-600'
                         : 'border-ink-300 text-ink-700'
                     }`}
                   >
-                    {slot.startTime.slice(0, 5)}
+                    <span className="block leading-tight">{slot.startTime.slice(0, 5)}</span>
+                    <span className={`block text-[10px] font-normal leading-tight ${
+                      selected?.id === slot.id ? 'text-white/80' : 'text-ink-400'
+                    }`}>
+                      {slot.deliveryMode === 'ONLINE' ? 'Online' : 'In person'}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -75,7 +80,20 @@ export function ClientBookSlot() {
         <Button
           fullWidth
           disabled={!selected}
-          onClick={() => navigate(`/client/coach/${coachProfileId}/confirm`, { state: { slot: selected } })}
+          onClick={() => {
+            if (!selected) return
+            // ConfirmBooking needs a session type, not just a slot — without it
+            // it bails with "Missing booking details". The slot's own delivery
+            // mode decides it, so there is nothing left for the client to pick.
+            const online = selected.deliveryMode === 'ONLINE'
+            navigate(`/client/coach/${coachProfileId}/confirm`, {
+              state: {
+                slot: selected,
+                sessionType: online ? 'ONLINE' : 'INDIVIDUAL',
+                sessionLabel: online ? 'Online' : 'Individual (In Person)',
+              },
+            })
+          }}
         >
           Continue
         </Button>

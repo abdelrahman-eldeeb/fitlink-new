@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera, Check, X, Clock, AlertTriangle } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Camera, Check, X, Clock, AlertTriangle, ChevronRight } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -384,6 +385,17 @@ export function CoachProfile() {
         </Card>
 
         {error && <ErrorBanner message={error} />}
+        {/* Workout templates had a route but no way in from the coach's own
+            pages — the only entry point was the plan screen for one booking. */}
+        <Link to="/coach/templates" className="block">
+          <Card padded={false} className="overflow-hidden">
+            <div className="w-full flex items-center justify-between px-4 py-3.5">
+              <span className="font-semibold text-ink-900">Workout templates</span>
+              <ChevronRight className="w-4 h-4 text-ink-400" />
+            </div>
+          </Card>
+        </Link>
+
 
         <CollapsibleSection title="My Credit">
           <div className="pt-3 space-y-4">

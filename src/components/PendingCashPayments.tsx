@@ -5,12 +5,30 @@ import { useToast } from './Toast'
 import { ApiError } from '../api/client'
 import { cashPaymentsApi, type PendingCashPayment } from '../api/cashPayments'
 
+/** Mirrors CashPaymentService.UNPAID_WINDOW_HOURS. */
+const UNPAID_WINDOW_HOURS = 1
+
+/**
+ * Marking something unpaid only works between the end of the session and an
+ * hour later. Offering the button outside that window just produces a 409, so
+ * it is disabled with the reason shown instead.
+ */
+function unpaidWindow(p: PendingCashPayment) {
+  const end = new Date(`${p.date}T${p.endTime}`)
+  const closes = new Date(end.getTime() + UNPAID_WINDOW_HOURS * 3600_000)
+  const now = new Date()
+  if (now < end) return { open: false, reason: 'Available once the session ends' }
+  if (now > closes) return { open: false, reason: 'Window closed — auto-confirmed' }
+  return { open: true, reason: '' }
+}
+
 /**
  * Cash that has been promised but not yet confirmed as received.
  *
- * Rendered for a coach (their own sessions) and for a gym (its classes, plus
- * the sessions of coaches affiliated to it — cash arrives at the gym desk).
- * Rejecting releases the seat, so the copy says so before the tap.
+ * Rendered for a coach (their own sessions and bookings) and for a gym (its
+ * classes, plus the sessions of coaches affiliated to it — cash arrives at the
+ * gym desk). Marking unpaid releases the place and charges the client, so the
+ * copy says so before the tap.
  */
 export function PendingCashPayments({
   title,
@@ -32,7 +50,7 @@ export function PendingCashPayments({
     setBusyKey(`${p.type}-${p.id}`)
     try {
       await (confirmed ? cashPaymentsApi.confirm(p) : cashPaymentsApi.reject(p))
-      showToast(confirmed ? 'Payment confirmed' : 'Payment rejected — place released')
+      showToast(confirmed ? 'Payment accepted' : 'Marked unpaid — place released')
       // Drop it locally rather than refetching: it is no longer pending either way.
       setItems(prev => prev.filter(x => !(x.type === p.type && x.id === p.id)))
     } catch (err) {
@@ -42,18 +60,27 @@ export function PendingCashPayments({
     }
   }
 
-  // An empty queue is the normal state — don't take up room saying so.
-  if (items.length === 0) return null
-
+  /* The section always renders, empty or not — the package and membership cash
+     queues do the same. Hiding it when empty made the feature look missing
+     rather than clear, with no way to tell the two apart. */
   return (
-    <CollapsibleSection title={`${title} (${items.length})`}>
+    <CollapsibleSection title={`${title}${items.length ? ` (${items.length})` : ''}`}>
+      {items.length === 0 ? (
+        <p className="text-sm text-ink-500 pt-3">
+          Nothing waiting. A session or class paid in cash lands here, and stays
+          until you accept the money or mark it unpaid.
+        </p>
+      ) : (
+      <>
       <p className="text-xs text-ink-500 mb-3 pt-3">
-        Confirm once the client has handed over the cash. Rejecting cancels the
-        booking and gives the place back.
+        Accept once the client has handed over the cash. Unpaid cancels the
+        booking, releases the place and charges them the amount owed — it can
+        only be used in the hour after the session ends.
       </p>
       <div className="space-y-2">
         {items.map(p => {
           const key = `${p.type}-${p.id}`
+          const unpaid = unpaidWindow(p)
           return (
             <Card key={key} className="!p-3">
               <div className="flex justify-between items-baseline gap-3">
@@ -72,20 +99,25 @@ export function PendingCashPayments({
                   onClick={() => decide(p, true)}
                   className="flex-1 h-9 rounded-pill bg-teal-600 text-white text-xs font-semibold
                              disabled:opacity-50">
-                  Confirm
+                  Accept
                 </button>
                 <button
-                  disabled={busyKey === key}
+                  disabled={busyKey === key || !unpaid.open}
                   onClick={() => decide(p, false)}
                   className="flex-1 h-9 rounded-pill border border-ink-300 text-ink-700 text-xs
-                             font-semibold disabled:opacity-50">
-                  Reject
+                             font-semibold disabled:opacity-40">
+                  Unpaid
                 </button>
               </div>
+              {!unpaid.open && (
+                <p className="text-[11px] text-ink-400 mt-1.5">{unpaid.reason}</p>
+              )}
             </Card>
           )
         })}
       </div>
+      </>
+      )}
     </CollapsibleSection>
   )
 }

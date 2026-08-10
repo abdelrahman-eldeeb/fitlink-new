@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { AlertTriangle } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -22,6 +22,8 @@ export function CoachBookingWorkoutPlan() {
   const { showToast } = useToast()
   const [plan, setPlan] = useState<WorkoutPlanResponse | null>(null)
   const [templates, setTemplates] = useState<TemplateResponse[]>([])
+  const [planMode, setPlanMode] = useState<'TEMPLATE' | 'BUILD'>('TEMPLATE')
+  const [openTemplateId, setOpenTemplateId] = useState<number | null>(null)
   const [limitations, setLimitations] = useState<HealthNoteResponse[]>([])
   const [planName, setPlanName] = useState('')
   const [notes, setNotes] = useState('')
@@ -55,6 +57,12 @@ export function CoachBookingWorkoutPlan() {
   }, [bookingId, profileId])
 
   const editable = booking?.status === 'CONFIRMED'
+
+  // A coach with no templates saved shouldn't land on an empty list — send
+  // them to the build form and let them switch back if they make one later.
+  useEffect(() => {
+    if (templates.length === 0) setPlanMode('BUILD')
+  }, [templates.length])
 
   function updateExercise(index: number, patch: Partial<ExerciseItem>) {
     setExercises((prev) => prev.map((ex, i) => (i === index ? { ...ex, ...patch } : ex)))
@@ -171,27 +179,98 @@ export function CoachBookingWorkoutPlan() {
               </Card>
             )}
 
-            {templates.length > 0 && (
+            {/* Two ways to set a plan, chosen explicitly. They used to sit
+                stacked on the page, so the template list read as a footnote to
+                the build form rather than an equal option. */}
+            <div className="flex gap-2">
+              {([
+                { v: 'TEMPLATE' as const, label: 'Apply a template' },
+                { v: 'BUILD' as const, label: plan ? 'Edit plan' : 'Build a new plan' },
+              ]).map(o => (
+                <button key={o.v} type="button" onClick={() => setPlanMode(o.v)}
+                  className={`flex-1 h-11 rounded-pill text-sm font-medium border transition-colors ${
+                    planMode === o.v
+                      ? 'bg-teal-600 text-white border-teal-600'
+                      : 'border-ink-300 text-ink-700'
+                  }`}>
+                  {o.label}
+                </button>
+              ))}
+            </div>
+
+            {planMode === 'TEMPLATE' && (
               <Card>
-                <p className="font-semibold text-ink-900 mb-2">Apply a template instead</p>
-                <div className="space-y-2">
-                  {templates.map((t) => (
-                    <button
-                      key={t.id}
-                      onClick={() => handleApplyTemplate(t.id)}
-                      disabled={submitting}
-                      className="w-full text-left p-3 rounded-xl border border-ink-100 hover:border-teal-300"
-                    >
-                      <p className="text-sm font-medium text-ink-900">{t.name}</p>
-                      <p className="text-xs text-ink-500">{t.exercises.length} exercises</p>
-                    </button>
-                  ))}
-                </div>
+                {templates.length === 0 ? (
+                  <>
+                    <p className="text-sm text-ink-500">
+                      You haven't saved any templates yet.
+                    </p>
+                    <Link to="/coach/templates"
+                      className="text-xs font-semibold text-teal-600 mt-2 inline-block">
+                      Create one →
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-semibold text-ink-900 mb-2">Your templates</p>
+                    <p className="text-xs text-ink-500 mb-3">
+                      Open one to see what's in it before applying.
+                    </p>
+                    <div className="space-y-2">
+                      {templates.map((t) => (
+                        <div key={t.id} className="rounded-xl border border-ink-100">
+                          {/* Expanding rather than applying on tap: applying
+                              overwrites whatever plan the client already has,
+                              so it shouldn't happen from a single blind tap. */}
+                          <button
+                            onClick={() => setOpenTemplateId(openTemplateId === t.id ? null : t.id)}
+                            className="w-full text-left p-3">
+                            <p className="text-sm font-medium text-ink-900">{t.name}</p>
+                            <p className="text-xs text-ink-500">
+                              {t.exercises.length} exercise{t.exercises.length === 1 ? '' : 's'}
+                              {' · '}{openTemplateId === t.id ? 'Hide' : 'View'}
+                            </p>
+                          </button>
+
+                          {openTemplateId === t.id && (
+                            <div className="px-3 pb-3">
+                              <div className="space-y-1.5 border-t border-ink-100 pt-2">
+                                {t.exercises.map((ex, i) => (
+                                  <div key={i} className="flex justify-between gap-3 text-xs">
+                                    <span className="text-ink-900 font-medium">{ex.name}</span>
+                                    <span className="text-ink-500 whitespace-nowrap">
+                                      {ex.sets ?? '-'}×{ex.reps ?? '-'} · {ex.restSeconds ?? 0}s
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                              {t.exercises.some(ex => ex.notes) && (
+                                <div className="mt-2 space-y-0.5">
+                                  {t.exercises.filter(ex => ex.notes).map((ex, i) => (
+                                    <p key={i} className="text-[11px] text-ink-400">
+                                      {ex.name}: {ex.notes}
+                                    </p>
+                                  ))}
+                                </div>
+                              )}
+                              <Button fullWidth className="mt-3 h-10"
+                                loading={submitting}
+                                onClick={() => handleApplyTemplate(t.id)}>
+                                {plan ? 'Replace plan with this template' : 'Apply to client'}
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
               </Card>
             )}
 
+            {planMode === 'BUILD' && (
             <Card>
-              <p className="font-semibold text-ink-900 mb-3">{plan ? 'Edit plan' : 'Or build a new plan'}</p>
+              <p className="font-semibold text-ink-900 mb-3">{plan ? 'Edit plan' : 'Build a new plan'}</p>
               <form onSubmit={handleSavePlan} className="space-y-3">
                 <TextField label="Plan name" required value={planName} onChange={(e) => setPlanName(e.target.value)} placeholder="Week 1 - Foundations" />
                 <TextArea label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Focus on form" />
@@ -237,6 +316,7 @@ export function CoachBookingWorkoutPlan() {
                 </Button>
               </form>
             </Card>
+            )}
           </>
         )}
       </div>

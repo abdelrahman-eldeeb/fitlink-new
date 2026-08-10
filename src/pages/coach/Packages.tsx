@@ -95,6 +95,19 @@ export function CoachPackages() {
     }
   }
 
+  async function handleReactivate(id: number) {
+    setBusyId(id)
+    try {
+      await packagesApi.reactivate(id)
+      showToast('Package back on sale')
+      load()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not reactivate.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   async function handleDeactivate(id: number) {
     setBusyId(id)
     try {
@@ -248,7 +261,13 @@ export function CoachPackages() {
                         {busyId === p.id ? 'Saving…' : 'Deactivate'}
                       </button>
                     ) : (
-                      <span className="text-xs text-ink-400 font-medium">Inactive</span>
+                      <div className="text-right flex-shrink-0">
+                        <span className="block text-xs text-ink-400 font-medium">Inactive</span>
+                        <button onClick={() => handleReactivate(p.id)} disabled={busyId === p.id}
+                          className="text-xs text-teal-600 font-semibold mt-0.5">
+                          {busyId === p.id ? 'Saving…' : 'Reactivate'}
+                        </button>
+                      </div>
                     )}
                   </div>
                 </Card>

@@ -38,9 +38,9 @@ const SLIDES = [
   {
     slot: 'CLIENT_GYM' as HeroSlot,
     gradient: 'linear-gradient(160deg, #0F172A 0%, #00696E 55%, #4DDFEA 100%)',
-    lead: 'Find your kind of',
+    lead: 'Meet your new favorite',
     word: 'gym',
-    body: 'Browse gyms across Alexandria, join a class, and walk through before you go.',
+    body: 'Browse gyms, join a class, and walk through it before you go.',
   },
   {
     slot: 'COACH' as HeroSlot,
@@ -52,8 +52,8 @@ const SLIDES = [
   {
     slot: 'GYM' as HeroSlot,
     gradient: 'linear-gradient(160deg, #0F172A 0%, #005558 50%, #00C4CC 100%)',
-    lead: 'Fill every',
-    word: 'class',
+    lead: 'Pack your classes. Grow your',
+    word: 'gym',
     body: 'List your gym, hire coaches, and keep your schedule full.',
   },
 ]

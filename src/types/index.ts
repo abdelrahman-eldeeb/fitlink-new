@@ -320,6 +320,11 @@ export interface ProposeRescheduleRequest {
 }
 
 export interface RescheduleRequestResponse {
+  /** Delivery mode either side of the move — switching changes the price. */
+  currentDeliveryMode: 'IN_PERSON' | 'ONLINE'
+  proposedDeliveryMode: 'IN_PERSON' | 'ONLINE'
+  /** Positive: the client owes this. Negative: it comes back as credit. */
+  priceDifference: number
   id: number
   bookingId: number
   requestedBy: RescheduleRequester
@@ -383,6 +388,12 @@ export interface BookingResponse {
   clientPackageId: number | null
   coachAssignmentPending: boolean
   clientMembershipId: number | null
+  /** Slot this booking sits in — lets a coach jump from a slot to its bookings. */
+  availabilitySlotId: number | null
+  /** Unconfirmed payments can't be rated. */
+  paymentConfirmationStatus: 'PENDING' | 'CONFIRMED' | 'REJECTED' | null
+  /** Authoritative in-person/online flag, from the slot. */
+  deliveryMode: 'IN_PERSON' | 'ONLINE' | null
 }
 
 export interface SessionNoteResponse {

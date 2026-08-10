@@ -9,6 +9,8 @@ export interface PendingCashPayment {
   title: string
   date: string
   startTime: string
+  /** Window for marking unpaid opens here, closes an hour later. */
+  endTime: string
   amountEgp: number
   paymentConfirmationStatus: 'PENDING' | 'CONFIRMED' | 'REJECTED'
 }

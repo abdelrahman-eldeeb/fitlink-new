@@ -61,9 +61,9 @@ function heroProblem(width: number, height: number): string | null {
  *  headline each image will sit behind before choosing it. */
 const SLOT_COPY: Record<HeroSlot, { title: string; headline: string }> = {
   CLIENT_COACH: { title: 'Slide 1 — Clients looking for a coach', headline: '"Discover a great new coach"' },
-  CLIENT_GYM:   { title: 'Slide 2 — Clients looking for a gym',   headline: '"Find your kind of gym"' },
+  CLIENT_GYM:   { title: 'Slide 2 — Clients looking for a gym',   headline: '"Meet your next favorite gym"' },
   COACH:        { title: 'Slide 3 — Coaches',                     headline: '"Grow your client base"' },
-  GYM:          { title: 'Slide 4 — Gyms',                        headline: '"Fill every class"' },
+  GYM:          { title: 'Slide 4 — Gyms',                        headline: '"Fill your gym and all its classes"' },
 }
 
 /** Display order, and the authoritative list of what this build can render. */

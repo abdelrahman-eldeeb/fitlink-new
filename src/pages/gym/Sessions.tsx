@@ -5,13 +5,15 @@ import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
+import { PendingCashPayments } from '../../components/PendingCashPayments'
+import { cashPaymentsApi } from '../../api/cashPayments'
+import { WorkingHoursEditor } from '../../components/WorkingHoursEditor'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { bookingsApi } from '../../api/bookings'
-import { workingHoursApi, type DeliveryMode } from '../../api/workingHours'
 import { ApiError } from '../../api/client'
 import type { CoachProfileResponse, AvailabilitySlotResponse } from '../../types'
 
@@ -20,18 +22,6 @@ const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'
 /** Kept in step with AvailabilityServiceImpl.CANCELLATION_NOTICE_HOURS — the
  *  same window the coach's own Availability page enforces. */
 const SLOT_CANCEL_NOTICE_HOURS = 6
-
-interface DayState {
-  enabled: boolean
-  startTime: string
-  endTime: string
-}
-
-function emptyDays(): Record<string, DayState> {
-  return Object.fromEntries(
-    DAYS.map(d => [d, { enabled: false, startTime: '09:00', endTime: '17:00' }])
-  )
-}
 
 /** `embedded` drops the page header when this renders inside the Coaches tabs.
  *  `initialCoach` is how the roster tab hands a coach straight over. */
@@ -100,42 +90,13 @@ export function GymSessions({
 function CoachSessionsPanel({
   coach, embedded, onBack,
 }: { coach: CoachProfileResponse; embedded: boolean; onBack: () => void }) {
-  const [days, setDays] = useState<Record<string, DayState>>(emptyDays)
-  const [scheduleMaxClients, setScheduleMaxClients] = useState('1')
-  const [slotDuration, setSlotDuration] = useState('60')
-  const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>('IN_PERSON')
   const [slots, setSlots] = useState<AvailabilitySlotResponse[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
   const [busySlotId, setBusySlotId] = useState<number | null>(null)
   // '' = every weekday. Sorting slots by day is really "show me one day",
   // since the list is already chronological within a day.
   const [dayFilter, setDayFilter] = useState('')
   const { showToast } = useToast()
-
-  /* The weekly-hours form and the slot list are separate regions fed by
-     separate endpoints — one Promise.all meant a failure in either silently
-     emptied both. */
-  function loadHours() {
-    workingHoursApi.get(coach.id).then(hours => {
-      if (hours.length === 0) return
-      setDays(prev => {
-        const next = { ...prev }
-        hours.forEach(h => {
-          next[h.dayOfWeek] = {
-            enabled: true,
-            startTime: h.startTime.slice(0, 5),
-            endTime: h.endTime.slice(0, 5),
-          }
-        })
-        return next
-      })
-      // Stored per weekday, edited as one number — show the highest so a
-      // schedule that already varies isn't silently reported as 1.
-      setScheduleMaxClients(String(Math.max(...hours.map(h => h.maxClientsPerSlot ?? 1))))
-    }).catch(() => {})
-  }
 
   function loadSlots() {
     // The "all" window, not listOpenSlots — a full slot has to stay visible
@@ -144,33 +105,9 @@ function CoachSessionsPanel({
   }
 
   function load() {
-    loadHours()
     loadSlots()
   }
   useEffect(load, [coach.id])
-
-  async function handleSave() {
-    setSaving(true); setError(null)
-    try {
-      const entries = Object.entries(days)
-        .filter(([, d]) => d.enabled)
-        .map(([dayOfWeek, d]) => ({
-          dayOfWeek, startTime: d.startTime, endTime: d.endTime,
-          slotDurationMinutes: Math.max(5, Number(slotDuration) || 60),
-          maxClientsPerSlot: Math.max(1, Number(scheduleMaxClients) || 1),
-          deliveryMode,
-        }))
-      await workingHoursApi.set(coach.id, entries)
-      showToast('Working hours saved')
-      setSaved(true)
-      setTimeout(() => setSaved(false), 2000)
-      load()
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not save opening hours.')
-    } finally {
-      setSaving(false)
-    }
-  }
 
   /** Mirrors the server rule so the control isn't offered when it would fail. */
   function withinNotice(s: AvailabilitySlotResponse) {
@@ -227,91 +164,19 @@ function CoachSessionsPanel({
 
         {error && <ErrorBanner message={error} />}
 
+        {/* Cash owed on this coach's sessions, scoped to the coach whose panel
+            the gym is looking at. Revenue shows the same queue across every
+            affiliated coach; this is the one-coach view, next to their slots. */}
+        <PendingCashPayments
+          title="Pending cash payments"
+          load={() => cashPaymentsApi.pendingSessionsForCoach(coach.id)}
+        />
+
         <CollapsibleSection title="Weekly opening hours">
-          <div className="pt-3">
-            <p className="text-xs text-ink-500 mb-3">
-              Saving generates session slots for {coach.fullName} over the next 4 weeks. Existing
-              slots are left alone — edit or remove those below.
-            </p>
-            {/* One capacity for the whole schedule rather than a fifth control
-                on every row — two native time inputs already fill a phone
-                width, and a slot that needs a different number is edited
-                directly in the list below. */}
-            <div className="flex items-center justify-between gap-3 pb-3 mb-3 border-b border-ink-100">
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-ink-700">Clients per slot</p>
-                <p className="text-[11px] text-ink-400">1 keeps them individual sessions.</p>
-              </div>
-              <input type="number" min={1} value={scheduleMaxClients}
-                onChange={e => setScheduleMaxClients(e.target.value)}
-                className="w-16 h-9 px-2 text-center rounded-xl border border-ink-200 text-sm outline-none
-                           focus:border-teal-500 flex-shrink-0" />
-            </div>
-
-            {/* Slot length drives generation: a shift is cut into slots of this
-                many minutes, and whatever is left at the end becomes a shorter
-                final slot rather than being dropped. */}
-            <div className="flex items-center justify-between gap-3 pb-3 mb-3 border-b border-ink-100">
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-ink-700">Slot length</p>
-                <p className="text-[11px] text-ink-400">
-                  A leftover tail becomes a shorter last slot.
-                </p>
-              </div>
-              <select value={slotDuration}
-                onChange={e => setSlotDuration(e.target.value)}
-                className="h-9 px-2 rounded-xl border border-ink-200 text-sm outline-none
-                           focus:border-teal-500 flex-shrink-0">
-                {[30, 45, 60, 90, 120].map(m => (
-                  <option key={m} value={m}>{m} min</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex items-center justify-between gap-3 pb-3 mb-3 border-b border-ink-100">
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-ink-700">Delivered</p>
-                <p className="text-[11px] text-ink-400">
-                  Online and in-person hours are kept separate.
-                </p>
-              </div>
-              <select value={deliveryMode}
-                onChange={e => setDeliveryMode(e.target.value as DeliveryMode)}
-                className="h-9 px-2 rounded-xl border border-ink-200 text-sm outline-none
-                           focus:border-teal-500 flex-shrink-0">
-                <option value="IN_PERSON">In person</option>
-                <option value="ONLINE">Online</option>
-              </select>
-            </div>
-            <div className="space-y-3">
-              {DAYS.map(day => (
-                <div key={day} className="flex items-center gap-2">
-                  <button type="button" onClick={() => setDays(prev => ({
-                    ...prev, [day]: { ...prev[day], enabled: !prev[day].enabled },
-                  }))}
-                    className={`w-16 h-11 rounded-pill text-xs font-semibold border flex-shrink-0 ${
-                      days[day].enabled ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-500'
-                    }`}>
-                    {day.slice(0, 3)}
-                  </button>
-                  <input type="time" value={days[day].startTime} disabled={!days[day].enabled}
-                    onChange={e => setDays(prev => ({ ...prev, [day]: { ...prev[day], startTime: e.target.value } }))}
-                    className="flex-1 min-w-0 h-9 px-2 rounded-xl border border-ink-200 text-sm outline-none
-                               focus:border-teal-500 disabled:opacity-40" />
-                  <span className="text-ink-400 text-xs">–</span>
-                  <input type="time" value={days[day].endTime} disabled={!days[day].enabled}
-                    onChange={e => setDays(prev => ({ ...prev, [day]: { ...prev[day], endTime: e.target.value } }))}
-                    className="flex-1 min-w-0 h-9 px-2 rounded-xl border border-ink-200 text-sm outline-none
-                               focus:border-teal-500 disabled:opacity-40" />
-                </div>
-              ))}
-            </div>
-            <Button fullWidth className="mt-4" loading={saving} onClick={handleSave}>
-              {saved
-                ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
-                : saving ? 'Saving…' : 'Save & Generate Slots'}
-            </Button>
-          </div>
+          <WorkingHoursEditor
+            coachProfileId={coach.id}
+            onSaved={load}
+          />
         </CollapsibleSection>
 
         <div>

@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ChevronRight } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
+import { WorkingHoursEditor } from '../../components/WorkingHoursEditor'
 import { ErrorBanner } from '../../components/Spinner'
 import { useToast } from '../../components/Toast'
 import { SkeletonList } from '../../components/Skeleton'
@@ -39,6 +42,8 @@ export function CoachAvailability() {
   const [error, setError]           = useState<string | null>(null)
   const { showToast }               = useToast()
   const [upcomingDate, setUpcomingDate] = useState('')
+  // '' = both. Filters the upcoming list, not the schedule itself.
+  const [modeFilter, setModeFilter] = useState<'' | 'IN_PERSON' | 'ONLINE'>('')
 
   const [slotDate, setSlotDate]     = useState('')
   const [startTime, setStartTime]   = useState('')
@@ -104,6 +109,7 @@ export function CoachAvailability() {
   }, [slots])
   const slotsForUpcomingDate = slots
     .filter(s => String(s.slotDate) === upcomingDate)
+    .filter(s => modeFilter === '' || s.deliveryMode === modeFilter)
     .sort((a, b) => a.startTime.localeCompare(b.startTime))
 
   // Minimum time is now if the selected date is today
@@ -181,6 +187,20 @@ export function CoachAvailability() {
 
         {error && <ErrorBanner message={error} />}
 
+        {/* Packages had a route but no link anywhere, so a coach could set
+            per-session prices and never find the page where they sell blocks
+            of sessions. Shaped like the CollapsibleSection headers around it —
+            a chevron pointing right rather than down, since it navigates
+            instead of expanding. */}
+        <Link to="/coach/packages" className="block">
+          <Card padded={false} className="overflow-hidden">
+            <div className="w-full flex items-center justify-between px-4 py-3.5">
+              <span className="font-semibold text-ink-900">Packages</span>
+              <ChevronRight className="w-4 h-4 text-ink-400" />
+            </div>
+          </Card>
+        </Link>
+
         {/* Session Pricing */}
         {sessionTypes.length > 0 && (
           <CollapsibleSection title="Session Pricing">
@@ -220,8 +240,20 @@ export function CoachAvailability() {
           </CollapsibleSection>
         )}
 
+        {/* Weekly working hours — the normal way to publish availability. The
+            single-slot form below is for one-off additions. */}
+        {profileId && (
+          <CollapsibleSection title="Weekly Working Hours">
+            <WorkingHoursEditor
+              coachProfileId={profileId}
+              onlineOnly={gymAffiliated}
+              onSaved={loadAll}
+            />
+          </CollapsibleSection>
+        )}
+
         {/* Add Slot */}
-        <CollapsibleSection title="Add Availability Slot">
+        <CollapsibleSection title="Add a One-Off Slot">
           <div className="space-y-3 pt-3">
               <div>
                 <label className="text-xs font-medium text-ink-700 mb-1 block">Date</label>
@@ -300,33 +332,79 @@ export function CoachAvailability() {
             <p className="text-sm text-ink-500">No open slots — add one above.</p>
           ) : (
             <>
-              <select
-                value={upcomingDate}
-                onChange={e => setUpcomingDate(e.target.value)}
-                className="w-full h-10 px-3 mb-3 rounded-xl border border-ink-200 text-sm bg-white outline-none focus:border-teal-500"
-              >
-                {upcomingDates.map(d => (
-                  <option key={d} value={d}>
-                    {new Date(d).toLocaleDateString(undefined, {
-                      weekday: 'long', month: 'short', day: 'numeric',
-                    })}
-                  </option>
-                ))}
-              </select>
+              <div className="flex gap-2 mb-3">
+                <select
+                  value={upcomingDate}
+                  onChange={e => setUpcomingDate(e.target.value)}
+                  className="flex-1 min-w-0 h-10 px-3 rounded-xl border border-ink-200 text-sm bg-white outline-none focus:border-teal-500"
+                >
+                  {upcomingDates.map(d => (
+                    <option key={d} value={d}>
+                      {new Date(d).toLocaleDateString(undefined, {
+                        weekday: 'long', month: 'short', day: 'numeric',
+                      })}
+                    </option>
+                  ))}
+                </select>
+
+                {/* Check a day's slots by kind. A coach working both ways on one
+                    day otherwise has to read the badge on every row. */}
+                <select
+                  value={modeFilter}
+                  onChange={e => setModeFilter(e.target.value as '' | 'IN_PERSON' | 'ONLINE')}
+                  className="h-10 px-2 rounded-xl border border-ink-200 text-sm bg-white outline-none focus:border-teal-500 flex-shrink-0"
+                >
+                  <option value="">All</option>
+                  <option value="IN_PERSON">In person</option>
+                  <option value="ONLINE">Online</option>
+                </select>
+              </div>
+
+              {slotsForUpcomingDate.length === 0 && (
+                <p className="text-sm text-ink-500 mb-2">
+                  No {modeFilter === 'ONLINE' ? 'online' : 'in-person'} slots on this day.
+                </p>
+              )}
 
               <div className="space-y-2">
                 {slotsForUpcomingDate.map(s => {
                   const cancellable = isSlotCancellable(s)
                   return (
                     <Card key={s.id} className="py-3">
-                      <div className="flex justify-between items-center">
+                      <div className="flex justify-between items-center gap-2">
                         <p className="text-sm font-medium text-ink-900">
                           {s.startTime.slice(0,5)} – {s.endTime.slice(0,5)}
                         </p>
-                        <span className="text-xs font-medium text-teal-600 bg-teal-50 px-2 py-1 rounded-full">
-                          Open
-                        </span>
+                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                          {/* Which kind of session this slot is — a coach with
+                              both schedules can't tell them apart otherwise. */}
+                          <span className={`text-[11px] font-medium px-2 py-1 rounded-full ${
+                            s.deliveryMode === 'ONLINE'
+                              ? 'text-indigo-700 bg-indigo-50'
+                              : 'text-ink-600 bg-ink-100'
+                          }`}>
+                            {s.deliveryMode === 'ONLINE' ? 'Online' : 'In person'}
+                          </span>
+                          {/* Seats taken out of seats offered, rather than a bare
+                              "Open" that says nothing about how full it is. */}
+                          <span className={`text-xs font-semibold px-2 py-1 rounded-full ${
+                            s.bookedCount >= s.maxClients
+                              ? 'text-amber-700 bg-amber-50'
+                              : 'text-teal-600 bg-teal-50'
+                          }`}>
+                            {s.bookedCount}/{s.maxClients}
+                          </span>
+                        </div>
                       </div>
+
+                      {/* Only worth offering when somebody is actually in it. */}
+                      {s.bookedCount > 0 && (
+                        <Link
+                          to={`/coach/bookings?slotId=${s.id}`}
+                          className="text-xs font-semibold text-teal-700 mt-2 inline-block">
+                          View {s.bookedCount === 1 ? 'booking' : 'bookings'} →
+                        </Link>
+                      )}
                       {cancellable ? (
                         <button
                           disabled={cancellingId === s.id}

@@ -408,8 +408,23 @@ export function ClientCoachDetail() {
               })}
               {' · '}{String(bookingSlot.startTime).slice(0,5)} – {String(bookingSlot.endTime).slice(0,5)}
             </p>
+            <p className="text-xs text-ink-500 mb-3">
+              This is an{' '}
+              <span className="font-semibold">
+                {bookingSlot.deliveryMode === 'ONLINE' ? 'online' : 'in-person'}
+              </span>{' '}
+              slot, so only {bookingSlot.deliveryMode === 'ONLINE' ? 'online' : 'in-person'}{' '}
+              session types are available.
+            </p>
             <div className="space-y-2">
-              {SESSION_TYPES.map(t => {
+              {/* A slot's delivery mode decides what can be booked into it: an
+                  in-person slot is a room and a time, and can't host an online
+                  session. Filtering here matches the server-side rule. */}
+              {SESSION_TYPES
+                .filter(t => (bookingSlot.deliveryMode === 'ONLINE')
+                  ? t.value.includes('ONLINE')
+                  : !t.value.includes('ONLINE'))
+                .map(t => {
                 const disabled = t.assessment && hasCompletedSession
                 return (
                   <button key={t.value} disabled={disabled}
@@ -698,6 +713,16 @@ export function ClientCoachDetail() {
                           <p className="text-sm font-medium text-ink-900">
                             {String(slot.startTime).slice(0, 5)} – {String(slot.endTime).slice(0, 5)}
                           </p>
+                          {/* Visible before tapping: the slot's mode decides
+                              which session types are on offer, so a client
+                              shouldn't have to open it to find out. */}
+                          <span className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded-full mt-0.5 ${
+                            slot.deliveryMode === 'ONLINE'
+                              ? 'text-indigo-700 bg-indigo-50'
+                              : 'text-ink-600 bg-ink-100'
+                          }`}>
+                            {slot.deliveryMode === 'ONLINE' ? 'Online' : 'In person'}
+                          </span>
                           {slot.isBooked && <p className="text-xs text-ink-400">Booked</p>}
                         </div>
                         {slot.isBooked ? (

@@ -8,9 +8,12 @@ export const rescheduleApi = {
   listForBooking: (bookingId: number) =>
     api.get<RescheduleRequestResponse[]>(`/api/bookings/${bookingId}/reschedule-requests`),
 
-  approve: (requestId: number, approverProfileId: number, approverRole: 'CLIENT' | 'COACH') =>
+  /** paymentMethod is required only when the move costs more (priceDifference > 0). */
+  approve: (requestId: number, approverProfileId: number, approverRole: 'CLIENT' | 'COACH',
+            paymentMethod?: 'VISA') =>
     api.patch<RescheduleRequestResponse>(
-      `/api/reschedule-requests/${requestId}/approve?approverProfileId=${approverProfileId}&approverRole=${approverRole}`),
+      `/api/reschedule-requests/${requestId}/approve?approverProfileId=${approverProfileId}&approverRole=${approverRole}`,
+      { paymentMethod: paymentMethod ?? null }),
 
   reject: (requestId: number, approverProfileId: number, approverRole: 'CLIENT' | 'COACH') =>
     api.patch<RescheduleRequestResponse>(
