@@ -26,6 +26,10 @@ public interface ClientMembershipRepository extends JpaRepository<ClientMembersh
             + "AND m.purchasedAt < :cutoff")
     List<ClientMembership> findPendingPaymentBefore(@Param("cutoff") LocalDateTime cutoff);
 
+    /** Guards deletion: a tier someone has bought can't be removed from under them. */
+    @Query("SELECT COUNT(m) FROM ClientMembership m WHERE m.membershipTier.id = :tierId")
+    long countByMembershipTierId(@Param("tierId") Long tierId);
+
     @Query("SELECT m FROM ClientMembership m WHERE m.client.id = :clientId AND m.gym.id = :gymId")
     List<ClientMembership> findByClientIdAndGymId(@Param("clientId") Long clientId, @Param("gymId") Long gymId);
 }

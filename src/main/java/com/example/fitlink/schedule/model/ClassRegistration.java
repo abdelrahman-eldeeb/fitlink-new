@@ -1,11 +1,13 @@
 package com.example.fitlink.schedule.model;
 
+import com.example.fitlink.membership.model.ClientMembership;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -50,6 +52,24 @@ public class ClassRegistration {
     @Builder.Default
     private PaymentConfirmationStatus paymentConfirmationStatus =
             PaymentConfirmationStatus.CONFIRMED;
+
+    /** Set only when paymentMethod is MEMBERSHIP — the membership that covered
+     *  this place. The DB keeps the two in step (chk_class_reg_membership_shape). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "client_membership_id")
+    private ClientMembership clientMembership;
+
+    /**
+     * What this client owes for this place — the class price after any promo,
+     * or zero when a membership covered it.
+     *
+     * Distinct from ClassSchedule.priceEgp, which is what the class lists at:
+     * a discount belongs to the one registration that used the code, not to
+     * everyone who books afterwards. Null on rows taken before this was
+     * recorded; readers fall back to the schedule price for those.
+     */
+    @Column(name = "price_egp", precision = 10, scale = 2)
+    private BigDecimal priceEgp;
 
     @CreationTimestamp
     @Column(name = "registered_at", updatable = false)

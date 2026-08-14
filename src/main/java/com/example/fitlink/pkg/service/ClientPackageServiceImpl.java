@@ -78,8 +78,18 @@ public class ClientPackageServiceImpl implements ClientPackageService {
                 .coach(coachPackage.getCoach())
                 .sessionsRemaining(coachPackage.getPackageType() == PackageType.SESSION_COUNT
                         ? coachPackage.getSessionCount() : null)
+                // Runs out when its last day is over, not partway through the
+                // day after: expiry lands at midnight opening the expiry date,
+                // so the whole of that date is already outside it. Same rule
+                // memberships follow, and it means two clients who bought the
+                // same package on the same day lose it together rather than at
+                // whatever time each happened to pay.
+                // A session-count package has no expiry at all — it lasts until
+                // the sessions are used.
                 .expiresAt(coachPackage.getPackageType() == PackageType.TIME_BASED
-                        ? LocalDateTime.now().plusDays(coachPackage.getDurationDays()) : null)
+                        ? LocalDateTime.now().plusDays(coachPackage.getDurationDays())
+                                .toLocalDate().atStartOfDay()
+                        : null)
                 .pricePaid(coachPackage.getPrice())
                 .coachAssignmentPending(Boolean.TRUE.equals(request.randomCoach()))
                 .paymentMethod(method)

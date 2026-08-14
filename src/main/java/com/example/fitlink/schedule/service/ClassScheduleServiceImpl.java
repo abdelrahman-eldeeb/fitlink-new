@@ -4,6 +4,7 @@ import com.example.fitlink.booking.service.AvailabilityServiceImpl;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.notification.CreditNotifier;
+import com.example.fitlink.common.util.ApprovalGate;
 import com.example.fitlink.common.notification.NotificationService;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.gym.repository.GymRepository;
@@ -48,6 +49,8 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     public ClassScheduleResponse createClass(Long gymId, CreateClassScheduleRequest request) {
         Gym gym = gymRepository.findById(gymId)
                 .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + gymId));
+
+        ApprovalGate.requireApproved(gym, "schedule classes");
 
         // A gym in debt is stopped like anyone else: no new classes on sale
         // until the penalty balance is cleared.
@@ -112,9 +115,14 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     /**
      * Assign, reassign or unassign a class's coach after it was created.
      *
-     * The assignment goes back to PENDING every time, including a reassignment:
-     * a coach who has already accepted can't hand the commitment to someone else
-     * on their behalf, and the new coach has to accept for themselves.
+     * Assignment takes effect immediately: the class lands in the coach's
+     * upcoming list and they are notified. There is no acceptance step — a gym
+     * scheduling its own staff is not making an offer, and the coach having to
+     * confirm only created a window where a class had a coach on paper who had
+     * not agreed to it, which nothing downstream ever checked anyway.
+     *
+     * A coach who genuinely can't take it raises it with the gym, which
+     * reassigns or unassigns here.
      */
     @Override
     @Transactional
@@ -139,12 +147,12 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
         }
 
         schedule.setCoachProfile(coach);
-        schedule.setCoachAssignmentStatus(CoachAssignmentStatus.PENDING);
+        schedule.setCoachAssignmentStatus(CoachAssignmentStatus.ACCEPTED);
         ClassScheduleResponse saved = toResponse(classScheduleRepository.save(schedule));
 
         notificationService.notify(coach.getUser().getId(), "New class assigned",
                 "Your gym assigned you \"" + schedule.getClassName() + "\" on "
-                        + schedule.getClassDate() + ". Accept or decline it in My Classes.");
+                        + schedule.getClassDate() + ". It's in your upcoming classes.");
         return saved;
     }
 
@@ -176,50 +184,6 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     public List<ClassScheduleResponse> listForCoach(Long coachProfileId) {
         return classScheduleRepository.findByCoachProfileId(coachProfileId)
                 .stream().map(this::toResponse).toList();
-    }
-
-    @Override
-    @Transactional
-    public ClassScheduleResponse acceptAssignment(Long classScheduleId, Long coachProfileId) {
-        ClassSchedule schedule = findAssignedTo(classScheduleId, coachProfileId);
-        if (schedule.getCoachAssignmentStatus() == CoachAssignmentStatus.ACCEPTED) {
-            throw new ConflictException("You have already accepted this class.");
-        }
-        schedule.setCoachAssignmentStatus(CoachAssignmentStatus.ACCEPTED);
-        ClassSchedule saved = classScheduleRepository.save(schedule);
-
-        notificationService.notify(saved.getGym().getManager().getId(), "Class assignment accepted",
-                saved.getCoachProfile().getUser().getFullName() + " accepted \""
-                        + saved.getClassName() + "\" on " + saved.getClassDate() + ".");
-        return toResponse(saved);
-    }
-
-    @Override
-    @Transactional
-    public ClassScheduleResponse rejectAssignment(Long classScheduleId, Long coachProfileId) {
-        ClassSchedule schedule = findAssignedTo(classScheduleId, coachProfileId);
-        String coachName = schedule.getCoachProfile().getUser().getFullName();
-
-        // Clearing the coach is what drops the class off their list; the class
-        // itself stays live so the gym can reassign it rather than lose bookings.
-        schedule.setCoachProfile(null);
-        schedule.setCoachAssignmentStatus(null);
-        ClassSchedule saved = classScheduleRepository.save(schedule);
-
-        notificationService.notify(saved.getGym().getManager().getId(), "Class assignment declined",
-                coachName + " declined \"" + saved.getClassName() + "\" on " + saved.getClassDate()
-                        + ". The class is now unassigned — assign another coach.");
-        return toResponse(saved);
-    }
-
-    /** Shared guard: the class exists and is currently assigned to this coach. */
-    private ClassSchedule findAssignedTo(Long classScheduleId, Long coachProfileId) {
-        ClassSchedule schedule = findSchedule(classScheduleId);
-        if (schedule.getCoachProfile() == null
-                || !schedule.getCoachProfile().getId().equals(coachProfileId)) {
-            throw new ConflictException("This class is not assigned to you.");
-        }
-        return schedule;
     }
 
     @Override

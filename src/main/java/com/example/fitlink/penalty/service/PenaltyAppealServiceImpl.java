@@ -58,6 +58,14 @@ class PenaltyAppealServiceImpl implements PenaltyAppealService {
         if (netOwed(charge).compareTo(BigDecimal.ZERO) <= 0) {
             throw new ConflictException("This penalty has already been fully waived.");
         }
+        // Paying settles it. An appeal approved afterwards would have to reverse
+        // money that has already changed hands, and the appeal flow only knows
+        // how to write off what is still outstanding.
+        if (Boolean.TRUE.equals(charge.getPaid())) {
+            throw new ConflictException(
+                    "This penalty has already been paid, so it can't be appealed. "
+                    + "Contact support if you think you were charged in error.");
+        }
         if (penaltyAppealRepository.findPendingByChargeId(penaltyChargeId).isPresent()) {
             throw new ConflictException("An appeal for this penalty is already pending review.");
         }

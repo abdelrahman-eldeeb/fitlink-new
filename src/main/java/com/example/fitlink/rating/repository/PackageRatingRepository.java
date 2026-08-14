@@ -16,6 +16,10 @@ public interface PackageRatingRepository extends JpaRepository<PackageRating, Lo
     @Query("SELECT r FROM PackageRating r WHERE r.coach.id = :coachId ORDER BY r.createdAt DESC")
     List<PackageRating> findByCoachId(@Param("coachId") Long coachId);
 
+    /** This client's own package ratings as (clientPackageId, stars) pairs. */
+    @Query("SELECT r.clientPackage.id, r.stars FROM PackageRating r WHERE r.client.id = :clientId")
+    List<Object[]> findPackageStarsForClient(@Param("clientId") Long clientId);
+
     /** US-34 — public listings only ever show VISIBLE reviews. */
     @Query("""
             SELECT r FROM PackageRating r

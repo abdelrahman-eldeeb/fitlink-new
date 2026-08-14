@@ -1,5 +1,6 @@
 package com.example.fitlink.reporting.service;
 
+import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import com.example.fitlink.payment.model.Payment;
 import com.example.fitlink.payment.repository.PaymentRepository;
 import com.example.fitlink.pkg.model.ClientPackage;
@@ -27,7 +28,14 @@ public class CoachEarningsService {
     @Transactional(readOnly = true)
     public CoachEarningsResponse getEarnings(Long coachProfileId, ReportPeriod period) {
         List<Payment> payments = paymentRepository.findCompletedByCoachIdSince(coachProfileId, period.since());
-        List<ClientPackage> packages = clientPackageRepository.findByCoachIdSince(coachProfileId, period.since());
+
+        // A cash package is PENDING until the coach (or their gym) confirms they
+        // were paid, so it isn't earnings yet — and REJECTED means the money
+        // never came. Either way it can't be counted the moment it's bought.
+        List<ClientPackage> packages = clientPackageRepository
+                .findByCoachIdSince(coachProfileId, period.since()).stream()
+                .filter(p -> p.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED)
+                .toList();
 
         BigDecimal sessionEarnings = payments.stream()
                 .map(Payment::getCoachPayoutAmount).reduce(BigDecimal.ZERO, BigDecimal::add);

@@ -5,6 +5,8 @@ import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import com.example.fitlink.schedule.model.ClassPaymentMethod;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.loyalty.service.LoyaltyPointsService;
+import com.example.fitlink.membership.model.ClientMembership;
+import com.example.fitlink.membership.repository.ClientMembershipRepository;
 import com.example.fitlink.penalty.service.PenaltyService;
 import com.example.fitlink.promo.model.PromoContextType;
 import com.example.fitlink.promo.service.PromoRedemptionService;
@@ -20,6 +22,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 
 /**
@@ -43,6 +46,7 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
     private final ClassScheduleRepository classScheduleRepository;
     private final BookingRepository bookingRepository;
     private final ClientProfileRepository clientProfileRepository;
+    private final ClientMembershipRepository clientMembershipRepository;
     private final PenaltyService penaltyService;
     private final PromoRedemptionService promoRedemptionService;
     private final LoyaltyPointsService loyaltyPointsService;
@@ -51,13 +55,19 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
     @Override
     @Transactional
     public void register(Long classScheduleId, Long clientProfileId, String promoCode,
-                         String paymentMethod) {
-        ClassPaymentMethod method = "CASH".equalsIgnoreCase(paymentMethod)
-                ? ClassPaymentMethod.CASH : ClassPaymentMethod.VISA;
+                         String paymentMethod, Long clientMembershipId) {
         ClassSchedule classSchedule = classScheduleRepository.findById(classScheduleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Class schedule not found: " + classScheduleId));
         ClientProfile client = clientProfileRepository.findById(clientProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client profile not found: " + clientProfileId));
+
+        // A membership that covers classes is the whole payment, so it wins over
+        // whatever method the request also named — there is nothing left to pay.
+        ClientMembership membership = clientMembershipId == null
+                ? null : requireMembershipCovering(clientMembershipId, client, classSchedule);
+        ClassPaymentMethod method = membership != null ? ClassPaymentMethod.MEMBERSHIP
+                : "CASH".equalsIgnoreCase(paymentMethod) ? ClassPaymentMethod.CASH
+                : ClassPaymentMethod.VISA;
 
         // US-22b — block new registrations while a late-cancellation penalty is unpaid.
         if (penaltyService.hasUnpaidBalance(clientProfileId)) {
@@ -109,18 +119,82 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
                 .build());
         registration.setStatus(RegistrationStatus.REGISTERED);
         registration.setPaymentMethod(method);
-        // Cash is only money once the gym says it arrived; card settles at once.
+        registration.setClientMembership(membership);
+        // Cash is only money once the gym says it arrived; card settles at once,
+        // and a membership was settled when it was bought.
         registration.setPaymentConfirmationStatus(method == ClassPaymentMethod.CASH
                 ? PaymentConfirmationStatus.PENDING
                 : PaymentConfirmationStatus.CONFIRMED);
+        // What they owe, before any code is applied. A membership already paid
+        // for it; otherwise it starts at the class's list price.
+        BigDecimal listPrice = classSchedule.getPriceEgp() != null
+                ? classSchedule.getPriceEgp() : BigDecimal.ZERO;
+        registration.setPriceEgp(membership != null ? BigDecimal.ZERO : listPrice);
         registration = classRegistrationRepository.save(registration);
 
-        // US-17 — analytics/audit only; the class price itself isn't adjusted anywhere
-        // (there's no Payment record for classes today), so this just records the discount.
-        if (promoCode != null && !promoCode.isBlank() && classSchedule.getPriceEgp() != null) {
-            promoRedemptionService.redeem(promoCode, clientProfileId, PromoContextType.CLASS,
-                    registration.getId(), null, classSchedule.getGym().getId(), classSchedule.getPriceEgp());
+        // US-17 — the redemption needs the registration's id, so it runs after
+        // the save and the discounted amount is written back. Recording it is
+        // what makes the discount real: the gym's cash queue, the unpaid-cash
+        // penalty and the revenue reports all read this field, and every one of
+        // them used to charge and count the full list price instead.
+        // A membership-covered place is skipped: no money changes hands here for a
+        // discount to apply to, the same rule prepaid bookings follow.
+        if (membership == null
+                && promoCode != null && !promoCode.isBlank()
+                && listPrice.compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal discounted = promoRedemptionService.redeem(promoCode, clientProfileId,
+                    PromoContextType.CLASS, registration.getId(), null,
+                    classSchedule.getGym().getId(), listPrice);
+            registration.setPriceEgp(discounted);
+            classRegistrationRepository.save(registration);
         }
+    }
+
+    /** What a place actually costs its holder: the amount recorded when they
+     *  registered, or the class's list price for rows taken before that was
+     *  kept. The single answer every money question about a place goes through. */
+    public static BigDecimal amountDue(ClassRegistration r) {
+        if (r.getPriceEgp() != null) return r.getPriceEgp();
+        BigDecimal listed = r.getClassSchedule().getPriceEgp();
+        return listed != null ? listed : BigDecimal.ZERO;
+    }
+
+    /**
+     * The membership actually entitles this client to this class, or nothing.
+     *
+     * Every condition is one a client could plausibly hit — an expired tier, a
+     * membership at the wrong gym, one bought as sessions-only, or cash the gym
+     * hasn't confirmed yet — so each gets its own message rather than a single
+     * "not valid".
+     */
+    private ClientMembership requireMembershipCovering(Long clientMembershipId,
+                                                       ClientProfile client,
+                                                       ClassSchedule classSchedule) {
+        ClientMembership membership = clientMembershipRepository.findById(clientMembershipId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Membership not found: " + clientMembershipId));
+
+        if (!membership.getClient().getId().equals(client.getId())) {
+            throw new ConflictException("This membership doesn't belong to this client.");
+        }
+        if (membership.getExpiresAt().isBefore(java.time.LocalDateTime.now())) {
+            throw new ConflictException("This membership has expired.");
+        }
+        if (membership.getPaymentConfirmationStatus() != PaymentConfirmationStatus.CONFIRMED) {
+            throw new ConflictException(
+                    membership.getPaymentConfirmationStatus() == PaymentConfirmationStatus.PENDING
+                        ? "This membership isn't active yet — your cash payment still needs to be confirmed."
+                        : "This membership was cancelled because the payment wasn't confirmed.");
+        }
+        if (!membership.getGym().getId().equals(classSchedule.getGym().getId())) {
+            throw new ConflictException("This membership is for a different gym.");
+        }
+        if (!Boolean.TRUE.equals(membership.getMembershipTier().getIncludesClasses())) {
+            throw new ConflictException(
+                    "\"" + membership.getMembershipTier().getName()
+                            + "\" doesn't include class access. Pay for this class separately.");
+        }
+        return membership;
     }
 
     @Override

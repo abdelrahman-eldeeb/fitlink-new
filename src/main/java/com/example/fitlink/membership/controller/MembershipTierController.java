@@ -32,6 +32,12 @@ public class MembershipTierController {
         return ResponseEntity.ok(membershipTierService.deactivate(membershipTierId));
     }
 
+    @DeleteMapping("/api/membership-tiers/{membershipTierId}")
+    public ResponseEntity<Void> delete(@PathVariable Long membershipTierId) {
+        membershipTierService.delete(membershipTierId);
+        return ResponseEntity.noContent().build();
+    }
+
     @PatchMapping("/api/membership-tiers/{membershipTierId}/activate")
     public ResponseEntity<MembershipTierResponse> activate(@PathVariable Long membershipTierId) {
         return ResponseEntity.ok(membershipTierService.activate(membershipTierId));

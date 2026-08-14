@@ -25,4 +25,8 @@ public interface CoachPackageService {
     /** Put a retired package back on sale. Deactivating is how a coach pauses
      *  an offer, so it has to be reversible. */
     CoachPackageResponse reactivate(Long packageId);
+
+    /** Removes the package for good. Only possible while nobody has bought it —
+     *  deactivate is the way to retire one that has already sold. */
+    void delete(Long packageId);
 }

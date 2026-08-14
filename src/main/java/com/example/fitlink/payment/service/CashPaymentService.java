@@ -15,6 +15,7 @@ import com.example.fitlink.schedule.model.ClassSchedule;
 import com.example.fitlink.schedule.model.RegistrationStatus;
 import com.example.fitlink.schedule.repository.ClassRegistrationRepository;
 import com.example.fitlink.schedule.repository.ClassScheduleRepository;
+import com.example.fitlink.schedule.service.ClassRegistrationServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +50,7 @@ public class CashPaymentService {
     private final NotificationService notificationService;
     private final PenaltyService penaltyService;
     private final LoyaltyPointsService loyaltyPointsService;
+    private final PaymentService paymentService;
 
     /**
      * How long after a session or class ends the money can still be declared
@@ -89,6 +91,10 @@ public class CashPaymentService {
         Booking b = requirePendingBooking(bookingId);
         b.setPaymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED);
         bookingRepository.save(b);
+        // The cash is in hand now, so this is the moment it becomes the coach's
+        // earnings and the gym's share of them. A rejected one never gets here:
+        // that money is recovered as a penalty instead.
+        paymentService.recordSessionPayment(b);
         awardPointsIfEarned(b);
         notificationService.notify(b.getClient().getUser().getId(), "Payment confirmed",
                 "Your cash payment for the session on "
@@ -212,6 +218,9 @@ public class CashPaymentService {
             if (now.isAfter(b.getScheduledEnd().plusHours(UNPAID_WINDOW_HOURS))) {
                 b.setPaymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED);
                 bookingRepository.save(b);
+                // Silence meant the money turned up, so it counts as earnings
+                // exactly as a hand-confirmed one does.
+                paymentService.recordSessionPayment(b);
                 awardPointsIfEarned(b);
                 confirmed++;
             }
@@ -271,7 +280,9 @@ public class CashPaymentService {
                 s.getClassDate().toString(),
                 s.getStartTime().toString(),
                 s.getEndTime().toString(),
-                s.getPriceEgp() == null ? BigDecimal.ZERO : s.getPriceEgp(),
+                // What this client owes, not what the class lists at — a promo
+                // code applies to the cash they hand over at the desk.
+                ClassRegistrationServiceImpl.amountDue(r),
                 r.getPaymentConfirmationStatus().name());
     }
 }

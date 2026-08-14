@@ -34,7 +34,14 @@ public final class UserDtos {
              * and is rejected.
              */
             Boolean isIndependent, Boolean offersOnline, String city,
-            Long affiliatedGymId, String affiliatedGymName
+            Long affiliatedGymId, String affiliatedGymName,
+            /**
+             * Required at signup — at least one. Specialties are what search,
+             * recommendations and a client's fitness-goal matching all rank on,
+             * so a coach with none is invisible to the feature that is supposed
+             * to find them.
+             */
+            List<Long> specialtyIds
     ) {}
 
     public record LoginRequest(String googleId) {}

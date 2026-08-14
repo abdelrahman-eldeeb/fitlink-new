@@ -55,6 +55,7 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
             WHERE (cs.classDate > :fromDate
                    OR (cs.classDate = :fromDate AND cs.endTime > :fromTime))
               AND cs.isActive = true
+              AND cs.gym.approvalStatus = 'APPROVED'
             ORDER BY cs.classDate ASC, cs.startTime ASC
             """)
     List<ClassSchedule> findUpcomingAcrossGyms(@Param("fromDate") LocalDate fromDate,

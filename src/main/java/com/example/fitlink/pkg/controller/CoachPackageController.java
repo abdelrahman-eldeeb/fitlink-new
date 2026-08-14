@@ -34,6 +34,12 @@ public class CoachPackageController {
         return ResponseEntity.ok(coachPackageService.deactivate(packageId));
     }
 
+    @DeleteMapping("/api/packages/{packageId}")
+    public ResponseEntity<Void> delete(@PathVariable Long packageId) {
+        coachPackageService.delete(packageId);
+        return ResponseEntity.noContent().build();
+    }
+
     @PatchMapping("/api/packages/{packageId}/reactivate")
     public ResponseEntity<CoachPackageResponse> reactivate(@PathVariable Long packageId) {
         return ResponseEntity.ok(coachPackageService.reactivate(packageId));

@@ -14,6 +14,14 @@ public interface DisputeService {
      *  also counts as a report toward the gym manager's auto-suspend threshold. */
     DisputeResponse raiseForClass(Long classRegistrationId, RaiseDisputeRequest request);
 
+    /** A package is a coach's product, so its dispute counts against the coach
+     *  exactly as a session dispute does. */
+    DisputeResponse raiseForPackage(Long clientPackageId, RaiseDisputeRequest request);
+
+    /** A membership is a gym's product, so its dispute counts against the gym
+     *  manager exactly as a class dispute does. */
+    DisputeResponse raiseForMembership(Long clientMembershipId, RaiseDisputeRequest request);
+
     /** US-10c — admin resolves fairly, optionally triggering a refund flag. */
     DisputeResponse resolve(Long disputeId, ResolveDisputeRequest request);
 

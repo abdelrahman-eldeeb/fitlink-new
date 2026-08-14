@@ -1,6 +1,7 @@
 package com.example.fitlink.rating.model;
 
 import com.example.fitlink.gym.model.Gym;
+import com.example.fitlink.membership.model.ClientMembership;
 import com.example.fitlink.schedule.model.ClassRegistration;
 import com.example.fitlink.user.model.ClientProfile;
 import jakarta.persistence.*;
@@ -9,7 +10,14 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
 
-/** US-13b — one star rating + optional review per attended class registration. */
+/**
+ * One star rating + optional review of a gym, from one of two sources: an
+ * attended class (US-13b) or a membership that has run out.
+ *
+ * Exactly one of the two is set, enforced by ck_gym_ratings_one_source — so
+ * always null-check before reading either. Both feed the gym's average, which
+ * is why they share a table rather than living in two.
+ */
 @Entity
 @Table(name = "gym_ratings")
 @Getter
@@ -24,8 +32,13 @@ public class GymRating {
     private Long id;
 
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "class_registration_id", nullable = false, unique = true)
+    @JoinColumn(name = "class_registration_id", unique = true)
     private ClassRegistration classRegistration;
+
+    /** Set instead of classRegistration when the rating is of a membership. */
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "client_membership_id", unique = true)
+    private ClientMembership clientMembership;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "client_profile_id", nullable = false)

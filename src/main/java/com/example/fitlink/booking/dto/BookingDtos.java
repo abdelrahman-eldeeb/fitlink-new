@@ -83,7 +83,12 @@ public final class BookingDtos {
             /** PENDING/CONFIRMED/REJECTED — an unconfirmed session can't be rated. */
             String paymentConfirmationStatus,
             /** "IN_PERSON" | "ONLINE", from the slot this booking sits in. */
-            String deliveryMode
+            String deliveryMode,
+            /** The coach's gym, when they have one — an in-person session with an
+             *  affiliated coach happens on that gym's floor, so the client gets a
+             *  way through to it. Null for an independent coach. */
+            Long coachGymId,
+            String coachGymName
     ) {
     }
 

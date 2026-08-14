@@ -65,7 +65,7 @@ public class ClassScheduleController {
             @PathVariable Long classScheduleId,
             @RequestBody RegisterForClassRequest request) {
         classRegistrationService.register(classScheduleId, request.clientProfileId(),
-                request.promoCode(), request.paymentMethod());
+                request.promoCode(), request.paymentMethod(), request.clientMembershipId());
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
@@ -146,22 +146,12 @@ public class ClassScheduleController {
      * Returns every registration (past and upcoming) so MyBookings can display them
      * alongside 1-on-1 session bookings with the same card structure.
      */
-    /** US-57d — the coach's own "My Classes" list (pending + accepted). */
+    /** US-57d — the coach's own "My Classes" list. Assignment is immediate, so
+     *  everything here is a class they are down to run; there is no accept or
+     *  reject step and no endpoint for one. */
     @GetMapping("/api/coaches/{coachProfileId}/classes")
     public ResponseEntity<List<ClassScheduleResponse>> listForCoach(@PathVariable Long coachProfileId) {
         return ResponseEntity.ok(classScheduleService.listForCoach(coachProfileId));
-    }
-
-    @PatchMapping("/api/coaches/{coachProfileId}/classes/{classScheduleId}/accept")
-    public ResponseEntity<ClassScheduleResponse> acceptAssignment(
-            @PathVariable Long coachProfileId, @PathVariable Long classScheduleId) {
-        return ResponseEntity.ok(classScheduleService.acceptAssignment(classScheduleId, coachProfileId));
-    }
-
-    @PatchMapping("/api/coaches/{coachProfileId}/classes/{classScheduleId}/reject")
-    public ResponseEntity<ClassScheduleResponse> rejectAssignment(
-            @PathVariable Long coachProfileId, @PathVariable Long classScheduleId) {
-        return ResponseEntity.ok(classScheduleService.rejectAssignment(classScheduleId, coachProfileId));
     }
 
     @GetMapping("/api/clients/{clientProfileId}/class-registrations")
@@ -184,7 +174,8 @@ public class ClassScheduleController {
                                         : r.getClassSchedule().getCoachProfile().getId(),
                                 r.getClassSchedule().getCoachProfile() == null ? null
                                         : r.getClassSchedule().getCoachProfile().getUser().getFullName(),
-                                r.getClassSchedule().getGym().getId()
+                                r.getClassSchedule().getGym().getId(),
+                                r.getPaymentConfirmationStatus().name()
                         ))
                         .toList();
 

@@ -118,6 +118,14 @@ public class AuthServiceImpl implements AuthService {
                 .approvalStatus(ApprovalStatus.PENDING)
                 .build());
 
+        // Specialties, validated non-empty above. Resolved by id so an unknown
+        // one fails loudly rather than silently registering a coach with fewer
+        // specialties than they picked.
+        coach.setSpecialties(request.specialtyIds().stream()
+                .map(id -> specialtyRepository.findById(id)
+                        .orElseThrow(() -> new ResourceNotFoundException("Specialty not found: " + id)))
+                .collect(java.util.stream.Collectors.toSet()));
+
         // Training background, and the experienceYears derived from it. Written
         // after the profile exists because each row points back at the coach.
         trainingHistoryWriter.replace(coach, request.trainingHistory());
@@ -190,6 +198,12 @@ public class AuthServiceImpl implements AuthService {
             throw new ConflictException("Add at least one place you have trained.");
         if (request.certificationPdf() == null || request.certificationPdf().isBlank())
             throw new ConflictException("A certification document is required.");
+        // Search, recommendations and fitness-goal matching all rank on
+        // specialties, so a coach without any is invisible to the very features
+        // meant to surface them. Required here rather than left to the profile
+        // screen, where it would be optional forever in practice.
+        if (request.specialtyIds() == null || request.specialtyIds().isEmpty())
+            throw new ConflictException("Select at least one specialty.");
         if (request.isIndependent() == null)
             throw new ConflictException("Tell us whether you are affiliated with a gym.");
 

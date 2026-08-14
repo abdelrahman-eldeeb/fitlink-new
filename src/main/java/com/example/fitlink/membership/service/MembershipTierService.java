@@ -14,4 +14,8 @@ public interface MembershipTierService {
     MembershipTierResponse deactivate(Long membershipTierId);
 
     MembershipTierResponse activate(Long membershipTierId);
+
+    /** Removes the tier for good. Only possible while nobody has bought it —
+     *  deactivate is the way to retire one that has already been sold. */
+    void delete(Long membershipTierId);
 }

@@ -1,14 +1,9 @@
 package com.example.fitlink.admin.controller;
 
 import com.example.fitlink.admin.dto.AdminDtos.*;
-import com.example.fitlink.admin.model.Dispute;
 import com.example.fitlink.admin.repository.DisputeRepository;
+import com.example.fitlink.admin.service.DisputeMapper;
 import com.example.fitlink.admin.service.DisputeService;
-import com.example.fitlink.booking.repository.BookingRepository;
-import com.example.fitlink.common.exception.ResourceNotFoundException;
-import com.example.fitlink.schedule.model.ClassRegistration;
-import com.example.fitlink.schedule.repository.ClassRegistrationRepository;
-import com.example.fitlink.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,11 +16,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class DisputeController {
 
-    private final DisputeService              disputeService;
-    private final DisputeRepository           disputeRepository;
-    private final BookingRepository           bookingRepository;
-    private final ClassRegistrationRepository classRegistrationRepository;
-    private final UserRepository              userRepository;
+    private final DisputeService    disputeService;
+    private final DisputeRepository disputeRepository;
 
     // ── Existing endpoints ────────────────────────────────────────────────────
 
@@ -49,7 +41,7 @@ public class DisputeController {
     @Transactional(readOnly = true)
     public ResponseEntity<DisputeResponse> getByBooking(@PathVariable Long bookingId) {
         return disputeRepository.findByBookingId(bookingId)
-                .map(d -> ResponseEntity.ok(toResponse(d)))
+                .map(d -> ResponseEntity.ok(DisputeMapper.toResponse(d)))
                 .orElse(ResponseEntity.notFound().build());
     }
 
@@ -72,32 +64,43 @@ public class DisputeController {
     @Transactional(readOnly = true)
     public ResponseEntity<DisputeResponse> getByClassReg(@PathVariable Long classRegId) {
         return disputeRepository.findByClassRegistrationId(classRegId)
-                .map(d -> ResponseEntity.ok(toResponse(d)))
+                .map(d -> ResponseEntity.ok(DisputeMapper.toResponse(d)))
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    private DisputeResponse toResponse(Dispute d) {
-        String coachName = null, clientName = null, gymName = null;
-        if (d.getBooking() != null) {
-            coachName = d.getBooking().getCoach().getUser().getFullName();
-            clientName = d.getBooking().getClient().getUser().getFullName();
-        } else if (d.getClassRegistration() != null) {
-            clientName = d.getClassRegistration().getClient().getUser().getFullName();
-            gymName = d.getClassRegistration().getClassSchedule().getGym().getBusinessName();
-        }
-        return new DisputeResponse(
-                d.getId(),
-                d.getBooking() != null ? d.getBooking().getId() : null,
-                d.getClassRegistration() != null ? d.getClassRegistration().getId() : null,
-                d.getReason(),
-                d.getStatus() != null ? d.getStatus().name() : null,
-                d.getResolutionNotes(),
-                d.getRefundIssued(),
-                d.getRedeemed(),
-                d.getResolvedAt() != null ? d.getResolvedAt().toString() : null,
-                coachName,
-                clientName,
-                gymName
-        );
+    // ── Package and membership disputes ──────────────────────────────────────
+    // Same pair of routes as a class: raise one, and read back the one that
+    // exists so the card knows not to offer raising another.
+
+    @PostMapping("/api/client-packages/{clientPackageId}/dispute")
+    public ResponseEntity<DisputeResponse> raisePackageDispute(
+            @PathVariable Long clientPackageId,
+            @RequestBody RaiseDisputeRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(disputeService.raiseForPackage(clientPackageId, request));
+    }
+
+    @GetMapping("/api/client-packages/{clientPackageId}/dispute")
+    @Transactional(readOnly = true)
+    public ResponseEntity<DisputeResponse> getByClientPackage(@PathVariable Long clientPackageId) {
+        return disputeRepository.findByClientPackageId(clientPackageId)
+                .map(d -> ResponseEntity.ok(DisputeMapper.toResponse(d)))
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @PostMapping("/api/client-memberships/{clientMembershipId}/dispute")
+    public ResponseEntity<DisputeResponse> raiseMembershipDispute(
+            @PathVariable Long clientMembershipId,
+            @RequestBody RaiseDisputeRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(disputeService.raiseForMembership(clientMembershipId, request));
+    }
+
+    @GetMapping("/api/client-memberships/{clientMembershipId}/dispute")
+    @Transactional(readOnly = true)
+    public ResponseEntity<DisputeResponse> getByClientMembership(@PathVariable Long clientMembershipId) {
+        return disputeRepository.findByClientMembershipId(clientMembershipId)
+                .map(d -> ResponseEntity.ok(DisputeMapper.toResponse(d)))
+                .orElse(ResponseEntity.notFound().build());
     }
 }

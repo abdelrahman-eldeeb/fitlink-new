@@ -76,7 +76,8 @@ public class GymAttendanceChurnService {
         double retentionRate = round1(100.0 - churnRate);
 
         return new GymAttendanceChurnResponse(
-                attendanceRate, popular, churnRate, retentionRate, expiredCount, renewed
+                attendanceRate, (int) attended, (int) attendanceBase,
+                popular, churnRate, retentionRate, expiredCount, renewed
         );
     }
 

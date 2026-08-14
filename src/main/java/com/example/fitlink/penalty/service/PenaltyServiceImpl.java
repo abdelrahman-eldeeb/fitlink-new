@@ -25,6 +25,7 @@ import com.example.fitlink.workinghours.model.DeliveryMode;
 import com.example.fitlink.workout.repository.WorkoutPlanRepository;
 import com.example.fitlink.schedule.model.ClassRegistration;
 import com.example.fitlink.schedule.model.ClassSchedule;
+import com.example.fitlink.schedule.service.ClassRegistrationServiceImpl;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.ClientProfileRepository;
@@ -87,8 +88,12 @@ public class PenaltyServiceImpl implements PenaltyService {
         ClassSchedule schedule = registration.getClassSchedule();
         LocalDateTime classStart = LocalDateTime.of(schedule.getClassDate(), schedule.getStartTime());
         if (!CancellationWindow.isWithinPenaltyWindow(classStart)) return;
+        // Prepaid access — the membership was already paid for up front, so
+        // there is no class fee to take a cancellation cut of. Same exemption
+        // prepaid bookings get in chargeForLateBookingCancellation.
+        if (registration.getClientMembership() != null) return;
 
-        BigDecimal price = schedule.getPriceEgp() != null ? schedule.getPriceEgp() : BigDecimal.ZERO;
+        BigDecimal price = ClassRegistrationServiceImpl.amountDue(registration);
         Gym gym = schedule.getGym();
         BigDecimal compensation = charge(registration.getClient(), price, null, registration, null, gym);
         if (compensation == null) return;
@@ -253,7 +258,9 @@ public class PenaltyServiceImpl implements PenaltyService {
     @Transactional
     public void chargeForUnpaidCashClass(ClassRegistration registration) {
         ClassSchedule schedule = registration.getClassSchedule();
-        BigDecimal owed = schedule.getPriceEgp();
+        // The discounted amount when a promo was used — charging the list price
+        // would recover more than the client ever agreed to pay.
+        BigDecimal owed = ClassRegistrationServiceImpl.amountDue(registration);
         Gym gym = schedule.getGym();
         BigDecimal amount = applyCharge(registration.getClient(), owed, null, registration, null, gym,
                 "Unpaid cash fee",
@@ -491,6 +498,31 @@ public class PenaltyServiceImpl implements PenaltyService {
         notificationService.notify(gym.getManager().getId(), "Credit redeemed",
                 "EGP " + redeemed + " has been paid out from your FitLink credit balance.");
         return new PenaltyBalanceResponse(gym.getCreditBalance());
+    }
+
+    /**
+     * The client counterpart of redeemCoachCredit.
+     *
+     * Same rule, one difference worth stating: a client's positive credit is
+     * already spendable at checkout, so this is a cash-out of money they could
+     * otherwise have put toward a booking, not their only route to using it.
+     * A negative balance is a penalty debt and is settled through payOff, which
+     * is why only a strictly positive one is redeemable here.
+     */
+    @Override
+    @Transactional
+    public PenaltyBalanceResponse redeemClientCredit(Long clientProfileId) {
+        ClientProfile client = clientProfileRepository.findById(clientProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Client not found: " + clientProfileId));
+        BigDecimal redeemed = requireRedeemable(client.getCreditBalance());
+
+        client.setCreditBalance(BigDecimal.ZERO);
+        clientProfileRepository.save(client);
+
+        notificationService.notify(client.getUser().getId(), "Credit redeemed",
+                "EGP " + redeemed + " has been paid out from your FitLink credit balance.");
+        return new PenaltyBalanceResponse(client.getCreditBalance());
     }
 
     /** Only a strictly positive balance is redeemable — a zero or negative one

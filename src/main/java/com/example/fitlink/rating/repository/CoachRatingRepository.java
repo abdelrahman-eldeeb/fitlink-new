@@ -20,6 +20,15 @@ public interface CoachRatingRepository extends JpaRepository<CoachRating, Long> 
     @Query("SELECT r FROM CoachRating r WHERE r.coach.id = :coachId ORDER BY r.createdAt DESC")
     List<CoachRating> findByCoachId(@Param("coachId") Long coachId);
 
+    /** This client's own session ratings as (bookingId, stars) pairs, for the
+     *  card-level display. Class-sourced rows are excluded: the client rated the
+     *  class on GymRating, and this row is only the coach's share of it. */
+    @Query("""
+            SELECT r.booking.id, r.stars FROM CoachRating r
+            WHERE r.client.id = :clientId AND r.booking IS NOT NULL
+            """)
+    List<Object[]> findBookingStarsForClient(@Param("clientId") Long clientId);
+
     /** US-34 — public listings only ever show VISIBLE reviews. */
     @Query("""
             SELECT r FROM CoachRating r
@@ -30,6 +39,19 @@ public interface CoachRatingRepository extends JpaRepository<CoachRating, Long> 
 
     @Query("SELECT r FROM CoachRating r WHERE r.moderationStatus = 'PENDING' ORDER BY r.createdAt DESC")
     List<CoachRating> findPending();
+
+    /** Every coach this client has already spent their one written review on —
+     *  the batched form of hasWrittenReview, so a page of cards can decide
+     *  whether to offer a review box without a lookup per card.
+     *
+     *  Class-sourced rows count: rating a class writes prose to the coach who
+     *  ran it, and that is the same one review. */
+    @Query("""
+            SELECT DISTINCT r.coach.id FROM CoachRating r
+            WHERE r.client.id = :clientId
+              AND r.reviewText IS NOT NULL AND TRIM(r.reviewText) <> ''
+            """)
+    List<Long> findReviewedCoachIdsForClient(@Param("clientId") Long clientId);
 
     /** One written review per client per coach — stars stay per-session, but the
      *  prose is capped so a single client can't stack reviews on one coach. */

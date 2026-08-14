@@ -28,6 +28,13 @@ public class PenaltyController {
         request.requireVisa();
         return ResponseEntity.ok(penaltyService.payOff(clientProfileId, request.paymobTransactionId()));
     }
+
+    /** Simulated cash-out of a positive credit balance, as coaches and gyms
+     *  already have. Same path shape, so all three read alike. */
+    @PostMapping("/redeem")
+    public ResponseEntity<PenaltyBalanceResponse> redeem(@PathVariable Long clientProfileId) {
+        return ResponseEntity.ok(penaltyService.redeemClientCredit(clientProfileId));
+    }
 }
 
 /** US-62b — a gym's own class-deactivation penalty history. */

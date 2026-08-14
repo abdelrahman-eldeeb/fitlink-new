@@ -1,5 +1,6 @@
 package com.example.fitlink.reporting.service;
 
+import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import com.example.fitlink.membership.model.ClientMembership;
 import com.example.fitlink.membership.repository.ClientMembershipRepository;
 import com.example.fitlink.payment.model.Payment;
@@ -12,6 +13,7 @@ import com.example.fitlink.reporting.model.ReportPeriod;
 import com.example.fitlink.schedule.model.ClassRegistration;
 import com.example.fitlink.schedule.model.RegistrationStatus;
 import com.example.fitlink.schedule.repository.ClassRegistrationRepository;
+import com.example.fitlink.schedule.service.ClassRegistrationServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,7 +41,17 @@ public class GymRevenueService {
     public GymRevenueResponse getRevenue(Long gymId, ReportPeriod period) {
         LocalDateTime since = period.since();
 
+        /*
+         * Only money that actually arrived is revenue.
+         *
+         * A cash purchase is PENDING until whoever took the money says they were
+         * handed it, so counting it on creation books income that may never turn
+         * up — and REJECTED means it never did. Neither is lost: a rejected cash
+         * payment is charged back to the client as a penalty, which lands in
+         * penaltyReceipts below once collected.
+         */
         List<ClientMembership> memberships = clientMembershipRepository.findByGymId(gymId).stream()
+                .filter(m -> m.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED)
                 .filter(m -> !m.getPurchasedAt().isBefore(since))
                 .toList();
         BigDecimal membershipRevenue = memberships.stream()
@@ -47,11 +59,15 @@ public class GymRevenueService {
 
         List<ClassRegistration> registrations = classRegistrationRepository.findByGymId(gymId).stream()
                 .filter(r -> r.getStatus() != RegistrationStatus.CANCELLED && r.getStatus() != RegistrationStatus.FULL)
+                .filter(r -> r.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED)
+                // A place covered by a membership brought in no money of its own —
+                // it was paid for in membershipRevenue above. Adding the class
+                // price here would bill the gym's own report for it twice.
+                .filter(r -> r.getClientMembership() == null)
                 .filter(r -> !r.getRegisteredAt().isBefore(since))
                 .toList();
         BigDecimal classRevenue = registrations.stream()
-                .map(r -> r.getClassSchedule().getPriceEgp())
-                .filter(Objects::nonNull)
+                .map(ClassRegistrationServiceImpl::amountDue)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         List<PenaltyCharge> penalties = penaltyChargeRepository.findPaidByGymIdSince(gymId, since);
@@ -67,11 +83,9 @@ public class GymRevenueService {
 
         List<TrendBucketUtil.Entry> entries = new ArrayList<>();
         memberships.forEach(m -> entries.add(new TrendBucketUtil.Entry(m.getPurchasedAt(), m.getPricePaid())));
-        registrations.forEach(r -> {
-            if (r.getClassSchedule().getPriceEgp() != null) {
-                entries.add(new TrendBucketUtil.Entry(r.getRegisteredAt(), r.getClassSchedule().getPriceEgp()));
-            }
-        });
+        registrations.forEach(r ->
+                entries.add(new TrendBucketUtil.Entry(r.getRegisteredAt(),
+                        ClassRegistrationServiceImpl.amountDue(r))));
         penalties.forEach(p -> entries.add(new TrendBucketUtil.Entry(p.getPaidAt(), p.getAmount())));
         gymPayouts.forEach(p -> {
             if (p.getGymPayoutAmount() != null) entries.add(new TrendBucketUtil.Entry(p.getPaidAt(), p.getGymPayoutAmount()));

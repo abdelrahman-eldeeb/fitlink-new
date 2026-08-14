@@ -1,9 +1,45 @@
 package com.example.fitlink.rating.dto;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 
 public final class RatingDtos {
     private RatingDtos() {}
+
+    /**
+     * Every rating this client has already submitted, keyed by the thing rated.
+     *
+     * The cards for a completed session, class, package or membership each show
+     * the client's own stars back instead of offering the input a second time,
+     * and the server is the only place that knows which of them were actually
+     * rated — the popup's localStorage "rated" set is per-device and records a
+     * skip as an answer, so it can neither supply the star value nor be trusted
+     * on a second device.
+     */
+    public record MyRatingsResponse(
+            /** bookingId -> stars */
+            Map<Long, Integer> sessionStars,
+            /** classRegistrationId -> stars */
+            Map<Long, Integer> classStars,
+            /** clientPackageId -> stars */
+            Map<Long, Integer> packageStars,
+            /** clientMembershipId -> stars */
+            Map<Long, Integer> membershipStars,
+            /**
+             * Coaches and gyms this client has already spent their one written
+             * review on. Batched here so a card can hide its review box instead
+             * of taking prose the server will silently drop — the same thing
+             * the popup uses /review-eligibility for, but for a whole page at
+             * once rather than one target at a time.
+             *
+             * Stars are never capped, so these say nothing about rating itself.
+             * They also do not apply to package or membership reviews, which
+             * are currently uncapped — see MyRatingsServiceImpl.
+             */
+            List<Long> reviewedCoachIds,
+            List<Long> reviewedGymIds
+    ) {}
 
     public record SubmitCoachRatingRequest(Long clientProfileId, Integer stars, String reviewText) {}
 
@@ -32,7 +68,10 @@ public final class RatingDtos {
 
     public record GymRatingResponse(
             Long id,
+            /** Set for a class rating; null when the rating came from a membership. */
             Long classRegistrationId,
+            /** Set for a membership rating; null when it came from a class. */
+            Long clientMembershipId,
             Long clientProfileId,
             String clientFullName,
             Long gymId,

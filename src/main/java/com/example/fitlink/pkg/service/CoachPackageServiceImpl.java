@@ -2,6 +2,7 @@ package com.example.fitlink.pkg.service;
 
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.common.util.ApprovalGate;
 import com.example.fitlink.pkg.dto.PackageDtos.CoachPackageResponse;
 import com.example.fitlink.pkg.dto.PackageDtos.CreateCoachPackageRequest;
 import com.example.fitlink.pkg.model.CoachPackage;
@@ -20,6 +21,7 @@ import java.util.List;
 public class CoachPackageServiceImpl implements CoachPackageService {
 
     private final CoachPackageRepository coachPackageRepository;
+    private final com.example.fitlink.pkg.repository.ClientPackageRepository clientPackageRepository;
     private final CoachProfileRepository coachProfileRepository;
 
     @Override
@@ -54,6 +56,9 @@ public class CoachPackageServiceImpl implements CoachPackageService {
     }
 
     private CoachPackage save(CoachProfile coach, CreateCoachPackageRequest request, boolean isOnline) {
+        // Both entry points land here — the coach's own online packages and the
+        // ones their gym places for them.
+        ApprovalGate.requireApproved(coach, "sell packages");
         PackageType type = PackageType.valueOf(request.packageType());
         // Online coaching is sold as a period of access, never as a session
         // tally — that holds for independent and gym-affiliated coaches alike.
@@ -110,6 +115,28 @@ public class CoachPackageServiceImpl implements CoachPackageService {
                 .orElseThrow(() -> new ResourceNotFoundException("Package not found: " + packageId));
         pkg.setIsActive(true);
         return toResponse(coachPackageRepository.save(pkg));
+    }
+
+    /**
+     * The counterpart to deactivate, for a package that never sold — a mistake
+     * or an offer that never ran. A bought package can't go: the client's
+     * purchase reads its type, session count and price back off this row for as
+     * long as their credit lasts, so deleting it would strand them mid-package.
+     */
+    @Override
+    @Transactional
+    public void delete(Long packageId) {
+        CoachPackage pkg = coachPackageRepository.findById(packageId)
+                .orElseThrow(() -> new ResourceNotFoundException("Package not found: " + packageId));
+
+        long sold = clientPackageRepository.countByCoachPackageId(packageId);
+        if (sold > 0) {
+            throw new ConflictException(
+                    sold + (sold == 1 ? " client has" : " clients have") + " bought this package, so it"
+                    + " can't be deleted. Deactivate it instead — it stops being sold and theirs"
+                    + " keeps working.");
+        }
+        coachPackageRepository.delete(pkg);
     }
 
     private CoachPackageResponse toResponse(CoachPackage p) {

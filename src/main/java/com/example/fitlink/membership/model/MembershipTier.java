@@ -49,6 +49,13 @@ public class MembershipTier {
     @Builder.Default
     private Boolean isActive = true;
 
+    /** Whether this tier also covers the gym's classes, letting a member take a
+     *  place without paying at the door. Off by default: a tier sold as
+     *  sessions-only must not start covering classes because the field appeared. */
+    @Column(name = "includes_classes", nullable = false)
+    @Builder.Default
+    private Boolean includesClasses = false;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

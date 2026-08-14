@@ -47,8 +47,21 @@ public final class ReportingDtos {
 
     public record PopularClassResponse(String className, Integer registrationCount) {}
 
+    /**
+     * The percentages are all derivable from the counts, and the counts are what
+     * the gym screen actually shows — "3 of 4 turned up" says the same thing as
+     * "75%" without asking the reader to hold a definition in their head.
+     *
+     * churnRatePercent and retentionRatePercent are exact complements of each
+     * other (retention = 100 - churn); both are kept for any caller that wants
+     * them, but showing both to a person is the same fact twice.
+     */
     public record GymAttendanceChurnResponse(
             Double classAttendanceRatePercent,
+            /** Registrants who were marked attended, for classes already held. */
+            Integer classPlacesAttended,
+            /** Those plus the ones who booked and never showed — the denominator. */
+            Integer classPlacesBooked,
             List<PopularClassResponse> mostPopularClasses,
             Double churnRatePercent,
             Double retentionRatePercent,

@@ -24,6 +24,15 @@ public class GymRatingController {
         return ResponseEntity.status(HttpStatus.CREATED).body(gymRatingService.submit(classRegistrationId, request));
     }
 
+    /** The membership counterpart — rated once it has run out. */
+    @PostMapping("/api/client-memberships/{clientMembershipId}/rating")
+    public ResponseEntity<GymRatingResponse> submitForMembership(
+            @PathVariable Long clientMembershipId,
+            @RequestBody SubmitGymRatingRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(gymRatingService.submitForMembership(clientMembershipId, request));
+    }
+
     @GetMapping("/api/gyms/{gymId}/ratings")
     public ResponseEntity<List<GymRatingResponse>> listForGym(@PathVariable Long gymId) {
         return ResponseEntity.ok(gymRatingService.listForGym(gymId));

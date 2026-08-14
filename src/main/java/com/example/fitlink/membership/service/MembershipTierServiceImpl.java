@@ -1,6 +1,8 @@
 package com.example.fitlink.membership.service;
 
+import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.common.util.ApprovalGate;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.gym.repository.GymRepository;
 import com.example.fitlink.membership.dto.MembershipDtos.CreateMembershipTierRequest;
@@ -18,6 +20,7 @@ import java.util.List;
 public class MembershipTierServiceImpl implements MembershipTierService {
 
     private final MembershipTierRepository membershipTierRepository;
+    private final com.example.fitlink.membership.repository.ClientMembershipRepository clientMembershipRepository;
     private final GymRepository gymRepository;
 
     @Override
@@ -25,6 +28,8 @@ public class MembershipTierServiceImpl implements MembershipTierService {
     public MembershipTierResponse create(Long gymId, CreateMembershipTierRequest request) {
         Gym gym = gymRepository.findById(gymId)
                 .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + gymId));
+
+        ApprovalGate.requireApproved(gym, "sell memberships");
 
         // A membership buys access to the gym, not to one of its coaches — new
         // tiers are always gym-wide. (The entity keeps a coachProfile field for
@@ -36,6 +41,7 @@ public class MembershipTierServiceImpl implements MembershipTierService {
                 .price(request.price())
                 .durationDays(request.durationDays())
                 .description(request.description())
+                .includesClasses(Boolean.TRUE.equals(request.includesClasses()))
                 .build());
 
         return toResponse(saved);
@@ -63,6 +69,30 @@ public class MembershipTierServiceImpl implements MembershipTierService {
         return setActive(membershipTierId, true);
     }
 
+    /**
+     * Deleting is for a tier that was never really used — a typo, a plan that
+     * never sold. Once someone has bought it, the purchase is their receipt and
+     * their entitlement: it names this tier, and its price and duration are read
+     * back off it for as long as the membership runs. Removing the row would
+     * strand every one of those, so deactivating stays the way to retire it.
+     */
+    @Override
+    @Transactional
+    public void delete(Long membershipTierId) {
+        MembershipTier tier = membershipTierRepository.findById(membershipTierId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Membership tier not found: " + membershipTierId));
+
+        long sold = clientMembershipRepository.countByMembershipTierId(membershipTierId);
+        if (sold > 0) {
+            throw new ConflictException(
+                    sold + (sold == 1 ? " client has" : " clients have") + " bought this tier, so it"
+                    + " can't be deleted. Deactivate it instead — it stops being sold and their"
+                    + " memberships keep running.");
+        }
+        membershipTierRepository.delete(tier);
+    }
+
     private MembershipTierResponse setActive(Long membershipTierId, boolean active) {
         MembershipTier tier = membershipTierRepository.findById(membershipTierId)
                 .orElseThrow(() -> new ResourceNotFoundException("Membership tier not found: " + membershipTierId));
@@ -78,7 +108,8 @@ public class MembershipTierServiceImpl implements MembershipTierService {
                 t.getPrice(),
                 t.getDurationDays(),
                 t.getDescription(),
-                t.getIsActive()
+                t.getIsActive(),
+                t.getIncludesClasses()
         );
     }
 }

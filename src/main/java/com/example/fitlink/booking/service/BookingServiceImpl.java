@@ -59,6 +59,7 @@ public class BookingServiceImpl implements BookingService {
     private final LoyaltyPointsService        loyaltyPointsService;
     private final CreditNotifier              creditNotifier;
     private final SlotCapacityService         slotCapacityService;
+    private final com.example.fitlink.payment.service.PaymentService paymentService;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @Override
@@ -255,6 +256,14 @@ public class BookingServiceImpl implements BookingService {
                     PromoContextType.BOOKING, booking.getId(), coachId, null, request.price());
             booking.setPrice(discounted);
             booking = bookingRepository.save(booking);
+        }
+
+        // Card and credit settle as the booking is made, so the coach has earned
+        // it now. Cash hasn't arrived yet — CashPaymentService records that one
+        // on confirmation instead. Recorded last, after any promo discount, so
+        // the payment matches what the client was actually charged.
+        if (booking.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED) {
+            paymentService.recordSessionPayment(booking);
         }
 
         return toResponse(booking);
@@ -457,6 +466,8 @@ public class BookingServiceImpl implements BookingService {
         clientProfileRepository.save(client);
         creditNotifier.credited(client.getUser().getId(), amount,
                 "your cancelled session was refunded");
+        // The money went back, so it stops being the coach's earnings too.
+        paymentService.refundSessionPayment(booking);
     }
 
     /** How the booking was funded. The package/membership/credit paths are
@@ -474,7 +485,7 @@ public class BookingServiceImpl implements BookingService {
     }
 
     private boolean isOnline(SessionType sessionType) {
-        return sessionType == SessionType.ONLINE || sessionType == SessionType.ASSESSMENT_ONLINE;
+        return sessionType.isOnline();
     }
 
     @Override
@@ -540,7 +551,11 @@ public class BookingServiceImpl implements BookingService {
                 booking.getPaymentConfirmationStatus() != null
                         ? booking.getPaymentConfirmationStatus().name() : null,
                 booking.getAvailabilitySlot() != null
-                        ? booking.getAvailabilitySlot().getDeliveryMode().name() : null
+                        ? booking.getAvailabilitySlot().getDeliveryMode().name() : null,
+                booking.getCoach().getAffiliatedGym() != null
+                        ? booking.getCoach().getAffiliatedGym().getId() : null,
+                booking.getCoach().getAffiliatedGym() != null
+                        ? booking.getCoach().getAffiliatedGym().getBusinessName() : null
         );
     }
 

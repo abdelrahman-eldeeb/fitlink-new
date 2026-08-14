@@ -2,7 +2,10 @@ package com.example.fitlink.reschedule.service;
 
 import com.example.fitlink.booking.model.AvailabilitySlot;
 import com.example.fitlink.booking.model.Booking;
+import com.example.fitlink.booking.model.BookingPaymentMethod;
 import com.example.fitlink.booking.model.BookingStatus;
+import com.example.fitlink.booking.model.SessionType;
+import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.common.exception.ConflictException;
@@ -92,6 +95,7 @@ class RescheduleServiceImpl {
         if (proposedSlot.getId().equals(booking.getAvailabilitySlot().getId())) {
             throw new ConflictException("That's already the current time for this session.");
         }
+        requireModePayable(booking, proposedSlot);
 
         // Saving the request is what reserves the seat — a pending proposal
         // counts toward the slot's capacity, so nobody else can take the last
@@ -131,8 +135,17 @@ class RescheduleServiceImpl {
         AvailabilitySlot oldSlot = booking.getAvailabilitySlot();
         AvailabilitySlot newSlot = req.getProposedSlot();
 
+        requireModePayable(booking, newSlot);
         settleModeChange(booking, oldSlot, newSlot, paymentMethod);
 
+        // The booking's session type has to follow the slot it now sits in — a
+        // booking still typed IN_PERSON in an online slot is the pair booking
+        // refuses outright, and it is what both sides read the format off. One
+        // field, so the coach's list and the client's both change together.
+        SessionType newType = booking.getSessionType().inMode(newSlot.getDeliveryMode());
+        boolean typeChanged = newType != booking.getSessionType();
+
+        booking.setSessionType(newType);
         booking.setAvailabilitySlot(newSlot);
         booking.setScheduledStart(LocalDateTime.of(newSlot.getSlotDate(), newSlot.getStartTime()));
         booking.setScheduledEnd(LocalDateTime.of(newSlot.getSlotDate(), newSlot.getEndTime()));
@@ -150,6 +163,19 @@ class RescheduleServiceImpl {
 
         notifyOriginator(req, "Reschedule approved",
                 "Your proposed new time for the session on " + newSlot.getSlotDate() + " was approved.");
+
+        // A changed format is worth saying out loud to both of them: whoever
+        // proposed it only sees "approved", and the other side only agreed to a
+        // time. Neither would otherwise be told the session is now delivered
+        // differently.
+        if (typeChanged) {
+            String message = "Your session on " + newSlot.getSlotDate() + " is now "
+                    + label(newSlot) + ".";
+            notificationService.notify(booking.getClient().getUser().getId(),
+                    "Session type changed", message);
+            notificationService.notify(booking.getCoach().getUser().getId(),
+                    "Session type changed", message);
+        }
 
         return toResponse(req);
     }
@@ -232,6 +258,25 @@ class RescheduleServiceImpl {
         boolean packageIsOnline = Boolean.TRUE.equals(
                 booking.getClientPackage().getCoachPackage().getIsOnline());
         return packageIsOnline == (mode == DeliveryMode.ONLINE);
+    }
+
+    /**
+     * Cash still owed can't follow the session online.
+     *
+     * Booking refuses cash on an online slot outright — there is no desk to hand
+     * the money to — so a reschedule mustn't become the way in. Only outstanding
+     * cash is blocked: once the coach or gym has confirmed the money arrived,
+     * where the session is delivered no longer has anything to do with paying
+     * for it.
+     */
+    private static void requireModePayable(Booking booking, AvailabilitySlot slot) {
+        if (slot.getDeliveryMode() == DeliveryMode.ONLINE
+                && booking.getPaymentMethod() == BookingPaymentMethod.CASH
+                && booking.getPaymentConfirmationStatus() == PaymentConfirmationStatus.PENDING) {
+            throw new ConflictException(
+                    "The cash for this session hasn't been handed over yet, so it can't move to "
+                            + "an online slot. Settle the payment first, or pick an in-person slot.");
+        }
     }
 
     private static String label(AvailabilitySlot s) {

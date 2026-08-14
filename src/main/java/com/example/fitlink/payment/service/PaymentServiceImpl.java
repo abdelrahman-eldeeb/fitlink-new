@@ -77,6 +77,42 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
+    @Transactional
+    public void recordSessionPayment(Booking booking) {
+        // Prepaid bookings carry a zero price: the money was taken when the
+        // package or membership was bought and is already counted there.
+        BigDecimal amount = booking.getPrice();
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) return;
+        if (booking.getClientPackage() != null || booking.getClientMembership() != null) return;
+        // Idempotent by design: a cash booking can reach confirmation from the
+        // gym, the coach, or the auto-confirm sweep, and only one of them can
+        // win the unique booking_id.
+        if (paymentRepository.findByBookingId(booking.getId()).isPresent()) return;
+
+        BigDecimal gymPayoutAmount = computeGymPayout(booking.getCoach(), amount);
+        paymentRepository.save(Payment.builder()
+                .booking(booking)
+                .client(booking.getClient())
+                .amount(amount)
+                .gymPayoutAmount(gymPayoutAmount)
+                .coachPayoutAmount(gymPayoutAmount == null ? amount : amount.subtract(gymPayoutAmount))
+                .status(PaymentStatus.COMPLETED)
+                .paidAt(LocalDateTime.now())
+                .build());
+    }
+
+    @Override
+    @Transactional
+    public void refundSessionPayment(Booking booking) {
+        paymentRepository.findByBookingId(booking.getId())
+                .filter(p -> p.getStatus() == PaymentStatus.COMPLETED)
+                .ifPresent(p -> {
+                    p.setStatus(PaymentStatus.REFUNDED);
+                    paymentRepository.save(p);
+                });
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public PaymentResponse getByBookingId(Long bookingId) {
         Payment payment = paymentRepository.findByBookingId(bookingId)

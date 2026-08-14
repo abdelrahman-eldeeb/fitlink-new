@@ -21,4 +21,12 @@ public interface DisputeRepository extends JpaRepository<Dispute, Long> {
     /** Gym class registration disputes */
     @Query("SELECT d FROM Dispute d WHERE d.classRegistration.id = :classRegId")
     Optional<Dispute> findByClassRegistrationId(@Param("classRegId") Long classRegId);
+
+    /** Coach package disputes */
+    @Query("SELECT d FROM Dispute d WHERE d.clientPackage.id = :clientPackageId")
+    Optional<Dispute> findByClientPackageId(@Param("clientPackageId") Long clientPackageId);
+
+    /** Gym membership disputes */
+    @Query("SELECT d FROM Dispute d WHERE d.clientMembership.id = :clientMembershipId")
+    Optional<Dispute> findByClientMembershipId(@Param("clientMembershipId") Long clientMembershipId);
 }

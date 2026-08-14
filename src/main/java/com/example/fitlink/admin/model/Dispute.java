@@ -1,6 +1,8 @@
 package com.example.fitlink.admin.model;
 
 import com.example.fitlink.booking.model.Booking;
+import com.example.fitlink.membership.model.ClientMembership;
+import com.example.fitlink.pkg.model.ClientPackage;
 import com.example.fitlink.schedule.model.ClassRegistration;
 import com.example.fitlink.user.model.User;
 import jakarta.persistence.*;
@@ -27,6 +29,16 @@ public class Dispute {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "class_registration_id")
     private ClassRegistration classRegistration;
+
+    /** Set for coach package disputes; null otherwise. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "client_package_id")
+    private ClientPackage clientPackage;
+
+    /** Set for gym membership disputes; null otherwise. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "client_membership_id")
+    private ClientMembership clientMembership;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "raised_by_user_id", nullable = false)

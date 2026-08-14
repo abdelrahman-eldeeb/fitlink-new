@@ -2,8 +2,11 @@ package com.example.fitlink.schedule.service;
 
 public interface ClassRegistrationService {
 
-    /** US-08 — registering decrements ClassSchedule.availableSlots. promoCode is optional (US-17). */
-    void register(Long classScheduleId, Long clientProfileId, String promoCode, String paymentMethod);
+    /** US-08 — registering decrements ClassSchedule.availableSlots. promoCode is
+     *  optional (US-17); clientMembershipId is set only when the client is using a
+     *  class-covering membership, in which case it overrides paymentMethod. */
+    void register(Long classScheduleId, Long clientProfileId, String promoCode,
+                  String paymentMethod, Long clientMembershipId);
 
     /** Cancelling restores the slot. */
     void cancel(Long classScheduleId, Long clientProfileId);

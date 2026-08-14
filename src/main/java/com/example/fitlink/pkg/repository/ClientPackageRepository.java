@@ -20,6 +20,10 @@ public interface ClientPackageRepository extends JpaRepository<ClientPackage, Lo
     @Query("SELECT p FROM ClientPackage p WHERE p.purchasedAt >= :since")
     List<ClientPackage> findAllSince(@Param("since") LocalDateTime since);
 
+    /** Guards deletion: a package someone has bought can't be removed from under them. */
+    @Query("SELECT COUNT(p) FROM ClientPackage p WHERE p.coachPackage.id = :coachPackageId")
+    long countByCoachPackageId(@Param("coachPackageId") Long coachPackageId);
+
     @Query("SELECT p FROM ClientPackage p WHERE p.client.id = :clientId AND p.coach.id = :coachId ORDER BY p.purchasedAt DESC")
     List<ClientPackage> findByClientIdAndCoachId(@Param("clientId") Long clientId, @Param("coachId") Long coachId);
 

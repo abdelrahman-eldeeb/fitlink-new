@@ -8,9 +8,11 @@ import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.workout.dto.WorkoutDtos.LoggedExerciseItem;
 import com.example.fitlink.workout.dto.WorkoutDtos.SubmitWorkoutLogRequest;
 import com.example.fitlink.workout.dto.WorkoutDtos.WorkoutLogResponse;
+import com.example.fitlink.workinghours.model.DeliveryMode;
 import com.example.fitlink.workout.model.LoggedExercise;
 import com.example.fitlink.workout.model.WorkoutLog;
 import com.example.fitlink.workout.repository.WorkoutLogRepository;
+import com.example.fitlink.workout.repository.WorkoutPlanRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -32,6 +34,7 @@ import java.util.List;
 class WorkoutLogServiceImpl implements WorkoutLogService {
 
     private final WorkoutLogRepository workoutLogRepository;
+    private final WorkoutPlanRepository workoutPlanRepository;
     private final BookingRepository bookingRepository;
 
     @Override
@@ -48,6 +51,7 @@ class WorkoutLogServiceImpl implements WorkoutLogService {
         if (!sessionStarted) {
             throw new ConflictException("You can log exercises once the session has started.");
         }
+        requireLoggableWithoutPlan(booking);
 
         WorkoutLog log = workoutLogRepository.findByBookingId(bookingId).orElseGet(() -> WorkoutLog.builder()
                 .booking(booking)
@@ -68,6 +72,30 @@ class WorkoutLogServiceImpl implements WorkoutLogService {
         log.setUpdatedAt(LocalDateTime.now());
 
         return toResponse(workoutLogRepository.save(log));
+    }
+
+    /**
+     * A client may write their own log from scratch for an in-person session,
+     * but not for an online one.
+     *
+     * An online session *is* the plan — there is no room and no equipment, only
+     * the programme the coach was supposed to write. The platform already
+     * treats a plan-less online session as the coach's failure and refunds the
+     * client for it (PenaltyServiceImpl.chargeCoachForMissingOnlinePlan), so
+     * letting the client quietly log one themselves would paper over the very
+     * thing that compensation exists to catch.
+     *
+     * With a plan present, online logs are fine: the client is recording what
+     * they actually did against what was prescribed.
+     */
+    private void requireLoggableWithoutPlan(Booking booking) {
+        boolean online = booking.getAvailabilitySlot() != null
+                && booking.getAvailabilitySlot().getDeliveryMode() == DeliveryMode.ONLINE;
+        if (online && workoutPlanRepository.findByBookingId(booking.getId()).isEmpty()) {
+            throw new ConflictException(
+                    "This online session has no workout plan from your coach, so there is nothing"
+                    + " to log against. Report the missing plan instead — you're refunded for it.");
+        }
     }
 
     @Override

@@ -68,7 +68,13 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
                 .membershipTier(tier)
                 .gym(tier.getGym())
                 .startsAt(now)
-                .expiresAt(now.plusDays(tier.getDurationDays()))
+                // A membership runs out when its last day is over, not partway
+                // through the day after: expiry lands at midnight opening the
+                // expiry date, so the whole of that date is already outside it.
+                // Truncating also means two people who bought the same tier on
+                // the same day lose it together, rather than at whatever time
+                // each happened to pay.
+                .expiresAt(now.plusDays(tier.getDurationDays()).toLocalDate().atStartOfDay())
                 .pricePaid(tier.getPrice())
                 .paymentMethod(method)
                 // Cash hasn't changed hands yet — the gym confirms receipt
@@ -195,7 +201,8 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
                 m.getPricePaid(),
                 m.getPurchasedAt(),
                 m.getPaymentMethod() != null ? m.getPaymentMethod().name() : null,
-                m.getPaymentConfirmationStatus().name()
+                m.getPaymentConfirmationStatus().name(),
+                Boolean.TRUE.equals(m.getMembershipTier().getIncludesClasses())
         );
     }
 }

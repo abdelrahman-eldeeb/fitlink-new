@@ -4,6 +4,7 @@ import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.booking.model.BookingStatus;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.common.model.ApprovalStatus;
+import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.gym.repository.GymRepository;
 import com.example.fitlink.membership.model.ClientMembership;
@@ -19,8 +20,10 @@ import com.example.fitlink.reporting.dto.ReportingDtos.TopCoachResponse;
 import com.example.fitlink.reporting.dto.ReportingDtos.TopGymResponse;
 import com.example.fitlink.reporting.dto.ReportingDtos.TopPerformersResponse;
 import com.example.fitlink.reporting.model.ReportPeriod;
+import com.example.fitlink.schedule.model.ClassRegistration;
 import com.example.fitlink.schedule.model.RegistrationStatus;
 import com.example.fitlink.schedule.repository.ClassRegistrationRepository;
+import com.example.fitlink.schedule.service.ClassRegistrationServiceImpl;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.model.User;
 import com.example.fitlink.user.model.UserStatus;
@@ -58,10 +61,15 @@ public class AdminMetricsService {
 
         BigDecimal paymentRevenue = paymentRepository.findCompletedSince(since).stream()
                 .map(Payment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        // Unconfirmed cash isn't revenue — see the note in GymRevenueService.
+        // Applied here too so the platform total and the per-gym reports that
+        // roll up into it can't disagree.
         BigDecimal packageRevenue = clientPackageRepository.findAllSince(since).stream()
+                .filter(AdminMetricsService::isSettled)
                 .map(ClientPackage::getPricePaid).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal membershipRevenue = clientMembershipRepository.findAll().stream()
                 .filter(m -> !m.getPurchasedAt().isBefore(since))
+                .filter(AdminMetricsService::isSettled)
                 .map(ClientMembership::getPricePaid).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal penaltyRevenue = penaltyChargeRepository.findAllPaidSince(since).stream()
                 .map(PenaltyCharge::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -90,6 +98,7 @@ public class AdminMetricsService {
             BigDecimal sessionRev = paymentRepository.findCompletedByCoachIdSince(c.getId(), allTime).stream()
                     .map(Payment::getCoachPayoutAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal packageRev = clientPackageRepository.findByCoachIdSince(c.getId(), allTime).stream()
+                    .filter(AdminMetricsService::isSettled)
                     .map(ClientPackage::getPricePaid).reduce(BigDecimal.ZERO, BigDecimal::add);
             coachRevenue.put(c.getId(), sessionRev.add(packageRev));
         }
@@ -109,10 +118,14 @@ public class AdminMetricsService {
         Map<Long, BigDecimal> gymRevenue = new HashMap<>();
         for (Gym g : approvedGyms) {
             BigDecimal membershipRev = clientMembershipRepository.findByGymId(g.getId()).stream()
+                    .filter(AdminMetricsService::isSettled)
                     .map(ClientMembership::getPricePaid).reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal classRev = classRegistrationRepository.findByGymId(g.getId()).stream()
                     .filter(r -> r.getStatus() != RegistrationStatus.CANCELLED && r.getStatus() != RegistrationStatus.FULL)
-                    .map(r -> r.getClassSchedule().getPriceEgp()).filter(Objects::nonNull)
+                    .filter(AdminMetricsService::isSettled)
+                    // Counted in membershipRev already — see GymRevenueService.
+                    .filter(r -> r.getClientMembership() == null)
+                    .map(ClassRegistrationServiceImpl::amountDue)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal penaltyRev = penaltyChargeRepository.findPaidByGymIdSince(g.getId(), allTime).stream()
                     .map(PenaltyCharge::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -133,6 +146,21 @@ public class AdminMetricsService {
                 .limit(10).toList();
 
         return new TopPerformersResponse(topCoachesByRevenue, topCoachesByRating, topGymsByRevenue, topGymsByRating);
+    }
+
+    /* Three unrelated purchase types carry the same "has the money landed?"
+     * flag, so the rule is spelled once per type rather than once per call. */
+
+    private static boolean isSettled(ClientPackage p) {
+        return p.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED;
+    }
+
+    private static boolean isSettled(ClientMembership m) {
+        return m.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED;
+    }
+
+    private static boolean isSettled(ClassRegistration r) {
+        return r.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED;
     }
 
     private TopCoachResponse toCoachResponse(CoachProfile c, Map<Long, BigDecimal> revenueByCoach) {

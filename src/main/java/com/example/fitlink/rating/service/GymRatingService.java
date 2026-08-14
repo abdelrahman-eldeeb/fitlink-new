@@ -10,5 +10,9 @@ public interface GymRatingService {
     /** US-13b — one rating per attended class registration. */
     GymRatingResponse submit(Long classRegistrationId, SubmitGymRatingRequest request);
 
+    /** One rating per membership, once it has run out. Lands in the same gym
+     *  average an attended class does. */
+    GymRatingResponse submitForMembership(Long clientMembershipId, SubmitGymRatingRequest request);
+
     List<GymRatingResponse> listForGym(Long gymId);
 }

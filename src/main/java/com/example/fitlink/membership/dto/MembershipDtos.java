@@ -11,7 +11,9 @@ public final class MembershipDtos {
             String name,
             BigDecimal price,
             Integer durationDays,
-            String description
+            String description,
+            /** Whether the tier covers the gym's classes too. Null = false. */
+            Boolean includesClasses
     ) {}
 
     public record MembershipTierResponse(
@@ -21,7 +23,8 @@ public final class MembershipDtos {
             BigDecimal price,
             Integer durationDays,
             String description,
-            Boolean isActive
+            Boolean isActive,
+            Boolean includesClasses
     ) {}
 
     public record PurchaseMembershipRequest(Long clientProfileId, Long membershipTierId, String promoCode,
@@ -41,7 +44,10 @@ public final class MembershipDtos {
             /** "VISA" | "CASH", null on purchases predating the choice. */
             String paymentMethod,
             /** "PENDING" | "CONFIRMED" | "REJECTED" — cash starts PENDING. */
-            String paymentConfirmationStatus
+            String paymentConfirmationStatus,
+            /** Copied off the tier so the client app can tell whether this
+             *  membership covers a class without fetching the tier separately. */
+            Boolean includesClasses
     ) {}
 
     /** Gym-facing view of who bought which of its membership tiers. */

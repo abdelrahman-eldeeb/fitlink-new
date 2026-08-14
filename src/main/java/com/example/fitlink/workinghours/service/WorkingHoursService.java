@@ -3,6 +3,7 @@ package com.example.fitlink.workinghours.service;
 import com.example.fitlink.booking.model.AvailabilitySlot;
 import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.common.util.ApprovalGate;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.CoachProfileRepository;
 import com.example.fitlink.workinghours.dto.WorkingHoursDtos.*;
@@ -52,6 +53,10 @@ public class WorkingHoursService {
     public List<WorkingHoursResponse> setWorkingHours(Long coachProfileId, SetWorkingHoursRequest request) {
         CoachProfile coach = coachProfileRepo.findById(coachProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + coachProfileId));
+
+        // Publishing hours is what generates bookable slots, so it is the point
+        // where an unapproved coach would start appearing to clients.
+        ApprovalGate.requireApproved(coach, "publish availability");
 
         // Same debt gate as adding a single slot: a coach who owes money can't
         // publish a whole week of it either.

@@ -40,7 +40,10 @@ public final class ScheduleDtos {
     public record AssignClassCoachRequest(Long coachProfileId) {}
 
     public record RegisterForClassRequest(Long clientProfileId, String promoCode,
-                                          String paymentMethod) {}
+                                          String paymentMethod,
+                                          /** Set to cover the place with a class-including
+                                           *  membership instead of paying. */
+                                          Long clientMembershipId) {}
 
     public record ClientClassRegistrationResponse(
             Long id,
@@ -57,7 +60,10 @@ public final class ScheduleDtos {
             String coachName,
             /** Needed to ask whether this client has a written review left for
              *  the gym before offering them the review box. */
-            Long gymId
+            Long gymId,
+            /** "PENDING" | "CONFIRMED" | "REJECTED". An unconfirmed cash place
+             *  can't be rated, so the rating prompt waits for it to settle. */
+            String paymentConfirmationStatus
     ) {}
 
     /** Roster entry — who's registered for a gym's class, from the gym's side. */

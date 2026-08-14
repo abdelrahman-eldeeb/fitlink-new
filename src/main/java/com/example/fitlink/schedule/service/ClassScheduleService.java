@@ -35,12 +35,7 @@ public interface ClassScheduleService {
      *  Passing a null coach clears the assignment. */
     ClassScheduleResponse assignCoach(Long gymId, Long classScheduleId, Long coachProfileId);
 
-    /** US-57d — every class assigned to this coach, pending and accepted. */
+    /** US-57d — every class assigned to this coach. Assignment is immediate, so
+     *  there is nothing here awaiting their answer. */
     List<ClassScheduleResponse> listForCoach(Long coachProfileId);
-
-    /** US-57d — coach commits to running an assigned class. */
-    ClassScheduleResponse acceptAssignment(Long classScheduleId, Long coachProfileId);
-
-    /** US-57d — coach declines: the class is unassigned and returns to the gym. */
-    ClassScheduleResponse rejectAssignment(Long classScheduleId, Long coachProfileId);
 }

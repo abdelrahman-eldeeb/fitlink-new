@@ -80,4 +80,10 @@ public interface PenaltyService {
 
     /** Simulated cash-out of a gym's positive credit balance. */
     PenaltyBalanceResponse redeemGymCredit(Long gymId);
+
+    /** The client counterpart. Their credit is also spendable at checkout, so
+     *  redeeming is a choice between taking the money out and keeping it for a
+     *  booking — not the only way to get value from it, as it is for the
+     *  other two. */
+    PenaltyBalanceResponse redeemClientCredit(Long clientProfileId);
 }

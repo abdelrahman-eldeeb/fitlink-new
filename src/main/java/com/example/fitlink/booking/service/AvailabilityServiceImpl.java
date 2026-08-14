@@ -208,8 +208,8 @@ public class AvailabilityServiceImpl implements AvailabilityService {
         LocalDate effectiveDate = fromDate != null && fromDate.isAfter(LocalDate.now())
                 ? fromDate
                 : LocalDate.now();
-        return withSeatCounts(availabilitySlotRepository
-                .findUpcomingOpenSlots(coachProfileId, effectiveDate, LocalTime.now()));
+        return withSeatCounts(withinNoticeWindow(coachProfileId, availabilitySlotRepository
+                .findUpcomingOpenSlots(coachProfileId, effectiveDate, LocalTime.now())));
     }
 
     /** US-43a — same as listOpenSlots but includes booked slots too, so the
@@ -221,11 +221,37 @@ public class AvailabilityServiceImpl implements AvailabilityService {
         LocalDate effectiveDate = fromDate != null && fromDate.isAfter(LocalDate.now())
                 ? fromDate
                 : LocalDate.now();
-        return withSeatCounts(availabilitySlotRepository
-                .findUpcomingSlots(coachProfileId, effectiveDate, LocalTime.now()));
+        // Same notice filter: a slot too soon to book is also too soon to be
+        // worth joining a waitlist for.
+        return withSeatCounts(withinNoticeWindow(coachProfileId, availabilitySlotRepository
+                .findUpcomingSlots(coachProfileId, effectiveDate, LocalTime.now())));
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────
+
+    /**
+     * US-44 — drop slots that start sooner than the coach's minimum notice.
+     *
+     * BookingServiceImpl already refuses such a booking, but refusing it at the
+     * point of purchase means the client picked a time, went to confirm, and
+     * only then found out it was never available. Filtering here removes it
+     * from every list at once — the coach's profile, the standalone slot
+     * picker, anything else that reads these — rather than each caller
+     * remembering to apply the rule and one of them (BookSlot) not.
+     *
+     * A null minimum means no notice required, so nothing is dropped.
+     */
+    private List<AvailabilitySlot> withinNoticeWindow(Long coachProfileId, List<AvailabilitySlot> slots) {
+        Integer minNoticeHours = coachProfileRepository.findById(coachProfileId)
+                .map(CoachProfile::getMinNoticeHours)
+                .orElse(null);
+        if (minNoticeHours == null || minNoticeHours <= 0) return slots;
+
+        LocalDateTime earliest = LocalDateTime.now().plusHours(minNoticeHours);
+        return slots.stream()
+                .filter(s -> !LocalDateTime.of(s.getSlotDate(), s.getStartTime()).isBefore(earliest))
+                .toList();
+    }
 
     /** One seat-count query for the whole list rather than one per slot. */
     private List<AvailabilitySlotResponse> withSeatCounts(List<AvailabilitySlot> slots) {
