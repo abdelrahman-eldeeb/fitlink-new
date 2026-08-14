@@ -255,7 +255,7 @@ export function ClientConfirmBooking() {
             {coachLockedByPackage ? (
               <>
                 <div className="w-full flex items-center gap-2 px-3.5 py-3 rounded-card border-2
-                                border-teal-600 bg-teal-50 text-sm font-semibold text-teal-700">
+                                border-border-brand bg-surface-tint-1 text-sm font-semibold text-brand">
                   <User className="w-4 h-4" />
                   {selectedPackage?.coachName ?? state.coachName}
                 </div>
@@ -268,7 +268,7 @@ export function ClientConfirmBooking() {
               <button onClick={() => setCoachDropdownOpen(o => !o)}
                 className={`w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-card border-2
                             text-sm font-semibold transition-colors ${
-                  coachChoice ? 'border-teal-600 bg-teal-50 text-teal-700' : 'border-ink-200 text-ink-500'
+                  coachChoice ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-500'
                 }`}>
                 <span className="inline-flex items-center gap-2">
                   {coachChoice === 'RANDOM' && <Shuffle className="w-4 h-4" />}
@@ -281,7 +281,7 @@ export function ClientConfirmBooking() {
               </button>
 
               {coachDropdownOpen && (
-                <div className="absolute left-0 right-0 mt-1.5 bg-white rounded-card border border-ink-200
+                <div className="absolute left-0 right-0 mt-1.5 bg-surface rounded-card border border-ink-200
                                 shadow-card-md z-10 overflow-hidden">
                   {([
                     { value: 'RANDOM' as const, label: 'Let the gym assign (Random)', icon: <Shuffle className="w-4 h-4" /> },
@@ -290,9 +290,9 @@ export function ClientConfirmBooking() {
                     <button key={opt.value}
                       onClick={() => { setCoachChoice(opt.value); setCoachDropdownOpen(false) }}
                       className="w-full flex items-center justify-between gap-2 px-3.5 py-3 text-sm text-left
-                                 text-ink-900 hover:bg-teal-50 transition-colors border-b border-ink-100 last:border-0">
+                                 text-ink-900 hover:bg-surface-tint-1 transition-colors border-b border-ink-100 last:border-0">
                       <span className="inline-flex items-center gap-2">{opt.icon} {opt.label}</span>
-                      {coachChoice === opt.value && <Check className="w-4 h-4 text-teal-600" />}
+                      {coachChoice === opt.value && <Check className="w-4 h-4 text-brand" />}
                     </button>
                   ))}
                 </div>
@@ -308,7 +308,7 @@ export function ClientConfirmBooking() {
               matches the zero the backend stores on the booking. */}
           {payMethod === 'PACKAGE' || payMethod === 'MEMBERSHIP' ? (
             <div>
-              <p className="text-2xl font-bold text-teal-700">EGP 0.00</p>
+              <p className="text-2xl font-bold text-brand">EGP 0.00</p>
               <p className="text-xs text-ink-500 mt-0.5">
                 Covered by your {payMethod === 'PACKAGE' ? 'package' : 'membership'}
                 {price !== null && price > 0 && ` — normally EGP ${price.toFixed(2)}`}
@@ -320,10 +320,10 @@ export function ClientConfirmBooking() {
             promo ? (
               <div>
                 <p className="text-sm text-ink-400 line-through">EGP {price.toFixed(2)}</p>
-                <p className="text-2xl font-bold text-teal-700">EGP {promo.finalAmount.toFixed(2)}</p>
+                <p className="text-2xl font-bold text-brand">EGP {promo.finalAmount.toFixed(2)}</p>
               </div>
             ) : (
-              <p className="text-2xl font-bold text-teal-700">EGP {price.toFixed(2)}</p>
+              <p className="text-2xl font-bold text-brand">EGP {price.toFixed(2)}</p>
             )
           ) : (
             <p className="text-sm text-amber-700">Price not set by coach — confirm directly.</p>
@@ -346,12 +346,12 @@ export function ClientConfirmBooking() {
               <button key={m} onClick={() => setPayMethod(m)}
                 className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
                             transition-colors ${
-                  payMethod === m ? 'border-teal-600 bg-teal-50' : 'border-ink-200'
+                  payMethod === m ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
                 }`}>
                 {m === 'VISA'
-                  ? <CreditCard className="w-5 h-5 text-teal-600" />
-                  : <Banknote className="w-5 h-5 text-teal-600" />}
-                <span className={`text-sm font-semibold ${payMethod === m ? 'text-teal-700' : 'text-ink-900'}`}>
+                  ? <CreditCard className="w-5 h-5 text-brand" />
+                  : <Banknote className="w-5 h-5 text-brand" />}
+                <span className={`text-sm font-semibold ${payMethod === m ? 'text-brand' : 'text-ink-900'}`}>
                   {m === 'VISA' ? 'Visa' : 'Cash'}
                 </span>
                 <span className="text-xs text-ink-500">
@@ -367,10 +367,10 @@ export function ClientConfirmBooking() {
               }}
                 className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
                             transition-colors ${
-                  payMethod === 'PACKAGE' ? 'border-teal-600 bg-teal-50' : 'border-ink-200'
+                  payMethod === 'PACKAGE' ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
                 }`}>
-                <ClipboardList className="w-5 h-5 text-teal-600" />
-                <span className={`text-sm font-semibold ${payMethod === 'PACKAGE' ? 'text-teal-700' : 'text-ink-900'}`}>
+                <ClipboardList className="w-5 h-5 text-brand" />
+                <span className={`text-sm font-semibold ${payMethod === 'PACKAGE' ? 'text-brand' : 'text-ink-900'}`}>
                   Package
                 </span>
                 <span className="text-xs text-ink-500">Use a credit</span>
@@ -380,10 +380,10 @@ export function ClientConfirmBooking() {
               <button onClick={() => { setPayMethod('CREDIT'); setPromo(null) }}
                 className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
                             transition-colors ${
-                  payMethod === 'CREDIT' ? 'border-teal-600 bg-teal-50' : 'border-ink-200'
+                  payMethod === 'CREDIT' ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
                 }`}>
-                <Wallet className="w-5 h-5 text-teal-600" />
-                <span className={`text-sm font-semibold ${payMethod === 'CREDIT' ? 'text-teal-700' : 'text-ink-900'}`}>
+                <Wallet className="w-5 h-5 text-brand" />
+                <span className={`text-sm font-semibold ${payMethod === 'CREDIT' ? 'text-brand' : 'text-ink-900'}`}>
                   My Credit
                 </span>
                 <span className="text-xs text-ink-500">EGP {(creditBalance ?? 0).toFixed(2)} available</span>
@@ -397,10 +397,10 @@ export function ClientConfirmBooking() {
               }}
                 className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
                             transition-colors ${
-                  payMethod === 'MEMBERSHIP' ? 'border-teal-600 bg-teal-50' : 'border-ink-200'
+                  payMethod === 'MEMBERSHIP' ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
                 }`}>
-                <BadgeCheck className="w-5 h-5 text-teal-600" />
-                <span className={`text-sm font-semibold ${payMethod === 'MEMBERSHIP' ? 'text-teal-700' : 'text-ink-900'}`}>
+                <BadgeCheck className="w-5 h-5 text-brand" />
+                <span className={`text-sm font-semibold ${payMethod === 'MEMBERSHIP' ? 'text-brand' : 'text-ink-900'}`}>
                   Membership
                 </span>
                 <span className="text-xs text-ink-500">Free, once a day</span>
@@ -417,7 +417,7 @@ export function ClientConfirmBooking() {
                 EGP {(price ?? 0).toFixed(2)}.
               </p>
               <button type="button" onClick={() => { setPayMethod('VISA'); setError(null) }}
-                className="text-xs font-semibold text-teal-600 underline underline-offset-2 mt-1.5">
+                className="text-xs font-semibold text-brand underline underline-offset-2 mt-1.5">
                 Pay by card instead
               </button>
             </div>
@@ -428,7 +428,7 @@ export function ClientConfirmBooking() {
               {usablePackages.map(p => (
                 <button key={p.id} onClick={() => setSelectedPackageId(p.id)}
                   className={`w-full flex justify-between items-center p-2.5 rounded-xl border text-left ${
-                    selectedPackageId === p.id ? 'border-teal-500 bg-teal-50' : 'border-ink-200'
+                    selectedPackageId === p.id ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
                   }`}>
                   <span className="text-sm font-medium text-ink-900">{p.packageName}</span>
                   <span className="text-xs text-ink-500">
@@ -444,7 +444,7 @@ export function ClientConfirmBooking() {
               {usableMemberships.map(m => (
                 <button key={m.id} onClick={() => setSelectedMembershipId(m.id)}
                   className={`w-full flex justify-between items-center p-2.5 rounded-xl border text-left ${
-                    selectedMembershipId === m.id ? 'border-teal-500 bg-teal-50' : 'border-ink-200'
+                    selectedMembershipId === m.id ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
                   }`}>
                   <span className="text-sm font-medium text-ink-900">{m.tierName}</span>
                   <span className="text-xs text-ink-500">

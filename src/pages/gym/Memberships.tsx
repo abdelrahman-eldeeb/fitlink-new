@@ -8,6 +8,7 @@ import { TextField, TextArea } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
+import { ConfirmModal } from '../../components/ConfirmModal'
 import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { membershipsApi } from '../../api/memberships'
@@ -31,7 +32,7 @@ function ClientProfileLink({ clientProfileId, children }: {
 }) {
   return (
     <Link to={`/gym/clients/${clientProfileId}/profile`}
-      className="font-semibold text-ink-900 hover:text-teal-700">
+      className="font-semibold text-ink-900 hover:text-brand">
       {children}
     </Link>
   )
@@ -66,6 +67,9 @@ export function GymMemberships() {
   const [price, setPrice] = useState('')
   const [durationDays, setDurationDays] = useState('30')
   const [description, setDescription] = useState('')
+  const [includesClasses, setIncludesClasses] = useState(false)
+  const [deleteTier, setDeleteTier] = useState<MembershipTierResponse | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [busyId, setBusyId] = useState<number | null>(null)
@@ -108,14 +112,34 @@ export function GymMemberships() {
         price: Number(price),
         durationDays: Number(durationDays),
         description: description || null,
+        includesClasses,
       })
       showToast('Tier created')
-      setName(''); setPrice(''); setDescription('')
+      setName(''); setPrice(''); setDescription(''); setIncludesClasses(false)
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not create membership tier.')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  async function handleDeleteTier() {
+    if (deleteTier === null) return
+    setDeleting(true)
+    setError(null)
+    try {
+      await membershipsApi.delete(deleteTier.id)
+      setDeleteTier(null)
+      showToast('Tier deleted')
+      load()
+    } catch (err) {
+      // The "someone already bought it" refusal is the useful case, and it is
+      // the server's message that explains what to do instead.
+      setDeleteTier(null)
+      setError(err instanceof ApiError ? err.message : 'Could not delete that tier.')
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -166,7 +190,7 @@ export function GymMemberships() {
                     </p>
                     <div className="flex gap-2 mt-3">
                       <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, true)}
-                        className="flex-1 h-10 rounded-pill bg-teal-600 text-white text-sm font-semibold
+                        className="flex-1 h-10 rounded-pill bg-brand-fill text-on-fill text-sm font-semibold
                                    disabled:opacity-60">
                         {payBusyId === p.id ? 'Saving…' : 'Payment received'}
                       </button>
@@ -197,6 +221,21 @@ export function GymMemberships() {
             <TextArea label="Description (optional)" value={description}
               onChange={e => setDescription(e.target.value)} placeholder="Full gym access, all classes included" />
 
+            {/* Off by default. A tier that includes classes lets members take a
+                place without paying at the door, so it has to be a deliberate
+                choice rather than something a gym opts out of. */}
+            <label className="flex items-start gap-3 py-1 cursor-pointer">
+              <input type="checkbox" checked={includesClasses}
+                onChange={e => setIncludesClasses(e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-brand-fill" />
+              <span>
+                <span className="text-sm font-medium text-ink-900 block">Include class access</span>
+                <span className="text-xs text-ink-500">
+                  Members on this tier can book your classes for free, instead of paying per class.
+                </span>
+              </span>
+            </label>
+
             <p className="text-xs text-ink-500">
               A membership covers your whole gym — members can book any of your coaches.
             </p>
@@ -210,7 +249,7 @@ export function GymMemberships() {
         <CollapsibleSection title="Your membership tiers">
           <div className="pt-3">
           {tiers.length === 0 ? (
-            <EmptyState icon={<Wallet className="w-6 h-6 text-teal-600" />} title="No membership tiers yet"
+            <EmptyState icon={<Wallet className="w-6 h-6 text-brand" />} title="No membership tiers yet"
               action={{ label: 'Create a tier', onClick: () => setNewTierOpen(true) }} />
           ) : (
             <div className="space-y-2">
@@ -219,24 +258,35 @@ export function GymMemberships() {
                   <div className="flex justify-between items-start">
                     <div>
                       <p className="font-semibold text-ink-900">{t.name}</p>
-                      <p className="text-xs text-ink-500">{t.durationDays} days access</p>
+                      <p className="text-xs text-ink-500">
+                        {t.durationDays} days access
+                        {t.includesClasses ? ' · classes included' : ' · sessions only'}
+                      </p>
                       {t.description && <p className="text-xs text-ink-500 mt-1">{t.description}</p>}
-                      <p className="text-sm font-semibold text-teal-700 mt-1">{formatEGP(t.price)}</p>
+                      <p className="text-sm font-semibold text-brand mt-1">{formatEGP(t.price)}</p>
                     </div>
-                    {t.isActive ? (
-                      <button onClick={() => handleSetTierActive(t.id, false)} disabled={busyId === t.id}
-                        className="text-xs text-red-600 font-semibold">
-                        {busyId === t.id ? 'Saving…' : 'Deactivate'}
-                      </button>
-                    ) : (
-                      <div className="text-right">
-                        <span className="block text-xs text-ink-400 font-medium">Inactive</span>
-                        <button onClick={() => handleSetTierActive(t.id, true)} disabled={busyId === t.id}
-                          className="text-xs text-teal-700 font-semibold mt-1">
-                          {busyId === t.id ? 'Saving…' : 'Reactivate'}
+                    <div className="text-right flex-shrink-0">
+                      {t.isActive ? (
+                        <button onClick={() => handleSetTierActive(t.id, false)} disabled={busyId === t.id}
+                          className="text-xs text-red-600 font-semibold">
+                          {busyId === t.id ? 'Saving…' : 'Deactivate'}
                         </button>
-                      </div>
-                    )}
+                      ) : (
+                        <>
+                          <span className="block text-xs text-ink-400 font-medium">Inactive</span>
+                          <button onClick={() => handleSetTierActive(t.id, true)} disabled={busyId === t.id}
+                            className="text-xs text-brand font-semibold mt-1">
+                            {busyId === t.id ? 'Saving…' : 'Reactivate'}
+                          </button>
+                        </>
+                      )}
+                      {/* Separate from deactivate on purpose: one pauses sales,
+                          this one is for a tier you never want back. */}
+                      <button onClick={() => setDeleteTier(t)} disabled={busyId === t.id}
+                        className="block ml-auto text-xs text-ink-400 font-semibold mt-2">
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 </Card>
               ))}
@@ -249,7 +299,7 @@ export function GymMemberships() {
           <div className="pt-3">
           <p className="text-xs font-semibold text-ink-500 uppercase mb-1">Pending</p>
           {pendingPurchases.length === 0 ? (
-            <EmptyState icon={<Users className="w-6 h-6 text-teal-600" />} title="No pending memberships" />
+            <EmptyState icon={<Users className="w-6 h-6 text-brand" />} title="No pending memberships" />
           ) : (
             <div className="space-y-2">
               {pendingPurchases.map(p => (
@@ -264,7 +314,7 @@ export function GymMemberships() {
                       })}
                     </p>
                   </div>
-                  <span className="text-sm font-semibold text-teal-700">{formatEGP(p.pricePaid)}</span>
+                  <span className="text-sm font-semibold text-brand">{formatEGP(p.pricePaid)}</span>
                 </Card>
               ))}
             </div>
@@ -285,7 +335,7 @@ export function GymMemberships() {
                           </ClientProfileLink>
                           <p className="text-xs text-ink-500">{client.tierName}</p>
                         </div>
-                        <span className="text-sm font-semibold text-teal-700">{formatEGP(client.pricePaid)}</span>
+                        <span className="text-sm font-semibold text-brand">{formatEGP(client.pricePaid)}</span>
                       </Card>
                     )
                   }
@@ -302,8 +352,8 @@ export function GymMemberships() {
                         onChange={e => setSelectedByClient(prev => ({
                           ...prev, [client.clientProfileId]: Number(e.target.value),
                         }))}
-                        className="w-full h-9 px-2 rounded-xl border border-ink-200 text-sm bg-white outline-none
-                                   focus:border-teal-500 mb-2">
+                        className="w-full h-9 px-2 rounded-xl border border-ink-200 text-sm bg-surface outline-none
+                                   focus:border-border-brand mb-2">
                         {group.map(g => (
                           <option key={g.id} value={g.id}>
                             {g.tierName} — purchased {new Date(g.purchasedAt).toLocaleDateString(undefined, {
@@ -318,7 +368,7 @@ export function GymMemberships() {
                             month: 'short', day: 'numeric', year: 'numeric',
                           })}
                         </p>
-                        <span className="text-sm font-semibold text-teal-700">{formatEGP(selected.pricePaid)}</span>
+                        <span className="text-sm font-semibold text-brand">{formatEGP(selected.pricePaid)}</span>
                       </div>
                     </Card>
                   )
@@ -329,6 +379,17 @@ export function GymMemberships() {
           </div>
         </CollapsibleSection>
       </div>
+
+      <ConfirmModal
+        open={deleteTier !== null}
+        title={`Delete "${deleteTier?.name ?? ''}"?`}
+        message="This removes the tier for good — it can't be reactivated later. Clients who already bought it aren't affected, and a tier that has ever sold can't be deleted at all."
+        confirmLabel="Delete"
+        destructive
+        busy={deleting}
+        onCancel={() => setDeleteTier(null)}
+        onConfirm={handleDeleteTier}
+      />
     </div>
   )
 }

@@ -74,7 +74,7 @@ export function AdminAppeals() {
       <div className="px-5 pb-8">
         {error && <ErrorBanner message={error} />}
         {appeals.length === 0 ? (
-          <EmptyState icon={<Gavel className="w-6 h-6 text-teal-600" />} title="No pending appeals" />
+          <EmptyState icon={<Gavel className="w-6 h-6 text-brand" />} title="No pending appeals" />
         ) : (
           <div className="space-y-3">
             {appeals.map(a => (

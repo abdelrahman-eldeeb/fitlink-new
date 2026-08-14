@@ -17,17 +17,46 @@ const PERIODS: { value: ReportPeriod; label: string }[] = [
   { value: 'ALL', label: 'All-time' },
 ]
 
-function StatCard({ label, value }: { label: string; value: string | number }) {
+/**
+ * One plain-English figure: a count, a sentence saying what it counts, and the
+ * percentage underneath as support rather than as the headline.
+ *
+ * This replaced four tiles reading "Class attendance rate / Retention rate /
+ * Churn rate / Memberships expired". Two of those were the same fact — churn
+ * is defined as 100 minus retention, so the screen always showed a number and
+ * its own opposite — and none of them said what was being divided by what.
+ * "0 of 2 members renewed" needs no definition; "100% churn rate" does.
+ */
+function StatLine({
+  count, of, sentence, footnote,
+}: {
+  count: number
+  of: number
+  sentence: string
+  footnote?: string
+}) {
   return (
-    <Card className="text-center py-4">
-      <p className="text-2xl font-bold text-ink-900">{value}</p>
-      <p className="text-xs text-ink-500 mt-1">{label}</p>
+    <Card className="py-4">
+      <p className="text-2xl font-bold text-ink-900">
+        {count} <span className="text-ink-400 font-semibold">of</span> {of}
+      </p>
+      <p className="text-sm text-ink-700 mt-0.5">{sentence}</p>
+      {footnote && <p className="text-xs text-ink-500 mt-1">{footnote}</p>}
     </Card>
   )
 }
 
-/** US-30b — class attendance rate, most popular classes, and membership
- *  churn/retention for a gym. */
+/** Shown instead of a figure when there is nothing to divide — a rate over an
+ *  empty set reads as 0% or 100% and means neither. */
+function NothingYet({ text }: { text: string }) {
+  return (
+    <Card className="py-4">
+      <p className="text-sm text-ink-500">{text}</p>
+    </Card>
+  )
+}
+
+/** US-30b — class turnout, most popular classes, and membership renewals. */
 export function GymAttendance() {
   const { profileId } = useAuth()
   const [period, setPeriod] = useState<ReportPeriod>('MONTH')
@@ -47,7 +76,7 @@ export function GymAttendance() {
 
   return (
     <div>
-      <TopHeader title="Attendance & Churn" subtitle="Class turnout and membership retention" showBack={false} />
+      <TopHeader title="Attendance" subtitle="Who turned up, and who stayed" showBack={false} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 space-y-4 pb-8">
 
@@ -55,7 +84,7 @@ export function GymAttendance() {
           {PERIODS.map(p => (
             <button key={p.value} onClick={() => setPeriod(p.value)}
               className={`flex-1 h-11 rounded-pill text-xs font-medium border ${
-                period === p.value ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-600'
+                period === p.value ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
               }`}>
               {p.label}
             </button>
@@ -64,17 +93,40 @@ export function GymAttendance() {
 
         {loading || !data ? <SkeletonStats tiles={4} /> : (
           <>
-            <div className="grid grid-cols-2 gap-3">
-              <StatCard label="Class attendance rate" value={`${data.classAttendanceRatePercent}%`} />
-              <StatCard label="Retention rate" value={`${data.retentionRatePercent}%`} />
-              <StatCard label="Churn rate" value={`${data.churnRatePercent}%`} />
-              <StatCard label="Memberships expired" value={data.membershipsExpiredInPeriod} />
+            <div className="space-y-3">
+              {data.classPlacesBooked === 0 ? (
+                <NothingYet text="No classes have been held in this period yet, so there's no turnout to show." />
+              ) : (
+                <StatLine
+                  count={data.classPlacesAttended}
+                  of={data.classPlacesBooked}
+                  sentence="people who booked a class actually turned up"
+                  footnote={`${data.classAttendanceRatePercent}% turnout${
+                    data.classPlacesBooked - data.classPlacesAttended > 0
+                      ? ` · ${data.classPlacesBooked - data.classPlacesAttended} didn't show`
+                      : ''}`}
+                />
+              )}
+
+              {data.membershipsExpiredInPeriod === 0 ? (
+                <NothingYet text="No memberships ended in this period, so there's nothing to renew yet." />
+              ) : (
+                <StatLine
+                  count={data.membershipsRenewedInPeriod}
+                  of={data.membershipsExpiredInPeriod}
+                  sentence="members bought again after their membership ended"
+                  footnote={`${data.membershipsExpiredInPeriod - data.membershipsRenewedInPeriod} didn't come back`}
+                />
+              )}
             </div>
 
             <div>
               <p className="font-bold text-ink-900 mb-2">Most Popular Classes</p>
               {data.mostPopularClasses.length === 0 ? (
-                <EmptyState icon={<Users className="w-6 h-6 text-teal-600" />} title="No class registrations yet" />
+                <EmptyState icon={<Users className="w-6 h-6 text-brand" />}
+                  title="No class registrations yet"
+                  description="Once clients start registering, your busiest classes show up here."
+                  action={{ label: 'Schedule a class', to: '/gym/classes' }} />
               ) : (
                 <div className="space-y-2">
                   {data.mostPopularClasses.map((c, i) => (
@@ -82,7 +134,7 @@ export function GymAttendance() {
                       <p className="font-medium text-ink-900">
                         <span className="text-ink-400 mr-2">#{i + 1}</span>{c.className}
                       </p>
-                      <span className="text-sm text-teal-700 font-semibold">{c.registrationCount} signups</span>
+                      <span className="text-sm text-brand font-semibold">{c.registrationCount} signups</span>
                     </Card>
                   ))}
                 </div>

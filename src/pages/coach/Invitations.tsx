@@ -62,7 +62,7 @@ export function CoachInvitations({ embedded = false }: { embedded?: boolean } = 
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
         {invitations.length === 0 ? (
-          <EmptyState icon={<Mail className="w-6 h-6 text-teal-600" />} title="No invitations yet"
+          <EmptyState icon={<Mail className="w-6 h-6 text-brand" />} title="No invitations yet"
             description="Gyms can invite you directly when you're listed as independent."
             action={{ label: 'Browse open positions', to: '/coach/hiring' }} />
         ) : (
@@ -73,7 +73,7 @@ export function CoachInvitations({ embedded = false }: { embedded?: boolean } = 
                   <div>
                     <p className="font-semibold text-ink-900">{inv.gymName}</p>
                     {inv.positionTitle && (
-                      <p className="text-xs text-teal-700 font-medium">{inv.positionTitle}</p>
+                      <p className="text-xs text-brand font-medium">{inv.positionTitle}</p>
                     )}
                     <Link to={`/coach/gyms/${inv.gymId}`} className="text-xs text-ink-500 font-medium underline">
                       View gym profile →

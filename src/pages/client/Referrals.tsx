@@ -6,6 +6,7 @@ import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { ErrorBanner } from '../../components/Spinner'
 import { SkeletonList } from '../../components/Skeleton'
+import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { referralApi } from '../../api/referral'
 import { ApiError } from '../../api/client'
@@ -22,6 +23,7 @@ export function ClientReferrals() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [copied, setCopied] = useState(false)
+  const { showToast } = useToast()
 
   useEffect(() => {
     if (!profileId) return
@@ -42,11 +44,33 @@ export function ClientReferrals() {
 
   const referralLink = `${window.location.origin}/register/client?ref=${summary.referralCode}`
 
+  /**
+   * The success path flips the button to "Copied", but the failure path had no
+   * path at all — an unhandled rejection and a button that did nothing.
+   *
+   * It fails for a reason people actually hit: navigator.clipboard is only
+   * available on a secure origin, so sharing the app over a plain-http tunnel
+   * or LAN address loses it entirely. Falling back to selecting the link means
+   * the copy still happens, by hand, instead of the page pretending it did.
+   */
   function handleCopy() {
-    navigator.clipboard.writeText(referralLink).then(() => {
+    navigator.clipboard?.writeText(referralLink).then(() => {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
-    })
+    }).catch(() => selectLinkForManualCopy())
+      ?? selectLinkForManualCopy()
+  }
+
+  function selectLinkForManualCopy() {
+    const el = document.getElementById('referral-link')
+    if (el) {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      const sel = window.getSelection()
+      sel?.removeAllRanges()
+      sel?.addRange(range)
+    }
+    showToast('Copying isn\'t available here — the link is selected, copy it manually.', 'error')
   }
 
   return (
@@ -56,11 +80,11 @@ export function ClientReferrals() {
       <div className="px-5 space-y-4 pb-8">
 
         <Card className="flex flex-col items-center text-center py-8">
-          <div className="w-14 h-14 rounded-full bg-teal-50 flex items-center justify-center mb-3">
-            <Gift className="w-6 h-6 text-teal-600" />
+          <div className="w-14 h-14 rounded-full bg-surface-tint-1 flex items-center justify-center mb-3">
+            <Gift className="w-6 h-6 text-brand" />
           </div>
           <p className="text-sm text-ink-500">Loyalty Points</p>
-          <p className="text-3xl font-bold mt-1 text-teal-700">{summary.loyaltyPoints}</p>
+          <p className="text-3xl font-bold mt-1 text-brand">{summary.loyaltyPoints}</p>
         </Card>
 
         <Link to="/client/perks">
@@ -80,7 +104,8 @@ export function ClientReferrals() {
             and they get a one-time welcome discount.
           </p>
           <div className="flex items-center gap-2">
-            <div className="flex-1 min-w-0 bg-ink-50 rounded-xl px-3 py-2.5 text-xs text-ink-700 truncate">
+            <div id="referral-link"
+              className="flex-1 min-w-0 bg-ink-50 rounded-xl px-3 py-2.5 text-xs text-ink-700 truncate">
               {referralLink}
             </div>
             <Button className="h-11 px-3 flex-shrink-0" onClick={handleCopy}>
@@ -94,7 +119,7 @@ export function ClientReferrals() {
         {summary.promoCodes.length > 0 && (
           <div>
             <p className="font-semibold text-ink-900 mb-2 inline-flex items-center gap-1.5">
-              <Ticket className="w-4 h-4 text-teal-600" /> Your Promo Codes
+              <Ticket className="w-4 h-4 text-brand" /> Your Promo Codes
             </p>
             <div className="space-y-2">
               {summary.promoCodes.map(p => (
@@ -106,7 +131,7 @@ export function ClientReferrals() {
                       {p.expiresAt && ` · expires ${new Date(p.expiresAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`}
                     </p>
                   </div>
-                  <span className={`text-xs font-semibold ${p.redeemed ? 'text-ink-400' : 'text-teal-600'}`}>
+                  <span className={`text-xs font-semibold ${p.redeemed ? 'text-ink-400' : 'text-brand'}`}>
                     {p.redeemed ? 'Used' : 'Active'}
                   </span>
                 </Card>

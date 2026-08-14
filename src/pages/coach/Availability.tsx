@@ -227,7 +227,7 @@ export function CoachAvailability() {
                             value={prices[t.id] ?? ''}
                             onChange={e => setPrices(p => ({ ...p, [t.id]: e.target.value }))}
                             placeholder="0.00"
-                            className="w-24 h-9 px-2 text-right rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                            className="w-24 h-9 px-2 text-right rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                         </>
                       )}
                     </div>
@@ -260,7 +260,7 @@ export function CoachAvailability() {
                 <input type="date" value={slotDate}
                   onChange={e => { setSlotDate(e.target.value); setStartTime(''); setEndTime('') }}
                   min={todayStr()}
-                  className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                  className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -269,14 +269,14 @@ export function CoachAvailability() {
                   </label>
                   <input type="time" value={startTime} min={minTime}
                     onChange={e => setStartTime(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                 </div>
                 <div>
                   <label className="text-xs font-medium text-ink-700 mb-1 block">End</label>
                   <input type="time" value={endTime}
                     min={startTime || minTime}
                     onChange={e => setEndTime(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                 </div>
               </div>
               {/* An independent coach runs their own diary, so they choose the
@@ -299,7 +299,7 @@ export function CoachAvailability() {
                         onClick={() => setDeliveryMode(o.v)}
                         className={`flex-1 h-10 rounded-pill text-xs font-semibold border transition-colors ${
                           deliveryMode === o.v
-                            ? 'bg-teal-600 text-white border-teal-600'
+                            ? 'bg-brand-fill text-on-fill border-border-brand'
                             : 'border-ink-300 text-ink-700'
                         }`}>
                         {o.label}
@@ -315,7 +315,7 @@ export function CoachAvailability() {
                 </label>
                 <input type="number" min={1} value={slotMaxClients}
                   onChange={e => setSlotMaxClients(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                  className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
               </div>
 
             <Button fullWidth disabled={addingSlot || !slotDate || !startTime || !endTime}
@@ -336,7 +336,7 @@ export function CoachAvailability() {
                 <select
                   value={upcomingDate}
                   onChange={e => setUpcomingDate(e.target.value)}
-                  className="flex-1 min-w-0 h-10 px-3 rounded-xl border border-ink-200 text-sm bg-white outline-none focus:border-teal-500"
+                  className="flex-1 min-w-0 h-10 px-3 rounded-xl border border-ink-200 text-sm bg-surface outline-none focus:border-border-brand"
                 >
                   {upcomingDates.map(d => (
                     <option key={d} value={d}>
@@ -352,7 +352,7 @@ export function CoachAvailability() {
                 <select
                   value={modeFilter}
                   onChange={e => setModeFilter(e.target.value as '' | 'IN_PERSON' | 'ONLINE')}
-                  className="h-10 px-2 rounded-xl border border-ink-200 text-sm bg-white outline-none focus:border-teal-500 flex-shrink-0"
+                  className="h-10 px-2 rounded-xl border border-ink-200 text-sm bg-surface outline-none focus:border-border-brand flex-shrink-0"
                 >
                   <option value="">All</option>
                   <option value="IN_PERSON">In person</option>
@@ -390,7 +390,7 @@ export function CoachAvailability() {
                           <span className={`text-xs font-semibold px-2 py-1 rounded-full ${
                             s.bookedCount >= s.maxClients
                               ? 'text-amber-700 bg-amber-50'
-                              : 'text-teal-600 bg-teal-50'
+                              : 'text-brand bg-surface-tint-1'
                           }`}>
                             {s.bookedCount}/{s.maxClients}
                           </span>
@@ -401,7 +401,7 @@ export function CoachAvailability() {
                       {s.bookedCount > 0 && (
                         <Link
                           to={`/coach/bookings?slotId=${s.id}`}
-                          className="text-xs font-semibold text-teal-700 mt-2 inline-block">
+                          className="text-xs font-semibold text-brand mt-2 inline-block">
                           View {s.bookedCount === 1 ? 'booking' : 'bookings'} →
                         </Link>
                       )}

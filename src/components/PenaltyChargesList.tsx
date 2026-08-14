@@ -12,7 +12,7 @@ function formatEGP(n: number) {
 
 const STATUS_TONE: Record<string, string> = {
   PENDING: 'text-amber-600',
-  APPROVED: 'text-teal-600',
+  APPROVED: 'text-brand',
   REJECTED: 'text-red-600',
 }
 
@@ -96,7 +96,10 @@ export function PenaltyChargesList({
           const appeal = appeals[c.id]
           const owed = netOwed(c)
           const earned = mode === 'earned'
-          const canAppeal = !earned && owed > 0 && appeal?.status !== 'PENDING'
+          /* Paying settles the charge — there is nothing left to contest, and
+             an appeal approved afterwards would be reversing money already
+             handed over. Disputes about a paid fee go through support. */
+          const canAppeal = !earned && owed > 0 && !c.paid && appeal?.status !== 'PENDING'
           return (
             <Card key={c.id}>
               <div className="flex justify-between items-start gap-3">
@@ -126,14 +129,14 @@ export function PenaltyChargesList({
                 </div>
                 <span className={`text-sm font-semibold whitespace-nowrap ${
                   owed <= 0 ? 'text-ink-400 line-through'
-                    : earned ? 'text-teal-600' : 'text-red-600'
+                    : earned ? 'text-brand' : 'text-red-600'
                 }`}>
                   {earned ? '+' : '-'}{formatEGP(c.amount)}
                 </span>
               </div>
               {canAppeal && (
                 <button
-                  className="text-xs font-semibold text-teal-600 mt-2"
+                  className="text-xs font-semibold text-brand mt-2"
                   onClick={() => openAppeal(c.id)}
                 >
                   Appeal this charge
@@ -146,7 +149,7 @@ export function PenaltyChargesList({
 
       {appealingId !== null && (
         <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <div className="bg-white rounded-card w-full p-5">
+          <div className="bg-surface rounded-card w-full p-5">
             <p className="font-semibold text-ink-900 mb-3">Appeal this penalty</p>
             {error && (
               <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mb-3">

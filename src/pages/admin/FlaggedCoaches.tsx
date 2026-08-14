@@ -37,7 +37,7 @@ export function AdminFlaggedCoaches() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 pb-8">
         {coaches.length === 0 ? (
-          <EmptyState icon={<AlertTriangle className="w-6 h-6 text-teal-600" />} title="No flagged coaches" />
+          <EmptyState icon={<AlertTriangle className="w-6 h-6 text-brand" />} title="No flagged coaches" />
         ) : (
           <div className="space-y-2">
             {coaches.map(c => (

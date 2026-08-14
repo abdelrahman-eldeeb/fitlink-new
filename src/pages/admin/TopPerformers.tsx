@@ -30,7 +30,7 @@ function CoachRow({ c, rank, byRevenue }: { c: TopCoachResponse; rank: number; b
           )}
         </div>
       </div>
-      <span className={`text-sm font-semibold ${byRevenue ? 'text-teal-700' : 'text-ink-700'}`}>
+      <span className={`text-sm font-semibold ${byRevenue ? 'text-brand' : 'text-ink-700'}`}>
         {byRevenue ? formatEGP(c.revenue) : (c.averageRating?.toFixed(1) ?? '—')}
       </span>
     </Card>
@@ -52,7 +52,7 @@ function GymRow({ g, rank, byRevenue }: { g: TopGymResponse; rank: number; byRev
           )}
         </div>
       </div>
-      <span className={`text-sm font-semibold ${byRevenue ? 'text-teal-700' : 'text-ink-700'}`}>
+      <span className={`text-sm font-semibold ${byRevenue ? 'text-brand' : 'text-ink-700'}`}>
         {byRevenue ? formatEGP(g.revenue) : (g.averageRating?.toFixed(1) ?? '—')}
       </span>
     </Card>
@@ -91,7 +91,7 @@ export function AdminTopPerformers() {
           {(['coaches', 'gyms'] as Tab[]).map(t => (
             <button key={t} onClick={() => setTab(t)}
               className={`flex-1 py-2 text-sm font-semibold rounded-full transition-colors ${
-                tab === t ? 'bg-teal-600 text-white' : 'text-ink-600'
+                tab === t ? 'bg-brand-fill text-on-fill' : 'text-ink-600'
               }`}>
               {t.charAt(0).toUpperCase() + t.slice(1)}
             </button>
@@ -102,7 +102,7 @@ export function AdminTopPerformers() {
           <div className="space-y-6">
             <div>
               <p className="font-bold text-ink-900 mb-2 inline-flex items-center gap-1.5">
-                <Trophy className="w-4 h-4 text-teal-600" /> By Revenue
+                <Trophy className="w-4 h-4 text-brand" /> By Revenue
               </p>
               <div className="space-y-2">
                 {data.topCoachesByRevenue.map((c, i) => (
@@ -125,7 +125,7 @@ export function AdminTopPerformers() {
           <div className="space-y-6">
             <div>
               <p className="font-bold text-ink-900 mb-2 inline-flex items-center gap-1.5">
-                <Trophy className="w-4 h-4 text-teal-600" /> By Revenue
+                <Trophy className="w-4 h-4 text-brand" /> By Revenue
               </p>
               <div className="space-y-2">
                 {data.topGymsByRevenue.map((g, i) => (

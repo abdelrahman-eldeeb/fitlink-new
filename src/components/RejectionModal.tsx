@@ -10,7 +10,7 @@ interface RejectionModalProps {
 export function RejectionModal({ role, reason, onAcknowledge }: RejectionModalProps) {
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
-      <div className="bg-white rounded-card w-full max-w-sm p-6 shadow-xl">
+      <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
         <div className="text-center mb-4">
           <div className="mb-2 flex justify-center"><XCircle className="w-9 h-9 text-red-600" /></div>
           <h2 className="text-lg font-bold text-ink-900">Application Rejected</h2>

@@ -1,22 +1,20 @@
 import { useState } from 'react'
-import { Check, CreditCard, Banknote } from 'lucide-react'
+import { Check } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
+import { useToast } from '../../components/Toast'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { WalletIcon } from '../../components/Icons'
 import { PenaltyChargesList } from '../../components/PenaltyChargesList'
-import { useToast } from '../../components/Toast'
 import { ErrorBanner } from '../../components/Spinner'
 import { SectionBody } from '../../components/SectionBody'
-import { Skeleton } from '../../components/Skeleton'
+import { Skeleton, SkeletonRows } from '../../components/Skeleton'
 import { useSection } from '../../lib/useSection'
-import { ApiError } from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
 import { usersApi } from '../../api/users'
 import { penaltyApi } from '../../api/penalty'
 import type { PenaltyChargeResponse } from '../../types'
-
-type PayMethod = 'VISA' | 'CASH'
 
 function formatEGP(amount: number | null | undefined) {
   return `EGP ${(amount ?? 0).toFixed(2)}`
@@ -24,11 +22,7 @@ function formatEGP(amount: number | null | undefined) {
 
 export function ClientCredit() {
   const { user, profileId } = useAuth()
-  const [payModal, setPayModal] = useState(false)
-  const [payMethod, setPayMethod] = useState<PayMethod>('VISA')
-  const [paying, setPaying] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const { showToast } = useToast()
+  const navigate = useNavigate()
 
 
   /* The balance and the penalty history came from two endpoints behind one
@@ -47,29 +41,49 @@ export function ClientCredit() {
     'Could not load your penalty history.',
   )
 
-  const creditBalance = balanceSection.data
   const charges = chargesSection.data
+  const { showToast } = useToast()
+  const [redeeming, setRedeeming] = useState(false)
+  /* The section owns the fetched balance, so a redemption that has landed is
+     held here rather than refetching just to see the zero it already returned. */
+  const [redeemedTo, setRedeemedTo] = useState<number | null>(null)
 
-  function load() {
-    balanceSection.reload()
-    chargesSection.reload()
+  const creditBalance = redeemedTo ?? balanceSection.data
+  const owed = (creditBalance ?? 0) < 0
+  const redeemable = (creditBalance ?? 0) > 0
+
+  /** Simulated cash-out, the same one coaches and gyms have. */
+  async function handleRedeem() {
+    if (!profileId) return
+    setRedeeming(true)
+    try {
+      const res = await penaltyApi.redeemClientCredit(profileId)
+      setRedeemedTo(res.balance)
+      showToast('Credit redeemed')
+    } catch (e: any) {
+      showToast(e?.message || 'Could not redeem your credit.', 'error')
+    } finally {
+      setRedeeming(false)
+    }
   }
 
-  const owed = (creditBalance ?? 0) < 0
-
-  async function handlePay() {
+  /**
+   * Hands off to the same card screen a session or a class goes through.
+   *
+   * It used to settle inline behind a Visa/Cash chooser, which offered a cash
+   * option the server has never accepted — a penalty is card-only, there being
+   * no desk to hand a fee to. One channel, one screen, and the charge is only
+   * cleared once the payment goes through.
+   */
+  function goToPayment() {
     if (!profileId) return
-    setPaying(true); setError(null)
-    try {
-      await penaltyApi.payOff(profileId)
-      setPayModal(false)
-      showToast('Penalty paid — you can book again')
-      load()
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not process payment.')
-    } finally {
-      setPaying(false)
-    }
+    navigate('/client/pay/penalty', {
+      state: {
+        pendingPenalty: { clientProfileId: profileId },
+        displayPrice: Math.abs(creditBalance ?? 0),
+        sessionLabel: 'Outstanding penalty fee',
+      },
+    })
   }
 
   return (
@@ -86,20 +100,33 @@ export function ClientCredit() {
         }>
         <Card className="flex flex-col items-center text-center py-8">
           <div className={`w-14 h-14 rounded-full flex items-center justify-center mb-3 ${
-            owed ? 'bg-red-50' : 'bg-teal-50'
+            owed ? 'bg-red-50' : 'bg-surface-tint-1'
           }`}>
             <WalletIcon active size={26} />
           </div>
           <p className="text-sm text-ink-500">{owed ? 'Amount Owed' : 'Available Balance'}</p>
-          <p className={`text-3xl font-bold mt-1 ${owed ? 'text-red-600' : 'text-teal-700'}`}>
+          <p className={`text-3xl font-bold mt-1 ${owed ? 'text-red-600' : 'text-brand'}`}>
             {formatEGP(creditBalance)}
           </p>
           {owed && (
-            <Button className="mt-4" onClick={() => setPayModal(true)}>
+            <Button className="mt-4" onClick={goToPayment}>
               <span className="inline-flex items-center justify-center gap-1.5">
                 <Check className="w-4 h-4" /> Pay Now
               </span>
             </Button>
+          )}
+          {redeemable && (
+            <>
+              <Button className="mt-4 px-8" loading={redeeming} onClick={handleRedeem}>
+                {redeeming ? 'Redeeming…' : 'Redeem'}
+              </Button>
+              {/* Unlike a coach or a gym, a client has a second use for this
+                  money, so say what redeeming costs them before they do it. */}
+              <p className="text-xs text-ink-500 mt-3 max-w-[16rem]">
+                Pays the balance out. You can also leave it here and put it
+                toward a booking at checkout.
+              </p>
+            </>
           )}
         </Card>
         </SectionBody>
@@ -117,50 +144,11 @@ export function ClientCredit() {
           </p>
         </Card>
 
-        <SectionBody section={chargesSection} rows={2}>
+        <SectionBody section={chargesSection} skeleton={<SkeletonRows rows={3} />}>
           {user && <PenaltyChargesList charges={charges} userId={user.id} />}
         </SectionBody>
       </div>
 
-      {/* Pay-off modal — same Visa/Cash pattern as every other checkout in the app. */}
-      {payModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <div className="bg-white rounded-card w-full p-6 shadow-xl">
-            <p className="font-bold text-ink-900 text-center mb-1">How would you like to pay?</p>
-            <p className="text-sm text-ink-500 text-center mb-4">
-              {formatEGP(Math.abs(creditBalance ?? 0))} owed
-            </p>
-            {error && (
-              <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mb-3">
-                {error}
-              </div>
-            )}
-            <div className="flex gap-3 mb-4">
-              {(['VISA', 'CASH'] as PayMethod[]).map(m => (
-                <button key={m} onClick={() => setPayMethod(m)}
-                  className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
-                              transition-colors ${
-                    payMethod === m ? 'border-teal-600 bg-teal-50' : 'border-ink-200'
-                  }`}>
-                  {m === 'VISA'
-                    ? <CreditCard className="w-5 h-5 text-teal-600" />
-                    : <Banknote className="w-5 h-5 text-teal-600" />}
-                  <span className={`text-sm font-semibold ${
-                    payMethod === m ? 'text-teal-700' : 'text-ink-900'
-                  }`}>{m === 'VISA' ? 'Visa' : 'Cash'}</span>
-                </button>
-              ))}
-            </div>
-            <Button fullWidth loading={paying} onClick={handlePay}>
-              {paying ? 'Processing…' : `Pay ${formatEGP(Math.abs(creditBalance ?? 0))}`}
-            </Button>
-            <button className="w-full text-xs text-ink-500 py-2 mt-1"
-              onClick={() => setPayModal(false)}>
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

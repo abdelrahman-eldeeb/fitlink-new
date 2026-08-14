@@ -65,10 +65,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             onClick={() => dismiss(toast.id)}
             className={`pointer-events-auto w-full text-left rounded-xl px-4 py-3 text-sm font-medium
                         shadow-card-md flex items-center gap-2 ${
-                          toast.variant === 'error' ? 'bg-red-600 text-white' : 'bg-ink-900 text-white'
+                          toast.variant === 'error' ? 'bg-danger-fill text-white' : 'bg-ink-900 text-surface'
                         }`}
           >
-            {toast.variant === 'success' && <CheckCircleIcon size={18} color="#FFFFFF" />}
+            {toast.variant === 'success' && <CheckCircleIcon size={18} color="currentColor" />}
             <span className="flex-1">{toast.message}</span>
           </button>
         ))}

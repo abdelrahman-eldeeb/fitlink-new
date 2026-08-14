@@ -94,7 +94,7 @@ export function AdminPromoCodes() {
               {(['PERCENTAGE', 'FIXED_AMOUNT'] as DiscountType[]).map(t => (
                 <button key={t} type="button" onClick={() => setDiscountType(t)}
                   className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
-                    discountType === t ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                    discountType === t ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                   }`}>
                   {t === 'PERCENTAGE' ? '% off' : 'EGP off'}
                 </button>
@@ -132,7 +132,7 @@ export function AdminPromoCodes() {
         <div>
           <p className="font-semibold text-ink-900 mb-2">All promo codes</p>
           {codes.length === 0 ? (
-            <EmptyState icon={<Tag className="w-6 h-6 text-teal-600" />} title="No promo codes yet"
+            <EmptyState icon={<Tag className="w-6 h-6 text-brand" />} title="No promo codes yet"
               action={{ label: 'Create a promo code', onClick: () => focusField('promo-code') }} />
           ) : (
             <div className="space-y-2">
@@ -155,7 +155,7 @@ export function AdminPromoCodes() {
                       )}
                     </div>
                     <div className="flex flex-col items-end gap-1.5">
-                      <span className={`text-xs font-semibold ${c.isActive ? 'text-teal-600' : 'text-ink-400'}`}>
+                      <span className={`text-xs font-semibold ${c.isActive ? 'text-brand' : 'text-ink-400'}`}>
                         {c.isActive ? 'Active' : 'Inactive'}
                       </span>
                       <button onClick={() => handleToggle(c.id)} disabled={busyId === c.id}
@@ -166,7 +166,7 @@ export function AdminPromoCodes() {
                   </div>
 
                   <button onClick={() => toggleExpand(c.id)}
-                    className="flex items-center gap-1 text-xs text-teal-600 font-semibold mt-2 pt-2 border-t border-ink-100 w-full">
+                    className="flex items-center gap-1 text-xs text-brand font-semibold mt-2 pt-2 border-t border-ink-100 w-full">
                     Usage stats
                     {expandedId === c.id ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                   </button>

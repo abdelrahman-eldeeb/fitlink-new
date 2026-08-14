@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ClipboardList, Wallet, Gift, Mail, Hourglass } from 'lucide-react'
+import { ClipboardList, Wallet, Gift, Mail, Hourglass, Dumbbell } from 'lucide-react'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TopHeader } from '../../components/TopHeader'
+import { ThemeToggle } from '../../components/ThemeToggle'
 import { ChartIcon, CalendarIcon, WalletIcon, ProfileIcon, ChevronRightIcon } from '../../components/Icons'
 import { useAuth } from '../../context/AuthContext'
 import { usersApi } from '../../api/users'
@@ -35,7 +36,7 @@ export function ClientProfile() {
 
         {/* Avatar + info */}
         <Card className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-full bg-teal-100 flex items-center justify-center text-xl font-bold text-teal-700 flex-shrink-0">
+          <div className="w-14 h-14 rounded-full bg-surface-tint-2 flex items-center justify-center text-xl font-bold text-brand flex-shrink-0">
             {user?.fullName.charAt(0)}
           </div>
           <div className="flex-1 min-w-0">
@@ -48,7 +49,7 @@ export function ClientProfile() {
         <div className="space-y-2">
           <Link to="/client/edit-profile">
             <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
                 <ProfileIcon active size={20} />
               </div>
               <div className="flex-1">
@@ -61,7 +62,7 @@ export function ClientProfile() {
 
           <Link to="/client/health">
             <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
                 <ChartIcon active size={20} />
               </div>
               <div className="flex-1">
@@ -72,9 +73,22 @@ export function ClientProfile() {
             </Card>
           </Link>
 
+          <Link to="/client/workouts">
+            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
+              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
+                <Dumbbell className="w-5 h-5 text-brand" />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-ink-900">Completed Workouts</p>
+                <p className="text-xs text-ink-500">Log what you actually did each session</p>
+              </div>
+              <ChevronRightIcon />
+            </Card>
+          </Link>
+
           <Link to="/client/bookings">
             <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
                 <CalendarIcon active size={20} />
               </div>
               <div className="flex-1">
@@ -90,7 +104,7 @@ export function ClientProfile() {
               (creditBalance ?? 0) < 0 ? 'border border-red-100 bg-red-50' : ''
             }`}>
               <div className={`w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0 ${
-                (creditBalance ?? 0) < 0 ? 'bg-red-100' : 'bg-teal-50'
+                (creditBalance ?? 0) < 0 ? 'bg-red-100' : 'bg-surface-tint-1'
               }`}>
                 <WalletIcon active size={20} />
               </div>
@@ -110,8 +124,8 @@ export function ClientProfile() {
 
           <Link to="/client/packages">
             <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
-                <ClipboardList className="w-5 h-5 text-teal-600" />
+              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
+                <ClipboardList className="w-5 h-5 text-brand" />
               </div>
               <div className="flex-1">
                 <p className="font-semibold text-ink-900">My Packages</p>
@@ -123,8 +137,8 @@ export function ClientProfile() {
 
           <Link to="/client/memberships">
             <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
-                <Wallet className="w-5 h-5 text-teal-600" />
+              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
+                <Wallet className="w-5 h-5 text-brand" />
               </div>
               <div className="flex-1">
                 <p className="font-semibold text-ink-900">My Memberships</p>
@@ -136,8 +150,8 @@ export function ClientProfile() {
 
           <Link to="/client/inquiries">
             <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
-                <Mail className="w-5 h-5 text-teal-600" />
+              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
+                <Mail className="w-5 h-5 text-brand" />
               </div>
               <div className="flex-1">
                 <p className="font-semibold text-ink-900">Inquiries</p>
@@ -149,8 +163,8 @@ export function ClientProfile() {
 
           <Link to="/client/waitlist">
             <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
-                <Hourglass className="w-5 h-5 text-teal-600" />
+              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
+                <Hourglass className="w-5 h-5 text-brand" />
               </div>
               <div className="flex-1">
                 <p className="font-semibold text-ink-900">Waitlist</p>
@@ -162,8 +176,8 @@ export function ClientProfile() {
 
           <Link to="/client/referrals">
             <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
-                <Gift className="w-5 h-5 text-teal-600" />
+              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
+                <Gift className="w-5 h-5 text-brand" />
               </div>
               <div className="flex-1">
                 <p className="font-semibold text-ink-900">Loyalty Points</p>
@@ -176,6 +190,8 @@ export function ClientProfile() {
           </Link>
 
         </div>
+
+        <ThemeToggle />
 
         <Button variant="ghost" fullWidth onClick={logout}>
           Sign Out

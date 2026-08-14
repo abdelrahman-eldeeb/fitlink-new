@@ -132,7 +132,7 @@ export function WorkingHoursEditor({
             <button key={mode} type="button" onClick={() => setActiveMode(mode)}
               className={`flex-1 h-10 rounded-pill text-xs font-semibold border transition-colors ${
                 activeMode === mode
-                  ? 'bg-teal-600 text-white border-teal-600'
+                  ? 'bg-brand-fill text-on-fill border-border-brand'
                   : 'border-ink-300 text-ink-700'
               }`}>
               {mode === 'IN_PERSON' ? 'In person' : 'Online'}
@@ -148,7 +148,7 @@ export function WorkingHoursEditor({
         </div>
         <select value={m.slotDuration}
           onChange={e => patchMode(activeMode, { slotDuration: e.target.value })}
-          className="h-9 px-2 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500">
+          className="h-9 px-2 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand">
           {DURATIONS.map(d => <option key={d} value={d}>{d} min</option>)}
         </select>
       </div>
@@ -161,7 +161,7 @@ export function WorkingHoursEditor({
         <input type="number" min={1} value={m.maxClients}
           onChange={e => patchMode(activeMode, { maxClients: e.target.value })}
           className="w-16 h-9 px-2 text-center rounded-xl border border-ink-200 text-sm outline-none
-                     focus:border-teal-500" />
+                     focus:border-border-brand" />
       </div>
 
       <div className="space-y-2">
@@ -172,18 +172,18 @@ export function WorkingHoursEditor({
               <button type="button"
                 onClick={() => patchDay(activeMode, day, { enabled: !d.enabled })}
                 className={`w-16 h-11 rounded-pill text-xs font-semibold border flex-shrink-0 ${
-                  d.enabled ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-500'
+                  d.enabled ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-500'
                 }`}>
                 {day.slice(0, 3)}
               </button>
               <input type="time" value={d.startTime} disabled={!d.enabled}
                 onChange={e => patchDay(activeMode, day, { startTime: e.target.value })}
                 className="flex-1 min-w-0 h-11 px-2 rounded-xl border border-ink-200 text-sm
-                           outline-none focus:border-teal-500 disabled:opacity-40" />
+                           outline-none focus:border-border-brand disabled:opacity-40" />
               <input type="time" value={d.endTime} disabled={!d.enabled}
                 onChange={e => patchDay(activeMode, day, { endTime: e.target.value })}
                 className="flex-1 min-w-0 h-11 px-2 rounded-xl border border-ink-200 text-sm
-                           outline-none focus:border-teal-500 disabled:opacity-40" />
+                           outline-none focus:border-border-brand disabled:opacity-40" />
             </div>
           )
         })}

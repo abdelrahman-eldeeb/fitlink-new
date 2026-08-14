@@ -45,7 +45,7 @@ export function ResetPassword() {
       <div className="app-shell px-6 pt-12">
         <div className="flex flex-col items-center text-center mb-8">
           <FLLogo size={56} className="mb-4" />
-          <div className="w-14 h-14 rounded-full bg-teal-50 flex items-center justify-center mb-4">
+          <div className="w-14 h-14 rounded-full bg-surface-tint-1 flex items-center justify-center mb-4">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#00C4CC"
               strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M22 11.08V12a10 10 0 11-5.93-9.14" />
@@ -99,7 +99,7 @@ export function ResetPassword() {
       </form>
 
       <p className="text-center text-sm text-ink-500 mt-5">
-        <Link to="/login" className="text-teal-600 font-semibold">Back to login</Link>
+        <Link to="/login" className="text-brand font-semibold">Back to login</Link>
       </p>
     </div>
   )

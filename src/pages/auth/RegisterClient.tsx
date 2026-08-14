@@ -71,7 +71,7 @@ export function RegisterClient() {
       <TopHeader title="Join as a Client" showBack />
       {error && <ErrorBanner message={error} />}
       {referralCode && (
-        <div className="mx-5 mt-2 bg-teal-50 border border-teal-100 text-teal-700 text-xs rounded-xl px-4 py-3">
+        <div className="mx-5 mt-2 bg-surface-tint-1 border border-border-brand-subtle text-brand text-xs rounded-xl px-4 py-3">
           You were invited by a friend — you'll get a welcome discount code after you sign up.
         </div>
       )}
@@ -103,7 +103,7 @@ export function RegisterClient() {
                   onClick={() => toggleGoal(s.id)}
                   className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
                     fitnessGoals.has(s.id)
-                      ? 'bg-teal-600 text-white border-teal-600'
+                      ? 'bg-brand-fill text-on-fill border-border-brand'
                       : 'border-ink-300 text-ink-700'
                   }`}
                 >

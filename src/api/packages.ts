@@ -33,6 +33,9 @@ export const packagesApi = {
   deactivate: (packageId: number) =>
     api.patch<CoachPackageResponse>(`/api/packages/${packageId}/deactivate`),
 
+  /** Permanent — refused server-side once anyone has bought the package. */
+  delete: (packageId: number) => api.delete<void>(`/api/packages/${packageId}`),
+
   /** Deactivating is a pause, not a delete — this puts it back on sale. */
   reactivate: (packageId: number) =>
     api.patch<CoachPackageResponse>(`/api/packages/${packageId}/reactivate`),

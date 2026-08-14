@@ -86,7 +86,7 @@ export function AdminGymTours() {
                     <p className="font-medium text-ink-900 text-sm truncate">{g.businessName}</p>
                     <p className="text-xs text-ink-500 truncate">{g.area ?? g.city}</p>
                   </button>
-                  <span className="text-xs font-semibold text-teal-600 shrink-0">Manage →</span>
+                  <span className="text-xs font-semibold text-brand shrink-0">Manage →</span>
                 </Card>
               ))}
             </div>
@@ -190,7 +190,7 @@ function GymTourEditor({ gym, onBack }: { gym: GymResponse; onBack: () => void }
   return (
     <div>
       <TopHeader title={gym.businessName} subtitle="360° tour" showBack={false}
-        action={<button onClick={onBack} className="text-xs font-semibold text-teal-600 py-2">All gyms</button>} />
+        action={<button onClick={onBack} className="text-xs font-semibold text-brand py-2">All gyms</button>} />
       <div className="px-5 space-y-4 pb-8">
         {error && <ErrorBanner message={error} />}
 

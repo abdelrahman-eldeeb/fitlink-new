@@ -140,6 +140,9 @@ export interface RegisterCoachRequest {
   city: string | null
   affiliatedGymId: number | null
   affiliatedGymName: string | null
+  /** Required at signup — at least one. Search, recommendations and fitness-goal
+   *  matching all rank on these, so a coach with none can't be found. */
+  specialtyIds: number[]
 }
 
 export interface LoginRequest {
@@ -394,6 +397,10 @@ export interface BookingResponse {
   paymentConfirmationStatus: 'PENDING' | 'CONFIRMED' | 'REJECTED' | null
   /** Authoritative in-person/online flag, from the slot. */
   deliveryMode: 'IN_PERSON' | 'ONLINE' | null
+  /** The coach's gym, when they have one. An in-person session with an
+   *  affiliated coach happens on that gym's floor. Null if independent. */
+  coachGymId: number | null
+  coachGymName: string | null
 }
 
 export interface SessionNoteResponse {
@@ -667,6 +674,11 @@ export interface CreateClassScheduleRequest {
 export interface RegisterForClassRequest {
   clientProfileId: number
   promoCode?: string | null
+  /** Omitted defaults to VISA server-side. */
+  paymentMethod?: 'VISA' | 'CASH' | null
+  /** Covers the place with a class-including membership instead of paying.
+   *  Overrides paymentMethod when set. */
+  clientMembershipId?: number | null
 }
 
 // ---------------------------------------------------------------------
@@ -758,8 +770,13 @@ export type DisputeStatus = 'OPEN' | 'RESOLVED' | 'REJECTED'
 
 export interface DisputeResponse {
   id: number
+  /** Exactly one of these four is set — it is also what says which kind of
+   *  dispute this is. A session or package dispute is against a coach; a class
+   *  or membership one is against a gym. */
   bookingId: number | null
   classRegistrationId: number | null
+  clientPackageId: number | null
+  clientMembershipId: number | null
   reason: string
   status: DisputeStatus
   resolutionNotes: string | null
@@ -808,13 +825,42 @@ export interface CoachRatingResponse {
 
 export interface GymRatingResponse {
   id: number
-  classRegistrationId: number
+  /** Set for a class rating; null when the rating came from a membership. */
+  classRegistrationId: number | null
+  /** Set for a membership rating; null when it came from a class. */
+  clientMembershipId: number | null
   clientProfileId: number
   clientFullName: string
   gymId: number
   stars: number
   reviewText: string | null
   createdAt: string
+}
+
+/**
+ * Everything this client has already rated, keyed by the thing rated, so a
+ * completed card can show the stars back read-only instead of offering the
+ * input again. The popup's localStorage "rated" set can't stand in for this:
+ * it's per-device, holds no star value, and counts a skip as an answer.
+ */
+export interface MyRatingsResponse {
+  /** bookingId -> stars */
+  sessionStars: Record<number, number>
+  /** classRegistrationId -> stars */
+  classStars: Record<number, number>
+  /** clientPackageId -> stars */
+  packageStars: Record<number, number>
+  /** clientMembershipId -> stars */
+  membershipStars: Record<number, number>
+  /**
+   * Coaches and gyms this client has already spent their one written review
+   * on, so a card can hide its review box rather than take prose the server
+   * will drop. Stars are never capped — these say nothing about rating.
+   *
+   * They don't apply to package or membership reviews, which are uncapped.
+   */
+  reviewedCoachIds: number[]
+  reviewedGymIds: number[]
 }
 
 export interface SubmitPackageRatingRequest {
@@ -1031,6 +1077,8 @@ export interface CreateMembershipTierRequest {
   price: number
   durationDays: number
   description: string | null
+  /** Whether the tier also covers the gym's classes. */
+  includesClasses?: boolean
 }
 
 export interface MembershipTierResponse {
@@ -1041,6 +1089,7 @@ export interface MembershipTierResponse {
   durationDays: number
   description: string | null
   isActive: boolean
+  includesClasses: boolean
 }
 
 export interface PurchaseMembershipRequest {
@@ -1064,6 +1113,8 @@ export interface ClientMembershipResponse {
   paymentMethod: 'VISA' | 'CASH' | null
   /** Cash purchases start PENDING until the gym confirms they were paid. */
   paymentConfirmationStatus: 'PENDING' | 'CONFIRMED' | 'REJECTED'
+  /** Whether this membership also covers the gym's classes. */
+  includesClasses: boolean
 }
 
 export interface GymMembershipPurchaseResponse {
@@ -1122,7 +1173,13 @@ export interface PopularClassResponse {
 
 export interface GymAttendanceChurnResponse {
   classAttendanceRatePercent: number
+  /** Registrants marked attended, for classes already held in the period. */
+  classPlacesAttended: number
+  /** Those plus the no-shows — the denominator behind the rate. */
+  classPlacesBooked: number
   mostPopularClasses: PopularClassResponse[]
+  /** Exact complements of each other (retention = 100 - churn). The gym screen
+   *  shows neither: it shows the renewal counts they're derived from. */
   churnRatePercent: number
   retentionRatePercent: number
   membershipsExpiredInPeriod: number

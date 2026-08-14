@@ -90,11 +90,11 @@ export function ClientPerks() {
           </Card>
         }>
           <Card className="flex flex-col items-center text-center py-8">
-            <div className="w-14 h-14 rounded-full bg-teal-50 flex items-center justify-center mb-3">
-              <Gift className="w-6 h-6 text-teal-600" />
+            <div className="w-14 h-14 rounded-full bg-surface-tint-1 flex items-center justify-center mb-3">
+              <Gift className="w-6 h-6 text-brand" />
             </div>
             <p className="text-sm text-ink-500">Your Balance</p>
-            <p className="text-3xl font-bold mt-1 text-teal-700">{points} points</p>
+            <p className="text-3xl font-bold mt-1 text-brand">{points} points</p>
           </Card>
         </SectionBody>
 
@@ -102,7 +102,7 @@ export function ClientPerks() {
           <div className="pt-3">
           <SectionBody section={perksSection} rows={2}>
           {perks.length === 0 ? (
-            <EmptyState icon={<Gift className="w-6 h-6 text-teal-600" />} title="No perks available right now" />
+            <EmptyState icon={<Gift className="w-6 h-6 text-brand" />} title="No perks available right now" />
           ) : (
             <div className="space-y-2">
               {perks.map(p => {
@@ -121,7 +121,7 @@ export function ClientPerks() {
                         </p>
                       </div>
                       <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-                        <span className="text-sm font-bold text-teal-700">{p.pointCost} pts</span>
+                        <span className="text-sm font-bold text-brand">{p.pointCost} pts</span>
                         <Button className="h-11 px-3 text-xs" disabled={disabled} onClick={() => handleRedeem(p)}>
                           {busyId === p.id ? 'Redeeming…' : limitReached ? 'Sold out' : !canAfford ? 'Not enough points' : 'Redeem'}
                         </Button>

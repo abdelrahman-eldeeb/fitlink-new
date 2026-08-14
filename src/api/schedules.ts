@@ -14,6 +14,9 @@ export interface ClientClassRegistration {
   coachProfileId: number | null
   coachName: string | null
   gymId: number
+  /** "PENDING" | "CONFIRMED" | "REJECTED" — an unconfirmed cash place can't be
+   *  rated, so the rating prompt waits for the gym to settle it. */
+  paymentConfirmationStatus: 'PENDING' | 'CONFIRMED' | 'REJECTED'
 }
 
 export interface ClassRegistrantResponse {
@@ -67,18 +70,10 @@ export const schedulesApi = {
     api.patch<ClassScheduleResponse>(
       `/api/gyms/${gymId}/classes/${classScheduleId}/assign-coach`, { coachProfileId }),
 
-  /** US-57d — classes this coach is assigned to (PENDING + ACCEPTED). */
+  /** US-57d — classes this coach is assigned to. Assignment is immediate, so
+   *  there is no accept/reject pair to go with this. */
   listForCoach: (coachProfileId: number) =>
     api.get<ClassScheduleResponse[]>(`/api/coaches/${coachProfileId}/classes`),
-
-  acceptAssignment: (coachProfileId: number, classScheduleId: number) =>
-    api.patch<ClassScheduleResponse>(
-      `/api/coaches/${coachProfileId}/classes/${classScheduleId}/accept`),
-
-  /** Declining unassigns the coach, so the class leaves their list entirely. */
-  rejectAssignment: (coachProfileId: number, classScheduleId: number) =>
-    api.patch<ClassScheduleResponse>(
-      `/api/coaches/${coachProfileId}/classes/${classScheduleId}/reject`),
 
   listRegistrants: (classScheduleId: number) =>
     api.get<ClassRegistrantResponse[]>(`/api/classes/${classScheduleId}/registrations`),

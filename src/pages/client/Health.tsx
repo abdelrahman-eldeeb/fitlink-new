@@ -11,6 +11,7 @@ import { DropdownSelect } from '../../components/DropdownSelect'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { BmrSummary } from '../../components/BmrSummary'
 import { SectionBody } from '../../components/SectionBody'
+import { SkeletonChart, SkeletonRows } from '../../components/Skeleton'
 import { useToast } from '../../components/Toast'
 import { ACTIVITY_FACTORS } from '../../lib/bmr'
 import { useSection } from '../../lib/useSection'
@@ -123,6 +124,9 @@ export function ClientHealth() {
   const sessionPlans = sessionsSection.data.plans
   const sessionLogs = sessionsSection.data.logs
 
+  // Controlled so the empty states below can open the form that fills them.
+  const [logMetricOpen, setLogMetricOpen] = useState(false)
+  const [addNoteOpen, setAddNoteOpen]     = useState(false)
   const [weightKg, setWeightKg]           = useState('')
   const [heightCm, setHeightCm]           = useState('')
   const [fitnessGoal, setFitnessGoal]     = useState('')
@@ -267,7 +271,8 @@ export function ClientHealth() {
         {error && <ErrorBanner message={error} />}
 
         {/* Log metric form */}
-        <CollapsibleSection title="Log a Health Metric">
+        <CollapsibleSection title="Log a Health Metric"
+          open={logMetricOpen} onOpenChange={setLogMetricOpen}>
           <form onSubmit={handleLogMetric} className="space-y-3 pt-3">
             <div className="grid grid-cols-2 gap-3">
               <TextField label="Weight (kg)" type="number" required
@@ -293,7 +298,8 @@ export function ClientHealth() {
         {/* Weight chart + logs */}
         <CollapsibleSection title="Weight Logs">
           <div className="pt-3 space-y-3">
-            <SectionBody section={metricsSection} rows={2}>
+            {/* Loads into a chart over dated rows, not a card list. */}
+            <SectionBody section={metricsSection} skeleton={<SkeletonChart rows={3} />}>
             {latestMetric && (
               <BmrSummary bmr={latestMetric.bmr} activityLevel={latestMetric.activityLevel} />
             )}
@@ -304,7 +310,10 @@ export function ClientHealth() {
               </div>
             )}
             {sorted.length === 0 ? (
-              <EmptyState icon={<Scale className="w-6 h-6 text-teal-600" />} title="No weight logs yet" />
+              <EmptyState icon={<Scale className="w-6 h-6 text-brand" />}
+                title="No weight logs yet"
+                description="Log your weight and height to start tracking progress."
+                action={{ label: 'Log a metric', onClick: () => setLogMetricOpen(true) }} />
             ) : (
               <div className="space-y-2">
                 {sorted.map(m => (
@@ -313,14 +322,14 @@ export function ClientHealth() {
                       <p className="text-xs text-ink-500">
                         {new Date(m.recordedAt).toLocaleDateString()}
                       </p>
-                      <span className="text-lg font-bold text-teal-700">{m.weightKg} kg</span>
+                      <span className="text-lg font-bold text-brand">{m.weightKg} kg</span>
                     </div>
                     {/* Coach annotations lived under BMR History — they follow the
                         metric here so removing that section doesn't hide them. */}
                     {(annotationsByMetric[m.id] ?? []).length > 0 && (
                       <div className="mt-2 space-y-1.5">
                         {annotationsByMetric[m.id].map(a => (
-                          <div key={a.id} className="bg-teal-50 rounded-xl px-3 py-2">
+                          <div key={a.id} className="bg-surface-tint-1 rounded-xl px-3 py-2">
                             <p className="text-xs text-ink-700">{a.text}</p>
                             <p className="text-[10px] text-ink-400 mt-0.5">
                               {a.coachFullName} · {new Date(a.createdAt).toLocaleDateString()}
@@ -338,13 +347,14 @@ export function ClientHealth() {
         </CollapsibleSection>
 
         {/* Add note */}
-        <CollapsibleSection title="Add a Health Note">
+        <CollapsibleSection title="Add a Health Note"
+          open={addNoteOpen} onOpenChange={setAddNoteOpen}>
           <form onSubmit={handleAddNote} className="space-y-3 pt-3">
             <div className="flex gap-2">
               {(['INJURY', 'MEDICAL'] as NoteType[]).map(t => (
                 <button key={t} type="button" onClick={() => setNoteType(t)}
                   className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
-                    noteType === t ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                    noteType === t ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                   }`}>
                   {t === 'INJURY' ? 'Injury' : 'Medical'}
                 </button>
@@ -363,7 +373,7 @@ export function ClientHealth() {
                 onChange={e => setNotePdf(e.target.files?.[0] ?? null)}
                 className="text-sm text-ink-700" />
               {notePdf && (
-                <p className="text-xs text-teal-700 mt-1 inline-flex items-center gap-1">
+                <p className="text-xs text-brand mt-1 inline-flex items-center gap-1">
                   <Check className="w-3.5 h-3.5" /> {notePdf.name}
                 </p>
               )}
@@ -377,9 +387,12 @@ export function ClientHealth() {
         {/* Notes list */}
         <CollapsibleSection title="Health Notes">
           <div className="pt-3">
-            <SectionBody section={notesSection} rows={2}>
+            <SectionBody section={notesSection} skeleton={<SkeletonRows rows={3} />}>
             {notes.length === 0 ? (
-              <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No notes yet" />
+              <EmptyState icon={<ClipboardList className="w-6 h-6 text-brand" />}
+                title="No notes yet"
+                description="Jot down how you're feeling, injuries, or anything your coach should know."
+                action={{ label: 'Add a note', onClick: () => setAddNoteOpen(true) }} />
             ) : (
               <div className="space-y-2">
                 {notes.map(n => (
@@ -398,7 +411,7 @@ export function ClientHealth() {
                     {(n as any).pdfAttachment && (
                       <a href={`data:application/pdf;base64,${(n as any).pdfAttachment}`}
                         download={`health-note-${n.id}.pdf`}
-                        className="text-xs text-teal-700 font-semibold mt-1 inline-flex items-center gap-1">
+                        className="text-xs text-brand font-semibold mt-1 inline-flex items-center gap-1">
                         <Paperclip className="w-3.5 h-3.5" /> Download attachment
                       </a>
                     )}
@@ -415,7 +428,7 @@ export function ClientHealth() {
           <div className="pt-3">
             <SectionBody section={sessionsSection} rows={2}>
             {upcomingPlans.length === 0 ? (
-              <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No plans yet"
+              <EmptyState icon={<Dumbbell className="w-6 h-6 text-brand" />} title="No plans yet"
                 description="Your coach hasn't assigned one for any of your sessions yet." />
             ) : (
               <div className="space-y-2">
@@ -434,10 +447,10 @@ export function ClientHealth() {
                             {' · '}{booking.status === 'COMPLETED' ? 'Completed' : 'Upcoming'}
                           </p>
                         </div>
-                        <span className="text-xs text-teal-600 font-semibold">{selected ? 'Hide ↑' : 'Open →'}</span>
+                        <span className="text-xs text-brand font-semibold">{selected ? 'Hide ↑' : 'Open →'}</span>
                       </button>
 
-                      <button className="text-xs text-teal-600 font-semibold mt-2"
+                      <button className="text-xs text-brand font-semibold mt-2"
                         onClick={() => openLogForm(logEntryFor(booking, plan))}>
                         Log this workout
                       </button>
@@ -492,7 +505,7 @@ export function ClientHealth() {
                       {booking.status === 'COMPLETED' ? 'Completed' : 'In progress'}
                       {log && ` · Logged ${new Date(log.updatedAt ?? log.createdAt).toLocaleDateString()}`}
                     </p>
-                    <button className="text-xs text-teal-600 font-semibold whitespace-nowrap"
+                    <button className="text-xs text-brand font-semibold whitespace-nowrap"
                       onClick={() => openLogForm(selected)}>
                       {log ? 'Edit log' : 'Log this workout'}
                     </button>
@@ -519,7 +532,7 @@ export function ClientHealth() {
       {/* Log-workout form modal */}
       {loggingBookingId !== null && (
         <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <div className="bg-white rounded-card w-full p-5 max-h-[85vh] overflow-y-auto">
+          <div className="bg-surface rounded-card w-full p-5 max-h-[85vh] overflow-y-auto">
             <p className="font-semibold text-ink-900 mb-3">Log your workout</p>
             <div className="space-y-3">
               {logExercises.map((ex, i) => (
@@ -554,7 +567,7 @@ export function ClientHealth() {
             </div>
             <button type="button" onClick={addLogExerciseRow}
               className="w-full h-10 mt-3 rounded-card border-2 border-dashed border-ink-200 text-sm
-                         font-semibold text-teal-600 flex items-center justify-center gap-1.5">
+                         font-semibold text-brand flex items-center justify-center gap-1.5">
               <Plus className="w-4 h-4" /> Add exercise
             </button>
             {error && (

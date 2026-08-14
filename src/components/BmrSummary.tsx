@@ -24,7 +24,7 @@ export function BmrSummary({
     <div className="border border-ink-100 rounded-card p-3">
       <div className="flex justify-between items-baseline gap-3">
         <p className="text-xs font-medium text-ink-600">Last calculated BMR</p>
-        <span className="text-lg font-bold text-teal-700 whitespace-nowrap">{bmr} kcal/day</span>
+        <span className="text-lg font-bold text-brand whitespace-nowrap">{bmr} kcal/day</span>
       </div>
       <p className="text-xs text-ink-500 mt-1">{BMR_DESCRIPTION}</p>
 

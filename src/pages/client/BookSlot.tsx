@@ -43,7 +43,7 @@ export function ClientBookSlot() {
         {loading ? (
           <SkeletonList rows={3} />
         ) : slots.length === 0 ? (
-          <EmptyState icon={<Calendar className="w-6 h-6 text-teal-600" />} title="No open slots"
+          <EmptyState icon={<Calendar className="w-6 h-6 text-brand" />} title="No open slots"
             description="This coach hasn't opened any availability yet."
             action={{ label: 'Find another coach', to: '/client/explore' }} />
         ) : (
@@ -59,13 +59,13 @@ export function ClientBookSlot() {
                     onClick={() => setSelected(slot)}
                     className={`h-12 rounded-2xl text-sm font-medium border ${
                       selected?.id === slot.id
-                        ? 'bg-teal-600 text-white border-teal-600'
+                        ? 'bg-brand-fill text-on-fill border-border-brand'
                         : 'border-ink-300 text-ink-700'
                     }`}
                   >
                     <span className="block leading-tight">{slot.startTime.slice(0, 5)}</span>
                     <span className={`block text-[10px] font-normal leading-tight ${
-                      selected?.id === slot.id ? 'text-white/80' : 'text-ink-400'
+                      selected?.id === slot.id ? 'text-on-fill' : 'text-ink-400'
                     }`}>
                       {slot.deliveryMode === 'ONLINE' ? 'Online' : 'In person'}
                     </span>

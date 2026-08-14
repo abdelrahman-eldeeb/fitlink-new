@@ -1,7 +1,7 @@
 type Tone = 'teal' | 'amber' | 'red' | 'gray'
 
 const TONES: Record<Tone, string> = {
-  teal: 'bg-teal-100 text-teal-700',
+  teal: 'bg-surface-tint-2 text-brand',
   amber: 'bg-amber-100 text-amber-700',
   red: 'bg-red-100 text-red-700',
   gray: 'bg-ink-100 text-ink-500',

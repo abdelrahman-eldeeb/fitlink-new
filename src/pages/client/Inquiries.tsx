@@ -63,7 +63,7 @@ export function ClientInquiries() {
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
         {inquiries.length === 0 ? (
-          <EmptyState icon={<Mail className="w-6 h-6 text-teal-600" />} title="No inquiries yet"
+          <EmptyState icon={<Mail className="w-6 h-6 text-brand" />} title="No inquiries yet"
             description="Coaches can reach out to you directly to introduce their services."
             action={{ label: 'Find a coach', to: '/client/explore' }} />
         ) : (

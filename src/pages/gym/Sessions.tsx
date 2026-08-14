@@ -64,7 +64,7 @@ export function GymSessions({
       )}
       <div className="px-5 space-y-4 pb-6 pt-4">
         {coaches.length === 0 ? (
-          <EmptyState icon={<CalendarClock className="w-6 h-6 text-teal-600" />} title="No affiliated coaches yet"
+          <EmptyState icon={<CalendarClock className="w-6 h-6 text-brand" />} title="No affiliated coaches yet"
             description="Affiliate a coach and their sessions show up here."
             action={{ label: 'Browse coaches', to: '/gym/browse-coaches' }} />
         ) : (
@@ -96,6 +96,8 @@ function CoachSessionsPanel({
   // '' = every weekday. Sorting slots by day is really "show me one day",
   // since the list is already chronological within a day.
   const [dayFilter, setDayFilter] = useState('')
+  // Controlled so the empty state below can open the editor that fills it.
+  const [hoursOpen, setHoursOpen] = useState(false)
   const { showToast } = useToast()
 
   function loadSlots() {
@@ -156,7 +158,7 @@ function CoachSessionsPanel({
     <div>
       {!embedded && <TopHeader title={coach.fullName} subtitle="Session slots" showBack={false} />}
       <div className="px-5 space-y-4 pb-6 pt-4">
-        <button onClick={onBack} className="flex items-center gap-1 text-sm font-semibold text-teal-600">
+        <button onClick={onBack} className="flex items-center gap-1 text-sm font-semibold text-brand">
           <ChevronLeft className="w-4 h-4" /> All coaches
         </button>
 
@@ -172,7 +174,8 @@ function CoachSessionsPanel({
           load={() => cashPaymentsApi.pendingSessionsForCoach(coach.id)}
         />
 
-        <CollapsibleSection title="Weekly opening hours">
+        <CollapsibleSection title="Weekly opening hours"
+          open={hoursOpen} onOpenChange={setHoursOpen}>
           <WorkingHoursEditor
             coachProfileId={coach.id}
             onSaved={load}
@@ -183,7 +186,7 @@ function CoachSessionsPanel({
           <div className="flex items-center justify-between mb-2">
             <p className="font-semibold text-ink-900">Upcoming slots</p>
             <select value={dayFilter} onChange={e => setDayFilter(e.target.value)}
-              className="h-9 px-2 rounded-pill border border-ink-200 text-xs bg-white outline-none focus:border-teal-500">
+              className="h-9 px-2 rounded-pill border border-ink-200 text-xs bg-surface outline-none focus:border-border-brand">
               <option value="">Every day</option>
               {DAYS.map(d => (
                 <option key={d} value={d}>{d.charAt(0) + d.slice(1).toLowerCase()}</option>
@@ -192,9 +195,16 @@ function CoachSessionsPanel({
           </div>
 
           {dates.length === 0 ? (
-            <EmptyState icon={<CalendarClock className="w-6 h-6 text-teal-600" />}
+            <EmptyState icon={<CalendarClock className="w-6 h-6 text-brand" />}
               title={dayFilter ? `No slots on a ${dayFilter.toLowerCase()}` : 'No slots yet'}
-              description={dayFilter ? undefined : 'Set opening hours above to generate them.'} />
+              description={dayFilter
+                ? 'This coach has slots on other days.'
+                : 'Set opening hours above to generate them.'}
+              /* Filtered to nothing is a dead end with the filter still on —
+                 the way out is dropping it, not hunting for the select. */
+              action={dayFilter
+                ? { label: 'Show every day', onClick: () => setDayFilter('') }
+                : { label: 'Set opening hours', onClick: () => setHoursOpen(true) }} />
           ) : (
             <div className="space-y-4">
               {dates.map(date => (
@@ -243,7 +253,7 @@ function SlotRow({
           {slot.startTime.slice(0, 5)} – {slot.endTime.slice(0, 5)}
         </p>
         <span className={`text-xs font-medium px-2 py-1 rounded-full ${
-          full ? 'text-ink-500 bg-ink-100' : 'text-teal-600 bg-teal-50'
+          full ? 'text-ink-500 bg-ink-100' : 'text-brand bg-surface-tint-1'
         }`}>
           {slot.bookedCount}/{slot.maxClients} booked
         </span>

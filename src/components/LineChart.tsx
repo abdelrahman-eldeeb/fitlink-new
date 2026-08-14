@@ -61,8 +61,8 @@ export function LineChart({ points, unit = '', color = '#0D9488' }: LineChartPro
       {/* Horizontal gridlines at min/mid/max for a sense of scale */}
       {gridlineValues.map((v, i) => (
         <g key={i}>
-          <line x1={padding} y1={toY(v)} x2={width - padding} y2={toY(v)} stroke="#F1F5F9" strokeWidth={1} />
-          <text x={2} y={toY(v) + 3} fontSize={9} fill="#64748B">
+          <line x1={padding} y1={toY(v)} x2={width - padding} y2={toY(v)} className="stroke-ink-100" strokeWidth={1} />
+          <text x={2} y={toY(v) + 3} fontSize={9} className="fill-ink-500">
             {formatValue(v)}
             {unit}
           </text>
@@ -77,10 +77,10 @@ export function LineChart({ points, unit = '', color = '#0D9488' }: LineChartPro
 
       {/* First and last x-axis labels only - showing every label on a
           small mobile chart gets cramped and unreadable. */}
-      <text x={toX(0)} y={height - 4} fontSize={9} fill="#64748B" textAnchor="start">
+      <text x={toX(0)} y={height - 4} fontSize={9} className="fill-ink-500" textAnchor="start">
         {points[0].label}
       </text>
-      <text x={toX(points.length - 1)} y={height - 4} fontSize={9} fill="#64748B" textAnchor="end">
+      <text x={toX(points.length - 1)} y={height - 4} fontSize={9} className="fill-ink-500" textAnchor="end">
         {points[points.length - 1].label}
       </text>
     </svg>

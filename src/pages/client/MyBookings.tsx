@@ -8,19 +8,22 @@ import { Button } from '../../components/Button'
 import { CalendarIcon, UsersIcon } from '../../components/Icons'
 import { EmptyState } from '../../components/EmptyState'
 import { PromptModal } from '../../components/PromptModal'
-import { StarRating } from '../../components/StarRating'
+import { CardRating } from '../../components/CardRating'
 import { RescheduleWidget } from '../../components/RescheduleWidget'
 import { useToast } from '../../components/Toast'
 import { SkeletonList } from '../../components/Skeleton'
 import { useAuth } from '../../context/AuthContext'
+import { useMyRatings } from '../../hooks/useMyRatings'
+import {
+  CLASS_DONE_KEY, CLASS_RATED_KEY, SESSION_DONE_KEY, getDone, markDone,
+} from '../../lib/rating'
 import { bookingsApi } from '../../api/bookings'
 import { schedulesApi } from '../../api/schedules'
 import type { ClientClassRegistration } from '../../api/schedules'
 import { disputesApi } from '../../api/admin'
-import { ratingsApi } from '../../api/ratings'
 import { workoutsApi } from '../../api/workouts'
 import type {
-  BookingResponse, DisputeResponse, WorkoutPlanResponse, ReviewEligibilityResponse,
+  BookingResponse, DisputeResponse, MyRatingsResponse, WorkoutPlanResponse,
 } from '../../types'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -38,30 +41,33 @@ function isWithinPenaltyWindow(str: string) {
   return new Date(str) < new Date(Date.now() + 2 * 60 * 60 * 1000)
 }
 
-const DONE_KEY        = 'fitlink_session_done'
-const CLASS_DONE_KEY  = 'fitlink_class_done'
-const CLASS_RATED_KEY = 'fitlink_client_rated_classes'
+// The same sets the layout-level rating popup reads — see src/lib/rating.ts.
+// Acknowledging a session or class in either place has to settle it in the other.
+const getSessionDone = () => getDone(SESSION_DONE_KEY)
+const getClassDone   = () => getDone(CLASS_DONE_KEY)
+const markClassDone  = (id: number) => markDone(CLASS_DONE_KEY, id)
+const markClassRated = (id: number) => markDone(CLASS_RATED_KEY, id)
 
-function getDone(): Set<number> {
-  try { return new Set(JSON.parse(localStorage.getItem(DONE_KEY) ?? '[]')) }
-  catch { return new Set() }
-}
-function getClassDone(): Set<number> {
-  try { return new Set(JSON.parse(localStorage.getItem(CLASS_DONE_KEY) ?? '[]')) }
-  catch { return new Set() }
-}
-function markClassDone(id: number) {
-  const s = getClassDone(); s.add(id)
-  localStorage.setItem(CLASS_DONE_KEY, JSON.stringify([...s]))
-}
-function getClassRated(): Set<number> {
-  try { return new Set(JSON.parse(localStorage.getItem(CLASS_RATED_KEY) ?? '[]')) }
-  catch { return new Set() }
-}
-function isClassRated(id: number) { return getClassRated().has(id) }
-function markClassRated(id: number) {
-  const s = getClassRated(); s.add(id)
-  localStorage.setItem(CLASS_RATED_KEY, JSON.stringify([...s]))
+/**
+ * Where a class review can still land, and what to call that.
+ *
+ * The two caps are independent — one written review per gym, one per coach —
+ * so a client who has already reviewed the coach can still review the gym and
+ * vice versa. The box stays as long as at least one side can take it, and the
+ * note says which, so a half-eligible review isn't misread as covering both.
+ * Same rule ClassRatingPopup applies; the ids come from the batched my-ratings
+ * call instead of a per-class eligibility fetch.
+ */
+function classReviewEligibility(r: ClientClassRegistration, my: MyRatingsResponse) {
+  const gymOk = !my.reviewedGymIds.includes(r.gymId)
+  const coachOk = r.coachProfileId != null && !my.reviewedCoachIds.includes(r.coachProfileId)
+  return {
+    canWrite: gymOk || coachOk,
+    target: gymOk && coachOk ? `the gym and ${r.coachName}`
+      : gymOk ? 'the gym'
+      : coachOk ? r.coachName
+      : null,
+  }
 }
 
 // ── Filter types ──────────────────────────────────────────────────────────────
@@ -81,17 +87,19 @@ export function ClientMyBookings() {
   const [classesLoading, setClassesLoading]   = useState(true)
   const [busyId, setBusyId]       = useState<string | null>(null)
   const { showToast } = useToast()
+  // Stars this client has already given, plus the one-tap way to give them.
+  const {
+    myRatings, busyKey, loadError: ratingsError, reload: reloadRatings,
+    rateSession, rateClass,
+  } = useMyRatings(profileId)
 
   // Filter state
   const [typeTab,   setTypeTab]   = useState<TypeTab>('sessions')
   const [statusTab, setStatusTab] = useState<StatusTab>('upcoming')
 
   // Modals
-  const [promptClass,   setPromptClass]             = useState<ClientClassRegistration | null>(null)
-  const [ratingClass,   setRatingClass]             = useState<ClientClassRegistration | null>(null)
   // One written review per coach and per gym — checked up front so the box is
   // hidden rather than the client's text being quietly dropped on submit.
-  const [reviewEligibility, setReviewEligibility] = useState<ReviewEligibilityResponse | null>(null)
   const [disputeClassReg, setDisputeClassReg]       = useState<ClientClassRegistration | null>(null)
   const [disputeBookingId, setDisputeBookingId]     = useState<number | null>(null)
   const [cancelBookingId, setCancelBookingId]       = useState<number | null>(null)
@@ -128,8 +136,11 @@ export function ClientMyBookings() {
       const list = await bookingsApi.listForClient(profileId)
       setBookings(list)
 
+      // COMPLETED sessions are looked up too, not just CONFIRMED ones: a low
+      // rating can raise a problem report after the session is over, and the
+      // card has to know one already exists before offering to raise another.
       const settled = await Promise.allSettled(
-        list.filter(b => b.status === 'CONFIRMED')
+        list.filter(b => b.status === 'CONFIRMED' || b.status === 'COMPLETED')
           .map(b => disputesApi.getByBookingId(b.id).then(d => ({ id: b.id, dispute: d })))
       )
       const bMap: Record<number, DisputeResponse> = {}
@@ -146,30 +157,17 @@ export function ClientMyBookings() {
         .catch(() => [] as ClientClassRegistration[])
       setClassRegs(regs)
 
+      // ATTENDED registrations included for the same reason as COMPLETED
+      // sessions above — rating a class is what flips it to ATTENDED, and the
+      // report offer sits on the rated card.
       const classSettled = await Promise.allSettled(
-        regs.filter(r => r.status === 'REGISTERED')
+        regs.filter(r => r.status !== 'CANCELLED')
           .map(r => disputesApi.getByClassRegId(r.id).then(d => ({ id: r.id, dispute: d })))
       )
       const cMap: Record<number, DisputeResponse> = {}
       classSettled.forEach(r => { if (r.status === 'fulfilled') cMap[r.value.id] = r.value.dispute })
       setClassDisputes(cMap)
 
-      // Class popup: fires when a class has ended and hasn't been acknowledged
-      // (the session equivalent now lives at the layout level, see
-      // usePostSessionPrompt, so it stays visible across every page)
-      const classDone = getClassDone()
-      const needsClassPrompt = regs.find(
-        r => r.status === 'REGISTERED' && isPast(classEnd(r)) && !classDone.has(r.id)
-      )
-      setPromptClass(needsClassPrompt ?? null)
-
-      // Rating is a separate, independently-triggered step — not chained
-      // directly onto confirming attendance — so it can also catch a class
-      // whose attendance was confirmed in an earlier visit but never rated.
-      if (!needsClassPrompt) {
-        const needsClassRating = regs.find(r => r.status === 'ATTENDED' && !isClassRated(r.id))
-        setRatingClass(needsClassRating ?? null)
-      }
     } finally { setClassesLoading(false) }
   }
 
@@ -196,7 +194,7 @@ export function ClientMyBookings() {
         b.status === 'COMPLETED' ||
         b.status === 'CANCELLED' ||
         disputeResolved ||
-        (b.status === 'CONFIRMED' && isPast(b.scheduledEnd) && getDone().has(b.id))
+        (b.status === 'CONFIRMED' && isPast(b.scheduledEnd) && getSessionDone().has(b.id))
       )
     }
   })
@@ -211,8 +209,15 @@ export function ClientMyBookings() {
       // Ongoing (started but not ended), or awaiting admin review
       return awaitingReview || (r.status === 'REGISTERED' && isPast(classStart(r)) && isFuture(classEnd(r)))
     } else {
-      // Completed: class has fully ended OR was cancelled, or a resolved dispute (refund or not)
-      return !awaitingReview && (r.status === 'CANCELLED' || disputeResolved || (isPast(classEnd(r)) && getClassDone().has(r.id)))
+      // Completed: class has fully ended OR was cancelled, or a resolved dispute (refund or not).
+      //
+      // Ending is enough — it used to also require the local "done" set, which
+      // left a past class nobody had acknowledged falling through all three
+      // tabs and reachable only from the popup. Now that the card carries the
+      // rating, that class has to be somewhere the client can actually find it.
+      // Upcoming and Pending both require the end time to still be ahead, so
+      // nothing lands in two tabs at once.
+      return !awaitingReview && (r.status === 'CANCELLED' || disputeResolved || isPast(classEnd(r)))
     }
   })
 
@@ -243,8 +248,10 @@ export function ClientMyBookings() {
     if (!user || !disputeClassReg) return
     const reg = disputeClassReg
     setDisputeClassReg(null)
+    // Marked rated too: a client who reported a problem has said their piece,
+    // and the layout-level rating popup reads the same set.
     markClassDone(reg.id)
-    setPromptClass(null)
+    markClassRated(reg.id)
     try {
       await disputesApi.raise({ classRegistrationId: reg.id, raisedByUserId: user.id, reason })
       showToast('Issue reported')
@@ -272,64 +279,6 @@ export function ClientMyBookings() {
     finally { setBusyId(null) }
   }
 
-  async function handleMarkClassDone() {
-    if (!promptClass || !profileId) return
-    const cls = promptClass
-    setPromptClass(null)
-    try {
-      await ratingsApi.markClassAttended(cls.classScheduleId, profileId)
-    } catch { /* already attended or otherwise non-fatal — still let them rate */ }
-    markClassDone(cls.id)
-    // Rating is a separate step (see load()'s independent ATTENDED-but-unrated
-    // detection) rather than chained directly here — reload lets it pick it up.
-    await load()
-  }
-
-  // Refreshed each time the popup targets a different class, since the answer
-  // depends on which gym and coach that class belongs to.
-  useEffect(() => {
-    if (!ratingClass || !profileId) { setReviewEligibility(null); return }
-    ratingsApi.reviewEligibility(profileId, {
-      coachProfileId: ratingClass.coachProfileId ?? undefined,
-      gymId: ratingClass.gymId ?? undefined,
-    }).then(setReviewEligibility).catch(() => setReviewEligibility(null))
-  }, [ratingClass, profileId])
-
-  async function handleSubmitGymRating(stars: number, reviewText: string) {
-    if (!ratingClass || !profileId) return
-    setBusyId(`rate-class-${ratingClass.id}`)
-    try {
-      await ratingsApi.submitGymRating(ratingClass.id, {
-        clientProfileId: profileId, stars, reviewText: reviewText || null,
-      })
-      markClassRated(ratingClass.id)
-      showToast('Rating submitted')
-      setRatingClass(null)
-    } catch (e: any) { showToast(e?.message || 'Could not submit rating.', 'error') }
-    finally { setBusyId(null) }
-  }
-
-  /** A low rating (1-3 stars) can also flag the class for admin review. */
-  async function handleSubmitGymRatingAndReport(stars: number, reviewText: string) {
-    if (!ratingClass || !profileId) return
-    const cls = ratingClass
-    setBusyId(`rate-class-${cls.id}`)
-    try {
-      await ratingsApi.submitGymRating(cls.id, {
-        clientProfileId: profileId, stars, reviewText: reviewText || null,
-      })
-      markClassRated(cls.id)
-      setRatingClass(null)
-      setDisputeClassReg(cls)
-    } catch (e: any) { showToast(e?.message || 'Could not submit rating.', 'error') }
-    finally { setBusyId(null) }
-  }
-
-  function handleSkipGymRating() {
-    if (ratingClass) markClassRated(ratingClass.id)
-    setRatingClass(null)
-  }
-
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
@@ -342,7 +291,7 @@ export function ClientMyBookings() {
           {(['sessions', 'classes'] as TypeTab[]).map(t => (
             <button key={t} onClick={() => setTypeTab(t)}
               className={`flex-1 py-1.5 text-sm font-semibold rounded-full transition-colors ${
-                typeTab === t ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500'
+                typeTab === t ? 'bg-surface text-ink-900 shadow-sm' : 'text-ink-500'
               }`}>
               {t === 'sessions' ? 'Sessions' : 'Classes'}
             </button>
@@ -355,7 +304,7 @@ export function ClientMyBookings() {
             <button key={s} onClick={() => setStatusTab(s)}
               className={`flex-1 h-11 rounded-pill text-xs font-medium border transition-colors ${
                 statusTab === s
-                  ? 'bg-teal-600 text-white border-teal-600'
+                  ? 'bg-brand-fill text-on-fill border-border-brand'
                   : 'border-ink-200 text-ink-600'
               }`}>
               {s === 'upcoming' ? 'Upcoming' : s === 'pending' ? 'Pending' : 'Completed'}
@@ -377,8 +326,9 @@ export function ClientMyBookings() {
                 const dispute = bookingDisputes[b.id]
                 const past    = isPast(b.scheduledEnd)
                 const future  = isFuture(b.scheduledStart)
-                const done    = getDone()
+                const done    = getSessionDone()
                 const finalized = b.status !== 'CONFIRMED' || done.has(b.id)
+                const rated   = myRatings.sessionStars[b.id] ?? null
                 return (
                   <Card key={b.id}>
                     <div className="flex justify-between items-start mb-1">
@@ -407,12 +357,22 @@ export function ClientMyBookings() {
                         ? b.deliveryMode === 'ONLINE'
                         : b.sessionType.includes('ONLINE')) ? 'Online' : 'In Person'}
                     </p>
-                    <p className="text-sm font-semibold text-teal-700 mt-1">{formatEGP(b.price)}</p>
+                    <p className="text-sm font-semibold text-brand mt-1">{formatEGP(b.price)}</p>
                     <Link to={`/client/coach/${b.coachProfileId}`} className="text-xs text-ink-500 font-medium mt-1 inline-block">
                       View coach profile →
                     </Link>
+                    {/* An in-person session with an affiliated coach happens on
+                        their gym's floor, so the gym is part of what was booked.
+                        Online sessions have no venue, and an independent coach
+                        has no gym — neither gets a link. */}
+                    {b.coachGymId && b.deliveryMode !== 'ONLINE' && (
+                      <Link to={`/client/gym/${b.coachGymId}`}
+                        className="text-xs text-ink-500 font-medium mt-1 inline-block ml-3">
+                        View gym profile →
+                      </Link>
+                    )}
                     <button onClick={() => toggleWorkoutPlan(b.id)}
-                      className="text-xs text-teal-700 font-semibold mt-1 flex items-center gap-1">
+                      className="text-xs text-brand font-semibold mt-1 flex items-center gap-1">
                       <Dumbbell className="w-3.5 h-3.5" />
                       {expandedPlanId === b.id ? 'Hide workout plan ↑' : 'View workout plan →'}
                     </button>
@@ -443,11 +403,11 @@ export function ClientMyBookings() {
                     {dispute?.resolvedAt && (
                       <div className={`mt-2 rounded-xl p-3 text-xs ${
                         dispute.refundIssued
-                          ? 'bg-teal-50 border border-teal-100'
+                          ? 'bg-surface-tint-1 border border-border-brand-subtle'
                           : 'bg-amber-50 border border-amber-100'
                       }`}>
                         <p className={`font-semibold inline-flex items-center gap-1 ${
-                          dispute.refundIssued ? 'text-teal-700' : 'text-amber-700'
+                          dispute.refundIssued ? 'text-brand' : 'text-amber-700'
                         }`}>
                           Admin: {dispute.refundIssued ? <><Check className="w-3.5 h-3.5" /> Refund issued</> : 'No refund'}
                         </p>
@@ -461,7 +421,7 @@ export function ClientMyBookings() {
                           </Button>
                         )}
                         {dispute.refundIssued && dispute.redeemed && (
-                          <p className="text-teal-700 font-semibold mt-2 inline-flex items-center gap-1">
+                          <p className="text-brand font-semibold mt-2 inline-flex items-center gap-1">
                             <Check className="w-3.5 h-3.5" /> Redeemed to My Credit
                           </p>
                         )}
@@ -471,6 +431,29 @@ export function ClientMyBookings() {
                       <p className="text-xs text-amber-600 font-medium mt-2 inline-flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5" /> Under review
                       </p>
+                    )}
+
+                    {/* Same two conditions the rating popup waits on: the
+                        session is over, and it was paid for. An already-rated
+                        one shows its stars back whatever the tab. */}
+                    {(rated != null || (b.status === 'COMPLETED' && past
+                      && b.paymentConfirmationStatus === 'CONFIRMED')) && (
+                      <CardRating
+                        stars={rated}
+                        busy={busyKey === `rate-${b.id}`}
+                        onRate={async (n, review, report) => {
+                          if (await rateSession(b.id, n, review) && report) setDisputeBookingId(b.id)
+                        }}
+                        canReport
+                        reported={!!dispute}
+                        onReport={() => setDisputeBookingId(b.id)}
+                        prompt="Rate this session"
+                        canWriteReview={!myRatings.reviewedCoachIds.includes(b.coachProfileId)}
+                        reviewSpentNote={"You've already written a review for this coach, so your "
+                          + 'stars are recorded without a new one.'}
+                        unavailable={!!ratingsError}
+                        onRetry={reloadRatings}
+                      />
                     )}
 
                     {!finalized && (
@@ -510,6 +493,8 @@ export function ClientMyBookings() {
             <div className="space-y-3">
               {filteredClasses.map(r => {
                 const classDispute = classDisputes[r.id]
+                const classRated   = myRatings.classStars[r.id] ?? null
+                const classReview  = classReviewEligibility(r, myRatings)
                 return (
                   <Card key={r.id}>
                     <div className="flex justify-between items-start mb-1">
@@ -525,15 +510,20 @@ export function ClientMyBookings() {
                       })}
                       {' · '}{r.startTime} – {r.endTime}
                     </p>
-                    <p className="text-xs text-ink-400 mt-0.5">{r.gymName}</p>
+                    {/* On every tab, not just upcoming — a client looking back at
+                        a class they took still wants the gym behind it. */}
+                    <Link to={`/client/gym/${r.gymId}`}
+                      className="text-xs font-semibold text-brand mt-0.5 inline-block">
+                      {r.gymName} · View gym profile →
+                    </Link>
 
                     {classDispute?.resolvedAt && (
                       <div className={`mt-2 rounded-xl p-3 text-xs ${
                         classDispute.refundIssued
-                          ? 'bg-teal-50 border border-teal-100'
+                          ? 'bg-surface-tint-1 border border-border-brand-subtle'
                           : 'bg-amber-50 border border-amber-100'
                       }`}>
-                        <p className={`font-semibold inline-flex items-center gap-1 ${classDispute.refundIssued ? 'text-teal-700' : 'text-amber-700'}`}>
+                        <p className={`font-semibold inline-flex items-center gap-1 ${classDispute.refundIssued ? 'text-brand' : 'text-amber-700'}`}>
                           Admin: {classDispute.refundIssued ? <><Check className="w-3.5 h-3.5" /> Refund issued</> : 'No refund'}
                         </p>
                         {classDispute.resolutionNotes && (
@@ -546,11 +536,36 @@ export function ClientMyBookings() {
                           </Button>
                         )}
                         {classDispute.refundIssued && classDispute.redeemed && (
-                          <p className="text-teal-700 font-semibold mt-2 inline-flex items-center gap-1">
+                          <p className="text-brand font-semibold mt-2 inline-flex items-center gap-1">
                             <Check className="w-3.5 h-3.5" /> Redeemed to My Credit
                           </p>
                         )}
                       </div>
+                    )}
+
+                    {/* Over, paid for, and not cancelled — the same bar the
+                        rating popup applies. Rating it is also what confirms
+                        attendance, so a REGISTERED one still qualifies. */}
+                    {(classRated != null || (isPast(classEnd(r)) && r.status !== 'CANCELLED'
+                      && r.paymentConfirmationStatus === 'CONFIRMED')) && (
+                      <CardRating
+                        stars={classRated}
+                        busy={busyKey === `rate-class-${r.id}`}
+                        onRate={async (n, review, report) => {
+                          if (await rateClass(r, n, review) && report) setDisputeClassReg(r)
+                        }}
+                        canReport
+                        reported={!!classDispute}
+                        onReport={() => setDisputeClassReg(r)}
+                        prompt="Rate this class"
+                        canWriteReview={classReview.canWrite}
+                        reviewTarget={classReview.target}
+                        reviewSpentNote={`You've already reviewed this gym${
+                          r.coachName ? ` and ${r.coachName}` : ''}, so your stars are recorded `
+                          + 'without a new written review.'}
+                        unavailable={!!ratingsError}
+                        onRetry={reloadRatings}
+                      />
                     )}
 
                     <div className="flex gap-3 mt-2">
@@ -560,7 +575,10 @@ export function ClientMyBookings() {
                           Cancel registration
                         </button>
                       )}
-                      {isPast(classEnd(r)) && !classDispute && r.status !== 'CANCELLED' && !getClassDone().has(r.id) && (
+                      {/* Only while the class is still unrated — once it is
+                          rated the report offer lives on the rating strip. */}
+                      {classRated == null && isPast(classEnd(r)) && !classDispute
+                        && r.status !== 'CANCELLED' && !getClassDone().has(r.id) && (
                         <button onClick={() => setDisputeClassReg(r)}
                           className="text-xs text-red-600 font-semibold">
                           Report a problem
@@ -575,42 +593,6 @@ export function ClientMyBookings() {
         )}
       </div>
 
-      {/* "How was your class?" popup — fires after class ends */}
-      {promptClass && (
-        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
-          <div className="bg-white rounded-card w-full p-6 shadow-xl">
-            <p className="font-bold text-ink-900 text-center mb-1">How was your class?</p>
-            <p className="text-sm text-ink-500 text-center mb-5">
-              {promptClass.className} · {promptClass.gymName}
-            </p>
-            <div className="space-y-3">
-              <Button fullWidth onClick={handleMarkClassDone}>
-                <span className="inline-flex items-center justify-center gap-1.5">
-                  <Check className="w-4 h-4" /> Done
-                </span>
-              </Button>
-              <button className="w-full text-xs text-ink-500 py-2"
-                onClick={() => setPromptClass(null)}>
-                Remind me later
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* US-13b — gym rating step, shown after confirming class attendance */}
-      {ratingClass && (
-        <GymRatingPopup
-          busy={busyId === `rate-class-${ratingClass.id}`}
-          coachName={ratingClass.coachName}
-          canReviewCoach={reviewEligibility?.canReviewCoach ?? true}
-          canReviewGym={reviewEligibility?.canReviewGym ?? true}
-          onSubmit={handleSubmitGymRating}
-          onSubmitAndReport={handleSubmitGymRatingAndReport}
-          onSkip={handleSkipGymRating}
-        />
-      )}
-
       <PromptModal open={disputeClassReg !== null} title="Report a class problem"
         label="What went wrong with this class?"
         onCancel={() => setDisputeClassReg(null)}
@@ -622,7 +604,7 @@ export function ClientMyBookings() {
 
       {cancelBookingId !== null && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
-          <div className="bg-white rounded-card w-full max-w-sm p-6 shadow-xl">
+          <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-2">Cancel this booking?</p>
             <p className="text-sm text-ink-500 mb-3">This cannot be undone.</p>
             {(() => {
@@ -638,7 +620,7 @@ export function ClientMyBookings() {
               <Button fullWidth variant="outline" onClick={() => setCancelBookingId(null)}>Keep it</Button>
               <Button fullWidth disabled={busyId === `cancel-${cancelBookingId}`}
                 onClick={() => handleCancelBooking(cancelBookingId!)}
-                className="!bg-red-500 !border-red-500">
+                className="!bg-danger-fill !border-danger-fill !text-white">
                 {busyId === `cancel-${cancelBookingId}` ? 'Cancelling…' : 'Yes, cancel'}
               </Button>
             </div>
@@ -648,7 +630,7 @@ export function ClientMyBookings() {
 
       {cancelClassReg && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
-          <div className="bg-white rounded-card w-full max-w-sm p-6 shadow-xl">
+          <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-1">Cancel class registration?</p>
             <p className="text-sm text-ink-500 mb-3">
               {cancelClassReg.className} · {cancelClassReg.startTime} – {cancelClassReg.endTime}
@@ -663,104 +645,13 @@ export function ClientMyBookings() {
               <Button fullWidth variant="outline" onClick={() => setCancelClassReg(null)}>Keep it</Button>
               <Button fullWidth disabled={busyId === `cancel-class-${cancelClassReg.id}`}
                 onClick={handleCancelClass}
-                className="!bg-red-500 !border-red-500">
+                className="!bg-danger-fill !border-danger-fill !text-white">
                 {busyId === `cancel-class-${cancelClassReg.id}` ? 'Cancelling…' : 'Yes, cancel'}
               </Button>
             </div>
           </div>
         </div>
       )}
-    </div>
-  )
-}
-
-// A rating of 3 stars or below also offers a chance to report a problem —
-// mirrors the coach rating popup's low-rating threshold.
-const LOW_RATING_THRESHOLD = 3
-
-function GymRatingPopup({
-  busy, coachName, canReviewCoach, canReviewGym,
-  onSubmit, onSubmitAndReport, onSkip,
-}: {
-  busy: boolean
-  coachName: string | null
-  canReviewCoach: boolean
-  canReviewGym: boolean
-  onSubmit: (stars: number, reviewText: string) => void
-  onSubmitAndReport: (stars: number, reviewText: string) => void
-  onSkip: () => void
-}) {
-  const [stars, setStars] = useState(0)
-  const [reviewText, setReviewText] = useState('')
-  const isLowRating = stars > 0 && stars <= LOW_RATING_THRESHOLD
-
-  // A written review is capped at one per gym and one per coach, independently.
-  // The box stays as long as at least one side can still take it; the note says
-  // where it will land so a half-eligible review isn't misread as covering both.
-  const coachApplies = coachName != null && canReviewCoach
-  const canWriteReview = canReviewGym || coachApplies
-  const reviewTarget = canReviewGym && coachApplies ? `the gym and ${coachName}`
-    : canReviewGym ? 'the gym'
-    : coachApplies ? coachName
-    : null
-
-  return (
-    <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
-      <div className="bg-white rounded-card w-full p-6 shadow-xl">
-        <p className="font-bold text-ink-900 text-center mb-1">
-          {coachName ? 'Rate this class' : 'Rate this gym'}
-        </p>
-        <p className="text-sm text-ink-500 text-center mb-4">
-          How was your class? Your feedback helps other clients choose.
-        </p>
-        {/* The one star value is recorded against both the gym and the coach who
-            ran the class, so say so rather than letting it look gym-only. */}
-        {coachName && (
-          <p className="text-xs text-ink-500 text-center mb-4">
-            This rates the gym and <span className="font-medium text-ink-700">{coachName}</span>,
-            who ran the class.
-          </p>
-        )}
-        <div className="flex justify-center mb-4">
-          <StarRating value={stars} onChange={setStars} size={32} />
-        </div>
-        {canWriteReview ? (
-          <>
-            <textarea
-              value={reviewText}
-              onChange={e => setReviewText(e.target.value)}
-              placeholder="Optional written review…"
-              rows={3}
-              className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
-                         focus:border-teal-500 mb-1 resize-none"
-            />
-            <p className="text-xs text-ink-500 mb-4">Your review will be posted for {reviewTarget}.</p>
-          </>
-        ) : (
-          <p className="text-xs text-ink-500 mb-4 text-center">
-            You've already reviewed this gym{coachName ? ` and ${coachName}` : ''}, so your
-            stars are recorded without a new written review.
-          </p>
-        )}
-        <div className="space-y-3">
-          <Button fullWidth loading={busy} disabled={stars === 0} onClick={() => onSubmit(stars, reviewText)}>
-            {busy ? 'Submitting…' : (
-              <span className="inline-flex items-center justify-center gap-1.5">
-                <Check className="w-4 h-4" /> Submit rating
-              </span>
-            )}
-          </Button>
-          {isLowRating && (
-            <Button fullWidth variant="outline" disabled={busy}
-              onClick={() => onSubmitAndReport(stars, reviewText)}>
-              Submit and report an issue
-            </Button>
-          )}
-          <button className="w-full text-xs text-ink-500 py-2" onClick={onSkip}>
-            Skip
-          </button>
-        </div>
-      </div>
     </div>
   )
 }

@@ -9,8 +9,11 @@ const RING: Record<SpinnerSize, string> = {
 }
 
 const TONE: Record<SpinnerTone, string> = {
-  brand: 'border-teal-200 border-t-teal-600',
-  light: 'border-white/40 border-t-white',   // on a filled teal/red button
+  brand: 'border-border-brand-subtle border-t-brand',
+  // On a filled button. Inherits the button's own text colour, so it tracks
+  // text-on-fill automatically instead of assuming the label is white — which
+  // stopped being true once filled buttons went to dark-on-teal.
+  light: 'border-transparent border-t-current',
 }
 
 interface SpinnerProps {

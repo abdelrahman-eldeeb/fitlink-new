@@ -14,29 +14,8 @@ import { certificationsApi, CertificationResponse } from '../../api/certificatio
 import { portfolioApi } from '../../api/portfolio'
 import { ratingsApi } from '../../api/ratings'
 import type { CoachProfileResponse, PortfolioPhotoResponse, CoachRatingResponse, PackageRatingResponse } from '../../types'
+import { CertModal } from '../../components/CertModal'
 
-function CertModal({ cert, onClose }: { cert: CertificationResponse; onClose: () => void }) {
-  const isImage = cert?.pdfData?.startsWith('data:image/') ?? false
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-white">
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-ink-100 flex-shrink-0">
-        <button onClick={onClose} className="flex items-center gap-1 text-sm font-semibold text-teal-600">
-          ← Back
-        </button>
-        <p className="text-sm font-semibold text-ink-900 truncate">{cert.title}</p>
-      </div>
-      <div className="flex-1 overflow-auto bg-ink-50 flex items-start justify-center">
-        {isImage && cert.pdfData ? (
-          <img src={cert.pdfData} alt={cert.title} className="max-w-full h-auto" />
-        ) : cert.pdfData ? (
-          <iframe src={cert.pdfData} title={cert.title} className="w-full h-full border-none" style={{ minHeight: '80vh' }} />
-        ) : (
-          <p className="text-sm text-ink-500 mt-8">Document not available.</p>
-        )}
-      </div>
-    </div>
-  )
-}
 
 function InfoRow({ label, value }: { label: string; value: string | number | null | undefined }) {
   if (!value && value !== 0) return null
@@ -121,8 +100,8 @@ export function GymCoachDetail() {
         <div className="px-5 space-y-4 pb-8">
 
           <Card className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-teal-100 overflow-hidden flex items-center
-                            justify-center text-2xl font-bold text-teal-700 flex-shrink-0">
+            <div className="w-16 h-16 rounded-full bg-surface-tint-2 overflow-hidden flex items-center
+                            justify-center text-2xl font-bold text-brand flex-shrink-0">
               {coach.photoImage
                 ? <img src={coach.photoImage} alt="" className="w-full h-full object-cover" />
                 : coach.fullName.charAt(0)}
@@ -140,7 +119,7 @@ export function GymCoachDetail() {
               )}
               <div className="flex flex-wrap gap-1 mt-1">
                 {coach.offersOnline && (
-                  <span className="text-xs bg-teal-50 text-teal-700 px-2 py-0.5 rounded-pill font-medium">
+                  <span className="text-xs bg-surface-tint-1 text-brand px-2 py-0.5 rounded-pill font-medium">
                     Online available
                   </span>
                 )}
@@ -156,7 +135,7 @@ export function GymCoachDetail() {
           <Card>
             <p className="font-semibold text-ink-900 mb-2">Contact</p>
             {coach.phoneNumber ? (
-              <a href={`tel:${coach.phoneNumber}`} className="text-sm font-semibold text-teal-700 inline-flex items-center gap-1.5">
+              <a href={`tel:${coach.phoneNumber}`} className="text-sm font-semibold text-brand inline-flex items-center gap-1.5">
                 <Phone className="w-4 h-4" /> {coach.phoneNumber}
               </a>
             ) : (
@@ -213,7 +192,7 @@ export function GymCoachDetail() {
             <CollapsibleSection title="Specialties">
               <div className="flex flex-wrap gap-2 pt-3">
                 {coach.specialtyNames.map(s => (
-                  <span key={s} className="text-xs bg-teal-50 text-teal-700 px-3 py-1 rounded-pill font-medium">
+                  <span key={s} className="text-xs bg-surface-tint-1 text-brand px-3 py-1 rounded-pill font-medium">
                     {s}
                   </span>
                 ))}
@@ -228,15 +207,15 @@ export function GymCoachDetail() {
                 {certs.map(cert => (
                   <button key={cert.id} onClick={() => setViewingCert(cert)}
                     className="w-full flex items-center justify-between p-3 rounded-xl
-                               border border-ink-100 hover:border-teal-300 hover:bg-teal-50
+                               border border-ink-100 hover:border-border-brand-subtle hover:bg-surface-tint-1
                                transition-colors text-left">
                     <div className="flex items-center gap-2">
                       {cert?.pdfData?.startsWith('data:image/') ?? false
-                        ? <Image className="w-4 h-4 text-teal-600 flex-shrink-0" />
-                        : <FileText className="w-4 h-4 text-teal-600 flex-shrink-0" />}
+                        ? <Image className="w-4 h-4 text-brand flex-shrink-0" />
+                        : <FileText className="w-4 h-4 text-brand flex-shrink-0" />}
                       <p className="text-sm font-medium text-ink-900">{cert.title}</p>
                     </div>
-                    <span className="text-xs text-teal-600 font-semibold flex-shrink-0 ml-2">
+                    <span className="text-xs text-brand font-semibold flex-shrink-0 ml-2">
                       View →
                     </span>
                   </button>

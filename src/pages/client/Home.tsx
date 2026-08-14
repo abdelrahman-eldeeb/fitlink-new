@@ -36,9 +36,9 @@ function PrimaryAction({ to, label, hint, icon }: {
 }) {
   return (
     <Link to={to}
-      className="flex flex-col gap-2 p-4 rounded-card bg-white shadow-card
+      className="flex flex-col gap-2 p-4 rounded-card bg-surface shadow-card
                  hover:shadow-card-md active:scale-[0.99] transition-all">
-      <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center">
+      <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center">
         {icon}
       </div>
       <div>
@@ -138,7 +138,7 @@ export function ClientHome() {
 
       {/* Greeting */}
       <div className="px-5 mt-3 mb-5">
-        <p className="text-sm text-ink-500 inline-flex items-center gap-1.5">Hey, {firstName} <Hand className="w-4 h-4 text-teal-600" /></p>
+        <p className="text-sm text-ink-500 inline-flex items-center gap-1.5">Hey, {firstName} <Hand className="w-4 h-4 text-brand" /></p>
         <h1 className="text-xl font-bold text-ink-900">Ready to crush your goals today?</h1>
       </div>
 
@@ -165,7 +165,7 @@ export function ClientHome() {
         <div className="flex items-center justify-between mb-3">
           <p className="font-bold text-ink-900">My Schedule</p>
           <Link to="/client/bookings"
-            className="text-xs font-semibold text-teal-600">
+            className="text-xs font-semibold text-brand">
             See all →
           </Link>
         </div>
@@ -193,7 +193,11 @@ export function ClientHome() {
                         hour: '2-digit', minute: '2-digit',
                       })}
                       {coach ? ` · with ${coach.fullName}` : ''}
-                      {' · '}{b.sessionType === 'IN_PERSON' ? 'In Person' : 'Online'}
+                      {/* Slot's own flag first — sessionType alone labelled an
+                          INDIVIDUAL session Online. Same rule as My Bookings. */}
+                      {' · '}{(b.deliveryMode
+                        ? b.deliveryMode === 'ONLINE'
+                        : b.sessionType.includes('ONLINE')) ? 'Online' : 'In Person'}
                     </p>
                   </div>
                   <Badge tone={statusTone(b.status)}>{b.status}</Badge>
@@ -202,7 +206,7 @@ export function ClientHome() {
             })}
             {upcoming.length > 3 && (
               <Link to="/client/bookings"
-                className="text-xs text-center text-teal-600 font-semibold block pt-1">
+                className="text-xs text-center text-brand font-semibold block pt-1">
                 +{upcoming.length - 3} more sessions →
               </Link>
             )}
@@ -283,8 +287,8 @@ function ClassCard({ cls }: { cls: ClassScheduleResponse }) {
       to={cls.gymId ? `/client/gym/${cls.gymId}?panel=classes` : '/client/explore?tab=gyms'}
       className="w-[220px] shrink-0 snap-start block"
     >
-      <div className="rounded-card bg-white shadow-card p-3.5 h-full flex flex-col gap-1">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-teal-600">
+      <div className="rounded-card bg-surface shadow-card p-3.5 h-full flex flex-col gap-1">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-brand">
           {when.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
           {' · '}
           {when.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}

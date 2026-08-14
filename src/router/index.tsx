@@ -26,6 +26,7 @@ import { ClientMyBookings } from '../pages/client/MyBookings'
 import { ClientGymDetail } from '../pages/client/GymDetail'
 import { ClientGymTour } from '../pages/client/GymTour'
 import { ClientHealth } from '../pages/client/Health'
+import { ClientWorkouts } from '../pages/client/Workouts'
 import { ClientCredit } from '../pages/client/Credit'
 import { ClientMyPackages } from '../pages/client/MyPackages'
 import { ClientMyMemberships } from '../pages/client/MyMemberships'
@@ -62,6 +63,8 @@ import { GymClasses } from '../pages/gym/Classes'
 import { GymBrowseCoaches } from '../pages/gym/BrowseCoaches'
 import { GymCoaches } from '../pages/gym/Coaches'
 import { GymCoachDetail } from '../pages/gym/CoachDetail'
+import { GymCoachBookings } from '../pages/gym/CoachBookings'
+import { PenaltyPay } from '../pages/PenaltyPay'
 import { GymClientDetail } from '../pages/gym/ClientDetail'
 import { GymRevenue } from '../pages/gym/Revenue'
 import { GymTour } from '../pages/gym/Tour'
@@ -112,6 +115,8 @@ const router = createBrowserRouter([
       { path: 'coach/:coachProfileId',         element: <ClientCoachDetail /> },
       { path: 'coach/:coachProfileId/book',    element: <ClientBookSlot /> },
       { path: 'coach/:coachProfileId/confirm', element: <ClientConfirmBooking /> },
+      /* One payment screen for every card charge — a session, a class place, or
+         a penalty balance. The segment says which; the state carries the rest. */
       { path: 'pay/:bookingId',                element: <ClientPay /> },
       { path: 'booking-confirmed/:bookingId',  element: <ClientBookingConfirmed /> },
       { path: 'class-pay/:classScheduleId',    element: <ClientClassPay /> },
@@ -120,6 +125,7 @@ const router = createBrowserRouter([
       { path: 'gym/:gymId',                    element: <ClientGymDetail /> },
       { path: 'gym/:gymId/tour',               element: <ClientGymTour /> },
       { path: 'health',                        element: <ClientHealth /> },
+      { path: 'workouts',                      element: <ClientWorkouts /> },
       { path: 'credit',                        element: <ClientCredit /> },
       { path: 'packages',                      element: <ClientMyPackages /> },
       { path: 'memberships',                   element: <ClientMyMemberships /> },
@@ -158,6 +164,7 @@ const router = createBrowserRouter([
       { path: 'invitations',                     element: <Navigate to="/coach/hiring?tab=invites" replace /> },
       { path: 'classes',                         element: <CoachMyClasses /> },
       { path: 'earnings',                        element: <CoachEarnings /> },
+      { path: 'penalty-pay',                     element: <PenaltyPay payer="COACH" /> },
       { path: 'profile',                         element: <CoachProfile /> },
     ],
   },
@@ -176,6 +183,7 @@ const router = createBrowserRouter([
       { path: 'browse-coaches', element: <GymBrowseCoaches /> },
       { path: 'coaches',        element: <GymCoaches /> },
       { path: 'coaches/:coachProfileId', element: <GymCoachDetail /> },
+      { path: 'coaches/:coachProfileId/bookings', element: <GymCoachBookings /> },
       { path: 'clients/:clientProfileId/profile', element: <GymClientDetail /> },
       { path: 'memberships',    element: <GymMemberships /> },
       { path: 'packages',       element: <GymPackages /> },
@@ -184,6 +192,7 @@ const router = createBrowserRouter([
       { path: 'revenue',        element: <GymRevenue /> },
       { path: 'attendance',     element: <GymAttendance /> },
       { path: 'tour',           element: <GymTour /> },
+      { path: 'penalty-pay',    element: <PenaltyPay payer="GYM" /> },
       { path: 'profile',        element: <GymProfile /> },
     ],
   },

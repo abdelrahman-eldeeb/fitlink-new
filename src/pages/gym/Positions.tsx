@@ -37,6 +37,8 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
   const [requiredCount, setRequiredCount] = useState('1')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  // Controlled so the empty state below can open the form that fills it.
+  const [postOpen, setPostOpen] = useState(false)
 
   // Per-position "browse coaches to invite" panel
   const [invitingForPosition, setInvitingForPosition] = useState<number | null>(null)
@@ -175,7 +177,7 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
         <>
           <TopHeader title="Hiring" subtitle="Post positions, review applications" showBack={false} />
           <div className="px-5 -mt-1 mb-3">
-            <Link to="/gym/browse-coaches" className="text-sm text-teal-700 font-semibold">
+            <Link to="/gym/browse-coaches" className="text-sm text-brand font-semibold">
               Browse coach profiles →
             </Link>
           </div>
@@ -184,7 +186,8 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
       <div className="px-5 space-y-4 pb-6 pt-4">
         {error && <ErrorBanner message={error} />}
 
-        <CollapsibleSection title="Post a position">
+        <CollapsibleSection title="Post a position"
+          open={postOpen} onOpenChange={setPostOpen}>
           <form onSubmit={handleCreate} className="space-y-3 pt-3">
             <TextField label="Title" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="S&C Trainer" />
             <SelectField label="Specialty (optional)" value={specialtyId} onChange={(e) => setSpecialtyId(e.target.value ? Number(e.target.value) : '')}>
@@ -210,7 +213,10 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
         <CollapsibleSection title="Your positions">
           <div className="pt-3">
           {positions.length === 0 ? (
-            <EmptyState icon={<Briefcase className="w-6 h-6 text-teal-600" />} title="No positions posted yet" />
+            <EmptyState icon={<Briefcase className="w-6 h-6 text-brand" />}
+              title="No positions posted yet"
+              description="Post one and coaches can apply, or you can invite them directly."
+              action={{ label: 'Post a position', onClick: () => setPostOpen(true) }} />
           ) : (
             <div className="space-y-2">
               {positions.map((p) => {
@@ -229,11 +235,11 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
 
                     <div className="flex gap-4 mt-2">
                       <button onClick={() => expand(p.id)}
-                        className="text-xs text-teal-700 font-semibold">
+                        className="text-xs text-brand font-semibold">
                         {expandedId === p.id ? 'Hide applicants ↑' : 'View applicants →'}
                       </button>
                       <button onClick={() => toggleInvitePanel(p.id)}
-                        className="text-xs text-teal-700 font-semibold">
+                        className="text-xs text-brand font-semibold">
                         {invitingForPosition === p.id ? 'Hide browse coaches ↑' : 'Browse coaches →'}
                       </button>
                       {p.status === 'OPEN' && (
@@ -256,7 +262,7 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
                                   <p className="text-sm font-medium text-ink-900">{a.coachFullName}</p>
                                   {a.coachPhoneNumber && (
                                     <a href={`tel:${a.coachPhoneNumber}`}
-                                      className="text-xs text-teal-700 font-medium inline-flex items-center gap-1">
+                                      className="text-xs text-brand font-medium inline-flex items-center gap-1">
                                       <Phone className="w-3.5 h-3.5" /> {a.coachPhoneNumber}
                                     </a>
                                   )}
@@ -265,7 +271,7 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
                                   <div className="flex gap-2">
                                     <button
                                       onClick={() => review(a.id, 'ACCEPTED', p.id)}
-                                      className="text-xs font-semibold text-teal-700"
+                                      className="text-xs font-semibold text-brand"
                                     >
                                       Accept
                                     </button>
@@ -297,12 +303,12 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
                             value={coachSearch}
                             onChange={(e) => setCoachSearch(e.target.value)}
                             placeholder="Name or city"
-                            className="flex-1 h-10 px-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-teal-500"
+                            className="flex-1 h-10 px-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-border-brand"
                           />
                           <select
                             value={coachSpecialtyId}
                             onChange={(e) => setCoachSpecialtyId(e.target.value ? Number(e.target.value) : '')}
-                            className="h-10 px-2 rounded-pill border border-ink-300 text-sm outline-none focus:border-teal-500"
+                            className="h-10 px-2 rounded-pill border border-ink-300 text-sm outline-none focus:border-border-brand"
                           >
                             <option value="">Any specialty</option>
                             {specialties.map((s) => (
@@ -323,7 +329,7 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
                                 </div>
                                 <button
                                   onClick={() => setInvitingCoach({ coach: c, positionId: p.id })}
-                                  className="text-xs font-semibold text-teal-700"
+                                  className="text-xs font-semibold text-brand"
                                 >
                                   Invite
                                 </button>

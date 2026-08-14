@@ -68,7 +68,7 @@ export function AdminDashboard() {
             {PERIODS.map(p => (
               <button key={p.value} onClick={() => setPeriod(p.value)}
                 className={`px-2.5 h-7 rounded-pill text-xs font-medium border ${
-                  period === p.value ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-600'
+                  period === p.value ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
                 }`}>
                 {p.label}
               </button>
@@ -77,7 +77,7 @@ export function AdminDashboard() {
         </div>
         {metricsLoading || !metrics ? <SkeletonStats tiles={4} /> : (
           <>
-            <Card className="!bg-teal-600 text-white">
+            <Card className="!bg-brand-fill text-on-fill">
               <p className="text-xs font-semibold uppercase opacity-80">Total revenue</p>
               <p className="text-3xl font-bold mt-1">{formatEGP(metrics.totalRevenue)}</p>
             </Card>
@@ -132,7 +132,7 @@ export function AdminDashboard() {
 function StatCard({ label, count }: { label: string; count: number }) {
   return (
     <Card className="text-center py-4">
-      <p className="text-3xl font-bold text-teal-600">{count}</p>
+      <p className="text-3xl font-bold text-brand">{count}</p>
       <p className="text-xs text-ink-500 mt-1">{label}</p>
     </Card>
   )

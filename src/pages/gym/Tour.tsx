@@ -4,6 +4,7 @@ import { Card } from '../../components/Card'
 import { EmptyState } from '../../components/EmptyState'
 import { PanoramaViewer } from '../../components/PanoramaViewer'
 import { SectionBody } from '../../components/SectionBody'
+import { SkeletonMedia } from '../../components/Skeleton'
 import { useSection } from '../../lib/useSection'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
@@ -35,7 +36,7 @@ export function GymTour() {
     <div>
       <TopHeader title="360° Tour" subtitle="What visitors see when they explore your gym" showBack={false} />
       <div className="px-5 space-y-3 pb-8">
-        <SectionBody section={areasSection} rows={2}>
+        <SectionBody section={areasSection} skeleton={<SkeletonMedia />}>
           {areas.length === 0 || !current ? (
             <EmptyState
               icon="🌐"
@@ -49,7 +50,7 @@ export function GymTour() {
                   {areas.map(a => (
                     <button key={a.id} onClick={() => setCurrentAreaId(a.id)}
                       className={`shrink-0 px-3 h-11 rounded-pill text-xs font-medium border ${
-                        current.id === a.id ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-600'
+                        current.id === a.id ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
                       }`}>
                       {a.areaName}
                     </button>

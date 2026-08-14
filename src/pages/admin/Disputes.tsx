@@ -13,6 +13,16 @@ import type { DisputeResponse } from '../../types'
 
 type ResolveTarget = { disputeId: number; refundIssued: boolean } | null
 
+/** Exactly one target id is set — see ck_disputes_one_source. Resolving and
+ *  refunding work the same for all four; only the label differs. */
+function disputeKind(d: DisputeResponse) {
+  if (d.bookingId != null)            return 'Session dispute'
+  if (d.classRegistrationId != null)  return 'Class dispute'
+  if (d.clientPackageId != null)      return 'Package dispute'
+  if (d.clientMembershipId != null)   return 'Membership dispute'
+  return 'Dispute'
+}
+
 export function AdminDisputes() {
   const [disputes, setDisputes] = useState<DisputeResponse[]>([])
   const [loading, setLoading] = useState(true)
@@ -60,19 +70,21 @@ export function AdminDisputes() {
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
         {disputes.length === 0 ? (
-          <EmptyState icon={<Scale className="w-6 h-6 text-teal-600" />} title="No open disputes" />
+          <EmptyState icon={<Scale className="w-6 h-6 text-brand" />} title="No open disputes" />
         ) : (
           <div className="space-y-3 mt-3">
             {disputes.map((d) => (
               <Card key={d.id}>
                 <p className="text-xs font-semibold text-ink-700">
-                  {d.bookingId != null
-                    ? `${d.coachName ?? 'Unknown coach'} ↔ ${d.clientName ?? 'Unknown client'}`
+                  {/* A session or package dispute is against a coach, so it
+                      names the coach; a class or membership one is against a
+                      gym. Keyed off coachName rather than the id so a new kind
+                      can't silently fall into the gym branch. */}
+                  {d.coachName != null
+                    ? `${d.coachName} ↔ ${d.clientName ?? 'Unknown client'}`
                     : `${d.clientName ?? 'Unknown client'} · ${d.gymName ?? 'Unknown gym'}`}
                 </p>
-                <p className="text-xs text-ink-500">
-                  {d.bookingId != null ? 'Session dispute' : 'Class dispute'}
-                </p>
+                <p className="text-xs text-ink-500">{disputeKind(d)}</p>
                 <p className="text-sm text-ink-900 mt-1">{d.reason}</p>
                 <div className="flex gap-2 mt-3">
                   <Button

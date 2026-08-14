@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Camera, Check, ChevronRight, ClipboardList, Shuffle, View } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
+import { ThemeToggle } from '../../components/ThemeToggle'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TextField, TextArea, SelectField } from '../../components/Fields'
@@ -35,7 +36,7 @@ function SetupLink({
   return (
     <Link to={to}>
       <Card className="flex items-center gap-3 py-3 hover:shadow-card-md transition-shadow">
-        <div className="w-9 h-9 rounded-xl bg-teal-50 flex items-center justify-center flex-shrink-0">
+        <div className="w-9 h-9 rounded-xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
           {icon}
         </div>
         <div className="min-w-0 flex-1">
@@ -71,6 +72,7 @@ const GOVERNORATES = [
 
 export function GymProfile() {
   const { user, profileId, logout } = useAuth()
+  const navigate = useNavigate()
   const [gym, setGym] = useState<GymResponse | null>(null)
   const { showToast } = useToast()
   const [businessName, setBusinessName] = useState('')
@@ -110,7 +112,6 @@ export function GymProfile() {
   const [penaltyCharges, setPenaltyCharges] = useState<PenaltyChargeResponse[]>([])
   const [compensation, setCompensation] = useState<PenaltyChargeResponse[]>([])
   const [redeeming, setRedeeming] = useState(false)
-  const [payingOff, setPayingOff] = useState(false)
 
   useEffect(() => {
     if (!profileId) return
@@ -167,22 +168,6 @@ export function GymProfile() {
       setError(err instanceof ApiError ? err.message : 'Could not save the payout split.')
     } finally {
       setSavingShare(false)
-    }
-  }
-
-  /** Settles a negative balance. Debt blocks scheduling classes, so this is
-   *  the way back rather than a convenience. */
-  async function handlePayOff() {
-    if (!profileId) return
-    setPayingOff(true)
-    setError(null)
-    try {
-      const { balance } = await penaltyApi.payOffGym(profileId)
-      setPenaltyBalance(balance)
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not settle your balance.')
-    } finally {
-      setPayingOff(false)
     }
   }
 
@@ -358,13 +343,13 @@ export function GymProfile() {
           <div className="pt-3 space-y-2">
             <SetupLink to="/gym/packages" label="Coach packages"
               description="Session bundles clients can buy from your coaches"
-              icon={<ClipboardList className="w-[18px] h-[18px] text-teal-600" />} />
+              icon={<ClipboardList className="w-[18px] h-[18px] text-brand" />} />
             <SetupLink to="/gym/pending-assignments" label="Random assignments"
               description="Bookings waiting for you to pick the coach"
-              icon={<Shuffle className="w-[18px] h-[18px] text-teal-600" />} />
+              icon={<Shuffle className="w-[18px] h-[18px] text-brand" />} />
             <SetupLink to="/gym/tour" label="360° tour"
               description="Panorama photos shown on your venue page"
-              icon={<View className="w-[18px] h-[18px] text-teal-600" />} />
+              icon={<View className="w-[18px] h-[18px] text-brand" />} />
           </div>
         </CollapsibleSection>
 
@@ -376,12 +361,12 @@ export function GymProfile() {
               return (
                 <Card className="flex flex-col items-center text-center py-8">
                   <div className={`w-14 h-14 rounded-full flex items-center justify-center mb-3 ${
-                    owed ? 'bg-red-50' : 'bg-teal-50'
+                    owed ? 'bg-red-50' : 'bg-surface-tint-1'
                   }`}>
                     <WalletIcon active size={26} />
                   </div>
                   <p className="text-sm text-ink-500">{owed ? 'Amount Owed' : 'Available Balance'}</p>
-                  <p className={`text-3xl font-bold mt-1 ${owed ? 'text-red-600' : 'text-teal-700'}`}>
+                  <p className={`text-3xl font-bold mt-1 ${owed ? 'text-red-600' : 'text-brand'}`}>
                     {formatEGP(Math.abs(balance))}
                   </p>
                   {balance > 0 && (
@@ -394,8 +379,9 @@ export function GymProfile() {
                       <p className="text-xs text-red-600 mt-3 max-w-[15rem]">
                         Scheduling classes is paused until this is settled.
                       </p>
-                      <Button className="mt-3 px-8" loading={payingOff} onClick={handlePayOff}>
-                        {payingOff ? 'Paying…' : 'Pay now'}
+                      <Button className="mt-3 px-8"
+                        onClick={() => navigate('/gym/penalty-pay', { state: { owed: balance } })}>
+                        Pay now
                       </Button>
                     </>
                   )}
@@ -458,14 +444,14 @@ export function GymProfile() {
           <div className="flex gap-3">
             <button onClick={() => handleSetAutoAssign(true)} disabled={savingAssignMode}
               className={`flex-1 py-3 rounded-card border-2 text-sm font-semibold transition-colors ${
-                autoAssignCoaches ? 'border-teal-600 bg-teal-50 text-teal-700' : 'border-ink-200 text-ink-900'
+                autoAssignCoaches ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
               }`}>
               Auto-assign
               <span className="block text-xs font-normal text-ink-500 mt-0.5">Random, instantly</span>
             </button>
             <button onClick={() => handleSetAutoAssign(false)} disabled={savingAssignMode}
               className={`flex-1 py-3 rounded-card border-2 text-sm font-semibold transition-colors ${
-                !autoAssignCoaches ? 'border-teal-600 bg-teal-50 text-teal-700' : 'border-ink-200 text-ink-900'
+                !autoAssignCoaches ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
               }`}>
               Manual
               <span className="block text-xs font-normal text-ink-500 mt-0.5">I'll choose</span>
@@ -485,7 +471,7 @@ export function GymProfile() {
                 value={individualPrice}
                 onChange={(e) => setIndividualPrice(e.target.value)}
                 placeholder="0.00"
-                className="flex-1 h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                className="flex-1 h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
             </div>
             <Button fullWidth className="mt-3" disabled={savingPrice || !individualPrice}
               onClick={handleSaveIndividualPrice}>
@@ -532,7 +518,7 @@ export function GymProfile() {
                         value={coachShare}
                         onChange={e => { setCoachShare(e.target.value); setShareSaved(false) }}
                         placeholder="e.g. 60"
-                        className="flex-1 h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                        className="flex-1 h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                       <span className="text-xs text-ink-400">% per session</span>
                     </div>
                   </div>
@@ -560,6 +546,8 @@ export function GymProfile() {
             </div>
           )}
         </CollapsibleSection>
+
+        <ThemeToggle />
 
         <Button variant="ghost" fullWidth onClick={logout}>Sign Out</Button>
       </div>

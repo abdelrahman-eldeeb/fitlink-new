@@ -32,9 +32,9 @@ function isImage(raw: string) { return !!raw && raw.startsWith('data:image/') }
 function DocumentViewer({ title, raw, onClose }: { title: string; raw: string; onClose: () => void }) {
   const url = toDataUrl(raw)
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-white">
+    <div className="fixed inset-0 z-50 flex flex-col bg-surface">
       <div className="flex items-center gap-3 px-4 py-3 border-b border-ink-100 flex-shrink-0">
-        <button onClick={onClose} className="flex items-center gap-1 text-sm font-semibold text-teal-600">
+        <button onClick={onClose} className="flex items-center gap-1 text-sm font-semibold text-brand">
           ← Back
         </button>
         <p className="text-sm font-semibold text-ink-900 truncate">{title}</p>
@@ -121,8 +121,8 @@ function CoachCard({
       {/* Header row */}
       <div className="flex justify-between items-start mb-2">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-teal-100 flex items-center justify-center
-                          text-sm font-bold text-teal-700 flex-shrink-0">
+          <div className="w-10 h-10 rounded-full bg-surface-tint-2 flex items-center justify-center
+                          text-sm font-bold text-brand flex-shrink-0">
             {coach.fullName.charAt(0)}
           </div>
           <div>
@@ -136,7 +136,7 @@ function CoachCard({
       {/* Expand / collapse toggle */}
       <button
         onClick={loadProfile}
-        className="text-xs font-semibold text-teal-600 mb-3"
+        className="text-xs font-semibold text-brand mb-3"
       >
         {expanded ? '▲ Hide profile' : '▼ View full profile'}
       </button>
@@ -193,7 +193,7 @@ function CoachCard({
               <div className="flex flex-wrap gap-1.5">
                 {coach.specialtyNames.map(s => (
                   <span key={s}
-                    className="text-xs bg-teal-50 text-teal-700 px-2 py-0.5 rounded-pill font-medium">
+                    className="text-xs bg-surface-tint-1 text-brand px-2 py-0.5 rounded-pill font-medium">
                     {s}
                   </span>
                 ))}
@@ -214,7 +214,7 @@ function CoachCard({
               <div className="space-y-2">
                 {certs.map(cert => (
                   <div key={cert.id}
-                    className="flex items-center justify-between bg-white rounded-xl p-2 border border-ink-100">
+                    className="flex items-center justify-between bg-surface rounded-xl p-2 border border-ink-100">
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium text-ink-900 truncate">{cert.title}</p>
                       <p className="text-[10px] text-ink-500">
@@ -229,7 +229,7 @@ function CoachCard({
                         {cert.status}
                       </Badge>
                       <button onClick={() => viewCert(cert.id)}
-                        className="text-[10px] font-semibold text-teal-700 underline">
+                        className="text-[10px] font-semibold text-brand underline">
                         View
                       </button>
                     </div>
@@ -254,7 +254,7 @@ function CoachCard({
       )}
       {coach.approvalStatus !== 'PENDING' && (
         <p className={`text-xs font-medium text-center py-1 inline-flex items-center justify-center gap-1 w-full ${
-          coach.approvalStatus === 'APPROVED' ? 'text-teal-600' : 'text-red-600'
+          coach.approvalStatus === 'APPROVED' ? 'text-brand' : 'text-red-600'
         }`}>
           {coach.approvalStatus === 'APPROVED'
             ? <><Check className="w-3.5 h-3.5" /> Approved</>
@@ -322,7 +322,7 @@ export function AdminCoaches() {
         {error && <ErrorBanner message={error} />}
 
         {loading ? <SkeletonList rows={3} /> : coaches.length === 0 ? (
-          <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No coaches pending" />
+          <EmptyState icon={<Dumbbell className="w-6 h-6 text-brand" />} title="No coaches pending" />
         ) : (
           <div className="space-y-3">
             {coaches.map(c => (

@@ -59,7 +59,7 @@ export function AdminClassIssues() {
       <div className="px-5 pb-8">
         {error && <ErrorBanner message={error} />}
         {issues.length === 0 ? (
-          <EmptyState icon={<AlertTriangle className="w-6 h-6 text-teal-600" />} title="No open issues" />
+          <EmptyState icon={<AlertTriangle className="w-6 h-6 text-brand" />} title="No open issues" />
         ) : (
           <div className="space-y-3">
             {issues.map(i => (

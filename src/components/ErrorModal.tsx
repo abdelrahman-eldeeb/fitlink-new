@@ -45,7 +45,7 @@ export function ErrorModal({
       aria-label={title}
       className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-6"
     >
-      <div className="bg-white rounded-card w-full max-w-sm p-5">
+      <div className="bg-surface rounded-card w-full max-w-sm p-5">
         <p className="font-semibold text-ink-900 mb-2">{title}</p>
         <p className="text-sm text-ink-600 leading-relaxed">{message}</p>
         <div className="flex gap-2 mt-4">

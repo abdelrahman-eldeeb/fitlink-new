@@ -14,7 +14,7 @@ export function Card({
   return (
     <div
       className={[
-        'bg-white rounded-card',
+        'bg-surface rounded-card',
         shadow === 'sm' ? 'shadow-card' : 'shadow-card-md',
         padded ? 'p-4' : '',
         className,

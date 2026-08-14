@@ -39,7 +39,7 @@ export function SkeletonText({ lines = 3, className = '' }: { lines?: number; cl
 /** Matches <Card padded> — avatar/thumb, title line, two body lines. */
 export function SkeletonCard({ lines = 2 }: { lines?: number }) {
   return (
-    <div className="bg-white rounded-card shadow-card p-4 flex gap-3">
+    <div className="bg-surface rounded-card shadow-card p-4 flex gap-3">
       <Skeleton className="w-12 h-12 rounded-2xl shrink-0" />
       <div className="flex-1 space-y-2 pt-1">
         <Skeleton className="h-3.5 w-1/2 rounded-full" />
@@ -60,12 +60,53 @@ export function SkeletonList({ rows = 4, className = '' }: { rows?: number; clas
   )
 }
 
+/**
+ * Compact rows — a label and a value per line, no avatar.
+ *
+ * The card list is the wrong placeholder for a log: weight entries, penalty
+ * charges and health notes are one dense line each, so <SkeletonList /> loads a
+ * page of tall avatar cards into a space that fills with short rows, and the
+ * layout jumps the moment the data lands.
+ */
+export function SkeletonRows({ rows = 3, className = '' }: { rows?: number; className?: string }) {
+  return (
+    <div role="status" aria-busy="true" aria-label="Loading" className={`space-y-3 ${className}`}>
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="flex items-center justify-between gap-3">
+          <Skeleton className="h-3 w-28 rounded-full" />
+          <Skeleton className="h-4 w-16 rounded-lg" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** A chart block over its rows — the shape a log-with-a-graph loads into. */
+export function SkeletonChart({ rows = 2, className = '' }: { rows?: number; className?: string }) {
+  return (
+    <div role="status" aria-busy="true" aria-label="Loading" className={`space-y-3 ${className}`}>
+      <Skeleton className="h-32 w-full rounded-card" />
+      <SkeletonRows rows={rows} />
+    </div>
+  )
+}
+
+/** A single wide media block — a panorama, a cover photo. */
+export function SkeletonMedia({ className = '' }: { className?: string }) {
+  return (
+    <div role="status" aria-busy="true" aria-label="Loading" className={`space-y-2 ${className}`}>
+      <Skeleton className="h-9 w-40 rounded-pill" />
+      <Skeleton className="w-full rounded-card" style={{ aspectRatio: '16 / 9' }} />
+    </div>
+  )
+}
+
 /** Stat tiles — the shape the dashboards (revenue, earnings, attendance) load into. */
 export function SkeletonStats({ tiles = 4, className = '' }: { tiles?: number; className?: string }) {
   return (
     <div role="status" aria-busy="true" aria-label="Loading" className={`grid grid-cols-2 gap-3 ${className}`}>
       {Array.from({ length: tiles }).map((_, i) => (
-        <div key={i} className="bg-white rounded-card shadow-card p-4 space-y-2">
+        <div key={i} className="bg-surface rounded-card shadow-card p-4 space-y-2">
           <Skeleton className="h-3 w-20 rounded-full" />
           <Skeleton className="h-6 w-24 rounded-lg" />
         </div>

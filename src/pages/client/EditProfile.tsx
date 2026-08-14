@@ -84,15 +84,27 @@ export function ClientEditProfile() {
   }, [user])
 
   /** The picker adds one entry at a time; the list below is what gets saved. */
+  /* Both add buttons used to return silently when there was nothing to add or
+     the entry was already listed, which read as a dead button — the list is
+     the only feedback they have, and it doesn't change in either case. */
   function addTrainer() {
     const entry: TrainingBackgroundEntry | null =
       coachMode === 'app' && selectedCoach ? { id: selectedCoach.id, name: selectedCoach.name }
       : coachMode === 'other' && previousTrainerOther.trim() ? { id: null, name: previousTrainerOther.trim() }
       : null
-    if (!entry) return
-    if (trainers.some(t => t.id === entry.id && t.name === entry.name)) return
+    if (!entry) {
+      showToast(coachMode === 'app'
+        ? 'Pick a coach from the list first.'
+        : 'Type a coach name first.', 'error')
+      return
+    }
+    if (trainers.some(t => t.id === entry.id && t.name === entry.name)) {
+      showToast(`${entry.name} is already in your list.`, 'error')
+      return
+    }
     setTrainers(prev => [...prev, entry])
     setSelectedCoach(null); setCoachSearch(''); setPreviousTrainerOther('')
+    showToast(`Added ${entry.name}`)
   }
 
   function addGym() {
@@ -100,10 +112,19 @@ export function ClientEditProfile() {
       gymMode === 'app' && selectedGym ? { id: selectedGym.id, name: selectedGym.name }
       : gymMode === 'other' && trainsAtGymOther.trim() ? { id: null, name: trainsAtGymOther.trim() }
       : null
-    if (!entry) return
-    if (trainingGyms.some(g => g.id === entry.id && g.name === entry.name)) return
+    if (!entry) {
+      showToast(gymMode === 'app'
+        ? 'Pick a gym from the list first.'
+        : 'Type a gym name first.', 'error')
+      return
+    }
+    if (trainingGyms.some(g => g.id === entry.id && g.name === entry.name)) {
+      showToast(`${entry.name} is already in your list.`, 'error')
+      return
+    }
     setTrainingGyms(prev => [...prev, entry])
     setSelectedGym(null); setGymSearch(''); setTrainsAtGymOther('')
+    showToast(`Added ${entry.name}`)
   }
 
   function toggleGoal(id: number) {
@@ -229,7 +250,7 @@ export function ClientEditProfile() {
       <TopHeader title="My Profile" />
       <div className="px-5 space-y-4 pb-6">
         <Card className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-full bg-teal-100 flex items-center justify-center text-xl font-bold text-teal-700 flex-shrink-0">
+          <div className="w-14 h-14 rounded-full bg-surface-tint-2 flex items-center justify-center text-xl font-bold text-brand flex-shrink-0">
             {user?.fullName.charAt(0)}
           </div>
           <div className="flex-1 min-w-0">
@@ -272,7 +293,7 @@ export function ClientEditProfile() {
                 onClick={() => toggleGoal(s.id)}
                 className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
                   fitnessGoals.has(s.id)
-                    ? 'bg-teal-600 text-white border-teal-600'
+                    ? 'bg-brand-fill text-on-fill border-border-brand'
                     : 'border-ink-300 text-ink-700'
                 }`}
               >
@@ -296,14 +317,14 @@ export function ClientEditProfile() {
           <div className="flex gap-3">
             <button onClick={() => handleSetBlockCoachInquiries(false)} disabled={savingBlock}
               className={`flex-1 py-3 rounded-card border-2 text-sm font-semibold transition-colors ${
-                !blockCoachInquiries ? 'border-teal-600 bg-teal-50 text-teal-700' : 'border-ink-200 text-ink-900'
+                !blockCoachInquiries ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
               }`}>
               Open to inquiries
               <span className="block text-xs font-normal text-ink-500 mt-0.5">Coaches can contact you</span>
             </button>
             <button onClick={() => handleSetBlockCoachInquiries(true)} disabled={savingBlock}
               className={`flex-1 py-3 rounded-card border-2 text-sm font-semibold transition-colors ${
-                blockCoachInquiries ? 'border-teal-600 bg-teal-50 text-teal-700' : 'border-ink-200 text-ink-900'
+                blockCoachInquiries ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
               }`}>
               Blocked
               <span className="block text-xs font-normal text-ink-500 mt-0.5">No new inquiries</span>
@@ -319,8 +340,8 @@ export function ClientEditProfile() {
             <div className="flex flex-wrap gap-2 mb-3">
               {trainers.map((e, i) => (
                 <span key={`${e.id ?? 'other'}-${i}`}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium bg-teal-50
-                             text-teal-700 border border-teal-100 rounded-pill px-3 py-1.5">
+                  className="inline-flex items-center gap-1.5 text-xs font-medium bg-surface-tint-1
+                             text-brand border border-border-brand-subtle rounded-pill px-3 py-1.5">
                   {e.name}
                   <button onClick={() => setTrainers(prev => prev.filter((_, j) => j !== i))}
                     aria-label={`Remove ${e.name}`} className="text-teal-700/70">×</button>
@@ -333,7 +354,7 @@ export function ClientEditProfile() {
               <button key={m}
                 onClick={() => { setCoachMode(m); setSelectedCoach(null); setCoachSearch('') }}
                 className={`flex-1 h-11 rounded-pill text-xs font-medium border ${
-                  coachMode === m ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-600'
+                  coachMode === m ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
                 }`}>
                 {m === 'app' ? 'FitLink Coach' : 'Other'}
               </button>
@@ -354,7 +375,7 @@ export function ClientEditProfile() {
                   value={coachSearch}
                   onChange={(e) => setCoachSearch(e.target.value)}
                   placeholder="Search coach by name"
-                  className="w-full h-10 px-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-teal-500 mb-2"
+                  className="w-full h-10 px-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-border-brand mb-2"
                 />
                 <div className="space-y-1">
                   {coachResults.map((c) => (
@@ -395,8 +416,8 @@ export function ClientEditProfile() {
             <div className="flex flex-wrap gap-2 mb-3">
               {trainingGyms.map((e, i) => (
                 <span key={`${e.id ?? 'other'}-${i}`}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium bg-teal-50
-                             text-teal-700 border border-teal-100 rounded-pill px-3 py-1.5">
+                  className="inline-flex items-center gap-1.5 text-xs font-medium bg-surface-tint-1
+                             text-brand border border-border-brand-subtle rounded-pill px-3 py-1.5">
                   {e.name}
                   <button onClick={() => setTrainingGyms(prev => prev.filter((_, j) => j !== i))}
                     aria-label={`Remove ${e.name}`} className="text-teal-700/70">×</button>
@@ -409,7 +430,7 @@ export function ClientEditProfile() {
               <button key={m}
                 onClick={() => { setGymMode(m); setSelectedGym(null); setGymSearch('') }}
                 className={`flex-1 h-11 rounded-pill text-xs font-medium border ${
-                  gymMode === m ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-600'
+                  gymMode === m ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
                 }`}>
                 {m === 'app' ? 'FitLink Gym' : 'Other'}
               </button>
@@ -430,7 +451,7 @@ export function ClientEditProfile() {
                   value={gymSearch}
                   onChange={(e) => setGymSearch(e.target.value)}
                   placeholder="Search gym by name"
-                  className="w-full h-10 px-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-teal-500 mb-2"
+                  className="w-full h-10 px-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-border-brand mb-2"
                 />
                 <div className="space-y-1">
                   {gymResults.map((g) => (

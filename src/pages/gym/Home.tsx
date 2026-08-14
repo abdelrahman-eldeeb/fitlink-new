@@ -1,12 +1,16 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CalendarPlus, Plus } from 'lucide-react'
+import { NotificationBell } from '../../components/NotificationBell'
+import { FLLogo } from '../../components/Logo'
 import { useAuth } from '../../context/AuthContext'
 import { useSection } from '../../lib/useSection'
 import { gymsApi } from '../../api/gyms'
 import { schedulesApi } from '../../api/schedules'
 import { membershipsApi } from '../../api/memberships'
 import { Card } from '../../components/Card'
+import { PendingCashPayments } from '../../components/PendingCashPayments'
+import { cashPaymentsApi } from '../../api/cashPayments'
 import { Badge, statusTone } from '../../components/Badge'
 import { SectionBody } from '../../components/SectionBody'
 import { SkeletonList, SkeletonStats } from '../../components/Skeleton'
@@ -47,7 +51,7 @@ function PeriodPills({
       {DASHBOARD_PERIODS.map(p => (
         <button key={p} onClick={() => onChange(p)}
           className={`px-2.5 h-8 rounded-pill text-xs font-medium border ${
-            value === p ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-600'
+            value === p ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
           }`}>
           {periodLabel(p)}
         </button>
@@ -70,7 +74,7 @@ function SectionHeading({ title, children }: { title: string; children?: React.R
 function CtaLink({ to, children }: { to: string; children: React.ReactNode }) {
   return (
     <Link to={to}
-      className="w-full h-11 mt-3 rounded-pill border border-teal-600 text-teal-700 text-sm
+      className="w-full h-11 mt-3 rounded-pill border border-border-brand text-brand text-sm
                  font-semibold flex items-center justify-center gap-2">
       {children}
     </Link>
@@ -144,7 +148,15 @@ export function GymHome() {
 
   return (
     <div className="pb-4">
-      <div className="px-5 pt-6 pb-2">
+      {/* Same top bar the client's Home has. The inbox is keyed by user id, not
+          role, so class-registration, dispute and penalty messages were already
+          landing in the manager's — there was just nowhere to read them. */}
+      <div className="flex items-center justify-between px-5 pt-6 pb-2">
+        <FLLogo size={32} />
+        <NotificationBell />
+      </div>
+
+      <div className="px-5 mt-3 pb-2">
         <p className="text-sm text-ink-500">Gym Dashboard</p>
         <div className="flex items-center gap-2 mt-1">
           <h1 className="text-xl font-bold text-ink-900">{gym?.businessName}</h1>
@@ -163,6 +175,24 @@ export function GymHome() {
         </div>
       )}
 
+      {/* Cash owed to this gym — its own classes, plus the sessions run by the
+          coaches affiliated to it, since that money changes hands at the desk.
+          On the dashboard rather than only inside Revenue: it is a queue with a
+          one-hour window to act in, and a page you reach by tapping through a
+          revenue card is not where anyone would look for it in time. */}
+      {profileId && (
+        <div className="px-5 mt-6 space-y-3">
+          <PendingCashPayments
+            title="Pending class payments"
+            load={() => cashPaymentsApi.pendingClassesForGym(profileId)}
+          />
+          <PendingCashPayments
+            title="Pending session payments"
+            load={() => cashPaymentsApi.pendingSessionsForGym(profileId)}
+          />
+        </div>
+      )}
+
       {/* Revenue — the headline card is itself the way into the full breakdown,
           same as the coach dashboard's earnings card. */}
       <div className="px-5 mt-6">
@@ -172,7 +202,7 @@ export function GymHome() {
         <SectionBody section={revenueSection} skeleton={<SkeletonStats tiles={2} />}>
           {revenue && (
             <Link to="/gym/revenue" className="block">
-              <Card className="!bg-teal-600 text-white">
+              <Card className="!bg-brand-fill text-on-fill">
                 <p className="text-xs font-semibold uppercase opacity-80">
                   {windowLabel(revenuePeriod)}
                 </p>
@@ -211,12 +241,12 @@ export function GymHome() {
                     <span className="text-ink-400 mr-2">#1</span>
                     {attendance.mostPopularClasses[0].className}
                   </p>
-                  <span className="text-sm font-semibold text-teal-700">
+                  <span className="text-sm font-semibold text-brand">
                     {attendance.mostPopularClasses[0].registrationCount} signups
                   </span>
                 </Card>
               )}
-              <CtaLink to="/gym/attendance">View attendance &amp; churn</CtaLink>
+              <CtaLink to="/gym/attendance">View attendance</CtaLink>
             </>
           )}
         </SectionBody>
@@ -288,7 +318,7 @@ export function GymHome() {
                 <MiniStat value={String(activeTiers.length)} label="Tiers on sale" />
               </div>
               {activeTiers.length === 0 && (
-                // !bg — Card's own bg-white otherwise wins the cascade.
+                // !bg — Card's own bg-surface otherwise wins the cascade.
                 <Card className="mt-3 border border-amber-200 !bg-amber-50">
                   <p className="text-xs text-amber-700">
                     Every tier is deactivated — nobody can buy a membership right now.

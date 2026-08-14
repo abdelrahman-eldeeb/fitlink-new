@@ -83,7 +83,7 @@ export function CoachEarnings() {
           {PERIODS.map(p => (
             <button key={p.value} onClick={() => setPeriod(p.value)}
               className={`flex-1 h-11 rounded-pill text-xs font-medium border ${
-                period === p.value ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-600'
+                period === p.value ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
               }`}>
               {p.label}
             </button>
@@ -93,7 +93,7 @@ export function CoachEarnings() {
         <SectionBody section={earningsSection} skeleton={<SkeletonStats tiles={2} />}>
           {earnings && (
           <>
-            <Card className="!bg-teal-600 text-white">
+            <Card className="!bg-brand-fill text-on-fill">
               <p className="text-xs font-semibold uppercase opacity-80">Total earnings</p>
               <p className="text-3xl font-bold mt-1">{formatEGP(earnings.totalEarnings)}</p>
             </Card>
@@ -109,7 +109,7 @@ export function CoachEarnings() {
             </Card>
 
             <a href={coachesApi.earningsExportUrl(profileId!, period)} target="_blank" rel="noreferrer"
-              className="w-full h-11 rounded-pill bg-ink-900 text-white text-sm font-semibold
+              className="w-full h-11 rounded-pill bg-ink-900 text-surface text-sm font-semibold
                          flex items-center justify-center gap-2">
               <Download className="w-4 h-4" /> Export PDF
             </a>
@@ -136,7 +136,7 @@ export function CoachEarnings() {
             {perkAnalytics.length > 0 && (
               <div>
                 <p className="font-bold text-ink-900 pt-2 mb-2 inline-flex items-center gap-1.5">
-                  <Gift className="w-4 h-4 text-teal-600" /> Loyalty Perks
+                  <Gift className="w-4 h-4 text-brand" /> Loyalty Perks
                 </p>
                 <div className="space-y-2">
                   {perkAnalytics.map(p => (
@@ -146,7 +146,7 @@ export function CoachEarnings() {
                           <p className="font-semibold text-ink-900">{p.perkName}</p>
                           <p className="text-xs text-ink-500">{p.pointCost} points</p>
                         </div>
-                        <p className="text-sm font-bold text-teal-700">
+                        <p className="text-sm font-bold text-brand">
                           {p.redemptionCount}{p.redemptionLimit ? `/${p.redemptionLimit}` : ''}
                         </p>
                       </div>

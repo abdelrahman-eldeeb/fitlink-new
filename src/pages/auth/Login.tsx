@@ -76,7 +76,7 @@ export function Login() {
         <button
           onClick={handleGoogleLogin}
           disabled={googleSubmitting}
-          className="w-full h-12 rounded-pill border-2 border-ink-300 bg-white text-sm font-semibold text-ink-700 flex items-center justify-center gap-2 hover:border-teal-500 hover:text-teal-600 transition-colors"
+          className="w-full h-12 rounded-pill border-2 border-ink-300 bg-surface text-sm font-semibold text-ink-700 flex items-center justify-center gap-2 hover:border-border-brand hover:text-brand transition-colors"
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
             <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
@@ -114,7 +114,7 @@ export function Login() {
               placeholder="Your password"
             />
             <div className="flex justify-end mt-1.5">
-              <Link to="/forgot-password" className="text-xs font-semibold text-teal-600">
+              <Link to="/forgot-password" className="text-xs font-semibold text-brand">
                 Forgot password?
               </Link>
             </div>
@@ -126,7 +126,7 @@ export function Login() {
 
         <p className="text-sm text-ink-500 text-center pt-2">
           New here?{' '}
-          <Link to="/welcome" className="text-teal-600 font-semibold">
+          <Link to="/welcome" className="text-brand font-semibold">
             Create an account
           </Link>
         </p>

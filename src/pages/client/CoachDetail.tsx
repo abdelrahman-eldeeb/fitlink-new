@@ -21,6 +21,7 @@ import { packagesApi } from '../../api/packages'
 import { portfolioApi } from '../../api/portfolio'
 import { waitlistApi } from '../../api/waitlist'
 import { ApiError } from '../../api/client'
+import { CertModal } from '../../components/CertModal'
 import type {
   CoachProfileResponse, AvailabilitySlotResponse, CoachRatingResponse,
   CoachPackageResponse, ClientPackageResponse, PackageRatingResponse, PortfolioPhotoResponse,
@@ -35,36 +36,6 @@ type PackagePayMethod = 'VISA' | 'CASH'
 
 // ── Document viewer modal ─────────────────────────────────────────────────────
 
-function CertModal({ cert, onClose }: { cert: CertificationResponse; onClose: () => void }) {
-  const isImage = cert?.pdfData?.startsWith('data:image/') ?? false
-
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-white">
-      {/* Header with back button */}
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-ink-100 flex-shrink-0">
-        <button
-          onClick={onClose}
-          className="flex items-center gap-1 text-sm font-semibold text-teal-600"
-        >
-          ← Back
-        </button>
-        <p className="text-sm font-semibold text-ink-900 truncate">{cert.title}</p>
-      </div>
-
-      {/* Document */}
-      <div className="flex-1 overflow-auto bg-ink-50 flex items-start justify-center">
-        {isImage && cert.pdfData ? (
-          <img src={cert.pdfData} alt={cert.title} className="max-w-full h-auto" />
-        ) : cert.pdfData ? (
-          <iframe src={cert.pdfData} title={cert.title}
-            className="w-full h-full border-none" style={{ minHeight: '80vh' }} />
-        ) : (
-          <p className="text-sm text-ink-500 mt-8">Document not available.</p>
-        )}
-      </div>
-    </div>
-  )
-}
 
 // ── Section helpers ───────────────────────────────────────────────────────────
 
@@ -321,15 +292,15 @@ export function ClientCoachDetail() {
       )}
 
       {purchaseToast && (
-        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[60] bg-teal-50 border border-teal-100
-                        text-teal-700 text-sm rounded-xl px-4 py-3 shadow-lg max-w-[90%]">
+        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[60] bg-surface-tint-1 border border-border-brand-subtle
+                        text-brand text-sm rounded-xl px-4 py-3 shadow-lg max-w-[90%]">
           {purchaseToast}
         </div>
       )}
 
       {buyingPackage && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
-          <div className="bg-white rounded-card w-full max-w-sm p-6 shadow-xl">
+          <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-1">Buy this package?</p>
             <p className="text-sm text-ink-500 mb-3">
               {buyingPackage.name} ·{' '}
@@ -340,10 +311,10 @@ export function ClientCoachDetail() {
             {packagePromo ? (
               <div className="mb-4">
                 <p className="text-sm text-ink-400 line-through">{formatEGP(buyingPackage.price)}</p>
-                <p className="text-2xl font-bold text-teal-700">{formatEGP(packagePromo.finalAmount)}</p>
+                <p className="text-2xl font-bold text-brand">{formatEGP(packagePromo.finalAmount)}</p>
               </div>
             ) : (
-              <p className="text-2xl font-bold text-teal-700 mb-4">{formatEGP(buyingPackage.price)}</p>
+              <p className="text-2xl font-bold text-brand mb-4">{formatEGP(buyingPackage.price)}</p>
             )}
 
             <p className="text-xs font-medium text-ink-600 mb-2">Payment method</p>
@@ -352,13 +323,13 @@ export function ClientCoachDetail() {
                 <button key={m} onClick={() => setPackagePayMethod(m)}
                   className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
                               transition-colors ${
-                    packagePayMethod === m ? 'border-teal-600 bg-teal-50' : 'border-ink-200'
+                    packagePayMethod === m ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
                   }`}>
                   {m === 'VISA'
-                    ? <CreditCard className="w-5 h-5 text-teal-600" />
-                    : <Banknote className="w-5 h-5 text-teal-600" />}
+                    ? <CreditCard className="w-5 h-5 text-brand" />
+                    : <Banknote className="w-5 h-5 text-brand" />}
                   <span className={`text-sm font-semibold ${
-                    packagePayMethod === m ? 'text-teal-700' : 'text-ink-900'
+                    packagePayMethod === m ? 'text-brand' : 'text-ink-900'
                   }`}>{m === 'VISA' ? 'Visa' : 'Cash'}</span>
                 </button>
               ))}
@@ -394,10 +365,10 @@ export function ClientCoachDetail() {
       {/* Session type selection modal */}
       {bookingSlot && (
         <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <div className="bg-white rounded-card w-full p-6 shadow-xl">
+          <div className="bg-surface rounded-card w-full p-6 shadow-xl">
             <div className="flex items-center gap-3 mb-4">
               <button onClick={() => setBookingSlot(null)}
-                className="text-sm font-semibold text-teal-600">
+                className="text-sm font-semibold text-brand">
                 ← Back
               </button>
               <p className="font-bold text-ink-900">Choose session type</p>
@@ -433,7 +404,7 @@ export function ClientCoachDetail() {
                                 transition-colors ${
                       disabled
                         ? 'border-ink-100 bg-ink-50 opacity-50 cursor-not-allowed'
-                        : 'border-ink-200 hover:border-teal-500 hover:bg-teal-50'
+                        : 'border-ink-200 hover:border-border-brand hover:bg-surface-tint-1'
                     }`}>
                     <div className="flex-1">
                       <p className={`text-sm font-semibold ${disabled ? 'text-ink-400' : 'text-ink-900'}`}>
@@ -446,7 +417,7 @@ export function ClientCoachDetail() {
                         </p>
                       )}
                     </div>
-                    {!disabled && <span className="text-teal-600 text-sm mt-0.5">→</span>}
+                    {!disabled && <span className="text-brand text-sm mt-0.5">→</span>}
                   </button>
                 )
               })}
@@ -460,8 +431,8 @@ export function ClientCoachDetail() {
         <div className="px-5 space-y-4 pb-8">
 
           <Card className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-teal-100 overflow-hidden flex items-center
-                            justify-center text-2xl font-bold text-teal-700 flex-shrink-0">
+            <div className="w-16 h-16 rounded-full bg-surface-tint-2 overflow-hidden flex items-center
+                            justify-center text-2xl font-bold text-brand flex-shrink-0">
               {coach.photoImage
                 ? <img src={coach.photoImage} alt="" className="w-full h-full object-cover" />
                 : coach.fullName.charAt(0)}
@@ -482,7 +453,7 @@ export function ClientCoachDetail() {
               )}
               <div className="flex flex-wrap gap-1 mt-1">
                 {coach.offersOnline && (
-                  <span className="text-xs bg-teal-50 text-teal-700 px-2 py-0.5 rounded-pill font-medium">
+                  <span className="text-xs bg-surface-tint-1 text-brand px-2 py-0.5 rounded-pill font-medium">
                     Online available
                   </span>
                 )}
@@ -500,7 +471,7 @@ export function ClientCoachDetail() {
               <button key={p.key} onClick={() => setActivePanel(activePanel === p.key ? null : p.key)}
                 className={`flex items-center justify-center gap-2 py-3 rounded-card border-2
                             text-sm font-semibold transition-colors ${
-                  activePanel === p.key ? 'border-teal-600 bg-teal-50 text-teal-700' : 'border-ink-200 text-ink-700'
+                  activePanel === p.key ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-700'
                 }`}>
                 {p.icon} {p.label}
               </button>
@@ -539,7 +510,7 @@ export function ClientCoachDetail() {
                   <div className="flex flex-wrap gap-2 pt-3">
                     {coach.specialtyNames.map(s => (
                       <span key={s}
-                        className="text-xs bg-teal-50 text-teal-700 px-3 py-1 rounded-pill font-medium">
+                        className="text-xs bg-surface-tint-1 text-brand px-3 py-1 rounded-pill font-medium">
                         {s}
                       </span>
                     ))}
@@ -553,15 +524,15 @@ export function ClientCoachDetail() {
                     {certs.map(cert => (
                       <button key={cert.id} onClick={() => setViewingCert(cert)}
                         className="w-full flex items-center justify-between p-3 rounded-xl
-                                   border border-ink-100 hover:border-teal-300 hover:bg-teal-50
+                                   border border-ink-100 hover:border-border-brand-subtle hover:bg-surface-tint-1
                                    transition-colors text-left">
                         <div className="flex items-center gap-2">
                           {cert?.pdfData?.startsWith('data:image/') ?? false
-                            ? <Image className="w-4 h-4 text-teal-600 flex-shrink-0" />
-                            : <FileText className="w-4 h-4 text-teal-600 flex-shrink-0" />}
+                            ? <Image className="w-4 h-4 text-brand flex-shrink-0" />
+                            : <FileText className="w-4 h-4 text-brand flex-shrink-0" />}
                           <p className="text-sm font-medium text-ink-900">{cert.title}</p>
                         </div>
-                        <span className="text-xs text-teal-600 font-semibold flex-shrink-0 ml-2">
+                        <span className="text-xs text-brand font-semibold flex-shrink-0 ml-2">
                           View →
                         </span>
                       </button>
@@ -618,7 +589,7 @@ export function ClientCoachDetail() {
           {activePanel === 'PACKAGES' && (
             <Card>
               <p className="font-semibold text-ink-900 mb-3 inline-flex items-center gap-1.5">
-                <ClipboardList className="w-4 h-4 text-teal-600" /> Packages
+                <ClipboardList className="w-4 h-4 text-brand" /> Packages
               </p>
               <SectionBody section={packagesSection} rows={2}>
               {packages.length === 0 ? (
@@ -633,7 +604,7 @@ export function ClientCoachDetail() {
                           <div className="flex items-center gap-2">
                             <p className="text-sm font-medium text-ink-900">{p.name}</p>
                             <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-pill ${
-                              p.isOnline ? 'bg-teal-100 text-teal-700' : 'bg-ink-100 text-ink-600'
+                              p.isOnline ? 'bg-surface-tint-2 text-brand' : 'bg-ink-100 text-ink-600'
                             }`}>
                               {p.isOnline ? 'Online' : 'In-person'}
                             </span>
@@ -695,8 +666,8 @@ export function ClientCoachDetail() {
                           className={`flex-shrink-0 px-4 py-2 rounded-pill text-sm font-semibold
                                       border transition-colors ${
                             isSelected
-                              ? 'bg-teal-600 text-white border-teal-600'
-                              : 'border-ink-200 text-ink-700 bg-white'
+                              ? 'bg-brand-fill text-on-fill border-border-brand'
+                              : 'border-ink-200 text-ink-700 bg-surface'
                           }`}
                         >
                           {label}

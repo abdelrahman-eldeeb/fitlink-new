@@ -51,7 +51,7 @@ export function PasswordField({
           placeholder={placeholder ?? 'Min 9 chars • A-z • 0-9 • !@#…'}
           /* text-base (16px) — anything smaller makes iOS Safari zoom the page
              in on focus, and it never zooms back out. */
-          className="w-full h-12 px-4 pr-12 rounded-xl border border-ink-300 text-base outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 transition-colors"
+          className="w-full h-12 px-4 pr-12 rounded-xl border border-ink-300 bg-surface text-base text-ink-900 placeholder:text-ink-500 outline-none focus:border-border-brand focus:ring-1 focus:ring-border-brand transition-colors"
         />
         <button
           type="button"

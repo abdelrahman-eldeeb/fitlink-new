@@ -87,8 +87,8 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
         <select
           value={specialtyId}
           onChange={(e) => setSpecialtyId(e.target.value ? Number(e.target.value) : '')}
-          className="w-full h-11 px-4 mb-3 rounded-pill border border-ink-300 text-sm bg-white
-                     outline-none focus:border-teal-500"
+          className="w-full h-11 px-4 mb-3 rounded-pill border border-ink-300 text-sm bg-surface
+                     outline-none focus:border-border-brand"
         >
           <option value="">Search by specialty — any</option>
           {specialties.map((s) => (
@@ -97,7 +97,7 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
         </select>
 
         <button onClick={() => setShowRefine(v => !v)}
-          className="mb-3 text-xs text-teal-600 font-semibold inline-flex items-center gap-1">
+          className="mb-3 text-xs text-brand font-semibold inline-flex items-center gap-1">
           <SlidersHorizontal className="w-3.5 h-3.5" /> Refine
         </button>
 
@@ -109,7 +109,7 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 placeholder="e.g. Alexandria"
-                className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500"
+                className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand"
               />
             </div>
             <div>
@@ -117,7 +117,7 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
               <select
                 value={minGymRating}
                 onChange={(e) => setMinGymRating(e.target.value ? Number(e.target.value) : '')}
-                className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm bg-white outline-none focus:border-teal-500"
+                className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm bg-surface outline-none focus:border-border-brand"
               >
                 <option value="">Any rating</option>
                 {[3, 3.5, 4, 4.5].map(r => (
@@ -137,7 +137,7 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
         {loading ? (
           <SkeletonList rows={3} />
         ) : positions.length === 0 ? (
-          <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No matching positions"
+          <EmptyState icon={<Dumbbell className="w-6 h-6 text-brand" />} title="No matching positions"
             description={hasFilters
               ? 'Try another specialty, or widen the city and rating filters.'
               : 'No gyms are hiring right now. Check back soon.'}
@@ -155,7 +155,7 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
                   <div className="flex justify-between items-start">
                     <div>
                       <p className="font-semibold text-ink-900">{p.title}</p>
-                      <Link to={`/coach/gyms/${p.gymId}`} className="text-xs text-teal-700 font-medium">
+                      <Link to={`/coach/gyms/${p.gymId}`} className="text-xs text-brand font-medium">
                         {p.gymName}
                       </Link>
                       <div className="flex items-center gap-2 mt-0.5">

@@ -94,7 +94,7 @@ export function AdminPenaltyAppeals() {
       <div className="px-5 pb-8">
         {error && <ErrorBanner message={error} />}
         {appeals.length === 0 ? (
-          <EmptyState icon={<ShieldAlert className="w-6 h-6 text-teal-600" />} title="No pending appeals" />
+          <EmptyState icon={<ShieldAlert className="w-6 h-6 text-brand" />} title="No pending appeals" />
         ) : (
           <div className="space-y-3">
             {appeals.map(a => (
@@ -130,7 +130,7 @@ export function AdminPenaltyAppeals() {
 
       {approvingId !== null && (
         <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <div className="bg-white rounded-card w-full p-5">
+          <div className="bg-surface rounded-card w-full p-5">
             <p className="font-semibold text-ink-900 mb-3">Approve appeal</p>
             <TextField
               label="Amount to credit back (EGP)"

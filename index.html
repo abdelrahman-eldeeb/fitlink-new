@@ -26,8 +26,28 @@
     <link rel="apple-touch-icon" href="/img/logo-favicon-light.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- Applies the saved theme before first paint, so a dark-mode user never
+         gets a white flash while React boots. Deliberately duplicates the read
+         logic in src/context/ThemeContext.tsx — the provider is the source of
+         truth, this only has to agree with it on the very first frame. -->
+    <script>
+      (function () {
+        try {
+          var theme = localStorage.getItem('fitlink-theme')
+          document.documentElement.classList.toggle('dark', theme === 'dark')
+          document.documentElement.setAttribute(
+            'data-contrast',
+            localStorage.getItem('fitlink-contrast') === 'high' ? 'high' : 'soft'
+          )
+        } catch (e) {
+          /* private mode / storage disabled — fall through to light */
+        }
+      })()
+    </script>
   </head>
-  <body class="bg-ink-100">
+  <!-- Backdrop comes from --color-page in index.css; a bg-* utility here would
+       outspecificity it and pin the page to one theme. -->
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

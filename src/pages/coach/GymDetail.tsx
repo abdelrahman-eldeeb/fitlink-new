@@ -56,8 +56,8 @@ export function CoachGymDetail() {
       <div className="px-5 space-y-4 pb-8">
 
         <Card className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-full bg-teal-100 flex items-center justify-center
-                          text-2xl font-bold text-teal-700 flex-shrink-0">
+          <div className="w-16 h-16 rounded-full bg-surface-tint-2 flex items-center justify-center
+                          text-2xl font-bold text-brand flex-shrink-0">
             {gym.businessName.charAt(0)}
           </div>
           <div className="flex-1 min-w-0">
@@ -108,7 +108,7 @@ export function CoachGymDetail() {
           <Card>
             <p className="font-semibold text-ink-900 mb-2">Location</p>
             <a href={gym.googleMapsUrl} target="_blank" rel="noreferrer"
-              className="text-sm font-semibold text-teal-700 inline-flex items-center gap-1.5">
+              className="text-sm font-semibold text-brand inline-flex items-center gap-1.5">
               <MapPin className="w-4 h-4" /> View on Google Maps
             </a>
           </Card>

@@ -87,21 +87,37 @@ export const disputesApi = {
   getByClassRegId: (classRegId: number) =>
     api.get<DisputeResponse>(`/api/class-registrations/${classRegId}/dispute`),
 
+  getByClientPackageId: (clientPackageId: number) =>
+    api.get<DisputeResponse>(`/api/client-packages/${clientPackageId}/dispute`),
+
+  getByClientMembershipId: (clientMembershipId: number) =>
+    api.get<DisputeResponse>(`/api/client-memberships/${clientMembershipId}/dispute`),
+
+  /** One entry point for all four kinds. The target id picks the route; the
+   *  body carries only who raised it and why, since every route but the
+   *  original booking one takes its target from the path. */
   raise: (req: {
     bookingId?: number | null
     classRegistrationId?: number | null
+    clientPackageId?: number | null
+    clientMembershipId?: number | null
     raisedByUserId: number
     reason: string
   }) => {
+    const body = { raisedByUserId: req.raisedByUserId, reason: req.reason }
     if (req.classRegistrationId) {
       return api.post<DisputeResponse>(
-        `/api/class-registrations/${req.classRegistrationId}/dispute`,
-        { raisedByUserId: req.raisedByUserId, reason: req.reason }
-      )
+        `/api/class-registrations/${req.classRegistrationId}/dispute`, body)
     }
-    return api.post<DisputeResponse>('/api/disputes', {
-      bookingId: req.bookingId, raisedByUserId: req.raisedByUserId, reason: req.reason,
-    })
+    if (req.clientPackageId) {
+      return api.post<DisputeResponse>(
+        `/api/client-packages/${req.clientPackageId}/dispute`, body)
+    }
+    if (req.clientMembershipId) {
+      return api.post<DisputeResponse>(
+        `/api/client-memberships/${req.clientMembershipId}/dispute`, body)
+    }
+    return api.post<DisputeResponse>('/api/disputes', { ...body, bookingId: req.bookingId })
   },
 
   resolve: (disputeId: number, resolutionNotes: string, refundIssued: boolean) =>

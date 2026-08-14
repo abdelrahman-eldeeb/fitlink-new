@@ -69,11 +69,11 @@ export function GymBrowseCoaches() {
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           placeholder="Coach name"
-          className="w-full h-11 px-4 mb-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-teal-500"
+          className="w-full h-11 px-4 mb-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-border-brand"
         />
 
         <button onClick={() => setShowRefine(v => !v)}
-          className="mb-3 text-xs text-teal-600 font-semibold inline-flex items-center gap-1">
+          className="mb-3 text-xs text-brand font-semibold inline-flex items-center gap-1">
           <SlidersHorizontal className="w-3.5 h-3.5" /> Refine
         </button>
 
@@ -83,7 +83,7 @@ export function GymBrowseCoaches() {
               <p className="text-xs font-medium text-ink-600 mb-1">City</p>
               <input type="text" value={city} onChange={e => setCity(e.target.value)}
                 placeholder="e.g. Alexandria"
-                className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
             </div>
 
             <div>
@@ -93,7 +93,7 @@ export function GymBrowseCoaches() {
                   <button key={r} onClick={() => setMinRating(r === 0 ? '' : r)}
                     className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
                       (minRating === '' ? 0 : minRating) === r
-                        ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                        ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                     }`}>
                     {r === 0 ? 'Any' : `${r}+ ★`}
                   </button>
@@ -103,7 +103,7 @@ export function GymBrowseCoaches() {
 
             <label className="flex items-center gap-2 text-sm text-ink-700">
               <input type="checkbox" checked={availableOnly}
-                onChange={e => setAvailableOnly(e.target.checked)} className="accent-teal-600" />
+                onChange={e => setAvailableOnly(e.target.checked)} className="accent-brand-fill" />
               Has open slots only
             </label>
 
@@ -112,7 +112,7 @@ export function GymBrowseCoaches() {
               <select
                 value={specialtyId}
                 onChange={(e) => setSpecialtyId(e.target.value ? Number(e.target.value) : '')}
-                className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm bg-white outline-none focus:border-teal-500"
+                className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm bg-surface outline-none focus:border-border-brand"
               >
                 <option value="">Any specialty</option>
                 {specialties.map((s) => (
@@ -124,7 +124,7 @@ export function GymBrowseCoaches() {
             </div>
             <label className="flex items-center gap-2 text-sm text-ink-700">
               <input type="checkbox" checked={onlineOnly}
-                onChange={e => setOnlineOnly(e.target.checked)} className="accent-teal-600" />
+                onChange={e => setOnlineOnly(e.target.checked)} className="accent-brand-fill" />
               Offers online sessions
             </label>
           </Card>
@@ -133,7 +133,7 @@ export function GymBrowseCoaches() {
         {loading ? (
           <SkeletonList rows={3} />
         ) : coaches.length === 0 ? (
-          <EmptyState icon={<UserSearch className="w-6 h-6 text-teal-600" />} title="No coaches found" description="Try a different name, city, or specialty." />
+          <EmptyState icon={<UserSearch className="w-6 h-6 text-brand" />} title="No coaches found" description="Try a different name, city, or specialty." />
         ) : (
           <div className="space-y-3">
             {coaches.map((c) => (

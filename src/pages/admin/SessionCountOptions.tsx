@@ -96,7 +96,7 @@ export function AdminSessionCountOptions() {
         <div>
           <p className="font-semibold text-ink-900 mb-2">All options</p>
           {options.length === 0 ? (
-            <EmptyState icon={<Hash className="w-6 h-6 text-teal-600" />} title="No options yet"
+            <EmptyState icon={<Hash className="w-6 h-6 text-brand" />} title="No options yet"
               action={{ label: 'Add an option', onClick: () => focusField('session-count') }} />
           ) : (
             <div className="space-y-2">
@@ -108,7 +108,7 @@ export function AdminSessionCountOptions() {
                       value={editCount}
                       onChange={e => setEditCount(e.target.value)}
                       autoFocus
-                      className="flex-1 h-9 px-3 rounded-xl border border-ink-300 text-sm outline-none focus:border-teal-500"
+                      className="flex-1 h-9 px-3 rounded-xl border border-ink-300 text-sm outline-none focus:border-border-brand"
                     />
                   ) : (
                     <p className={`font-medium ${o.isActive ? 'text-ink-900' : 'text-ink-400'}`}>
@@ -120,7 +120,7 @@ export function AdminSessionCountOptions() {
                     {editingId === o.id ? (
                       <>
                         <button onClick={() => handleSaveEdit(o)} disabled={busyId === o.id}
-                          className="text-xs text-teal-700 font-semibold">
+                          className="text-xs text-brand font-semibold">
                           Save
                         </button>
                         <button onClick={() => setEditingId(null)} className="text-xs text-ink-500 font-semibold">
@@ -129,11 +129,11 @@ export function AdminSessionCountOptions() {
                       </>
                     ) : (
                       <button onClick={() => { setEditingId(o.id); setEditCount(String(o.sessionCount)) }}
-                        className="text-xs text-teal-700 font-semibold">
+                        className="text-xs text-brand font-semibold">
                         Edit
                       </button>
                     )}
-                    <span className={`text-xs font-semibold ${o.isActive ? 'text-teal-600' : 'text-ink-400'}`}>
+                    <span className={`text-xs font-semibold ${o.isActive ? 'text-brand' : 'text-ink-400'}`}>
                       {o.isActive ? 'Active' : 'Inactive'}
                     </span>
                     <button onClick={() => handleToggleActive(o)} disabled={busyId === o.id}

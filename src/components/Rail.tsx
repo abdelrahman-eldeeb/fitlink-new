@@ -29,7 +29,7 @@ export function Rail({
         {seeAllTo && (
           <Link
             to={seeAllTo}
-            className="text-xs font-semibold text-teal-600 whitespace-nowrap py-2 -my-2"
+            className="text-xs font-semibold text-brand whitespace-nowrap py-2 -my-2"
           >
             See all →
           </Link>

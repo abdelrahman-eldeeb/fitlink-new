@@ -13,7 +13,9 @@ import { useToast } from '../../components/Toast'
 import { SkeletonList } from '../../components/Skeleton'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
+import { coachesApi } from '../../api/coaches'
 import { disputesApi } from '../../api/admin'
+import { CoachMyClasses } from './MyClasses'
 import type { BookingResponse, DisputeResponse } from '../../types'
 
 function formatEGP(price: number | string): string {
@@ -35,6 +37,7 @@ function markDone(id: number) {
 }
 
 type StatusTab = 'upcoming' | 'pending' | 'completed'
+type TypeTab   = 'sessions' | 'classes'
 
 export function CoachMyBookings() {
   const { profileId, user } = useAuth()
@@ -44,6 +47,13 @@ export function CoachMyBookings() {
   const [busyId, setBusyId] = useState<string | null>(null)
   const [statusTab, setStatusTab] = useState<StatusTab>('upcoming')
   const [searchParams, setSearchParams] = useSearchParams()
+  /* Home's "N classes today" row links here with ?tab=classes, so landing on
+     the Sessions tab would drop the coach one tap short of what they clicked. */
+  const [typeTab, setTypeTab]     = useState<TypeTab>(
+    searchParams.get('tab') === 'classes' ? 'classes' : 'sessions')
+  /* Only a gym-affiliated coach is ever assigned classes, so the toggle is
+     hidden for independents rather than offering a permanently empty tab. */
+  const [isAffiliated, setIsAffiliated] = useState(false)
   const { showToast } = useToast()
 
   // Modals
@@ -69,6 +79,13 @@ export function CoachMyBookings() {
   }
 
   useEffect(() => { load() }, [profileId])
+
+  useEffect(() => {
+    if (!profileId) return
+    coachesApi.getById(profileId)
+      .then(c => setIsAffiliated(!c.isIndependent))
+      .catch(() => setIsAffiliated(false))
+  }, [profileId])
 
   /* Arriving from a slot on the Availability page (?slotId=) narrows the list
      to that slot's bookings, so "who is in this slot" is one tap away. */
@@ -140,11 +157,11 @@ export function CoachMyBookings() {
           tab looks like the coach has no bookings at all. */}
       {slotFilterId != null && (
         <div className="mx-5 mt-3 flex items-center justify-between gap-3 rounded-card
-                        bg-teal-50 border border-teal-100 px-3 py-2">
-          <p className="text-xs text-teal-900">Showing one slot's bookings.</p>
+                        bg-surface-tint-1 border border-border-brand-subtle px-3 py-2">
+          <p className="text-xs text-brand-strong">Showing one slot's bookings.</p>
           <button
             onClick={() => setSearchParams({})}
-            className="text-xs font-semibold text-teal-700 flex-shrink-0">
+            className="text-xs font-semibold text-brand flex-shrink-0">
             Show all
           </button>
         </div>
@@ -165,13 +182,34 @@ export function CoachMyBookings() {
           </div>
         )}
 
+        {/* Type toggle: Sessions | Classes — the same split the client's
+            bookings page uses. Only affiliated coaches get assigned classes, so
+            an independent coach never sees the toggle at all rather than
+            being offered a tab that is always empty. */}
+        {isAffiliated && (
+          <div className="flex gap-2 bg-ink-100 p-1 rounded-full mb-3">
+            {(['sessions', 'classes'] as TypeTab[]).map(t => (
+              <button key={t} onClick={() => setTypeTab(t)}
+                className={`flex-1 py-1.5 text-sm font-semibold rounded-full transition-colors ${
+                  typeTab === t ? 'bg-surface text-ink-900 shadow-sm' : 'text-ink-500'
+                }`}>
+                {t === 'sessions' ? 'Sessions' : 'Classes'}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Classes bring their own upcoming/completed tabs and accept/decline
+            actions, so the session status toggle below steps aside for them. */}
+        {typeTab === 'classes' ? <CoachMyClasses embedded /> : (
+        <>
         {/* Status toggle: Upcoming | Pending | Completed */}
         <div className="flex gap-2 mb-4">
           {(['upcoming', 'pending', 'completed'] as StatusTab[]).map(s => (
             <button key={s} onClick={() => setStatusTab(s)}
               className={`flex-1 h-11 rounded-pill text-xs font-medium border transition-colors ${
                 statusTab === s
-                  ? 'bg-teal-600 text-white border-teal-600'
+                  ? 'bg-brand-fill text-on-fill border-border-brand'
                   : 'border-ink-200 text-ink-600'
               }`}>
               {s === 'upcoming' ? 'Upcoming' : s === 'pending' ? 'Pending' : 'Completed'}
@@ -183,7 +221,7 @@ export function CoachMyBookings() {
           <SkeletonList rows={3} />
         ) : filtered.length === 0 ? (
           <EmptyState
-            icon={<Calendar className="w-6 h-6 text-teal-600" />}
+            icon={<Calendar className="w-6 h-6 text-brand" />}
             title={statusTab === 'upcoming' ? 'No upcoming sessions' : statusTab === 'pending' ? 'No pending sessions' : 'No completed sessions'}
             description={statusTab === 'upcoming' ? 'Open some slots and clients can book you.' : undefined}
             action={statusTab === 'upcoming' ? { label: 'Set availability', to: '/coach/availability' } : undefined}
@@ -213,7 +251,13 @@ export function CoachMyBookings() {
                       hour: '2-digit', minute: '2-digit',
                     })}
                     {' · '}
-                    {b.sessionType === 'IN_PERSON' ? 'In Person' : 'Online'}
+                    {/* deliveryMode is the slot's own flag; sessionType alone
+                        labelled every in-person type but the legacy IN_PERSON
+                        as Online. Same rule as the client's list, so the two
+                        sides of a session never disagree about its format. */}
+                    {(b.deliveryMode
+                      ? b.deliveryMode === 'ONLINE'
+                      : b.sessionType.includes('ONLINE')) ? 'Online' : 'In Person'}
                     {' · '}
                     {formatEGP(b.price)}
                   </p>
@@ -222,7 +266,7 @@ export function CoachMyBookings() {
                     {b.status !== 'COMPLETED' && b.status !== 'CANCELLED' && !dispute && (
                       <>
                         {' · '}
-                        <Link to={`/coach/clients/${b.clientProfileId}/profile`} className="text-teal-700 font-semibold">
+                        <Link to={`/coach/clients/${b.clientProfileId}/profile`} className="text-brand font-semibold">
                           View profile →
                         </Link>
                       </>
@@ -232,11 +276,11 @@ export function CoachMyBookings() {
                   {dispute?.resolvedAt && (
                     <div className={`mt-2 rounded-xl p-3 text-xs ${
                       dispute.refundIssued
-                        ? 'bg-teal-50 border border-teal-100'
+                        ? 'bg-surface-tint-1 border border-border-brand-subtle'
                         : 'bg-amber-50 border border-amber-100'
                     }`}>
                       <p className={`font-semibold inline-flex items-center gap-1 ${
-                        dispute.refundIssued ? 'text-teal-700' : 'text-amber-700'
+                        dispute.refundIssued ? 'text-brand' : 'text-amber-700'
                       }`}>
                         Admin: {dispute.refundIssued ? <><Check className="w-3.5 h-3.5" /> Refund issued</> : 'No refund'}
                       </p>
@@ -255,7 +299,7 @@ export function CoachMyBookings() {
                     <div className="flex items-center justify-between mt-2">
                       <Link
                         to={`/coach/bookings/${b.id}/plan`}
-                        className="text-xs text-teal-700 font-semibold"
+                        className="text-xs text-brand font-semibold"
                       >
                         Manage workout plan →
                       </Link>
@@ -273,7 +317,7 @@ export function CoachMyBookings() {
                   {b.status === 'COMPLETED' && (
                     <Link
                       to={`/coach/bookings/${b.id}/plan`}
-                      className="text-xs text-teal-700 font-semibold mt-2 inline-block"
+                      className="text-xs text-brand font-semibold mt-2 inline-block"
                     >
                       View workout plan →
                     </Link>
@@ -283,7 +327,7 @@ export function CoachMyBookings() {
                     <div className="flex gap-3 mt-2">
                       <button onClick={() => handleComplete(b.id)}
                         disabled={busyId === `complete-${b.id}`}
-                        className="text-xs text-teal-700 font-semibold">
+                        className="text-xs text-brand font-semibold">
                         {busyId === `complete-${b.id}` ? 'Saving…' : 'Mark as completed'}
                       </button>
                       <button onClick={() => setDisputeBookingId(b.id)}
@@ -297,6 +341,8 @@ export function CoachMyBookings() {
             })}
           </div>
         )}
+        </>
+        )}
       </div>
 
       <PromptModal open={disputeBookingId !== null} title="Report a problem"
@@ -305,7 +351,7 @@ export function CoachMyBookings() {
 
       {cancelBookingId !== null && (
         <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <div className="bg-white rounded-card w-full p-6 shadow-xl">
+          <div className="bg-surface rounded-card w-full p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-1">Cancel this session?</p>
             <p className="text-sm text-ink-500 mb-4">
               Your client will be refunded in full. You'll be charged a EGP 100 cancellation fee,
@@ -318,7 +364,7 @@ export function CoachMyBookings() {
                 Keep session
               </button>
               <button
-                className="flex-1 h-11 rounded-pill bg-red-600 text-white text-sm font-semibold disabled:opacity-60"
+                className="flex-1 h-11 rounded-pill bg-danger-fill text-white text-sm font-semibold disabled:opacity-60"
                 disabled={cancelling} onClick={handleCoachCancel}>
                 {cancelling ? 'Cancelling…' : 'Cancel session'}
               </button>

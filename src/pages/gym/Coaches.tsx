@@ -55,7 +55,7 @@ export function GymCoaches() {
       <div className="px-5 space-y-3">
         <Link
           to="/gym/browse-coaches"
-          className="w-full h-11 rounded-pill bg-teal-600 text-white text-sm font-semibold
+          className="w-full h-11 rounded-pill bg-brand-fill text-on-fill text-sm font-semibold
                      flex items-center justify-center gap-2"
         >
           <Search className="w-4 h-4" /> Browse coaches
@@ -67,7 +67,7 @@ export function GymCoaches() {
               key={key}
               onClick={() => selectTab(key)}
               className={`flex-1 h-11 rounded-pill text-sm font-semibold transition-colors ${
-                tab === key ? 'bg-teal-600 text-white' : 'text-ink-700'
+                tab === key ? 'bg-brand-fill text-on-fill' : 'text-ink-700'
               }`}
             >
               {label}

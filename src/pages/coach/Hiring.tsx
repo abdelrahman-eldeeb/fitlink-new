@@ -38,7 +38,7 @@ export function CoachHiring() {
               key={key}
               onClick={() => selectTab(key)}
               className={`flex-1 h-11 rounded-pill text-sm font-semibold transition-colors ${
-                tab === key ? 'bg-teal-600 text-white' : 'text-ink-700'
+                tab === key ? 'bg-brand-fill text-on-fill' : 'text-ink-700'
               }`}
             >
               {label}

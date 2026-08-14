@@ -172,8 +172,8 @@ export function CoachBookingWorkoutPlan() {
         ) : (
           <>
             {plan && (
-              <Card className="border-teal-200 bg-teal-50">
-                <p className="text-xs font-semibold text-teal-700 uppercase">Currently assigned</p>
+              <Card className="border-border-brand-subtle bg-surface-tint-1">
+                <p className="text-xs font-semibold text-brand uppercase">Currently assigned</p>
                 <p className="font-semibold text-ink-900 mt-1">{plan.name}</p>
                 <p className="text-xs text-ink-500">{plan.exercises.length} exercises</p>
               </Card>
@@ -190,7 +190,7 @@ export function CoachBookingWorkoutPlan() {
                 <button key={o.v} type="button" onClick={() => setPlanMode(o.v)}
                   className={`flex-1 h-11 rounded-pill text-sm font-medium border transition-colors ${
                     planMode === o.v
-                      ? 'bg-teal-600 text-white border-teal-600'
+                      ? 'bg-brand-fill text-on-fill border-border-brand'
                       : 'border-ink-300 text-ink-700'
                   }`}>
                   {o.label}
@@ -206,7 +206,7 @@ export function CoachBookingWorkoutPlan() {
                       You haven't saved any templates yet.
                     </p>
                     <Link to="/coach/templates"
-                      className="text-xs font-semibold text-teal-600 mt-2 inline-block">
+                      className="text-xs font-semibold text-brand mt-2 inline-block">
                       Create one →
                     </Link>
                   </>
@@ -307,7 +307,7 @@ export function CoachBookingWorkoutPlan() {
                     />
                   </div>
                 ))}
-                <button type="button" onClick={addExerciseRow} className="text-sm text-teal-700 font-semibold">
+                <button type="button" onClick={addExerciseRow} className="text-sm text-brand font-semibold">
                   + Add exercise
                 </button>
 

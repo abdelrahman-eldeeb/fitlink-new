@@ -61,7 +61,7 @@ export function ClientGymTour() {
                 {areas.map(a => (
                   <button key={a.id} onClick={() => setCurrentAreaId(a.id)}
                     className={`shrink-0 px-3 h-11 rounded-pill text-xs font-medium border ${
-                      currentAreaId === a.id ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-600'
+                      currentAreaId === a.id ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
                     }`}>
                     {a.areaName}
                   </button>

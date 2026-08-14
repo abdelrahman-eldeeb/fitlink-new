@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CreditCard } from 'lucide-react'
+import { CreditCard, Banknote, Wallet } from 'lucide-react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -9,11 +9,23 @@ import { SkeletonList } from '../../components/Skeleton'
 import { useAuth } from '../../context/AuthContext'
 import { schedulesApi } from '../../api/schedules'
 import { gymsApi } from '../../api/gyms'
+import { membershipsApi } from '../../api/memberships'
 import { ApiError } from '../../api/client'
 import { ErrorModal } from '../../components/ErrorModal'
 import { isUnpaidFeeError, UNPAID_FEE_MODAL } from '../../lib/blockingErrors'
-import type { ClassScheduleResponse, GymResponse } from '../../types'
+import type { ClassScheduleResponse, ClientMembershipResponse, GymResponse } from '../../types'
 
+type PayMethod = 'VISA' | 'CASH' | 'MEMBERSHIP'
+
+/**
+ * Confirm and pay for a class place — the same shape as a session's Confirm
+ * Booking screen, for the same reason: the client is answering one question
+ * ("how am I paying for this?") and it shouldn't look like two different apps
+ * depending on whether they picked a coach or a class.
+ *
+ * Card goes through the shared payment screen, so a place is only taken once
+ * the money is in. Cash and membership need no payment step and register here.
+ */
 export function ClientClassPay() {
   const { classScheduleId } = useParams()
   const navigate  = useNavigate()
@@ -26,10 +38,13 @@ export function ClientClassPay() {
 
   const [classSchedule, setClassSchedule] = useState<ClassScheduleResponse | null>(null)
   const [gym, setGym] = useState<GymResponse | null>(null)
-  const [paying, setPaying]   = useState(false)
+  const [payMethod, setPayMethod] = useState<PayMethod>('VISA')
+  const [submitting, setSubmitting] = useState(false)
   const [error,  setError]    = useState<string | null>(null)
   const [feeBlocked, setFeeBlocked] = useState(false)
   const [promo, setPromo]     = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
+  /* A live membership at this gym whose tier covers classes. */
+  const [membership, setMembership] = useState<ClientMembershipResponse | null>(null)
 
   useEffect(() => {
     if (!classScheduleId) return
@@ -41,20 +56,58 @@ export function ClientClassPay() {
     }
   }, [classScheduleId, gymId])
 
-  async function handlePay() {
+  useEffect(() => {
+    if (!profileId || !gymId) return
+    membershipsApi.listForClient(profileId).then(list => {
+      const now = Date.now()
+      const covering = list.find(m =>
+        m.gymId === gymId
+        && m.includesClasses
+        && m.paymentConfirmationStatus === 'CONFIRMED'
+        && new Date(m.expiresAt).getTime() > now) ?? null
+      setMembership(covering)
+      // Free beats paying for it — preselected, but still a choice they can
+      // change if they would rather keep the membership for something else.
+      if (covering) setPayMethod('MEMBERSHIP')
+    }).catch(() => {})
+  }, [profileId, gymId])
+
+  async function handleConfirm() {
     if (!profileId || !classScheduleId) return
-    setPaying(true); setError(null)
+    setSubmitting(true); setError(null)
     try {
+      if (payMethod === 'VISA') {
+        // Card: pay first, register after — same order a session follows, so a
+        // place is never held against money that hasn't arrived.
+        navigate('/client/pay/class', {
+          state: {
+            pendingClass: {
+              classScheduleId: Number(classScheduleId),
+              clientProfileId: profileId,
+              promoCode: promo?.code ?? null,
+            },
+            displayPrice: finalPrice,
+            sessionLabel: classSchedule?.className ?? 'Class',
+          },
+        })
+        return
+      }
+
       await schedulesApi.register(Number(classScheduleId), {
         clientProfileId: profileId,
-        promoCode: promo?.code ?? null,
+        // Cash takes a code too — the discount is on the price, not on how it
+        // reaches the gym, so the desk collects the reduced amount. A
+        // membership doesn't: it was paid for when it was bought.
+        promoCode: payMethod === 'CASH' ? (promo?.code ?? null) : null,
+        paymentMethod: payMethod === 'CASH' ? 'CASH' : null,
+        clientMembershipId: payMethod === 'MEMBERSHIP' ? membership?.id ?? null : null,
       })
       navigate('/client/bookings', { replace: true })
     } catch (err) {
       if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
-      setError(err instanceof ApiError ? err.message : 'Payment failed — try again.')
+      setError(err instanceof ApiError ? err.message : 'Could not register — try again.')
     } finally {
-      setPaying(false)
+      setSubmitting(false)
     }
   }
 
@@ -62,17 +115,18 @@ export function ClientClassPay() {
   // button with it, which strands the user mid-flow.
   if (!classSchedule) return (
     <div>
-      <TopHeader title="Class Payment" />
+      <TopHeader title="Confirm Class" />
       <div className="px-5 pt-1"><SkeletonList rows={2} /></div>
     </div>
   )
 
   const price = parseFloat(String(classSchedule.priceEgp ?? 0))
-  const finalPrice = promo?.finalAmount ?? price
+  const covered = payMethod === 'MEMBERSHIP'
+  const finalPrice = covered ? 0 : (promo?.finalAmount ?? price)
 
   return (
     <div className="flex flex-col min-h-full">
-      <TopHeader title="Class Payment" />
+      <TopHeader title="Confirm Class" />
       <div className="px-5 flex-1 space-y-4 pb-4">
 
         {error && (
@@ -82,24 +136,29 @@ export function ClientClassPay() {
         )}
 
         <Card>
-          <p className="font-semibold text-ink-900">{classSchedule.className}</p>
-          {gym && <p className="text-sm text-ink-500 mt-0.5">{gym.businessName}</p>}
-          <p className="text-sm text-ink-500">
-            {new Date(classSchedule.classDate).toLocaleDateString(undefined, {
-              weekday: 'short', month: 'short', day: 'numeric',
-            })}
-            {' · '}
-            {String(classSchedule.startTime).slice(0, 5)} – {String(classSchedule.endTime).slice(0, 5)}
-          </p>
-          <div className="flex justify-between items-center mt-3 pt-3 border-t border-ink-100">
-            <span className="text-sm text-ink-500">Total due</span>
-            <span className="text-2xl font-bold text-teal-700">
-              EGP {finalPrice.toFixed(2)}
-            </span>
-          </div>
+          <Row label="Date" value={new Date(classSchedule.classDate).toLocaleDateString(undefined, {
+            weekday: 'short', month: 'short', day: 'numeric',
+          })} />
+          <Row label="Time" value={`${String(classSchedule.startTime).slice(0, 5)} – ${String(classSchedule.endTime).slice(0, 5)}`} />
+          <Row label="Class" value={classSchedule.className} />
+          {gym && <Row label="Gym" value={gym.businessName} />}
         </Card>
 
-        {gymId && price > 0 && (
+        <Card>
+          <p className="text-xs font-medium text-ink-600">Class price</p>
+          <p className="text-2xl font-bold text-brand mt-1">
+            {covered ? 'Free' : `EGP ${finalPrice.toFixed(2)}`}
+          </p>
+          {covered && (
+            <p className="text-xs text-ink-500 mt-1">
+              Covered by "{membership?.tierName}"
+            </p>
+          )}
+        </Card>
+
+        {/* A discount needs something to come off, which rules out a membership
+            — but not cash: the code just changes what is handed over at the desk. */}
+        {gymId && price > 0 && payMethod !== 'MEMBERSHIP' && (
           <PromoCodeField
             gymId={gymId}
             amount={price}
@@ -108,18 +167,53 @@ export function ClientClassPay() {
           />
         )}
 
-        <Card className="flex items-center gap-3 bg-ink-50">
-          <CreditCard className="w-6 h-6 text-teal-600 flex-shrink-0" />
-          <div>
-            <p className="text-sm font-semibold text-ink-900">Visa — Online payment</p>
-            <p className="text-xs text-ink-500">Processed securely via Paymob</p>
+        <Card>
+          <p className="text-xs font-medium text-ink-600 mb-3">Payment method</p>
+          <div className="flex flex-wrap gap-3">
+            {(['VISA', 'CASH'] as PayMethod[]).map(m => (
+              <button key={m} onClick={() => setPayMethod(m)}
+                className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
+                            transition-colors ${
+                  payMethod === m ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
+                }`}>
+                {m === 'VISA'
+                  ? <CreditCard className="w-5 h-5 text-brand" />
+                  : <Banknote className="w-5 h-5 text-brand" />}
+                <span className={`text-sm font-semibold ${payMethod === m ? 'text-brand' : 'text-ink-900'}`}>
+                  {m === 'VISA' ? 'Visa' : 'Cash'}
+                </span>
+                <span className="text-xs text-ink-500">
+                  {m === 'VISA' ? 'Pay online now' : 'Pay at gym'}
+                </span>
+              </button>
+            ))}
+            {/* Only offered when a tier that actually covers classes is live —
+                see the membership lookup above. */}
+            {membership && (
+              <button onClick={() => { setPayMethod('MEMBERSHIP'); setPromo(null) }}
+                className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
+                            transition-colors ${
+                  payMethod === 'MEMBERSHIP' ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
+                }`}>
+                <Wallet className="w-5 h-5 text-brand" />
+                <span className={`text-sm font-semibold ${
+                  payMethod === 'MEMBERSHIP' ? 'text-brand' : 'text-ink-900'
+                }`}>
+                  Membership
+                </span>
+                <span className="text-xs text-ink-500">Included — free</span>
+              </button>
+            )}
           </div>
         </Card>
       </div>
 
       <div className="px-5 pb-6 pt-3 border-t border-ink-100">
-        <Button fullWidth loading={paying} onClick={handlePay}>
-          {paying ? 'Processing…' : `Pay EGP ${finalPrice.toFixed(2)}`}
+        <Button fullWidth loading={submitting} onClick={handleConfirm}>
+          {submitting ? 'Registering…'
+            : payMethod === 'MEMBERSHIP' ? 'Book with Membership'
+            : payMethod === 'CASH' ? 'Book (Pay by Cash)'
+            : 'Proceed to Payment'}
         </Button>
       </div>
 
@@ -130,6 +224,15 @@ export function ClientClassPay() {
         fix={UNPAID_FEE_MODAL.fix}
         onDismiss={() => setFeeBlocked(false)}
       />
+    </div>
+  )
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between text-sm py-1.5 border-b border-ink-100 last:border-0">
+      <span className="text-ink-500">{label}</span>
+      <span className="font-medium text-ink-900">{value}</span>
     </div>
   )
 }

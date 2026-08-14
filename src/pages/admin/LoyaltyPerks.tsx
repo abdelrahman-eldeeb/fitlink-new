@@ -110,7 +110,7 @@ export function AdminLoyaltyPerks() {
         <div>
           <p className="font-semibold text-ink-900 mb-2">All perks</p>
           {perks.length === 0 ? (
-            <EmptyState icon={<Gift className="w-6 h-6 text-teal-600" />} title="No perks yet"
+            <EmptyState icon={<Gift className="w-6 h-6 text-brand" />} title="No perks yet"
               action={{ label: 'Create a perk', onClick: () => focusField('perk-name') }} />
           ) : (
             <div className="space-y-2">
@@ -132,7 +132,7 @@ export function AdminLoyaltyPerks() {
                       </p>
                     </div>
                     <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-                      <span className={`text-xs font-semibold ${p.isActive ? 'text-teal-600' : 'text-ink-400'}`}>
+                      <span className={`text-xs font-semibold ${p.isActive ? 'text-brand' : 'text-ink-400'}`}>
                         {p.isActive ? 'Active' : 'Inactive'}
                       </span>
                       <button onClick={() => handleToggle(p.id)} disabled={busyId === p.id}

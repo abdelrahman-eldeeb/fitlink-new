@@ -206,7 +206,7 @@ export function GymClasses() {
                 <label className="text-xs font-medium text-ink-700 mb-1 block">Class name</label>
                 <input value={className} onChange={e => setClassName(e.target.value)}
                   placeholder="e.g. HIIT, Yoga, Spinning"
-                  className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                  className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
               </div>
               <div>
                 <label className="text-xs font-medium text-ink-700 mb-1 block">Date</label>
@@ -216,7 +216,7 @@ export function GymClasses() {
                     setStartTime(''); setEndTime('')
                   }}
                   min={todayStr()}
-                  className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                  className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -225,36 +225,41 @@ export function GymClasses() {
                   </label>
                   <input type="time" value={startTime} min={minTime}
                     onChange={e => setStartTime(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                 </div>
                 <div>
                   <label className="text-xs font-medium text-ink-700 mb-1 block">End</label>
                   <input type="time" value={endTime}
                     min={startTime || minTime}
                     onChange={e => setEndTime(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-medium text-ink-700 mb-1 block">Total slots</label>
                   <input type="number" min="1" value={totalSlots} onChange={e => setTotalSlots(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                 </div>
                 <div>
                   <label className="text-xs font-medium text-ink-700 mb-1 block">Price (EGP)</label>
                   <input type="number" min="0" step="0.01" value={priceEgp}
                     onChange={e => setPriceEgp(e.target.value)} placeholder="0.00"
-                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                 </div>
               </div>
-              {!autoAssignCoaches && (
-                <SelectField label="Coach" required value={coachProfileId}
-                  onChange={e => setCoachProfileId(e.target.value)}>
-                  <option value="">Choose a coach…</option>
-                  {coaches.map(c => <option key={c.id} value={c.id}>{c.fullName}</option>)}
-                </SelectField>
-              )}
+              {/* Shown either way. Auto-assign is a fallback for when the gym
+                  doesn't care who runs it — not a reason to take the choice
+                  away, which left gyms on auto-assign with no way to name a
+                  coach at scheduling time at all. Whoever is picked is notified
+                  and has to accept, exactly as a later reassignment does. */}
+              <SelectField label="Coach" required={!autoAssignCoaches} value={coachProfileId}
+                onChange={e => setCoachProfileId(e.target.value)}>
+                <option value="">
+                  {autoAssignCoaches ? 'Auto-assign any available coach' : 'Choose a coach…'}
+                </option>
+                {coaches.map(c => <option key={c.id} value={c.id}>{c.fullName}</option>)}
+              </SelectField>
               <Button fullWidth
                 disabled={creating || !className || !classDate || !startTime || !endTime
                   || (!autoAssignCoaches && !coachProfileId)}
@@ -271,7 +276,7 @@ export function GymClasses() {
         <CollapsibleSection title="Upcoming Classes">
           <div className="pt-3">
           {loading ? <SkeletonList rows={3} /> : activeClasses.length === 0 ? (
-            <EmptyState icon={<Calendar className="w-6 h-6 text-teal-600" />} title="No classes scheduled"
+            <EmptyState icon={<Calendar className="w-6 h-6 text-brand" />} title="No classes scheduled"
               action={{ label: 'Schedule a class', onClick: () => setScheduleOpen(true) }} />
           ) : (
             <div className="space-y-2">
@@ -286,7 +291,7 @@ export function GymClasses() {
                       {new Date(`${c.classDate}T${c.startTime}`) > new Date() && (
                         <button
                           onClick={() => { setEditingCapacityId(c.id); setCapacityInput(String(c.totalSlots)) }}
-                          className="p-1 text-ink-400 hover:text-teal-600" aria-label="Edit capacity">
+                          className="p-1 text-ink-400 hover:text-brand" aria-label="Edit capacity">
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
                       )}
@@ -297,12 +302,12 @@ export function GymClasses() {
                     <div className="flex items-center gap-2 mt-2 mb-1">
                       <input type="number" min={c.totalSlots - c.availableSlots} value={capacityInput}
                         onChange={e => setCapacityInput(e.target.value)}
-                        className="w-20 h-9 px-2 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                        className="w-20 h-9 px-2 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                       <span className="text-xs text-ink-400">
                         total slots ({c.totalSlots - c.availableSlots} registered)
                       </span>
                       <button disabled={savingCapacity} onClick={() => handleSaveCapacity(c.id)}
-                        className="text-xs text-teal-700 font-semibold ml-auto">
+                        className="text-xs text-brand font-semibold ml-auto">
                         {savingCapacity ? 'Saving…' : 'Save'}
                       </button>
                       <button onClick={() => setEditingCapacityId(null)}
@@ -321,7 +326,7 @@ export function GymClasses() {
                     <p className="text-xs text-ink-500">Coach: {c.coachFullName}</p>
                   )}
                   {c.priceEgp != null && parseFloat(String(c.priceEgp)) > 0 && (
-                    <p className="text-sm font-semibold text-teal-700 mt-1">
+                    <p className="text-sm font-semibold text-brand mt-1">
                       EGP {parseFloat(String(c.priceEgp)).toFixed(2)}
                     </p>
                   )}
@@ -334,8 +339,8 @@ export function GymClasses() {
                       value={c.coachProfileId ?? ''}
                       disabled={assigningId === c.id}
                       onChange={e => handleAssignCoach(c.id, e.target.value ? Number(e.target.value) : null)}
-                      className="w-full h-9 px-2 rounded-xl border border-ink-200 text-sm bg-white
-                                 outline-none focus:border-teal-500 disabled:opacity-50">
+                      className="w-full h-9 px-2 rounded-xl border border-ink-200 text-sm bg-surface
+                                 outline-none focus:border-border-brand disabled:opacity-50">
                       <option value="">Unassigned</option>
                       {coaches.map(gc => (
                         <option key={gc.id} value={gc.id}>{gc.fullName}</option>
@@ -345,7 +350,7 @@ export function GymClasses() {
 
                   <div className="flex items-center justify-between mt-2">
                     <button onClick={() => toggleRegistrants(c.id)}
-                      className="text-xs text-teal-700 font-semibold">
+                      className="text-xs text-brand font-semibold">
                       {expandedId === c.id ? 'Hide registrants ↑' : 'View registrants →'}
                     </button>
                     {!isWithinNoticeWindow(c) && (
@@ -368,7 +373,7 @@ export function GymClasses() {
                                 <p className="text-sm font-medium text-ink-900">{r.clientFullName}</p>
                                 {r.clientPhoneNumber && (
                                   <a href={`tel:${r.clientPhoneNumber}`}
-                                    className="text-xs text-teal-700 font-medium inline-flex items-center gap-1">
+                                    className="text-xs text-brand font-medium inline-flex items-center gap-1">
                                     <Phone className="w-3.5 h-3.5" /> {r.clientPhoneNumber}
                                   </a>
                                 )}
@@ -403,7 +408,7 @@ export function GymClasses() {
                   <div className="flex justify-between items-baseline gap-3">
                     <p className="text-sm font-semibold text-ink-900">{c.className}</p>
                     {c.priceEgp != null && parseFloat(String(c.priceEgp)) > 0 && (
-                      <span className="text-xs font-semibold text-teal-700 whitespace-nowrap">
+                      <span className="text-xs font-semibold text-brand whitespace-nowrap">
                         EGP {parseFloat(String(c.priceEgp)).toFixed(2)}
                       </span>
                     )}
@@ -416,7 +421,7 @@ export function GymClasses() {
                   </p>
                   {c.coachFullName && <p className="text-[11px] text-ink-400">Coach: {c.coachFullName}</p>}
                   <button onClick={() => toggleRegistrants(c.id)}
-                    className="text-xs text-teal-700 font-semibold mt-1.5">
+                    className="text-xs text-brand font-semibold mt-1.5">
                     {expandedId === c.id ? 'Hide attendees ↑' : 'View attendees →'}
                   </button>
                   {expandedId === c.id && (
@@ -441,7 +446,7 @@ export function GymClasses() {
 
       {deactivateId !== null && (
         <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <div className="bg-white rounded-card w-full p-6 shadow-xl">
+          <div className="bg-surface rounded-card w-full p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-1">Deactivate this class?</p>
             <p className="text-sm text-ink-500 mb-4">
               Registered clients will be refunded in full and notified.
@@ -453,7 +458,7 @@ export function GymClasses() {
                 Keep class
               </button>
               <button
-                className="flex-1 h-11 rounded-pill bg-red-600 text-white text-sm font-semibold disabled:opacity-60"
+                className="flex-1 h-11 rounded-pill bg-danger-fill text-white text-sm font-semibold disabled:opacity-60"
                 disabled={deactivating} onClick={handleDeactivate}>
                 {deactivating ? 'Deactivating…' : 'Deactivate'}
               </button>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Users, X, Check, ClipboardList, CalendarClock } from 'lucide-react'
+import { Users, X, Check, ClipboardList, CalendarClock, CalendarDays } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -75,7 +75,7 @@ export function GymMyCoaches({
       <div className="px-5 pb-6">
         {error && <ErrorBanner message={error} />}
         {coaches.length === 0 ? (
-          <EmptyState icon={<Users className="w-6 h-6 text-teal-600" />} title="No affiliated coaches yet"
+          <EmptyState icon={<Users className="w-6 h-6 text-brand" />} title="No affiliated coaches yet"
             description="Affiliate a coach and their sessions show up here."
             action={{ label: 'Browse coaches', to: '/gym/browse-coaches' }} />
         ) : (
@@ -100,15 +100,22 @@ export function GymMyCoaches({
                     {c.city && <p className="text-xs text-ink-400">{c.city}</p>}
                     <div className="flex gap-3 mt-2">
                       <button onClick={() => navigate('/gym/packages', { state: { coach: c } })}
-                        className="text-xs text-teal-700 font-semibold inline-flex items-center gap-1">
+                        className="text-xs text-brand font-semibold inline-flex items-center gap-1">
                         <ClipboardList className="w-3.5 h-3.5" /> Generate package
                       </button>
                       <button
                         onClick={() => onManageSessions
                           ? onManageSessions(c)
                           : navigate('/gym/coaches?tab=sessions', { state: { coach: c } })}
-                        className="text-xs text-teal-700 font-semibold inline-flex items-center gap-1">
+                        className="text-xs text-brand font-semibold inline-flex items-center gap-1">
                         <CalendarClock className="w-3.5 h-3.5" /> Manage sessions
+                      </button>
+                      {/* Opens the coach's bookings as its own page, the way
+                          the coach sees them — not a panel inside Sessions,
+                          which is about slots and opening hours. */}
+                      <button onClick={() => navigate(`/gym/coaches/${c.id}/bookings`)}
+                        className="text-xs text-brand font-semibold inline-flex items-center gap-1">
+                        <CalendarDays className="w-3.5 h-3.5" /> Bookings
                       </button>
                     </div>
                   </div>

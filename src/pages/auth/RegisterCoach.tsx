@@ -10,12 +10,13 @@ import { useAuth } from '../../context/AuthContext'
 import { allFilled } from '../../lib/form'
 import { authApi } from '../../api/auth'
 import { gymsApi } from '../../api/gyms'
+import { specialtiesApi } from '../../api/specialties'
 import { ApiError } from '../../api/client'
 import {
   TrainingHistoryEditor,
   trainingHistoryComplete,
 } from '../../components/TrainingHistoryEditor'
-import type { GymResponse, TrainingHistoryEntry } from '../../types'
+import type { GymResponse, Specialty, TrainingHistoryEntry } from '../../types'
 
 export function RegisterCoach() {
   const navigate = useNavigate()
@@ -34,6 +35,8 @@ export function RegisterCoach() {
   const [experienceDescription, setExperienceDescription] = useState('')
   const [offersOnline, setOffersOnline]               = useState(false)
   const [certFile, setCertFile]                       = useState<File | null>(null)
+  const [specialties, setSpecialties]                 = useState<Specialty[]>([])
+  const [selectedSpecialties, setSelectedSpecialties] = useState<Set<number>>(new Set())
 
   // Platform gyms for the "where you trained" picker. Loaded once — the picker
   // is a dropdown, unlike the affiliation field's debounced search.
@@ -59,17 +62,28 @@ export function RegisterCoach() {
     || (isAffiliated === true
         && (selectedGym != null || (isOtherGym && otherGymName.trim().length > 0)))
 
-  /* Experience and certification join the same gate: both are mandatory for a
-     coach, since admin approval reviews the document and search ranks on the
-     years derived from the history. */
+  /* Experience, certification and specialties join the same gate: all are
+     mandatory for a coach, since admin approval reviews the document, search
+     ranks on the years derived from the history, and search and
+     recommendations both match on specialties. */
   const complete =
     allFilled(fullName, email, phoneNumber, dateOfBirth, gender, password)
     && gymChoiceComplete
     && trainingHistoryComplete(trainingHistory)
     && certFile != null
+    && selectedSpecialties.size > 0
+
+  function toggleSpecialty(id: number) {
+    setSelectedSpecialties(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
 
   useEffect(() => {
     gymsApi.search({}).then(setAllGyms).catch(() => setAllGyms([]))
+    specialtiesApi.listActive().then(setSpecialties).catch(() => setSpecialties([]))
   }, [])
 
   // Debounced gym search
@@ -114,6 +128,7 @@ export function RegisterCoach() {
       setError('Add at least one place you have trained, with valid years.'); return
     }
     if (!certFile) { setError('Please attach your certification document.'); return }
+    if (selectedSpecialties.size === 0) { setError('Select at least one specialty.'); return }
     setSubmitting(true); setError(null)
     try {
       const certificationPdf = await readFileAsDataUrl(certFile)
@@ -135,6 +150,7 @@ export function RegisterCoach() {
         city: city || null,
         affiliatedGymId:   selectedGym?.id ?? null,
         affiliatedGymName: isOtherGym ? otherGymName.trim() : null,
+        specialtyIds: [...selectedSpecialties],
       })
       await completeSession(user)
       navigate('/coach/home', { replace: true })
@@ -181,7 +197,7 @@ export function RegisterCoach() {
                 }}
                 className={`flex-1 h-11 rounded-pill text-sm font-medium border transition-colors ${
                   isAffiliated === v
-                    ? 'bg-teal-600 text-white border-teal-600'
+                    ? 'bg-brand-fill text-on-fill border-border-brand'
                     : 'border-ink-300 text-ink-700'
                 }`}>
                 {v ? 'Yes' : 'No'}
@@ -210,12 +226,12 @@ export function RegisterCoach() {
                       <button key={g.id} type="button"
                         onClick={() => { setSelectedGym(g); setGymResults([]) }}
                         className="w-full flex justify-between items-center px-4 py-3
-                                   hover:bg-teal-50 border-b border-ink-100 last:border-0 text-left">
+                                   hover:bg-surface-tint-1 border-b border-ink-100 last:border-0 text-left">
                         <div>
                           <p className="text-sm font-medium text-ink-900">{g.businessName}</p>
                           <p className="text-xs text-ink-500">{g.city}</p>
                         </div>
-                        <span className="text-xs text-teal-600 font-semibold">Select</span>
+                        <span className="text-xs text-brand font-semibold">Select</span>
                       </button>
                     ))}
                   </div>
@@ -223,11 +239,11 @@ export function RegisterCoach() {
 
                 {/* Selected gym */}
                 {selectedGym && (
-                  <div className="flex items-center justify-between bg-teal-50 border border-teal-100
+                  <div className="flex items-center justify-between bg-surface-tint-1 border border-border-brand-subtle
                                   rounded-2xl px-4 py-3">
                     <div>
-                      <p className="text-sm font-semibold text-teal-900">{selectedGym.businessName}</p>
-                      <p className="text-xs text-teal-700">{selectedGym.city}</p>
+                      <p className="text-sm font-semibold text-brand-strong">{selectedGym.businessName}</p>
+                      <p className="text-xs text-brand">{selectedGym.city}</p>
                     </div>
                     <button type="button" onClick={() => setSelectedGym(null)}
                       className="text-xs text-red-600 font-semibold">
@@ -254,11 +270,39 @@ export function RegisterCoach() {
                 setIsOtherGym(v => !v)
                 setSelectedGym(null); setGymSearch(''); setGymResults([])
               }}
-              className="text-xs font-semibold text-teal-600">
+              className="text-xs font-semibold text-brand">
               {isOtherGym
                 ? '← Search gyms on FitLink instead'
                 : "My gym isn't listed here →"}
             </button>
+          </div>
+        )}
+
+        {/* Specialties — required, unlike the client's optional fitness goals.
+            A client with none just gets generic recommendations; a coach with
+            none is missing from the searches meant to surface them. */}
+        {specialties.length > 0 && (
+          <div>
+            <p className="text-sm font-medium text-ink-700 mb-1.5">
+              What do you specialize in?
+              <span className="text-red-500 ml-0.5" aria-hidden>*</span>
+            </p>
+            <p className="text-xs text-ink-500 mb-2">
+              Pick at least one. Clients find you by these.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {specialties.map(s => (
+                <button key={s.id} type="button"
+                  onClick={() => toggleSpecialty(s.id)}
+                  className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
+                    selectedSpecialties.has(s.id)
+                      ? 'bg-brand-fill text-on-fill border-border-brand'
+                      : 'border-ink-300 text-ink-700'
+                  }`}>
+                  {s.name}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -272,7 +316,7 @@ export function RegisterCoach() {
             onChange={e => setCertFile(e.target.files?.[0] ?? null)}
             className="text-sm text-ink-700" />
           {certFile && (
-            <p className="text-xs text-teal-700 mt-1 inline-flex items-center gap-1">
+            <p className="text-xs text-brand mt-1 inline-flex items-center gap-1">
               <Check className="w-3.5 h-3.5" /> {certFile.name}
             </p>
           )}

@@ -94,7 +94,7 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
       {error && <p className="text-xs text-red-600 mt-1">{error}</p>}
 
       {!pending && (
-        <button onClick={openPicker} className="text-xs text-teal-700 font-semibold inline-flex items-center gap-1 mt-2">
+        <button onClick={openPicker} className="text-xs text-brand font-semibold inline-flex items-center gap-1 mt-2">
           <CalendarClock className="w-3.5 h-3.5" /> Request Reschedule
         </button>
       )}
@@ -120,7 +120,7 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
             </p>
           )}
           <div className="flex gap-3 mt-2">
-            <button onClick={handleApprove} disabled={busy} className="text-xs text-teal-700 font-semibold">
+            <button onClick={handleApprove} disabled={busy} className="text-xs text-brand font-semibold">
               {busy ? 'Saving…' : 'Approve'}
             </button>
             <button onClick={handleReject} disabled={busy} className="text-xs text-red-600 font-semibold">
@@ -132,7 +132,7 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
 
       {pickerOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <div className="bg-white rounded-card w-full p-6 shadow-xl max-h-[70vh] overflow-y-auto">
+          <div className="bg-surface rounded-card w-full p-6 shadow-xl max-h-[70vh] overflow-y-auto">
             <p className="font-bold text-ink-900 mb-3">Pick a new time</p>
             {slots.length === 0 ? (
               <p className="text-sm text-ink-500">No other open slots right now.</p>
@@ -141,7 +141,7 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
                 {slots.map(s => (
                   <button key={s.id} disabled={busy} onClick={() => handlePropose(s.id)}
                     className="w-full text-left px-4 py-3 rounded-xl border border-ink-200 text-sm font-medium text-ink-900
-                               hover:border-teal-500 hover:bg-teal-50 transition-colors">
+                               hover:border-border-brand hover:bg-surface-tint-1 transition-colors">
                     <span className="block">{formatSlot(s.slotDate, s.startTime, s.endTime)}</span>
                     {/* Mode is visible before proposing: switching between
                         online and in-person changes what the session costs. */}

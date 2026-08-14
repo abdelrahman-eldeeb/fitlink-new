@@ -86,7 +86,7 @@ export function AdminUsers() {
   })
 
   const roleColor: Record<string, string> = {
-    CLIENT:      'text-teal-700 bg-teal-50',
+    CLIENT:      'text-brand bg-surface-tint-1',
     COACH:       'text-amber-700 bg-amber-50',
     GYM_MANAGER: 'text-amber-700 bg-amber-50',
     ADMIN:       'text-red-700 bg-red-50',
@@ -100,10 +100,10 @@ export function AdminUsers() {
         <input value={search} onChange={e => setSearch(e.target.value)}
           placeholder="Search by name or email…"
           className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none
-                     focus:border-teal-500" />
+                     focus:border-border-brand" />
 
         <button onClick={() => setShowRefine(v => !v)}
-          className="text-xs text-teal-600 font-semibold inline-flex items-center gap-1">
+          className="text-xs text-brand font-semibold inline-flex items-center gap-1">
           <SlidersHorizontal className="w-3.5 h-3.5" /> Refine
         </button>
 
@@ -116,7 +116,7 @@ export function AdminUsers() {
                   <button key={r} onClick={() => setRoleFilter(r)}
                     className={`flex-shrink-0 px-3 py-1.5 rounded-pill text-xs font-semibold border ${
                       roleFilter === r
-                        ? 'bg-teal-600 text-white border-teal-600'
+                        ? 'bg-brand-fill text-on-fill border-border-brand'
                         : 'border-ink-200 text-ink-600'
                     }`}>
                     {r === 'GYM_MANAGER' ? 'Gyms' : r === 'ALL' ? 'All' : r.charAt(0) + r.slice(1).toLowerCase()}
@@ -131,7 +131,7 @@ export function AdminUsers() {
                   <button key={s} onClick={() => setStatusFilter(s)}
                     className={`px-3 py-1.5 rounded-pill text-xs font-semibold border ${
                       statusFilter === s
-                        ? 'bg-teal-600 text-white border-teal-600'
+                        ? 'bg-brand-fill text-on-fill border-border-brand'
                         : 'border-ink-200 text-ink-600'
                     }`}>
                     {s.charAt(0) + s.slice(1).toLowerCase()}
@@ -148,7 +148,7 @@ export function AdminUsers() {
         )}
 
         {loading ? <SkeletonList rows={4} /> : filtered.length === 0 ? (
-          <EmptyState icon={<User className="w-6 h-6 text-teal-600" />} title="No users found"
+          <EmptyState icon={<User className="w-6 h-6 text-brand" />} title="No users found"
             action={{ label: 'Clear filters', onClick: () => { setSearch(''); setRoleFilter('ALL') } }} />
         ) : (
           <div className="space-y-2">
@@ -186,7 +186,7 @@ export function AdminUsers() {
                     onClick={() => u.status === 'SUSPENDED' ? handleReactivate(u) : openSuspendModal(u)}
                     disabled={busyId === u.id}
                     className={`mt-2 text-xs font-semibold ${
-                      u.status === 'SUSPENDED' ? 'text-teal-700' : 'text-red-600'
+                      u.status === 'SUSPENDED' ? 'text-brand' : 'text-red-600'
                     }`}
                   >
                     {busyId === u.id
@@ -202,7 +202,7 @@ export function AdminUsers() {
 
       {suspending && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-6">
-          <div className="bg-white rounded-card w-full max-w-sm p-5">
+          <div className="bg-surface rounded-card w-full max-w-sm p-5">
             <p className="font-semibold text-ink-900 mb-1">Suspend {suspending.fullName}</p>
             <p className="text-xs text-ink-500 mb-3">
               Upcoming bookings/classes for this account will be cancelled automatically
@@ -217,7 +217,7 @@ export function AdminUsers() {
               rows={3}
               autoFocus
               className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
-                         focus:border-teal-500 resize-none mb-3"
+                         focus:border-border-brand resize-none mb-3"
             />
 
             <p className="text-xs font-medium text-ink-600 mb-1.5">Duration</p>
@@ -227,7 +227,7 @@ export function AdminUsers() {
                   onClick={() => setSuspendDuration(opt.days)}
                   className={`flex-1 h-11 rounded-pill text-xs font-medium border ${
                     suspendDuration === opt.days
-                      ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                      ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                   }`}>
                   {opt.label}
                 </button>

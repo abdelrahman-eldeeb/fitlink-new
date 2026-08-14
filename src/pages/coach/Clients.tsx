@@ -96,7 +96,7 @@ export function CoachClients() {
 
           <p className="text-xs font-semibold text-ink-500 uppercase mb-1">Pending</p>
           {packagePending.length === 0 ? (
-            <EmptyState icon={<Users className="w-6 h-6 text-teal-600" />} title="No pending package clients" />
+            <EmptyState icon={<Users className="w-6 h-6 text-brand" />} title="No pending package clients" />
           ) : (
             <div className="space-y-2">
               {packagePending.map(p => (
@@ -140,7 +140,7 @@ export function CoachClients() {
                       <div className="flex justify-between items-center gap-3 mb-2">
                         <p className="font-semibold text-ink-900">{client.clientFullName}</p>
                         <Link to={`/coach/clients/${client.clientProfileId}/profile`}
-                          className="text-xs text-teal-700 font-semibold flex-shrink-0">
+                          className="text-xs text-brand font-semibold flex-shrink-0">
                           View profile →
                         </Link>
                       </div>
@@ -148,8 +148,8 @@ export function CoachClients() {
                         onChange={e => setSelectedPackageByClient(prev => ({
                           ...prev, [client.clientProfileId]: Number(e.target.value),
                         }))}
-                        className="w-full h-9 px-2 rounded-xl border border-ink-200 text-sm bg-white outline-none
-                                   focus:border-teal-500 mb-2">
+                        className="w-full h-9 px-2 rounded-xl border border-ink-200 text-sm bg-surface outline-none
+                                   focus:border-border-brand mb-2">
                         {group.map(g => (
                           <option key={g.id} value={g.id}>
                             {g.packageName} — purchased {new Date(g.purchasedAt).toLocaleDateString(undefined, {
@@ -185,7 +185,7 @@ export function CoachClients() {
 
             <p className="text-xs font-semibold text-ink-500 uppercase mb-1">Pending</p>
             {membershipPending.length === 0 ? (
-              <EmptyState icon={<Wallet className="w-6 h-6 text-teal-600" />} title="No pending gym members" />
+              <EmptyState icon={<Wallet className="w-6 h-6 text-brand" />} title="No pending gym members" />
             ) : (
               <div className="space-y-2">
                 {membershipPending.map(m => (
@@ -226,7 +226,7 @@ export function CoachClients() {
                         <div className="flex justify-between items-center gap-3 mb-2">
                           <p className="font-semibold text-ink-900">{client.clientFullName}</p>
                           <Link to={`/coach/clients/${client.clientProfileId}/profile`}
-                            className="text-xs text-teal-700 font-semibold flex-shrink-0">
+                            className="text-xs text-brand font-semibold flex-shrink-0">
                             View profile →
                           </Link>
                         </div>
@@ -234,8 +234,8 @@ export function CoachClients() {
                           onChange={e => setSelectedMembershipByClient(prev => ({
                             ...prev, [client.clientProfileId]: Number(e.target.value),
                           }))}
-                          className="w-full h-9 px-2 rounded-xl border border-ink-200 text-sm bg-white outline-none
-                                     focus:border-teal-500 mb-2">
+                          className="w-full h-9 px-2 rounded-xl border border-ink-200 text-sm bg-surface outline-none
+                                     focus:border-border-brand mb-2">
                           {group.map(g => (
                             <option key={g.id} value={g.id}>
                               {g.tierName} — purchased {new Date(g.purchasedAt).toLocaleDateString(undefined, {

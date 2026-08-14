@@ -41,14 +41,18 @@ function FieldWrap({ label, required, error, hint, describedBy, children }: Fiel
 /* h-12 (48px) clears both platform minimums for a tap target — iOS 44pt and
    Android 48dp. text-base is 16px, below which iOS Safari zooms the page in on
    focus and does not zoom back out. */
+// bg-surface is explicit rather than inherited: with no background set, the
+// browser paints its own control colour, which under color-scheme: dark is a
+// mid-grey that doesn't match the shell. In light mode it resolves to #FFFFFF,
+// exactly what the UA was already painting.
 const BASE_FIELD =
-  'w-full h-12 px-4 rounded-xl border text-base text-ink-900 placeholder:text-ink-500 outline-none'
+  'w-full h-12 px-4 rounded-xl border bg-surface text-base text-ink-900 placeholder:text-ink-500 outline-none'
 
 function fieldClass(hasError?: boolean) {
   return `${BASE_FIELD} ${
     hasError
       ? 'border-red-400 focus:border-red-500 focus:ring-1 focus:ring-red-500'
-      : 'border-ink-300 focus:border-teal-500 focus:ring-1 focus:ring-teal-500'
+      : 'border-ink-300 focus:border-border-brand focus:ring-1 focus:ring-border-brand'
   }`
 }
 

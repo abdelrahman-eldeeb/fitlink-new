@@ -1,6 +1,7 @@
 import { api } from './client'
 import type {
-  CoachRatingResponse, GymRatingResponse, PackageRatingResponse, ReviewEligibilityResponse,
+  CoachRatingResponse, GymRatingResponse, MyRatingsResponse, PackageRatingResponse,
+  ReviewEligibilityResponse,
   SubmitCoachRatingRequest, SubmitGymRatingRequest, SubmitPackageRatingRequest,
 } from '../types'
 
@@ -13,6 +14,11 @@ export const ratingsApi = {
 
   submitGymRating: (classRegistrationId: number, req: SubmitGymRatingRequest) =>
     api.post<GymRatingResponse>(`/api/class-registrations/${classRegistrationId}/rating`, req),
+
+  /** A membership is a gym product, so its stars land in the gym's average
+   *  alongside class ratings — same endpoint family, different source. */
+  submitMembershipRating: (clientMembershipId: number, req: SubmitGymRatingRequest) =>
+    api.post<GymRatingResponse>(`/api/client-memberships/${clientMembershipId}/rating`, req),
 
   listGymRatings: (gymId: number) =>
     api.get<GymRatingResponse[]>(`/api/gyms/${gymId}/ratings`),
@@ -32,6 +38,11 @@ export const ratingsApi = {
     return api.get<ReviewEligibilityResponse>(
       `/api/clients/${clientProfileId}/review-eligibility?${params}`)
   },
+
+  /** Everything this client has already rated, in one call — what the completed
+   *  session/class/package/membership cards render read-only stars from. */
+  myRatings: (clientProfileId: number) =>
+    api.get<MyRatingsResponse>(`/api/clients/${clientProfileId}/my-ratings`),
 
   markClassAttended: (classScheduleId: number, clientProfileId: number) =>
     api.patch<void>(`/api/classes/${classScheduleId}/registrations/${clientProfileId}/attend`),

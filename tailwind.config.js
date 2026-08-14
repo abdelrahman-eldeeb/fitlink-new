@@ -1,6 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
+  darkMode: 'class', // not 'media' — the toggle is manual, OS pref is only the initial value
   theme: {
     extend: {
       colors: {
@@ -17,14 +18,51 @@ export default {
           800: '#007378',
           900: '#005558',
         },
-        // Near-black text palette used throughout
+        // Near-black text palette used throughout. Var-backed so the whole
+        // scale inverts in dark mode without touching the ~1,270 call sites.
+        // Only these five shades exist — ink-50/200/400/600 appear in the
+        // codebase but have never generated CSS, so they stay undefined here
+        // rather than silently introducing new colours in light mode.
         ink: {
-          900: '#0F172A',
-          700: '#334155',
-          500: '#64748B',
-          300: '#CBD5E1',
-          100: '#F1F5F9',
+          900: 'var(--ink-900)',
+          700: 'var(--ink-700)',
+          500: 'var(--ink-500)',
+          300: 'var(--ink-300)',
+          100: 'var(--ink-100)',
         },
+        // Semantic tokens — resolve per theme/contrast via CSS vars in index.css.
+        // The class name stays constant across light/dark; only the var changes.
+        surface: 'var(--color-surface)',
+        'surface-tint-1': 'var(--color-surface-tint-1)',
+        'surface-tint-2': 'var(--color-surface-tint-2)',
+        brand: 'var(--color-brand)',
+        'brand-strong': 'var(--color-brand-strong)',
+        'border-brand': 'var(--color-border-brand)',
+        'border-brand-subtle': 'var(--color-border-brand-subtle)',
+        'brand-fill': 'var(--color-brand-fill)',
+        'danger-fill': 'var(--color-danger-fill)',
+        // Partial overrides — Tailwind deep-merges these into its own red/amber
+        // scales, so the shades not listed here keep their default values.
+        red: {
+          50: 'var(--red-50)',
+          100: 'var(--red-100)',
+          200: 'var(--red-200)',
+          500: 'var(--red-500)',
+          600: 'var(--red-600)',
+          700: 'var(--red-700)',
+          800: 'var(--red-800)',
+        },
+        amber: {
+          50: 'var(--amber-50)',
+          100: 'var(--amber-100)',
+          200: 'var(--amber-200)',
+          500: 'var(--amber-500)',
+          600: 'var(--amber-600)',
+          700: 'var(--amber-700)',
+          800: 'var(--amber-800)',
+        },
+        // keyed 'on-fill' so the utility reads text-on-fill (not text-text-on-fill)
+        'on-fill': 'var(--color-text-on-fill)',
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],

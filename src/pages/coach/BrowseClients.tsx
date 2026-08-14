@@ -44,11 +44,11 @@ export function CoachBrowseClients() {
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           placeholder="Search by name"
-          className="w-full h-11 px-4 mb-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-teal-500"
+          className="w-full h-11 px-4 mb-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-border-brand"
         />
 
         <button onClick={() => setShowRefine(v => !v)}
-          className="mb-3 text-xs text-teal-600 font-semibold inline-flex items-center gap-1">
+          className="mb-3 text-xs text-brand font-semibold inline-flex items-center gap-1">
           <SlidersHorizontal className="w-3.5 h-3.5" /> Refine
         </button>
 
@@ -58,14 +58,14 @@ export function CoachBrowseClients() {
             <div className="flex gap-2">
               <button onClick={() => setGender(null)}
                 className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
-                  gender === null ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                  gender === null ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                 }`}>
                 Any
               </button>
               {GENDERS.map(g => (
                 <button key={g} onClick={() => setGender(g)}
                   className={`px-3 py-1.5 rounded-pill text-xs font-medium border capitalize ${
-                    gender === g ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                    gender === g ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                   }`}>
                   {g.charAt(0).toUpperCase() + g.slice(1)}
                 </button>
@@ -77,7 +77,7 @@ export function CoachBrowseClients() {
         {loading ? (
           <SkeletonList rows={3} />
         ) : clients.length === 0 ? (
-          <EmptyState icon={<UserSearch className="w-6 h-6 text-teal-600" />} title="No clients found"
+          <EmptyState icon={<UserSearch className="w-6 h-6 text-brand" />} title="No clients found"
             description="Try a different name or filter."
             action={{ label: 'Clear filters', onClick: () => { setSearchTerm(''); setGender(null) } }} />
         ) : (

@@ -81,7 +81,7 @@ export function ClientPackagePay() {
           </p>
           <div className="flex justify-between items-center mt-3 pt-3 border-t border-ink-100">
             <span className="text-sm text-ink-500">Total due</span>
-            <span className="text-2xl font-bold text-teal-700">EGP {finalPrice.toFixed(2)}</span>
+            <span className="text-2xl font-bold text-brand">EGP {finalPrice.toFixed(2)}</span>
           </div>
         </Card>
 
@@ -96,17 +96,17 @@ export function ClientPackagePay() {
           <p className="text-xs font-medium text-ink-600 mb-3">Payment method</p>
           <div className="flex gap-2">
             {([
-              { value: 'VISA' as const, label: 'Visa', hint: 'Pay online now', icon: <CreditCard className="w-5 h-5 text-teal-600" /> },
-              { value: 'CASH' as const, label: 'Cash', hint: 'Pay at the gym', icon: <Banknote className="w-5 h-5 text-teal-600" /> },
+              { value: 'VISA' as const, label: 'Visa', hint: 'Pay online now', icon: <CreditCard className="w-5 h-5 text-brand" /> },
+              { value: 'CASH' as const, label: 'Cash', hint: 'Pay at the gym', icon: <Banknote className="w-5 h-5 text-brand" /> },
             ]).map(m => (
               <button key={m.value} onClick={() => setPayMethod(m.value)}
                 className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
                             transition-colors ${
-                  payMethod === m.value ? 'border-teal-600 bg-teal-50' : 'border-ink-200'
+                  payMethod === m.value ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
                 }`}>
                 {m.icon}
                 <span className={`text-sm font-semibold ${
-                  payMethod === m.value ? 'text-teal-700' : 'text-ink-900'
+                  payMethod === m.value ? 'text-brand' : 'text-ink-900'
                 }`}>{m.label}</span>
                 <span className="text-xs text-ink-500">{m.hint}</span>
               </button>

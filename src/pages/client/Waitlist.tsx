@@ -167,7 +167,7 @@ export function ClientWaitlist() {
 
         {confirmingSlotEntry && (
           <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-            <div className="bg-white rounded-card w-full p-6 shadow-xl">
+            <div className="bg-surface rounded-card w-full p-6 shadow-xl">
               <p className="font-bold text-ink-900 mb-1">Confirm your spot</p>
               <p className="text-sm text-ink-500 mb-4">{targetLabel(confirmingSlotEntry)}</p>
               <p className="text-xs font-medium text-ink-600 mb-2">Session type</p>
@@ -175,7 +175,7 @@ export function ClientWaitlist() {
                 {(['INDIVIDUAL', 'ONLINE'] as const).map(t => (
                   <button key={t} onClick={() => setSessionType(t)}
                     className={`flex-1 py-2.5 rounded-xl border-2 text-sm font-semibold transition-colors ${
-                      sessionType === t ? 'border-teal-600 bg-teal-50 text-teal-700' : 'border-ink-200 text-ink-700'
+                      sessionType === t ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-700'
                     }`}>
                     {t === 'INDIVIDUAL' ? 'Individual' : 'Online'}
                     {prices[t] != null && <span className="block text-xs font-normal">EGP {prices[t].toFixed(2)}</span>}
@@ -223,7 +223,7 @@ export function ClientWaitlist() {
             <Hourglass className="w-4 h-4 text-ink-500" /> Waiting
           </p>
           {waiting.length === 0 ? (
-            <EmptyState icon={<Hourglass className="w-6 h-6 text-teal-600" />} title="Not waiting on anything"
+            <EmptyState icon={<Hourglass className="w-6 h-6 text-brand" />} title="Not waiting on anything"
               description="Join a waitlist from a full class or a booked coach slot."
               action={{ label: 'Browse gyms', to: '/client/explore?tab=gyms' }} />
           ) : (

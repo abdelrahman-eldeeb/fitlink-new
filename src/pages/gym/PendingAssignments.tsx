@@ -84,7 +84,7 @@ export function GymPendingAssignments() {
         <div>
           <p className="font-semibold text-ink-900 mb-2">Packages</p>
           {packages.length === 0 ? (
-            <EmptyState icon={<Shuffle className="w-6 h-6 text-teal-600" />} title="No pending package assignments" />
+            <EmptyState icon={<Shuffle className="w-6 h-6 text-brand" />} title="No pending package assignments" />
           ) : (
             <div className="space-y-2">
               {packages.map(p => (
@@ -106,7 +106,7 @@ export function GymPendingAssignments() {
         <div>
           <p className="font-semibold text-ink-900 mb-2">Sessions</p>
           {bookings.length === 0 ? (
-            <EmptyState icon={<Shuffle className="w-6 h-6 text-teal-600" />} title="No pending session assignments" />
+            <EmptyState icon={<Shuffle className="w-6 h-6 text-brand" />} title="No pending session assignments" />
           ) : (
             <div className="space-y-2">
               {bookings.map(b => (
@@ -139,7 +139,7 @@ export function GymPendingAssignments() {
 
       {assigningPackage && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
-          <div className="bg-white rounded-card w-full max-w-sm p-6 shadow-xl">
+          <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-3">Assign a coach for {assigningPackage.packageName}</p>
             <SelectField label="Coach" value={packageCoachChoice}
               onChange={e => setPackageCoachChoice(e.target.value)}>

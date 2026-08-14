@@ -18,7 +18,7 @@ export function BottomNav({ items }: { items: NavItem[] }) {
       <div className="h-16" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} />
 
       <nav
-        className="fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-ink-100
+        className="fixed bottom-0 left-0 right-0 z-50 bg-surface border-t border-ink-100
                    flex justify-around items-stretch px-1 pt-1
                    max-w-[430px] mx-auto"
         /* Lifts the row clear of the iOS home indicator and the Android gesture
@@ -35,7 +35,7 @@ export function BottomNav({ items }: { items: NavItem[] }) {
               `flex flex-col items-center justify-center gap-0.5 px-2 py-1.5
                min-h-[44px] min-w-[44px] flex-1 rounded-2xl
                text-[11px] font-medium transition-colors ${
-                isActive ? 'text-teal-600' : 'text-ink-400'
+                isActive ? 'text-brand' : 'text-ink-400'
                }`
             }
           >

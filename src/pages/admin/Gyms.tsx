@@ -91,7 +91,7 @@ export function AdminGyms() {
         {error && <ErrorBanner message={error} />}
         {pending.length === 0 ? (
           <EmptyState
-            icon={<Building2 className="w-6 h-6 text-teal-600" />}
+            icon={<Building2 className="w-6 h-6 text-brand" />}
             title="Nothing pending"
             description="All gym registrations have been reviewed."
           />
@@ -110,7 +110,7 @@ export function AdminGyms() {
                         href={g.googleMapsUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-xs text-teal-600 font-medium"
+                        className="text-xs text-brand font-medium"
                       >
                         View on Maps →
                       </a>
@@ -124,7 +124,7 @@ export function AdminGyms() {
                 <button
                   type="button"
                   onClick={() => setExpandedId(expandedId === g.id ? null : g.id)}
-                  className="text-xs font-semibold text-teal-600 mb-2"
+                  className="text-xs font-semibold text-brand mb-2"
                 >
                   {expandedId === g.id ? 'Hide profile' : 'View profile'}
                 </button>

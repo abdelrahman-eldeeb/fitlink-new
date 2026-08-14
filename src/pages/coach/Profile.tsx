@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Camera, Check, X, Clock, AlertTriangle, ChevronRight } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
+import { ThemeToggle } from '../../components/ThemeToggle'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Badge, statusTone } from '../../components/Badge'
@@ -16,6 +17,7 @@ import { gymsApi } from '../../api/gyms'
 import { fileToScaledDataUrl } from '../../lib/image'
 import { mergedYears } from '../../lib/experience'
 import { certificationsApi, CertificationResponse } from '../../api/certifications'
+import { CertModal } from '../../components/CertModal'
 import { portfolioApi } from '../../api/portfolio'
 import { penaltyApi } from '../../api/penalty'
 import { PenaltyChargesList } from '../../components/PenaltyChargesList'
@@ -39,11 +41,13 @@ function CertStatusLabel({ status }: { status: string }) {
 
 export function CoachProfile() {
   const { user, profileId, logout } = useAuth()
+  const navigate = useNavigate()
   const [profile, setProfile] = useState<CoachProfileResponse | null>(null)
   const { showToast } = useToast()
   const [allSpecialties, setAllSpecialties] = useState<Specialty[]>([])
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [certs, setCerts] = useState<CertificationResponse[]>([])
+  const [viewingCert, setViewingCert] = useState<CertificationResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [showRejection, setShowRejection] = useState(false)
@@ -85,7 +89,6 @@ export function CoachProfile() {
   const [penaltyCharges, setPenaltyCharges] = useState<PenaltyChargeResponse[]>([])
   const [compensation, setCompensation] = useState<PenaltyChargeResponse[]>([])
   const [redeeming, setRedeeming] = useState(false)
-  const [payingOff, setPayingOff] = useState(false)
 
   function loadCerts() {
     if (profileId) certificationsApi.list(profileId).then(setCerts).catch(() => {})
@@ -120,22 +123,6 @@ export function CoachProfile() {
     penaltyApi.listChargesForCoach(profileId).then(setPenaltyCharges).catch(() => {})
     penaltyApi.listCompensationForCoach(profileId).then(setCompensation).catch(() => {})
   }, [profileId])
-
-  /** Settles a negative balance. Debt blocks publishing availability, so this is
-   *  the way back rather than a convenience. */
-  async function handlePayOff() {
-    if (!profileId) return
-    setPayingOff(true)
-    setError(null)
-    try {
-      const { balance } = await penaltyApi.payOffCoach(profileId)
-      setCancellationStatus(s => (s ? { ...s, creditBalance: balance } : s))
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not settle your balance.')
-    } finally {
-      setPayingOff(false)
-    }
-  }
 
   /** Cashes out a positive credit balance, leaving it at zero. */
   async function handleRedeemCredit() {
@@ -354,8 +341,8 @@ export function CoachProfile() {
             disabled={uploadingProfilePhoto}
             aria-label={profile.photoImage ? 'Change your photo' : 'Add a photo'}
             className="relative w-14 h-14 rounded-full overflow-hidden shrink-0
-                       bg-teal-100 flex items-center justify-center
-                       text-xl font-bold text-teal-700"
+                       bg-surface-tint-2 flex items-center justify-center
+                       text-xl font-bold text-brand"
           >
             {profile.photoImage
               ? <img src={profile.photoImage} alt="" className="w-full h-full object-cover" />
@@ -405,12 +392,12 @@ export function CoachProfile() {
               return (
                 <Card className="flex flex-col items-center text-center py-8">
                   <div className={`w-14 h-14 rounded-full flex items-center justify-center mb-3 ${
-                    owed ? 'bg-red-50' : 'bg-teal-50'
+                    owed ? 'bg-red-50' : 'bg-surface-tint-1'
                   }`}>
                     <WalletIcon active size={26} />
                   </div>
                   <p className="text-sm text-ink-500">{owed ? 'Amount Owed' : 'Available Balance'}</p>
-                  <p className={`text-3xl font-bold mt-1 ${owed ? 'text-red-600' : 'text-teal-700'}`}>
+                  <p className={`text-3xl font-bold mt-1 ${owed ? 'text-red-600' : 'text-brand'}`}>
                     EGP {balance.toFixed(2)}
                   </p>
                   {balance > 0 && (
@@ -423,8 +410,9 @@ export function CoachProfile() {
                       <p className="text-xs text-red-600 mt-3 max-w-[15rem]">
                         Publishing availability is paused until this is settled.
                       </p>
-                      <Button className="mt-3 px-8" loading={payingOff} onClick={handlePayOff}>
-                        {payingOff ? 'Paying…' : 'Pay now'}
+                      <Button className="mt-3 px-8"
+                        onClick={() => navigate('/coach/penalty-pay', { state: { owed: balance } })}>
+                        Pay now
                       </Button>
                     </>
                   )}
@@ -508,14 +496,14 @@ export function CoachProfile() {
           <div className="flex gap-3">
             <button onClick={() => handleSetBlockJobOffers(false)} disabled={savingJobOffers}
               className={`flex-1 py-3 rounded-card border-2 text-sm font-semibold transition-colors ${
-                !blockJobOffers ? 'border-teal-600 bg-teal-50 text-teal-700' : 'border-ink-200 text-ink-900'
+                !blockJobOffers ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
               }`}>
               Open to offers
               <span className="block text-xs font-normal text-ink-500 mt-0.5">Gyms can invite you</span>
             </button>
             <button onClick={() => handleSetBlockJobOffers(true)} disabled={savingJobOffers}
               className={`flex-1 py-3 rounded-card border-2 text-sm font-semibold transition-colors ${
-                blockJobOffers ? 'border-teal-600 bg-teal-50 text-teal-700' : 'border-ink-200 text-ink-900'
+                blockJobOffers ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
               }`}>
               Blocked
               <span className="block text-xs font-normal text-ink-500 mt-0.5">No new invitations</span>
@@ -532,7 +520,7 @@ export function CoachProfile() {
                 onClick={() => toggle(s.id)}
                 className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
                   selected.has(s.id)
-                    ? 'bg-teal-600 text-white border-teal-600'
+                    ? 'bg-brand-fill text-on-fill border-border-brand'
                     : 'border-ink-300 text-ink-700'
                 }`}
               >
@@ -571,6 +559,19 @@ export function CoachProfile() {
                     <Badge tone={certStatusTone(cert.status) as any}>
                       <CertStatusLabel status={cert.status} />
                     </Badge>
+                    {/* The document itself. Clients and gyms could already open
+                        a coach's certificate; the coach could not open their
+                        own, even though the same pdfData was already on this
+                        response — so there was no way to check what had
+                        actually been submitted, or why it was rejected. */}
+                    {cert.pdfData && (
+                      <button
+                        onClick={() => setViewingCert(cert)}
+                        className="text-xs text-brand font-semibold"
+                      >
+                        View
+                      </button>
+                    )}
                     <button
                       onClick={() => handleDeleteCert(cert.id)}
                       className="text-xs text-red-600 font-semibold"
@@ -591,7 +592,7 @@ export function CoachProfile() {
               placeholder="Title (e.g. NSCA-CPT, Level 3 PT)"
               value={certTitle}
               onChange={e => setCertTitle(e.target.value)}
-              className="w-full h-11 px-4 rounded-xl border border-ink-300 text-sm outline-none focus:border-teal-500"
+              className="w-full h-11 px-4 rounded-xl border border-ink-300 text-sm outline-none focus:border-border-brand"
             />
             <input
               ref={certFileRef}
@@ -651,7 +652,7 @@ export function CoachProfile() {
               placeholder="Caption (optional)"
               value={photoCaption}
               onChange={e => setPhotoCaption(e.target.value)}
-              className="w-full h-11 px-4 rounded-xl border border-ink-300 text-sm outline-none focus:border-teal-500"
+              className="w-full h-11 px-4 rounded-xl border border-ink-300 text-sm outline-none focus:border-border-brand"
             />
             <input
               ref={photoFileRef}
@@ -662,7 +663,7 @@ export function CoachProfile() {
             <label className="flex items-start gap-2 text-xs text-ink-700 pt-1">
               <input type="checkbox" checked={consentConfirmed}
                 onChange={e => setConsentConfirmed(e.target.checked)}
-                className="accent-teal-600 mt-0.5" />
+                className="accent-brand-fill mt-0.5" />
               <span>I confirm I have obtained this client's consent to share this photo publicly on FitLink.</span>
             </label>
             <Button
@@ -676,10 +677,16 @@ export function CoachProfile() {
           </div>
         </CollapsibleSection>
 
+        <ThemeToggle />
+
         <Button variant="ghost" fullWidth onClick={logout}>
           Sign Out
         </Button>
       </div>
+
+      {viewingCert && (
+        <CertModal cert={viewingCert} onClose={() => setViewingCert(null)} />
+      )}
     </div>
   )
 }

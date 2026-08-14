@@ -212,7 +212,7 @@ export function ClientExplore() {
               onClick={() => selectTab(t)}
               className={`flex-1 py-2 text-sm font-semibold rounded-full transition-colors ${
                 tab === t
-                  ? 'bg-teal-600 text-white'
+                  ? 'bg-brand-fill text-on-fill'
                   : 'text-ink-600'
               }`}
             >
@@ -227,17 +227,17 @@ export function ClientExplore() {
           value={search}
           onChange={e => setSearch(e.target.value)}
           placeholder={tab === 'coaches' ? 'Coach name…' : 'Gym name…'}
-          className="w-full h-11 px-4 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500"
+          className="w-full h-11 px-4 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand"
         />
 
         {tab === 'coaches' && profileId && (
           <div>
             <div className="flex items-center justify-between mb-2">
               <p className="font-semibold text-ink-900 inline-flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-teal-600" /> Recommended for you
+                <Sparkles className="w-4 h-4 text-brand" /> Recommended for you
               </p>
               <button onClick={() => setShowRefine(v => !v)}
-                className="text-xs text-teal-600 font-semibold inline-flex items-center gap-1">
+                className="text-xs text-brand font-semibold inline-flex items-center gap-1">
                 <SlidersHorizontal className="w-3.5 h-3.5" /> Refine
               </button>
             </div>
@@ -255,7 +255,7 @@ export function ClientExplore() {
                   <p className="text-xs font-medium text-ink-600 mb-1">City</p>
                   <input type="text" value={city} onChange={e => setCity(e.target.value)}
                     placeholder="e.g. Alexandria"
-                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                 </div>
 
                 <div>
@@ -265,7 +265,7 @@ export function ClientExplore() {
                       <button key={r} onClick={() => setMinRating(r === 0 ? '' : r)}
                         className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
                           (minRating === '' ? 0 : minRating) === r
-                            ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                            ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                         }`}>
                         {r === 0 ? 'Any' : `${r}+ ★`}
                       </button>
@@ -275,7 +275,7 @@ export function ClientExplore() {
 
                 <label className="flex items-center gap-2 text-sm text-ink-700">
                   <input type="checkbox" checked={availableOnly}
-                    onChange={e => setAvailableOnly(e.target.checked)} className="accent-teal-600" />
+                    onChange={e => setAvailableOnly(e.target.checked)} className="accent-brand-fill" />
                   Has open slots only
                 </label>
 
@@ -283,7 +283,7 @@ export function ClientExplore() {
                   <select
                     value={specialtyId ?? ''}
                     onChange={e => setSpecialtyId(e.target.value ? Number(e.target.value) : null)}
-                    className="flex-1 h-10 px-3 rounded-xl border border-ink-200 text-sm bg-white outline-none focus:border-teal-500"
+                    className="flex-1 h-10 px-3 rounded-xl border border-ink-200 text-sm bg-surface outline-none focus:border-border-brand"
                   >
                     <option value="">Any specialty</option>
                     {specialties.map(s => (
@@ -296,7 +296,7 @@ export function ClientExplore() {
                       type="checkbox"
                       checked={onlineOnly}
                       onChange={e => setOnlineOnly(e.target.checked)}
-                      className="accent-teal-600"
+                      className="accent-brand-fill"
                     />
                     Online 
                   </label>
@@ -309,7 +309,7 @@ export function ClientExplore() {
                       <button key={f} onClick={() => setPackageFilter(f)}
                         className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
                           packageFilter === f
-                            ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                            ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                         }`}>
                         {f === 'ANY' ? 'Any' : f === 'TIME_BASED' ? 'By duration'
                           : f === 'SESSION_COUNT' ? 'By session count' : 'Individual session'}
@@ -323,7 +323,7 @@ export function ClientExplore() {
                         <button key={d.days} onClick={() => setPackageDays(d.days)}
                           className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
                             packageDays === d.days
-                              ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                              ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                           }`}>
                           {d.label}
                         </button>
@@ -337,7 +337,7 @@ export function ClientExplore() {
                         <button key={o.id} onClick={() => setPackageSessionCount(o.sessionCount)}
                           className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
                             packageSessionCount === o.sessionCount
-                              ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                              ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                           }`}>
                           {o.sessionCount}
                         </button>
@@ -351,10 +351,10 @@ export function ClientExplore() {
                     <div className="flex gap-2">
                       <input type="number" min={0} placeholder="Min EGP" value={packageMinPrice}
                         onChange={e => setPackageMinPrice(e.target.value)}
-                        className="flex-1 h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                        className="flex-1 h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                       <input type="number" min={0} placeholder="Max EGP" value={packageMaxPrice}
                         onChange={e => setPackageMaxPrice(e.target.value)}
-                        className="flex-1 h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                        className="flex-1 h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                     </div>
                   )}
                 </div>
@@ -364,7 +364,7 @@ export function ClientExplore() {
             {loadingCoaches ? (
               <SkeletonList rows={3} />
             ) : coaches.length === 0 ? (
-              <EmptyState icon={<Dumbbell className="w-6 h-6 text-teal-600" />} title="No coaches found"
+              <EmptyState icon={<Dumbbell className="w-6 h-6 text-brand" />} title="No coaches found"
                 description="Try a different name or city."
                 action={{ label: 'Clear filters', onClick: () => {
                   setSearch(''); setCity(''); setMinRating(''); setAvailableOnly(false)
@@ -385,7 +385,7 @@ export function ClientExplore() {
         {tab === 'gyms' && (
           <div>
             <button onClick={() => setShowGymRefine(v => !v)}
-              className="mb-3 text-xs text-teal-600 font-semibold inline-flex items-center gap-1">
+              className="mb-3 text-xs text-brand font-semibold inline-flex items-center gap-1">
               <SlidersHorizontal className="w-3.5 h-3.5" /> Refine
             </button>
 
@@ -395,7 +395,7 @@ export function ClientExplore() {
                   <p className="text-xs font-medium text-ink-600 mb-1">City</p>
                   <input type="text" value={gymCity} onChange={e => setGymCity(e.target.value)}
                     placeholder="e.g. Alexandria"
-                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-teal-500" />
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                 </div>
 
                 <div>
@@ -405,7 +405,7 @@ export function ClientExplore() {
                       <button key={r} onClick={() => setGymMinRating(r === 0 ? '' : r)}
                         className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
                           (gymMinRating === '' ? 0 : gymMinRating) === r
-                            ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                            ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                         }`}>
                         {r === 0 ? 'Any' : `${r}+ ★`}
                       </button>
@@ -418,7 +418,7 @@ export function ClientExplore() {
                   <select
                     value={gymClassTypeId ?? ''}
                     onChange={e => setGymClassTypeId(e.target.value ? Number(e.target.value) : null)}
-                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm bg-white outline-none focus:border-teal-500"
+                    className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm bg-surface outline-none focus:border-border-brand"
                   >
                     <option value="">Any class type</option>
                     {gymClassTypes.map(t => (
@@ -439,7 +439,7 @@ export function ClientExplore() {
             {loading ? (
               <SkeletonList rows={3} />
             ) : gyms.length === 0 ? (
-              <EmptyState icon={<Building2 className="w-6 h-6 text-teal-600" />} title="No gyms found"
+              <EmptyState icon={<Building2 className="w-6 h-6 text-brand" />} title="No gyms found"
                 description="Try a different name or city."
                 action={{ label: 'Clear filters', onClick: () => {
                   setSearch(''); setGymCity(''); setGymMinRating(''); setGymClassTypeId(null)
@@ -473,13 +473,13 @@ export function ClientExplore() {
 function FilterChip({ label, onClear }: { label: string; onClear: () => void }) {
   return (
     <div className="flex items-center gap-2 mb-3">
-      <span className="inline-flex items-center gap-1.5 rounded-pill bg-teal-50 border
-                       border-teal-100 pl-3 pr-1 h-9 text-xs font-semibold text-teal-700">
+      <span className="inline-flex items-center gap-1.5 rounded-pill bg-surface-tint-1 border
+                       border-border-brand-subtle pl-3 pr-1 h-9 text-xs font-semibold text-brand">
         {label}
         <button
           onClick={onClear}
           aria-label={`Clear filter: ${label}`}
-          className="w-7 h-7 rounded-full flex items-center justify-center text-teal-700"
+          className="w-7 h-7 rounded-full flex items-center justify-center text-brand"
         >
           ×
         </button>

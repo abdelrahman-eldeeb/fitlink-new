@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Hand } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { NotificationBell } from '../../components/NotificationBell'
+import { FLLogo } from '../../components/Logo'
 import { useSection } from '../../lib/useSection'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
@@ -21,7 +23,11 @@ import {
   CalendarIcon,
   ChevronRightIcon
 } from '../../components/Icons'
-import type { BookingResponse, CoachProfileResponse, PackageCancellationDecisionResponse } from '../../types'
+import { schedulesApi } from '../../api/schedules'
+import type {
+  BookingResponse, ClassScheduleResponse, CoachProfileResponse,
+  PackageCancellationDecisionResponse,
+} from '../../types'
 
 export function CoachHome() {
   const [period, setPeriod] = useState<ReportPeriod>('MONTH')
@@ -52,6 +58,11 @@ export function CoachHome() {
     () => (profileId ? invitationsApi.listForCoach(profileId) : null),
     [profileId], [] as InvitationResponse[], 'Could not load invitations.',
   )
+  const classesSection = useSection(
+    () => (profileId ? schedulesApi.listForCoach(profileId) : null),
+    [profileId], [] as ClassScheduleResponse[], 'Could not load your classes.',
+  )
+  const classes = classesSection.data
   const earningsSection = useSection(
     () => (profileId ? coachesApi.getEarnings(profileId, period) : null),
     [profileId, period], null as CoachEarningsResponse | null, 'Could not load revenue.',
@@ -76,6 +87,11 @@ export function CoachHome() {
   const today = new Date().toDateString()
   const sessionsToday = bookings.filter(b =>
     b.status === 'CONFIRMED' && new Date(b.scheduledStart).toDateString() === today)
+  /* A deactivated class is off, and one the coach declined is unassigned
+     server-side and never comes back in this list — so what's left is what
+     they are actually expected to show up for. */
+  const classesToday = classes.filter(c =>
+    c.isActive !== false && new Date(`${c.classDate}T${c.startTime}`).toDateString() === today)
   const newInvitations = invitationsSection.data.filter(i => i.status === 'PENDING')
   const plansOwed = plansSection.data
 
@@ -94,10 +110,38 @@ export function CoachHome() {
 
   const upcoming = bookings.filter((b) => b.status === 'CONFIRMED' && new Date(b.scheduledStart) > new Date())
 
+  /**
+   * Next Up, sessions and classes together, in the order they actually happen.
+   *
+   * A gym-affiliated coach's day is both, so a list of only sessions answers
+   * "what's next" wrongly whenever the answer is a class. Independent coaches
+   * are never assigned any, so this needs no affiliation check — listForCoach
+   * simply returns nothing for them and the list stays sessions-only.
+   */
+  const upcomingClasses = classes.filter(c =>
+    c.isActive !== false && new Date(`${c.classDate}T${c.startTime}`) > new Date())
+
+  const nextUp = [
+    ...upcoming.map(b => ({
+      kind: 'session' as const, at: new Date(b.scheduledStart), booking: b,
+    })),
+    ...upcomingClasses.map(c => ({
+      kind: 'class' as const, at: new Date(`${c.classDate}T${c.startTime}`), cls: c,
+    })),
+  ].sort((a, b) => a.at.getTime() - b.at.getTime())
+
   return (
     <div className="pb-4">
-      <div className="px-5 pt-6 pb-2">
-        <p className="text-sm text-ink-500 inline-flex items-center gap-1.5">Welcome back, {user?.fullName.split(' ')[0]} <Hand className="w-4 h-4 text-teal-600" /></p>
+      {/* Same top bar the client's Home has. The inbox is keyed by user id, not
+          role, so a coach's assignments, disputes and credit changes were
+          already landing in it — there was just nowhere to read them. */}
+      <div className="flex items-center justify-between px-5 pt-6 pb-2">
+        <FLLogo size={32} />
+        <NotificationBell />
+      </div>
+
+      <div className="px-5 mt-3 pb-2">
+        <p className="text-sm text-ink-500 inline-flex items-center gap-1.5">Welcome back, {user?.fullName.split(' ')[0]} <Hand className="w-4 h-4 text-brand" /></p>
         <h1 className="text-xl font-bold text-ink-900">Coach Dashboard</h1>
       </div>
 
@@ -130,6 +174,20 @@ export function CoachHome() {
             loading={bookingsSection.loading}
             emptyLabel="No sessions today"
           />
+          {/* Classes the gym put this coach on today. Sat only in My Classes
+              before, so a coach whose day was a class rather than a session
+              opened Home to "No sessions today" and nothing else — the one
+              screen meant to say what today holds was the one screen that
+              didn't know about classes. Independent coaches never have any,
+              and a zero count drops the row anyway. */}
+          <OverviewRow
+            to="/coach/bookings?tab=classes"
+            count={classesToday.length}
+            singular="class today"
+            plural="classes today"
+            icon={<CalendarIcon active size={20} />}
+            loading={classesSection.loading}
+          />
           <OverviewRow
             to="/coach/bookings"
             count={plansOwed.length}
@@ -157,7 +215,7 @@ export function CoachHome() {
             {(['DAY', 'WEEK', 'MONTH'] as ReportPeriod[]).map(p => (
               <button key={p} onClick={() => setPeriod(p)}
                 className={`px-2.5 h-8 rounded-pill text-xs font-medium border ${
-                  period === p ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-600'
+                  period === p ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
                 }`}>
                 {p === 'DAY' ? 'Day' : p === 'WEEK' ? 'Week' : 'Month'}
               </button>
@@ -167,7 +225,7 @@ export function CoachHome() {
         <SectionBody section={earningsSection} skeleton={<SkeletonStats tiles={2} />}>
           {earningsSection.data && (
             <Link to="/coach/earnings" className="block">
-              <Card className="!bg-teal-600 text-white">
+              <Card className="!bg-brand-fill text-on-fill">
                 <p className="text-xs font-semibold uppercase opacity-80">
                   {period === 'DAY' ? 'Today' : period === 'WEEK' ? 'This week' : 'This month'}
                 </p>
@@ -218,27 +276,60 @@ export function CoachHome() {
       <div className="px-5 mt-6">
         <p className="font-bold text-ink-900 mb-3">Next Up</p>
         <SectionBody section={bookingsSection} rows={2}>
-        {upcoming.length === 0 ? (
-          <p className="text-sm text-ink-500">No upcoming sessions.</p>
+        {nextUp.length === 0 ? (
+          <p className="text-sm text-ink-500">Nothing coming up.</p>
         ) : (
           <div className="space-y-2">
-            {upcoming.slice(0, 3).map((b) => (
-              <Card key={b.id} className="flex justify-between items-center">
-                <div>
-                  <p className="text-sm font-medium text-ink-900">
-                    {new Date(b.scheduledStart).toLocaleDateString(undefined, {
-                      weekday: 'short', month: 'short', day: 'numeric',
-                    })}
-                  </p>
-                  <p className="text-xs text-ink-500">
-                    {new Date(b.scheduledStart).toLocaleTimeString(undefined, {
-                      hour: '2-digit', minute: '2-digit',
-                    })}
-                  </p>
-                </div>
-                <Badge tone={statusTone(b.status)}>{b.status}</Badge>
-              </Card>
-            ))}
+            {nextUp.slice(0, 3).map(item => {
+              const when = `${item.at.toLocaleDateString(undefined, {
+                weekday: 'short', month: 'short', day: 'numeric',
+              })} · ${item.at.toLocaleTimeString(undefined, {
+                hour: '2-digit', minute: '2-digit',
+              })}`
+
+              /* Enough to walk into the room knowing what it is: who the
+                 session is with and whether it's online, or which class at
+                 which gym and how full it is. The old card showed a date, a
+                 time and a status — none of which said what was happening. */
+              if (item.kind === 'session') {
+                const b = item.booking
+                return (
+                  <Link key={`s-${b.id}`} to="/coach/bookings">
+                    <Card className="flex justify-between items-start">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-ink-900 truncate">
+                          {b.clientFullName}
+                        </p>
+                        <p className="text-xs text-ink-500">{when}</p>
+                        <p className="text-xs text-ink-500">
+                          Session · {(b.deliveryMode
+                            ? b.deliveryMode === 'ONLINE'
+                            : b.sessionType.includes('ONLINE')) ? 'Online' : 'In Person'}
+                        </p>
+                      </div>
+                      <Badge tone={statusTone(b.status)}>{b.status}</Badge>
+                    </Card>
+                  </Link>
+                )
+              }
+
+              const c = item.cls
+              const taken = c.totalSlots - c.availableSlots
+              return (
+                <Link key={`c-${c.id}`} to="/coach/bookings?tab=classes">
+                  <Card className="flex justify-between items-start">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-ink-900 truncate">{c.className}</p>
+                      <p className="text-xs text-ink-500">{when}</p>
+                      <p className="text-xs text-ink-500 truncate">
+                        Class{c.gymName ? ` · ${c.gymName}` : ''} · {taken}/{c.totalSlots} booked
+                      </p>
+                    </div>
+                    <Badge tone="teal">Class</Badge>
+                  </Card>
+                </Link>
+              )
+            })}
           </div>
         )}
         </SectionBody>
@@ -275,7 +366,7 @@ function OverviewRow({
 
   return (
     <Link to={to} className="flex items-center gap-3 px-4 py-3.5 active:bg-ink-100/60 transition-colors">
-      <div className="w-9 h-9 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
+      <div className="w-9 h-9 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
         {icon}
       </div>
       <p className="flex-1 text-sm text-ink-900">

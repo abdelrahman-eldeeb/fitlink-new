@@ -42,7 +42,7 @@ export function AdminCreateAdmin() {
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
         {done && (
-          <div className="bg-teal-50 border border-teal-100 rounded-xl px-4 py-3 mb-4 text-teal-700 text-sm font-medium
+          <div className="bg-surface-tint-1 border border-border-brand-subtle rounded-xl px-4 py-3 mb-4 text-brand text-sm font-medium
                           inline-flex items-center gap-2 w-full">
             <CheckCircle2 className="w-4 h-4 flex-shrink-0" /> Admin account created. They can log in at /login immediately.
           </div>

@@ -28,6 +28,12 @@ export const penaltyApi = {
     api.post<PenaltyBalanceResponse>(`/api/clients/${clientProfileId}/penalty/pay`,
       { paymentMethod: 'VISA', paymobTransactionId: simulatedCardTransaction() }),
 
+  /** Simulated cash-out, as coaches and gyms already have. A client can also
+   *  spend this balance at checkout, so redeeming is a choice rather than the
+   *  only way to get value out of it. */
+  redeemClientCredit: (clientProfileId: number) =>
+    api.post<PenaltyBalanceResponse>(`/api/clients/${clientProfileId}/penalty/redeem`),
+
   listChargesForGym: (gymId: number) =>
     api.get<PenaltyChargeResponse[]>(`/api/gyms/${gymId}/penalty/charges`),
 

@@ -40,7 +40,7 @@ export function ForgotPassword() {
         <FLLogo size={56} className="mb-6" />
 
         {/* Envelope illustration */}
-        <div className="w-20 h-20 rounded-full bg-teal-50 flex items-center justify-center mb-5">
+        <div className="w-20 h-20 rounded-full bg-surface-tint-1 flex items-center justify-center mb-5">
           <svg width="40" height="40" viewBox="0 0 24 24" fill="none"
             stroke="#00C4CC" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
             <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
@@ -101,7 +101,7 @@ export function ForgotPassword() {
 
       <p className="text-center text-sm text-ink-500 mt-6">
         Remember your password?{' '}
-        <Link to="/login" className="text-teal-600 font-semibold">
+        <Link to="/login" className="text-brand font-semibold">
           Log in
         </Link>
       </p>

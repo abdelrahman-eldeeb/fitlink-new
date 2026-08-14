@@ -69,7 +69,7 @@ export function CoachTemplates() {
                   onChange={(e) => updateExercise(i, { name: e.target.value })}
                   placeholder={`Exercise ${i + 1}`}
                   className="w-full h-10 px-3 rounded-lg border border-ink-300 text-sm outline-none
-                             focus:border-teal-500"
+                             focus:border-border-brand"
                 />
                 <div className="grid grid-cols-3 gap-2">
                   {([
@@ -86,7 +86,7 @@ export function CoachTemplates() {
                           [f.key]: e.target.value === '' ? null : Number(e.target.value),
                         })}
                         className="w-full h-10 px-3 rounded-lg border border-ink-300 text-sm outline-none
-                                   focus:border-teal-500"
+                                   focus:border-border-brand"
                       />
                     </label>
                   ))}
@@ -105,7 +105,7 @@ export function CoachTemplates() {
             <button
               type="button"
               onClick={() => setExercises((prev) => [...prev, { name: '', sets: 3, reps: 10, restSeconds: 60, notes: null, orderIndex: prev.length + 1 }])}
-              className="text-sm text-teal-700 font-semibold"
+              className="text-sm text-brand font-semibold"
             >
               + Add exercise
             </button>
@@ -118,7 +118,7 @@ export function CoachTemplates() {
         <div>
           <p className="font-semibold text-ink-900 mb-2">Your templates</p>
           {templates.length === 0 ? (
-            <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No templates yet"
+            <EmptyState icon={<ClipboardList className="w-6 h-6 text-brand" />} title="No templates yet"
               description="Build one once and reuse it across every client."
               action={{ label: 'Build a template', onClick: () => {
                 const field = document.getElementById('template-name')

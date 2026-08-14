@@ -7,6 +7,7 @@ import { TextField } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
+import { ConfirmModal } from '../../components/ConfirmModal'
 import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { packagesApi } from '../../api/packages'
@@ -33,6 +34,8 @@ export function CoachPackages() {
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [busyId, setBusyId] = useState<number | null>(null)
+  const [deletePkg, setDeletePkg] = useState<CoachPackageResponse | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const [pendingPayments, setPendingPayments] = useState<ClientPackageResponse[]>([])
   const [payBusyId, setPayBusyId] = useState<number | null>(null)
@@ -108,6 +111,25 @@ export function CoachPackages() {
     }
   }
 
+  async function handleDelete() {
+    if (deletePkg === null) return
+    setDeleting(true)
+    setError(null)
+    try {
+      await packagesApi.delete(deletePkg.id)
+      setDeletePkg(null)
+      showToast('Package deleted')
+      load()
+    } catch (err) {
+      // Refusal because clients already bought it is the interesting case, and
+      // the server's message is the one that says what to do instead.
+      setDeletePkg(null)
+      setError(err instanceof ApiError ? err.message : 'Could not delete that package.')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   async function handleDeactivate(id: number) {
     setBusyId(id)
     try {
@@ -128,8 +150,8 @@ export function CoachPackages() {
         {error && <ErrorBanner message={error} />}
 
         {isGymAffiliated && (
-          <Card className="bg-teal-50 border border-teal-100">
-            <p className="text-sm text-teal-700">
+          <Card className="bg-surface-tint-1 border border-border-brand-subtle">
+            <p className="text-sm text-brand">
               You're affiliated with a gym, so you can only place online packages here.
               Your gym places in-person packages on your behalf.
             </p>
@@ -155,7 +177,7 @@ export function CoachPackages() {
                     </p>
                     <div className="flex gap-2 mt-3">
                       <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, true)}
-                        className="flex-1 h-10 rounded-pill bg-teal-600 text-white text-sm font-semibold
+                        className="flex-1 h-10 rounded-pill bg-brand-fill text-on-fill text-sm font-semibold
                                    disabled:opacity-60">
                         {payBusyId === p.id ? 'Saving…' : 'Payment received'}
                       </button>
@@ -184,7 +206,7 @@ export function CoachPackages() {
                   <button key={t} type="button" disabled={locked}
                     onClick={() => setPackageType(t)}
                     className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
-                      packageType === t ? 'bg-teal-600 text-white border-teal-600'
+                      packageType === t ? 'bg-brand-fill text-on-fill border-border-brand'
                         : locked ? 'border-ink-200 text-ink-400'
                         : 'border-ink-300 text-ink-700'
                     }`}>
@@ -204,7 +226,7 @@ export function CoachPackages() {
                 {[{ label: 'In-person', value: false }, { label: 'Online', value: true }].map(o => (
                   <button key={o.label} type="button" onClick={() => setOnlineOnly(o.value)}
                     className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
-                      onlineOnly === o.value ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                      onlineOnly === o.value ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                     }`}>
                     {o.label}
                   </button>
@@ -232,7 +254,7 @@ export function CoachPackages() {
         <CollapsibleSection title="Your packages">
           <div className="pt-3">
           {packages.length === 0 ? (
-            <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No packages yet"
+            <EmptyState icon={<ClipboardList className="w-6 h-6 text-brand" />} title="No packages yet"
               action={{ label: 'Create a package', onClick: () => setNewOpen(true) }} />
           ) : (
             <div className="space-y-2">
@@ -243,7 +265,7 @@ export function CoachPackages() {
                       <div className="flex items-center gap-2">
                         <p className="font-semibold text-ink-900">{p.name}</p>
                         <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-pill ${
-                          p.isOnline ? 'bg-teal-100 text-teal-700' : 'bg-ink-100 text-ink-600'
+                          p.isOnline ? 'bg-surface-tint-2 text-brand' : 'bg-ink-100 text-ink-600'
                         }`}>
                           {p.isOnline ? 'Online' : 'In-person'}
                         </span>
@@ -253,22 +275,30 @@ export function CoachPackages() {
                           ? `${p.sessionCount} sessions`
                           : `${p.durationDays} days access`}
                       </p>
-                      <p className="text-sm font-semibold text-teal-700 mt-1">{formatEGP(p.price)}</p>
+                      <p className="text-sm font-semibold text-brand mt-1">{formatEGP(p.price)}</p>
                     </div>
-                    {p.isActive ? (
-                      <button onClick={() => handleDeactivate(p.id)} disabled={busyId === p.id}
-                        className="text-xs text-red-600 font-semibold">
-                        {busyId === p.id ? 'Saving…' : 'Deactivate'}
-                      </button>
-                    ) : (
-                      <div className="text-right flex-shrink-0">
-                        <span className="block text-xs text-ink-400 font-medium">Inactive</span>
-                        <button onClick={() => handleReactivate(p.id)} disabled={busyId === p.id}
-                          className="text-xs text-teal-600 font-semibold mt-0.5">
-                          {busyId === p.id ? 'Saving…' : 'Reactivate'}
+                    <div className="text-right flex-shrink-0">
+                      {p.isActive ? (
+                        <button onClick={() => handleDeactivate(p.id)} disabled={busyId === p.id}
+                          className="text-xs text-red-600 font-semibold">
+                          {busyId === p.id ? 'Saving…' : 'Deactivate'}
                         </button>
-                      </div>
-                    )}
+                      ) : (
+                        <>
+                          <span className="block text-xs text-ink-400 font-medium">Inactive</span>
+                          <button onClick={() => handleReactivate(p.id)} disabled={busyId === p.id}
+                            className="text-xs text-brand font-semibold mt-0.5">
+                            {busyId === p.id ? 'Saving…' : 'Reactivate'}
+                          </button>
+                        </>
+                      )}
+                      {/* Deactivate pauses sales; this is for one you never
+                          want back on the list. */}
+                      <button onClick={() => setDeletePkg(p)} disabled={busyId === p.id}
+                        className="block ml-auto text-xs text-ink-400 font-semibold mt-2">
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 </Card>
               ))}
@@ -277,6 +307,17 @@ export function CoachPackages() {
           </div>
         </CollapsibleSection>
       </div>
+
+      <ConfirmModal
+        open={deletePkg !== null}
+        title={`Delete "${deletePkg?.name ?? ''}"?`}
+        message="This removes the package for good — it can't be reactivated later. Clients who already bought it aren't affected, and a package that has ever sold can't be deleted at all."
+        confirmLabel="Delete"
+        destructive
+        busy={deleting}
+        onCancel={() => setDeletePkg(null)}
+        onConfirm={handleDelete}
+      />
     </div>
   )
 }

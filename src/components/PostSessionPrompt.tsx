@@ -2,8 +2,11 @@ import { useState } from 'react'
 import { Check } from 'lucide-react'
 import { Button } from './Button'
 import { PromptModal } from './PromptModal'
+import { ClassRatingPopup } from './ClassRatingPopup'
+import { RatingSkipRow } from './RatingSkipRow'
 import { StarRating } from './StarRating'
 import { usePostSessionPrompt } from '../hooks/usePostSessionPrompt'
+import { isLowRating } from '../lib/rating'
 import type { BookingResponse } from '../types'
 
 type Hook = ReturnType<typeof usePostSessionPrompt>
@@ -13,19 +16,22 @@ type Hook = ReturnType<typeof usePostSessionPrompt>
  *  CoachLayout so it stays mounted (and visible) across every page in that
  *  role's section, not just Home/My Bookings. Confirmation goes through the
  *  shared toast, which the hook fires directly. */
-/** For clients, a rating of 3 stars or below is also offered a chance to
- *  report a problem with the session. Coaches never rate, so their only
- *  path to reporting an issue from this popup is a direct button on it. */
-const LOW_RATING_THRESHOLD = 3
 
 export function PostSessionPrompt({
   promptBooking, setPromptBooking,
   disputeBookingId, setDisputeBookingId,
   ratingBooking,
   ratingPackage,
+  ratingClass,
+  ratingMembership,
+  disputeClassReg, setDisputeClassReg,
+  reviewEligibility,
   busyId, role,
   handleComplete, handleRaiseDispute, submitRating, submitRatingAndReport, skipRating,
   submitPackageRating, skipPackageRating,
+  submitClassRating, submitClassRatingAndReport, skipClassRating, handleRaiseClassDispute,
+  submitMembershipRating, skipMembershipRating,
+  dontRemindAgain,
 }: Hook) {
   return (
     <>
@@ -48,41 +54,81 @@ export function PostSessionPrompt({
           onSubmit={(stars, review) => submitRating(stars, review)}
           onSubmitAndReport={(stars, review) => submitRatingAndReport(stars, review)}
           onSkip={skipRating}
+          onDontRemind={dontRemindAgain}
         />
       )}
 
       {ratingPackage && (
-        <PackageRatingPopup
-          packageName={ratingPackage.packageName}
+        <PurchaseRatingPopup
+          title="Rate your package"
+          name={ratingPackage.packageName}
           busyId={busyId}
+          busyPrefix="rate-package-"
           onSubmit={(stars, review) => submitPackageRating(stars, review)}
           onSkip={skipPackageRating}
+          onDontRemind={dontRemindAgain}
+        />
+      )}
+
+      {/* Last in the hook's queue, so it can never open on top of a session or
+          package rating — only ever instead of one. */}
+      {ratingClass && (
+        <ClassRatingPopup
+          busy={busyId === `rate-class-${ratingClass.id}`}
+          className={ratingClass.className}
+          gymName={ratingClass.gymName}
+          coachName={ratingClass.coachName}
+          canReviewCoach={reviewEligibility?.canReviewCoach ?? true}
+          canReviewGym={reviewEligibility?.canReviewGym ?? true}
+          onSubmit={submitClassRating}
+          onSubmitAndReport={submitClassRatingAndReport}
+          onSkip={skipClassRating}
+          onDontRemind={dontRemindAgain}
+        />
+      )}
+
+      {/* Last in the queue — see the ordering note in usePostSessionPrompt. */}
+      {ratingMembership && (
+        <PurchaseRatingPopup
+          title="Rate your membership"
+          name={ratingMembership.tierName}
+          busyId={busyId}
+          busyPrefix="rate-membership-"
+          onSubmit={(stars, review) => submitMembershipRating(stars, review)}
+          onSkip={skipMembershipRating}
+          onDontRemind={dontRemindAgain}
         />
       )}
 
       <PromptModal open={disputeBookingId !== null} title="Report a problem"
         label="What went wrong?" onCancel={() => setDisputeBookingId(null)}
         onConfirm={handleRaiseDispute} />
+
+      <PromptModal open={disputeClassReg !== null} title="Report a class problem"
+        label="What went wrong with this class?"
+        onCancel={() => setDisputeClassReg(null)}
+        onConfirm={handleRaiseClassDispute} />
     </>
   )
 }
 
 function RatingPopup({
-  busyId, onSubmit, onSubmitAndReport, onSkip,
+  busyId, onSubmit, onSubmitAndReport, onSkip, onDontRemind,
 }: {
   busyId: string | null
   onSubmit: (stars: number, reviewText: string) => void
   onSubmitAndReport: (stars: number, reviewText: string) => void
   onSkip: () => void
+  onDontRemind: () => void
 }) {
   const [stars, setStars] = useState(0)
   const [reviewText, setReviewText] = useState('')
   const submitting = busyId?.startsWith('rate-') ?? false
-  const isLowRating = stars > 0 && stars <= LOW_RATING_THRESHOLD
+  const lowRating = isLowRating(stars)
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
-      <div className="bg-white rounded-card w-full p-6 shadow-xl">
+      <div className="bg-surface rounded-card w-full p-6 shadow-xl">
         <p className="font-bold text-ink-900 text-center mb-1">Rate your coach</p>
         <p className="text-sm text-ink-500 text-center mb-4">
           How was your session? Your feedback helps other clients choose.
@@ -96,7 +142,7 @@ function RatingPopup({
           placeholder="Optional written review…"
           rows={3}
           className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
-                     focus:border-teal-500 mb-4 resize-none"
+                     focus:border-border-brand mb-4 resize-none"
         />
         <div className="space-y-3">
           <Button fullWidth loading={submitting} disabled={stars === 0}
@@ -107,39 +153,42 @@ function RatingPopup({
               </span>
             )}
           </Button>
-          {isLowRating && (
+          {lowRating && (
             <Button fullWidth variant="outline" disabled={submitting}
               onClick={() => onSubmitAndReport(stars, reviewText)}>
               Submit and report an issue
             </Button>
           )}
-          <button className="w-full text-xs text-ink-500 py-2" onClick={onSkip}>
-            Skip
-          </button>
+          <RatingSkipRow onSkip={onSkip} onDontRemind={onDontRemind} />
         </div>
       </div>
     </div>
   )
 }
 
-function PackageRatingPopup({
-  packageName, busyId, onSubmit, onSkip,
+/** Shared by the package and membership steps — both are "a thing you bought
+ *  that has now run out", and the only difference is the noun. */
+function PurchaseRatingPopup({
+  title, name, busyId, busyPrefix, onSubmit, onSkip, onDontRemind,
 }: {
-  packageName: string
+  title: string
+  name: string
   busyId: string | null
+  busyPrefix: string
   onSubmit: (stars: number, reviewText: string) => void
   onSkip: () => void
+  onDontRemind: () => void
 }) {
   const [stars, setStars] = useState(0)
   const [reviewText, setReviewText] = useState('')
-  const submitting = busyId?.startsWith('rate-package-') ?? false
+  const submitting = busyId?.startsWith(busyPrefix) ?? false
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
-      <div className="bg-white rounded-card w-full p-6 shadow-xl">
-        <p className="font-bold text-ink-900 text-center mb-1">Rate your package</p>
+      <div className="bg-surface rounded-card w-full p-6 shadow-xl">
+        <p className="font-bold text-ink-900 text-center mb-1">{title}</p>
         <p className="text-sm text-ink-500 text-center mb-4">
-          "{packageName}" has ended. How was it overall?
+          "{name}" has ended. How was it overall?
         </p>
         <div className="flex justify-center mb-4">
           <StarRating value={stars} onChange={setStars} size={32} />
@@ -150,7 +199,7 @@ function PackageRatingPopup({
           placeholder="Optional written review…"
           rows={3}
           className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
-                     focus:border-teal-500 mb-4 resize-none"
+                     focus:border-border-brand mb-4 resize-none"
         />
         <div className="space-y-3">
           <Button fullWidth loading={submitting} disabled={stars === 0}
@@ -161,9 +210,7 @@ function PackageRatingPopup({
               </span>
             )}
           </Button>
-          <button className="w-full text-xs text-ink-500 py-2" onClick={onSkip}>
-            Skip
-          </button>
+          <RatingSkipRow onSkip={onSkip} onDontRemind={onDontRemind} />
         </div>
       </div>
     </div>
@@ -181,7 +228,7 @@ function PostSessionPopup({
 }) {
   return (
     <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
-      <div className="bg-white rounded-card w-full p-6 shadow-xl">
+      <div className="bg-surface rounded-card w-full p-6 shadow-xl">
         <p className="font-bold text-ink-900 text-center mb-1">How did your session go?</p>
         <p className="text-sm text-ink-500 text-center mb-5">
           {new Date(promptBooking.scheduledStart).toLocaleDateString(undefined, {

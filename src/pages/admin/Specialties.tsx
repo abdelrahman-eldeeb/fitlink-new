@@ -95,7 +95,7 @@ export function AdminSpecialties() {
         <div>
           <p className="font-semibold text-ink-900 mb-2">All specialties</p>
           {specialties.length === 0 ? (
-            <EmptyState icon={<Tag className="w-6 h-6 text-teal-600" />} title="No specialties yet"
+            <EmptyState icon={<Tag className="w-6 h-6 text-brand" />} title="No specialties yet"
               action={{ label: 'Add a specialty', onClick: () => focusField('specialty-name') }} />
           ) : (
             <div className="space-y-2">
@@ -106,7 +106,7 @@ export function AdminSpecialties() {
                       value={editName}
                       onChange={e => setEditName(e.target.value)}
                       autoFocus
-                      className="flex-1 h-9 px-3 rounded-xl border border-ink-300 text-sm outline-none focus:border-teal-500"
+                      className="flex-1 h-9 px-3 rounded-xl border border-ink-300 text-sm outline-none focus:border-border-brand"
                     />
                   ) : (
                     <p className={`font-medium ${s.isActive ? 'text-ink-900' : 'text-ink-400'}`}>{s.name}</p>
@@ -116,7 +116,7 @@ export function AdminSpecialties() {
                     {editingId === s.id ? (
                       <>
                         <button onClick={() => handleSaveRename(s)} disabled={busyId === s.id}
-                          className="text-xs text-teal-700 font-semibold">
+                          className="text-xs text-brand font-semibold">
                           Save
                         </button>
                         <button onClick={() => setEditingId(null)} className="text-xs text-ink-500 font-semibold">
@@ -125,11 +125,11 @@ export function AdminSpecialties() {
                       </>
                     ) : (
                       <button onClick={() => { setEditingId(s.id); setEditName(s.name) }}
-                        className="text-xs text-teal-700 font-semibold">
+                        className="text-xs text-brand font-semibold">
                         Rename
                       </button>
                     )}
-                    <span className={`text-xs font-semibold ${s.isActive ? 'text-teal-600' : 'text-ink-400'}`}>
+                    <span className={`text-xs font-semibold ${s.isActive ? 'text-brand' : 'text-ink-400'}`}>
                       {s.isActive ? 'Active' : 'Inactive'}
                     </span>
                     <button onClick={() => handleToggleActive(s)} disabled={busyId === s.id}

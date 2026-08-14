@@ -22,8 +22,9 @@ export interface Section<T> {
  * ready. Giving each region its own request fixes both — regions appear as they
  * arrive, and a failure is contained to the region that owns it.
  *
- * `load` returning null means "not ready yet" (no profileId, no route param);
- * the section stays in its loading state rather than flashing an error.
+ * `load` returning null means the input it needs isn't there (no profileId, no
+ * route param). That is a settled state, not a pending one — see the effect —
+ * so the section stops loading and shows its empty content instead.
  *
  * Pair with <SectionBody> to render the loading/error/content triad.
  */
@@ -45,7 +46,23 @@ export function useSection<T>(
 
   useEffect(() => {
     const promise = loadRef.current()
-    if (!promise) return
+    /*
+     * Nothing to wait for.
+     *
+     * `load` returns null when the input it needs is missing — no profileId, no
+     * route param. This used to leave the section in its loading state, on the
+     * theory that the input was still on its way; it isn't. ProtectedRoute
+     * already holds the whole page back until the session has resolved, so by
+     * the time a page renders, a missing profileId is missing for good.
+     *
+     * Staying "loading" therefore meant a skeleton that never resolved. The
+     * section is not loading — it has no data — so it falls through to its
+     * content, which is where the empty state lives.
+     */
+    if (!promise) {
+      setLoading(false)
+      return
+    }
 
     let cancelled = false
     setLoading(true)

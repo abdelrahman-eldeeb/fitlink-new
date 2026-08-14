@@ -19,7 +19,7 @@ export function GymClassPrompt({
     <>
       {promptClass && (
         <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
-          <div className="bg-white rounded-card w-full p-6 shadow-xl">
+          <div className="bg-surface rounded-card w-full p-6 shadow-xl">
             <p className="font-bold text-ink-900 text-center mb-1">How did this class go?</p>
             <p className="text-sm text-ink-500 text-center mb-5">
               {promptClass.className} · {new Date(promptClass.classDate).toLocaleDateString(undefined, {

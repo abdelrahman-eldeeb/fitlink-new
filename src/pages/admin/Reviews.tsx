@@ -63,7 +63,7 @@ export function AdminReviews() {
       <div className="px-5 pb-8">
         {error && <ErrorBanner message={error} />}
         {reviews.length === 0 ? (
-          <EmptyState icon={<Flag className="w-6 h-6 text-teal-600" />} title="No flagged reviews"
+          <EmptyState icon={<Flag className="w-6 h-6 text-brand" />} title="No flagged reviews"
             description="Reviews only land here when they trip the automatic content filter." />
         ) : (
           <div className="space-y-3">

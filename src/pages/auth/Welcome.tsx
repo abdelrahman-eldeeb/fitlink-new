@@ -52,7 +52,7 @@ const SLIDES = [
   {
     slot: 'GYM' as HeroSlot,
     gradient: 'linear-gradient(160deg, #0F172A 0%, #005558 50%, #00C4CC 100%)',
-    lead: 'Pack your classes. Grow your',
+    lead: 'Pack your classes, Grow your',
     word: 'gym',
     body: 'List your gym, hire coaches, and keep your schedule full.',
   },
@@ -148,6 +148,8 @@ export function Welcome() {
             >
               <span
                 className={`block h-1 rounded-full transition-all duration-300 ${
+                  // Sits on the hero photo, not on a themed surface — stays
+                  // white in both themes.
                   i === index ? 'w-7 bg-white' : 'w-3 bg-white/40'
                 }`}
               />
@@ -185,9 +187,9 @@ export function Welcome() {
           <>
             <button
               onClick={() => setRolesOpen(true)}
-              className="w-full h-14 rounded-pill bg-teal-600 text-white font-semibold
+              className="w-full h-14 rounded-pill bg-brand-fill text-on-fill font-semibold
                          shadow-card-md active:scale-[0.98] transition-transform
-                         hover:bg-teal-500"
+                         hover:bg-brand-fill"
             >
               Get started
             </button>
@@ -216,7 +218,7 @@ function RoleTile({
   return (
     <div className="flex items-center gap-3.5 p-3.5 rounded-card bg-white/95 backdrop-blur-sm
                     shadow-card active:scale-[0.99] transition-transform">
-      <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
+      <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
         {icon}
       </div>
       <div className="min-w-0">

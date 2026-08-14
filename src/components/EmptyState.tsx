@@ -28,7 +28,7 @@ export function EmptyState({
         {typeof icon === 'string' ? (
           <span className="text-4xl">{icon}</span>
         ) : (
-          <div className="w-12 h-12 rounded-2xl bg-teal-50 flex items-center justify-center">
+          <div className="w-12 h-12 rounded-2xl bg-surface-tint-1 flex items-center justify-center">
             {icon}
           </div>
         )}

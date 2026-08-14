@@ -39,7 +39,7 @@ export function NotificationBell() {
         <BellIcon size={20} />
         {unread > 0 && (
           <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-red-500
-                           border-2 border-white" />
+                           border-2 border-ink-100" />
         )}
       </button>
 
@@ -47,13 +47,13 @@ export function NotificationBell() {
           translucent scrim: reading notifications shouldn't leave the
           dashboard showing through behind them. */}
       {open && (
-        <div className="fixed inset-0 bg-white z-[60] flex flex-col">
+        <div className="fixed inset-0 bg-surface z-[60] flex flex-col">
           {/* Fixed children escape the app shell, so match the nav's own
               max-width or the panel runs edge-to-edge on desktop. */}
-          <div className="bg-white w-full max-w-[430px] mx-auto h-full flex flex-col">
+          <div className="bg-surface w-full max-w-[430px] mx-auto h-full flex flex-col">
             <div className="flex justify-between items-center px-5 pt-5 pb-3 border-b border-ink-100">
               <p className="font-bold text-ink-900">Notifications</p>
-              <button className="text-xs font-semibold text-teal-600" onClick={() => setOpen(false)}>
+              <button className="text-xs font-semibold text-brand" onClick={() => setOpen(false)}>
                 Close
               </button>
             </div>
@@ -68,7 +68,7 @@ export function NotificationBell() {
                   {items.map(n => (
                     <div key={n.id}
                       className={`rounded-card px-3 py-2.5 border ${
-                        n.isRead ? 'border-ink-100' : 'border-teal-100 bg-teal-50'
+                        n.isRead ? 'border-ink-100' : 'border-border-brand-subtle bg-surface-tint-1'
                       }`}>
                       <div className="flex justify-between items-baseline gap-3">
                         <p className="text-sm font-semibold text-ink-900">{n.title}</p>

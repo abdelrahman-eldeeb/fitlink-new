@@ -111,7 +111,7 @@ export function AccountSuspended() {
                 placeholder="Explain why you believe this suspension should be reconsidered…"
                 rows={4}
                 className="w-full px-4 py-3 rounded-2xl border border-ink-200 text-sm outline-none
-                           focus:border-teal-500 resize-none"
+                           focus:border-border-brand resize-none"
               />
               <Button type="submit" fullWidth loading={submitting} disabled={!reason.trim()}>
                 {submitting ? 'Submitting…' : (
@@ -127,7 +127,7 @@ export function AccountSuspended() {
 
       <a
         href={`mailto:${SUPPORT_EMAIL}`}
-        className="w-full max-w-sm h-12 rounded-pill bg-teal-600 text-white text-sm font-semibold
+        className="w-full max-w-sm h-12 rounded-pill bg-brand-fill text-on-fill text-sm font-semibold
                    flex items-center justify-center gap-2 flex-shrink-0"
       >
         <Mail className="w-4 h-4" /> {SUPPORT_EMAIL}

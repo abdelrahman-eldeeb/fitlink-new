@@ -89,7 +89,7 @@ export function GymPackages() {
                   </p>
                   <div className="flex gap-2 mt-3">
                     <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, true)}
-                      className="flex-1 h-10 rounded-pill bg-teal-600 text-white text-sm font-semibold
+                      className="flex-1 h-10 rounded-pill bg-brand-fill text-on-fill text-sm font-semibold
                                  disabled:opacity-60">
                       {payBusyId === p.id ? 'Saving…' : 'Payment received'}
                     </button>
@@ -106,7 +106,7 @@ export function GymPackages() {
         )}
 
         {coaches.length === 0 ? (
-          <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No affiliated coaches yet"
+          <EmptyState icon={<ClipboardList className="w-6 h-6 text-brand" />} title="No affiliated coaches yet"
             description="Affiliate a coach and their sessions show up here."
             action={{ label: 'Browse coaches', to: '/gym/browse-coaches' }} />
         ) : (
@@ -191,7 +191,7 @@ function CoachPackagesPanel({
     <div>
       <TopHeader title={coach.fullName} subtitle="In-person packages" />
       <div className="px-5 space-y-4 pb-6">
-        <button onClick={onBack} className="flex items-center gap-1 text-sm font-semibold text-teal-600">
+        <button onClick={onBack} className="flex items-center gap-1 text-sm font-semibold text-brand">
           <ChevronLeft className="w-4 h-4" /> All coaches
         </button>
 
@@ -207,7 +207,7 @@ function CoachPackagesPanel({
               {(['SESSION_COUNT', 'TIME_BASED'] as PackageType[]).map(t => (
                 <button key={t} type="button" onClick={() => setPackageType(t)}
                   className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
-                    packageType === t ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-300 text-ink-700'
+                    packageType === t ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                   }`}>
                   {t === 'SESSION_COUNT' ? 'Session bundle' : 'Time-based'}
                 </button>
@@ -234,7 +234,9 @@ function CoachPackagesPanel({
         <div>
           <p className="font-semibold text-ink-900 mb-2">In-person packages</p>
           {packages.length === 0 ? (
-            <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No packages yet" />
+            <EmptyState icon={<ClipboardList className="w-6 h-6 text-brand" />}
+              title="No packages yet"
+              description="Create one above and this coach can start selling it." />
           ) : (
             <div className="space-y-2">
               {packages.map(p => (
@@ -247,7 +249,7 @@ function CoachPackagesPanel({
                           ? `${p.sessionCount} sessions`
                           : `${p.durationDays} days access`}
                       </p>
-                      <p className="text-sm font-semibold text-teal-700 mt-1">{formatEGP(p.price)}</p>
+                      <p className="text-sm font-semibold text-brand mt-1">{formatEGP(p.price)}</p>
                     </div>
                     {p.isActive ? (
                       <button onClick={() => handleDeactivate(p.id)} disabled={busyId === p.id}

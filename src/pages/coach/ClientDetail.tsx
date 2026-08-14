@@ -213,8 +213,8 @@ export function CoachClientDetail() {
       <div className="px-5 space-y-4 pb-8">
 
         <Card className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-full bg-teal-100 flex items-center justify-center
-                          text-2xl font-bold text-teal-700 flex-shrink-0">
+          <div className="w-16 h-16 rounded-full bg-surface-tint-2 flex items-center justify-center
+                          text-2xl font-bold text-brand flex-shrink-0">
             {client.fullName.charAt(0)}
           </div>
           <div className="flex-1 min-w-0">
@@ -250,7 +250,7 @@ export function CoachClientDetail() {
         {client.phoneNumber && (
           <Card>
             <p className="font-semibold text-ink-900 mb-2">Contact</p>
-            <a href={`tel:${client.phoneNumber}`} className="text-sm font-semibold text-teal-700 inline-flex items-center gap-1.5">
+            <a href={`tel:${client.phoneNumber}`} className="text-sm font-semibold text-brand inline-flex items-center gap-1.5">
               <Phone className="w-4 h-4" /> {client.phoneNumber}
             </a>
           </Card>
@@ -319,7 +319,7 @@ export function CoachClientDetail() {
                         {annotations.length > 0 && (
                           <div className="mt-2 pt-2 border-t border-ink-100 space-y-1.5">
                             {annotations.map(a => (
-                              <div key={a.id} className="bg-teal-50 rounded-xl px-3 py-2">
+                              <div key={a.id} className="bg-surface-tint-1 rounded-xl px-3 py-2">
                                 <p className="text-xs text-ink-700">{a.text}</p>
                                 <p className="text-[10px] text-ink-400 mt-0.5">
                                   {a.coachFullName} · {new Date(a.createdAt).toLocaleDateString()}
@@ -339,7 +339,7 @@ export function CoachClientDetail() {
                                 rows={2}
                                 autoFocus
                                 className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
-                                           focus:border-teal-500 resize-none"
+                                           focus:border-border-brand resize-none"
                               />
                               <div className="flex gap-2 mt-2">
                                 <Button variant="ghost" className="flex-1 h-11 text-xs"
@@ -354,7 +354,7 @@ export function CoachClientDetail() {
                             </div>
                           ) : (
                             <button
-                              className="text-xs font-semibold text-teal-600 mt-2"
+                              className="text-xs font-semibold text-brand mt-2"
                               onClick={() => { setAddingAnnotationForMetricId(m.id); setAnnotationText(''); setAnnotationError(null) }}>
                               + Add annotation
                             </button>
@@ -407,7 +407,7 @@ export function CoachClientDetail() {
                               : (hasNote ? 'Note added' : 'No note — window closed')}
                           </p>
                         </div>
-                        <span className="text-xs text-teal-600 font-semibold">{selected ? 'Hide ↑' : 'Open →'}</span>
+                        <span className="text-xs text-brand font-semibold">{selected ? 'Hide ↑' : 'Open →'}</span>
                       </button>
 
                       {selected && (
@@ -421,7 +421,7 @@ export function CoachClientDetail() {
                                 rows={3}
                                 autoFocus
                                 className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
-                                           focus:border-teal-500 resize-none"
+                                           focus:border-border-brand resize-none"
                               />
                               <Button className="w-full h-11 text-sm mt-2" disabled={savingNoteId === b.id}
                                 onClick={() => handleSaveNote(b.id)}>

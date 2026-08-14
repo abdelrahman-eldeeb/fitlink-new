@@ -85,7 +85,7 @@ export function PendingCashPayments({
             <Card key={key} className="!p-3">
               <div className="flex justify-between items-baseline gap-3">
                 <p className="text-sm font-semibold text-ink-900">{p.clientName}</p>
-                <span className="text-xs font-semibold text-teal-700 whitespace-nowrap">
+                <span className="text-xs font-semibold text-brand whitespace-nowrap">
                   EGP {p.amountEgp}
                 </span>
               </div>
@@ -97,7 +97,7 @@ export function PendingCashPayments({
                 <button
                   disabled={busyKey === key}
                   onClick={() => decide(p, true)}
-                  className="flex-1 h-9 rounded-pill bg-teal-600 text-white text-xs font-semibold
+                  className="flex-1 h-9 rounded-pill bg-brand-fill text-on-fill text-xs font-semibold
                              disabled:opacity-50">
                   Accept
                 </button>

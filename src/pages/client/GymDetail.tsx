@@ -83,8 +83,6 @@ export function ClientGymDetail() {
   })
 
   // Payment method modal state
-  const [payModal,   setPayModal]   = useState<ClassScheduleResponse | null>(null)
-  const [payMethod,  setPayMethod]  = useState<PayMethod>('VISA')
   const [registering, setRegistering] = useState<number | null>(null)
 
   // Membership/package purchase modal state
@@ -200,20 +198,31 @@ export function ClientGymDetail() {
 
   function onRegisterClick(c: ClassScheduleResponse) {
     const price = c.priceEgp != null ? parseFloat(String(c.priceEgp)) : 0
-    if (price > 0) {
-      setPayModal(c)
-      setPayMethod('VISA')
-    } else {
+    // A free class with no membership in play has nothing to confirm — one tap
+    // and they're in. Everything else goes to the class's own Confirm screen,
+    // which owns the payment choice the way ConfirmBooking does for a session.
+    if (price <= 0 && !classMembership) {
       registerDirect(c.id)
+      return
     }
+    // gymId rides along because ClassScheduleResponse doesn't carry it, and the
+    // confirm screen needs it for the promo field and the membership lookup.
+    if (gym) navigate(`/client/class-pay/${c.id}`, { state: { gymId: gym.id } })
   }
 
-  async function registerDirect(classScheduleId: number) {
+  async function registerDirect(
+    classScheduleId: number,
+    paid: { paymentMethod?: 'VISA' | 'CASH'; clientMembershipId?: number } = {},
+  ) {
     if (!profileId) return
     setRegistering(classScheduleId)
     setError(null)
     try {
-      await schedulesApi.register(classScheduleId, { clientProfileId: profileId })
+      await schedulesApi.register(classScheduleId, {
+        clientProfileId: profileId,
+        paymentMethod: paid.paymentMethod ?? null,
+        clientMembershipId: paid.clientMembershipId ?? null,
+      })
       showToast('Registered successfully')
       await loadClasses()
     } catch (err) {
@@ -236,28 +245,6 @@ export function ClientGymDetail() {
       setError(err instanceof ApiError ? err.message : 'Could not join the waitlist.')
     } finally {
       setJoiningWaitlistId(null)
-    }
-  }
-
-  async function handlePayModalConfirm() {
-    if (!payModal || !profileId || !gym) return
-    const c = payModal
-    setPayModal(null)
-
-    if (payMethod === 'CASH') {
-      await registerDirect(c.id)
-    } else {
-      navigate(`/client/class-pay/${c.id}`, {
-        state: {
-          className:  c.className,
-          gymId:      gym.id,
-          gymName:    gym.businessName,
-          classDate:  c.classDate,
-          startTime:  String(c.startTime).slice(0, 5),
-          endTime:    String(c.endTime).slice(0, 5),
-          priceEgp:   parseFloat(String(c.priceEgp ?? 0)),
-        },
-      })
     }
   }
 
@@ -288,6 +275,14 @@ export function ClientGymDetail() {
     m.gymId === gym.id
     && m.paymentConfirmationStatus !== 'REJECTED'
     && new Date(m.expiresAt) > now)
+
+  // Classes are only free on a confirmed, unexpired tier that includes them —
+  // a pending cash membership hasn't been paid for yet.
+  const classMembership = ownedMemberships.find(m =>
+    m.gymId === gym.id
+    && m.includesClasses
+    && m.paymentConfirmationStatus === 'CONFIRMED'
+    && new Date(m.expiresAt) > now) ?? null
 
   const gymCoachIds = new Set(coaches.map(c => c.id))
   const hasActivePackageAtGym = ownedPackages.some(p =>
@@ -350,7 +345,7 @@ export function ClientGymDetail() {
             <button key={p.key} onClick={() => setActivePanel(activePanel === p.key ? null : p.key)}
               className={`flex items-center justify-center gap-2 py-3 rounded-card border-2
                           text-sm font-semibold transition-colors ${
-                activePanel === p.key ? 'border-teal-600 bg-teal-50 text-teal-700' : 'border-ink-200 text-ink-700'
+                activePanel === p.key ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-700'
               }`}>
               {p.icon} {p.label}
             </button>
@@ -379,7 +374,7 @@ export function ClientGymDetail() {
                 <InfoRow label="Governorate" value={gym.governorate} />
                 {gym.googleMapsUrl && (
                   <a href={gym.googleMapsUrl} target="_blank" rel="noreferrer"
-                    className="text-sm font-semibold text-teal-700 inline-flex items-center gap-1.5 pt-2">
+                    className="text-sm font-semibold text-brand inline-flex items-center gap-1.5 pt-2">
                     <MapPin className="w-4 h-4" /> View on Google Maps
                   </a>
                 )}
@@ -432,8 +427,11 @@ export function ClientGymDetail() {
                       <div className="flex justify-between items-center gap-3">
                         <div>
                           <p className="font-semibold text-ink-900">{t.name}</p>
-                          <p className="text-xs text-ink-500">{t.durationDays} days access</p>
-                          <p className="text-sm font-semibold text-teal-700 mt-1">{formatEGP(t.price)}</p>
+                          <p className="text-xs text-ink-500">
+                            {t.durationDays} days access
+                            {t.includesClasses ? ' · classes included' : ' · sessions only'}
+                          </p>
+                          <p className="text-sm font-semibold text-brand mt-1">{formatEGP(t.price)}</p>
                         </div>
                         <Button className="h-11 px-5" disabled={hasActivePurchaseAtGym}
                           onClick={() => setBuyingTier(t)}>
@@ -453,14 +451,14 @@ export function ClientGymDetail() {
                 <div className="flex gap-2 overflow-x-auto pb-2 mb-3 -mx-1 px-1">
                   <button onClick={() => setMembershipCoach('RANDOM')}
                     className={`flex-shrink-0 flex items-center gap-1 px-3 py-2 rounded-pill text-xs font-semibold border ${
-                      membershipCoach === 'RANDOM' ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-700'
+                      membershipCoach === 'RANDOM' ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-700'
                     }`}>
                     <Shuffle className="w-3.5 h-3.5" /> Random
                   </button>
                   {coaches.map(c => (
                     <button key={c.id} onClick={() => setMembershipCoach(c.id)}
                       className={`flex-shrink-0 px-3 py-2 rounded-pill text-xs font-semibold border ${
-                        membershipCoach === c.id ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-700'
+                        membershipCoach === c.id ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-700'
                       }`}>
                       {c.fullName}
                     </button>
@@ -468,7 +466,7 @@ export function ClientGymDetail() {
                 </div>
 
                 {membershipFilteredPackages.length === 0 ? (
-                  <EmptyState icon={<ClipboardList className="w-6 h-6 text-teal-600" />} title="No packages available" />
+                  <EmptyState icon={<ClipboardList className="w-6 h-6 text-brand" />} title="No packages available" />
                 ) : (
                   <div className="space-y-2">
                     {membershipFilteredPackages.map(p => (
@@ -495,7 +493,7 @@ export function ClientGymDetail() {
             )}
 
             {tiers.length === 0 && coaches.length === 0 && (
-              <EmptyState icon={<Wallet className="w-6 h-6 text-teal-600" />} title="Nothing available yet" />
+              <EmptyState icon={<Wallet className="w-6 h-6 text-brand" />} title="Nothing available yet" />
             )}
           </div>
         )}
@@ -503,7 +501,7 @@ export function ClientGymDetail() {
         {activePanel === 'CLASSES' && (
           <div>
             {classes.length === 0 ? (
-              <EmptyState icon={<Calendar className="w-6 h-6 text-teal-600" />} title="No upcoming classes" />
+              <EmptyState icon={<Calendar className="w-6 h-6 text-brand" />} title="No upcoming classes" />
             ) : (
               <div className="space-y-3">
                 {classes.map(c => {
@@ -524,7 +522,7 @@ export function ClientGymDetail() {
                         {' · '}{String(c.startTime).slice(0, 5)} – {String(c.endTime).slice(0, 5)}
                       </p>
                       {price > 0 && (
-                        <p className="text-sm font-semibold text-teal-700 mt-1">
+                        <p className="text-sm font-semibold text-brand mt-1">
                           EGP {price.toFixed(2)}
                         </p>
                       )}
@@ -563,7 +561,7 @@ export function ClientGymDetail() {
         {activePanel === 'BOOK' && (
           <div>
             {coaches.length === 0 ? (
-              <EmptyState icon={<CalendarDays className="w-6 h-6 text-teal-600" />} title="No coaches available for booking" />
+              <EmptyState icon={<CalendarDays className="w-6 h-6 text-brand" />} title="No coaches available for booking" />
             ) : (
               <>
                 {availableDates.length === 0 ? (
@@ -580,7 +578,7 @@ export function ClientGymDetail() {
                           <button key={d} onClick={() => setSelectedDate(d)}
                             className={`flex-shrink-0 px-4 py-2 rounded-pill text-sm font-semibold
                                         border transition-colors ${
-                              isSelected ? 'bg-teal-600 text-white border-teal-600' : 'border-ink-200 text-ink-700 bg-white'
+                              isSelected ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-700 bg-surface'
                             }`}>
                             {label}
                           </button>
@@ -609,52 +607,10 @@ export function ClientGymDetail() {
         )}
       </div>
 
-      {/* Payment method modal for paid classes */}
-      {payModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <div className="bg-white rounded-card w-full p-6 shadow-xl">
-            <p className="font-bold text-ink-900 text-center mb-1">How would you like to pay?</p>
-            <p className="text-sm text-ink-500 text-center mb-4">
-              {payModal.className} ·{' '}
-              EGP {parseFloat(String(payModal.priceEgp ?? 0)).toFixed(2)}
-            </p>
-
-            <div className="flex gap-3 mb-4">
-              {(['VISA','CASH'] as PayMethod[]).map(m => (
-                <button key={m} onClick={() => setPayMethod(m)}
-                  className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
-                              transition-colors ${
-                    payMethod === m ? 'border-teal-600 bg-teal-50' : 'border-ink-200'
-                  }`}>
-                  {m === 'VISA'
-                    ? <CreditCard className="w-5 h-5 text-teal-600" />
-                    : <Banknote className="w-5 h-5 text-teal-600" />}
-                  <span className={`text-sm font-semibold ${
-                    payMethod === m ? 'text-teal-700' : 'text-ink-900'
-                  }`}>{m === 'VISA' ? 'Visa' : 'Cash'}</span>
-                  <span className="text-xs text-ink-500">
-                    {m === 'VISA' ? 'Pay online now' : 'Pay at the gym'}
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            <Button fullWidth onClick={handlePayModalConfirm}>
-              {payMethod === 'CASH' ? 'Book (Pay by Cash)' : 'Continue to Payment'}
-            </Button>
-            <button
-              className="w-full text-xs text-ink-500 py-2 mt-1"
-              onClick={() => setPayModal(null)}>
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Membership purchase modal */}
       {buyingTier && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
-          <div className="bg-white rounded-card w-full max-w-sm p-6 shadow-xl">
+          <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-1">Buy this membership?</p>
             <p className="text-sm text-ink-500 mb-3">
               {buyingTier.name} · {buyingTier.durationDays} days access
@@ -662,10 +618,10 @@ export function ClientGymDetail() {
             {purchasePromo ? (
               <div className="mb-4">
                 <p className="text-sm text-ink-400 line-through">{formatEGP(buyingTier.price)}</p>
-                <p className="text-2xl font-bold text-teal-700">{formatEGP(purchasePromo.finalAmount)}</p>
+                <p className="text-2xl font-bold text-brand">{formatEGP(purchasePromo.finalAmount)}</p>
               </div>
             ) : (
-              <p className="text-2xl font-bold text-teal-700 mb-4">{formatEGP(buyingTier.price)}</p>
+              <p className="text-2xl font-bold text-brand mb-4">{formatEGP(buyingTier.price)}</p>
             )}
             <div className="mb-4">
               <PromoCodeField
@@ -682,7 +638,7 @@ export function ClientGymDetail() {
                   <button key={m} type="button" onClick={() => setPurchasePayMethod(m)}
                     className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
                       purchasePayMethod === m
-                        ? 'bg-teal-600 text-white border-teal-600'
+                        ? 'bg-brand-fill text-on-fill border-border-brand'
                         : 'border-ink-300 text-ink-700'
                     }`}>
                     {m === 'VISA' ? 'Visa' : 'Cash'}
@@ -717,7 +673,7 @@ export function ClientGymDetail() {
       {/* Coach package purchase modal */}
       {buyingPackage && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
-          <div className="bg-white rounded-card w-full max-w-sm p-6 shadow-xl">
+          <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-1">Buy this package?</p>
             <p className="text-sm text-ink-500 mb-3">
               {buyingPackage.name} ·{' '}
@@ -729,10 +685,10 @@ export function ClientGymDetail() {
             {purchasePromo ? (
               <div className="mb-4">
                 <p className="text-sm text-ink-400 line-through">{formatEGP(buyingPackage.price)}</p>
-                <p className="text-2xl font-bold text-teal-700">{formatEGP(purchasePromo.finalAmount)}</p>
+                <p className="text-2xl font-bold text-brand">{formatEGP(purchasePromo.finalAmount)}</p>
               </div>
             ) : (
-              <p className="text-2xl font-bold text-teal-700 mb-4">{formatEGP(buyingPackage.price)}</p>
+              <p className="text-2xl font-bold text-brand mb-4">{formatEGP(buyingPackage.price)}</p>
             )}
             <div className="mb-4">
               <PromoCodeField
@@ -749,7 +705,7 @@ export function ClientGymDetail() {
                   <button key={m} type="button" onClick={() => setPurchasePayMethod(m)}
                     className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
                       purchasePayMethod === m
-                        ? 'bg-teal-600 text-white border-teal-600'
+                        ? 'bg-brand-fill text-on-fill border-border-brand'
                         : 'border-ink-300 text-ink-700'
                     }`}>
                     {m === 'VISA' ? 'Visa' : 'Cash'}
