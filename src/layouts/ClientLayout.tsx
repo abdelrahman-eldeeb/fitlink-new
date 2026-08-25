@@ -7,10 +7,10 @@ import { usePostSessionPrompt } from '../hooks/usePostSessionPrompt'
 import { bookingsApi } from '../api/bookings'
 
 const CLIENT_NAV = [
-  { to: '/client/home',     label: 'Home',     icon: (a: boolean) => <HomeIcon active={a} /> },
-  { to: '/client/explore',  label: 'Explore',  icon: (a: boolean) => <ExploreIcon active={a} /> },
-  { to: '/client/bookings', label: 'Bookings', icon: (a: boolean) => <CalendarIcon active={a} /> },
-  { to: '/client/profile',  label: 'Profile',  icon: (a: boolean) => <ProfileIcon active={a} /> },
+  { to: '/client/home',     labelKey: 'nav.home',     icon: (a: boolean) => <HomeIcon active={a} /> },
+  { to: '/client/explore',  labelKey: 'nav.explore',  icon: (a: boolean) => <ExploreIcon active={a} /> },
+  { to: '/client/bookings', labelKey: 'nav.bookings', icon: (a: boolean) => <CalendarIcon active={a} /> },
+  { to: '/client/profile',  labelKey: 'nav.profile',  icon: (a: boolean) => <ProfileIcon active={a} /> },
 ]
 
 const NAV_ROOTS = CLIENT_NAV.map(i => i.to)

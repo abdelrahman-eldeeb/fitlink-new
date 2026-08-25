@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Tag, X } from 'lucide-react'
 import { Button } from './Button'
 import { promoCodesApi } from '../api/promoCodes'
@@ -15,6 +16,7 @@ interface PromoCodeFieldProps {
 /** US-17 — shared "Apply" preview input. Validation only (no persistence);
  *  the actual redemption is recorded server-side at checkout submit time. */
 export function PromoCodeField({ coachProfileId, gymId, amount, onApplied, onCleared }: PromoCodeFieldProps) {
+  const { t } = useTranslation()
   const [input, setInput]     = useState('')
   const [applying, setApplying] = useState(false)
   const [error, setError]     = useState<string | null>(null)
@@ -34,10 +36,10 @@ export function PromoCodeField({ coachProfileId, gymId, amount, onApplied, onCle
         setApplied({ code: input.trim(), discountAmount: result.discountAmount })
         onApplied(input.trim(), result.discountAmount, result.finalAmount)
       } else {
-        setError(result.message || 'Invalid promo code.')
+        setError(result.message || t('promo.invalid'))
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not validate promo code.')
+      setError(err instanceof ApiError ? err.message : t('promo.validateFailed'))
     } finally {
       setApplying(false)
     }
@@ -56,7 +58,7 @@ export function PromoCodeField({ coachProfileId, gymId, amount, onApplied, onCle
         <div className="flex items-center gap-2">
           <Tag className="w-4 h-4 text-brand" />
           <span className="text-sm font-semibold text-brand">{applied.code}</span>
-          <span className="text-xs text-brand">− EGP {applied.discountAmount.toFixed(2)}</span>
+          <span className="text-xs text-brand">− {t('common.currency.egp', { amount: applied.discountAmount.toFixed(2) })}</span>
         </div>
         <button onClick={handleClear} className="text-ink-400 hover:text-ink-600">
           <X className="w-4 h-4" />
@@ -71,12 +73,12 @@ export function PromoCodeField({ coachProfileId, gymId, amount, onApplied, onCle
         <input
           value={input}
           onChange={e => setInput(e.target.value.toUpperCase())}
-          placeholder="Promo code"
+          placeholder={t('promo.code')}
           className="flex-1 min-w-0 rounded-xl border border-ink-200 px-3 py-2.5 text-sm
                      focus:outline-none focus:border-border-brand"
         />
         <Button variant="outline" disabled={applying || !input.trim()} onClick={handleApply}>
-          {applying ? 'Checking…' : 'Apply'}
+          {applying ? t('auth.login.checking') : t('promo.apply')}
         </Button>
       </div>
       {error && <p className="text-xs text-red-600 mt-1.5">{error}</p>}

@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
 import { HomeIcon, UsersIcon, DocumentIcon, ShieldCheckIcon, BuildingIcon, ScaleIcon } from '../components/Icons'
+import { QrCode } from 'lucide-react'
 
 const ADMIN_NAV = [
   { to: '/admin/dashboard', label: 'Overview',  icon: (a: boolean) => <HomeIcon active={a} /> },
@@ -9,6 +10,9 @@ const ADMIN_NAV = [
   { to: '/admin/coaches',   label: 'Coaches',   icon: (a: boolean) => <ShieldCheckIcon active={a} /> },
   { to: '/admin/gyms',      label: 'Gyms',      icon: (a: boolean) => <BuildingIcon active={a} /> },
   { to: '/admin/disputes',  label: 'Disputes',  icon: (a: boolean) => <ScaleIcon active={a} /> },
+  // The QR tab is also where escrow lives — money the platform is holding until
+  // a scan releases it — so it earns a place in the bar rather than a sub-page.
+  { to: '/admin/qr-codes',  label: 'QR',        icon: (a: boolean) => <QrCode className={`w-6 h-6 ${a ? 'text-brand' : 'text-ink-400'}`} /> },
 ]
 
 export function AdminLayout() {

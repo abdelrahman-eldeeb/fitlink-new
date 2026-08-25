@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Check } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
@@ -16,11 +18,9 @@ import { usersApi } from '../../api/users'
 import { penaltyApi } from '../../api/penalty'
 import type { PenaltyChargeResponse } from '../../types'
 
-function formatEGP(amount: number | null | undefined) {
-  return `EGP ${(amount ?? 0).toFixed(2)}`
-}
-
 export function ClientCredit() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { user, profileId } = useAuth()
   const navigate = useNavigate()
 
@@ -32,13 +32,13 @@ export function ClientCredit() {
     () => (user ? usersApi.getClientProfile(user.id).then(p => p.creditBalance) : null),
     [user],
     null as number | null,
-    'Could not load your balance.',
+    t('client.credit.balanceFailed'),
   )
   const chargesSection = useSection(
     () => (profileId ? penaltyApi.listCharges(profileId) : null),
     [profileId],
     [] as PenaltyChargeResponse[],
-    'Could not load your penalty history.',
+    t('client.credit.historyFailed'),
   )
 
   const charges = chargesSection.data
@@ -59,9 +59,9 @@ export function ClientCredit() {
     try {
       const res = await penaltyApi.redeemClientCredit(profileId)
       setRedeemedTo(res.balance)
-      showToast('Credit redeemed')
+      showToast(t('client.credit.redeemed'))
     } catch (e: any) {
-      showToast(e?.message || 'Could not redeem your credit.', 'error')
+      showToast(e?.message || t('client.credit.redeemFailed'), 'error')
     } finally {
       setRedeeming(false)
     }
@@ -81,14 +81,14 @@ export function ClientCredit() {
       state: {
         pendingPenalty: { clientProfileId: profileId },
         displayPrice: Math.abs(creditBalance ?? 0),
-        sessionLabel: 'Outstanding penalty fee',
+        sessionLabel: t('client.credit.outstandingFee'),
       },
     })
   }
 
   return (
     <div>
-      <TopHeader title="My Credit" />
+      <TopHeader title={t('client.profile.myCredit.title')} />
       <div className="px-5 pb-8 space-y-4">
 
         <SectionBody section={balanceSection} skeleton={
@@ -104,21 +104,21 @@ export function ClientCredit() {
           }`}>
             <WalletIcon active size={26} />
           </div>
-          <p className="text-sm text-ink-500">{owed ? 'Amount Owed' : 'Available Balance'}</p>
+          <p className="text-sm text-ink-500">{t(owed ? 'client.credit.amountOwed' : 'client.credit.availableBalance')}</p>
           <p className={`text-3xl font-bold mt-1 ${owed ? 'text-red-600' : 'text-brand'}`}>
-            {formatEGP(creditBalance)}
+            {fmt.egp(creditBalance)}
           </p>
           {owed && (
             <Button className="mt-4" onClick={goToPayment}>
               <span className="inline-flex items-center justify-center gap-1.5">
-                <Check className="w-4 h-4" /> Pay Now
+                <Check className="w-4 h-4" /> {t('gym.profile.payNow')}
               </span>
             </Button>
           )}
           {redeemable && (
             <>
               <Button className="mt-4 px-8" loading={redeeming} onClick={handleRedeem}>
-                {redeeming ? 'Redeeming…' : 'Redeem'}
+                {redeeming ? t('client.credit.redeeming') : t('client.credit.redeem')}
               </Button>
               {/* Unlike a coach or a gym, a client has a second use for this
                   money, so say what redeeming costs them before they do it. */}
@@ -133,14 +133,7 @@ export function ClientCredit() {
 
         <Card>
           <p className="text-sm text-ink-700">
-            {owed
-              ? "Cancelling a session or class within 2 hours of the start time incurs a 50% "
-                + "penalty fee. While you owe a fee, you can't make new bookings or class "
-                + 'registrations until it\'s paid off.'
-              : 'When an admin resolves a reported problem with a refund, you can redeem it '
-                + "here from My Bookings — it's added to this balance instead of being sent "
-                + 'back to your original payment method. A late-cancellation penalty fee also '
-                + 'shows up here as a negative balance.'}
+            {t(owed ? 'client.credit.explainerOwed' : 'client.credit.explainerCredit')}
           </p>
         </Card>
 

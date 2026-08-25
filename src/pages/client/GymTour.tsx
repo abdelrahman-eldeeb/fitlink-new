@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { EmptyState } from '../../components/EmptyState'
@@ -14,6 +15,7 @@ import type { GymAreaResponse, GymResponse } from '../../types'
  *  through the real gym. The pill row below is a fallback jump-to-any-area
  *  picker, for areas the manager hasn't linked yet. */
 export function ClientGymTour() {
+  const { t } = useTranslation()
   const { gymId } = useParams()
   const [gym, setGym] = useState<GymResponse | null>(null)
   const [areas, setAreas] = useState<GymAreaResponse[]>([])
@@ -31,7 +33,7 @@ export function ClientGymTour() {
         setAreas(areaList)
         setCurrentAreaId(areaList[0]?.id ?? null)
       })
-      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load this tour.'))
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : t('client.gymTour.loadFailed')))
       .finally(() => setLoading(false))
   }, [gymId, reloadKey])
 
@@ -53,7 +55,7 @@ export function ClientGymTour() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 pb-8 space-y-3">
         {areas.length === 0 || !current ? (
-          <EmptyState icon="🌐" title="No tour available" description="This gym hasn't uploaded a 360° tour yet." />
+          <EmptyState icon="🌐" title={t('client.gymTour.empty')} description={t('client.gymTour.emptyHint')} />
         ) : (
           <>
             {areas.length > 1 && (

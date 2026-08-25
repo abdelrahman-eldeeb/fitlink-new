@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { MapPin, View } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
@@ -16,12 +17,13 @@ function InfoRow({ label, value }: { label: string; value: string | null | undef
   return (
     <div className="flex justify-between py-2 border-b border-ink-100 last:border-0">
       <span className="text-xs text-ink-500">{label}</span>
-      <span className="text-xs font-medium text-ink-900 text-right max-w-[65%]">{value}</span>
+      <span className="text-xs font-medium text-ink-900 text-end max-w-[65%]">{value}</span>
     </div>
   )
 }
 
 export function CoachGymDetail() {
+  const { t } = useTranslation()
   const { gymId } = useParams()
   const navigate = useNavigate()
   const [gym, setGym] = useState<GymResponse | null>(null)
@@ -34,7 +36,7 @@ export function CoachGymDetail() {
     if (!gymId) return
     const id = Number(gymId)
     gymsApi.getById(id).then(setGym)
-      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load this gym.'))
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : t('gym.detail.loadFailed')))
       .finally(() => setLoading(false))
     gymsApi.listAreas(id).then(setTourAreas).catch(() => {})
   }, [gymId, reloadKey])
@@ -76,7 +78,7 @@ export function CoachGymDetail() {
 
         {gym.bio && (
           <Card>
-            <p className="font-semibold text-ink-900 mb-2">About this gym</p>
+            <p className="font-semibold text-ink-900 mb-2">{t('gym.detail.about')}</p>
             <p className="text-sm text-ink-700 leading-relaxed">{gym.bio}</p>
           </Card>
         )}
@@ -96,20 +98,20 @@ export function CoachGymDetail() {
         )}
 
         <Card>
-          <p className="font-semibold text-ink-900 mb-2">Address</p>
-          <InfoRow label="Building"     value={gym.buildingNumber} />
-          <InfoRow label="Street"       value={gym.streetName} />
-          <InfoRow label="Area"         value={gym.area} />
-          <InfoRow label="City"         value={gym.city} />
-          <InfoRow label="Governorate"  value={gym.governorate} />
+          <p className="font-semibold text-ink-900 mb-2">{t('auth.register.gym.address')}</p>
+          <InfoRow label={t('gym.detail.building')}     value={gym.buildingNumber} />
+          <InfoRow label={t('gym.detail.street')}       value={gym.streetName} />
+          <InfoRow label={t('gym.detail.area')}         value={gym.area} />
+          <InfoRow label={t('auth.field.city')}         value={gym.city} />
+          <InfoRow label={t('auth.field.governorate')}  value={t(`governorate.${gym.governorate}`, { defaultValue: gym.governorate })} />
         </Card>
 
         {gym.googleMapsUrl && (
           <Card>
-            <p className="font-semibold text-ink-900 mb-2">Location</p>
+            <p className="font-semibold text-ink-900 mb-2">{t('gym.detail.location')}</p>
             <a href={gym.googleMapsUrl} target="_blank" rel="noreferrer"
               className="text-sm font-semibold text-brand inline-flex items-center gap-1.5">
-              <MapPin className="w-4 h-4" /> View on Google Maps
+              <MapPin className="w-4 h-4" /> {t('gym.detail.viewOnMaps')}
             </a>
           </Card>
         )}

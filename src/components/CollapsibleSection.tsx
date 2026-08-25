@@ -47,7 +47,7 @@ export function CollapsibleSection({
         <button
           type="button"
           onClick={toggle}
-          className="w-full flex items-center justify-between px-4 py-3.5 text-left"
+          className="w-full flex items-center justify-between px-4 py-3.5 text-start"
         >
           <span className="font-semibold text-ink-900 inline-flex items-center gap-2">
             {icon}{title}

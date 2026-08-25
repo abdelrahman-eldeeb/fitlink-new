@@ -1,4 +1,5 @@
 import { ThemeProvider } from './context/ThemeContext'
+import { LanguageProvider } from './context/LanguageContext'
 import { AuthProvider } from './context/AuthContext'
 import { NotificationsProvider } from './context/NotificationsContext'
 import { ToastProvider } from './components/Toast'
@@ -9,6 +10,10 @@ export default function App() {
     // Outermost: the theme applies to every screen including the auth flows,
     // and it must not remount when the session changes.
     <ThemeProvider>
+    {/* Beside ThemeProvider for the same reason: language and direction apply
+        to every screen including the auth flows, and switching either one must
+        not remount the session below it. */}
+    <LanguageProvider>
     <AuthProvider>
       {/* Outside the router so a toast fired by an action that then navigates
           away still gets its three seconds on screen. */}
@@ -20,6 +25,7 @@ export default function App() {
         </NotificationsProvider>
       </ToastProvider>
     </AuthProvider>
+    </LanguageProvider>
     </ThemeProvider>
   )
 }

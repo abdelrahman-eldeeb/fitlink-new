@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { CreditCard, Banknote, Wallet } from 'lucide-react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
@@ -27,6 +29,8 @@ type PayMethod = 'VISA' | 'CASH' | 'MEMBERSHIP'
  * the money is in. Cash and membership need no payment step and register here.
  */
 export function ClientClassPay() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { classScheduleId } = useParams()
   const navigate  = useNavigate()
   const location  = useLocation()
@@ -50,7 +54,7 @@ export function ClientClassPay() {
     if (!classScheduleId) return
     schedulesApi.getById(Number(classScheduleId))
       .then(setClassSchedule)
-      .catch(() => setError('Class not found.'))
+      .catch(() => setError(t('client.classPay.notFound')))
     if (gymId) {
       gymsApi.getById(gymId).then(setGym).catch(() => {})
     }
@@ -87,7 +91,7 @@ export function ClientClassPay() {
               promoCode: promo?.code ?? null,
             },
             displayPrice: finalPrice,
-            sessionLabel: classSchedule?.className ?? 'Class',
+            sessionLabel: classSchedule?.className ?? t('penalty.classFallback'),
           },
         })
         return
@@ -105,7 +109,7 @@ export function ClientClassPay() {
       navigate('/client/bookings', { replace: true })
     } catch (err) {
       if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
-      setError(err instanceof ApiError ? err.message : 'Could not register — try again.')
+      setError(err instanceof ApiError ? err.message : t('client.classPay.registerFailed'))
     } finally {
       setSubmitting(false)
     }
@@ -115,7 +119,7 @@ export function ClientClassPay() {
   // button with it, which strands the user mid-flow.
   if (!classSchedule) return (
     <div>
-      <TopHeader title="Confirm Class" />
+      <TopHeader title={t('client.classPay.title')} />
       <div className="px-5 pt-1"><SkeletonList rows={2} /></div>
     </div>
   )
@@ -126,7 +130,7 @@ export function ClientClassPay() {
 
   return (
     <div className="flex flex-col min-h-full">
-      <TopHeader title="Confirm Class" />
+      <TopHeader title={t('client.classPay.title')} />
       <div className="px-5 flex-1 space-y-4 pb-4">
 
         {error && (
@@ -136,18 +140,18 @@ export function ClientClassPay() {
         )}
 
         <Card>
-          <Row label="Date" value={new Date(classSchedule.classDate).toLocaleDateString(undefined, {
+          <Row label={t('client.classPay.date')} value={fmt.date(classSchedule.classDate, {
             weekday: 'short', month: 'short', day: 'numeric',
           })} />
-          <Row label="Time" value={`${String(classSchedule.startTime).slice(0, 5)} – ${String(classSchedule.endTime).slice(0, 5)}`} />
-          <Row label="Class" value={classSchedule.className} />
-          {gym && <Row label="Gym" value={gym.businessName} />}
+          <Row label={t('client.classPay.time')} value={`${String(classSchedule.startTime).slice(0, 5)} – ${String(classSchedule.endTime).slice(0, 5)}`} />
+          <Row label={t('penalty.classFallback')} value={classSchedule.className} />
+          {gym && <Row label={t('client.classPay.gym')} value={gym.businessName} />}
         </Card>
 
         <Card>
-          <p className="text-xs font-medium text-ink-600">Class price</p>
+          <p className="text-xs font-medium text-ink-600">{t('client.classPay.price')}</p>
           <p className="text-2xl font-bold text-brand mt-1">
-            {covered ? 'Free' : `EGP ${finalPrice.toFixed(2)}`}
+            {covered ? t('client.classPay.free') : fmt.egp(finalPrice)}
           </p>
           {covered && (
             <p className="text-xs text-ink-500 mt-1">
@@ -168,7 +172,7 @@ export function ClientClassPay() {
         )}
 
         <Card>
-          <p className="text-xs font-medium text-ink-600 mb-3">Payment method</p>
+          <p className="text-xs font-medium text-ink-600 mb-3">{t('payment.method')}</p>
           <div className="flex flex-wrap gap-3">
             {(['VISA', 'CASH'] as PayMethod[]).map(m => (
               <button key={m} onClick={() => setPayMethod(m)}
@@ -180,10 +184,10 @@ export function ClientClassPay() {
                   ? <CreditCard className="w-5 h-5 text-brand" />
                   : <Banknote className="w-5 h-5 text-brand" />}
                 <span className={`text-sm font-semibold ${payMethod === m ? 'text-brand' : 'text-ink-900'}`}>
-                  {m === 'VISA' ? 'Visa' : 'Cash'}
+                  {t(m === 'VISA' ? 'payment.visa' : 'payment.cash')}
                 </span>
                 <span className="text-xs text-ink-500">
-                  {m === 'VISA' ? 'Pay online now' : 'Pay at gym'}
+                  {t(m === 'VISA' ? 'payment.payOnlineNow' : 'payment.payAtGym')}
                 </span>
               </button>
             ))}
@@ -199,9 +203,9 @@ export function ClientClassPay() {
                 <span className={`text-sm font-semibold ${
                   payMethod === 'MEMBERSHIP' ? 'text-brand' : 'text-ink-900'
                 }`}>
-                  Membership
+                  {t('gym.home.memberships')}
                 </span>
-                <span className="text-xs text-ink-500">Included — free</span>
+                <span className="text-xs text-ink-500">{t('client.classPay.includedFree')}</span>
               </button>
             )}
           </div>
@@ -210,10 +214,10 @@ export function ClientClassPay() {
 
       <div className="px-5 pb-6 pt-3 border-t border-ink-100">
         <Button fullWidth loading={submitting} onClick={handleConfirm}>
-          {submitting ? 'Registering…'
-            : payMethod === 'MEMBERSHIP' ? 'Book with Membership'
-            : payMethod === 'CASH' ? 'Book (Pay by Cash)'
-            : 'Proceed to Payment'}
+          {submitting ? t('client.classPay.registering')
+            : payMethod === 'MEMBERSHIP' ? t('client.classPay.bookWithMembership')
+            : payMethod === 'CASH' ? t('client.classPay.bookCash')
+            : t('client.classPay.proceed')}
         </Button>
       </div>
 

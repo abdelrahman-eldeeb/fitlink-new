@@ -58,7 +58,7 @@ function Field({ label, value }: { label: string; value: string | number | boole
   return (
     <div className="flex justify-between py-1.5 border-b border-ink-100 last:border-0">
       <span className="text-xs text-ink-500">{label}</span>
-      <span className="text-xs font-medium text-ink-900 text-right max-w-[60%]">{display}</span>
+      <span className="text-xs font-medium text-ink-900 text-end max-w-[60%]">{display}</span>
     </div>
   )
 }
@@ -221,7 +221,7 @@ function CoachCard({
                         {new Date(cert.uploadedAt).toLocaleDateString()}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 ml-2 flex-shrink-0">
+                    <div className="flex items-center gap-2 ms-2 flex-shrink-0">
                       <Badge tone={
                         cert.status === 'APPROVED' ? 'teal'
                           : cert.status === 'REJECTED' ? 'red' : 'amber'

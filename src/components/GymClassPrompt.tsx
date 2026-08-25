@@ -1,4 +1,6 @@
 import { Check } from 'lucide-react'
+import { useFormat } from '../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Button } from './Button'
 import { PromptModal } from './PromptModal'
 import { useGymClassPrompt } from '../hooks/useGymClassPrompt'
@@ -15,23 +17,25 @@ export function GymClassPrompt({
   busyId,
   handleMarkCompleted, handleReportIssue,
 }: Hook) {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   return (
     <>
       {promptClass && (
         <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
           <div className="bg-surface rounded-card w-full p-6 shadow-xl">
-            <p className="font-bold text-ink-900 text-center mb-1">How did this class go?</p>
+            <p className="font-bold text-ink-900 text-center mb-1">{t('gym.classPrompt.title')}</p>
             <p className="text-sm text-ink-500 text-center mb-5">
-              {promptClass.className} · {new Date(promptClass.classDate).toLocaleDateString(undefined, {
+              {promptClass.className} · {fmt.date(promptClass.classDate, {
                 weekday: 'long', month: 'short', day: 'numeric',
               })}
             </p>
             <div className="space-y-3">
               <Button fullWidth disabled={busyId === `complete-${promptClass.id}`}
                 onClick={() => handleMarkCompleted(promptClass.id)}>
-                {busyId === `complete-${promptClass.id}` ? 'Saving…' : (
+                {busyId === `complete-${promptClass.id}` ? t('common.saving') : (
                   <span className="inline-flex items-center justify-center gap-1.5">
-                    <Check className="w-4 h-4" /> Mark as completed
+                    <Check className="w-4 h-4" /> {t('coach.sessionPrompt.markCompleted')}
                   </span>
                 )}
               </Button>
@@ -39,18 +43,18 @@ export function GymClassPrompt({
                 setPromptClass(null)
                 setIssueClass(promptClass)
               }}>
-                Report an issue
+                {t('rating.reportIssue')}
               </Button>
               <button className="w-full text-xs text-ink-500 py-2" onClick={() => setPromptClass(null)}>
-                Remind me later
+                {t('rating.remindLater')}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      <PromptModal open={issueClass !== null} title="Report a class issue"
-        label="What went wrong?" onCancel={() => setIssueClass(null)}
+      <PromptModal open={issueClass !== null} title={t('gym.classPrompt.reportIssue')}
+        label={t('rating.whatWentWrong')} onCancel={() => setIssueClass(null)}
         onConfirm={handleReportIssue} />
     </>
   )

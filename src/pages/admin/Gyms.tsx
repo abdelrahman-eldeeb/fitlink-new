@@ -22,7 +22,7 @@ function GymField({ label, value }: { label: string; value: string | null | unde
   return (
     <div className="flex justify-between gap-3 py-1.5 border-b border-ink-100 last:border-0">
       <span className="text-xs text-ink-500 flex-shrink-0">{label}</span>
-      <span className="text-xs font-medium text-ink-900 text-right">{value}</span>
+      <span className="text-xs font-medium text-ink-900 text-end">{value}</span>
     </div>
   )
 }

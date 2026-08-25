@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Dumbbell, SlidersHorizontal } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { Badge, statusTone } from '../../components/Badge'
+import { StatusBadge } from '../../components/Badge'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { StarRating } from '../../components/StarRating'
@@ -18,6 +19,7 @@ import type { CoachApplicationResponse, GymPositionResponse, Specialty } from '.
 /** `embedded` drops the page header when this renders inside Hiring, which
  *  supplies its own. Standalone use is unchanged. */
 export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {}) {
+  const { t } = useTranslation()
   const { profileId } = useAuth()
   const [positions, setPositions] = useState<GymPositionResponse[]>([])
   const [applications, setApplications] = useState<CoachApplicationResponse[]>([])
@@ -68,7 +70,7 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
       await gymsApi.applyToPosition(positionId, profileId)
       loadApplications()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not apply.')
+      setError(err instanceof ApiError ? err.message : t('coach.jobBoard.applyFailed'))
     } finally {
       setApplyingId(null)
     }
@@ -80,7 +82,7 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
 
   return (
     <div>
-      {!embedded && <TopHeader title="Job Board" subtitle="Search open gym positions" showBack={false} />}
+      {!embedded && <TopHeader title={t('coach.jobBoard.title')} subtitle={t('coach.jobBoard.subtitle')} showBack={false} />}
       <div className="px-5">
         {/* Specialty is the primary search — it's a bounded list, so a picker
             beats free text. City is a narrowing filter, so it sits in Refine. */}
@@ -90,7 +92,7 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
           className="w-full h-11 px-4 mb-3 rounded-pill border border-ink-300 text-sm bg-surface
                      outline-none focus:border-border-brand"
         >
-          <option value="">Search by specialty — any</option>
+          <option value="">{t('coach.jobBoard.anySpecialty')}</option>
           {specialties.map((s) => (
             <option key={s.id} value={s.id}>{s.name}</option>
           ))}
@@ -98,13 +100,13 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
 
         <button onClick={() => setShowRefine(v => !v)}
           className="mb-3 text-xs text-brand font-semibold inline-flex items-center gap-1">
-          <SlidersHorizontal className="w-3.5 h-3.5" /> Refine
+          <SlidersHorizontal className="w-3.5 h-3.5" /> {t('client.explore.refine')}
         </button>
 
         {showRefine && (
           <Card className="mb-4 space-y-3">
             <div>
-              <p className="text-xs font-medium text-ink-600 mb-1">City</p>
+              <p className="text-xs font-medium text-ink-600 mb-1">{t('auth.field.city')}</p>
               <input
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
@@ -113,13 +115,13 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
               />
             </div>
             <div>
-              <p className="text-xs font-medium text-ink-600 mb-1">Minimum gym rating</p>
+              <p className="text-xs font-medium text-ink-600 mb-1">{t('coach.jobBoard.minRating')}</p>
               <select
                 value={minGymRating}
                 onChange={(e) => setMinGymRating(e.target.value ? Number(e.target.value) : '')}
                 className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm bg-surface outline-none focus:border-border-brand"
               >
-                <option value="">Any rating</option>
+                <option value="">{t('coach.jobBoard.anyRating')}</option>
                 {[3, 3.5, 4, 4.5].map(r => (
                   <option key={r} value={r}>{r}+ stars</option>
                 ))}
@@ -129,7 +131,7 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
         )}
 
         <Button fullWidth className="h-11 mb-4" onClick={runSearch}>
-          Search
+          {t('common.search')}
         </Button>
 
         {error && <ErrorBanner message={error} />}
@@ -137,14 +139,14 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
         {loading ? (
           <SkeletonList rows={3} />
         ) : positions.length === 0 ? (
-          <EmptyState icon={<Dumbbell className="w-6 h-6 text-brand" />} title="No matching positions"
+          <EmptyState icon={<Dumbbell className="w-6 h-6 text-brand" />} title={t('coach.jobBoard.empty')}
             description={hasFilters
-              ? 'Try another specialty, or widen the city and rating filters.'
-              : 'No gyms are hiring right now. Check back soon.'}
+              ? t('coach.jobBoard.emptyFiltered')
+              : t('coach.jobBoard.emptyNone')}
             /* Offering to clear filters nobody set reads as a bug — the list is
                empty because nothing is open, not because it was narrowed. */
             action={hasFilters
-              ? { label: 'Clear filters', onClick: () => { setCity(''); setSpecialtyId(''); setMinGymRating('') } }
+              ? { label: t('coach.clearFilters'), onClick: () => { setCity(''); setSpecialtyId(''); setMinGymRating('') } }
               : undefined} />
         ) : (
           <div className="space-y-3">
@@ -172,7 +174,7 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
                     <span className="text-xs text-ink-500">{p.acceptedCount}/{p.requiredCount} filled</span>
                   </div>
                   {myApp ? (
-                    <Badge tone={statusTone(myApp.status)}>{myApp.status}</Badge>
+                    <StatusBadge status={myApp.status} />
                   ) : (
                     <Button
                       fullWidth
@@ -180,7 +182,7 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
                       disabled={applyingId === p.id}
                       onClick={() => handleApply(p.id)}
                     >
-                      {applyingId === p.id ? 'Applying…' : 'Apply'}
+                      {applyingId === p.id ? t('coach.jobBoard.applying') : t('coach.jobBoard.apply')}
                     </Button>
                   )}
                 </Card>

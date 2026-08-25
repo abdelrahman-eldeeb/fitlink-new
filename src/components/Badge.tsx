@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+
 type Tone = 'teal' | 'amber' | 'red' | 'gray'
 
 const TONES: Record<Tone, string> = {
@@ -22,4 +24,18 @@ export function Badge({ tone = 'gray', children }: { tone?: Tone; children: Reac
       {children}
     </span>
   )
+}
+
+/**
+ * A backend status rendered for a human: the right tone, and the label looked
+ * up in `status.*`.
+ *
+ * The status string itself stays exactly as the API sends it — it is only ever
+ * a lookup key, never translated in place — so nothing that compares statuses
+ * in code is affected. A status with no entry in the translation file falls
+ * back to the raw value, which is what every one of these sites showed before.
+ */
+export function StatusBadge({ status }: { status: string }) {
+  const { t } = useTranslation()
+  return <Badge tone={statusTone(status)}>{t(`status.${status}`, { defaultValue: status })}</Badge>
 }

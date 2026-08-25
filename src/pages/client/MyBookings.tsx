@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Check, Clock, Dumbbell } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
-import { Badge, statusTone } from '../../components/Badge'
+import { RefundIssuedText } from '../../components/RefundIssuedText'
+import { Badge, StatusBadge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { CalendarIcon, UsersIcon } from '../../components/Icons'
 import { EmptyState } from '../../components/EmptyState'
@@ -21,16 +24,14 @@ import { bookingsApi } from '../../api/bookings'
 import { schedulesApi } from '../../api/schedules'
 import type { ClientClassRegistration } from '../../api/schedules'
 import { disputesApi } from '../../api/admin'
+import { rescheduleApi } from '../../api/reschedule'
 import { workoutsApi } from '../../api/workouts'
 import type {
-  BookingResponse, DisputeResponse, MyRatingsResponse, WorkoutPlanResponse,
+  BookingResponse, DisputeResponse, MyRatingsResponse, RescheduleRequestResponse,
+  WorkoutPlanResponse,
 } from '../../types'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-function formatEGP(p: number | string) {
-  return `EGP ${parseFloat(String(p)).toFixed(2)}`
-}
 
 function isPast(str: string)   { return new Date(str) < new Date() }
 function isFuture(str: string) { return new Date(str) > new Date() }
@@ -78,10 +79,16 @@ type StatusTab = 'upcoming' | 'pending' | 'completed'
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function ClientMyBookings() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { profileId, user } = useAuth()
   const [bookings, setBookings]   = useState<BookingResponse[]>([])
   const [classRegs, setClassRegs] = useState<ClientClassRegistration[]>([])
   const [bookingDisputes, setBookingDisputes] = useState<Record<number, DisputeResponse>>({})
+  /** Keyed by bookingId, holding only the client's own PENDING proposal — the
+   *  thing that makes a session read as waiting on the coach. */
+  const [bookingReschedules, setBookingReschedules] =
+    useState<Record<number, RescheduleRequestResponse>>({})
   const [classDisputes,   setClassDisputes]   = useState<Record<number, DisputeResponse>>({})
   const [sessionsLoading, setSessionsLoading] = useState(true)
   const [classesLoading, setClassesLoading]   = useState(true)
@@ -146,6 +153,25 @@ export function ClientMyBookings() {
       const bMap: Record<number, DisputeResponse> = {}
       settled.forEach(r => { if (r.status === 'fulfilled') bMap[r.value.id] = r.value.dispute })
       setBookingDisputes(bMap)
+
+      // Only the still-upcoming ones: a reschedule request on a session that has
+      // already happened can't be waiting on anybody, and this is a fan-out of
+      // one request per booking either way.
+      const rescheduleSettled = await Promise.allSettled(
+        list.filter(b => b.status === 'CONFIRMED' && isFuture(b.scheduledStart))
+          .map(b => rescheduleApi.listForBooking(b.id).then(rs => ({ id: b.id, requests: rs })))
+      )
+      const rMap: Record<number, RescheduleRequestResponse> = {}
+      rescheduleSettled.forEach(r => {
+        if (r.status !== 'fulfilled') return
+        // The client's own proposal, still unanswered. A coach-proposed one is
+        // deliberately excluded: that is waiting on the *client*, so it belongs
+        // in Upcoming where they can act on it, not in Pending.
+        const mine = r.value.requests.find(
+          req => req.status === 'PENDING' && req.requestedBy === 'CLIENT')
+        if (mine) rMap[r.value.id] = mine
+      })
+      setBookingReschedules(rMap)
     } finally { setSessionsLoading(false) }
   }
 
@@ -183,11 +209,22 @@ export function ClientMyBookings() {
     const dispute = bookingDisputes[b.id]
     const awaitingReview = !!dispute && dispute.status === 'OPEN'
     const disputeResolved = !!dispute && !!dispute.resolvedAt
+    // A move the client asked for that the coach hasn't answered yet. The
+    // session is still on at its original time, but it isn't settled either, so
+    // it reads as pending rather than upcoming.
+    const awaitingCoachReschedule = !!bookingReschedules[b.id]
     if (statusTab === 'upcoming') {
-      return b.status === 'CONFIRMED' && isFuture(b.scheduledStart)
+      return b.status === 'CONFIRMED' && isFuture(b.scheduledStart) && !awaitingCoachReschedule
     } else if (statusTab === 'pending') {
-      // Ongoing (started but not ended), past-but-unfinalized, or awaiting admin review
-      return awaitingReview || (b.status === 'CONFIRMED' && isPast(b.scheduledStart) && !disputeResolved)
+      // Ongoing (started but not ended), past-but-unfinalized, or waiting on a
+      // coach's answer to a reschedule.
+      //
+      // Reported sessions used to sit here too. They now have their own page
+      // under the profile — an open report waits on an admin, often for days,
+      // and burying it in a tab that also holds "your session is running right
+      // now" meant the client had nowhere to watch it. See client/Reports.tsx.
+      return awaitingCoachReschedule
+        || (b.status === 'CONFIRMED' && isPast(b.scheduledStart) && !disputeResolved && !awaitingReview)
     } else {
       // A resolved dispute (refund or not) always counts as completed
       return !awaitingReview && (
@@ -206,8 +243,9 @@ export function ClientMyBookings() {
     if (statusTab === 'upcoming') {
       return r.status === 'REGISTERED' && isFuture(classStart(r))
     } else if (statusTab === 'pending') {
-      // Ongoing (started but not ended), or awaiting admin review
-      return awaitingReview || (r.status === 'REGISTERED' && isPast(classStart(r)) && isFuture(classEnd(r)))
+      // Ongoing only — started but not ended. Reported classes moved out to the
+      // Reported sessions page for the same reason reported sessions did.
+      return r.status === 'REGISTERED' && isPast(classStart(r)) && isFuture(classEnd(r)) && !awaitingReview
     } else {
       // Completed: class has fully ended OR was cancelled, or a resolved dispute (refund or not).
       //
@@ -227,9 +265,9 @@ export function ClientMyBookings() {
     setBusyId(`cancel-${bookingId}`)
     try {
       await bookingsApi.cancel(bookingId)
-      setCancelBookingId(null); showToast('Booking cancelled')
+      setCancelBookingId(null); showToast(t('client.myBookings.bookingCancelled'))
       await load()
-    } catch (e: any) { showToast(e?.message || 'Could not cancel.', 'error') }
+    } catch (e: any) { showToast(e?.message || t('client.myBookings.cancelFailed'), 'error') }
     finally { setBusyId(null) }
   }
 
@@ -238,9 +276,9 @@ export function ClientMyBookings() {
     setBusyId(`cancel-class-${cancelClassReg.id}`)
     try {
       await schedulesApi.cancelRegistration(cancelClassReg.classScheduleId, profileId)
-      setCancelClassReg(null); showToast('Registration cancelled')
+      setCancelClassReg(null); showToast(t('client.myBookings.registrationCancelled'))
       await load()
-    } catch (e: any) { showToast(e?.message || 'Could not cancel.', 'error') }
+    } catch (e: any) { showToast(e?.message || t('client.myBookings.cancelFailed'), 'error') }
     finally { setBusyId(null) }
   }
 
@@ -254,9 +292,9 @@ export function ClientMyBookings() {
     markClassRated(reg.id)
     try {
       await disputesApi.raise({ classRegistrationId: reg.id, raisedByUserId: user.id, reason })
-      showToast('Issue reported')
+      showToast(t('rating.issueReported'))
       await load()
-    } catch { showToast('Could not submit issue.', 'error') }
+    } catch { showToast(t('client.packages.issueFailed'), 'error') }
   }
 
   async function handleRaiseDispute(reason: string) {
@@ -265,17 +303,17 @@ export function ClientMyBookings() {
     setDisputeBookingId(null)
     try {
       await disputesApi.raise({ bookingId: id, raisedByUserId: user.id, reason })
-      showToast('Issue reported'); await load()
-    } catch { showToast('Could not submit issue.', 'error') }
+      showToast(t('rating.issueReported')); await load()
+    } catch { showToast(t('client.packages.issueFailed'), 'error') }
   }
 
   async function handleRedeem(disputeId: number) {
     setBusyId(`redeem-${disputeId}`)
     try {
       await disputesApi.redeem(disputeId)
-      showToast('Refund added to My Credit')
+      showToast(t('client.myBookings.refundAdded'))
       await load()
-    } catch (e: any) { showToast(e?.message || 'Could not redeem refund.', 'error') }
+    } catch (e: any) { showToast(e?.message || t('client.myBookings.redeemFailed'), 'error') }
     finally { setBusyId(null) }
   }
 
@@ -283,17 +321,18 @@ export function ClientMyBookings() {
 
   return (
     <div>
-      <TopHeader title="My Bookings" showBack={false} />
+      <TopHeader title={t('client.profile.myBookings.title')} showBack={false} />
       <div className="px-5 pb-6">
 
         {/* Type toggle: Sessions | Classes */}
         <div className="flex gap-2 bg-ink-100 p-1 rounded-full mb-3">
-          {(['sessions', 'classes'] as TypeTab[]).map(t => (
-            <button key={t} onClick={() => setTypeTab(t)}
+          {/* `tab`, not `t` — the loop variable used to shadow the translator. */}
+          {(['sessions', 'classes'] as TypeTab[]).map(tab => (
+            <button key={tab} onClick={() => setTypeTab(tab)}
               className={`flex-1 py-1.5 text-sm font-semibold rounded-full transition-colors ${
-                typeTab === t ? 'bg-surface text-ink-900 shadow-sm' : 'text-ink-500'
+                typeTab === tab ? 'bg-surface text-ink-900 shadow-sm' : 'text-ink-500'
               }`}>
-              {t === 'sessions' ? 'Sessions' : 'Classes'}
+              {t(tab === 'sessions' ? 'nav.sessions' : 'nav.classes')}
             </button>
           ))}
         </div>
@@ -307,7 +346,7 @@ export function ClientMyBookings() {
                   ? 'bg-brand-fill text-on-fill border-border-brand'
                   : 'border-ink-200 text-ink-600'
               }`}>
-              {s === 'upcoming' ? 'Upcoming' : s === 'pending' ? 'Pending' : 'Completed'}
+              {t(`bookings.tab.${s}`)}
             </button>
           ))}
         </div>
@@ -316,9 +355,10 @@ export function ClientMyBookings() {
           filteredSessions.length === 0 ? (
             <EmptyState
               icon={<CalendarIcon active size={28} />}
-              title={statusTab === 'upcoming' ? 'No upcoming sessions' : statusTab === 'pending' ? 'No pending sessions' : 'No completed sessions'}
-              description={statusTab === 'upcoming' ? 'Book a coach to get started.' : statusTab === 'pending' ? 'Sessions awaiting review will appear here.' : ''}
-              action={statusTab === 'upcoming' ? { label: 'Find a coach', to: '/client/explore' } : undefined}
+              title={t(`coach.bookings.empty.${statusTab}`)}
+              description={statusTab === 'upcoming' ? t('client.myBookings.emptyUpcoming')
+                : statusTab === 'pending' ? t('client.myBookings.emptyPending') : ''}
+              action={statusTab === 'upcoming' ? { label: t('client.home.findCoach'), to: '/client/explore' } : undefined}
             />
           ) : (
             <div className="space-y-3">
@@ -333,21 +373,21 @@ export function ClientMyBookings() {
                   <Card key={b.id}>
                     <div className="flex justify-between items-start mb-1">
                       <p className="font-semibold text-ink-900">
-                        {new Date(b.scheduledStart).toLocaleDateString(undefined, {
+                        {fmt.date(b.scheduledStart, {
                           weekday: 'short', month: 'short', day: 'numeric',
                         })}
                       </p>
                       {dispute && dispute.status === 'OPEN'
-                        ? <Badge tone="amber">Awaiting Admin Review</Badge>
-                        : <Badge tone={statusTone(b.status)}>{b.status}</Badge>
+                        ? <Badge tone="amber">{t('coach.bookings.awaitingReview')}</Badge>
+                        : <StatusBadge status={b.status} />
                       }
                     </div>
                     <p className="text-sm text-ink-500">
-                      {new Date(b.scheduledStart).toLocaleTimeString(undefined, {
+                      {fmt.time(b.scheduledStart, {
                         hour: '2-digit', minute: '2-digit',
                       })}
                       {' – '}
-                      {new Date(b.scheduledEnd).toLocaleTimeString(undefined, {
+                      {fmt.time(b.scheduledEnd, {
                         hour: '2-digit', minute: '2-digit',
                       })}
                       {/* deliveryMode is the slot's own flag. sessionType alone
@@ -355,11 +395,11 @@ export function ClientMyBookings() {
                           INDIVIDUAL session was being labelled Online. */}
                       {' · '}{(b.deliveryMode
                         ? b.deliveryMode === 'ONLINE'
-                        : b.sessionType.includes('ONLINE')) ? 'Online' : 'In Person'}
+                        : b.sessionType.includes('ONLINE')) ? t('deliveryMode.online') : t('deliveryMode.inPerson')}
                     </p>
-                    <p className="text-sm font-semibold text-brand mt-1">{formatEGP(b.price)}</p>
+                    <p className="text-sm font-semibold text-brand mt-1">{fmt.egp(Number(b.price))}</p>
                     <Link to={`/client/coach/${b.coachProfileId}`} className="text-xs text-ink-500 font-medium mt-1 inline-block">
-                      View coach profile →
+                      {t('client.myBookings.viewCoachProfile')}
                     </Link>
                     {/* An in-person session with an affiliated coach happens on
                         their gym's floor, so the gym is part of what was booked.
@@ -367,21 +407,21 @@ export function ClientMyBookings() {
                         has no gym — neither gets a link. */}
                     {b.coachGymId && b.deliveryMode !== 'ONLINE' && (
                       <Link to={`/client/gym/${b.coachGymId}`}
-                        className="text-xs text-ink-500 font-medium mt-1 inline-block ml-3">
-                        View gym profile →
+                        className="text-xs text-ink-500 font-medium mt-1 inline-block ms-3">
+                        {t('client.myBookings.viewGymProfile')}
                       </Link>
                     )}
                     <button onClick={() => toggleWorkoutPlan(b.id)}
                       className="text-xs text-brand font-semibold mt-1 flex items-center gap-1">
                       <Dumbbell className="w-3.5 h-3.5" />
-                      {expandedPlanId === b.id ? 'Hide workout plan ↑' : 'View workout plan →'}
+                      {t(expandedPlanId === b.id ? 'client.myBookings.hidePlan' : 'client.myBookings.viewPlan')}
                     </button>
                     {expandedPlanId === b.id && (
                       <div className="mt-2 pt-2 border-t border-ink-100">
                         {planByBooking[b.id] === undefined ? (
                           <p className="text-xs text-ink-500">Loading…</p>
                         ) : planByBooking[b.id] === null ? (
-                          <p className="text-xs text-ink-500">Your coach hasn't assigned a plan for this session yet.</p>
+                          <p className="text-xs text-ink-500">{t('client.myBookings.noPlan')}</p>
                         ) : (
                           <div className="space-y-2">
                             {planByBooking[b.id]!.notes && (
@@ -409,7 +449,9 @@ export function ClientMyBookings() {
                         <p className={`font-semibold inline-flex items-center gap-1 ${
                           dispute.refundIssued ? 'text-brand' : 'text-amber-700'
                         }`}>
-                          Admin: {dispute.refundIssued ? <><Check className="w-3.5 h-3.5" /> Refund issued</> : 'No refund'}
+                          {dispute.refundIssued
+                            ? <><Check className="w-3.5 h-3.5" /> <RefundIssuedText dispute={dispute} /></>
+                            : t('dispute.noRefund')}
                         </p>
                         {dispute.resolutionNotes && (
                           <p className="text-ink-700 mt-1">{dispute.resolutionNotes}</p>
@@ -417,19 +459,19 @@ export function ClientMyBookings() {
                         {dispute.refundIssued && !dispute.redeemed && (
                           <Button fullWidth className="h-11 mt-2" disabled={busyId === `redeem-${dispute.id}`}
                             onClick={() => handleRedeem(dispute.id)}>
-                            {busyId === `redeem-${dispute.id}` ? 'Redeeming…' : 'Redeem to My Credit'}
+                            {busyId === `redeem-${dispute.id}` ? t('client.credit.redeeming') : t('client.myBookings.redeemToCredit')}
                           </Button>
                         )}
                         {dispute.refundIssued && dispute.redeemed && (
                           <p className="text-brand font-semibold mt-2 inline-flex items-center gap-1">
-                            <Check className="w-3.5 h-3.5" /> Redeemed to My Credit
+                            <Check className="w-3.5 h-3.5" /> {t('client.myBookings.redeemedToCredit')}
                           </p>
                         )}
                       </div>
                     )}
                     {dispute && !dispute.resolvedAt && (
                       <p className="text-xs text-amber-600 font-medium mt-2 inline-flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5" /> Under review
+                        <Clock className="w-3.5 h-3.5" /> {t('coach.bookings.underReview')}
                       </p>
                     )}
 
@@ -447,10 +489,9 @@ export function ClientMyBookings() {
                         canReport
                         reported={!!dispute}
                         onReport={() => setDisputeBookingId(b.id)}
-                        prompt="Rate this session"
+                        prompt={t('client.myBookings.rateSession')}
                         canWriteReview={!myRatings.reviewedCoachIds.includes(b.coachProfileId)}
-                        reviewSpentNote={"You've already written a review for this coach, so your "
-                          + 'stars are recorded without a new one.'}
+                        reviewSpentNote={t('client.myBookings.reviewSpentCoach')}
                         unavailable={!!ratingsError}
                         onRetry={reloadRatings}
                       />
@@ -461,16 +502,25 @@ export function ClientMyBookings() {
                         {future && (
                           <button onClick={() => setCancelBookingId(b.id)}
                             className="text-xs text-red-600 font-semibold">
-                            Cancel
+                            {t('common.cancel')}
                           </button>
                         )}
                         {past && !dispute && (
                           <button onClick={() => setDisputeBookingId(b.id)}
                             className="text-xs text-red-600 font-semibold">
-                            Report a problem
+                            {t('rating.reportProblem')}
                           </button>
                         )}
                       </div>
+                    )}
+                    {/* Says what the session is waiting on, since from the
+                        Pending tab it is otherwise indistinguishable from one
+                        that simply hasn't been finalised. */}
+                    {bookingReschedules[b.id] && (
+                      <p className="text-xs text-ink-500 mt-2 inline-flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 flex-shrink-0 text-ink-400" />
+                        {t('client.myBookings.awaitingCoachReschedule')}
+                      </p>
                     )}
                     {!finalized && future && profileId && (
                       <RescheduleWidget booking={b} myRole="CLIENT" myProfileId={profileId} onChanged={load} />
@@ -485,9 +535,9 @@ export function ClientMyBookings() {
           filteredClasses.length === 0 ? (
             <EmptyState
               icon={<UsersIcon active size={28} />}
-              title={statusTab === 'upcoming' ? 'No upcoming classes' : statusTab === 'pending' ? 'No ongoing classes' : 'No completed classes'}
-              description={statusTab === 'upcoming' ? 'Register for a gym class to get started.' : ''}
-              action={statusTab === 'upcoming' ? { label: 'Browse gyms', to: '/client/explore?tab=gyms' } : undefined}
+              title={t(`coach.myClasses.empty.${statusTab}`)}
+              description={statusTab === 'upcoming' ? t('client.myBookings.emptyClassesUpcoming') : ''}
+              action={statusTab === 'upcoming' ? { label: t('client.memberships.browseGyms'), to: '/client/explore?tab=gyms' } : undefined}
             />
           ) : (
             <div className="space-y-3">
@@ -500,12 +550,12 @@ export function ClientMyBookings() {
                     <div className="flex justify-between items-start mb-1">
                       <p className="font-semibold text-ink-900">{r.className}</p>
                       {classDispute && !classDispute.resolvedAt
-                        ? <Badge tone="amber">Awaiting Admin Review</Badge>
-                        : <Badge tone={r.status === 'REGISTERED' ? 'teal' : 'amber'}>{r.status}</Badge>
+                        ? <Badge tone="amber">{t('coach.bookings.awaitingReview')}</Badge>
+                        : <Badge tone={r.status === 'REGISTERED' ? 'teal' : 'amber'}>{t(`status.${r.status}`, { defaultValue: r.status })}</Badge>
                       }
                     </div>
                     <p className="text-sm text-ink-500">
-                      {new Date(r.classDate).toLocaleDateString(undefined, {
+                      {fmt.date(r.classDate, {
                         weekday: 'short', month: 'short', day: 'numeric',
                       })}
                       {' · '}{r.startTime} – {r.endTime}
@@ -524,7 +574,9 @@ export function ClientMyBookings() {
                           : 'bg-amber-50 border border-amber-100'
                       }`}>
                         <p className={`font-semibold inline-flex items-center gap-1 ${classDispute.refundIssued ? 'text-brand' : 'text-amber-700'}`}>
-                          Admin: {classDispute.refundIssued ? <><Check className="w-3.5 h-3.5" /> Refund issued</> : 'No refund'}
+                          {classDispute.refundIssued
+                            ? <><Check className="w-3.5 h-3.5" /> <RefundIssuedText dispute={classDispute} /></>
+                            : t('dispute.noRefund')}
                         </p>
                         {classDispute.resolutionNotes && (
                           <p className="text-ink-700 mt-1">{classDispute.resolutionNotes}</p>
@@ -532,12 +584,12 @@ export function ClientMyBookings() {
                         {classDispute.refundIssued && !classDispute.redeemed && (
                           <Button fullWidth className="h-11 mt-2" disabled={busyId === `redeem-${classDispute.id}`}
                             onClick={() => handleRedeem(classDispute.id)}>
-                            {busyId === `redeem-${classDispute.id}` ? 'Redeeming…' : 'Redeem to My Credit'}
+                            {busyId === `redeem-${classDispute.id}` ? t('client.credit.redeeming') : t('client.myBookings.redeemToCredit')}
                           </Button>
                         )}
                         {classDispute.refundIssued && classDispute.redeemed && (
                           <p className="text-brand font-semibold mt-2 inline-flex items-center gap-1">
-                            <Check className="w-3.5 h-3.5" /> Redeemed to My Credit
+                            <Check className="w-3.5 h-3.5" /> {t('client.myBookings.redeemedToCredit')}
                           </p>
                         )}
                       </div>
@@ -557,12 +609,14 @@ export function ClientMyBookings() {
                         canReport
                         reported={!!classDispute}
                         onReport={() => setDisputeClassReg(r)}
-                        prompt="Rate this class"
+                        prompt={t('client.myBookings.rateClass')}
                         canWriteReview={classReview.canWrite}
                         reviewTarget={classReview.target}
-                        reviewSpentNote={`You've already reviewed this gym${
-                          r.coachName ? ` and ${r.coachName}` : ''}, so your stars are recorded `
-                          + 'without a new written review.'}
+                        // Two whole sentences rather than a name spliced into one:
+                        // the "and <coach>" clause lands elsewhere in Arabic.
+                        reviewSpentNote={r.coachName
+                          ? t('client.myBookings.reviewSpentGymAndCoach', { name: r.coachName })
+                          : t('client.myBookings.reviewSpentGym')}
                         unavailable={!!ratingsError}
                         onRetry={reloadRatings}
                       />
@@ -572,7 +626,7 @@ export function ClientMyBookings() {
                       {r.status === 'REGISTERED' && isFuture(classStart(r)) && (
                         <button onClick={() => setCancelClassReg(r)}
                           className="text-xs text-red-600 font-semibold">
-                          Cancel registration
+                          {t('client.myBookings.cancelRegistration')}
                         </button>
                       )}
                       {/* Only while the class is still unrated — once it is
@@ -581,7 +635,7 @@ export function ClientMyBookings() {
                         && r.status !== 'CANCELLED' && !getClassDone().has(r.id) && (
                         <button onClick={() => setDisputeClassReg(r)}
                           className="text-xs text-red-600 font-semibold">
-                          Report a problem
+                          {t('rating.reportProblem')}
                         </button>
                       )}
                     </div>
@@ -593,35 +647,35 @@ export function ClientMyBookings() {
         )}
       </div>
 
-      <PromptModal open={disputeClassReg !== null} title="Report a class problem"
-        label="What went wrong with this class?"
+      <PromptModal open={disputeClassReg !== null} title={t('rating.reportClassProblem')}
+        label={t('rating.whatWentWrongClass')}
         onCancel={() => setDisputeClassReg(null)}
         onConfirm={handleRaiseClassDispute} />
 
-      <PromptModal open={disputeBookingId !== null} title="Report a problem"
-        label="What went wrong?" onCancel={() => setDisputeBookingId(null)}
+      <PromptModal open={disputeBookingId !== null} title={t('rating.reportProblem')}
+        label={t('rating.whatWentWrong')} onCancel={() => setDisputeBookingId(null)}
         onConfirm={handleRaiseDispute} />
 
       {cancelBookingId !== null && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
           <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
-            <p className="font-bold text-ink-900 mb-2">Cancel this booking?</p>
-            <p className="text-sm text-ink-500 mb-3">This cannot be undone.</p>
+            <p className="font-bold text-ink-900 mb-2">{t('client.myBookings.cancelBookingTitle')}</p>
+            <p className="text-sm text-ink-500 mb-3">{t('client.myBookings.cannotUndo')}</p>
             {(() => {
               const b = bookings.find(x => x.id === cancelBookingId)
               return b && isWithinPenaltyWindow(b.scheduledStart) ? (
                 <div className="bg-amber-50 border border-amber-100 text-amber-700 text-xs
                                 rounded-xl px-4 py-3 mb-3">
-                  Cancelling within 2 hours of the start time incurs a 50% penalty fee.
+                  {t('client.myBookings.penaltyWarning')}
                 </div>
               ) : null
             })()}
             <div className="flex gap-3">
-              <Button fullWidth variant="outline" onClick={() => setCancelBookingId(null)}>Keep it</Button>
+              <Button fullWidth variant="outline" onClick={() => setCancelBookingId(null)}>{t('client.myBookings.keepIt')}</Button>
               <Button fullWidth disabled={busyId === `cancel-${cancelBookingId}`}
                 onClick={() => handleCancelBooking(cancelBookingId!)}
                 className="!bg-danger-fill !border-danger-fill !text-white">
-                {busyId === `cancel-${cancelBookingId}` ? 'Cancelling…' : 'Yes, cancel'}
+                {busyId === `cancel-${cancelBookingId}` ? t('coach.availability.cancelling') : t('client.myBookings.yesCancel')}
               </Button>
             </div>
           </div>
@@ -631,22 +685,22 @@ export function ClientMyBookings() {
       {cancelClassReg && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
           <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
-            <p className="font-bold text-ink-900 mb-1">Cancel class registration?</p>
+            <p className="font-bold text-ink-900 mb-1">{t('client.myBookings.cancelClassTitle')}</p>
             <p className="text-sm text-ink-500 mb-3">
               {cancelClassReg.className} · {cancelClassReg.startTime} – {cancelClassReg.endTime}
             </p>
             {isWithinPenaltyWindow(classStart(cancelClassReg)) && (
               <div className="bg-amber-50 border border-amber-100 text-amber-700 text-xs
                               rounded-xl px-4 py-3 mb-3">
-                Cancelling within 2 hours of the start time incurs a 50% penalty fee.
+                {t('client.myBookings.penaltyWarning')}
               </div>
             )}
             <div className="flex gap-3">
-              <Button fullWidth variant="outline" onClick={() => setCancelClassReg(null)}>Keep it</Button>
+              <Button fullWidth variant="outline" onClick={() => setCancelClassReg(null)}>{t('client.myBookings.keepIt')}</Button>
               <Button fullWidth disabled={busyId === `cancel-class-${cancelClassReg.id}`}
                 onClick={handleCancelClass}
                 className="!bg-danger-fill !border-danger-fill !text-white">
-                {busyId === `cancel-class-${cancelClassReg.id}` ? 'Cancelling…' : 'Yes, cancel'}
+                {busyId === `cancel-class-${cancelClassReg.id}` ? t('coach.availability.cancelling') : t('client.myBookings.yesCancel')}
               </Button>
             </div>
           </div>

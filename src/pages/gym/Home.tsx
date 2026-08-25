@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { CalendarPlus, Plus } from 'lucide-react'
 import { NotificationBell } from '../../components/NotificationBell'
@@ -11,7 +13,7 @@ import { membershipsApi } from '../../api/memberships'
 import { Card } from '../../components/Card'
 import { PendingCashPayments } from '../../components/PendingCashPayments'
 import { cashPaymentsApi } from '../../api/cashPayments'
-import { Badge, statusTone } from '../../components/Badge'
+import { StatusBadge } from '../../components/Badge'
 import { SectionBody } from '../../components/SectionBody'
 import { SkeletonList, SkeletonStats } from '../../components/Skeleton'
 import { ChevronRightIcon } from '../../components/Icons'
@@ -28,19 +30,15 @@ import type {
 const DASHBOARD_PERIODS: ReportPeriod[] = ['DAY', 'WEEK', 'MONTH']
 
 function periodLabel(p: ReportPeriod) {
-  return p === 'DAY' ? 'Day' : p === 'WEEK' ? 'Week' : 'Month'
+  return `period.${p}`
 }
 
 function windowLabel(p: ReportPeriod) {
-  return p === 'DAY' ? 'Today' : p === 'WEEK' ? 'This week' : 'This month'
+  return `period.label.${p}`
 }
 
 /** Whole pounds — piastres are noise at a glance, and the Revenue page has the
  *  exact figure. */
-function egp(n: number) {
-  return `EGP ${Math.round(n).toLocaleString()}`
-}
-
 /** Day/Week/Month, sized to sit on a section heading's own line. Only Revenue
  *  and Attendance are period questions; classes and memberships are not. */
 function PeriodPills({
@@ -101,26 +99,28 @@ function MiniStat({ value, label }: { value: string; label: string }) {
  * the section is the place to create the first one.
  */
 export function GymHome() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { profileId } = useAuth()
   const [revenuePeriod, setRevenuePeriod] = useState<ReportPeriod>('MONTH')
   const [attendancePeriod, setAttendancePeriod] = useState<ReportPeriod>('MONTH')
 
   const gymSection = useSection(
     () => (profileId ? gymsApi.getById(profileId) : null),
-    [profileId], null as GymResponse | null, 'Could not load your gym.',
+    [profileId], null as GymResponse | null, t('gym.home.gymFailed'),
   )
   const revenueSection = useSection(
     () => (profileId ? gymsApi.getRevenue(profileId, revenuePeriod) : null),
-    [profileId, revenuePeriod], null as GymRevenueResponse | null, 'Could not load revenue.',
+    [profileId, revenuePeriod], null as GymRevenueResponse | null, t('coach.home.revenueFailed'),
   )
   const attendanceSection = useSection(
     () => (profileId ? gymsApi.getAttendanceChurn(profileId, attendancePeriod) : null),
     [profileId, attendancePeriod],
-    null as GymAttendanceChurnResponse | null, 'Could not load attendance.',
+    null as GymAttendanceChurnResponse | null, t('gym.attendance.loadFailed'),
   )
   const classesSection = useSection(
     () => (profileId ? schedulesApi.listUpcoming(profileId) : null),
-    [profileId], [] as ClassScheduleResponse[], 'Could not load classes.',
+    [profileId], [] as ClassScheduleResponse[], t('coach.myClasses.loadFailed'),
   )
   const membershipsSection = useSection(
     () => {
@@ -132,7 +132,7 @@ export function GymHome() {
     },
     [profileId],
     { tiers: [] as MembershipTierResponse[], purchases: [] as GymMembershipPurchaseResponse[] },
-    'Could not load memberships.',
+    t('gym.home.membershipsFailed'),
   )
 
   const gym = gymSection.data
@@ -157,19 +157,19 @@ export function GymHome() {
       </div>
 
       <div className="px-5 mt-3 pb-2">
-        <p className="text-sm text-ink-500">Gym Dashboard</p>
+        <p className="text-sm text-ink-500">{t('gym.home.title')}</p>
         <div className="flex items-center gap-2 mt-1">
           <h1 className="text-xl font-bold text-ink-900">{gym?.businessName}</h1>
-          {gym && <Badge tone={statusTone(gym.approvalStatus)}>{gym.approvalStatus}</Badge>}
+          {gym && <StatusBadge status={gym.approvalStatus} />}
         </div>
       </div>
 
       {gym && gym.approvalStatus !== 'APPROVED' && (
         <div className="px-5 mt-2">
           <Card className="border border-amber-200 !bg-amber-50">
-            <p className="text-sm font-semibold text-amber-700">Awaiting admin approval</p>
+            <p className="text-sm font-semibold text-amber-700">{t('coach.home.awaitingApproval')}</p>
             <p className="text-xs text-amber-700 mt-1">
-              Your gym won't appear in client search until approved.
+              {t('gym.home.approvalHint')}
             </p>
           </Card>
         </div>
@@ -183,11 +183,11 @@ export function GymHome() {
       {profileId && (
         <div className="px-5 mt-6 space-y-3">
           <PendingCashPayments
-            title="Pending class payments"
+            title={t('gym.revenue.pendingClassPayments')}
             load={() => cashPaymentsApi.pendingClassesForGym(profileId)}
           />
           <PendingCashPayments
-            title="Pending session payments"
+            title={t('gym.revenue.pendingSessionPayments')}
             load={() => cashPaymentsApi.pendingSessionsForGym(profileId)}
           />
         </div>
@@ -196,7 +196,7 @@ export function GymHome() {
       {/* Revenue — the headline card is itself the way into the full breakdown,
           same as the coach dashboard's earnings card. */}
       <div className="px-5 mt-6">
-        <SectionHeading title="Revenue">
+        <SectionHeading title={t('nav.revenue')}>
           <PeriodPills value={revenuePeriod} onChange={setRevenuePeriod} />
         </SectionHeading>
         <SectionBody section={revenueSection} skeleton={<SkeletonStats tiles={2} />}>
@@ -204,18 +204,19 @@ export function GymHome() {
             <Link to="/gym/revenue" className="block">
               <Card className="!bg-brand-fill text-on-fill">
                 <p className="text-xs font-semibold uppercase opacity-80">
-                  {windowLabel(revenuePeriod)}
+                  {t(windowLabel(revenuePeriod))}
                 </p>
                 <p className="text-3xl font-bold mt-1">
-                  EGP {Number(revenue.totalRevenue).toFixed(2)}
+                  {fmt.egp(Number(revenue.totalRevenue))}
                 </p>
                 {/* No "EGP" on the parts — the headline above already carries
                     it, and repeating it wrapped this onto a second line. */}
                 <p className="text-xs opacity-80 mt-1">
-                  {Math.round(revenue.membershipRevenue).toLocaleString()} memberships
+                  {t('gym.home.membershipRevenue', { amount: Math.round(revenue.membershipRevenue) })}
                   {' · '}
-                  {Math.round(revenue.classRevenue).toLocaleString()} classes
-                  {' · breakdown →'}
+                  {t('gym.home.classRevenue', { amount: Math.round(revenue.classRevenue) })}
+                  {' · '}
+                  {t('gym.home.breakdown')}
                 </p>
               </Card>
             </Link>
@@ -225,28 +226,28 @@ export function GymHome() {
 
       {/* Attendance — a slice of the analytics page, then the way into all of it. */}
       <div className="px-5 mt-6">
-        <SectionHeading title="Attendance">
+        <SectionHeading title={t('gym.attendance.title')}>
           <PeriodPills value={attendancePeriod} onChange={setAttendancePeriod} />
         </SectionHeading>
         <SectionBody section={attendanceSection} skeleton={<SkeletonStats tiles={2} />}>
           {attendance && (
             <>
               <div className="grid grid-cols-2 gap-3">
-                <MiniStat value={`${attendance.classAttendanceRatePercent}%`} label="Class attendance" />
-                <MiniStat value={`${attendance.retentionRatePercent}%`} label="Retention" />
+                <MiniStat value={`${attendance.classAttendanceRatePercent}%`} label={t('gym.home.classAttendance')} />
+                <MiniStat value={`${attendance.retentionRatePercent}%`} label={t('gym.home.retention')} />
               </div>
               {attendance.mostPopularClasses.length > 0 && (
                 <Card className="mt-3 flex justify-between items-center">
                   <p className="text-sm text-ink-900">
-                    <span className="text-ink-400 mr-2">#1</span>
+                    <span className="text-ink-400 me-2">#1</span>
                     {attendance.mostPopularClasses[0].className}
                   </p>
                   <span className="text-sm font-semibold text-brand">
-                    {attendance.mostPopularClasses[0].registrationCount} signups
+                    {t('gym.home.signups', { count: attendance.mostPopularClasses[0].registrationCount })}
                   </span>
                 </Card>
               )}
-              <CtaLink to="/gym/attendance">View attendance</CtaLink>
+              <CtaLink to="/gym/attendance">{t('gym.home.viewAttendance')}</CtaLink>
             </>
           )}
         </SectionBody>
@@ -254,16 +255,16 @@ export function GymHome() {
 
       {/* Classes — the next few, or the way to create the first one. */}
       <div className="px-5 mt-6">
-        <SectionHeading title="Classes" />
+        <SectionHeading title={t('nav.classes')} />
         <SectionBody section={classesSection} rows={2}>
           {upcomingClasses.length === 0 ? (
             <Card className="text-center py-6">
-              <p className="text-sm font-semibold text-ink-900">No upcoming classes</p>
+              <p className="text-sm font-semibold text-ink-900">{t('coach.myClasses.empty.upcoming')}</p>
               <p className="text-xs text-ink-500 mt-1">
-                Put one on the timetable and clients can start registering.
+                {t('gym.home.noClassesHint')}
               </p>
               <CtaLink to="/gym/classes">
-                <CalendarPlus className="w-4 h-4" /> Schedule a class
+                <CalendarPlus className="w-4 h-4" /> {t('gym.attendance.scheduleClass')}
               </CtaLink>
             </Card>
           ) : (
@@ -275,20 +276,20 @@ export function GymHome() {
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-ink-900 truncate">{c.className}</p>
                         <p className="text-xs text-ink-500">
-                          {new Date(`${c.classDate}T00:00`).toLocaleDateString(undefined, {
+                          {fmt.date(`${c.classDate}T00:00`, {
                             weekday: 'short', month: 'short', day: 'numeric',
                           })}
                           {' · '}{c.startTime.slice(0, 5)}
                         </p>
                       </div>
                       <span className="text-xs font-medium text-ink-500 flex-shrink-0">
-                        {c.totalSlots - c.availableSlots}/{c.totalSlots} full
+                        {t('gym.home.classFull', { taken: c.totalSlots - c.availableSlots, total: c.totalSlots })}
                       </span>
                     </Card>
                   </Link>
                 ))}
               </div>
-              <CtaLink to="/gym/classes">View all classes</CtaLink>
+              <CtaLink to="/gym/classes">{t('gym.home.viewAllClasses')}</CtaLink>
             </>
           )}
         </SectionBody>
@@ -297,51 +298,53 @@ export function GymHome() {
       {/* Memberships — tiers are the thing a gym creates; purchases are the
           result, so the empty state points at the tier, not the sale. */}
       <div className="px-5 mt-6">
-        <SectionHeading title="Memberships" />
+        <SectionHeading title={t('gym.home.memberships')} />
         <SectionBody section={membershipsSection} rows={2}>
           {/* "No tiers" and "every tier deactivated" are different problems:
               one needs a first tier, the other needs one put back on sale. */}
           {tiers.length === 0 ? (
             <Card className="text-center py-6">
-              <p className="text-sm font-semibold text-ink-900">No membership tiers yet</p>
+              <p className="text-sm font-semibold text-ink-900">{t('gym.memberships.noTiers')}</p>
               <p className="text-xs text-ink-500 mt-1">
-                Create a tier and clients can buy a membership to your gym.
+                {t('gym.home.noTiersHint')}
               </p>
               <CtaLink to="/gym/memberships">
-                <Plus className="w-4 h-4" /> New membership tier
+                <Plus className="w-4 h-4" /> {t('gym.memberships.newTier')}
               </CtaLink>
             </Card>
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3">
-                <MiniStat value={String(activeMemberships.length)} label="Active members" />
-                <MiniStat value={String(activeTiers.length)} label="Tiers on sale" />
+                <MiniStat value={String(activeMemberships.length)} label={t('gym.home.activeMembers')} />
+                <MiniStat value={String(activeTiers.length)} label={t('gym.home.tiersOnSale')} />
               </div>
               {activeTiers.length === 0 && (
                 // !bg — Card's own bg-surface otherwise wins the cascade.
                 <Card className="mt-3 border border-amber-200 !bg-amber-50">
                   <p className="text-xs text-amber-700">
-                    Every tier is deactivated — nobody can buy a membership right now.
+                    {t('gym.home.allTiersOff')}
                   </p>
                 </Card>
               )}
               <Card className="mt-3 !p-0 divide-y divide-ink-100">
-                {tiers.slice(0, 3).map(t => (
-                  <Link key={t.id} to="/gym/memberships"
+                {/* `tier`, not `t` — the loop variable used to shadow the
+                    translator this row now needs. */}
+                {tiers.slice(0, 3).map(tier => (
+                  <Link key={tier.id} to="/gym/memberships"
                     className="flex items-center gap-3 px-4 py-3 active:bg-ink-100/60 transition-colors">
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm text-ink-900 truncate">{t.name}</p>
-                      {!t.isActive && <p className="text-[11px] text-ink-400">Off sale</p>}
+                      <p className="text-sm text-ink-900 truncate">{tier.name}</p>
+                      {!tier.isActive && <p className="text-[11px] text-ink-400">{t('gym.home.offSale')}</p>}
                     </div>
                     <span className="text-xs text-ink-500 flex-shrink-0">
-                      {egp(t.price)} · {t.durationDays}d
+                      {fmt.egpWhole(Math.round(Number(tier.price)))} · {t('gym.home.days', { count: tier.durationDays })}
                     </span>
                     <ChevronRightIcon />
                   </Link>
                 ))}
               </Card>
               <CtaLink to="/gym/memberships">
-                <Plus className="w-4 h-4" /> New membership tier
+                <Plus className="w-4 h-4" /> {t('gym.memberships.newTier')}
               </CtaLink>
             </>
           )}

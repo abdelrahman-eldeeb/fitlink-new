@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Calendar } from 'lucide-react'
 import { Card } from './Card'
-import { Badge, statusTone } from './Badge'
+import { StatusBadge } from './Badge'
 import { EmptyState } from './EmptyState'
 import { SkeletonList } from './Skeleton'
+import { ClientSearchField, DayFilter, ALL_DAYS } from './ListFilters'
+import { matchesName, dayKey } from '../lib/lifecycle'
 import { bookingsApi } from '../api/bookings'
 import type { BookingResponse } from '../types'
 
@@ -37,9 +41,13 @@ const TABS: StatusTab[] = ['upcoming', 'pending', 'completed']
  * the coach and the client, who are the ones in the session.
  */
 export function CoachBookingsList({ coachProfileId }: { coachProfileId: number }) {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const [bookings, setBookings] = useState<BookingResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [statusTab, setStatusTab] = useState<StatusTab>('upcoming')
+  const [query, setQuery] = useState('')
+  const [day, setDay] = useState<string>(ALL_DAYS)
 
   useEffect(() => {
     let live = true
@@ -55,7 +63,7 @@ export function CoachBookingsList({ coachProfileId }: { coachProfileId: number }
      everything finished. Without the coach's own "marked done" flag — that is
      local to their device, so from here a past confirmed session simply reads
      as still pending. */
-  const filtered = bookings.filter(b => {
+  const inTab = bookings.filter(b => {
     if (isOnline(b)) return false
     if (statusTab === 'upcoming') {
       return b.status === 'CONFIRMED' && !isPast(b.scheduledStart)
@@ -66,45 +74,63 @@ export function CoachBookingsList({ coachProfileId }: { coachProfileId: number }
     return b.status === 'COMPLETED' || b.status === 'CANCELLED'
   })
 
+  const days = [...new Set(inTab.map(b => dayKey(b.scheduledStart)).filter(Boolean))].sort()
+  const filtered = inTab.filter(b =>
+    matchesName(b.clientFullName, query)
+    && (day === ALL_DAYS || dayKey(b.scheduledStart) === day))
+
   return (
     <div>
       <div className="flex gap-2 mb-3">
         {TABS.map(s => (
-          <button key={s} onClick={() => setStatusTab(s)}
+          /* Day resets with the tab — the days on offer differ per tab. */
+          <button key={s} onClick={() => { setStatusTab(s); setDay(ALL_DAYS) }}
             className={`flex-1 h-10 rounded-pill text-xs font-medium border transition-colors ${
               statusTab === s
                 ? 'bg-brand-fill text-on-fill border-border-brand'
                 : 'border-ink-200 text-ink-600'
             }`}>
-            {s === 'upcoming' ? 'Upcoming' : s === 'pending' ? 'Pending' : 'Completed'}
+            {t(`bookings.tab.${s}`)}
           </button>
         ))}
       </div>
 
+      {inTab.length > 0 && (
+        <div className="space-y-2 mb-3">
+          <ClientSearchField value={query} onChange={setQuery} />
+          {days.length > 0 && <DayFilter value={day} onChange={setDay} days={days} />}
+        </div>
+      )}
+
       {loading ? (
         <SkeletonList rows={2} />
       ) : filtered.length === 0 ? (
-        <EmptyState
-          icon={<Calendar className="w-6 h-6 text-brand" />}
-          title={statusTab === 'upcoming' ? 'No upcoming in-person sessions'
-            : statusTab === 'pending' ? 'No pending in-person sessions'
-            : 'No completed in-person sessions'}
-          description="Online sessions aren't shown here — they don't use the gym."
-        />
+        inTab.length > 0 ? (
+          <EmptyState
+            icon={<Calendar className="w-6 h-6 text-brand" />}
+            title={t('filters.noMatches')}
+          />
+        ) : (
+          <EmptyState
+            icon={<Calendar className="w-6 h-6 text-brand" />}
+            title={t(`gym.coachBookings.empty.${statusTab}`)}
+            description={t('gym.coachBookings.emptyHint')}
+          />
+        )
       ) : (
         <div className="space-y-3">
           {filtered.map(b => (
             <Card key={b.id}>
               <div className="flex justify-between items-start mb-1">
                 <p className="font-semibold text-ink-900">
-                  {new Date(b.scheduledStart).toLocaleDateString(undefined, {
+                  {fmt.date(b.scheduledStart, {
                     weekday: 'short', month: 'short', day: 'numeric',
                   })}
                 </p>
-                <Badge tone={statusTone(b.status)}>{b.status}</Badge>
+                <StatusBadge status={b.status} />
               </div>
               <p className="text-sm text-ink-500">
-                {new Date(b.scheduledStart).toLocaleTimeString(undefined, {
+                {fmt.time(b.scheduledStart, {
                   hour: '2-digit', minute: '2-digit',
                 })}
                 {/* No mode label — every row here is in person by definition. */}
@@ -113,7 +139,7 @@ export function CoachBookingsList({ coachProfileId }: { coachProfileId: number }
               </p>
               <p className="text-sm text-ink-700 mt-1">{b.clientFullName}</p>
               {b.paymentConfirmationStatus === 'PENDING' && (
-                <p className="text-xs text-amber-700 mt-1">Cash not confirmed yet</p>
+                <p className="text-xs text-amber-700 mt-1">{t('cash.notConfirmedYet')}</p>
               )}
             </Card>
           ))}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { UserSearch, SlidersHorizontal } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
@@ -14,6 +15,7 @@ const GENDERS = ['male', 'female']
  *  coach can find a client to send an inquiry to before ever having a
  *  booking with them. */
 export function CoachBrowseClients() {
+  const { t } = useTranslation()
   const [searchTerm, setSearchTerm] = useState('')
   const [showRefine, setShowRefine] = useState(false)
   const [gender, setGender] = useState<string | null>(null)
@@ -38,36 +40,36 @@ export function CoachBrowseClients() {
 
   return (
     <div>
-      <TopHeader title="Browse Clients" subtitle="Find clients to introduce your services to" />
+      <TopHeader title={t('coach.browseClients.title')} subtitle={t('coach.browseClients.subtitle')} />
       <div className="px-5">
         <input
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          placeholder="Search by name"
+          placeholder={t('coach.browseClients.searchByName')}
           className="w-full h-11 px-4 mb-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-border-brand"
         />
 
         <button onClick={() => setShowRefine(v => !v)}
           className="mb-3 text-xs text-brand font-semibold inline-flex items-center gap-1">
-          <SlidersHorizontal className="w-3.5 h-3.5" /> Refine
+          <SlidersHorizontal className="w-3.5 h-3.5" /> {t('client.explore.refine')}
         </button>
 
         {showRefine && (
           <Card className="mb-4">
-            <p className="text-xs font-medium text-ink-600 mb-1">Gender</p>
+            <p className="text-xs font-medium text-ink-600 mb-1">{t('auth.field.gender')}</p>
             <div className="flex gap-2">
               <button onClick={() => setGender(null)}
                 className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
                   gender === null ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                 }`}>
-                Any
+                {t('coach.browseClients.any')}
               </button>
               {GENDERS.map(g => (
                 <button key={g} onClick={() => setGender(g)}
                   className={`px-3 py-1.5 rounded-pill text-xs font-medium border capitalize ${
                     gender === g ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                   }`}>
-                  {g.charAt(0).toUpperCase() + g.slice(1)}
+                  {t(`gender.${g}`)}
                 </button>
               ))}
             </div>
@@ -77,9 +79,9 @@ export function CoachBrowseClients() {
         {loading ? (
           <SkeletonList rows={3} />
         ) : clients.length === 0 ? (
-          <EmptyState icon={<UserSearch className="w-6 h-6 text-brand" />} title="No clients found"
-            description="Try a different name or filter."
-            action={{ label: 'Clear filters', onClick: () => { setSearchTerm(''); setGender(null) } }} />
+          <EmptyState icon={<UserSearch className="w-6 h-6 text-brand" />} title={t('coach.browseClients.empty')}
+            description={t('coach.browseClients.emptyHint')}
+            action={{ label: t('coach.clearFilters'), onClick: () => { setSearchTerm(''); setGender(null) } }} />
         ) : (
           <div className="space-y-3">
             {clients.map((c) => (

@@ -1,4 +1,5 @@
 import { TextField, SelectField } from './Fields'
+import { useTranslation } from 'react-i18next'
 import { Button } from './Button'
 import type { TrainingHistoryEntry, GymResponse } from '../types'
 
@@ -25,6 +26,7 @@ export function TrainingHistoryEditor({
   gyms: GymResponse[]
   onChange: (next: TrainingHistoryEntry[]) => void
 }) {
+  const { t } = useTranslation()
   function update(index: number, patch: Partial<TrainingHistoryEntry>) {
     onChange(history.map((h, i) => (i === index ? { ...h, ...patch } : h)))
   }
@@ -39,13 +41,13 @@ export function TrainingHistoryEditor({
   return (
     <div>
       <span className="text-sm font-medium text-ink-700 mb-1.5 block">
-        Where you've trained clients
-        <span className="text-red-500 ml-0.5" aria-hidden>*</span>
+        {t('training.whereTrained')}
+        <span className="text-red-500 ms-0.5" aria-hidden>*</span>
       </span>
 
       {history.length === 0 && (
         <p className="text-xs text-red-600 mb-2">
-          Add at least one place — this is what your years of experience are based on.
+          {t('training.needOnePlace')}
         </p>
       )}
 
@@ -57,7 +59,7 @@ export function TrainingHistoryEditor({
           return (
             <div key={i} className="rounded-card border border-ink-200 p-3 space-y-2.5">
               <SelectField
-                label="Gym"
+                label={t('training.gym')}
                 value={entry.gymId != null ? String(entry.gymId) : 'OTHER'}
                 onChange={e => {
                   const v = e.target.value
@@ -69,26 +71,26 @@ export function TrainingHistoryEditor({
                 {gyms.map(g => (
                   <option key={g.id} value={g.id}>{g.businessName}</option>
                 ))}
-                <option value="OTHER">Somewhere else…</option>
+                <option value="OTHER">{t('training.somewhereElse')}</option>
               </SelectField>
 
               {entry.gymId == null && (
                 <TextField
-                  label="Gym name"
+                  label={t('training.gymName')}
                   value={entry.gymName}
                   onChange={e => update(i, { gymName: e.target.value })}
-                  error={missingPlace ? 'Name where you trained.' : undefined}
+                  error={missingPlace ? t('training.missingPlace') : undefined}
                 />
               )}
 
               <div className="grid grid-cols-2 gap-3">
-                <SelectField label="From" value={entry.startYear}
+                <SelectField label={t('training.from')} value={entry.startYear}
                   onChange={e => update(i, { startYear: Number(e.target.value) })}>
                   {yearOptions()}
                 </SelectField>
                 <SelectField label="To" value={entry.endYear}
                   onChange={e => update(i, { endYear: Number(e.target.value) })}
-                  error={invalidRange ? 'Must be after the start year.' : undefined}>
+                  error={invalidRange ? t('training.invalidRange') : undefined}>
                   {yearOptions()}
                 </SelectField>
               </div>
@@ -98,7 +100,7 @@ export function TrainingHistoryEditor({
                 onClick={() => onChange(history.filter((_, j) => j !== i))}
                 className="h-11 text-xs font-semibold text-red-600"
               >
-                Remove
+                {t('common.remove')}
               </button>
             </div>
           )
@@ -106,7 +108,7 @@ export function TrainingHistoryEditor({
       </div>
 
       <Button variant="outline" fullWidth className="h-11 mt-3" onClick={add}>
-        Add a place
+        {t('training.addPlace')}
       </Button>
     </div>
   )

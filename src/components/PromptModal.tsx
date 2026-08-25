@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Button } from './Button'
 import { TextField } from './Fields'
 
@@ -22,6 +23,7 @@ interface PromptModalProps {
  * blocked.
  */
 export function PromptModal({ open, title, label, inputType = 'text', onCancel, onConfirm }: PromptModalProps) {
+  const { t } = useTranslation()
   const [value, setValue] = useState('')
 
   if (!open) return null
@@ -45,10 +47,10 @@ export function PromptModal({ open, title, label, inputType = 'text', onCancel, 
         />
         <div className="flex gap-2 mt-4">
           <Button variant="ghost" className="flex-1 h-11" onClick={onCancel}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button className="flex-1 h-11" onClick={handleConfirm} disabled={!value.trim()}>
-            Confirm
+            {t('common.confirm')}
           </Button>
         </div>
       </div>

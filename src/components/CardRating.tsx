@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { AlertCircle, Check, Clock, Star } from 'lucide-react'
 import { Button } from './Button'
 import { StarRating } from './StarRating'
@@ -27,11 +28,11 @@ import { isLowRating } from '../lib/rating'
 export function CardRating({
   stars, busy = false, onRate,
   canReport = false, reported = false, onReport,
-  label = 'Your rating',
-  prompt = 'Rate this',
+  label,
+  prompt,
   canWriteReview = true,
   reviewTarget = null,
-  reviewSpentNote = "You've already left a written review here, so your stars are recorded on their own.",
+  reviewSpentNote,
   unavailable = false,
   onRetry,
 }: {
@@ -69,6 +70,7 @@ export function CardRating({
   unavailable?: boolean
   onRetry?: () => void
 }) {
+  const { t } = useTranslation()
   const rated = stars != null
   const [picked, setPicked] = useState(0)
   const [reviewText, setReviewText] = useState('')
@@ -79,10 +81,10 @@ export function CardRating({
       <div className="mt-2 pt-2 border-t border-ink-100">
         <p className="text-xs text-ink-500 inline-flex items-center gap-1.5">
           <AlertCircle className="w-3.5 h-3.5 text-amber-500" />
-          Couldn't load your rating.
+          {t('rating.loadFailed')}
           {onRetry && (
             <button onClick={onRetry} className="text-brand font-semibold underline">
-              Retry
+              {t('rating.retry')}
             </button>
           )}
         </p>
@@ -95,7 +97,7 @@ export function CardRating({
       <div className="flex items-center gap-2">
         <span className="text-xs text-ink-500 inline-flex items-center gap-1">
           <Star className="w-3.5 h-3.5 text-amber-500" />
-          {rated ? label : prompt}
+          {rated ? (label ?? t('rating.yourRating')) : (prompt ?? t('rating.rateThis'))}
         </span>
         {/* Omitting onChange is what makes StarRating read-only. */}
         <StarRating
@@ -103,7 +105,7 @@ export function CardRating({
           onChange={rated || busy ? undefined : setPicked}
           size={18}
         />
-        {busy && <span className="text-xs text-ink-400">Saving…</span>}
+        {busy && <span className="text-xs text-ink-400">{t('common.saving')}</span>}
       </div>
 
       {!rated && picked > 0 && (
@@ -113,7 +115,7 @@ export function CardRating({
               <textarea
                 value={reviewText}
                 onChange={e => setReviewText(e.target.value)}
-                placeholder="Optional written review…"
+                placeholder={t('rating.reviewPlaceholder')}
                 rows={2}
                 disabled={busy}
                 className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
@@ -121,26 +123,26 @@ export function CardRating({
               />
               {reviewTarget && (
                 <p className="text-xs text-ink-500 mb-2">
-                  Your review will be posted for {reviewTarget}.
+                  {t('rating.reviewTarget', { target: reviewTarget })}
                 </p>
               )}
             </>
           ) : (
-            <p className="text-xs text-ink-500 mb-2">{reviewSpentNote}</p>
+            <p className="text-xs text-ink-500 mb-2">{reviewSpentNote ?? t('rating.reviewSpent')}</p>
           )}
           <div className="flex gap-2">
             <Button className="flex-1 h-10" loading={busy}
               onClick={() => onRate(picked, reviewText, false)}>
-              {busy ? 'Submitting…' : (
+              {busy ? t('common.submitting') : (
                 <span className="inline-flex items-center justify-center gap-1.5">
-                  <Check className="w-4 h-4" /> Submit rating
+                  <Check className="w-4 h-4" /> {t('rating.submit')}
                 </span>
               )}
             </Button>
             {canReport && isLowRating(picked) && (
               <Button variant="outline" className="flex-1 h-10" disabled={busy}
                 onClick={() => onRate(picked, reviewText, true)}>
-                Submit and report
+                {t('rating.submitAndReport')}
               </Button>
             )}
           </div>
@@ -150,11 +152,11 @@ export function CardRating({
       {rated && canReport && (
         reported ? (
           <p className="text-xs text-amber-600 font-medium mt-1.5 inline-flex items-center gap-1">
-            <Clock className="w-3.5 h-3.5" /> Issue reported
+            <Clock className="w-3.5 h-3.5" /> {t('rating.issueReported')}
           </p>
         ) : isLowRating(stars!) && (
           <button onClick={onReport} className="text-xs text-red-600 font-semibold mt-1.5">
-            Report an issue
+            {t('rating.reportIssue')}
           </button>
         )
       )}

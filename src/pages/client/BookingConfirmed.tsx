@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Check } from 'lucide-react'
 import { useParams, Link } from 'react-router-dom'
 import { Button } from '../../components/Button'
@@ -8,6 +10,8 @@ import { coachesApi } from '../../api/coaches'
 import type { BookingResponse } from '../../types'
 
 export function ClientBookingConfirmed() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { bookingId } = useParams()
   const [booking, setBooking] = useState<BookingResponse | null>(null)
   const [coachName, setCoachName] = useState('')
@@ -29,37 +33,37 @@ export function ClientBookingConfirmed() {
         <div className="w-16 h-16 rounded-full border-2 border-border-brand flex items-center justify-center text-brand mb-5">
           <Check className="w-8 h-8" />
         </div>
-        <h1 className="text-xl font-bold text-ink-900">Booking Confirmed!</h1>
-        <p className="text-sm text-ink-500 mt-1">You're all set. See you at your session.</p>
+        <h1 className="text-xl font-bold text-ink-900">{t('client.bookingConfirmed.title')}</h1>
+        <p className="text-sm text-ink-500 mt-1">{t('client.bookingConfirmed.subtitle')}</p>
 
-        <div className="w-full bg-ink-100 rounded-card p-4 mt-6 text-left">
+        <div className="w-full bg-ink-100 rounded-card p-4 mt-6 text-start">
           <p className="font-semibold text-ink-900">{coachName}</p>
           <p className="text-sm text-ink-500">
-            {booking.sessionType.includes('ONLINE') ? 'Online' : 'In Person'} session
+            {t(booking.sessionType.includes('ONLINE') ? 'client.bookingConfirmed.onlineSession' : 'client.bookingConfirmed.inPersonSession')}
           </p>
           <p className="text-sm text-ink-700 mt-2">
-            {new Date(booking.scheduledStart).toLocaleDateString(undefined, {
+            {fmt.date(booking.scheduledStart, {
               weekday: 'long',
               month: 'long',
               day: 'numeric',
             })}
           </p>
           <p className="text-sm text-ink-700">
-            {new Date(booking.scheduledStart).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+            {fmt.time(booking.scheduledStart, { hour: '2-digit', minute: '2-digit' })}
           </p>
-          <p className="text-sm font-semibold text-brand mt-2">EGP {booking.price.toFixed(2)}</p>
+          <p className="text-sm font-semibold text-brand mt-2">{fmt.egp(booking.price)}</p>
         </div>
       </div>
 
       <div className="space-y-3">
         <Link to="/client/bookings">
           <Button variant="outline" fullWidth>
-            View My Bookings
+            {t('client.bookingConfirmed.viewBookings')}
           </Button>
         </Link>
         <Link to="/client/home">
           <Button variant="ghost" fullWidth>
-            Back to Home
+            {t('client.bookingConfirmed.backHome')}
           </Button>
         </Link>
       </div>

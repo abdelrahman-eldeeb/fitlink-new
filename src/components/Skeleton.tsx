@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+
 /**
  * Skeletons for route-level loads, replacing the centred spinner that blanks
  * the whole screen — including the header the user was already looking at.
@@ -51,8 +53,9 @@ export function SkeletonCard({ lines = 2 }: { lines?: number }) {
 
 /** The common case: a screen that is a list of cards. */
 export function SkeletonList({ rows = 4, className = '' }: { rows?: number; className?: string }) {
+  const { t } = useTranslation()
   return (
-    <div role="status" aria-busy="true" aria-label="Loading" className={`space-y-3 ${className}`}>
+    <div role="status" aria-busy="true" aria-label={t('common.loading')} className={`space-y-3 ${className}`}>
       {Array.from({ length: rows }).map((_, i) => (
         <SkeletonCard key={i} />
       ))}
@@ -69,8 +72,9 @@ export function SkeletonList({ rows = 4, className = '' }: { rows?: number; clas
  * layout jumps the moment the data lands.
  */
 export function SkeletonRows({ rows = 3, className = '' }: { rows?: number; className?: string }) {
+  const { t } = useTranslation()
   return (
-    <div role="status" aria-busy="true" aria-label="Loading" className={`space-y-3 ${className}`}>
+    <div role="status" aria-busy="true" aria-label={t('common.loading')} className={`space-y-3 ${className}`}>
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="flex items-center justify-between gap-3">
           <Skeleton className="h-3 w-28 rounded-full" />
@@ -83,8 +87,9 @@ export function SkeletonRows({ rows = 3, className = '' }: { rows?: number; clas
 
 /** A chart block over its rows — the shape a log-with-a-graph loads into. */
 export function SkeletonChart({ rows = 2, className = '' }: { rows?: number; className?: string }) {
+  const { t } = useTranslation()
   return (
-    <div role="status" aria-busy="true" aria-label="Loading" className={`space-y-3 ${className}`}>
+    <div role="status" aria-busy="true" aria-label={t('common.loading')} className={`space-y-3 ${className}`}>
       <Skeleton className="h-32 w-full rounded-card" />
       <SkeletonRows rows={rows} />
     </div>
@@ -93,8 +98,9 @@ export function SkeletonChart({ rows = 2, className = '' }: { rows?: number; cla
 
 /** A single wide media block — a panorama, a cover photo. */
 export function SkeletonMedia({ className = '' }: { className?: string }) {
+  const { t } = useTranslation()
   return (
-    <div role="status" aria-busy="true" aria-label="Loading" className={`space-y-2 ${className}`}>
+    <div role="status" aria-busy="true" aria-label={t('common.loading')} className={`space-y-2 ${className}`}>
       <Skeleton className="h-9 w-40 rounded-pill" />
       <Skeleton className="w-full rounded-card" style={{ aspectRatio: '16 / 9' }} />
     </div>
@@ -103,8 +109,9 @@ export function SkeletonMedia({ className = '' }: { className?: string }) {
 
 /** Stat tiles — the shape the dashboards (revenue, earnings, attendance) load into. */
 export function SkeletonStats({ tiles = 4, className = '' }: { tiles?: number; className?: string }) {
+  const { t } = useTranslation()
   return (
-    <div role="status" aria-busy="true" aria-label="Loading" className={`grid grid-cols-2 gap-3 ${className}`}>
+    <div role="status" aria-busy="true" aria-label={t('common.loading')} className={`grid grid-cols-2 gap-3 ${className}`}>
       {Array.from({ length: tiles }).map((_, i) => (
         <div key={i} className="bg-surface rounded-card shadow-card p-4 space-y-2">
           <Skeleton className="h-3 w-20 rounded-full" />

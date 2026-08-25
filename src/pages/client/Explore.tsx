@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Dumbbell, Building2, Sparkles, SlidersHorizontal } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
@@ -21,16 +22,19 @@ import type { CoachProfileResponse, GymResponse, Specialty, SessionCountOption, 
 type Tab = 'coaches' | 'gyms'
 type PackageFilter = 'ANY' | 'TIME_BASED' | 'SESSION_COUNT' | 'INDIVIDUAL_SESSION'
 
-const DURATION_OPTIONS: { label: string; days: number }[] = [
-  { label: '1 month', days: 30 },
-  { label: '3 months', days: 90 },
-  { label: '6 months', days: 180 },
-  { label: '12 months', days: 365 },
+/* months is the interpolation value, not a pre-built label — Arabic needs
+   three plural forms where English needs one. */
+const DURATION_OPTIONS: { months: number; days: number }[] = [
+  { months: 1, days: 30 },
+  { months: 3, days: 90 },
+  { months: 6, days: 180 },
+  { months: 12, days: 365 },
 ]
 
 function CoachCard({ c, onClick }: { c: CoachProfileResponse; onClick: () => void }) {
+  const { t } = useTranslation()
   return (
-    <button onClick={onClick} className="w-full text-left group">
+    <button onClick={onClick} className="w-full text-start group">
       <VenueImage
         name={c.fullName}
         image={c.photoImage}
@@ -38,7 +42,7 @@ function CoachCard({ c, onClick }: { c: CoachProfileResponse; onClick: () => voi
         className="transition-transform duration-200 group-active:scale-[0.99]"
       >
         {c.ratingCount > 0 && (
-          <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1
+          <span className="absolute top-2.5 start-2.5 inline-flex items-center gap-1
                            rounded-lg bg-black/60 backdrop-blur-sm px-2 py-1">
             <StarIcon size={11} />
             <span className="text-[11px] font-semibold text-white">
@@ -48,9 +52,9 @@ function CoachCard({ c, onClick }: { c: CoachProfileResponse; onClick: () => voi
           </span>
         )}
         {c.offersOnline && (
-          <span className="absolute top-2.5 right-2.5 rounded-lg bg-white/90 px-2 py-1
+          <span className="absolute top-2.5 end-2.5 rounded-lg bg-white/90 px-2 py-1
                            text-[10px] font-bold uppercase tracking-wide text-ink-900">
-            Online
+            {t('deliveryMode.online')}
           </span>
         )}
       </VenueImage>
@@ -70,6 +74,7 @@ function CoachCard({ c, onClick }: { c: CoachProfileResponse; onClick: () => voi
 }
 
 export function ClientExplore() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { profileId } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -201,22 +206,24 @@ export function ClientExplore() {
 
   return (
     <div>
-      <TopHeader title="Explore" showBack={false} />
+      <TopHeader title={t('nav.explore')} showBack={false} />
       <div className="px-5 space-y-4">
 
         {/* Tab toggle */}
         <div className="flex gap-2 bg-ink-100 p-1 rounded-full">
-          {(['coaches', 'gyms'] as Tab[]).map(t => (
+          {/* `tab` shadows nothing here — the outer state is also `tab`, so the loop
+              variable is renamed to keep the translator reachable. */}
+          {(['coaches', 'gyms'] as Tab[]).map(tabKey => (
             <button
-              key={t}
-              onClick={() => selectTab(t)}
+              key={tabKey}
+              onClick={() => selectTab(tabKey)}
               className={`flex-1 py-2 text-sm font-semibold rounded-full transition-colors ${
-                tab === t
+                tab === tabKey
                   ? 'bg-brand-fill text-on-fill'
                   : 'text-ink-600'
               }`}
             >
-              {t.charAt(0).toUpperCase() + t.slice(1)}
+              {t(`client.explore.tab.${tabKey}`)}
             </button>
           ))}
         </div>
@@ -226,7 +233,7 @@ export function ClientExplore() {
           type="text"
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder={tab === 'coaches' ? 'Coach name…' : 'Gym name…'}
+          placeholder={t(tab === 'coaches' ? 'client.explore.coachNamePlaceholder' : 'client.explore.gymNamePlaceholder')}
           className="w-full h-11 px-4 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand"
         />
 
@@ -234,17 +241,17 @@ export function ClientExplore() {
           <div>
             <div className="flex items-center justify-between mb-2">
               <p className="font-semibold text-ink-900 inline-flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-brand" /> Recommended for you
+                <Sparkles className="w-4 h-4 text-brand" /> {t('client.explore.recommended')}
               </p>
               <button onClick={() => setShowRefine(v => !v)}
                 className="text-xs text-brand font-semibold inline-flex items-center gap-1">
-                <SlidersHorizontal className="w-3.5 h-3.5" /> Refine
+                <SlidersHorizontal className="w-3.5 h-3.5" /> {t('client.explore.refine')}
               </button>
             </div>
 
             {bookableOnly && (
               <FilterChip
-                label="Coaches with individual sessions open"
+                label={t('client.explore.bookableChip')}
                 onClear={() => { setBookableOnly(false); setPackageFilter('ANY'); setAvailableOnly(false) }}
               />
             )}
@@ -252,14 +259,14 @@ export function ClientExplore() {
             {showRefine && (
               <Card className="mb-3 space-y-4">
                 <div>
-                  <p className="text-xs font-medium text-ink-600 mb-1">City</p>
+                  <p className="text-xs font-medium text-ink-600 mb-1">{t('auth.field.city')}</p>
                   <input type="text" value={city} onChange={e => setCity(e.target.value)}
                     placeholder="e.g. Alexandria"
                     className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                 </div>
 
                 <div>
-                  <p className="text-xs font-medium text-ink-600 mb-1">Minimum rating</p>
+                  <p className="text-xs font-medium text-ink-600 mb-1">{t('gym.browseCoaches.minRating')}</p>
                   <div className="flex gap-2">
                     {[0, 3, 4, 4.5].map(r => (
                       <button key={r} onClick={() => setMinRating(r === 0 ? '' : r)}
@@ -276,7 +283,7 @@ export function ClientExplore() {
                 <label className="flex items-center gap-2 text-sm text-ink-700">
                   <input type="checkbox" checked={availableOnly}
                     onChange={e => setAvailableOnly(e.target.checked)} className="accent-brand-fill" />
-                  Has open slots only
+                  {t('gym.browseCoaches.openSlotsOnly')}
                 </label>
 
                 <div className="flex gap-2 items-center">
@@ -285,7 +292,7 @@ export function ClientExplore() {
                     onChange={e => setSpecialtyId(e.target.value ? Number(e.target.value) : null)}
                     className="flex-1 h-10 px-3 rounded-xl border border-ink-200 text-sm bg-surface outline-none focus:border-border-brand"
                   >
-                    <option value="">Any specialty</option>
+                    <option value="">{t('gym.browseCoaches.anySpecialty')}</option>
                     {specialties.map(s => (
                       <option key={s.id} value={s.id}>{s.name}</option>
                     ))}
@@ -298,12 +305,12 @@ export function ClientExplore() {
                       onChange={e => setOnlineOnly(e.target.checked)}
                       className="accent-brand-fill"
                     />
-                    Online 
+                    {t('deliveryMode.online')}
                   </label>
                 </div>
 
                 <div className="pt-1 border-t border-ink-100">
-                  <p className="text-xs font-medium text-ink-600 mb-1 mt-3">Packages</p>
+                  <p className="text-xs font-medium text-ink-600 mb-1 mt-3">{t('coach.availability.packages')}</p>
                   <div className="flex gap-2 mb-2 flex-wrap">
                     {(['ANY', 'TIME_BASED', 'SESSION_COUNT', 'INDIVIDUAL_SESSION'] as PackageFilter[]).map(f => (
                       <button key={f} onClick={() => setPackageFilter(f)}
@@ -311,8 +318,7 @@ export function ClientExplore() {
                           packageFilter === f
                             ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                         }`}>
-                        {f === 'ANY' ? 'Any' : f === 'TIME_BASED' ? 'By duration'
-                          : f === 'SESSION_COUNT' ? 'By session count' : 'Individual session'}
+                        {t(`client.explore.packageFilter.${f}`)}
                       </button>
                     ))}
                   </div>
@@ -325,7 +331,7 @@ export function ClientExplore() {
                             packageDays === d.days
                               ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                           }`}>
-                          {d.label}
+                          {t('client.explore.months', { count: d.months })}
                         </button>
                       ))}
                     </div>
@@ -349,10 +355,10 @@ export function ClientExplore() {
                       that selection: this package's price, or the individual-session price. */}
                   {packageFilter !== 'ANY' && (
                     <div className="flex gap-2">
-                      <input type="number" min={0} placeholder="Min EGP" value={packageMinPrice}
+                      <input type="number" min={0} placeholder={t('client.explore.minPrice')} value={packageMinPrice}
                         onChange={e => setPackageMinPrice(e.target.value)}
                         className="flex-1 h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
-                      <input type="number" min={0} placeholder="Max EGP" value={packageMaxPrice}
+                      <input type="number" min={0} placeholder={t('client.explore.maxPrice')} value={packageMaxPrice}
                         onChange={e => setPackageMaxPrice(e.target.value)}
                         className="flex-1 h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                     </div>
@@ -364,9 +370,9 @@ export function ClientExplore() {
             {loadingCoaches ? (
               <SkeletonList rows={3} />
             ) : coaches.length === 0 ? (
-              <EmptyState icon={<Dumbbell className="w-6 h-6 text-brand" />} title="No coaches found"
-                description="Try a different name or city."
-                action={{ label: 'Clear filters', onClick: () => {
+              <EmptyState icon={<Dumbbell className="w-6 h-6 text-brand" />} title={t('gym.browseCoaches.empty')}
+                description={t('client.explore.tryDifferent')}
+                action={{ label: t('coach.clearFilters'), onClick: () => {
                   setSearch(''); setCity(''); setMinRating(''); setAvailableOnly(false)
                   setSpecialtyId(null); setOnlineOnly(false); setPackageFilter('ANY')
                   setPackageDays(null); setPackageSessionCount(null)
@@ -386,20 +392,20 @@ export function ClientExplore() {
           <div>
             <button onClick={() => setShowGymRefine(v => !v)}
               className="mb-3 text-xs text-brand font-semibold inline-flex items-center gap-1">
-              <SlidersHorizontal className="w-3.5 h-3.5" /> Refine
+              <SlidersHorizontal className="w-3.5 h-3.5" /> {t('client.explore.refine')}
             </button>
 
             {showGymRefine && (
               <Card className="mb-3 space-y-4">
                 <div>
-                  <p className="text-xs font-medium text-ink-600 mb-1">City</p>
+                  <p className="text-xs font-medium text-ink-600 mb-1">{t('auth.field.city')}</p>
                   <input type="text" value={gymCity} onChange={e => setGymCity(e.target.value)}
                     placeholder="e.g. Alexandria"
                     className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                 </div>
 
                 <div>
-                  <p className="text-xs font-medium text-ink-600 mb-1">Minimum rating</p>
+                  <p className="text-xs font-medium text-ink-600 mb-1">{t('gym.browseCoaches.minRating')}</p>
                   <div className="flex gap-2">
                     {[0, 3, 4, 4.5].map(r => (
                       <button key={r} onClick={() => setGymMinRating(r === 0 ? '' : r)}
@@ -414,13 +420,13 @@ export function ClientExplore() {
                 </div>
 
                 <div>
-                  <p className="text-xs font-medium text-ink-600 mb-1">Type of classes offered</p>
+                  <p className="text-xs font-medium text-ink-600 mb-1">{t('client.explore.classType')}</p>
                   <select
                     value={gymClassTypeId ?? ''}
                     onChange={e => setGymClassTypeId(e.target.value ? Number(e.target.value) : null)}
                     className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm bg-surface outline-none focus:border-border-brand"
                   >
-                    <option value="">Any class type</option>
+                    <option value="">{t('client.explore.anyClassType')}</option>
                     {gymClassTypes.map(t => (
                       <option key={t.id} value={t.id}>{t.name}</option>
                     ))}
@@ -431,7 +437,7 @@ export function ClientExplore() {
 
             {withClassesOnly && (
               <FilterChip
-                label="Gyms running classes"
+                label={t('client.explore.withClassesChip')}
                 onClear={() => setWithClassesOnly(false)}
               />
             )}
@@ -439,9 +445,9 @@ export function ClientExplore() {
             {loading ? (
               <SkeletonList rows={3} />
             ) : gyms.length === 0 ? (
-              <EmptyState icon={<Building2 className="w-6 h-6 text-brand" />} title="No gyms found"
-                description="Try a different name or city."
-                action={{ label: 'Clear filters', onClick: () => {
+              <EmptyState icon={<Building2 className="w-6 h-6 text-brand" />} title={t('client.explore.noGyms')}
+                description={t('client.explore.tryDifferent')}
+                action={{ label: t('coach.clearFilters'), onClick: () => {
                   setSearch(''); setGymCity(''); setGymMinRating(''); setGymClassTypeId(null)
                 } }} />
             ) : (
@@ -474,7 +480,7 @@ function FilterChip({ label, onClear }: { label: string; onClear: () => void }) 
   return (
     <div className="flex items-center gap-2 mb-3">
       <span className="inline-flex items-center gap-1.5 rounded-pill bg-surface-tint-1 border
-                       border-border-brand-subtle pl-3 pr-1 h-9 text-xs font-semibold text-brand">
+                       border-border-brand-subtle ps-3 pe-1 h-9 text-xs font-semibold text-brand">
         {label}
         <button
           onClick={onClear}

@@ -10,6 +10,29 @@
 const MAX_EDGE = 1400
 const QUALITY = 0.82
 
+/** Formats a browser will actually render once the bytes come back out of the
+ *  TEXT column. HEIC is here because iPhones produce it and Safari renders it,
+ *  even though most desktop canvases can't decode it for the downscale. */
+const IMAGE_EXTENSIONS = /\.(jpe?g|png|gif|webp|avif|bmp|heic|heif)$/i
+
+/**
+ * Whether this file is a picture.
+ *
+ * `accept="image/*"` on the input is only a filter in the picker — every OS
+ * dialog lets the user switch to "All Files" and choose a PDF anyway. That
+ * matters more here than it looks: fileToScaledDataUrl deliberately falls back
+ * to the untouched bytes when a canvas can't decode the file, so an unchecked
+ * PDF doesn't fail loudly, it gets base64'd and stored as the cover, and every
+ * venue card renders a broken image from then on.
+ *
+ * MIME type is the primary check; the extension is the fallback for the cases
+ * where the OS hands over an empty `type` (common for HEIC).
+ */
+export function isImageFile(file: File): boolean {
+  if (file.type) return file.type.startsWith('image/')
+  return IMAGE_EXTENSIONS.test(file.name)
+}
+
 export async function fileToScaledDataUrl(
   file: File,
   maxEdge = MAX_EDGE,

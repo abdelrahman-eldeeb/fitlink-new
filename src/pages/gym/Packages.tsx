@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import { ClipboardList, ChevronLeft } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
@@ -7,6 +9,7 @@ import { Button } from '../../components/Button'
 import { TextField } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { PackageClientsList } from '../../components/PackageClientsList'
 import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
@@ -16,11 +19,9 @@ import type {
   CoachProfileResponse, CoachPackageResponse, ClientPackageResponse, PackageType,
 } from '../../types'
 
-function formatEGP(p: number | string) {
-  return `EGP ${parseFloat(String(p)).toFixed(2)}`
-}
-
 export function GymPackages() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { profileId } = useAuth()
   const location = useLocation()
   const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
@@ -50,10 +51,10 @@ export function GymPackages() {
     try {
       if (received) await packagesApi.confirmPayment(clientPackageId)
       else await packagesApi.rejectPayment(clientPackageId)
-      showToast(received ? 'Payment confirmed' : 'Payment rejected')
+      showToast(t(received ? 'coach.packages.paymentConfirmed' : 'coach.packages.paymentRejected'))
       setPendingPayments(prev => prev.filter(p => p.id !== clientPackageId))
     } catch (err) {
-      setPayError(err instanceof ApiError ? err.message : 'Could not record that decision.')
+      setPayError(err instanceof ApiError ? err.message : t('coach.packages.decisionFailed'))
     } finally {
       setPayBusyId(null)
     }
@@ -71,7 +72,7 @@ export function GymPackages() {
 
   return (
     <div>
-      <TopHeader title="Packages" subtitle="Place in-person packages for your affiliated coaches" />
+      <TopHeader title={t('coach.availability.packages')} subtitle={t('gym.packages.subtitle')} />
       <div className="px-5 space-y-4 pb-6">
         {payError && <ErrorBanner message={payError} />}
 
@@ -85,18 +86,18 @@ export function GymPackages() {
                 <Card key={p.id} className="border-amber-200 bg-amber-50">
                   <p className="font-semibold text-ink-900">{p.packageName}</p>
                   <p className="text-xs text-ink-500 mt-0.5">
-                    {p.clientName} · with {p.coachName} · {formatEGP(p.pricePaid)} in cash
+                    {p.clientName} · with {p.coachName} · {fmt.egp(p.pricePaid)} in cash
                   </p>
                   <div className="flex gap-2 mt-3">
                     <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, true)}
                       className="flex-1 h-10 rounded-pill bg-brand-fill text-on-fill text-sm font-semibold
                                  disabled:opacity-60">
-                      {payBusyId === p.id ? 'Saving…' : 'Payment received'}
+                      {payBusyId === p.id ? t('common.saving') : t('coach.packages.paymentReceived')}
                     </button>
                     <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, false)}
                       className="flex-1 h-10 rounded-pill border border-ink-200 text-ink-700 text-sm
                                  font-semibold disabled:opacity-60">
-                      Not paid
+                      {t('coach.packages.notPaid')}
                     </button>
                   </div>
                 </Card>
@@ -106,19 +107,19 @@ export function GymPackages() {
         )}
 
         {coaches.length === 0 ? (
-          <EmptyState icon={<ClipboardList className="w-6 h-6 text-brand" />} title="No affiliated coaches yet"
-            description="Affiliate a coach and their sessions show up here."
-            action={{ label: 'Browse coaches', to: '/gym/browse-coaches' }} />
+          <EmptyState icon={<ClipboardList className="w-6 h-6 text-brand" />} title={t('gym.myCoaches.empty')}
+            description={t('gym.myCoaches.emptyHint')}
+            action={{ label: t('gym.coaches.browse'), to: '/gym/browse-coaches' }} />
         ) : (
           <div className="space-y-2">
             {coaches.map(c => (
-              <button key={c.id} onClick={() => setSelectedCoach(c)} className="w-full text-left">
+              <button key={c.id} onClick={() => setSelectedCoach(c)} className="w-full text-start">
                 <Card className="flex items-center justify-between hover:shadow-card-md transition-shadow">
                   <div>
                     <p className="font-semibold text-ink-900">{c.fullName}</p>
                     {c.city && <p className="text-xs text-ink-500">{c.city}</p>}
                   </div>
-                  <ChevronLeft className="w-4 h-4 text-ink-400 rotate-180" />
+                  <ChevronLeft className="w-4 h-4 text-ink-400 ltr:rotate-180" />
                 </Card>
               </button>
             ))}
@@ -136,6 +137,8 @@ function CoachPackagesPanel({
   coach: CoachProfileResponse
   onBack: () => void
 }) {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const [packages, setPackages] = useState<CoachPackageResponse[]>([])
   const { showToast } = useToast()
   const [name, setName] = useState('')
@@ -164,11 +167,11 @@ function CoachPackagesPanel({
         price: Number(price),
         isOnline: false,
       })
-      showToast('Package created')
+      showToast(t('coach.packages.created'))
       setName(''); setPrice('')
       load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not create package.')
+      setError(err instanceof ApiError ? err.message : t('coach.packages.createFailed'))
     } finally {
       setSubmitting(false)
     }
@@ -178,10 +181,10 @@ function CoachPackagesPanel({
     setBusyId(id)
     try {
       await packagesApi.deactivate(id)
-      showToast('Package deactivated')
+      showToast(t('coach.packages.deactivated'))
       load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not deactivate.')
+      setError(err instanceof ApiError ? err.message : t('coach.packages.deactivateFailed'))
     } finally {
       setBusyId(null)
     }
@@ -189,54 +192,63 @@ function CoachPackagesPanel({
 
   return (
     <div>
-      <TopHeader title={coach.fullName} subtitle="In-person packages" />
+      <TopHeader title={coach.fullName} subtitle={t('gym.packages.inPersonPackages')} />
       <div className="px-5 space-y-4 pb-6">
         <button onClick={onBack} className="flex items-center gap-1 text-sm font-semibold text-brand">
-          <ChevronLeft className="w-4 h-4" /> All coaches
+          <ChevronLeft className="w-4 h-4 rtl-mirror" /> {t('gym.sessions.allCoaches')}
         </button>
 
         {error && <ErrorBanner message={error} />}
 
         <Card>
-          <p className="font-semibold text-ink-900 mb-3">New package</p>
+          <p className="font-semibold text-ink-900 mb-3">{t('coach.packages.newPackage')}</p>
           <form onSubmit={handleCreate} className="space-y-3">
-            <TextField label="Package name" required value={name} onChange={e => setName(e.target.value)}
+            <TextField label={t('coach.packages.name')} required value={name} onChange={e => setName(e.target.value)}
               placeholder="10-Session Strength Bundle" />
 
             <div className="flex gap-2">
-              {(['SESSION_COUNT', 'TIME_BASED'] as PackageType[]).map(t => (
-                <button key={t} type="button" onClick={() => setPackageType(t)}
+              {/* `pt`, not `t` — the loop variable used to shadow the translator. */}
+              {(['SESSION_COUNT', 'TIME_BASED'] as PackageType[]).map(pt => (
+                <button key={pt} type="button" onClick={() => setPackageType(pt)}
                   className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
-                    packageType === t ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
+                    packageType === pt ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                   }`}>
-                  {t === 'SESSION_COUNT' ? 'Session bundle' : 'Time-based'}
+                  {t(pt === 'SESSION_COUNT' ? 'coach.packages.sessionBundle' : 'coach.packages.timeBased')}
                 </button>
               ))}
             </div>
 
             {packageType === 'SESSION_COUNT' ? (
-              <TextField label="Number of sessions" type="number" min={1} required
+              <TextField label={t('coach.packages.numberOfSessions')} type="number" min={1} required
                 value={sessionCount} onChange={e => setSessionCount(e.target.value)} />
             ) : (
-              <TextField label="Access duration (days)" type="number" min={1} required
+              <TextField label={t('coach.packages.durationDays')} type="number" min={1} required
                 value={durationDays} onChange={e => setDurationDays(e.target.value)} />
             )}
 
-            <TextField label="Price (EGP)" type="number" min={0} step="0.01" required
+            <TextField label={t('coach.packages.priceEgp')} type="number" min={0} step="0.01" required
               value={price} onChange={e => setPrice(e.target.value)} placeholder="2000" />
 
             <Button type="submit" fullWidth loading={submitting}>
-              {submitting ? 'Saving…' : 'Create Package'}
+              {submitting ? t('common.saving') : t('coach.packages.create')}
             </Button>
           </form>
         </Card>
 
+        {/* The gym sees the same roster the coach does — it carries the gym's
+            share of every one of these sales, so who is running out matters to
+            them too. */}
         <div>
-          <p className="font-semibold text-ink-900 mb-2">In-person packages</p>
+          <p className="font-semibold text-ink-900 mb-2">{t('packageClients.gymTitle')}</p>
+          <PackageClientsList coachProfileId={coach.id} />
+        </div>
+
+        <div>
+          <p className="font-semibold text-ink-900 mb-2">{t('gym.packages.inPersonPackages')}</p>
           {packages.length === 0 ? (
             <EmptyState icon={<ClipboardList className="w-6 h-6 text-brand" />}
-              title="No packages yet"
-              description="Create one above and this coach can start selling it." />
+              title={t('client.packages.empty')}
+              description={t('gym.packages.emptyHint')} />
           ) : (
             <div className="space-y-2">
               {packages.map(p => (
@@ -249,15 +261,15 @@ function CoachPackagesPanel({
                           ? `${p.sessionCount} sessions`
                           : `${p.durationDays} days access`}
                       </p>
-                      <p className="text-sm font-semibold text-brand mt-1">{formatEGP(p.price)}</p>
+                      <p className="text-sm font-semibold text-brand mt-1">{fmt.egp(p.price)}</p>
                     </div>
                     {p.isActive ? (
                       <button onClick={() => handleDeactivate(p.id)} disabled={busyId === p.id}
                         className="text-xs text-red-600 font-semibold">
-                        {busyId === p.id ? 'Saving…' : 'Deactivate'}
+                        {busyId === p.id ? t('common.saving') : t('coach.packages.deactivate')}
                       </button>
                     ) : (
-                      <span className="text-xs text-ink-400 font-medium">Inactive</span>
+                      <span className="text-xs text-ink-400 font-medium">{t('coach.packages.inactive')}</span>
                     )}
                   </div>
                 </Card>

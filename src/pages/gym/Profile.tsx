@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { Camera, Check, ChevronRight, ClipboardList, Shuffle, View } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { ThemeToggle } from '../../components/ThemeToggle'
+import { LanguageToggle } from '../../components/LanguageToggle'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TextField, TextArea, SelectField } from '../../components/Fields'
-import { Badge, statusTone } from '../../components/Badge'
+import { StatusBadge } from '../../components/Badge'
 import { ErrorBanner, Spinner } from '../../components/Spinner'
 import { RejectionModal } from '../../components/RejectionModal'
 import { WalletIcon } from '../../components/Icons'
@@ -20,7 +23,7 @@ import { gymsApi } from '../../api/gyms'
 import { sessionTypesApi } from '../../api/sessionTypes'
 import { penaltyApi } from '../../api/penalty'
 import { ApiError } from '../../api/client'
-import { fileToScaledDataUrl } from '../../lib/image'
+import { fileToScaledDataUrl, isImageFile } from '../../lib/image'
 import type {
   CoachProfileResponse, GymResponse, SessionTypeResponse, PenaltyChargeResponse,
 } from '../../types'
@@ -43,7 +46,7 @@ function SetupLink({
           <p className="text-sm font-semibold text-ink-900">{label}</p>
           <p className="text-xs text-ink-500 truncate">{description}</p>
         </div>
-        <ChevronRight className="w-4 h-4 text-ink-400 flex-shrink-0" />
+        <ChevronRight className="w-4 h-4 text-ink-400 flex-shrink-0 rtl-mirror" />
       </Card>
     </Link>
   )
@@ -53,10 +56,6 @@ function SetupLink({
 function coachShareOf(coach: CoachProfileResponse) {
   return coach.gymRevenueSharePercentage == null
     ? '' : String(100 - coach.gymRevenueSharePercentage)
-}
-
-function formatEGP(n: number) {
-  return `EGP ${n.toFixed(2)}`
 }
 
 function isIndividualSessionType(name: string) {
@@ -71,6 +70,8 @@ const GOVERNORATES = [
 ]
 
 export function GymProfile() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { user, profileId, logout } = useAuth()
   const navigate = useNavigate()
   const [gym, setGym] = useState<GymResponse | null>(null)
@@ -165,7 +166,7 @@ export function GymProfile() {
       setShareSaved(true)
       setTimeout(() => setShareSaved(false), 2000)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not save the payout split.')
+      setError(err instanceof ApiError ? err.message : t('gym.profile.splitFailed'))
     } finally {
       setSavingShare(false)
     }
@@ -180,7 +181,7 @@ export function GymProfile() {
       const { balance } = await penaltyApi.redeemGymCredit(profileId)
       setPenaltyBalance(balance)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not redeem your credit.')
+      setError(err instanceof ApiError ? err.message : t('client.credit.redeemFailed'))
     } finally {
       setRedeeming(false)
     }
@@ -197,7 +198,7 @@ export function GymProfile() {
       setPriceSaved(true)
       setTimeout(() => setPriceSaved(false), 2000)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not save pricing.')
+      setError(err instanceof ApiError ? err.message : t('coach.availability.pricingSaveFailed'))
     } finally {
       setSavingPrice(false)
     }
@@ -214,11 +215,11 @@ export function GymProfile() {
         bio: bio || null,
         autoAssignCoaches: value,
       })
-      showToast('Profile saved')
+      showToast(t('gym.profile.saved'))
       setGym(updated)
       setAutoAssignCoaches(updated.autoAssignCoaches)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not save this setting.')
+      setError(err instanceof ApiError ? err.message : t('gym.profile.settingFailed'))
     } finally {
       setSavingAssignMode(false)
     }
@@ -226,6 +227,12 @@ export function GymProfile() {
 
   async function handleUploadCover(file: File) {
     if (!profileId) return
+    // accept="image/*" is only a picker filter — "All Files" gets round it, and
+    // a non-image would be stored verbatim as the cover. See lib/image.ts.
+    if (!isImageFile(file)) {
+      setError(t('gym.profile.coverMustBeImage'))
+      return
+    }
     setUploadingCover(true)
     setError(null)
     try {
@@ -238,9 +245,9 @@ export function GymProfile() {
         coverImage,
       })
       setGym(updated)
-      showToast('Cover photo updated')
+      showToast(t('gym.profile.coverUpdated'))
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not upload the cover photo.')
+      setError(err instanceof ApiError ? err.message : t('gym.profile.coverFailed'))
     } finally {
       setUploadingCover(false)
     }
@@ -250,7 +257,7 @@ export function GymProfile() {
     if (!profileId) return
     setShowRejection(false)
     await gymsApi.acknowledgeRejection(profileId)
-    showToast('Dismissed')
+    showToast(t('gym.profile.dismissed'))
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -264,12 +271,12 @@ export function GymProfile() {
         googleMapsUrl: googleMapsUrl || null,
         bio: bio || null,
       })
-      showToast('Profile saved')
+      showToast(t('gym.profile.saved'))
       setGym(updated)
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not save profile.')
+      setError(err instanceof ApiError ? err.message : t('gym.profile.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -279,7 +286,7 @@ export function GymProfile() {
   // button with it, which strands the user mid-flow.
   if (!gym) return (
     <div>
-      <TopHeader title="Gym Profile" showBack={false} />
+      <TopHeader title={t('gym.profile.title')} showBack={false} />
       <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
     </div>
   )
@@ -289,7 +296,7 @@ export function GymProfile() {
       {showRejection && gym.pendingRejectionReason && (
         <RejectionModal role="gym" reason={gym.pendingRejectionReason} onAcknowledge={handleAcknowledgeRejection} />
       )}
-      <TopHeader title="Gym Profile" showBack={false} />
+      <TopHeader title={t('gym.profile.title')} showBack={false} />
       <div className="px-5 space-y-4">
         {/* Photo header: the cover is what clients see on every venue card, so
             it's edited where its effect is visible rather than buried in a form. */}
@@ -301,10 +308,10 @@ export function GymProfile() {
                   {gym.businessName}
                 </p>
                 <p className="text-xs text-white/80 mt-0.5 truncate">
-                  Managed by {user?.fullName}
+                  {t('gym.profile.managedBy', { name: user?.fullName })}
                 </p>
               </div>
-              <Badge tone={statusTone(gym.approvalStatus)}>{gym.approvalStatus}</Badge>
+              <StatusBadge status={gym.approvalStatus} />
             </div>
           </VenueImage>
 
@@ -323,15 +330,15 @@ export function GymProfile() {
             type="button"
             onClick={() => coverFileRef.current?.click()}
             disabled={uploadingCover}
-            aria-label={gym.coverImage ? 'Change cover photo' : 'Add cover photo'}
-            className="absolute top-3 right-3 h-11 px-4 rounded-pill bg-black/55 backdrop-blur-sm
+            aria-label={t(gym.coverImage ? 'gym.profile.changeCoverAria' : 'gym.profile.addCoverAria')}
+            className="absolute top-3 end-3 h-11 px-4 rounded-pill bg-black/55 backdrop-blur-sm
                        text-white text-xs font-semibold inline-flex items-center gap-1.5
                        transition-colors hover:bg-black/70 disabled:opacity-70"
           >
             {uploadingCover
               ? <Spinner inline tone="light" />
               : <Camera className="w-4 h-4" />}
-            {uploadingCover ? 'Uploading…' : gym.coverImage ? 'Change cover' : 'Add cover'}
+            {uploadingCover ? t('gym.profile.uploading') : t(gym.coverImage ? 'gym.profile.changeCover' : 'gym.profile.addCover')}
           </button>
         </div>
 
@@ -339,21 +346,21 @@ export function GymProfile() {
 
         {/* Setup rather than daily numbers, so these sit with the gym's own
             details instead of competing with the dashboard's four metrics. */}
-        <CollapsibleSection title="Manage">
+        <CollapsibleSection title={t('gym.profile.manage')}>
           <div className="pt-3 space-y-2">
-            <SetupLink to="/gym/packages" label="Coach packages"
-              description="Session bundles clients can buy from your coaches"
+            <SetupLink to="/gym/packages" label={t('gym.profile.coachPackages')}
+              description={t('gym.profile.coachPackagesHint')}
               icon={<ClipboardList className="w-[18px] h-[18px] text-brand" />} />
-            <SetupLink to="/gym/pending-assignments" label="Random assignments"
-              description="Bookings waiting for you to pick the coach"
+            <SetupLink to="/gym/pending-assignments" label={t('gym.profile.randomAssignments')}
+              description={t('gym.profile.randomAssignmentsHint')}
               icon={<Shuffle className="w-[18px] h-[18px] text-brand" />} />
-            <SetupLink to="/gym/tour" label="360° tour"
-              description="Panorama photos shown on your venue page"
+            <SetupLink to="/gym/tour" label={t('gym.profile.tour')}
+              description={t('gym.profile.tourHint')}
               icon={<View className="w-[18px] h-[18px] text-brand" />} />
           </div>
         </CollapsibleSection>
 
-        <CollapsibleSection title="My Credit">
+        <CollapsibleSection title={t('client.profile.myCredit.title')}>
           <div className="pt-3 space-y-4">
             {(() => {
               const balance = penaltyBalance ?? 0
@@ -365,23 +372,23 @@ export function GymProfile() {
                   }`}>
                     <WalletIcon active size={26} />
                   </div>
-                  <p className="text-sm text-ink-500">{owed ? 'Amount Owed' : 'Available Balance'}</p>
+                  <p className="text-sm text-ink-500">{t(owed ? 'client.credit.amountOwed' : 'client.credit.availableBalance')}</p>
                   <p className={`text-3xl font-bold mt-1 ${owed ? 'text-red-600' : 'text-brand'}`}>
-                    {formatEGP(Math.abs(balance))}
+                    {fmt.egp(Math.abs(balance))}
                   </p>
                   {balance > 0 && (
                     <Button className="mt-4 px-8" loading={redeeming} onClick={handleRedeemCredit}>
-                      {redeeming ? 'Redeeming…' : 'Redeem'}
+                      {redeeming ? t('client.credit.redeeming') : t('client.credit.redeem')}
                     </Button>
                   )}
                   {owed && (
                     <>
                       <p className="text-xs text-red-600 mt-3 max-w-[15rem]">
-                        Scheduling classes is paused until this is settled.
+                        {t('gym.profile.schedulingPaused')}
                       </p>
                       <Button className="mt-3 px-8"
                         onClick={() => navigate('/gym/penalty-pay', { state: { owed: balance } })}>
-                        Pay now
+                        {t('gym.profile.payNow')}
                       </Button>
                     </>
                   )}
@@ -391,82 +398,81 @@ export function GymProfile() {
 
             <Card>
               <p className="text-sm text-ink-700">
-                Deactivating a scheduled class within 2 hours of its start time incurs a flat EGP 100
-                penalty, deducted from this balance. If a deactivation was justified, you can appeal
-                any charge below.
+                {t('gym.profile.penaltyExplainer')}
               </p>
             </Card>
 
             {user && (
               <PenaltyChargesList charges={compensation} userId={user.id} mode="earned"
-                title="Compensation Received" />
+                title={t('gym.profile.compensationReceived')} />
             )}
-            {user && <PenaltyChargesList charges={penaltyCharges} userId={user.id} title="Deactivation Penalties" />}
+            {user && <PenaltyChargesList charges={penaltyCharges} userId={user.id} title={t('gym.revenue.deactivationPenalties')} />}
           </div>
         </CollapsibleSection>
 
-        <CollapsibleSection title="Edit details">
+        <CollapsibleSection title={t('gym.profile.editDetails')}>
           <form onSubmit={handleSave} className="space-y-3 pt-3">
-            <TextField label="Business name" required value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
-            <TextField label="Building number" required value={buildingNumber} onChange={(e) => setBuildingNumber(e.target.value)} />
-            <TextField label="Street name" required value={streetName} onChange={(e) => setStreetName(e.target.value)} />
-            <TextField label="Area / District" required value={area} onChange={(e) => setArea(e.target.value)} />
-            <TextField label="City" required value={city} onChange={(e) => setCity(e.target.value)} />
-            <SelectField label="Governorate" required value={governorate} onChange={(e) => setGovernorate(e.target.value)}>
-              <option value="">Select…</option>
-              {GOVERNORATES.map(g => <option key={g} value={g}>{g}</option>)}
+            <TextField label={t('auth.field.businessName')} required value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
+            <TextField label={t('auth.field.buildingNumber')} required value={buildingNumber} onChange={(e) => setBuildingNumber(e.target.value)} />
+            <TextField label={t('auth.field.streetName')} required value={streetName} onChange={(e) => setStreetName(e.target.value)} />
+            <TextField label={t('auth.field.area')} required value={area} onChange={(e) => setArea(e.target.value)} />
+            <TextField label={t('auth.field.city')} required value={city} onChange={(e) => setCity(e.target.value)} />
+            <SelectField label={t('auth.field.governorate')} required value={governorate} onChange={(e) => setGovernorate(e.target.value)}>
+              <option value="">{t('auth.field.selectGovernorate')}</option>
+              {/* value stays the English name the backend stores. */}
+              {GOVERNORATES.map(g => (
+                <option key={g} value={g}>{t(`governorate.${g}`, { defaultValue: g })}</option>
+              ))}
             </SelectField>
             <TextField
-              label="Google Maps link (optional)"
+              label={t('auth.field.googleMapsLink')}
               value={googleMapsUrl}
               onChange={(e) => setGoogleMapsUrl(e.target.value)}
               placeholder="https://maps.google.com/…"
             />
             <TextArea
-              label="Bio"
+              label={t('auth.field.bio')}
               value={bio}
               onChange={(e) => setBio(e.target.value)}
-              placeholder="A brief introduction clients will see on your gym's profile"
+              placeholder={t('gym.profile.bioPlaceholder')}
             />
             <Button type="submit" fullWidth loading={saving}>
               {saved
-                ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
-                : saving ? 'Saving…' : 'Save Changes'}
+                ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> {t('gym.profile.savedLabel')}</span>
+                : saving ? t('common.saving') : t('coach.plan.saveChanges')}
             </Button>
           </form>
         </CollapsibleSection>
 
-        <CollapsibleSection title="Coach Assignment">
+        <CollapsibleSection title={t('gym.profile.coachAssignment')}>
           <p className="text-xs text-ink-500 mb-3 pt-3">
-            How should sessions and classes get a coach when a client doesn't pick one,
-            or when you don't assign one at class creation?
+            {t('gym.profile.coachAssignmentHint')}
           </p>
           <div className="flex gap-3">
             <button onClick={() => handleSetAutoAssign(true)} disabled={savingAssignMode}
               className={`flex-1 py-3 rounded-card border-2 text-sm font-semibold transition-colors ${
                 autoAssignCoaches ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
               }`}>
-              Auto-assign
-              <span className="block text-xs font-normal text-ink-500 mt-0.5">Random, instantly</span>
+              {t('gym.profile.autoAssign')}
+              <span className="block text-xs font-normal text-ink-500 mt-0.5">{t('gym.profile.autoAssignHint')}</span>
             </button>
             <button onClick={() => handleSetAutoAssign(false)} disabled={savingAssignMode}
               className={`flex-1 py-3 rounded-card border-2 text-sm font-semibold transition-colors ${
                 !autoAssignCoaches ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
               }`}>
-              Manual
-              <span className="block text-xs font-normal text-ink-500 mt-0.5">I'll choose</span>
+              {t('gym.profile.manual')}
+              <span className="block text-xs font-normal text-ink-500 mt-0.5">{t('gym.profile.manualHint')}</span>
             </button>
           </div>
         </CollapsibleSection>
 
         {individualSessionType && (
-          <CollapsibleSection title="Individual Session Pricing">
+          <CollapsibleSection title={t('gym.profile.individualPricing')}>
             <p className="text-xs text-ink-500 mb-3 pt-3">
-              This is the in-person price for all of your affiliated coaches — they can still
-              set their own price for online sessions.
+              {t('gym.profile.individualPricingHint')}
             </p>
             <div className="flex items-center gap-3">
-              <span className="text-xs text-ink-400">EGP</span>
+              <span className="text-xs text-ink-400">{t('coach.availability.currencyPrefix')}</span>
               <input type="number" min="0" step="0.01"
                 value={individualPrice}
                 onChange={(e) => setIndividualPrice(e.target.value)}
@@ -476,33 +482,31 @@ export function GymProfile() {
             <Button fullWidth className="mt-3" disabled={savingPrice || !individualPrice}
               onClick={handleSaveIndividualPrice}>
               {priceSaved
-                ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
-                : savingPrice ? 'Saving…' : 'Save Pricing'}
+                ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> {t('gym.profile.savedLabel')}</span>
+                : savingPrice ? t('common.saving') : t('coach.availability.savePricing')}
             </Button>
           </CollapsibleSection>
         )}
 
-        <CollapsibleSection title="Coach Session Payout">
+        <CollapsibleSection title={t('gym.profile.payout')}>
           <p className="text-xs text-ink-500 mb-3 pt-3">
-            Pick one of your coaches and set what they keep of each session price.
-            Your gym keeps the rest. This applies to every session they're paid for,
-            including online sessions they price themselves.
+            {t('gym.profile.payoutHint')}
           </p>
 
           {coaches.length === 0 ? (
             <p className="text-sm text-ink-500">
-              No affiliated coaches yet — hire a coach first and they'll appear here.
+              {t('gym.profile.noCoachesYet')}
             </p>
           ) : (
             <div className="space-y-3">
-              <SelectField label="Coach" value={shareCoachId}
+              <SelectField label={t('gym.assignments.coach')} value={shareCoachId}
                 onChange={e => handleSelectShareCoach(e.target.value)}>
-                <option value="">Select a coach…</option>
+                <option value="">{t('gym.profile.selectCoach')}</option>
                 {coaches.map(c => (
                   <option key={c.id} value={c.id}>
                     {c.fullName}
                     {c.gymRevenueSharePercentage != null
-                      && ` — keeps ${100 - c.gymRevenueSharePercentage}%`}
+                      && ` — ${t('gym.profile.keepsPercent', { percent: 100 - c.gymRevenueSharePercentage })}`}
                   </option>
                 ))}
               </SelectField>
@@ -511,15 +515,15 @@ export function GymProfile() {
                 <>
                   <div>
                     <label className="text-xs font-medium text-ink-700 mb-1 block">
-                      Coach keeps
+                      {t('gym.profile.coachKeeps')}
                     </label>
                     <div className="flex items-center gap-3">
                       <input type="number" min="0" max="100" step="1"
                         value={coachShare}
                         onChange={e => { setCoachShare(e.target.value); setShareSaved(false) }}
-                        placeholder="e.g. 60"
+                        placeholder={t('gym.profile.percentPlaceholder')}
                         className="flex-1 h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
-                      <span className="text-xs text-ink-400">% per session</span>
+                      <span className="text-xs text-ink-400">{t('gym.profile.perSession')}</span>
                     </div>
                   </div>
 
@@ -527,9 +531,11 @@ export function GymProfile() {
                   {coachShare !== '' && Number(coachShare) >= 0 && Number(coachShare) <= 100
                     && individualPrice !== '' && (
                     <p className="text-xs text-ink-500">
-                      On an {formatEGP(parseFloat(individualPrice))} individual session, the coach
-                      gets {formatEGP(parseFloat(individualPrice) * Number(coachShare) / 100)} and
-                      your gym keeps {formatEGP(parseFloat(individualPrice) * (100 - Number(coachShare)) / 100)}.
+                      {t('gym.profile.splitExample', {
+                        total: fmt.egp(parseFloat(individualPrice)),
+                        coach: fmt.egp(parseFloat(individualPrice) * Number(coachShare) / 100),
+                        gym: fmt.egp(parseFloat(individualPrice) * (100 - Number(coachShare)) / 100),
+                      })}
                     </p>
                   )}
 
@@ -538,8 +544,8 @@ export function GymProfile() {
                     || Number(coachShare) < 0 || Number(coachShare) > 100
                   } onClick={handleSaveCoachShare}>
                     {shareSaved
-                      ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
-                      : savingShare ? 'Saving…' : 'Save Split'}
+                      ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> {t('gym.profile.savedLabel')}</span>
+                      : savingShare ? t('common.saving') : t('gym.profile.saveSplit')}
                   </Button>
                 </>
               )}
@@ -547,9 +553,10 @@ export function GymProfile() {
           )}
         </CollapsibleSection>
 
+        <LanguageToggle />
         <ThemeToggle />
 
-        <Button variant="ghost" fullWidth onClick={logout}>Sign Out</Button>
+        <Button variant="ghost" fullWidth onClick={logout}>{t('common.signOut')}</Button>
       </div>
     </div>
   )

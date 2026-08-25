@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Shuffle, Check } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -15,6 +17,8 @@ import { ApiError } from '../../api/client'
 import type { ClientPackageResponse, BookingResponse, CoachPackageResponse, CoachProfileResponse } from '../../types'
 
 export function GymPendingAssignments() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { profileId } = useAuth()
   const [packages, setPackages] = useState<ClientPackageResponse[]>([])
   const { showToast } = useToast()
@@ -45,12 +49,12 @@ export function GymPendingAssignments() {
     setBusyId(`pkg-${assigningPackage.id}`)
     try {
       await packagesApi.assignCoach(assigningPackage.id, { coachPackageId: Number(packageCoachChoice) })
-      showToast('Coach assigned')
+      showToast(t('gym.assignments.assigned'))
       setAssigningPackage(null)
       setPackageCoachChoice('')
       load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not assign a coach.')
+      setError(err instanceof ApiError ? err.message : t('gym.assignments.assignFailed'))
     } finally {
       setBusyId(null)
     }
@@ -69,7 +73,7 @@ export function GymPendingAssignments() {
       }
       load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not confirm.')
+      setError(err instanceof ApiError ? err.message : t('gym.assignments.confirmFailed'))
     } finally {
       setBusyId(null)
     }
@@ -77,14 +81,14 @@ export function GymPendingAssignments() {
 
   return (
     <div>
-      <TopHeader title="Random Assignments" subtitle="Clients who let you pick their coach" showBack={false} />
+      <TopHeader title={t('gym.assignments.title')} subtitle={t('gym.assignments.subtitle')} showBack={false} />
       <div className="px-5 space-y-4 pb-6">
         {error && <ErrorBanner message={error} />}
 
         <div>
-          <p className="font-semibold text-ink-900 mb-2">Packages</p>
+          <p className="font-semibold text-ink-900 mb-2">{t('coach.availability.packages')}</p>
           {packages.length === 0 ? (
-            <EmptyState icon={<Shuffle className="w-6 h-6 text-brand" />} title="No pending package assignments" />
+            <EmptyState icon={<Shuffle className="w-6 h-6 text-brand" />} title={t('gym.assignments.noPackages')} />
           ) : (
             <div className="space-y-2">
               {packages.map(p => (
@@ -95,7 +99,7 @@ export function GymPendingAssignments() {
                   </p>
                   <Button className="h-11 px-4 text-sm mt-2" disabled={busyId === `pkg-${p.id}`}
                     onClick={() => { setAssigningPackage(p); setPackageCoachChoice('') }}>
-                    Assign a coach
+                    {t('gym.assignments.assignCoach')}
                   </Button>
                 </Card>
               ))}
@@ -104,9 +108,9 @@ export function GymPendingAssignments() {
         </div>
 
         <div>
-          <p className="font-semibold text-ink-900 mb-2">Sessions</p>
+          <p className="font-semibold text-ink-900 mb-2">{t('nav.sessions')}</p>
           {bookings.length === 0 ? (
-            <EmptyState icon={<Shuffle className="w-6 h-6 text-brand" />} title="No pending session assignments" />
+            <EmptyState icon={<Shuffle className="w-6 h-6 text-brand" />} title={t('gym.assignments.noSessions')} />
           ) : (
             <div className="space-y-2">
               {bookings.map(b => (
@@ -114,19 +118,19 @@ export function GymPendingAssignments() {
                   <p className="font-semibold text-ink-900">{b.clientFullName}</p>
                   <p className="text-xs text-ink-500 mb-2">
                     Currently {coachName(b.coachProfileId)} ·{' '}
-                    {new Date(b.scheduledStart).toLocaleString(undefined, {
+                    {fmt.date(b.scheduledStart, {
                       weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
                     })}
                   </p>
-                  <SelectField label="Coach" value={bookingCoachChoice[b.id] ?? String(b.coachProfileId)}
+                  <SelectField label={t('gym.assignments.coach')} value={bookingCoachChoice[b.id] ?? String(b.coachProfileId)}
                     onChange={e => setBookingCoachChoice(prev => ({ ...prev, [b.id]: e.target.value }))}>
                     {coaches.map(c => <option key={c.id} value={c.id}>{c.fullName}</option>)}
                   </SelectField>
                   <Button className="h-11 px-4 text-sm mt-2" disabled={busyId === `booking-${b.id}`}
                     onClick={() => handleConfirmBooking(b)}>
-                    {busyId === `booking-${b.id}` ? 'Confirming…' : (
+                    {busyId === `booking-${b.id}` ? t('client.waitlist.confirming') : (
                       <span className="inline-flex items-center justify-center gap-1.5">
-                        <Check className="w-4 h-4" /> Confirm
+                        <Check className="w-4 h-4" /> {t('common.confirm')}
                       </span>
                     )}
                   </Button>
@@ -140,10 +144,10 @@ export function GymPendingAssignments() {
       {assigningPackage && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
           <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
-            <p className="font-bold text-ink-900 mb-3">Assign a coach for {assigningPackage.packageName}</p>
-            <SelectField label="Coach" value={packageCoachChoice}
+            <p className="font-bold text-ink-900 mb-3">{t('gym.assignments.assignCoach')} for {assigningPackage.packageName}</p>
+            <SelectField label={t('gym.assignments.coach')} value={packageCoachChoice}
               onChange={e => setPackageCoachChoice(e.target.value)}>
-              <option value="">Choose a coach…</option>
+              <option value="">{t('gym.classes.chooseCoachOption')}</option>
               {gymPackages.map(gp => (
                 <option key={gp.id} value={gp.id}>{coachName(gp.coachProfileId)} — {gp.name}</option>
               ))}
@@ -151,11 +155,11 @@ export function GymPendingAssignments() {
             <div className="flex gap-3 mt-4">
               <Button fullWidth variant="outline"
                 onClick={() => { setAssigningPackage(null); setPackageCoachChoice('') }}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button fullWidth disabled={!packageCoachChoice || busyId === `pkg-${assigningPackage.id}`}
                 onClick={handleAssignPackage}>
-                {busyId === `pkg-${assigningPackage.id}` ? 'Saving…' : 'Confirm'}
+                {busyId === `pkg-${assigningPackage.id}` ? t('common.saving') : t('common.confirm')}
               </Button>
             </div>
           </div>

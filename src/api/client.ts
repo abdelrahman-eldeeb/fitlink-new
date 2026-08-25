@@ -18,6 +18,38 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 // rather than a fetch() call - e.g. an <a href> download link.
 export const API_BASE_URL = BASE_URL
 
+/**
+ * The bearer token, kept in one module-level variable rather than read from
+ * localStorage on every call.
+ *
+ * <p>AuthContext owns the storage and pushes the value here on login, logout
+ * and boot. Keeping the read out of the request path means one place decides
+ * what "signed in" means, and this file never has to know the storage key.
+ */
+const TOKEN_KEY = 'fitlink_session_token'
+let authToken: string | null = localStorage.getItem(TOKEN_KEY)
+
+export function setAuthToken(token: string | null) {
+  authToken = token
+  if (token) localStorage.setItem(TOKEN_KEY, token)
+  else localStorage.removeItem(TOKEN_KEY)
+}
+
+export function getAuthToken() {
+  return authToken
+}
+
+/**
+ * Called when the server says a token is no longer good.
+ *
+ * <p>AuthContext registers the real handler; until it does this is a no-op, so
+ * a 401 during boot cannot explode before anything is listening.
+ */
+let onUnauthorized: () => void = () => {}
+export function setUnauthorizedHandler(handler: () => void) {
+  onUnauthorized = handler
+}
+
 export class ApiError extends Error {
   status: number
   body: unknown
@@ -34,9 +66,21 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      // A header, not a cookie. Browsers never attach this to a cross-site
+      // request on their own, which is what makes the API immune to CSRF by
+      // construction rather than by adding tokens to every form.
+      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
       ...options.headers,
     },
   })
+
+  // The session is gone — expired, signed out elsewhere, or revoked because
+  // the account was suspended. Clearing it here means every screen finds out
+  // at once instead of each one inventing its own handling for a 401.
+  if (response.status === 401) {
+    onUnauthorized()
+    throw new ApiError(401, 'Your session has ended. Please sign in again.', null)
+  }
 
   // 204 No Content - nothing to parse, several PATCH/DELETE endpoints
   // return this on success (e.g. deactivate plan, close position).
@@ -45,13 +89,29 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
 
   const text = await response.text()
-  const data = text ? JSON.parse(text) : null
+
+  // Not every response body is JSON. Spring's CORS filter answers with the
+  // plain string "Invalid CORS request", the Vite proxy answers a dead
+  // backend with an HTML error page, and an unguarded JSON.parse turned
+  // those into a SyntaxError rather than an ApiError - so callers fell into
+  // their "unknown failure" branch and showed a generic message with no
+  // status in it, hiding the real problem.
+  let data: any = null
+  if (text) {
+    try {
+      data = JSON.parse(text)
+    } catch {
+      data = null
+    }
+  }
 
   if (!response.ok) {
     // Matches GlobalExceptionHandler's ErrorResponse shape on the backend:
-    // { status, error, message, timestamp }
+    // { status, error, message, timestamp }. When the body wasn't JSON there
+    // is no message to show, so fall back to the status and keep the raw
+    // text on .body for debugging.
     const message = data?.message || `Request failed with status ${response.status}`
-    throw new ApiError(response.status, message, data)
+    throw new ApiError(response.status, message, data ?? text)
   }
 
   return data as T

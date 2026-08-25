@@ -1,9 +1,16 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { CalendarDays } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { EmptyState } from '../../components/EmptyState'
 import { SkeletonList } from '../../components/Skeleton'
+import { ClientSearchField, DayFilter, ALL_DAYS } from '../../components/ListFilters'
+import { matchesName } from '../../lib/lifecycle'
+import { coachShareOf, coachSharePercentage, isSharedRevenue } from '../../lib/revenueShare'
+import { coachesApi } from '../../api/coaches'
 import { useAuth } from '../../context/AuthContext'
 import { schedulesApi } from '../../api/schedules'
 import type { ClassScheduleResponse } from '../../types'
@@ -20,15 +27,21 @@ function isOngoing(c: ClassScheduleResponse) {
   return classStart(c) <= now && classEnd(c) > now
 }
 
-function formatEGP(price: number | null) {
-  return price == null ? 'Free' : `EGP ${Number(price).toFixed(2)}`
+/* Both take the locale-bound formatter, so a class card follows the language
+   the coach picked rather than the browser's. */
+function formatEGP(
+  fmt: ReturnType<typeof useFormat>, tr: TFunction,
+  price: number | null, gymSharePct: number | null,
+) {
+  // Shown net of the gym's cut, the same way session prices are on Bookings.
+  return price == null ? tr('client.classPay.free') : fmt.egp(coachShareOf(price, gymSharePct))
 }
 
-function formatWhen(c: ClassScheduleResponse) {
-  const date = new Date(`${c.classDate}T${c.startTime}`)
-  return `${date.toLocaleDateString(undefined, {
+function formatWhen(fmt: ReturnType<typeof useFormat>, c: ClassScheduleResponse) {
+  const when = fmt.date(`${c.classDate}T${c.startTime}`, {
     weekday: 'short', month: 'short', day: 'numeric',
-  })} · ${c.startTime}–${c.endTime}`
+  })
+  return `${when} · ${c.startTime}–${c.endTime}`
 }
 
 /** US-57d — a gym-affiliated coach's own view of the classes their gym put
@@ -36,21 +49,59 @@ function formatWhen(c: ClassScheduleResponse) {
  *  so this is a schedule to read rather than a queue to answer. A coach who
  *  can't take a class takes it up with the gym, which reassigns it. */
 export function CoachMyClasses({ embedded = false }: { embedded?: boolean } = {}) {
+  const { t: tr } = useTranslation()
+  const fmt = useFormat()
   const { profileId } = useAuth()
   const [classes, setClasses] = useState<ClassScheduleResponse[]>([])
   const [tab, setTab] = useState<Tab>('upcoming')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [day, setDay] = useState<string>(ALL_DAYS)
+  /* Who is in each class. A class carries no client names of its own, so
+     searching one by client means holding its roster — fetched once alongside
+     the classes rather than on each keystroke. */
+  const [namesByClass, setNamesByClass] = useState<Record<number, string[]>>({})
+  /* The GYM's cut — every class here belongs to a gym, so prices are shown net
+     of it, matching the coach's Bookings page. */
+  const [gymSharePct, setGymSharePct] = useState<number | null>(null)
 
+  useEffect(() => {
+    if (!profileId) return
+    coachesApi.getById(profileId)
+      .then(c => setGymSharePct(c.gymRevenueSharePercentage))
+      .catch(() => setGymSharePct(null))
+  }, [profileId])
 
   useEffect(() => {
     if (!profileId) return
     setLoading(true)
     schedulesApi.listForCoach(profileId)
       .then(setClasses)
-      .catch(() => setError('Could not load your classes.'))
+      .catch(() => setError(tr('coach.myClasses.loadFailed')))
       .finally(() => setLoading(false))
   }, [profileId])
+
+  useEffect(() => {
+    if (classes.length === 0) return
+    let cancelled = false
+    // Rosters are a convenience for search, so a class whose roster fails to
+    // load still lists — it just can't be found by the name of someone in it.
+    Promise.allSettled(classes.map(c =>
+      schedulesApi.listRegistrants(c.id).then(rs => ({ id: c.id, rs }))))
+      .then(results => {
+        if (cancelled) return
+        const map: Record<number, string[]> = {}
+        results.forEach(r => {
+          if (r.status !== 'fulfilled') return
+          map[r.value.id] = r.value.rs
+            .filter(x => x.status !== 'CANCELLED')
+            .map(x => x.clientFullName)
+        })
+        setNamesByClass(map)
+      })
+    return () => { cancelled = true }
+  }, [classes])
 
   /* A deactivated class is dead to the coach either way, so it never shows.
      The three tabs partition the rest by the clock: not started, running now,
@@ -62,12 +113,19 @@ export function CoachMyClasses({ embedded = false }: { embedded?: boolean } = {}
   const ongoing = active.filter(isOngoing)
     .sort((a, b) => classEnd(a).getTime() - classEnd(b).getTime())
   const completed = active.filter(isPast)
-  const shown = tab === 'upcoming' ? upcoming : tab === 'pending' ? ongoing : completed
+  const inTab = tab === 'upcoming' ? upcoming : tab === 'pending' ? ongoing : completed
+
+  /* classDate is already a plain `yyyy-mm-dd`, so it is its own day key. */
+  const days = [...new Set(inTab.map(c => c.classDate))].sort()
+  const shown = inTab.filter(c =>
+    (day === ALL_DAYS || c.classDate === day)
+    // A class matches a name search when someone in it does.
+    && (!query.trim() || (namesByClass[c.id] ?? []).some(n => matchesName(n, query))))
 
   return (
     <div>
       {!embedded && (
-        <TopHeader title="My Classes" subtitle="Classes your gym assigned to you" showBack={false} />
+        <TopHeader title={tr('coach.myClasses.title')} subtitle={tr('coach.myClasses.subtitle')} showBack={false} />
       )}
       <div className={embedded ? '' : 'px-5 pb-6'}>
 
@@ -78,33 +136,42 @@ export function CoachMyClasses({ embedded = false }: { embedded?: boolean } = {}
 
         <div className="flex gap-2 mb-4">
           {(['upcoming', 'pending', 'completed'] as Tab[]).map(t => (
-            <button key={t} onClick={() => setTab(t)}
+            /* Day resets with the tab — the days on offer differ per tab. */
+            <button key={t} onClick={() => { setTab(t); setDay(ALL_DAYS) }}
               className={`flex-1 h-11 rounded-pill text-xs font-medium border transition-colors ${
                 tab === t
                   ? 'bg-brand-fill text-on-fill border-border-brand'
                   : 'border-ink-200 text-ink-600'
               }`}>
-              {t === 'upcoming' ? `Upcoming${upcoming.length ? ` (${upcoming.length})` : ''}`
-                : t === 'pending' ? `Pending${ongoing.length ? ` (${ongoing.length})` : ''}`
-                : 'Completed'}
+              {t === 'upcoming' ? `${tr('bookings.tab.upcoming')}${upcoming.length ? ` (${upcoming.length})` : ''}`
+                : t === 'pending' ? `${tr('bookings.tab.pending')}${ongoing.length ? ` (${ongoing.length})` : ''}`
+                : tr('bookings.tab.completed')}
             </button>
           ))}
         </div>
 
+        {inTab.length > 0 && (
+          <div className="space-y-2 mb-4">
+            <ClientSearchField value={query} onChange={setQuery} />
+            {days.length > 0 && <DayFilter value={day} onChange={setDay} days={days} />}
+          </div>
+        )}
+
         {loading ? (
           <SkeletonList rows={3} />
         ) : shown.length === 0 ? (
-          <EmptyState
-            icon={<CalendarDays className="w-6 h-6 text-brand" />}
-            title={tab === 'upcoming' ? 'No upcoming classes'
-              : tab === 'pending' ? 'No ongoing classes'
-              : 'No completed classes'}
-            description={tab === 'upcoming'
-              ? 'Classes your gym assigns you will show up here.'
-              : tab === 'pending'
-                ? 'A class you are in the middle of running shows here until it ends.'
-                : 'Classes you have run will be listed here.'}
-          />
+          inTab.length > 0 ? (
+            <EmptyState
+              icon={<CalendarDays className="w-6 h-6 text-brand" />}
+              title={tr('filters.noMatches')}
+            />
+          ) : (
+            <EmptyState
+              icon={<CalendarDays className="w-6 h-6 text-brand" />}
+              title={tr(`coach.myClasses.empty.${tab}`)}
+              description={tr(`coach.myClasses.emptyHint.${tab}`)}
+            />
+          )
         ) : (
           <div className="space-y-3">
             {shown.map(c => {
@@ -114,13 +181,20 @@ export function CoachMyClasses({ embedded = false }: { embedded?: boolean } = {}
                       coach on, and there is nothing for them to answer. */}
                   <div className="min-w-0">
                     <p className="font-semibold text-ink-900 truncate">{c.className}</p>
-                    <p className="text-xs text-ink-500 mt-0.5">{formatWhen(c)}</p>
+                    <p className="text-xs text-ink-500 mt-0.5">{formatWhen(fmt, c)}</p>
                     {c.gymName && <p className="text-xs text-ink-500">{c.gymName}</p>}
                   </div>
 
                   <div className="flex gap-4 mt-2 text-xs text-ink-500">
                     <span>{c.totalSlots - c.availableSlots}/{c.totalSlots} booked</span>
-                    <span>{formatEGP(c.priceEgp)}</span>
+                    <span>
+                      {formatEGP(fmt, tr, c.priceEgp, gymSharePct)}
+                      {c.priceEgp != null && isSharedRevenue(gymSharePct) && (
+                        <span className="text-ink-400">
+                          {' '}{tr('coach.bookings.yourShare', { percent: coachSharePercentage(gymSharePct) })}
+                        </span>
+                      )}
+                    </span>
                   </div>
 
                 </Card>

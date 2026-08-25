@@ -1,8 +1,12 @@
 import { NavLink } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 
 export interface NavItem {
   to: string
-  label: string
+  /** Translation key, e.g. 'nav.home'. Preferred — takes precedence over `label`. */
+  labelKey?: string
+  /** Literal English label, for the admin nav which is not localised. */
+  label?: string
   icon: ((active: boolean) => React.ReactNode) | React.ReactNode
 }
 
@@ -11,6 +15,7 @@ function renderIcon(icon: NavItem['icon'], active: boolean): React.ReactNode {
 }
 
 export function BottomNav({ items }: { items: NavItem[] }) {
+  const { t } = useTranslation()
   return (
     <>
       {/* Spacer so content doesn't hide behind the fixed nav. Matches the nav's
@@ -18,7 +23,7 @@ export function BottomNav({ items }: { items: NavItem[] }) {
       <div className="h-16" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} />
 
       <nav
-        className="fixed bottom-0 left-0 right-0 z-50 bg-surface border-t border-ink-100
+        className="fixed bottom-0 inset-x-0 z-50 bg-surface border-t border-ink-100
                    flex justify-around items-stretch px-1 pt-1
                    max-w-[430px] mx-auto"
         /* Lifts the row clear of the iOS home indicator and the Android gesture
@@ -42,7 +47,7 @@ export function BottomNav({ items }: { items: NavItem[] }) {
             {({ isActive }) => (
               <>
                 {renderIcon(item.icon, isActive)}
-                {item.label}
+                {item.labelKey ? t(item.labelKey) : item.label}
               </>
             )}
           </NavLink>

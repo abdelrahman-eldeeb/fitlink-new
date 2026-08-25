@@ -44,7 +44,7 @@ export function VenueCard({
       >
         {rating != null && (
           <span
-            className="absolute top-2.5 left-2.5 inline-flex items-center gap-1
+            className="absolute top-2.5 start-2.5 inline-flex items-center gap-1
                        rounded-lg bg-black/60 backdrop-blur-sm px-2 py-1"
           >
             <StarIcon size={11} />
@@ -58,7 +58,7 @@ export function VenueCard({
         )}
         {badge && (
           <span
-            className="absolute top-2.5 right-2.5 rounded-lg bg-white/90 px-2 py-1
+            className="absolute top-2.5 end-2.5 rounded-lg bg-white/90 px-2 py-1
                        text-[10px] font-bold uppercase tracking-wide text-ink-900"
           >
             {badge}

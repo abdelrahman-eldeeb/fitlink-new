@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Wallet } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
+import { RefundIssuedText } from '../../components/RefundIssuedText'
 import { CardRating } from '../../components/CardRating'
 import { EmptyState } from '../../components/EmptyState'
 import { ErrorBanner } from '../../components/Spinner'
@@ -20,6 +23,8 @@ function formatEGP(p: number | string) {
 }
 
 export function ClientMyMemberships() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { profileId, user } = useAuth()
   const [memberships, setMemberships] = useState<ClientMembershipResponse[]>([])
   const [loading, setLoading] = useState(true)
@@ -35,7 +40,7 @@ export function ClientMyMemberships() {
   useEffect(() => {
     if (!profileId) return
     membershipsApi.listForClient(profileId).then(setMemberships)
-      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load your memberships.'))
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : t('client.memberships.loadFailed')))
       .finally(() => setLoading(false))
   }, [profileId, reloadKey])
 
@@ -58,16 +63,16 @@ export function ClientMyMemberships() {
     setDisputeMembershipId(null)
     try {
       await disputesApi.raise({ clientMembershipId: id, raisedByUserId: user.id, reason })
-      showToast('Issue reported')
+      showToast(t('rating.issueReported'))
       setReloadKey(k => k + 1)
-    } catch { showToast('Could not submit issue.', 'error') }
+    } catch { showToast(t('client.packages.issueFailed'), 'error') }
   }
 
   // Keeps the header (and its back button) on screen while the page's own
   // shape loads, instead of blanking to a centred spinner.
   if (loading) return (
     <div>
-      <TopHeader title="My Memberships" />
+      <TopHeader title={t('client.profile.myMemberships.title')} />
       <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
     </div>
   )
@@ -78,7 +83,7 @@ export function ClientMyMemberships() {
 
   return (
     <div>
-      <TopHeader title="My Memberships" />
+      <TopHeader title={t('client.profile.myMemberships.title')} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 pb-8">
         {/* A cash purchase isn't a membership yet — it only becomes one once the
@@ -86,14 +91,14 @@ export function ClientMyMemberships() {
             rather than looking usable. */}
         {awaitingConfirmation.length > 0 && (
           <div className="mb-4">
-            <p className="font-semibold text-ink-900 mb-2">Awaiting confirmation</p>
+            <p className="font-semibold text-ink-900 mb-2">{t('client.packages.awaiting')}</p>
             <div className="space-y-2">
               {awaitingConfirmation.map(m => (
                 <Card key={m.id} className="border-amber-200 bg-amber-50">
                   <div className="flex justify-between items-start mb-1">
                     <p className="font-semibold text-ink-900">{m.tierName}</p>
                     <span className="text-xs font-semibold px-2 py-0.5 rounded-pill bg-amber-100 text-amber-700">
-                      Pending
+                      {t('bookings.tab.pending')}
                     </span>
                   </div>
                   <p className="text-sm text-ink-500">{m.gymName}</p>
@@ -108,9 +113,9 @@ export function ClientMyMemberships() {
         )}
 
         {activeMemberships.length === 0 ? (
-          <EmptyState icon={<Wallet className="w-6 h-6 text-brand" />} title="No memberships yet"
-            description="Buy a membership tier from a gym's profile."
-            action={{ label: 'Browse gyms', to: '/client/explore' }} />
+          <EmptyState icon={<Wallet className="w-6 h-6 text-brand" />} title={t('client.memberships.empty')}
+            description={t('client.memberships.emptyHint')}
+            action={{ label: t('client.memberships.browseGyms'), to: '/client/explore' }} />
         ) : (
           <div className="space-y-3">
             {activeMemberships.map(m => {
@@ -123,17 +128,17 @@ export function ClientMyMemberships() {
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-pill ${
                       expired ? 'bg-ink-100 text-ink-500' : 'bg-surface-tint-2 text-brand'
                     }`}>
-                      {expired ? 'Expired' : 'Active'}
+                      {t(expired ? 'client.packages.expired' : 'client.packages.active')}
                     </span>
                   </div>
                   <p className="text-sm text-ink-500">{m.gymName}</p>
                   <p className="text-sm font-medium text-ink-900 mt-2">
-                    {expired ? 'Expired' : 'Access until'} {new Date(m.expiresAt).toLocaleDateString(undefined, {
+                    {t(expired ? 'client.packages.expired' : 'client.memberships.accessUntilLabel')} {fmt.date(m.expiresAt, {
                       month: 'short', day: 'numeric', year: 'numeric',
                     })}
                   </p>
                   <p className="text-xs text-ink-400 mt-1">
-                    Purchased {new Date(m.purchasedAt).toLocaleDateString(undefined, {
+                    {t('client.memberships.purchasedOn')} {fmt.date(m.purchasedAt, {
                       month: 'short', day: 'numeric', year: 'numeric',
                     })} · {formatEGP(m.pricePaid)}
                   </p>
@@ -150,7 +155,7 @@ export function ClientMyMemberships() {
                       canReport
                       reported={!!disputes[m.id]}
                       onReport={() => setDisputeMembershipId(m.id)}
-                      prompt="Rate this membership"
+                      prompt={t('rating.rateMembership')}
                       unavailable={!!ratingsError}
                       onRetry={reloadRatings}
                     />
@@ -159,7 +164,9 @@ export function ClientMyMemberships() {
                     <p className={`text-xs font-semibold mt-1.5 ${
                       disputes[m.id].refundIssued ? 'text-brand' : 'text-amber-700'
                     }`}>
-                      Admin: {disputes[m.id].refundIssued ? 'Refund issued' : 'No refund'}
+                      {disputes[m.id].refundIssued
+                        ? <RefundIssuedText dispute={disputes[m.id]} />
+                        : t('dispute.noRefund')}
                     </p>
                   )}
                 </Card>
@@ -169,8 +176,8 @@ export function ClientMyMemberships() {
         )}
       </div>
 
-      <PromptModal open={disputeMembershipId !== null} title="Report a membership problem"
-        label="What went wrong with this membership?"
+      <PromptModal open={disputeMembershipId !== null} title={t('client.memberships.reportProblem')}
+        label={t('client.memberships.whatWentWrong')}
         onCancel={() => setDisputeMembershipId(null)}
         onConfirm={handleRaiseDispute} />
     </div>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Trans, useTranslation } from 'react-i18next'
 import { FLLogo } from '../../components/Logo'
 import { TextField } from '../../components/Fields'
 import { Button } from '../../components/Button'
@@ -8,6 +9,7 @@ import { api } from '../../api/client'
 import { ApiError } from '../../api/client'
 
 export function ForgotPassword() {
+  const { t } = useTranslation()
   const [email, setEmail] = useState('')
   const [sent, setSent] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -24,7 +26,7 @@ export function ForgotPassword() {
       // Do NOT distinguish "no account found" from "email sent" — both
       // show the same success screen to prevent email enumeration.
       if (err instanceof ApiError && err.status >= 500) {
-        setError('Something went wrong on our end. Please try again.')
+        setError(t('auth.forgot.serverError'))
         setSubmitting(false)
         return
       }
@@ -48,14 +50,18 @@ export function ForgotPassword() {
           </svg>
         </div>
 
-        <h1 className="text-xl font-bold text-ink-900">Check your email</h1>
+        <h1 className="text-xl font-bold text-ink-900">{t('auth.forgot.sentTitle')}</h1>
+        {/* The address is interpolated into one sentence rather than spliced
+            between two fragments — Arabic puts it elsewhere in the clause. */}
         <p className="text-sm text-ink-500 mt-2 max-w-xs leading-relaxed">
-          If an account is registered with{' '}
-          <span className="font-medium text-ink-700">{email}</span>, a password
-          reset link has been sent to your inbox.
+          <Trans
+            i18nKey="auth.forgot.sentBody"
+            values={{ email }}
+            components={{ 1: <span className="font-medium text-ink-700 bidi-isolate" /> }}
+          />
         </p>
         <p className="text-xs text-ink-400 mt-3 max-w-xs">
-          Didn't receive it? Check your spam folder or wait a few minutes before trying again.
+          {t('auth.forgot.sentHint')}
         </p>
 
         <div className="mt-8 w-full space-y-3">
@@ -64,10 +70,10 @@ export function ForgotPassword() {
             variant="outline"
             onClick={() => { setSent(false); setEmail('') }}
           >
-            Try a different email
+            {t('auth.forgot.tryDifferent')}
           </Button>
           <Link to="/login">
-            <Button fullWidth variant="ghost">Back to login</Button>
+            <Button fullWidth variant="ghost">{t('auth.backToLogin')}</Button>
           </Link>
         </div>
       </div>
@@ -78,9 +84,9 @@ export function ForgotPassword() {
     <div className="app-shell px-6 pt-12">
       <div className="flex flex-col items-center text-center mb-8">
         <FLLogo size={56} className="mb-4" />
-        <h1 className="text-xl font-bold text-ink-900">Forgot password?</h1>
+        <h1 className="text-xl font-bold text-ink-900">{t('auth.forgot.title')}</h1>
         <p className="text-sm text-ink-500 mt-2 max-w-xs leading-relaxed">
-          Enter your email address and we'll send you a link to reset your password.
+          {t('auth.forgot.subtitle')}
         </p>
       </div>
 
@@ -88,22 +94,22 @@ export function ForgotPassword() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <TextField
-          label="Email address"
+          label={t('auth.field.emailAddress')}
           type="email"
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
         <Button type="submit" fullWidth loading={submitting}>
-          {submitting ? 'Sending…' : 'Send reset link'}
+          {submitting ? t('auth.forgot.sending') : t('auth.forgot.submit')}
         </Button>
       </form>
 
       <p className="text-center text-sm text-ink-500 mt-6">
-        Remember your password?{' '}
-        <Link to="/login" className="text-brand font-semibold">
-          Log in
-        </Link>
+        <Trans
+          i18nKey="auth.forgot.rememberPassword"
+          components={{ 1: <Link to="/login" className="text-brand font-semibold" /> }}
+        />
       </p>
     </div>
   )

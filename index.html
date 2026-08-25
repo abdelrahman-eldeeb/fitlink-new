@@ -26,10 +26,19 @@
     <link rel="apple-touch-icon" href="/img/logo-favicon-light.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <!-- Applies the saved theme before first paint, so a dark-mode user never
-         gets a white flash while React boots. Deliberately duplicates the read
-         logic in src/context/ThemeContext.tsx — the provider is the source of
-         truth, this only has to agree with it on the very first frame. -->
+    <!-- Inter carries no Arabic glyphs, so Arabic would otherwise fall back to
+         whatever the device ships and the type would change weight and rhythm
+         between languages. Noto Sans Arabic is the closest neutral match to
+         Inter, and it comes from the host already preconnected above, so this
+         adds no new origin. Only html[lang="ar"] picks it up (index.css), so
+         English rendering is untouched. -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- Applies the saved theme and language before first paint, so a dark-mode
+         user never gets a white flash and an Arabic user never gets a frame of
+         left-to-right layout while React boots. Deliberately duplicates the
+         read logic in src/context/ThemeContext.tsx and src/i18n/index.ts — those
+         are the source of truth, this only has to agree with them on the very
+         first frame. -->
     <script>
       (function () {
         try {
@@ -39,8 +48,11 @@
             'data-contrast',
             localStorage.getItem('fitlink-contrast') === 'high' ? 'high' : 'soft'
           )
+          var lang = localStorage.getItem('fitlink-lang') === 'ar' ? 'ar' : 'en'
+          document.documentElement.lang = lang
+          document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
         } catch (e) {
-          /* private mode / storage disabled — fall through to light */
+          /* private mode / storage disabled — fall through to light + English */
         }
       })()
     </script>

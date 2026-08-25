@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { ArrowLeftIcon } from './Icons'
 
 interface TopHeaderProps {
@@ -10,13 +11,14 @@ interface TopHeaderProps {
 
 export function TopHeader({ title, subtitle, showBack = true, action }: TopHeaderProps) {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   return (
     <div className="flex items-center justify-between px-5 pt-5 pb-4">
       <div className="flex items-center gap-3">
         {showBack && (
           <button
             onClick={() => navigate(-1)}
-            aria-label="Go back"
+            aria-label={t('common.goBack')}
             /* 44px is the iOS HIG minimum tap target; this was 36px. */
             className="w-11 h-11 flex items-center justify-center rounded-full bg-ink-100 hover:bg-ink-300 transition-colors"
           >

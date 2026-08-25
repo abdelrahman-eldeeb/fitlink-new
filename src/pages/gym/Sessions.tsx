@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import { CalendarClock, ChevronLeft, Check, Minus, Plus } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
@@ -10,14 +12,13 @@ import { cashPaymentsApi } from '../../api/cashPayments'
 import { WorkingHoursEditor } from '../../components/WorkingHoursEditor'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { DayFilter, ALL_DAYS } from '../../components/ListFilters'
 import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
 import { bookingsApi } from '../../api/bookings'
 import { ApiError } from '../../api/client'
 import type { CoachProfileResponse, AvailabilitySlotResponse } from '../../types'
-
-const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
 
 /** Kept in step with AvailabilityServiceImpl.CANCELLATION_NOTICE_HOURS — the
  *  same window the coach's own Availability page enforces. */
@@ -28,6 +29,8 @@ const SLOT_CANCEL_NOTICE_HOURS = 6
 export function GymSessions({
   embedded = false, initialCoach = null,
 }: { embedded?: boolean; initialCoach?: CoachProfileResponse | null } = {}) {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { profileId } = useAuth()
   const location = useLocation()
   const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
@@ -60,23 +63,23 @@ export function GymSessions({
   return (
     <div>
       {!embedded && (
-        <TopHeader title="Sessions" subtitle="Manage session slots for your affiliated coaches" showBack={false} />
+        <TopHeader title={t('nav.sessions')} subtitle={t('gym.sessions.subtitle')} showBack={false} />
       )}
       <div className="px-5 space-y-4 pb-6 pt-4">
         {coaches.length === 0 ? (
-          <EmptyState icon={<CalendarClock className="w-6 h-6 text-brand" />} title="No affiliated coaches yet"
-            description="Affiliate a coach and their sessions show up here."
-            action={{ label: 'Browse coaches', to: '/gym/browse-coaches' }} />
+          <EmptyState icon={<CalendarClock className="w-6 h-6 text-brand" />} title={t('gym.myCoaches.empty')}
+            description={t('gym.myCoaches.emptyHint')}
+            action={{ label: t('gym.coaches.browse'), to: '/gym/browse-coaches' }} />
         ) : (
           <div className="space-y-2">
             {coaches.map(c => (
-              <button key={c.id} onClick={() => setSelectedCoach(c)} className="w-full text-left">
+              <button key={c.id} onClick={() => setSelectedCoach(c)} className="w-full text-start">
                 <Card className="flex items-center justify-between hover:shadow-card-md transition-shadow">
                   <div>
                     <p className="font-semibold text-ink-900">{c.fullName}</p>
                     {c.city && <p className="text-xs text-ink-500">{c.city}</p>}
                   </div>
-                  <ChevronLeft className="w-4 h-4 text-ink-400 rotate-180" />
+                  <ChevronLeft className="w-4 h-4 text-ink-400 ltr:rotate-180" />
                 </Card>
               </button>
             ))}
@@ -90,12 +93,15 @@ export function GymSessions({
 function CoachSessionsPanel({
   coach, embedded, onBack,
 }: { coach: CoachProfileResponse; embedded: boolean; onBack: () => void }) {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const [slots, setSlots] = useState<AvailabilitySlotResponse[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busySlotId, setBusySlotId] = useState<number | null>(null)
-  // '' = every weekday. Sorting slots by day is really "show me one day",
-  // since the list is already chronological within a day.
-  const [dayFilter, setDayFilter] = useState('')
+  /* A specific date, not a weekday. "Every Tuesday" answers what the recurring
+     shape of the week is; the question actually being asked here is what this
+     coach is running on one particular day, which a weekday can't narrow to. */
+  const [dayFilter, setDayFilter] = useState<string>(ALL_DAYS)
   // Controlled so the empty state below can open the editor that fills it.
   const [hoursOpen, setHoursOpen] = useState(false)
   const { showToast } = useToast()
@@ -124,7 +130,7 @@ function CoachSessionsPanel({
       const updated = await bookingsApi.updateSlot(coach.id, slot.id, { maxClients: next })
       setSlots(prev => prev.map(s => (s.id === slot.id ? updated : s)))
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not change this slot.')
+      setError(err instanceof ApiError ? err.message : t('gym.sessions.changeFailed'))
     } finally {
       setBusySlotId(null)
     }
@@ -135,19 +141,19 @@ function CoachSessionsPanel({
     try {
       await bookingsApi.cancelSlot(coach.id, slot.id)
       setSlots(prev => prev.filter(s => s.id !== slot.id))
-      showToast('Slot removed')
+      showToast(t('gym.sessions.slotRemoved'))
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not remove that slot.')
+      setError(err instanceof ApiError ? err.message : t('gym.sessions.removeFailed'))
     } finally {
       setBusySlotId(null)
     }
   }
 
   // Group into dates so the list reads as a schedule rather than a flat run of
-  // times, honouring the weekday filter above it.
-  // getDay() is Sunday-first; DAYS is Monday-first.
-  const weekdayOf = (date: string) => DAYS[(new Date(`${date}T00:00`).getDay() + 6) % 7]
-  const visible = slots.filter(s => !dayFilter || weekdayOf(String(s.slotDate)) === dayFilter)
+  // times, honouring the day filter above it.
+  const slotDays = [...new Set(slots.map(s => String(s.slotDate)))].sort()
+  const visible = slots.filter(s =>
+    dayFilter === ALL_DAYS || String(s.slotDate) === dayFilter)
   const byDate = visible.reduce<Record<string, AvailabilitySlotResponse[]>>((acc, s) => {
     (acc[String(s.slotDate)] ??= []).push(s)
     return acc
@@ -156,10 +162,10 @@ function CoachSessionsPanel({
 
   return (
     <div>
-      {!embedded && <TopHeader title={coach.fullName} subtitle="Session slots" showBack={false} />}
+      {!embedded && <TopHeader title={coach.fullName} subtitle={t('gym.sessions.slotsSubtitle')} showBack={false} />}
       <div className="px-5 space-y-4 pb-6 pt-4">
         <button onClick={onBack} className="flex items-center gap-1 text-sm font-semibold text-brand">
-          <ChevronLeft className="w-4 h-4" /> All coaches
+          <ChevronLeft className="w-4 h-4 rtl-mirror" /> {t('gym.sessions.allCoaches')}
         </button>
 
         {embedded && <p className="font-bold text-ink-900">{coach.fullName}</p>}
@@ -170,11 +176,11 @@ function CoachSessionsPanel({
             the gym is looking at. Revenue shows the same queue across every
             affiliated coach; this is the one-coach view, next to their slots. */}
         <PendingCashPayments
-          title="Pending cash payments"
+          title={t('coach.earnings.pendingCash')}
           load={() => cashPaymentsApi.pendingSessionsForCoach(coach.id)}
         />
 
-        <CollapsibleSection title="Weekly opening hours"
+        <CollapsibleSection title={t('gym.sessions.weeklyHours')}
           open={hoursOpen} onOpenChange={setHoursOpen}>
           <WorkingHoursEditor
             coachProfileId={coach.id}
@@ -183,34 +189,32 @@ function CoachSessionsPanel({
         </CollapsibleSection>
 
         <div>
-          <div className="flex items-center justify-between mb-2">
-            <p className="font-semibold text-ink-900">Upcoming slots</p>
-            <select value={dayFilter} onChange={e => setDayFilter(e.target.value)}
-              className="h-9 px-2 rounded-pill border border-ink-200 text-xs bg-surface outline-none focus:border-border-brand">
-              <option value="">Every day</option>
-              {DAYS.map(d => (
-                <option key={d} value={d}>{d.charAt(0) + d.slice(1).toLowerCase()}</option>
-              ))}
-            </select>
-          </div>
+          <p className="font-semibold text-ink-900 mb-2">{t('coach.availability.upcomingSlots')}</p>
+          {slotDays.length > 0 && (
+            <div className="mb-3">
+              <DayFilter value={dayFilter} onChange={setDayFilter} days={slotDays} />
+            </div>
+          )}
 
           {dates.length === 0 ? (
             <EmptyState icon={<CalendarClock className="w-6 h-6 text-brand" />}
-              title={dayFilter ? `No slots on a ${dayFilter.toLowerCase()}` : 'No slots yet'}
-              description={dayFilter
-                ? 'This coach has slots on other days.'
-                : 'Set opening hours above to generate them.'}
+              title={dayFilter !== ALL_DAYS
+                ? t('gym.sessions.noSlotsOnDay', {
+                    day: fmt.date(`${dayFilter}T12:00:00`, { weekday: 'long', month: 'short', day: 'numeric' }),
+                  })
+                : t('gym.sessions.noSlotsYet')}
+              description={t(dayFilter !== ALL_DAYS ? 'gym.sessions.otherDays' : 'gym.sessions.setHoursHint')}
               /* Filtered to nothing is a dead end with the filter still on —
-                 the way out is dropping it, not hunting for the select. */
-              action={dayFilter
-                ? { label: 'Show every day', onClick: () => setDayFilter('') }
-                : { label: 'Set opening hours', onClick: () => setHoursOpen(true) }} />
+                 the way out is dropping it, not hunting for the control. */
+              action={dayFilter !== ALL_DAYS
+                ? { label: t('gym.sessions.showEveryDay'), onClick: () => setDayFilter(ALL_DAYS) }
+                : { label: t('gym.sessions.setHours'), onClick: () => setHoursOpen(true) }} />
           ) : (
             <div className="space-y-4">
               {dates.map(date => (
                 <div key={date}>
                   <p className="text-xs font-semibold text-ink-500 mb-1.5">
-                    {new Date(`${date}T00:00`).toLocaleDateString(undefined, {
+                    {fmt.date(`${date}T00:00`, {
                       weekday: 'long', month: 'short', day: 'numeric',
                     })}
                   </p>
@@ -245,6 +249,7 @@ function SlotRow({
   onCapacity: (next: number) => void
   onDelete: () => void
 }) {
+  const { t } = useTranslation()
   const full = slot.bookedCount >= slot.maxClients
   return (
     <Card className="py-3">
@@ -255,13 +260,13 @@ function SlotRow({
         <span className={`text-xs font-medium px-2 py-1 rounded-full ${
           full ? 'text-ink-500 bg-ink-100' : 'text-brand bg-surface-tint-1'
         }`}>
-          {slot.bookedCount}/{slot.maxClients} booked
+          {t('gym.sessions.bookedOf', { booked: slot.bookedCount, total: slot.maxClients })}
         </span>
       </div>
 
       <div className="flex items-center justify-between mt-2">
         <div className="flex items-center gap-2">
-          <span className="text-xs text-ink-500">Seats</span>
+          <span className="text-xs text-ink-500">{t('gym.sessions.seats')}</span>
           <button
             disabled={busy || slot.maxClients <= Math.max(1, slot.bookedCount)}
             onClick={() => onCapacity(slot.maxClients - 1)}
@@ -280,11 +285,11 @@ function SlotRow({
         </div>
 
         {slot.bookedCount > 0 ? (
-          <span className="text-[11px] text-ink-400">Booked — cancel the session to free it</span>
+          <span className="text-[11px] text-ink-400">{t('gym.sessions.bookedLocked')}</span>
         ) : editable ? (
           <button disabled={busy} onClick={onDelete}
             className="text-xs font-semibold text-red-600 disabled:opacity-60">
-            {busy ? 'Working…' : 'Remove slot'}
+            {busy ? t('common.working') : t('gym.sessions.removeSlot')}
           </button>
         ) : (
           <span className="text-[11px] text-ink-400">

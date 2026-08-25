@@ -82,7 +82,7 @@ export function AdminGymTours() {
             <div className="space-y-2">
               {filtered.map(g => (
                 <Card key={g.id} className="flex items-center justify-between gap-3">
-                  <button className="text-left flex-1 min-w-0" onClick={() => setSelected(g)}>
+                  <button className="text-start flex-1 min-w-0" onClick={() => setSelected(g)}>
                     <p className="font-medium text-ink-900 text-sm truncate">{g.businessName}</p>
                     <p className="text-xs text-ink-500 truncate">{g.area ?? g.city}</p>
                   </button>
@@ -298,7 +298,7 @@ function GymTourEditor({ gym, onBack }: { gym: GymResponse; onBack: () => void }
             <div className="space-y-2">
               {areas.map(a => (
                 <Card key={a.id} className="flex items-center justify-between">
-                  <button className="text-left flex-1" onClick={() => setPreviewingId(a.id)}>
+                  <button className="text-start flex-1" onClick={() => setPreviewingId(a.id)}>
                     <p className="font-medium text-ink-900 text-sm">{a.areaName}</p>
                     <p className="text-xs text-ink-500">
                       Tap to preview{a.links.length > 0 ? ` · ${a.links.length} link${a.links.length !== 1 ? 's' : ''}` : ''}

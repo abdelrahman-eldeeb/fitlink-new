@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Check } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
@@ -8,6 +9,7 @@ import { Button } from '../../components/Button'
 import { ErrorBanner } from '../../components/Spinner'
 import { useAuth } from '../../context/AuthContext'
 import { allFilled } from '../../lib/form'
+import { clearPendingGoogleSignup, getPendingGoogleSignup } from '../../lib/googleSignup'
 import { authApi } from '../../api/auth'
 import { gymsApi } from '../../api/gyms'
 import { specialtiesApi } from '../../api/specialties'
@@ -19,12 +21,15 @@ import {
 import type { GymResponse, Specialty, TrainingHistoryEntry } from '../../types'
 
 export function RegisterCoach() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
-  const { googleId, completeSession } = useAuth()
+  const { completeSession } = useAuth()
+  /* Verified Google identity carried from sign-in — see RegisterClient. */
+  const [googleSignup] = useState(() => getPendingGoogleSignup())
 
   // Basic fields
-  const [fullName, setFullName]                       = useState('')
-  const [email, setEmail]                             = useState('')
+  const [fullName, setFullName]                       = useState(googleSignup?.profile.fullName ?? '')
+  const [email, setEmail]                             = useState(googleSignup?.profile.email ?? '')
   const [phoneNumber, setPhoneNumber]                 = useState('')
   const [password, setPassword]                       = useState('')
   const [dateOfBirth, setDateOfBirth]                 = useState('')
@@ -35,6 +40,7 @@ export function RegisterCoach() {
   const [experienceDescription, setExperienceDescription] = useState('')
   const [offersOnline, setOffersOnline]               = useState(false)
   const [certFile, setCertFile]                       = useState<File | null>(null)
+  const [nutritionCertFile, setNutritionCertFile]     = useState<File | null>(null)
   const [specialties, setSpecialties]                 = useState<Specialty[]>([])
   const [selectedSpecialties, setSelectedSpecialties] = useState<Set<number>>(new Set())
 
@@ -67,7 +73,9 @@ export function RegisterCoach() {
      ranks on the years derived from the history, and search and
      recommendations both match on specialties. */
   const complete =
-    allFilled(fullName, email, phoneNumber, dateOfBirth, gender, password)
+    (googleSignup
+      ? allFilled(fullName, email, phoneNumber, dateOfBirth, gender)
+      : allFilled(fullName, email, phoneNumber, dateOfBirth, gender, password))
     && gymChoiceComplete
     && trainingHistoryComplete(trainingHistory)
     && certFile != null
@@ -116,25 +124,28 @@ export function RegisterCoach() {
     e.preventDefault()
     // Kept as a backstop: a disabled submit button doesn't stop every browser
     // from submitting on Enter from inside a field.
-    if (!gender) { setError('Please select a gender.'); return }
-    if (isAffiliated === null) { setError('Please specify whether you are affiliated with a gym.'); return }
+    if (!gender) { setError(t('auth.register.gym.pickGender')); return }
+    if (isAffiliated === null) { setError(t('auth.register.coach.pickAffiliation')); return }
     if (isAffiliated && !selectedGym && !isOtherGym) {
-      setError('Please select a gym or choose "My gym is not listed".'); return
+      setError(t('auth.register.coach.pickGym')); return
     }
     if (isAffiliated && isOtherGym && !otherGymName.trim()) {
-      setError('Please enter your gym name.'); return
+      setError(t('auth.register.coach.enterGymName')); return
     }
     if (!trainingHistoryComplete(trainingHistory)) {
-      setError('Add at least one place you have trained, with valid years.'); return
+      setError(t('auth.register.coach.needTrainingHistory')); return
     }
-    if (!certFile) { setError('Please attach your certification document.'); return }
-    if (selectedSpecialties.size === 0) { setError('Select at least one specialty.'); return }
+    if (!certFile) { setError(t('auth.register.coach.needCert')); return }
+    if (selectedSpecialties.size === 0) { setError(t('auth.register.coach.needSpecialty')); return }
     setSubmitting(true); setError(null)
     try {
       const certificationPdf = await readFileAsDataUrl(certFile)
+      const nutritionCertificationPdf = nutritionCertFile
+        ? await readFileAsDataUrl(nutritionCertFile)
+        : null
       const user = await authApi.registerCoach({
-        googleId: googleId!,
-        password,
+        googleIdToken: googleSignup?.idToken ?? null,
+        password: googleSignup ? null : password,
         email,
         fullName,
         phoneNumber,
@@ -145,6 +156,7 @@ export function RegisterCoach() {
         trainingHistory,
         experienceDescription: experienceDescription || null,
         certificationPdf,
+        nutritionCertificationPdf,
         isIndependent: !isAffiliated,
         offersOnline,
         city: city || null,
@@ -152,29 +164,30 @@ export function RegisterCoach() {
         affiliatedGymName: isOtherGym ? otherGymName.trim() : null,
         specialtyIds: [...selectedSpecialties],
       })
+      clearPendingGoogleSignup()
       await completeSession(user)
       navigate('/coach/home', { replace: true })
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Registration failed. Try again.')
+      setError(err instanceof ApiError ? err.message : t('auth.register.failed'))
     } finally { setSubmitting(false) }
   }
 
   return (
     <div className="app-page overflow-y-auto">
-      <TopHeader title="Join as a Coach" subtitle="Needs admin approval" />
+      <TopHeader title={t('auth.register.coach.title')} subtitle={t('auth.register.gym.subtitle')} />
       {error && <ErrorBanner message={error} />}
       <form onSubmit={handleSubmit} className="px-5 pt-2 space-y-4 pb-10">
 
-        <TextField label="Full name" required value={fullName} onChange={e => setFullName(e.target.value)} />
-        <TextField label="Email" type="email" required value={email} onChange={e => setEmail(e.target.value)} />
-        <TextField label="Phone number" required value={phoneNumber} onChange={e => setPhoneNumber(e.target.value)} />
-        <TextField label="Date of birth" type="date" required value={dateOfBirth} onChange={e => setDateOfBirth(e.target.value)} />
-        <SelectField label="Gender" required value={gender} onChange={e => setGender(e.target.value as 'male' | 'female')}>
-          <option value="">Select gender…</option>
-          <option value="male">Male</option>
-          <option value="female">Female</option>
+        <TextField label={t('auth.field.fullName')} required value={fullName} onChange={e => setFullName(e.target.value)} />
+        <TextField label={t('auth.field.email')} type="email" required value={email} onChange={e => setEmail(e.target.value)} />
+        <TextField label={t('auth.field.phone')} required value={phoneNumber} onChange={e => setPhoneNumber(e.target.value)} />
+        <TextField label={t('auth.field.dateOfBirth')} type="date" required value={dateOfBirth} onChange={e => setDateOfBirth(e.target.value)} />
+        <SelectField label={t('auth.field.gender')} required value={gender} onChange={e => setGender(e.target.value as 'male' | 'female')}>
+          <option value="">{t('auth.field.selectGender')}</option>
+          <option value="male">{t('gender.male')}</option>
+          <option value="female">{t('gender.female')}</option>
         </SelectField>
-        <TextField label="City" value={city} onChange={e => setCity(e.target.value)} />
+        <TextField label={t('auth.field.city')} value={city} onChange={e => setCity(e.target.value)} />
         {/* Years of experience is no longer typed in — it is derived from these
             entries server-side, so the two can never disagree. */}
         <TrainingHistoryEditor
@@ -182,12 +195,12 @@ export function RegisterCoach() {
           gyms={allGyms}
           onChange={setTrainingHistory}
         />
-        <TextArea label="Experience description" value={experienceDescription} onChange={e => setExperienceDescription(e.target.value)} />
-        <TextArea label="Bio" value={bio} onChange={e => setBio(e.target.value)} />
+        <TextArea label={t('auth.field.experienceDescription')} value={experienceDescription} onChange={e => setExperienceDescription(e.target.value)} />
+        <TextArea label={t('auth.field.bio')} value={bio} onChange={e => setBio(e.target.value)} />
 
         {/* ── Gym affiliation ── */}
         <div>
-          <p className="text-sm font-medium text-ink-700 mb-2">Are you affiliated with a gym?</p>
+          <p className="text-sm font-medium text-ink-700 mb-2">{t('auth.register.coach.affiliatedQuestion')}</p>
           <div className="flex gap-2">
             {([true, false] as const).map(v => (
               <button key={String(v)} type="button"
@@ -200,7 +213,7 @@ export function RegisterCoach() {
                     ? 'bg-brand-fill text-on-fill border-border-brand'
                     : 'border-ink-300 text-ink-700'
                 }`}>
-                {v ? 'Yes' : 'No'}
+                {t(v ? 'common.yes' : 'common.no')}
               </button>
             ))}
           </div>
@@ -212,12 +225,12 @@ export function RegisterCoach() {
             {!isOtherGym && (
               <>
                 <TextField
-                  label="Search for your gym"
+                  label={t('auth.register.coach.searchGym')}
                   value={gymSearch}
                   onChange={e => { setGymSearch(e.target.value); setSelectedGym(null) }}
-                  placeholder="Type gym name or city…"
+                  placeholder={t('auth.register.coach.searchGymPlaceholder')}
                 />
-                {searchingGyms && <p className="text-xs text-ink-500">Searching…</p>}
+                {searchingGyms && <p className="text-xs text-ink-500">{t('auth.register.coach.searching')}</p>}
 
                 {/* Gym results */}
                 {gymResults.length > 0 && !selectedGym && (
@@ -226,12 +239,12 @@ export function RegisterCoach() {
                       <button key={g.id} type="button"
                         onClick={() => { setSelectedGym(g); setGymResults([]) }}
                         className="w-full flex justify-between items-center px-4 py-3
-                                   hover:bg-surface-tint-1 border-b border-ink-100 last:border-0 text-left">
+                                   hover:bg-surface-tint-1 border-b border-ink-100 last:border-0 text-start">
                         <div>
                           <p className="text-sm font-medium text-ink-900">{g.businessName}</p>
                           <p className="text-xs text-ink-500">{g.city}</p>
                         </div>
-                        <span className="text-xs text-brand font-semibold">Select</span>
+                        <span className="text-xs text-brand font-semibold">{t('auth.register.coach.select')}</span>
                       </button>
                     ))}
                   </div>
@@ -247,7 +260,7 @@ export function RegisterCoach() {
                     </div>
                     <button type="button" onClick={() => setSelectedGym(null)}
                       className="text-xs text-red-600 font-semibold">
-                      Change
+                      {t('auth.register.coach.change')}
                     </button>
                   </div>
                 )}
@@ -257,7 +270,7 @@ export function RegisterCoach() {
             {/* Other gym input */}
             {isOtherGym && (
               <TextField
-                label="Your gym's name"
+                label={t('auth.register.coach.yourGymName')}
                 required
                 value={otherGymName}
                 onChange={e => setOtherGymName(e.target.value)}
@@ -271,9 +284,11 @@ export function RegisterCoach() {
                 setSelectedGym(null); setGymSearch(''); setGymResults([])
               }}
               className="text-xs font-semibold text-brand">
+              {/* The arrow is part of the string so the translator can put it
+                  on the side the language actually reads toward. */}
               {isOtherGym
-                ? '← Search gyms on FitLink instead'
-                : "My gym isn't listed here →"}
+                ? t('auth.register.coach.searchInstead')
+                : t('auth.register.coach.notListed')}
             </button>
           </div>
         )}
@@ -284,11 +299,11 @@ export function RegisterCoach() {
         {specialties.length > 0 && (
           <div>
             <p className="text-sm font-medium text-ink-700 mb-1.5">
-              What do you specialize in?
-              <span className="text-red-500 ml-0.5" aria-hidden>*</span>
+              {t('auth.register.coach.specialtiesTitle')}
+              <span className="text-red-500 ms-0.5" aria-hidden>*</span>
             </p>
             <p className="text-xs text-ink-500 mb-2">
-              Pick at least one. Clients find you by these.
+              {t('auth.register.coach.specialtiesHint')}
             </p>
             <div className="flex flex-wrap gap-2">
               {specialties.map(s => (
@@ -309,8 +324,8 @@ export function RegisterCoach() {
         {/* Certification upload */}
         <label className="block">
           <span className="text-sm font-medium text-ink-700 mb-1.5 block">
-            Certification document (PDF or photo)
-            <span className="text-red-500 ml-0.5" aria-hidden>*</span>
+            {t('auth.register.coach.certLabel')}
+            <span className="text-red-500 ms-0.5" aria-hidden>*</span>
           </span>
           <input type="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.webp"
             onChange={e => setCertFile(e.target.files?.[0] ?? null)}
@@ -322,15 +337,38 @@ export function RegisterCoach() {
           )}
         </label>
 
+        {/* Optional nutrition certificate. Reviewed on its own track — leaving
+            it out never holds up the coach's own approval, and it can be added
+            from the profile at any time later. */}
+        <label className="block">
+          <span className="text-sm font-medium text-ink-700 mb-1.5 block">
+            {t('auth.register.coach.nutritionCertLabel')}
+          </span>
+          <input type="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.webp"
+            onChange={e => setNutritionCertFile(e.target.files?.[0] ?? null)}
+            className="text-sm text-ink-700" />
+          <p className="text-xs text-ink-500 mt-1">
+            {t('auth.register.coach.nutritionCertHint')}
+          </p>
+          {nutritionCertFile && (
+            <p className="text-xs text-brand mt-1 inline-flex items-center gap-1">
+              <Check className="w-3.5 h-3.5" /> {nutritionCertFile.name}
+            </p>
+          )}
+        </label>
+
         <label className="flex items-center gap-2 text-sm text-ink-700">
           <input type="checkbox" checked={offersOnline}
             onChange={e => setOffersOnline(e.target.checked)} className="w-4 h-4" />
-          I also offer online sessions
+          {t('auth.register.coach.offersOnline')}
         </label>
 
-        <PasswordField label="Password" required value={password} onChange={setPassword} />
+        {/* Google is the credential on a Google signup — see RegisterClient. */}
+        {!googleSignup && (
+          <PasswordField label={t('auth.field.password')} required value={password} onChange={setPassword} />
+        )}
         <Button type="submit" fullWidth loading={submitting} disabled={!complete}>
-          {submitting ? 'Submitting…' : 'Submit for approval'}
+          {submitting ? t('common.submitting') : t('auth.register.gym.submit')}
         </Button>
       </form>
     </div>

@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react'
+import { useFormat } from '../lib/format'
+import { useTranslation } from 'react-i18next'
 import { CreditCard } from 'lucide-react'
 import { TopHeader } from './TopHeader'
 import { Card } from './Card'
@@ -29,6 +31,8 @@ export function CardPaymentScreen({
   onPay: () => Promise<void>
   children?: ReactNode
 }) {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const [paying, setPaying] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -37,7 +41,7 @@ export function CardPaymentScreen({
     try {
       await onPay()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Payment failed — try again.')
+      setError(err instanceof ApiError ? err.message : t('payment.failed'))
     } finally {
       setPaying(false)
     }
@@ -55,7 +59,7 @@ export function CardPaymentScreen({
         </Card>
 
         <Card>
-          <p className="text-sm text-ink-500 mb-1">Total due</p>
+          <p className="text-sm text-ink-500 mb-1">{t('payment.totalDue')}</p>
           <p className="text-3xl font-bold text-brand">
             EGP {Number(amount).toFixed(2)}
           </p>
@@ -66,15 +70,15 @@ export function CardPaymentScreen({
         <Card className="flex items-center gap-3 bg-ink-50">
           <CreditCard className="w-6 h-6 text-brand flex-shrink-0" />
           <div>
-            <p className="text-sm font-semibold text-ink-900">Visa — Online payment</p>
-            <p className="text-xs text-ink-500">Processed securely via Paymob</p>
+            <p className="text-sm font-semibold text-ink-900">{t('payment.visaOnline')}</p>
+            <p className="text-xs text-ink-500">{t('payment.viaPaymob')}</p>
           </div>
         </Card>
       </div>
 
       <div className="px-5 pb-6 pt-3 border-t border-ink-100">
         <Button fullWidth loading={paying} onClick={handlePay}>
-          {paying ? 'Processing…' : `Pay EGP ${Number(amount).toFixed(2)}`}
+          {paying ? t('payment.processing') : t('payment.pay', { amount: fmt.egp(Number(amount)) })}
         </Button>
       </div>
     </div>

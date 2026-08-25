@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { buttonClass } from './Button'
 
 interface ErrorFix {
@@ -33,9 +34,10 @@ interface ErrorModalProps {
  */
 export function ErrorModal({
   open, title, message, fix,
-  dismissLabel = 'Not now',
+  dismissLabel,
   onDismiss,
 }: ErrorModalProps) {
+  const { t } = useTranslation()
   if (!open) return null
 
   return (
@@ -54,7 +56,7 @@ export function ErrorModal({
             onClick={onDismiss}
             className={buttonClass({ variant: 'ghost', className: 'flex-1 h-11' })}
           >
-            {dismissLabel}
+            {dismissLabel ?? t('common.notNow')}
           </button>
           {fix && (
             fix.to ? (

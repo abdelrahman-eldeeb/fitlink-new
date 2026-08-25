@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Trans, useTranslation } from 'react-i18next'
 import { Check } from 'lucide-react'
 import { Button } from './Button'
 import { RatingSkipRow } from './RatingSkipRow'
@@ -28,6 +29,7 @@ export function ClassRatingPopup({
   onSkip: () => void
   onDontRemind: () => void
 }) {
+  const { t } = useTranslation()
   const [stars, setStars] = useState(0)
   const [reviewText, setReviewText] = useState('')
   const lowRating = isLowRating(stars)
@@ -45,20 +47,25 @@ export function ClassRatingPopup({
   return (
     <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
       <div className="bg-surface rounded-card w-full p-6 shadow-xl">
-        <p className="font-bold text-ink-900 text-center mb-1">How was your class?</p>
+        <p className="font-bold text-ink-900 text-center mb-1">{t('rating.howWasClass')}</p>
         {/* Which class — the popup can fire days later, or for one of several
             the client attended, so naming it is the difference between a
             considered rating and a guess. */}
         <p className="text-sm text-ink-500 text-center mb-1">{className} · {gymName}</p>
         <p className="text-sm text-ink-500 text-center mb-4">
-          Your feedback helps other clients choose.
+          {t('rating.classFeedbackHint')}
         </p>
         {/* The one star value is recorded against both the gym and the coach who
             ran the class, so say so rather than letting it look gym-only. */}
         {coachName && (
           <p className="text-xs text-ink-500 text-center mb-4">
-            This rates the gym and <span className="font-medium text-ink-700">{coachName}</span>,
-            who ran the class.
+            {/* One Trans string: the coach's name sits on the other side of
+                the clause in Arabic, so it cannot be spliced in mid-sentence. */}
+            <Trans
+              i18nKey="rating.ratesGymAndCoach"
+              values={{ name: coachName }}
+              components={{ 1: <span className="font-medium text-ink-700" /> }}
+            />
           </p>
         )}
         <div className="flex justify-center mb-4">
@@ -69,7 +76,7 @@ export function ClassRatingPopup({
             <textarea
               value={reviewText}
               onChange={e => setReviewText(e.target.value)}
-              placeholder="Optional written review…"
+              placeholder={t('rating.reviewPlaceholder')}
               rows={3}
               className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
                          focus:border-border-brand mb-1 resize-none"
@@ -84,16 +91,16 @@ export function ClassRatingPopup({
         )}
         <div className="space-y-3">
           <Button fullWidth loading={busy} disabled={stars === 0} onClick={() => onSubmit(stars, reviewText)}>
-            {busy ? 'Submitting…' : (
+            {busy ? t('common.submitting') : (
               <span className="inline-flex items-center justify-center gap-1.5">
-                <Check className="w-4 h-4" /> Submit rating
+                <Check className="w-4 h-4" /> {t('rating.submit')}
               </span>
             )}
           </Button>
           {lowRating && (
             <Button fullWidth variant="outline" disabled={busy}
               onClick={() => onSubmitAndReport(stars, reviewText)}>
-              Submit and report an issue
+              {t('rating.submitAndReportIssue')}
             </Button>
           )}
           <RatingSkipRow onSkip={onSkip} onDontRemind={onDontRemind} />

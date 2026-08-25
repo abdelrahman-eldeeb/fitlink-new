@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { CardPaymentScreen } from '../components/CardPaymentScreen'
 import { useAuth } from '../context/AuthContext'
 import { penaltyApi } from '../api/penalty'
@@ -12,6 +13,7 @@ import { penaltyApi } from '../api/penalty'
  * that sent them here is shown.
  */
 export function PenaltyPay({ payer }: { payer: 'COACH' | 'GYM' }) {
+  const { t } = useTranslation()
   const { profileId } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -30,9 +32,9 @@ export function PenaltyPay({ payer }: { payer: 'COACH' | 'GYM' }) {
 
   return (
     <CardPaymentScreen
-      title="Pay Penalty"
-      description="Paying off"
-      label="Outstanding penalty balance"
+      title={t('penaltyPay.title')}
+      description={t('client.pay.payingOff')}
+      label={t('penaltyPay.label')}
       amount={owed}
       onPay={handlePay}
     />

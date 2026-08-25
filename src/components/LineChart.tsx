@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 interface LineChartProps {
   points: { label: string; value: number }[]
   unit?: string
@@ -13,8 +14,9 @@ interface LineChartProps {
  * for without introducing another package that could break the same way.
  */
 export function LineChart({ points, unit = '', color = '#0D9488' }: LineChartProps) {
+  const { t } = useTranslation()
   if (points.length === 0) {
-    return <p className="text-sm text-ink-500 text-center py-8">No data yet.</p>
+    return <p className="text-sm text-ink-500 text-center py-8">{t('chart.noData')}</p>
   }
 
   const width = 320

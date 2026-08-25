@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Button } from './Button'
 import { useToast } from './Toast'
 import { ApiError } from '../api/client'
@@ -47,6 +48,7 @@ export function WorkingHoursEditor({
   onlineOnly?: boolean
   onSaved?: () => void
 }) {
+  const { t } = useTranslation()
   const visibleModes = onlineOnly ? (['ONLINE'] as DeliveryMode[]) : MODES
   const [activeMode, setActiveMode] = useState<DeliveryMode>(visibleModes[0])
   const [state, setState] = useState<Record<DeliveryMode, ModeState>>({
@@ -106,10 +108,10 @@ export function WorkingHoursEditor({
     )
     try {
       await workingHoursApi.set(coachProfileId, entries)
-      showToast('Working hours saved — slots generated')
+      showToast(t('workingHours.saved'))
       onSaved?.()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not save your working hours.')
+      setError(err instanceof ApiError ? err.message : t('workingHours.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -120,8 +122,7 @@ export function WorkingHoursEditor({
   return (
     <div className="space-y-3 pt-3">
       <p className="text-xs text-ink-500">
-        Set the hours you work; we split them into bookable slots of the length
-        you choose. A leftover tail becomes a shorter final slot.
+        {t('workingHours.intro')}
       </p>
 
       {error && <p className="text-xs text-red-600">{error}</p>}
@@ -135,7 +136,7 @@ export function WorkingHoursEditor({
                   ? 'bg-brand-fill text-on-fill border-border-brand'
                   : 'border-ink-300 text-ink-700'
               }`}>
-              {mode === 'IN_PERSON' ? 'In person' : 'Online'}
+              {t(mode === 'IN_PERSON' ? 'deliveryMode.inPerson' : 'deliveryMode.online')}
             </button>
           ))}
         </div>
@@ -143,20 +144,20 @@ export function WorkingHoursEditor({
 
       <div className="flex items-center justify-between gap-3 pb-3 border-b border-ink-100">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-ink-700">Slot length</p>
-          <p className="text-[11px] text-ink-400">Each shift is divided into slots this long.</p>
+          <p className="text-sm font-medium text-ink-700">{t('workingHours.slotLength')}</p>
+          <p className="text-[11px] text-ink-400">{t('workingHours.slotLengthHint')}</p>
         </div>
         <select value={m.slotDuration}
           onChange={e => patchMode(activeMode, { slotDuration: e.target.value })}
           className="h-9 px-2 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand">
-          {DURATIONS.map(d => <option key={d} value={d}>{d} min</option>)}
+          {DURATIONS.map(d => <option key={d} value={d}>{t('workingHours.minutes', { count: d })}</option>)}
         </select>
       </div>
 
       <div className="flex items-center justify-between gap-3 pb-3 border-b border-ink-100">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-ink-700">Clients per slot</p>
-          <p className="text-[11px] text-ink-400">1 keeps them individual sessions.</p>
+          <p className="text-sm font-medium text-ink-700">{t('workingHours.clientsPerSlot')}</p>
+          <p className="text-[11px] text-ink-400">{t('workingHours.clientsPerSlotHint')}</p>
         </div>
         <input type="number" min={1} value={m.maxClients}
           onChange={e => patchMode(activeMode, { maxClients: e.target.value })}
@@ -174,7 +175,7 @@ export function WorkingHoursEditor({
                 className={`w-16 h-11 rounded-pill text-xs font-semibold border flex-shrink-0 ${
                   d.enabled ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-500'
                 }`}>
-                {day.slice(0, 3)}
+                {t(`weekday.short.${day}`)}
               </button>
               <input type="time" value={d.startTime} disabled={!d.enabled}
                 onChange={e => patchDay(activeMode, day, { startTime: e.target.value })}
@@ -190,7 +191,7 @@ export function WorkingHoursEditor({
       </div>
 
       <Button fullWidth loading={saving} onClick={handleSave}>
-        {saving ? 'Saving…' : 'Save working hours'}
+        {saving ? t('common.saving') : t('workingHours.save')}
       </Button>
     </div>
   )

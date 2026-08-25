@@ -208,9 +208,11 @@ export function LocationPinIcon({ size = 16, color = '#64748B' }: { size?: numbe
   )
 }
 
+/* rtl-mirror (index.css): "back" points the other way in Arabic, so the arrow
+   flips with the layout instead of pointing forward. */
 export function ArrowLeftIcon({ size = 20, color = '#0F172A' }: { size?: number; color?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+    <svg className="rtl-mirror" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M19 12H5M12 5l-7 7 7 7" />
     </svg>
@@ -254,9 +256,11 @@ export function EyeOffIcon({ size = 20, color = '#64748B' }: { size?: number; co
   )
 }
 
+/* rtl-mirror (index.css): the "drill in" affordance points toward the end of
+   the line, which is the left edge in Arabic. */
 export function ChevronRightIcon({ size = 16, color = '#94A3B8' }: { size?: number; color?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+    <svg className="rtl-mirror" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M9 18l6-6-6-6" />
     </svg>

@@ -63,7 +63,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             key={toast.id}
             type="button"
             onClick={() => dismiss(toast.id)}
-            className={`pointer-events-auto w-full text-left rounded-xl px-4 py-3 text-sm font-medium
+            className={`pointer-events-auto w-full text-start rounded-xl px-4 py-3 text-sm font-medium
                         shadow-card-md flex items-center gap-2 ${
                           toast.variant === 'error' ? 'bg-danger-fill text-white' : 'bg-ink-900 text-surface'
                         }`}

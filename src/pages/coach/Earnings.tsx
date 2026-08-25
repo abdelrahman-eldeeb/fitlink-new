@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Download, Gift } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { PendingCashPayments } from '../../components/PendingCashPayments'
@@ -15,16 +17,12 @@ import { loyaltyApi } from '../../api/loyalty'
 import { ApiError } from '../../api/client'
 import type { CoachEarningsResponse, CoachOperationalStatsResponse, ReportPeriod, PerkAnalyticsResponse } from '../../types'
 
-const PERIODS: { value: ReportPeriod; label: string }[] = [
-  { value: 'WEEK', label: 'Week' },
-  { value: 'MONTH', label: 'Month' },
-  { value: 'YEAR', label: 'Year' },
-  { value: 'ALL', label: 'All-time' },
+const PERIODS: { value: ReportPeriod; labelKey: string }[] = [
+  { value: 'WEEK', labelKey: 'period.WEEK' },
+  { value: 'MONTH', labelKey: 'period.MONTH' },
+  { value: 'YEAR', labelKey: 'period.YEAR' },
+  { value: 'ALL', labelKey: 'period.ALL' },
 ]
-
-function formatEGP(n: number) {
-  return `EGP ${n.toFixed(2)}`
-}
 
 function StatCard({ label, value }: { label: string; value: string | number }) {
   return (
@@ -38,6 +36,8 @@ function StatCard({ label, value }: { label: string; value: string | number }) {
 /** US-29a/US-29b/US-31 — a coach's earnings breakdown + operational stats,
  *  with a PDF export of the earnings report. */
 export function CoachEarnings() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { profileId } = useAuth()
   const [period, setPeriod] = useState<ReportPeriod>('MONTH')
   const [perkAnalytics, setPerkAnalytics] = useState<PerkAnalyticsResponse[]>([])
@@ -49,13 +49,13 @@ export function CoachEarnings() {
     () => (profileId ? coachesApi.getEarnings(profileId, period) : null),
     [profileId, period],
     null as CoachEarningsResponse | null,
-    'Could not load your earnings.',
+    t('coach.earnings.loadFailed'),
   )
   const statsSection = useSection(
     () => (profileId ? coachesApi.getOperationalStats(profileId, period) : null),
     [profileId, period],
     null as CoachOperationalStatsResponse | null,
-    'Could not load your operational stats.',
+    t('coach.earnings.statsFailed'),
   )
   const earnings = earningsSection.data
   const stats = statsSection.data
@@ -67,14 +67,14 @@ export function CoachEarnings() {
 
   return (
     <div>
-      <TopHeader title="Earnings" subtitle="Your revenue and operational stats" showBack={false} />
+      <TopHeader title={t('nav.earnings')} subtitle={t('coach.earnings.subtitle')} showBack={false} />
       <div className="px-5 space-y-4 pb-8">
 
         {/* Cash a client said they would hand over but hasn't been confirmed
             yet — it isn't earnings until the coach says it arrived. */}
         {profileId && (
           <PendingCashPayments
-            title="Pending cash payments"
+            title={t('coach.earnings.pendingCash')}
             load={() => cashPaymentsApi.pendingSessionsForCoach(profileId)}
           />
         )}
@@ -85,7 +85,7 @@ export function CoachEarnings() {
               className={`flex-1 h-11 rounded-pill text-xs font-medium border ${
                 period === p.value ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
               }`}>
-              {p.label}
+              {t(p.labelKey)}
             </button>
           ))}
         </div>
@@ -94,40 +94,45 @@ export function CoachEarnings() {
           {earnings && (
           <>
             <Card className="!bg-brand-fill text-on-fill">
-              <p className="text-xs font-semibold uppercase opacity-80">Total earnings</p>
-              <p className="text-3xl font-bold mt-1">{formatEGP(earnings.totalEarnings)}</p>
+              <p className="text-xs font-semibold uppercase opacity-80">{t('coach.earnings.total')}</p>
+              <p className="text-3xl font-bold mt-1">{fmt.egp(earnings.totalEarnings)}</p>
             </Card>
 
             <div className="grid grid-cols-2 gap-3">
-              <StatCard label={`Sessions (${earnings.sessionCount})`} value={formatEGP(earnings.sessionEarnings)} />
-              <StatCard label={`Packages (${earnings.packageCount})`} value={formatEGP(earnings.packageEarnings)} />
+              <StatCard label={t("coach.earnings.sessionsN", { count: earnings.sessionCount })} value={fmt.egp(earnings.sessionEarnings)} />
+              <StatCard label={t("coach.earnings.packagesN", { count: earnings.packageCount })} value={fmt.egp(earnings.packageEarnings)} />
+              {/* Only an affiliated coach is ever staffed onto a class, so an
+                  independent one isn't shown a tile that reads zero forever. */}
+              {earnings.classCount > 0 && (
+                <StatCard label={t("coach.earnings.classesN", { count: earnings.classCount })} value={fmt.egp(earnings.classEarnings)} />
+              )}
             </div>
 
             <Card>
-              <p className="font-semibold text-ink-900 mb-2">Trend</p>
+              <p className="font-semibold text-ink-900 mb-2">{t('coach.earnings.trend')}</p>
               <LineChart points={earnings.trend.map(t => ({ label: t.label, value: t.amount }))} unit=" EGP" />
             </Card>
 
             <a href={coachesApi.earningsExportUrl(profileId!, period)} target="_blank" rel="noreferrer"
               className="w-full h-11 rounded-pill bg-ink-900 text-surface text-sm font-semibold
                          flex items-center justify-center gap-2">
-              <Download className="w-4 h-4" /> Export PDF
+              <Download className="w-4 h-4" /> {t('reports.exportPdf')}
             </a>
 
           </>
           )}
         </SectionBody>
 
-        <p className="font-bold text-ink-900 pt-2">Operational Stats</p>
+        <p className="font-bold text-ink-900 pt-2">{t('coach.earnings.operationalStats')}</p>
         <SectionBody section={statsSection} skeleton={<SkeletonStats tiles={4} />}>
           {stats && (
             <div className="grid grid-cols-2 gap-3">
-              <StatCard label="Total bookings" value={stats.totalBookings} />
-              <StatCard label="Completed" value={stats.completedCount} />
-              <StatCard label="Cancellation rate" value={`${stats.cancellationRatePercent}%`} />
-              <StatCard label="Cancelled" value={stats.cancelledCount} />
-              <StatCard label="Client roster" value={stats.clientRosterSize} />
-              <StatCard label="Active clients" value={stats.activeClientCount} />
+              <StatCard label={t('coach.earnings.totalBookings')} value={stats.totalBookings} />
+              <StatCard label={t('bookings.tab.completed')} value={stats.completedCount} />
+              <StatCard label={t('coach.earnings.cancellationRate')} value={`${stats.cancellationRatePercent}%`} />
+              <StatCard label={t('status.CANCELLED')} value={stats.cancelledCount} />
+              <StatCard label={t('coach.earnings.clientRoster')} value={stats.clientRosterSize} />
+              <StatCard label={t('coach.earnings.activeClients')} value={stats.activeClientCount} />
             </div>
           )}
         </SectionBody>
@@ -136,7 +141,7 @@ export function CoachEarnings() {
             {perkAnalytics.length > 0 && (
               <div>
                 <p className="font-bold text-ink-900 pt-2 mb-2 inline-flex items-center gap-1.5">
-                  <Gift className="w-4 h-4 text-brand" /> Loyalty Perks
+                  <Gift className="w-4 h-4 text-brand" /> {t('reports.loyaltyPerks')}
                 </p>
                 <div className="space-y-2">
                   {perkAnalytics.map(p => (
@@ -144,7 +149,7 @@ export function CoachEarnings() {
                       <div className="flex justify-between items-start">
                         <div>
                           <p className="font-semibold text-ink-900">{p.perkName}</p>
-                          <p className="text-xs text-ink-500">{p.pointCost} points</p>
+                          <p className="text-xs text-ink-500">{t('coach.earnings.points', { count: p.pointCost })}</p>
                         </div>
                         <p className="text-sm font-bold text-brand">
                           {p.redemptionCount}{p.redemptionLimit ? `/${p.redemptionLimit}` : ''}
@@ -155,7 +160,7 @@ export function CoachEarnings() {
                           {p.redeemers.map((r, i) => (
                             <div key={i} className="flex justify-between text-xs text-ink-500">
                               <span>{r.clientFullName}</span>
-                              <span>{new Date(r.redeemedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
+                              <span>{fmt.date(r.redeemedAt, { month: 'short', day: 'numeric' })}</span>
                             </div>
                           ))}
                         </div>

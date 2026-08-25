@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { CardPaymentScreen } from '../../components/CardPaymentScreen'
@@ -45,6 +46,7 @@ interface PendingState {
 }
 
 export function ClientPay() {
+  const { t } = useTranslation()
   const { bookingId } = useParams()
   const navigate      = useNavigate()
   const location      = useLocation()
@@ -93,7 +95,7 @@ export function ClientPay() {
   // button with it, which strands the user mid-flow.
   if (loading) return (
     <div>
-      <TopHeader title="Payment" />
+      <TopHeader title={t('client.pay.title')} />
       <div className="px-5 pt-1"><SkeletonList rows={2} /></div>
     </div>
   )
@@ -108,9 +110,9 @@ export function ClientPay() {
 
   return (
     <CardPaymentScreen
-      title="Payment"
-      description={pendingState?.pendingPenalty ? 'Paying off'
-        : pendingState?.pendingClass ? 'Class' : 'Session'}
+      title={t('client.pay.title')}
+      description={t(pendingState?.pendingPenalty ? 'client.pay.payingOff'
+        : pendingState?.pendingClass ? 'client.pay.class' : 'client.pay.session')}
       label={sessionLabel ?? ''}
       amount={Number(displayPrice)}
       onPay={handlePay}

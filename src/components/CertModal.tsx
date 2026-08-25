@@ -1,4 +1,5 @@
 import type { CertificationResponse } from '../api/certifications'
+import { useTranslation } from 'react-i18next'
 
 /**
  * Full-screen viewer for a certification document.
@@ -16,6 +17,7 @@ export function CertModal({
   cert: CertificationResponse
   onClose: () => void
 }) {
+  const { t } = useTranslation()
   const isImage = cert?.pdfData?.startsWith('data:image/') ?? false
 
   return (
@@ -33,7 +35,7 @@ export function CertModal({
           <iframe src={cert.pdfData} title={cert.title}
             className="w-full h-full border-none" style={{ minHeight: '80vh' }} />
         ) : (
-          <p className="text-sm text-ink-500 mt-8">Document not available.</p>
+          <p className="text-sm text-ink-500 mt-8">{t('cert.notAvailable')}</p>
         )}
       </div>
     </div>

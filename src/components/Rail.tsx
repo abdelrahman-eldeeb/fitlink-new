@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 
 /**
  * A horizontally scrolling row of cards under a titled header — the shape the
@@ -19,6 +20,7 @@ export function Rail({
   seeAllTo?: string
   children: React.ReactNode
 }) {
+  const { t } = useTranslation()
   return (
     <section className="mt-7 first:mt-5">
       <div className="px-5 flex items-baseline justify-between gap-3">
@@ -31,7 +33,7 @@ export function Rail({
             to={seeAllTo}
             className="text-xs font-semibold text-brand whitespace-nowrap py-2 -my-2"
           >
-            See all →
+            {t('common.seeAll')}
           </Link>
         )}
       </div>

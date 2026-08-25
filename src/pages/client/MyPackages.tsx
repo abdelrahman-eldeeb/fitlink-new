@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { ClipboardList } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
+import { RefundIssuedText } from '../../components/RefundIssuedText'
 import { CardRating } from '../../components/CardRating'
 import { EmptyState } from '../../components/EmptyState'
 import { ErrorBanner } from '../../components/Spinner'
 import { PromptModal } from '../../components/PromptModal'
+import { PackageRequestActions } from '../../components/PackageRequestActions'
 import { SkeletonList } from '../../components/Skeleton'
 import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
@@ -22,6 +26,8 @@ function formatEGP(p: number | string) {
 }
 
 export function ClientMyPackages() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { profileId, user } = useAuth()
   const [packages, setPackages] = useState<ClientPackageResponse[]>([])
   const [bookings, setBookings] = useState<BookingResponse[]>([])
@@ -38,7 +44,7 @@ export function ClientMyPackages() {
   useEffect(() => {
     if (!profileId) return
     packagesApi.listForClient(profileId).then(setPackages)
-      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load your packages.'))
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : t('client.packages.loadFailed')))
       .finally(() => setLoading(false))
   }, [profileId, reloadKey])
 
@@ -71,16 +77,16 @@ export function ClientMyPackages() {
     setDisputePackageId(null)
     try {
       await disputesApi.raise({ clientPackageId: id, raisedByUserId: user.id, reason })
-      showToast('Issue reported')
+      showToast(t('rating.issueReported'))
       setReloadKey(k => k + 1)
-    } catch { showToast('Could not submit issue.', 'error') }
+    } catch { showToast(t('client.packages.issueFailed'), 'error') }
   }
 
   // Keeps the header (and its back button) on screen while the page's own
   // shape loads, instead of blanking to a centred spinner.
   if (loading) return (
     <div>
-      <TopHeader title="My Packages" />
+      <TopHeader title={t('client.profile.myPackages.title')} />
       <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
     </div>
   )
@@ -91,7 +97,7 @@ export function ClientMyPackages() {
 
   return (
     <div>
-      <TopHeader title="My Packages" />
+      <TopHeader title={t('client.profile.myPackages.title')} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 pb-8">
         {/* A cash purchase isn't a package yet — it only becomes one once the
@@ -99,14 +105,14 @@ export function ClientMyPackages() {
             list below rather than looking usable. */}
         {awaitingConfirmation.length > 0 && (
           <div className="mb-4">
-            <p className="font-semibold text-ink-900 mb-2">Awaiting confirmation</p>
+            <p className="font-semibold text-ink-900 mb-2">{t('client.packages.awaiting')}</p>
             <div className="space-y-2">
               {awaitingConfirmation.map(p => (
                 <Card key={p.id} className="border-amber-200 bg-amber-50">
                   <div className="flex justify-between items-start mb-1">
                     <p className="font-semibold text-ink-900">{p.packageName}</p>
                     <span className="text-xs font-semibold px-2 py-0.5 rounded-pill bg-amber-100 text-amber-700">
-                      Pending
+                      {t('bookings.tab.pending')}
                     </span>
                   </div>
                   <p className="text-sm text-ink-500">with {p.coachName}</p>
@@ -121,9 +127,9 @@ export function ClientMyPackages() {
         )}
 
         {activePackages.length === 0 ? (
-          <EmptyState icon={<ClipboardList className="w-6 h-6 text-brand" />} title="No packages yet"
-            description="Buy a session bundle or time-based package from a coach's profile."
-            action={{ label: 'Find a coach', to: '/client/explore' }} />
+          <EmptyState icon={<ClipboardList className="w-6 h-6 text-brand" />} title={t('client.packages.empty')}
+            description={t('client.packages.emptyHint')}
+            action={{ label: t('client.home.findCoach'), to: '/client/explore' }} />
         ) : (
           <div className="space-y-3">
             {activePackages.map(p => {
@@ -137,30 +143,38 @@ export function ClientMyPackages() {
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-pill ${
                       expired || exhausted ? 'bg-ink-100 text-ink-500' : 'bg-surface-tint-2 text-brand'
                     }`}>
-                      {expired ? 'Expired' : exhausted ? 'Used up' : 'Active'}
+                      {t(expired ? 'client.packages.expired' : exhausted ? 'client.packages.usedUp' : 'client.packages.active')}
                     </span>
                   </div>
                   <p className="text-sm text-ink-500">
                     with {p.coachName}
                     {' · '}
                     <span className={p.isOnline ? 'text-brand' : 'text-ink-500'}>
-                      {p.isOnline ? 'Online' : 'In-person'}
+                      {t(p.isOnline ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
                     </span>
                   </p>
                   <p className="text-sm font-medium text-ink-900 mt-2">
                     {p.packageType === 'SESSION_COUNT'
-                      ? `${p.sessionsRemaining} session${p.sessionsRemaining !== 1 ? 's' : ''} remaining`
+                      ? t('client.packages.sessionsRemaining', { count: p.sessionsRemaining ?? 0 })
                       : p.expiresAt
-                        ? `Access until ${new Date(p.expiresAt).toLocaleDateString(undefined, {
-                            month: 'short', day: 'numeric', year: 'numeric',
-                          })}`
-                        : 'Unlimited access'}
+                        ? t('client.packages.accessUntil', {
+                            date: fmt.date(p.expiresAt, { month: 'short', day: 'numeric', year: 'numeric' }),
+                          })
+                        : t('client.packages.unlimited')}
                   </p>
                   <p className="text-xs text-ink-400 mt-1">
-                    Purchased {new Date(p.purchasedAt).toLocaleDateString(undefined, {
-                      month: 'short', day: 'numeric', year: 'numeric',
-                    })} · {formatEGP(p.pricePaid)}
+                    {t('client.packages.purchased', {
+                      date: fmt.date(p.purchasedAt, { month: 'short', day: 'numeric', year: 'numeric' }),
+                      amount: fmt.egp(Number(p.pricePaid)),
+                    })}
                   </p>
+                  {/* Only while the package is still usable — asking for a plan
+                      against one that has expired or run out would just bounce
+                      off the same rules the server applies. */}
+                  {!expired && !exhausted && !p.coachAssignmentPending && (
+                    <PackageRequestActions pkg={p} onDone={() => setReloadKey(k => k + 1)} />
+                  )}
+
                   {(rated != null || packageHasEnded(p, bookings)) && (
                     <CardRating
                       stars={rated}
@@ -171,7 +185,7 @@ export function ClientMyPackages() {
                       canReport
                       reported={!!disputes[p.id]}
                       onReport={() => setDisputePackageId(p.id)}
-                      prompt="Rate this package"
+                      prompt={t('rating.ratePackage')}
                       unavailable={!!ratingsError}
                       onRetry={reloadRatings}
                     />
@@ -182,7 +196,9 @@ export function ClientMyPackages() {
                     <p className={`text-xs font-semibold mt-1.5 ${
                       disputes[p.id].refundIssued ? 'text-brand' : 'text-amber-700'
                     }`}>
-                      Admin: {disputes[p.id].refundIssued ? 'Refund issued' : 'No refund'}
+                      {disputes[p.id].refundIssued
+                        ? <RefundIssuedText dispute={disputes[p.id]} />
+                        : t('dispute.noRefund')}
                     </p>
                   )}
                 </Card>
@@ -192,8 +208,8 @@ export function ClientMyPackages() {
         )}
       </div>
 
-      <PromptModal open={disputePackageId !== null} title="Report a package problem"
-        label="What went wrong with this package?"
+      <PromptModal open={disputePackageId !== null} title={t('client.packages.reportProblem')}
+        label={t('client.packages.whatWentWrong')}
         onCancel={() => setDisputePackageId(null)}
         onConfirm={handleRaiseDispute} />
     </div>

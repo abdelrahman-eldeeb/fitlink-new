@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown, Check } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 
 export interface DropdownOption<T extends string | number> {
   value: T
@@ -12,7 +13,7 @@ export interface DropdownOption<T extends string | number> {
  *  instead when a section just needs to show/hide everything it contains
  *  rather than pick a single value. */
 export function DropdownSelect<T extends string | number>({
-  label, value, options, onChange, placeholder = 'Choose…',
+  label, value, options, onChange, placeholder,
 }: {
   label?: string
   value: T | null
@@ -20,6 +21,7 @@ export function DropdownSelect<T extends string | number>({
   onChange: (value: T) => void
   placeholder?: string
 }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const selected = options.find(o => o.value === value)
 
@@ -34,8 +36,8 @@ export function DropdownSelect<T extends string | number>({
           open ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900 bg-surface'
         }`}
       >
-        <span className="truncate">{selected ? selected.label : placeholder}</span>
-        <ChevronDown className={`w-4 h-4 flex-shrink-0 ml-2 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <span className="truncate">{selected ? selected.label : (placeholder ?? t('common.choose'))}</span>
+        <ChevronDown className={`w-4 h-4 flex-shrink-0 ms-2 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
@@ -45,7 +47,7 @@ export function DropdownSelect<T extends string | number>({
               key={o.value}
               type="button"
               onClick={() => { onChange(o.value); setOpen(false) }}
-              className={`w-full flex items-center justify-between px-4 py-3 text-sm text-left
+              className={`w-full flex items-center justify-between px-4 py-3 text-sm text-start
                           border-b border-ink-100 last:border-0 transition-colors ${
                 o.value === value ? 'text-brand font-semibold bg-surface-tint-1' : 'text-ink-700'
               }`}

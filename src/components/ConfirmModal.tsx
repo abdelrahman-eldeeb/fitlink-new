@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Button } from './Button'
 
 interface ConfirmModalProps {
@@ -23,10 +24,13 @@ interface ConfirmModalProps {
  */
 export function ConfirmModal({
   open, title, message,
-  confirmLabel = 'Confirm', cancelLabel = 'Cancel',
+  confirmLabel, cancelLabel,
   destructive = false, busy = false,
   onCancel, onConfirm,
 }: ConfirmModalProps) {
+  // Defaults resolve through t() rather than sitting in the parameter list, so
+  // they follow the active language instead of freezing at module load.
+  const { t } = useTranslation()
   if (!open) return null
 
   return (
@@ -36,7 +40,7 @@ export function ConfirmModal({
         <p className="text-sm text-ink-600 leading-relaxed">{message}</p>
         <div className="flex gap-2 mt-4">
           <Button variant="ghost" className="flex-1 h-11" onClick={onCancel} disabled={busy}>
-            {cancelLabel}
+            {cancelLabel ?? t('common.cancel')}
           </Button>
           <button
             onClick={onConfirm}
@@ -48,7 +52,7 @@ export function ConfirmModal({
                             : 'bg-brand-fill text-on-fill'
                         }`}
           >
-            {busy ? 'Working…' : confirmLabel}
+            {busy ? t('common.working') : (confirmLabel ?? t('common.confirm'))}
           </button>
         </div>
       </div>

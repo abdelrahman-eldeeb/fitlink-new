@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { TextField, SelectField } from '../../components/Fields'
@@ -7,6 +8,7 @@ import { Button } from '../../components/Button'
 import { ErrorBanner } from '../../components/Spinner'
 import { useAuth } from '../../context/AuthContext'
 import { allFilled } from '../../lib/form'
+import { clearPendingGoogleSignup, getPendingGoogleSignup } from '../../lib/googleSignup'
 import { authApi } from '../../api/auth'
 import { gymsApi } from '../../api/gyms'
 import { ApiError } from '../../api/client'
@@ -19,11 +21,14 @@ const GOVERNORATES = [
 ]
 
 export function RegisterGym() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
-  const { googleId, completeSession } = useAuth()
+  const { completeSession } = useAuth()
+  /* Verified Google identity carried from sign-in — see RegisterClient. */
+  const [googleSignup] = useState(() => getPendingGoogleSignup())
 
-  const [fullName, setFullName] = useState('')
-  const [email, setEmail] = useState('')
+  const [fullName, setFullName] = useState(googleSignup?.profile.fullName ?? '')
+  const [email, setEmail] = useState(googleSignup?.profile.email ?? '')
   const [phoneNumber, setPhoneNumber] = useState('')
   const [password, setPassword] = useState('')
   const [dateOfBirth, setDateOfBirth] = useState('')
@@ -45,34 +50,51 @@ export function RegisterGym() {
     fullName, email, phoneNumber, dateOfBirth, gender,
     businessName, registrationNumber,
     buildingNumber, streetName, area, city, governorate,
-    password,
+    // No password to require when Google is the credential.
+    ...(googleSignup ? [] : [password]),
   )
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!gender) { setError('Please select a gender.'); return }
-    if (!governorate) { setError('Please select a governorate.'); return }
+    if (!gender) { setError(t('auth.register.gym.pickGender')); return }
+    if (!governorate) { setError(t('auth.register.gym.pickGovernorate')); return }
     const regPattern = /^[A-Za-z0-9/\-]{3,30}$/
     if (!regPattern.test(registrationNumber)) {
-      setError('Registration number: letters, digits, / or - only (3-30 characters).')
+      setError(t('auth.register.gym.regNumberInvalid'))
       return
     }
     setSubmitting(true)
     setError(null)
     try {
       await gymsApi.register({
-        googleId: googleId!, password, email, fullName, phoneNumber,
+        googleIdToken: googleSignup?.idToken ?? null,
+        password: googleSignup ? null : password,
+        email, fullName, phoneNumber,
         dateOfBirth, gender,
         businessName, registrationNumber,
         buildingNumber, streetName, area, city, governorate,
         googleMapsUrl: googleMapsUrl || null,
         latitude: null, longitude: null,
       })
-      const user = await authApi.loginWithPassword({ email, password })
+      /* Gym signup registers, then signs in to get the session. On a
+         Google signup there is no password to sign in WITH, so the same
+         verified token is used instead — the account was just created
+         with that identity linked, so this now resolves to SUCCESS. */
+      let user
+      if (googleSignup) {
+        const result = await authApi.googleSignIn(googleSignup.idToken)
+        if (result.outcome !== 'SUCCESS' || !result.user) {
+          throw new ApiError(409, t('auth.register.failed'), null)
+        }
+        user = await authApi.googleSession(googleSignup.idToken)
+      } else {
+        user = await authApi.loginWithPassword({ email, password })
+      }
+      clearPendingGoogleSignup()
       await completeSession(user)
       navigate('/gym/home', { replace: true })
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Registration failed. Try again.')
+      setError(err instanceof ApiError ? err.message : t('auth.register.failed'))
     } finally {
       setSubmitting(false)
     }
@@ -80,49 +102,56 @@ export function RegisterGym() {
 
   return (
     <div className="app-page overflow-y-auto">
-      <TopHeader title="Register Your Gym" subtitle="Needs admin approval" />
+      <TopHeader title={t('auth.register.gym.title')} subtitle={t('auth.register.gym.subtitle')} />
       {error && <ErrorBanner message={error} />}
       <form onSubmit={handleSubmit} className="px-5 pt-2 space-y-4 pb-10">
-        <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide">Manager Details</p>
-        <TextField label="Manager full name" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
-        <TextField label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <TextField label="Phone number" required value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} />
-        <TextField label="Date of birth" type="date" required value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
-        <SelectField label="Gender" required value={gender} onChange={(e) => setGender(e.target.value as 'male' | 'female')}>
-          <option value="">Select gender…</option>
-          <option value="male">Male</option>
-          <option value="female">Female</option>
+        <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide">{t('auth.register.gym.managerDetails')}</p>
+        <TextField label={t('auth.field.managerFullName')} required value={fullName} onChange={(e) => setFullName(e.target.value)} />
+        <TextField label={t('auth.field.email')} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <TextField label={t('auth.field.phone')} required value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} />
+        <TextField label={t('auth.field.dateOfBirth')} type="date" required value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
+        <SelectField label={t('auth.field.gender')} required value={gender} onChange={(e) => setGender(e.target.value as 'male' | 'female')}>
+          <option value="">{t('auth.field.selectGender')}</option>
+          <option value="male">{t('gender.male')}</option>
+          <option value="female">{t('gender.female')}</option>
         </SelectField>
 
-        <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide pt-2">Business Details</p>
-        <TextField label="Business name" required value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
+        <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide pt-2">{t('auth.register.gym.businessDetails')}</p>
+        <TextField label={t('auth.field.businessName')} required value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
         <TextField
-          label="Registration number"
+          label={t('auth.field.registrationNumber')}
           required value={registrationNumber}
           onChange={(e) => setRegistrationNumber(e.target.value)}
         />
-        <p className="text-xs text-ink-500 -mt-2">Letters, digits, / or - only (3-30 characters)</p>
+        <p className="text-xs text-ink-500 -mt-2">{t('auth.register.gym.regNumberHint')}</p>
 
-        <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide pt-2">Address</p>
-        <TextField label="Building number" required value={buildingNumber} onChange={(e) => setBuildingNumber(e.target.value)} />
-        <TextField label="Street name" required value={streetName} onChange={(e) => setStreetName(e.target.value)} />
-        <TextField label="Area / District" required value={area} onChange={(e) => setArea(e.target.value)} />
-        <TextField label="City" required value={city} onChange={(e) => setCity(e.target.value)} />
-        <SelectField label="Governorate" required value={governorate} onChange={(e) => setGovernorate(e.target.value)}>
-          <option value="">Select governorate…</option>
-          {GOVERNORATES.map((g) => <option key={g} value={g}>{g}</option>)}
+        <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide pt-2">{t('auth.register.gym.address')}</p>
+        <TextField label={t('auth.field.buildingNumber')} required value={buildingNumber} onChange={(e) => setBuildingNumber(e.target.value)} />
+        <TextField label={t('auth.field.streetName')} required value={streetName} onChange={(e) => setStreetName(e.target.value)} />
+        <TextField label={t('auth.field.area')} required value={area} onChange={(e) => setArea(e.target.value)} />
+        <TextField label={t('auth.field.city')} required value={city} onChange={(e) => setCity(e.target.value)} />
+        <SelectField label={t('auth.field.governorate')} required value={governorate} onChange={(e) => setGovernorate(e.target.value)}>
+          <option value="">{t('auth.field.selectGovernorate')}</option>
+          {/* value stays the English name the backend stores; only the label
+              is translated, so switching language never rewrites the record. */}
+          {GOVERNORATES.map((g) => (
+            <option key={g} value={g}>{t(`governorate.${g}`, { defaultValue: g })}</option>
+          ))}
         </SelectField>
         <TextField
-          label="Google Maps link (optional)"
+          label={t('auth.field.googleMapsLink')}
           value={googleMapsUrl}
           onChange={(e) => setGoogleMapsUrl(e.target.value)}
           placeholder="https://maps.google.com/…"
         />
 
-        <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide pt-2">Account Security</p>
-        <PasswordField label="Password" required value={password} onChange={setPassword} />
+        <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide pt-2">{t('auth.register.gym.accountSecurity')}</p>
+        {/* Google is the credential on a Google signup — see RegisterClient. */}
+        {!googleSignup && (
+          <PasswordField label={t('auth.field.password')} required value={password} onChange={setPassword} />
+        )}
         <Button type="submit" fullWidth loading={submitting} disabled={!complete}>
-          {submitting ? 'Submitting…' : 'Submit for approval'}
+          {submitting ? t('common.submitting') : t('auth.register.gym.submit')}
         </Button>
       </form>
     </div>

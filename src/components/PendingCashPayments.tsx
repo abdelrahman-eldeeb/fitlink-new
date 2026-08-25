@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Card } from './Card'
 import { CollapsibleSection } from './CollapsibleSection'
 import { useToast } from './Toast'
@@ -17,9 +18,9 @@ function unpaidWindow(p: PendingCashPayment) {
   const end = new Date(`${p.date}T${p.endTime}`)
   const closes = new Date(end.getTime() + UNPAID_WINDOW_HOURS * 3600_000)
   const now = new Date()
-  if (now < end) return { open: false, reason: 'Available once the session ends' }
-  if (now > closes) return { open: false, reason: 'Window closed — auto-confirmed' }
-  return { open: true, reason: '' }
+  if (now < end) return { open: false, reasonKey: 'cash.notYetEnded' }
+  if (now > closes) return { open: false, reasonKey: 'cash.windowClosed' }
+  return { open: true, reasonKey: '' }
 }
 
 /**
@@ -37,6 +38,7 @@ export function PendingCashPayments({
   title: string
   load: () => Promise<PendingCashPayment[]>
 }) {
+  const { t } = useTranslation()
   const [items, setItems] = useState<PendingCashPayment[]>([])
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const { showToast } = useToast()
@@ -50,11 +52,11 @@ export function PendingCashPayments({
     setBusyKey(`${p.type}-${p.id}`)
     try {
       await (confirmed ? cashPaymentsApi.confirm(p) : cashPaymentsApi.reject(p))
-      showToast(confirmed ? 'Payment accepted' : 'Marked unpaid — place released')
+      showToast(confirmed ? t('cash.accepted') : t('cash.markedUnpaid'))
       // Drop it locally rather than refetching: it is no longer pending either way.
       setItems(prev => prev.filter(x => !(x.type === p.type && x.id === p.id)))
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : 'Could not update that payment.', 'error')
+      showToast(err instanceof ApiError ? err.message : t('cash.updateFailed'), 'error')
     } finally {
       setBusyKey(null)
     }
@@ -99,18 +101,18 @@ export function PendingCashPayments({
                   onClick={() => decide(p, true)}
                   className="flex-1 h-9 rounded-pill bg-brand-fill text-on-fill text-xs font-semibold
                              disabled:opacity-50">
-                  Accept
+                  {t('client.inquiries.accept')}
                 </button>
                 <button
                   disabled={busyKey === key || !unpaid.open}
                   onClick={() => decide(p, false)}
                   className="flex-1 h-9 rounded-pill border border-ink-300 text-ink-700 text-xs
                              font-semibold disabled:opacity-40">
-                  Unpaid
+                  {t('penalty.unpaid')}
                 </button>
               </div>
               {!unpaid.open && (
-                <p className="text-[11px] text-ink-400 mt-1.5">{unpaid.reason}</p>
+                <p className="text-[11px] text-ink-400 mt-1.5">{unpaid.reasonKey && t(unpaid.reasonKey)}</p>
               )}
             </Card>
           )

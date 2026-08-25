@@ -81,6 +81,12 @@ export const appealsApi = {
 // ── Disputes ──────────────────────────────────────────────────────────────────
 
 export const disputesApi = {
+  /** Everything this user has reported, newest first — the client's Reported
+   *  sessions screen. Keyed by userId, matching who the dispute records as
+   *  having raised it. */
+  listForUser: (userId: number) =>
+    api.get<DisputeResponse[]>(`/api/users/${userId}/disputes`),
+
   getByBookingId: (bookingId: number) =>
     api.get<DisputeResponse>(`/api/disputes/booking/${bookingId}`),
 
@@ -120,9 +126,13 @@ export const disputesApi = {
     return api.post<DisputeResponse>('/api/disputes', { ...body, bookingId: req.bookingId })
   },
 
-  resolve: (disputeId: number, resolutionNotes: string, refundIssued: boolean) =>
+  /** `refundPercentage` is only meaningful alongside refundIssued — left
+   *  undefined it means the whole amount, which is what this call did before
+   *  partial refunds existed. */
+  resolve: (disputeId: number, resolutionNotes: string, refundIssued: boolean,
+            refundPercentage?: number) =>
     api.patch<DisputeResponse>(`/api/disputes/${disputeId}/resolve`, {
-      resolutionNotes, refundIssued,
+      resolutionNotes, refundIssued, refundPercentage,
     }),
 
   listOpen: () =>

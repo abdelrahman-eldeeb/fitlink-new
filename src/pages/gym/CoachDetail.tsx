@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Phone, Image, FileText } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
@@ -22,12 +23,13 @@ function InfoRow({ label, value }: { label: string; value: string | number | nul
   return (
     <div className="flex justify-between py-2 border-b border-ink-100 last:border-0">
       <span className="text-xs text-ink-500">{label}</span>
-      <span className="text-xs font-medium text-ink-900 text-right max-w-[65%]">{String(value)}</span>
+      <span className="text-xs font-medium text-ink-900 text-end max-w-[65%]">{String(value)}</span>
     </div>
   )
 }
 
 export function GymCoachDetail() {
+  const { t } = useTranslation()
   const { coachProfileId } = useParams()
   const [viewingCert, setViewingCert] = useState<CertificationResponse | null>(null)
 
@@ -37,15 +39,15 @@ export function GymCoachDetail() {
      fill in behind it. */
   const coachSection = useSection(
     () => (coachProfileId ? coachesApi.getById(Number(coachProfileId)) : null),
-    [coachProfileId], null as CoachProfileResponse | null, 'Could not load this coach.',
+    [coachProfileId], null as CoachProfileResponse | null, t('gym.coachBookings.loadFailed'),
   )
   const certsSection = useSection(
     () => (coachProfileId ? certificationsApi.listApproved(Number(coachProfileId)) : null),
-    [coachProfileId], [] as CertificationResponse[], 'Could not load certifications.',
+    [coachProfileId], [] as CertificationResponse[], t('coachDetail.certsFailed'),
   )
   const photosSection = useSection(
     () => (coachProfileId ? portfolioApi.list(Number(coachProfileId)) : null),
-    [coachProfileId], [] as PortfolioPhotoResponse[], 'Could not load the portfolio.',
+    [coachProfileId], [] as PortfolioPhotoResponse[], t('coachDetail.portfolioFailed'),
   )
   // Session and package ratings merge into one list, so they share a section.
   const reviewsSection = useSection(
@@ -59,7 +61,7 @@ export function GymCoachDetail() {
     },
     [coachProfileId],
     { session: [] as CoachRatingResponse[], pkg: [] as PackageRatingResponse[] },
-    'Could not load reviews.',
+    t('coachDetail.reviewsFailed'),
   )
 
   const coach = coachSection.data
@@ -120,44 +122,46 @@ export function GymCoachDetail() {
               <div className="flex flex-wrap gap-1 mt-1">
                 {coach.offersOnline && (
                   <span className="text-xs bg-surface-tint-1 text-brand px-2 py-0.5 rounded-pill font-medium">
-                    Online available
+                    {t('client.coachDetail.onlineAvailable')}
                   </span>
                 )}
                 <span className="text-xs bg-ink-100 text-ink-600 px-2 py-0.5 rounded-pill">
                   {coach.isIndependent
-                    ? 'Independent'
-                    : coach.affiliatedGymDisplay ? `Works at ${coach.affiliatedGymDisplay}` : 'Gym affiliated'}
+                    ? t('coachDetail.independent')
+                    : coach.affiliatedGymDisplay
+                      ? t('coachDetail.worksAt', { name: coach.affiliatedGymDisplay })
+                      : t('coachDetail.gymAffiliated')}
                 </span>
               </div>
             </div>
           </Card>
 
           <Card>
-            <p className="font-semibold text-ink-900 mb-2">Contact</p>
+            <p className="font-semibold text-ink-900 mb-2">{t('coach.clientDetail.contact')}</p>
             {coach.phoneNumber ? (
               <a href={`tel:${coach.phoneNumber}`} className="text-sm font-semibold text-brand inline-flex items-center gap-1.5">
                 <Phone className="w-4 h-4" /> {coach.phoneNumber}
               </a>
             ) : (
-              <p className="text-sm text-ink-500">No phone number on file.</p>
+              <p className="text-sm text-ink-500">{t('coachDetail.noPhone')}</p>
             )}
           </Card>
 
-          <CollapsibleSection title="About">
-            <InfoRow label="City" value={coach.city} />
-            <InfoRow label="Experience" value={
+          <CollapsibleSection title={t('coach.clientDetail.about')}>
+            <InfoRow label={t('auth.field.city')} value={coach.city} />
+            <InfoRow label={t('coachDetail.experience')} value={
               coach.experienceYears != null
-                ? `${coach.experienceYears} year${coach.experienceYears !== 1 ? 's' : ''}`
+                ? t('coachDetail.years', { count: coach.experienceYears })
                 : null} />
-            <InfoRow label="Gym affiliation" value={coach.affiliatedGymDisplay} />
+            <InfoRow label={t('coachDetail.gymAffiliation')} value={coach.affiliatedGymDisplay} />
           </CollapsibleSection>
 
           {coach.ratingCount > 0 && (
-            <CollapsibleSection title="Reviews">
+            <CollapsibleSection title={t('coachDetail.reviews')}>
               <div className="pt-3">
                 <SectionBody section={reviewsSection} rows={2}>
                 {writtenReviews.length === 0 ? (
-                  <p className="text-sm text-ink-500">No written reviews yet.</p>
+                  <p className="text-sm text-ink-500">{t('coachDetail.noReviews')}</p>
                 ) : (
                   <div className="space-y-3">
                     {writtenReviews.map(r => (
@@ -177,19 +181,19 @@ export function GymCoachDetail() {
           )}
 
           {coach.bio && (
-            <CollapsibleSection title="Bio">
+            <CollapsibleSection title={t('auth.field.bio')}>
               <p className="text-sm text-ink-700 leading-relaxed pt-3">{coach.bio}</p>
             </CollapsibleSection>
           )}
 
           {coach.experienceDescription && (
-            <CollapsibleSection title="Experience">
+            <CollapsibleSection title={t('coachDetail.experience')}>
               <p className="text-sm text-ink-700 leading-relaxed pt-3">{coach.experienceDescription}</p>
             </CollapsibleSection>
           )}
 
           {coach.specialtyNames.length > 0 && (
-            <CollapsibleSection title="Specialties">
+            <CollapsibleSection title={t('coachDetail.specialties')}>
               <div className="flex flex-wrap gap-2 pt-3">
                 {coach.specialtyNames.map(s => (
                   <span key={s} className="text-xs bg-surface-tint-1 text-brand px-3 py-1 rounded-pill font-medium">
@@ -202,26 +206,26 @@ export function GymCoachDetail() {
 
           <SectionBody section={certsSection} rows={1} skeleton={null}>
           {certs.length > 0 && (
-            <CollapsibleSection title="Certifications">
+            <CollapsibleSection title={t('coachDetail.certifications')}>
               <div className="space-y-2 pt-3">
                 {certs.map(cert => (
                   <button key={cert.id} onClick={() => setViewingCert(cert)}
                     className="w-full flex items-center justify-between p-3 rounded-xl
                                border border-ink-100 hover:border-border-brand-subtle hover:bg-surface-tint-1
-                               transition-colors text-left">
+                               transition-colors text-start">
                     <div className="flex items-center gap-2">
                       {cert?.pdfData?.startsWith('data:image/') ?? false
                         ? <Image className="w-4 h-4 text-brand flex-shrink-0" />
                         : <FileText className="w-4 h-4 text-brand flex-shrink-0" />}
                       <p className="text-sm font-medium text-ink-900">{cert.title}</p>
                     </div>
-                    <span className="text-xs text-brand font-semibold flex-shrink-0 ml-2">
-                      View →
+                    <span className="text-xs text-brand font-semibold flex-shrink-0 ms-2">
+                      {t('coachDetail.view')}
                     </span>
                   </button>
                 ))}
               </div>
-              <p className="text-xs text-ink-400 mt-2">All certifications verified by FitLink admin.</p>
+              <p className="text-xs text-ink-400 mt-2">{t('coachDetail.certsVerified')}</p>
             </CollapsibleSection>
           )}
 
@@ -229,11 +233,11 @@ export function GymCoachDetail() {
 
           <SectionBody section={photosSection} rows={1} skeleton={null}>
           {photos.length > 0 && (
-            <CollapsibleSection title="Portfolio">
+            <CollapsibleSection title={t('coachDetail.portfolio')}>
               <div className="grid grid-cols-2 gap-2 pt-3">
                 {photos.map(photo => (
                   <div key={photo.id} className="rounded-xl overflow-hidden border border-ink-100">
-                    <img src={photo.imageData} alt={photo.caption ?? 'Portfolio photo'} className="w-full h-32 object-cover" />
+                    <img src={photo.imageData} alt={photo.caption ?? t('coachDetail.portfolioPhoto')} className="w-full h-32 object-cover" />
                     {photo.caption && (
                       <p className="text-[11px] text-ink-600 px-2 py-1 truncate">{photo.caption}</p>
                     )}

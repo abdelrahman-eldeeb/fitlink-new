@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Briefcase, Phone } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
@@ -7,7 +8,7 @@ import { Button } from '../../components/Button'
 import { TextField, TextArea, SelectField } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
-import { Badge, statusTone } from '../../components/Badge'
+import { Badge, statusTone, StatusBadge } from '../../components/Badge'
 import { PromptModal } from '../../components/PromptModal'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
@@ -23,6 +24,7 @@ import type { CoachApplicationResponse, CoachProfileResponse, GymPositionRespons
 /** `embedded` drops the page header and the browse link when this renders
  *  inside the Coaches tabs, which already carry both. */
 export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) {
+  const { t } = useTranslation()
   const { profileId } = useAuth()
   const [positions, setPositions] = useState<GymPositionResponse[]>([])
   const { showToast } = useToast()
@@ -75,13 +77,13 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
         description: description || null,
         requiredCount: Number(requiredCount) || 1,
       })
-      showToast('Position posted')
+      showToast(t('gym.positions.posted'))
       setTitle('')
       setDescription('')
       setRequiredCount('1')
       load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not create position.')
+      setError(err instanceof ApiError ? err.message : t('gym.positions.createFailed'))
     } finally {
       setSubmitting(false)
     }
@@ -103,12 +105,12 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
     setClosing(true)
     try {
       await gymsApi.closePosition(closingPosition.id)
-      showToast('Position closed')
+      showToast(t('gym.positions.closed'))
       setClosingPosition(null)
       // The backend stops listing closed positions, so this one drops out.
       load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not close position.')
+      setError(err instanceof ApiError ? err.message : t('gym.positions.closeFailed'))
     } finally {
       setClosing(false)
     }
@@ -116,7 +118,7 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
 
   async function review(applicationId: number, decision: 'ACCEPTED' | 'REJECTED', positionId: number) {
     await gymsApi.reviewApplication(applicationId, { decision })
-    showToast('Application reviewed')
+    showToast(t('gym.positions.reviewed'))
     // Re-fetch both the position (acceptedCount/status may have changed)
     // and its application list (rejected/auto-purged ones disappear).
     load()
@@ -163,11 +165,11 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
     if (!profileId || !invitingCoach) return
     try {
       await invitationsApi.send(profileId, invitingCoach.coach.id, invitingCoach.positionId, message)
-      showToast('Invitation sent')
+      showToast(t('gym.positions.invited'))
       setInvitingCoach(null)
       invitationsApi.listForGym(profileId).then(setInvitations)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not send invitation.')
+      setError(err instanceof ApiError ? err.message : t('gym.positions.inviteFailed'))
     }
   }
 
@@ -175,10 +177,10 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
     <div>
       {!embedded && (
         <>
-          <TopHeader title="Hiring" subtitle="Post positions, review applications" showBack={false} />
+          <TopHeader title={t('nav.hiring')} subtitle={t('gym.positions.subtitle')} showBack={false} />
           <div className="px-5 -mt-1 mb-3">
             <Link to="/gym/browse-coaches" className="text-sm text-brand font-semibold">
-              Browse coach profiles →
+              {t('gym.positions.browseProfiles')}
             </Link>
           </div>
         </>
@@ -186,37 +188,37 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
       <div className="px-5 space-y-4 pb-6 pt-4">
         {error && <ErrorBanner message={error} />}
 
-        <CollapsibleSection title="Post a position"
+        <CollapsibleSection title={t('gym.positions.postTitle')}
           open={postOpen} onOpenChange={setPostOpen}>
           <form onSubmit={handleCreate} className="space-y-3 pt-3">
-            <TextField label="Title" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="S&C Trainer" />
-            <SelectField label="Specialty (optional)" value={specialtyId} onChange={(e) => setSpecialtyId(e.target.value ? Number(e.target.value) : '')}>
-              <option value="">Any specialty</option>
+            <TextField label={t('gym.positions.jobTitle')} required value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('gym.positions.jobTitlePlaceholder')} />
+            <SelectField label={t('gym.positions.specialtyOptional')} value={specialtyId} onChange={(e) => setSpecialtyId(e.target.value ? Number(e.target.value) : '')}>
+              <option value="">{t('gym.browseCoaches.anySpecialty')}</option>
               {specialties.map((s) => (
                 <option key={s.id} value={s.id}>{s.name}</option>
               ))}
             </SelectField>
             <TextField
-              label="Coaches needed"
+              label={t('gym.positions.coachesNeeded')}
               type="number"
               min={1}
               value={requiredCount}
               onChange={(e) => setRequiredCount(e.target.value)}
             />
-            <TextArea label="Description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} />
+            <TextArea label={t('gym.memberships.description')} value={description} onChange={(e) => setDescription(e.target.value)} />
             <Button type="submit" fullWidth loading={submitting}>
-              {submitting ? 'Posting…' : 'Post Position'}
+              {submitting ? t('gym.positions.posting') : t('gym.positions.post')}
             </Button>
           </form>
         </CollapsibleSection>
 
-        <CollapsibleSection title="Your positions">
+        <CollapsibleSection title={t('gym.positions.yours')}>
           <div className="pt-3">
           {positions.length === 0 ? (
             <EmptyState icon={<Briefcase className="w-6 h-6 text-brand" />}
-              title="No positions posted yet"
-              description="Post one and coaches can apply, or you can invite them directly."
-              action={{ label: 'Post a position', onClick: () => setPostOpen(true) }} />
+              title={t('gym.positions.empty')}
+              description={t('gym.positions.emptyHint')}
+              action={{ label: t('gym.positions.postTitle'), onClick: () => setPostOpen(true) }} />
           ) : (
             <div className="space-y-2">
               {positions.map((p) => {
@@ -226,26 +228,26 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
                     <div className="flex justify-between items-start cursor-pointer" onClick={() => expand(p.id)}>
                       <div>
                         <p className="font-semibold text-ink-900">{p.title}</p>
-                        <p className="text-xs text-ink-500">{p.specialtyName ?? 'Any specialty'}</p>
+                        <p className="text-xs text-ink-500">{p.specialtyName ?? t('gym.browseCoaches.anySpecialty')}</p>
                       </div>
                       <Badge tone={statusTone(p.status)}>
-                        {p.status} · {p.acceptedCount}/{p.requiredCount}
+                        {t(`status.${p.status}`, { defaultValue: p.status })} · {p.acceptedCount}/{p.requiredCount}
                       </Badge>
                     </div>
 
                     <div className="flex gap-4 mt-2">
                       <button onClick={() => expand(p.id)}
                         className="text-xs text-brand font-semibold">
-                        {expandedId === p.id ? 'Hide applicants ↑' : 'View applicants →'}
+                        {t(expandedId === p.id ? 'gym.positions.hideApplicants' : 'gym.positions.viewApplicants')}
                       </button>
                       <button onClick={() => toggleInvitePanel(p.id)}
                         className="text-xs text-brand font-semibold">
-                        {invitingForPosition === p.id ? 'Hide browse coaches ↑' : 'Browse coaches →'}
+                        {t(invitingForPosition === p.id ? 'gym.positions.hideBrowse' : 'gym.positions.browseCoaches')}
                       </button>
                       {p.status === 'OPEN' && (
                         <button onClick={() => setClosingPosition(p)}
                           className="text-xs text-red-600 font-semibold">
-                          Close position
+                          {t('gym.positions.close')}
                         </button>
                       )}
                     </div>
@@ -253,7 +255,7 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
                     {expandedId === p.id && (
                       <div className="mt-3 pt-3 border-t border-ink-100 space-y-2">
                         {(applicationsByPosition[p.id] ?? []).length === 0 ? (
-                          <p className="text-xs text-ink-500">No applications yet.</p>
+                          <p className="text-xs text-ink-500">{t('gym.positions.noApplications')}</p>
                         ) : (
                           applicationsByPosition[p.id].map((a) => (
                             <div key={a.id} className="py-2 border-b border-ink-100 last:border-0">
@@ -273,22 +275,22 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
                                       onClick={() => review(a.id, 'ACCEPTED', p.id)}
                                       className="text-xs font-semibold text-brand"
                                     >
-                                      Accept
+                                      {t('client.inquiries.accept')}
                                     </button>
                                     <button
                                       onClick={() => review(a.id, 'REJECTED', p.id)}
                                       className="text-xs font-semibold text-red-600"
                                     >
-                                      Reject
+                                      {t('common.reject')}
                                     </button>
                                   </div>
                                 ) : (
-                                  <Badge tone={statusTone(a.status)}>{a.status}</Badge>
+                                  <StatusBadge status={a.status} />
                                 )}
                               </div>
                               <Link to={`/gym/coaches/${a.coachProfileId}`}
                                 className="text-xs text-ink-500 font-medium mt-1 inline-block">
-                                View profile →
+                                {t('coach.clients.viewProfile')}
                               </Link>
                             </div>
                           ))
@@ -302,7 +304,7 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
                           <input
                             value={coachSearch}
                             onChange={(e) => setCoachSearch(e.target.value)}
-                            placeholder="Name or city"
+                            placeholder={t('gym.positions.nameOrCity')}
                             className="flex-1 h-10 px-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-border-brand"
                           />
                           <select
@@ -310,7 +312,7 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
                             onChange={(e) => setCoachSpecialtyId(e.target.value ? Number(e.target.value) : '')}
                             className="h-10 px-2 rounded-pill border border-ink-300 text-sm outline-none focus:border-border-brand"
                           >
-                            <option value="">Any specialty</option>
+                            <option value="">{t('gym.browseCoaches.anySpecialty')}</option>
                             {specialties.map((s) => (
                               <option key={s.id} value={s.id}>{s.name}</option>
                             ))}
@@ -318,36 +320,36 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
                         </div>
 
                         {searchingCoaches ? (
-                          <p className="text-xs text-ink-500">Searching…</p>
+                          <p className="text-xs text-ink-500">{t('auth.register.coach.searching')}</p>
                         ) : coachResults.length > 0 ? (
                           <div className="space-y-2">
                             {coachResults.map((c) => (
                               <div key={c.id} className="flex items-center justify-between p-2 rounded-xl border border-ink-100">
                                 <div>
                                   <p className="text-sm font-medium text-ink-900">{c.fullName}</p>
-                                  <p className="text-xs text-ink-500">{c.specialtyNames.join(', ') || 'General'} · {c.city}</p>
+                                  <p className="text-xs text-ink-500">{c.specialtyNames.join(t('common.listSeparator')) || t('gym.positions.general')} · {c.city}</p>
                                 </div>
                                 <button
                                   onClick={() => setInvitingCoach({ coach: c, positionId: p.id })}
                                   className="text-xs font-semibold text-brand"
                                 >
-                                  Invite
+                                  {t('gym.positions.invite')}
                                 </button>
                               </div>
                             ))}
                           </div>
                         ) : (
-                          <p className="text-xs text-ink-500">Search for coaches to invite to this position.</p>
+                          <p className="text-xs text-ink-500">{t('gym.positions.searchHint')}</p>
                         )}
 
                         {positionInvites.length > 0 && (
                           <div className="pt-2 border-t border-ink-100">
-                            <p className="text-xs font-semibold text-ink-700 mb-1">Invited</p>
+                            <p className="text-xs font-semibold text-ink-700 mb-1">{t('gym.positions.invitedLabel')}</p>
                             <div className="space-y-1">
                               {positionInvites.map((inv) => (
                                 <div key={inv.id} className="flex justify-between items-center">
                                   <span className="text-xs text-ink-700">{inv.coachName}</span>
-                                  <Badge tone={statusTone(inv.status)}>{inv.status}</Badge>
+                                  <StatusBadge status={inv.status} />
                                 </div>
                               ))}
                             </div>
@@ -366,9 +368,9 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
 
       <ConfirmModal
         open={closingPosition !== null}
-        title={`Close "${closingPosition?.title}"?`}
-        message="This position stops accepting applications and is removed from your positions. You can't reopen it — you'd have to post it again."
-        confirmLabel="Close position"
+        title={t('gym.positions.closeTitle', { name: closingPosition?.title ?? '' })}
+        message={t('gym.positions.closeMessage')}
+        confirmLabel={t('gym.positions.close')}
         destructive
         busy={closing}
         onCancel={() => setClosingPosition(null)}
@@ -377,8 +379,8 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
 
       <PromptModal
         open={invitingCoach !== null}
-        title={`Invite ${invitingCoach?.coach.fullName}`}
-        label="Message (introduce your gym and the position)"
+        title={t('gym.positions.inviteTitle', { name: invitingCoach?.coach.fullName ?? '' })}
+        label={t('gym.positions.inviteLabel')}
         onCancel={() => setInvitingCoach(null)}
         onConfirm={handleSendInvitation}
       />

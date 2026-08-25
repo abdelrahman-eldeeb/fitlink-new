@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import {
   Calendar, CreditCard, Banknote, Check, Wallet, MapPin,
   User, Star, ClipboardList, CalendarDays, Shuffle, View,
@@ -39,21 +41,19 @@ type Panel = 'PROFILE' | 'REVIEWS' | 'MEMBERSHIPS' | 'CLASSES' | 'BOOK' | 'TOUR'
 const PANEL_KEYS: Panel[] = ['PROFILE', 'REVIEWS', 'MEMBERSHIPS', 'CLASSES', 'BOOK', 'TOUR']
 type CoachChoice = number | 'RANDOM'
 
-function formatEGP(p: number | string) {
-  return `EGP ${parseFloat(String(p)).toFixed(2)}`
-}
-
 function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
   if (!value) return null
   return (
     <div className="flex justify-between py-2 border-b border-ink-100 last:border-0">
       <span className="text-xs text-ink-500">{label}</span>
-      <span className="text-xs font-medium text-ink-900 text-right max-w-[65%]">{value}</span>
+      <span className="text-xs font-medium text-ink-900 text-end max-w-[65%]">{value}</span>
     </div>
   )
 }
 
 export function ClientGymDetail() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { gymId } = useParams()
   const navigate  = useNavigate()
   const { profileId } = useAuth()
@@ -166,9 +166,9 @@ export function ClientGymDetail() {
       setBuyingTier(null)
       setPurchasePromo(null)
       setPurchasePayMethod('VISA')
-      showToast('Membership purchased')
+      showToast(t('client.gymDetail.membershipPurchased'))
     } catch (err) {
-      setPurchaseError(err instanceof ApiError ? err.message : 'Could not complete purchase.')
+      setPurchaseError(err instanceof ApiError ? err.message : t('client.coachDetail.purchaseFailed'))
     } finally {
       setPurchasing(false)
     }
@@ -188,9 +188,9 @@ export function ClientGymDetail() {
       setBuyingPackage(null)
       setPurchasePromo(null)
       setPurchasePayMethod('VISA')
-      showToast('Package purchased')
+      showToast(t('client.gymDetail.packagePurchased'))
     } catch (err) {
-      setPurchaseError(err instanceof ApiError ? err.message : 'Could not complete purchase.')
+      setPurchaseError(err instanceof ApiError ? err.message : t('client.coachDetail.purchaseFailed'))
     } finally {
       setPurchasing(false)
     }
@@ -223,11 +223,11 @@ export function ClientGymDetail() {
         paymentMethod: paid.paymentMethod ?? null,
         clientMembershipId: paid.clientMembershipId ?? null,
       })
-      showToast('Registered successfully')
+      showToast(t('client.gymDetail.registered'))
       await loadClasses()
     } catch (err) {
       if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
-      setError(err instanceof ApiError ? err.message : 'Could not register.')
+      setError(err instanceof ApiError ? err.message : t('client.gymDetail.registerFailed'))
     } finally {
       setRegistering(null)
     }
@@ -240,9 +240,9 @@ export function ClientGymDetail() {
     try {
       await waitlistApi.joinClassWaitlist(classScheduleId, profileId)
       setWaitlistedClassIds(prev => new Set(prev).add(classScheduleId))
-      showToast("You're on the waitlist")
+      showToast(t('client.gymDetail.onWaitlist'))
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not join the waitlist.')
+      setError(err instanceof ApiError ? err.message : t('client.coachDetail.waitlistFailed'))
     } finally {
       setJoiningWaitlistId(null)
     }
@@ -251,7 +251,7 @@ export function ClientGymDetail() {
   function handleBookSlot(slot: AvailabilitySlotResponse, coachId: number) {
     navigate(`/client/coach/${coachId}/confirm`, {
       state: {
-        slot, sessionType: 'INDIVIDUAL', sessionLabel: 'Individual (In Person)',
+        slot, sessionType: 'INDIVIDUAL', sessionLabel: t('sessionType.INDIVIDUAL'),
         requireCoachChoice: true,
         coachName: coaches.find(c => c.id === coachId)?.fullName ?? `Coach #${coachId}`,
       },
@@ -316,12 +316,12 @@ export function ClientGymDetail() {
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 
   const PANELS: { key: Panel; label: string; icon: React.ReactNode }[] = [
-    { key: 'PROFILE',     label: 'Profile',       icon: <User className="w-4 h-4" /> },
-    ...(tourAreas.length > 0 ? [{ key: 'TOUR' as Panel, label: '360° Tour', icon: <View className="w-4 h-4" /> }] : []),
-    { key: 'REVIEWS',     label: 'Reviews',       icon: <Star className="w-4 h-4" /> },
-    { key: 'MEMBERSHIPS', label: 'Memberships',   icon: <Wallet className="w-4 h-4" /> },
-    { key: 'CLASSES',     label: 'Classes',       icon: <ClipboardList className="w-4 h-4" /> },
-    { key: 'BOOK',        label: 'Book a Session', icon: <CalendarDays className="w-4 h-4" /> },
+    { key: 'PROFILE',     label: t('client.profile.title'),      icon: <User className="w-4 h-4" /> },
+    ...(tourAreas.length > 0 ? [{ key: 'TOUR' as Panel, label: t('gym.tour.title'), icon: <View className="w-4 h-4" /> }] : []),
+    { key: 'REVIEWS',     label: t('coachDetail.reviews'),           icon: <Star className="w-4 h-4" /> },
+    { key: 'MEMBERSHIPS', label: t('gym.home.memberships'),          icon: <Wallet className="w-4 h-4" /> },
+    { key: 'CLASSES',     label: t('nav.classes'),                   icon: <ClipboardList className="w-4 h-4" /> },
+    { key: 'BOOK',        label: t('client.coachDetail.bookSession'), icon: <CalendarDays className="w-4 h-4" /> },
   ]
 
   return (
@@ -354,7 +354,7 @@ export function ClientGymDetail() {
 
         {activePanel === 'PROFILE' && (
           <div className="space-y-3">
-            <CollapsibleSection title="About">
+            <CollapsibleSection title={t('coach.clientDetail.about')}>
               <div className="space-y-2 text-sm pt-3">
                 {gym.bio && (
                   <p className="text-sm text-ink-700 leading-relaxed pb-2 border-b border-ink-100">
@@ -364,18 +364,18 @@ export function ClientGymDetail() {
                 {/* Everything the gym fills in under Edit details shows here —
                     the address used to collapse to one legacy line, hiding the
                     building/street/area/governorate they'd actually entered. */}
-                <InfoRow label="Building"    value={gym.buildingNumber} />
-                <InfoRow label="Street"      value={gym.streetName} />
-                <InfoRow label="Area"        value={gym.area} />
+                <InfoRow label={t('gym.detail.building')}    value={gym.buildingNumber} />
+                <InfoRow label={t('gym.detail.street')}      value={gym.streetName} />
+                <InfoRow label={t('gym.detail.area')}        value={gym.area} />
                 {!gym.buildingNumber && !gym.streetName && !gym.area && (
-                  <InfoRow label="Address" value={gym.address} />
+                  <InfoRow label={t('auth.register.gym.address')} value={gym.address} />
                 )}
-                <InfoRow label="City"        value={gym.city} />
-                <InfoRow label="Governorate" value={gym.governorate} />
+                <InfoRow label={t('auth.field.city')}        value={gym.city} />
+                <InfoRow label={t('auth.field.governorate')} value={t(`governorate.${gym.governorate}`, { defaultValue: gym.governorate })} />
                 {gym.googleMapsUrl && (
                   <a href={gym.googleMapsUrl} target="_blank" rel="noreferrer"
                     className="text-sm font-semibold text-brand inline-flex items-center gap-1.5 pt-2">
-                    <MapPin className="w-4 h-4" /> View on Google Maps
+                    <MapPin className="w-4 h-4" /> {t('gym.detail.viewOnMaps')}
                   </a>
                 )}
               </div>
@@ -397,9 +397,9 @@ export function ClientGymDetail() {
 
         {activePanel === 'REVIEWS' && (
           <Card>
-            <p className="font-semibold text-ink-900 mb-3">Reviews</p>
+            <p className="font-semibold text-ink-900 mb-3">{t('coachDetail.reviews')}</p>
             {writtenReviews.length === 0 ? (
-              <p className="text-sm text-ink-500">No written reviews yet.</p>
+              <p className="text-sm text-ink-500">{t('coachDetail.noReviews')}</p>
             ) : (
               <div className="space-y-3">
                 {writtenReviews.map(r => (
@@ -420,23 +420,24 @@ export function ClientGymDetail() {
           <div className="space-y-4">
             {tiers.length > 0 && (
               <div>
-                <p className="font-semibold text-ink-900 mb-2">Membership Tiers</p>
+                <p className="font-semibold text-ink-900 mb-2">{t('client.gymDetail.membershipTiers')}</p>
                 <div className="space-y-2">
-                  {tiers.map(t => (
-                    <Card key={t.id}>
+                  {/* `tier`, not `t` — the loop variable used to shadow the translator. */}
+                  {tiers.map(tier => (
+                    <Card key={tier.id}>
                       <div className="flex justify-between items-center gap-3">
                         <div>
-                          <p className="font-semibold text-ink-900">{t.name}</p>
+                          <p className="font-semibold text-ink-900">{tier.name}</p>
                           <p className="text-xs text-ink-500">
-                            {t.durationDays} days access
-                            {t.includesClasses ? ' · classes included' : ' · sessions only'}
+                            {t('client.packagePay.daysAccess', { count: tier.durationDays })}
+                            {' · '}{t(tier.includesClasses ? 'gym.memberships.classesIncluded' : 'gym.memberships.sessionsOnly')}
                           </p>
-                          <p className="text-sm font-semibold text-brand mt-1">{formatEGP(t.price)}</p>
+                          <p className="text-sm font-semibold text-brand mt-1">{fmt.egp(tier.price)}</p>
                         </div>
                         <Button className="h-11 px-5" disabled={hasActivePurchaseAtGym}
-                          onClick={() => setBuyingTier(t)}>
-                          {hasActiveMembershipAtGym ? 'Active'
-                            : hasActivePurchaseAtGym ? 'Unavailable' : 'Buy'}
+                          onClick={() => setBuyingTier(tier)}>
+                          {t(hasActiveMembershipAtGym ? 'client.packages.active'
+                            : hasActivePurchaseAtGym ? 'client.gymDetail.unavailable' : 'client.coachDetail.buy')}
                         </Button>
                       </div>
                     </Card>
@@ -447,13 +448,13 @@ export function ClientGymDetail() {
 
             {coaches.length > 0 && (
               <div>
-                <p className="font-semibold text-ink-900 mb-2">Coach Packages</p>
+                <p className="font-semibold text-ink-900 mb-2">{t('gym.profile.coachPackages')}</p>
                 <div className="flex gap-2 overflow-x-auto pb-2 mb-3 -mx-1 px-1">
                   <button onClick={() => setMembershipCoach('RANDOM')}
                     className={`flex-shrink-0 flex items-center gap-1 px-3 py-2 rounded-pill text-xs font-semibold border ${
                       membershipCoach === 'RANDOM' ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-700'
                     }`}>
-                    <Shuffle className="w-3.5 h-3.5" /> Random
+                    <Shuffle className="w-3.5 h-3.5" /> {t('client.gymDetail.random')}
                   </button>
                   {coaches.map(c => (
                     <button key={c.id} onClick={() => setMembershipCoach(c.id)}
@@ -466,7 +467,7 @@ export function ClientGymDetail() {
                 </div>
 
                 {membershipFilteredPackages.length === 0 ? (
-                  <EmptyState icon={<ClipboardList className="w-6 h-6 text-brand" />} title="No packages available" />
+                  <EmptyState icon={<ClipboardList className="w-6 h-6 text-brand" />} title={t('client.coachDetail.noPackages')} />
                 ) : (
                   <div className="space-y-2">
                     {membershipFilteredPackages.map(p => (
@@ -475,14 +476,16 @@ export function ClientGymDetail() {
                           <div>
                             <p className="font-semibold text-ink-900">{p.name}</p>
                             <p className="text-xs text-ink-500">
-                              {p.packageType === 'SESSION_COUNT' ? `${p.sessionCount} sessions` : `${p.durationDays} days access`}
-                              {' · '}{formatEGP(p.price)}
+                              {p.packageType === 'SESSION_COUNT'
+                                ? t('client.packagePay.sessionCount', { count: p.sessionCount ?? 0 })
+                                : t('client.packagePay.daysAccess', { count: p.durationDays ?? 0 })}
+                              {' · '}{fmt.egp(p.price)}
                             </p>
                           </div>
                           <Button className="h-11 px-5" disabled={hasActivePurchaseAtGym}
                             onClick={() => setBuyingPackage(p)}>
-                            {hasActivePackageAtGym ? 'Active'
-                              : hasActivePurchaseAtGym ? 'Unavailable' : 'Buy'}
+                            {t(hasActivePackageAtGym ? 'client.packages.active'
+                              : hasActivePurchaseAtGym ? 'client.gymDetail.unavailable' : 'client.coachDetail.buy')}
                           </Button>
                         </div>
                       </Card>
@@ -493,7 +496,7 @@ export function ClientGymDetail() {
             )}
 
             {tiers.length === 0 && coaches.length === 0 && (
-              <EmptyState icon={<Wallet className="w-6 h-6 text-brand" />} title="Nothing available yet" />
+              <EmptyState icon={<Wallet className="w-6 h-6 text-brand" />} title={t('client.gymDetail.nothingAvailable')} />
             )}
           </div>
         )}
@@ -501,7 +504,7 @@ export function ClientGymDetail() {
         {activePanel === 'CLASSES' && (
           <div>
             {classes.length === 0 ? (
-              <EmptyState icon={<Calendar className="w-6 h-6 text-brand" />} title="No upcoming classes" />
+              <EmptyState icon={<Calendar className="w-6 h-6 text-brand" />} title={t('coach.myClasses.empty.upcoming')} />
             ) : (
               <div className="space-y-3">
                 {classes.map(c => {
@@ -512,18 +515,18 @@ export function ClientGymDetail() {
                       <div className="flex justify-between items-start mb-1">
                         <p className="font-semibold text-ink-900">{c.className}</p>
                         <span className="text-xs font-semibold text-ink-500">
-                          {c.availableSlots}/{c.totalSlots} open
+                          {t('gym.classes.slotsOpen', { available: c.availableSlots, total: c.totalSlots })}
                         </span>
                       </div>
                       <p className="text-sm text-ink-500">
-                        {new Date(c.classDate).toLocaleDateString(undefined, {
+                        {fmt.date(c.classDate, {
                           weekday: 'short', month: 'short', day: 'numeric',
                         })}
                         {' · '}{String(c.startTime).slice(0, 5)} – {String(c.endTime).slice(0, 5)}
                       </p>
                       {price > 0 && (
                         <p className="text-sm font-semibold text-brand mt-1">
-                          EGP {price.toFixed(2)}
+                          {fmt.egp(price)}
                         </p>
                       )}
                       {isFull ? (
@@ -535,8 +538,8 @@ export function ClientGymDetail() {
                           onClick={() => handleJoinClassWaitlist(c.id)}
                         >
                           {waitlistedClassIds.has(c.id)
-                            ? 'On Waitlist'
-                            : joiningWaitlistId === c.id ? 'Joining…' : 'Join Waitlist'}
+                            ? t('client.coachDetail.onWaitlist')
+                            : joiningWaitlistId === c.id ? t('client.coachDetail.joining') : t('client.coachDetail.joinWaitlist')}
                         </Button>
                       ) : (
                         <Button
@@ -546,8 +549,8 @@ export function ClientGymDetail() {
                           onClick={() => onRegisterClick(c)}
                         >
                           {registering === c.id
-                            ? 'Registering…'
-                            : price > 0 ? `Register — EGP ${price.toFixed(2)}` : 'Register (Free)'}
+                            ? t('client.classPay.registering')
+                            : price > 0 ? t('client.gymDetail.registerFor', { amount: fmt.egp(price) }) : t('client.gymDetail.registerFree')}
                         </Button>
                       )}
                     </Card>
@@ -561,16 +564,16 @@ export function ClientGymDetail() {
         {activePanel === 'BOOK' && (
           <div>
             {coaches.length === 0 ? (
-              <EmptyState icon={<CalendarDays className="w-6 h-6 text-brand" />} title="No coaches available for booking" />
+              <EmptyState icon={<CalendarDays className="w-6 h-6 text-brand" />} title={t('client.gymDetail.noCoachesForBooking')} />
             ) : (
               <>
                 {availableDates.length === 0 ? (
-                  <p className="text-sm text-ink-500">No open slots at the moment.</p>
+                  <p className="text-sm text-ink-500">{t('client.coachDetail.noSlots')}</p>
                 ) : (
                   <>
                     <div className="flex gap-2 overflow-x-auto pb-2 mb-3 -mx-1 px-1">
                       {availableDates.map(d => {
-                        const label = new Date(d).toLocaleDateString(undefined, {
+                        const label = fmt.date(d, {
                           weekday: 'short', month: 'short', day: 'numeric',
                         })
                         const isSelected = d === selectedDate
@@ -594,7 +597,7 @@ export function ClientGymDetail() {
                           </p>
                           <Button className="h-11 px-4 text-sm"
                             onClick={() => handleBookSlot(slot, coachId)}>
-                            Book
+                            {t('client.coachDetail.book')}
                           </Button>
                         </Card>
                       ))}
@@ -611,17 +614,17 @@ export function ClientGymDetail() {
       {buyingTier && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
           <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
-            <p className="font-bold text-ink-900 mb-1">Buy this membership?</p>
+            <p className="font-bold text-ink-900 mb-1">{t('client.gymDetail.buyMembership')}</p>
             <p className="text-sm text-ink-500 mb-3">
-              {buyingTier.name} · {buyingTier.durationDays} days access
+              {buyingTier.name} · {t('client.packagePay.daysAccess', { count: buyingTier.durationDays })}
             </p>
             {purchasePromo ? (
               <div className="mb-4">
-                <p className="text-sm text-ink-400 line-through">{formatEGP(buyingTier.price)}</p>
-                <p className="text-2xl font-bold text-brand">{formatEGP(purchasePromo.finalAmount)}</p>
+                <p className="text-sm text-ink-400 line-through">{fmt.egp(buyingTier.price)}</p>
+                <p className="text-2xl font-bold text-brand">{fmt.egp(purchasePromo.finalAmount)}</p>
               </div>
             ) : (
-              <p className="text-2xl font-bold text-brand mb-4">{formatEGP(buyingTier.price)}</p>
+              <p className="text-2xl font-bold text-brand mb-4">{fmt.egp(buyingTier.price)}</p>
             )}
             <div className="mb-4">
               <PromoCodeField
@@ -632,7 +635,7 @@ export function ClientGymDetail() {
               />
             </div>
             <div className="mb-4">
-              <p className="text-xs font-medium text-ink-600 mb-2">Payment method</p>
+              <p className="text-xs font-medium text-ink-600 mb-2">{t('payment.method')}</p>
               <div className="flex gap-2">
                 {(['VISA', 'CASH'] as const).map(m => (
                   <button key={m} type="button" onClick={() => setPurchasePayMethod(m)}
@@ -641,14 +644,12 @@ export function ClientGymDetail() {
                         ? 'bg-brand-fill text-on-fill border-border-brand'
                         : 'border-ink-300 text-ink-700'
                     }`}>
-                    {m === 'VISA' ? 'Visa' : 'Cash'}
+                    {t(m === 'VISA' ? 'payment.visa' : 'payment.cash')}
                   </button>
                 ))}
               </div>
               <p className="text-xs text-ink-500 mt-1.5">
-                {purchasePayMethod === 'VISA'
-                  ? 'Processed securely via Paymob.'
-                  : 'Activates now — settle the amount at the gym in person.'}
+                {t(purchasePayMethod === 'VISA' ? 'payment.viaPaymobDot' : 'client.gymDetail.cashNote')}
               </p>
             </div>
             {purchaseError && (
@@ -657,11 +658,11 @@ export function ClientGymDetail() {
               </div>
             )}
             <div className="flex gap-3">
-              <Button fullWidth variant="outline" onClick={() => { setBuyingTier(null); setPurchasePromo(null) }}>Cancel</Button>
+              <Button fullWidth variant="outline" onClick={() => { setBuyingTier(null); setPurchasePromo(null) }}>{t('common.cancel')}</Button>
               <Button fullWidth loading={purchasing} onClick={handlePurchaseMembership}>
-                {purchasing ? 'Processing…' : (
+                {purchasing ? t('payment.processing') : (
                   <span className="inline-flex items-center justify-center gap-1.5">
-                    <Check className="w-4 h-4" /> Confirm
+                    <Check className="w-4 h-4" /> {t('common.confirm')}
                   </span>
                 )}
               </Button>
@@ -674,21 +675,21 @@ export function ClientGymDetail() {
       {buyingPackage && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
           <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
-            <p className="font-bold text-ink-900 mb-1">Buy this package?</p>
+            <p className="font-bold text-ink-900 mb-1">{t('client.coachDetail.buyPackage')}</p>
             <p className="text-sm text-ink-500 mb-3">
               {buyingPackage.name} ·{' '}
               {buyingPackage.packageType === 'SESSION_COUNT'
-                ? `${buyingPackage.sessionCount} sessions`
-                : `${buyingPackage.durationDays} days access`}
-              {membershipCoach === 'RANDOM' && ' · Coach assigned by gym'}
+                ? t('client.packagePay.sessionCount', { count: buyingPackage.sessionCount ?? 0 })
+                : t('client.packagePay.daysAccess', { count: buyingPackage.durationDays ?? 0 })}
+              {membershipCoach === 'RANDOM' && ` · ${t('client.gymDetail.coachAssignedByGym')}`}
             </p>
             {purchasePromo ? (
               <div className="mb-4">
-                <p className="text-sm text-ink-400 line-through">{formatEGP(buyingPackage.price)}</p>
-                <p className="text-2xl font-bold text-brand">{formatEGP(purchasePromo.finalAmount)}</p>
+                <p className="text-sm text-ink-400 line-through">{fmt.egp(buyingPackage.price)}</p>
+                <p className="text-2xl font-bold text-brand">{fmt.egp(purchasePromo.finalAmount)}</p>
               </div>
             ) : (
-              <p className="text-2xl font-bold text-brand mb-4">{formatEGP(buyingPackage.price)}</p>
+              <p className="text-2xl font-bold text-brand mb-4">{fmt.egp(buyingPackage.price)}</p>
             )}
             <div className="mb-4">
               <PromoCodeField
@@ -699,7 +700,7 @@ export function ClientGymDetail() {
               />
             </div>
             <div className="mb-4">
-              <p className="text-xs font-medium text-ink-600 mb-2">Payment method</p>
+              <p className="text-xs font-medium text-ink-600 mb-2">{t('payment.method')}</p>
               <div className="flex gap-2">
                 {(['VISA', 'CASH'] as const).map(m => (
                   <button key={m} type="button" onClick={() => setPurchasePayMethod(m)}
@@ -708,14 +709,12 @@ export function ClientGymDetail() {
                         ? 'bg-brand-fill text-on-fill border-border-brand'
                         : 'border-ink-300 text-ink-700'
                     }`}>
-                    {m === 'VISA' ? 'Visa' : 'Cash'}
+                    {t(m === 'VISA' ? 'payment.visa' : 'payment.cash')}
                   </button>
                 ))}
               </div>
               <p className="text-xs text-ink-500 mt-1.5">
-                {purchasePayMethod === 'VISA'
-                  ? 'Processed securely via Paymob.'
-                  : 'Activates now — settle the amount at the gym in person.'}
+                {t(purchasePayMethod === 'VISA' ? 'payment.viaPaymobDot' : 'client.gymDetail.cashNote')}
               </p>
             </div>
             {purchaseError && (
@@ -724,11 +723,11 @@ export function ClientGymDetail() {
               </div>
             )}
             <div className="flex gap-3">
-              <Button fullWidth variant="outline" onClick={() => { setBuyingPackage(null); setPurchasePromo(null) }}>Cancel</Button>
+              <Button fullWidth variant="outline" onClick={() => { setBuyingPackage(null); setPurchasePromo(null) }}>{t('common.cancel')}</Button>
               <Button fullWidth loading={purchasing} onClick={handlePurchasePackage}>
-                {purchasing ? 'Processing…' : (
+                {purchasing ? t('payment.processing') : (
                   <span className="inline-flex items-center justify-center gap-1.5">
-                    <Check className="w-4 h-4" /> Confirm
+                    <Check className="w-4 h-4" /> {t('common.confirm')}
                   </span>
                 )}
               </Button>

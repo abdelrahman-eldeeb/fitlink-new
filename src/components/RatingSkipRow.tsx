@@ -12,20 +12,23 @@
  * ClassRatingPopup needs it too and importing it from there would close a
  * cycle.
  */
+import { useTranslation } from 'react-i18next'
+
 export function RatingSkipRow({
   onSkip, onDontRemind,
 }: {
   onSkip: () => void
   onDontRemind: () => void
 }) {
+  const { t } = useTranslation()
   return (
     <div className="flex items-center justify-center gap-4 pt-1">
       <button className="text-xs text-ink-500 py-2" onClick={onSkip}>
-        Skip
+        {t('rating.skip')}
       </button>
       <span className="text-ink-200">·</span>
       <button className="text-xs text-ink-500 py-2" onClick={onDontRemind}>
-        Don't remind me again
+        {t('rating.dontRemind')}
       </button>
     </div>
   )

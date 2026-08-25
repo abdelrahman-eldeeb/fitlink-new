@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Image, FileText, ClipboardList, Check, CreditCard, Banknote, User, Star, CalendarDays } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
@@ -27,10 +29,6 @@ import type {
   CoachPackageResponse, ClientPackageResponse, PackageRatingResponse, PortfolioPhotoResponse,
 } from '../../types'
 
-function formatEGP(p: number | string) {
-  return `EGP ${parseFloat(String(p)).toFixed(2)}`
-}
-
 type Panel = 'PROFILE' | 'REVIEWS' | 'PACKAGES' | 'BOOK'
 type PackagePayMethod = 'VISA' | 'CASH'
 
@@ -44,7 +42,7 @@ function InfoRow({ label, value }: { label: string; value: string | number | nul
   return (
     <div className="flex justify-between py-2 border-b border-ink-100 last:border-0">
       <span className="text-xs text-ink-500">{label}</span>
-      <span className="text-xs font-medium text-ink-900 text-right max-w-[65%]">{String(value)}</span>
+      <span className="text-xs font-medium text-ink-900 text-end max-w-[65%]">{String(value)}</span>
     </div>
   )
 }
@@ -52,6 +50,8 @@ function InfoRow({ label, value }: { label: string; value: string | number | nul
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export function ClientCoachDetail() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { coachProfileId } = useParams()
   const navigate           = useNavigate()
   const { profileId }      = useAuth()
@@ -88,25 +88,25 @@ export function ClientCoachDetail() {
      Each region now loads on its own. */
   const coachSection = useSection(
     () => (coachProfileId ? coachesApi.getById(Number(coachProfileId)) : null),
-    [coachProfileId], null as CoachProfileResponse | null, 'Could not load this coach.',
+    [coachProfileId], null as CoachProfileResponse | null, t('gym.coachBookings.loadFailed'),
   )
   const slotsSection = useSection(
     () => (coachProfileId ? bookingsApi.listUpcomingSlots(Number(coachProfileId)) : null),
-    [coachProfileId], [] as AvailabilitySlotResponse[], 'Could not load open slots.',
+    [coachProfileId], [] as AvailabilitySlotResponse[], t('reschedule.loadFailed'),
   )
   const certsSection = useSection(
     () => (coachProfileId ? certificationsApi.listApproved(Number(coachProfileId)) : null),
-    [coachProfileId], [] as CertificationResponse[], 'Could not load certifications.',
+    [coachProfileId], [] as CertificationResponse[], t('coachDetail.certsFailed'),
   )
   const photosSection = useSection(
     () => (coachProfileId ? portfolioApi.list(Number(coachProfileId)) : null),
-    [coachProfileId], [] as PortfolioPhotoResponse[], 'Could not load the portfolio.',
+    [coachProfileId], [] as PortfolioPhotoResponse[], t('coachDetail.portfolioFailed'),
   )
   const packagesSection = useSection(
     () => (coachProfileId
       ? packagesApi.listForCoach(Number(coachProfileId)).then(pkgs => pkgs.filter(p => p.isActive))
       : null),
-    [coachProfileId], [] as CoachPackageResponse[], 'Could not load packages.',
+    [coachProfileId], [] as CoachPackageResponse[], t('client.packages.loadFailed'),
   )
   // Session and package ratings merge into one list, so they share a section.
   const reviewsSection = useSection(
@@ -120,7 +120,7 @@ export function ClientCoachDetail() {
     },
     [coachProfileId],
     { session: [] as CoachRatingResponse[], pkg: [] as PackageRatingResponse[] },
-    'Could not load reviews.',
+    t('coachDetail.reviewsFailed'),
   )
 
   const coach = coachSection.data
@@ -168,10 +168,10 @@ export function ClientCoachDetail() {
   const id = Number(coachProfileId)
 
   const SESSION_TYPES = [
-    { value: 'INDIVIDUAL',           label: 'Individual',           desc: '1-on-1 in-person session',     assessment: false },
-    { value: 'ONLINE',               label: 'Online',               desc: 'Remote coaching session',       assessment: false },
-    { value: 'ASSESSMENT_IN_PERSON', label: 'Assessment (In Person)', desc: 'Initial in-person fitness assessment', assessment: true },
-    { value: 'ASSESSMENT_ONLINE',    label: 'Assessment (Online)',  desc: 'Initial online fitness assessment',  assessment: true },
+    { value: 'INDIVIDUAL',           label: t('sessionType.INDIVIDUAL'),           desc: t('sessionType.desc.INDIVIDUAL'),           assessment: false },
+    { value: 'ONLINE',               label: t('sessionType.ONLINE'),               desc: t('sessionType.desc.ONLINE'),               assessment: false },
+    { value: 'ASSESSMENT_IN_PERSON', label: t('sessionType.ASSESSMENT_IN_PERSON'), desc: t('sessionType.desc.ASSESSMENT_IN_PERSON'), assessment: true },
+    { value: 'ASSESSMENT_ONLINE',    label: t('sessionType.ASSESSMENT_ONLINE'),    desc: t('sessionType.desc.ASSESSMENT_ONLINE'),    assessment: true },
   ]
 
   function handleBookSlot(slot: AvailabilitySlotResponse) {
@@ -184,7 +184,7 @@ export function ClientCoachDetail() {
         && new Date(b.scheduledStart).toISOString().slice(0, 10) === slotDate
     )
     if (alreadyBookedToday) {
-      setSameDayError('You already have a session with this coach on this day.')
+      setSameDayError(t('client.coachDetail.sameDay'))
       return
     }
     setBookingSlot(slot)
@@ -197,7 +197,7 @@ export function ClientCoachDetail() {
       await waitlistApi.joinSlotWaitlist(slot.id, profileId)
       setWaitlistedSlotIds(prev => new Set(prev).add(slot.id))
     } catch (err) {
-      setSameDayError(err instanceof ApiError ? err.message : 'Could not join the waitlist.')
+      setSameDayError(err instanceof ApiError ? err.message : t('client.coachDetail.waitlistFailed'))
     } finally {
       setJoiningSlotWaitlistId(null)
     }
@@ -221,10 +221,10 @@ export function ClientCoachDetail() {
       setBuyingPackage(null)
       setPackagePromo(null)
       loadOwnedPackages()
-      setPurchaseToast('Package purchased! View it under My Packages.')
+      setPurchaseToast(t('client.coachDetail.packagePurchased'))
       setTimeout(() => setPurchaseToast(null), 3000)
     } catch (err) {
-      setPurchaseError(err instanceof ApiError ? err.message : 'Could not complete purchase.')
+      setPurchaseError(err instanceof ApiError ? err.message : t('client.coachDetail.purchaseFailed'))
     } finally {
       setPurchasing(false)
     }
@@ -279,10 +279,10 @@ export function ClientCoachDetail() {
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 
   const PANELS: { key: Panel; label: string; icon: React.ReactNode }[] = [
-    { key: 'PROFILE',  label: 'Profile',        icon: <User className="w-4 h-4" /> },
-    { key: 'REVIEWS',  label: 'Reviews',        icon: <Star className="w-4 h-4" /> },
-    { key: 'PACKAGES', label: 'Packages',       icon: <ClipboardList className="w-4 h-4" /> },
-    { key: 'BOOK',     label: 'Book a Session', icon: <CalendarDays className="w-4 h-4" /> },
+    { key: 'PROFILE',  label: t('client.profile.title'),            icon: <User className="w-4 h-4" /> },
+    { key: 'REVIEWS',  label: t('coachDetail.reviews'),             icon: <Star className="w-4 h-4" /> },
+    { key: 'PACKAGES', label: t('coach.availability.packages'),     icon: <ClipboardList className="w-4 h-4" /> },
+    { key: 'BOOK',     label: t('client.coachDetail.bookSession'),  icon: <CalendarDays className="w-4 h-4" /> },
   ]
 
   return (
@@ -301,23 +301,23 @@ export function ClientCoachDetail() {
       {buyingPackage && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
           <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
-            <p className="font-bold text-ink-900 mb-1">Buy this package?</p>
+            <p className="font-bold text-ink-900 mb-1">{t('client.coachDetail.buyPackage')}</p>
             <p className="text-sm text-ink-500 mb-3">
               {buyingPackage.name} ·{' '}
               {buyingPackage.packageType === 'SESSION_COUNT'
-                ? `${buyingPackage.sessionCount} sessions`
-                : `${buyingPackage.durationDays} days access`}
+                ? t('client.packagePay.sessionCount', { count: buyingPackage.sessionCount ?? 0 })
+                : t('client.packagePay.daysAccess', { count: buyingPackage.durationDays ?? 0 })}
             </p>
             {packagePromo ? (
               <div className="mb-4">
-                <p className="text-sm text-ink-400 line-through">{formatEGP(buyingPackage.price)}</p>
-                <p className="text-2xl font-bold text-brand">{formatEGP(packagePromo.finalAmount)}</p>
+                <p className="text-sm text-ink-400 line-through">{fmt.egp(buyingPackage.price)}</p>
+                <p className="text-2xl font-bold text-brand">{fmt.egp(packagePromo.finalAmount)}</p>
               </div>
             ) : (
-              <p className="text-2xl font-bold text-brand mb-4">{formatEGP(buyingPackage.price)}</p>
+              <p className="text-2xl font-bold text-brand mb-4">{fmt.egp(buyingPackage.price)}</p>
             )}
 
-            <p className="text-xs font-medium text-ink-600 mb-2">Payment method</p>
+            <p className="text-xs font-medium text-ink-600 mb-2">{t('payment.method')}</p>
             <div className="flex gap-3 mb-4">
               {(['VISA', 'CASH'] as PackagePayMethod[]).map(m => (
                 <button key={m} onClick={() => setPackagePayMethod(m)}
@@ -330,7 +330,7 @@ export function ClientCoachDetail() {
                     : <Banknote className="w-5 h-5 text-brand" />}
                   <span className={`text-sm font-semibold ${
                     packagePayMethod === m ? 'text-brand' : 'text-ink-900'
-                  }`}>{m === 'VISA' ? 'Visa' : 'Cash'}</span>
+                  }`}>{t(m === 'VISA' ? 'payment.visa' : 'payment.cash')}</span>
                 </button>
               ))}
             </div>
@@ -349,11 +349,11 @@ export function ClientCoachDetail() {
               </div>
             )}
             <div className="flex gap-3">
-              <Button fullWidth variant="outline" onClick={() => { setBuyingPackage(null); setPackagePromo(null) }}>Cancel</Button>
+              <Button fullWidth variant="outline" onClick={() => { setBuyingPackage(null); setPackagePromo(null) }}>{t('common.cancel')}</Button>
               <Button fullWidth loading={purchasing} onClick={handlePackagePayConfirm}>
-                {purchasing ? 'Processing…' : (
+                {purchasing ? t('payment.processing') : (
                   <span className="inline-flex items-center justify-center gap-1.5">
-                    <Check className="w-4 h-4" /> {packagePayMethod === 'CASH' ? 'Confirm' : 'Continue to Payment'}
+                    <Check className="w-4 h-4" /> {t(packagePayMethod === 'CASH' ? 'common.confirm' : 'client.coachDetail.continueToPayment')}
                   </span>
                 )}
               </Button>
@@ -369,38 +369,36 @@ export function ClientCoachDetail() {
             <div className="flex items-center gap-3 mb-4">
               <button onClick={() => setBookingSlot(null)}
                 className="text-sm font-semibold text-brand">
-                ← Back
+                {t('client.coachDetail.backArrow')}
               </button>
-              <p className="font-bold text-ink-900">Choose session type</p>
+              <p className="font-bold text-ink-900">{t('client.coachDetail.chooseSessionType')}</p>
             </div>
             <p className="text-sm text-ink-500 mb-4">
-              {new Date(bookingSlot.slotDate).toLocaleDateString(undefined, {
+              {fmt.date(bookingSlot.slotDate, {
                 weekday: 'short', month: 'short', day: 'numeric',
               })}
               {' · '}{String(bookingSlot.startTime).slice(0,5)} – {String(bookingSlot.endTime).slice(0,5)}
             </p>
             <p className="text-xs text-ink-500 mb-3">
-              This is an{' '}
-              <span className="font-semibold">
-                {bookingSlot.deliveryMode === 'ONLINE' ? 'online' : 'in-person'}
-              </span>{' '}
-              slot, so only {bookingSlot.deliveryMode === 'ONLINE' ? 'online' : 'in-person'}{' '}
-              session types are available.
+              {t(bookingSlot.deliveryMode === 'ONLINE'
+                ? 'client.coachDetail.onlineSlotNote'
+                : 'client.coachDetail.inPersonSlotNote')}
             </p>
             <div className="space-y-2">
               {/* A slot's delivery mode decides what can be booked into it: an
                   in-person slot is a room and a time, and can't host an online
                   session. Filtering here matches the server-side rule. */}
+              {/* `st`, not `t` — the loop variable used to shadow the translator. */}
               {SESSION_TYPES
-                .filter(t => (bookingSlot.deliveryMode === 'ONLINE')
-                  ? t.value.includes('ONLINE')
-                  : !t.value.includes('ONLINE'))
-                .map(t => {
-                const disabled = t.assessment && hasCompletedSession
+                .filter(st => (bookingSlot.deliveryMode === 'ONLINE')
+                  ? st.value.includes('ONLINE')
+                  : !st.value.includes('ONLINE'))
+                .map(st => {
+                const disabled = st.assessment && hasCompletedSession
                 return (
-                  <button key={t.value} disabled={disabled}
-                    onClick={() => handleSelectSessionType(t.value, t.label)}
-                    className={`w-full flex items-start gap-3 p-3 rounded-xl border-2 text-left
+                  <button key={st.value} disabled={disabled}
+                    onClick={() => handleSelectSessionType(st.value, st.label)}
+                    className={`w-full flex items-start gap-3 p-3 rounded-xl border-2 text-start
                                 transition-colors ${
                       disabled
                         ? 'border-ink-100 bg-ink-50 opacity-50 cursor-not-allowed'
@@ -408,12 +406,12 @@ export function ClientCoachDetail() {
                     }`}>
                     <div className="flex-1">
                       <p className={`text-sm font-semibold ${disabled ? 'text-ink-400' : 'text-ink-900'}`}>
-                        {t.label}
+                        {st.label}
                       </p>
-                      <p className="text-xs text-ink-500">{t.desc}</p>
+                      <p className="text-xs text-ink-500">{st.desc}</p>
                       {disabled && (
                         <p className="text-xs text-amber-600 mt-0.5">
-                          Only available for first-time clients
+                          {t('client.coachDetail.firstTimeOnly')}
                         </p>
                       )}
                     </div>
@@ -454,13 +452,15 @@ export function ClientCoachDetail() {
               <div className="flex flex-wrap gap-1 mt-1">
                 {coach.offersOnline && (
                   <span className="text-xs bg-surface-tint-1 text-brand px-2 py-0.5 rounded-pill font-medium">
-                    Online available
+                    {t('client.coachDetail.onlineAvailable')}
                   </span>
                 )}
                 <span className="text-xs bg-ink-100 text-ink-600 px-2 py-0.5 rounded-pill">
                   {coach.isIndependent
-                    ? 'Independent'
-                    : coach.affiliatedGymDisplay ? `Works at ${coach.affiliatedGymDisplay}` : 'Gym affiliated'}
+                    ? t('coachDetail.independent')
+                    : coach.affiliatedGymDisplay
+                      ? t('coachDetail.worksAt', { name: coach.affiliatedGymDisplay })
+                      : t('coachDetail.gymAffiliated')}
                 </span>
               </div>
             </div>
@@ -480,33 +480,33 @@ export function ClientCoachDetail() {
 
           {activePanel === 'PROFILE' && (
             <div className="space-y-3">
-              <CollapsibleSection title="About">
-                <InfoRow label="Date of birth" value={coach.dateOfBirth
-                  ? new Date(coach.dateOfBirth).toLocaleDateString(undefined, {
+              <CollapsibleSection title={t('coach.clientDetail.about')}>
+                <InfoRow label={t('auth.field.dateOfBirth')} value={coach.dateOfBirth
+                  ? fmt.date(coach.dateOfBirth, {
                       year: 'numeric', month: 'long', day: 'numeric' })
                   : null} />
-                <InfoRow label="City"              value={coach.city} />
-                <InfoRow label="Experience"        value={
+                <InfoRow label={t('auth.field.city')}              value={coach.city} />
+                <InfoRow label={t('coachDetail.experience')}        value={
                   coach.experienceYears != null
                     ? `${coach.experienceYears} year${coach.experienceYears !== 1 ? 's' : ''}`
                     : null} />
-                <InfoRow label="Gym affiliation"   value={coach.affiliatedGymDisplay} />
+                <InfoRow label={t('coachDetail.gymAffiliation')}   value={coach.affiliatedGymDisplay} />
               </CollapsibleSection>
 
               {coach.bio && (
-                <CollapsibleSection title="Bio">
+                <CollapsibleSection title={t('auth.field.bio')}>
                   <p className="text-sm text-ink-700 leading-relaxed pt-3">{coach.bio}</p>
                 </CollapsibleSection>
               )}
 
               {coach.experienceDescription && (
-                <CollapsibleSection title="Experience">
+                <CollapsibleSection title={t('coachDetail.experience')}>
                   <p className="text-sm text-ink-700 leading-relaxed pt-3">{coach.experienceDescription}</p>
                 </CollapsibleSection>
               )}
 
               {coach.specialtyNames.length > 0 && (
-                <CollapsibleSection title="Specialties">
+                <CollapsibleSection title={t('coachDetail.specialties')}>
                   <div className="flex flex-wrap gap-2 pt-3">
                     {coach.specialtyNames.map(s => (
                       <span key={s}
@@ -519,35 +519,35 @@ export function ClientCoachDetail() {
               )}
 
               {certs.length > 0 && (
-                <CollapsibleSection title="Certifications">
+                <CollapsibleSection title={t('coachDetail.certifications')}>
                   <div className="space-y-2 pt-3">
                     {certs.map(cert => (
                       <button key={cert.id} onClick={() => setViewingCert(cert)}
                         className="w-full flex items-center justify-between p-3 rounded-xl
                                    border border-ink-100 hover:border-border-brand-subtle hover:bg-surface-tint-1
-                                   transition-colors text-left">
+                                   transition-colors text-start">
                         <div className="flex items-center gap-2">
                           {cert?.pdfData?.startsWith('data:image/') ?? false
                             ? <Image className="w-4 h-4 text-brand flex-shrink-0" />
                             : <FileText className="w-4 h-4 text-brand flex-shrink-0" />}
                           <p className="text-sm font-medium text-ink-900">{cert.title}</p>
                         </div>
-                        <span className="text-xs text-brand font-semibold flex-shrink-0 ml-2">
+                        <span className="text-xs text-brand font-semibold flex-shrink-0 ms-2">
                           View →
                         </span>
                       </button>
                     ))}
                   </div>
-                  <p className="text-xs text-ink-400 mt-2">All certifications verified by FitLink admin.</p>
+                  <p className="text-xs text-ink-400 mt-2">{t('coachDetail.certsVerified')}</p>
                 </CollapsibleSection>
               )}
 
               {photos.length > 0 && (
-                <CollapsibleSection title="Portfolio">
+                <CollapsibleSection title={t('coachDetail.portfolio')}>
                   <div className="grid grid-cols-2 gap-2 pt-3">
                     {photos.map(photo => (
                       <div key={photo.id} className="rounded-xl overflow-hidden border border-ink-100">
-                        <img src={photo.imageData} alt={photo.caption ?? 'Portfolio photo'} className="w-full h-32 object-cover" />
+                        <img src={photo.imageData} alt={photo.caption ?? t('coachDetail.portfolioPhoto')} className="w-full h-32 object-cover" />
                         {photo.caption && (
                           <p className="text-[11px] text-ink-600 px-2 py-1 truncate">{photo.caption}</p>
                         )}
@@ -558,17 +558,17 @@ export function ClientCoachDetail() {
               )}
 
               {!coach.bio && !coach.experienceDescription && coach.specialtyNames.length === 0 && certs.length === 0 && (
-                <p className="text-sm text-ink-500 text-center py-4">No additional profile details yet.</p>
+                <p className="text-sm text-ink-500 text-center py-4">{t('client.coachDetail.noDetails')}</p>
               )}
             </div>
           )}
 
           {activePanel === 'REVIEWS' && (
             <Card>
-              <p className="font-semibold text-ink-900 mb-3">Reviews</p>
+              <p className="font-semibold text-ink-900 mb-3">{t('coachDetail.reviews')}</p>
               <SectionBody section={reviewsSection} rows={2}>
               {writtenReviews.length === 0 ? (
-                <p className="text-sm text-ink-500">No written reviews yet.</p>
+                <p className="text-sm text-ink-500">{t('coachDetail.noReviews')}</p>
               ) : (
                 <div className="space-y-3">
                   {writtenReviews.map(r => (
@@ -589,11 +589,11 @@ export function ClientCoachDetail() {
           {activePanel === 'PACKAGES' && (
             <Card>
               <p className="font-semibold text-ink-900 mb-3 inline-flex items-center gap-1.5">
-                <ClipboardList className="w-4 h-4 text-brand" /> Packages
+                <ClipboardList className="w-4 h-4 text-brand" /> {t('coach.availability.packages')}
               </p>
               <SectionBody section={packagesSection} rows={2}>
               {packages.length === 0 ? (
-                <p className="text-sm text-ink-500">No packages available.</p>
+                <p className="text-sm text-ink-500">{t('client.coachDetail.noPackages')}</p>
               ) : (
                 <div className="space-y-2">
                   {packages.map(p => {
@@ -606,19 +606,19 @@ export function ClientCoachDetail() {
                             <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-pill ${
                               p.isOnline ? 'bg-surface-tint-2 text-brand' : 'bg-ink-100 text-ink-600'
                             }`}>
-                              {p.isOnline ? 'Online' : 'In-person'}
+                              {t(p.isOnline ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
                             </span>
                           </div>
                           <p className="text-xs text-ink-500">
                             {p.packageType === 'SESSION_COUNT'
-                              ? `${p.sessionCount} sessions`
-                              : `${p.durationDays} days access`}
-                            {' · '}{formatEGP(p.price)}
+                              ? t('client.packagePay.sessionCount', { count: p.sessionCount ?? 0 })
+                              : t('client.packagePay.daysAccess', { count: p.durationDays ?? 0 })}
+                            {' · '}{fmt.egp(p.price)}
                           </p>
                         </div>
                         <Button className="h-11 px-4 text-sm" disabled={alreadyActive}
                           onClick={() => setBuyingPackage(p)}>
-                          {alreadyActive ? 'Active' : 'Buy'}
+                          {t(alreadyActive ? 'client.packages.active' : 'client.coachDetail.buy')}
                         </Button>
                       </div>
                     )
@@ -631,7 +631,7 @@ export function ClientCoachDetail() {
 
           {activePanel === 'BOOK' && (
             <div>
-              <p className="font-semibold text-ink-900 mb-3">Book a Session</p>
+              <p className="font-semibold text-ink-900 mb-3">{t('client.coachDetail.bookSession')}</p>
 
               {coach.minNoticeHours != null && (
                 <p className="text-xs text-ink-500 mb-3">
@@ -649,13 +649,13 @@ export function ClientCoachDetail() {
 
               <SectionBody section={slotsSection} rows={2}>
               {availableDates.length === 0 ? (
-                <p className="text-sm text-ink-500">No upcoming slots at the moment.</p>
+                <p className="text-sm text-ink-500">{t('client.coachDetail.noSlots')}</p>
               ) : (
                 <>
                   {/* Date chips */}
                   <div className="flex gap-2 overflow-x-auto pb-2 mb-3 -mx-1 px-1">
                     {availableDates.map(d => {
-                      const label = new Date(d).toLocaleDateString(undefined, {
+                      const label = fmt.date(d, {
                         weekday: 'short', month: 'short', day: 'numeric',
                       })
                       const isSelected = d === selectedDate
@@ -692,22 +692,22 @@ export function ClientCoachDetail() {
                               ? 'text-indigo-700 bg-indigo-50'
                               : 'text-ink-600 bg-ink-100'
                           }`}>
-                            {slot.deliveryMode === 'ONLINE' ? 'Online' : 'In person'}
+                            {t(slot.deliveryMode === 'ONLINE' ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
                           </span>
-                          {slot.isBooked && <p className="text-xs text-ink-400">Booked</p>}
+                          {slot.isBooked && <p className="text-xs text-ink-400">{t('client.coachDetail.booked')}</p>}
                         </div>
                         {slot.isBooked ? (
                           <Button variant="outline" className="h-11 px-4 text-sm"
                             disabled={waitlistedSlotIds.has(slot.id) || joiningSlotWaitlistId === slot.id}
                             onClick={() => handleJoinSlotWaitlist(slot)}>
                             {waitlistedSlotIds.has(slot.id)
-                              ? 'On Waitlist'
-                              : joiningSlotWaitlistId === slot.id ? 'Joining…' : 'Join Waitlist'}
+                              ? t('client.coachDetail.onWaitlist')
+                              : joiningSlotWaitlistId === slot.id ? t('client.coachDetail.joining') : t('client.coachDetail.joinWaitlist')}
                           </Button>
                         ) : (
                           <Button className="h-11 px-4 text-sm"
                             onClick={() => handleBookSlot(slot)}>
-                            Book
+                            {t('client.coachDetail.book')}
                           </Button>
                         )}
                       </Card>

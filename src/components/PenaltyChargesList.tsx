@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import { useFormat } from '../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Card } from './Card'
 import { Button } from './Button'
 import { TextArea } from './Fields'
 import { penaltyAppealsApi } from '../api/penalty'
 import { ApiError } from '../api/client'
 import type { PenaltyAppealResponse, PenaltyChargeResponse } from '../types'
-
-function formatEGP(n: number) {
-  return `EGP ${n.toFixed(2)}`
-}
 
 const STATUS_TONE: Record<string, string> = {
   PENDING: 'text-amber-600',
@@ -24,13 +22,15 @@ const STATUS_TONE: Record<string, string> = {
  *  view (money out, appealable), 'earned' is the compensated counterparty's
  *  view (money in, nothing to appeal). */
 export function PenaltyChargesList({
-  charges, userId, title = 'Penalty History', mode = 'owed',
+  charges, userId, title, mode = 'owed',
 }: {
   charges: PenaltyChargeResponse[]
   userId: number
   title?: string
   mode?: 'owed' | 'earned'
 }) {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const [appeals, setAppeals] = useState<Record<number, PenaltyAppealResponse | null>>({})
   const [appealingId, setAppealingId] = useState<number | null>(null)
   const [reason, setReason] = useState('')
@@ -80,7 +80,7 @@ export function PenaltyChargesList({
       setAppeals(prev => ({ ...prev, [appealingId]: appeal }))
       setAppealingId(null)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not submit appeal.')
+      setError(err instanceof ApiError ? err.message : t('penalty.appealFailed'))
     } finally {
       setSubmitting(false)
     }
@@ -90,7 +90,7 @@ export function PenaltyChargesList({
 
   return (
     <div>
-      <p className="font-semibold text-ink-900 mb-2">{title}</p>
+      <p className="font-semibold text-ink-900 mb-2">{title ?? t('penalty.historyTitle')}</p>
       <div className="space-y-2">
         {charges.map(c => {
           const appeal = appeals[c.id]
@@ -105,25 +105,24 @@ export function PenaltyChargesList({
               <div className="flex justify-between items-start gap-3">
                 <div>
                   <p className="text-sm font-medium text-ink-900">
-                    {earned ? (c.className ? `Late cancellation: ${c.className}` : 'Client late cancellation')
-                      : c.payerType === 'COACH' ? 'Session cancellation fee'
-                      : c.payerType === 'GYM' ? `Deactivated: ${c.className ?? 'Class'}`
-                      : c.coachName ? `Session with ${c.coachName}`
-                      : c.gymName ? `Class at ${c.gymName}` : 'Cancellation penalty'}
+                    {earned ? (c.className ? t('penalty.lateCancellationOf', { name: c.className }) : t('penalty.clientLateCancellation'))
+                      : c.payerType === 'COACH' ? t('penalty.sessionCancellationFee')
+                      : c.payerType === 'GYM' ? t('penalty.deactivated', { name: c.className ?? t('penalty.classFallback') })
+                      : c.coachName ? t('penalty.sessionWith', { name: c.coachName })
+                      : c.gymName ? t('penalty.classAt', { name: c.gymName }) : t('penalty.cancellationPenalty')}
                   </p>
                   <p className="text-xs text-ink-500">
-                    {new Date(c.createdAt).toLocaleDateString(undefined, {
-                      month: 'short', day: 'numeric', year: 'numeric',
-                    })}
+                    {fmt.date(c.createdAt, { month: 'short', day: 'numeric', year: 'numeric' })}
+                    {' · '}
                     {earned
-                      ? (owed > 0 ? ' · Compensation' : ' · Reversed on appeal')
-                      : ` · ${c.paid ? 'Paid' : 'Unpaid'}`}
+                      ? (owed > 0 ? t('penalty.compensation') : t('penalty.reversedOnAppeal'))
+                      : t(c.paid ? 'penalty.paid' : 'penalty.unpaid')}
                   </p>
                   {appeal && (
                     <p className={`text-xs font-medium mt-1 ${STATUS_TONE[appeal.status]}`}>
-                      Appeal {appeal.status.toLowerCase()}
+                      {t(`penalty.appealStatus.${appeal.status}`, { defaultValue: appeal.status })}
                       {appeal.status === 'APPROVED' && appeal.reversedAmount != null
-                        && ` — ${formatEGP(appeal.reversedAmount)} credited back`}
+                        && t('penalty.creditedBack', { amount: fmt.egp(appeal.reversedAmount) })}
                     </p>
                   )}
                 </div>
@@ -131,7 +130,7 @@ export function PenaltyChargesList({
                   owed <= 0 ? 'text-ink-400 line-through'
                     : earned ? 'text-brand' : 'text-red-600'
                 }`}>
-                  {earned ? '+' : '-'}{formatEGP(c.amount)}
+                  {earned ? '+' : '−'}{fmt.egp(c.amount)}
                 </span>
               </div>
               {canAppeal && (
@@ -139,7 +138,7 @@ export function PenaltyChargesList({
                   className="text-xs font-semibold text-brand mt-2"
                   onClick={() => openAppeal(c.id)}
                 >
-                  Appeal this charge
+                  {t('penalty.appealCharge')}
                 </button>
               )}
             </Card>
@@ -150,30 +149,30 @@ export function PenaltyChargesList({
       {appealingId !== null && (
         <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-surface rounded-card w-full p-5">
-            <p className="font-semibold text-ink-900 mb-3">Appeal this penalty</p>
+            <p className="font-semibold text-ink-900 mb-3">{t('penalty.appealTitle')}</p>
             {error && (
               <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mb-3">
                 {error}
               </div>
             )}
             <TextArea
-              label="Why should this be reviewed?"
+              label={t('penalty.appealLabel')}
               value={reason}
               onChange={e => setReason(e.target.value)}
-              placeholder="Explain the circumstances — an admin will review your case."
+              placeholder={t('penalty.appealPlaceholder')}
             />
             <label className="block mt-3">
               <span className="text-sm font-medium text-ink-700 mb-1.5 block">
-                Evidence (optional)
+                {t('penalty.evidenceOptional')}
               </span>
               <input ref={evidenceRef} type="file" accept="image/*" className="text-sm" />
             </label>
             <div className="flex gap-2 mt-4">
               <Button variant="ghost" className="flex-1 h-11" onClick={() => setAppealingId(null)}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button className="flex-1 h-11" loading={submitting} disabled={!reason.trim()} onClick={handleSubmit}>
-                {submitting ? 'Submitting…' : 'Submit Appeal'}
+                {submitting ? t('common.submitting') : t('penalty.submitAppeal')}
               </Button>
             </div>
           </div>

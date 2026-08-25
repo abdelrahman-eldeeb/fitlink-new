@@ -27,6 +27,11 @@ import { ClientGymDetail } from '../pages/client/GymDetail'
 import { ClientGymTour } from '../pages/client/GymTour'
 import { ClientHealth } from '../pages/client/Health'
 import { ClientWorkouts } from '../pages/client/Workouts'
+import { ClientDiet } from '../pages/client/Diet'
+import { ClientReports } from '../pages/client/Reports'
+import { MyPasses } from '../pages/client/MyPasses'
+import { VerifyScan } from '../pages/qr/VerifyScan'
+import { AdminQrCodes } from '../pages/admin/QrCodes'
 import { ClientCredit } from '../pages/client/Credit'
 import { ClientMyPackages } from '../pages/client/MyPackages'
 import { ClientMyMemberships } from '../pages/client/MyMemberships'
@@ -46,6 +51,8 @@ import { CoachClients } from '../pages/coach/Clients'
 import { CoachBrowseClients } from '../pages/coach/BrowseClients'
 import { CoachGymDetail } from '../pages/coach/GymDetail'
 import { CoachTemplates } from '../pages/coach/Templates'
+import { CoachDietPlans } from '../pages/coach/DietPlans'
+import { CoachGroceryLists } from '../pages/coach/GroceryLists'
 import { CoachPackages } from '../pages/coach/Packages'
 import { CoachJobBoard } from '../pages/coach/JobBoard'
 import { CoachInvitations } from '../pages/coach/Invitations'
@@ -102,6 +109,19 @@ const router = createBrowserRouter([
   { path: '/register/coach', element: <RegisterCoach /> },
   { path: '/register/gym', element: <RegisterGym /> },
 
+  /*
+   * Where a scanned QR lands. Top-level and outside every role layout on
+   * purpose: whoever is holding the camera is a coach, a gym manager, or
+   * somebody who should be told no, and the page itself decides which. Routing
+   * it inside a role shell would 404 the very case worth handling well.
+   *
+   * The token sits in the path only long enough for the page to read it — it is
+   * stripped from the address bar before the request goes out, so it never
+   * reaches an access log or browser history.
+   */
+  { path: '/qr/:token', element: <VerifyScan /> },
+  { path: '/qr', element: <VerifyScan /> },
+
   {
     path: '/client',
     element: (
@@ -126,6 +146,12 @@ const router = createBrowserRouter([
       { path: 'gym/:gymId/tour',               element: <ClientGymTour /> },
       { path: 'health',                        element: <ClientHealth /> },
       { path: 'workouts',                      element: <ClientWorkouts /> },
+      { path: 'diet',                          element: <ClientDiet /> },
+      /* Not a second screen — the diet screen opened on its groceries tab,
+         so old links and notifications still land somewhere real. */
+      { path: 'grocery',                       element: <ClientDiet initialView="grocery" /> },
+      { path: 'reports',                       element: <ClientReports /> },
+      { path: 'passes',                        element: <MyPasses /> },
       { path: 'credit',                        element: <ClientCredit /> },
       { path: 'packages',                      element: <ClientMyPackages /> },
       { path: 'memberships',                   element: <ClientMyMemberships /> },
@@ -156,6 +182,8 @@ const router = createBrowserRouter([
       { path: 'gyms/:gymId',                     element: <CoachGymDetail /> },
       { path: 'gyms/:gymId/tour',                element: <ClientGymTour /> },
       { path: 'templates',                       element: <CoachTemplates /> },
+      { path: 'diet-plans',                      element: <CoachDietPlans /> },
+      { path: 'grocery-lists',                   element: <CoachGroceryLists /> },
       { path: 'packages',                        element: <CoachPackages /> },
       { path: 'hiring',                          element: <CoachHiring /> },
       // Old destinations kept as redirects: bookmarks and the odd deep link
@@ -211,6 +239,7 @@ const router = createBrowserRouter([
       { path: 'gyms',         element: <AdminGyms /> },
       { path: 'documents',    element: <AdminDocuments /> },
       { path: 'disputes',     element: <AdminDisputes /> },
+      { path: 'qr-codes',     element: <AdminQrCodes /> },
       { path: 'promo-codes',  element: <AdminPromoCodes /> },
       { path: 'loyalty-perks', element: <AdminLoyaltyPerks /> },
       { path: 'flagged-coaches', element: <AdminFlaggedCoaches /> },

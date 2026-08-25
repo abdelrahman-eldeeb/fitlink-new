@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Calendar, Phone, Pencil } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { SelectField } from '../../components/Fields'
-import { Badge, statusTone } from '../../components/Badge'
+import { Badge, StatusBadge } from '../../components/Badge'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
@@ -15,6 +17,8 @@ import { useAuth } from '../../context/AuthContext'
 import { schedulesApi } from '../../api/schedules'
 import { gymsApi } from '../../api/gyms'
 import type { ClassRegistrantResponse } from '../../api/schedules'
+import { ClientSearchField, DayFilter, ALL_DAYS } from '../../components/ListFilters'
+import { matchesName } from '../../lib/lifecycle'
 import { ApiError } from '../../api/client'
 import type { ClassScheduleResponse, CoachProfileResponse } from '../../types'
 
@@ -29,6 +33,8 @@ function currentTimeStr() {
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function GymClasses() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { profileId } = useAuth()
   const [classes, setClasses] = useState<ClassScheduleResponse[]>([])
   const [scheduleOpen, setScheduleOpen] = useState(false)
@@ -56,6 +62,11 @@ export function GymClasses() {
   const [capacityInput, setCapacityInput] = useState('')
   const [savingCapacity, setSavingCapacity] = useState(false)
 
+  const [classQuery, setClassQuery] = useState('')
+  const [classDay, setClassDay] = useState<string>(ALL_DAYS)
+  const [completedQuery, setCompletedQuery] = useState('')
+  const [completedDay, setCompletedDay] = useState<string>(ALL_DAYS)
+
   const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
   const [autoAssignCoaches, setAutoAssignCoaches] = useState(true)
   const [assigningId, setAssigningId] = useState<number | null>(null)
@@ -67,9 +78,9 @@ export function GymClasses() {
     try {
       const updated = await schedulesApi.assignCoach(profileId, classScheduleId, coachId)
       setClasses(prev => prev.map(c => (c.id === classScheduleId ? updated : c)))
-      showToast(coachId ? 'Coach assigned — awaiting their acceptance' : 'Coach unassigned')
+      showToast(t(coachId ? 'gym.classes.coachAssigned' : 'gym.classes.coachUnassigned'))
     } catch (e: any) {
-      showToast(e?.message || 'Could not assign that coach.', 'error')
+      showToast(e?.message || t('gym.classes.assignFailed'), 'error')
     } finally {
       setAssigningId(null)
     }
@@ -92,7 +103,7 @@ export function GymClasses() {
     setLoadError(null)
     schedulesApi.listCompleted(profileId).then(setCompleted).catch(() => {})
     schedulesApi.listUpcoming(profileId).then(setClasses)
-      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load your classes.'))
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : t('coach.myClasses.loadFailed')))
       .finally(() => setLoading(false))
   }
 
@@ -115,9 +126,9 @@ export function GymClasses() {
       const updated = await schedulesApi.updateTotalSlots(classScheduleId, parseInt(capacityInput))
       setClasses(prev => prev.map(c => (c.id === classScheduleId ? updated : c)))
       setEditingCapacityId(null)
-      showToast('Capacity updated')
+      showToast(t('gym.classes.capacityUpdated'))
     } catch (e: any) {
-      showToast(e?.message || 'Could not update capacity.', 'error')
+      showToast(e?.message || t('gym.classes.capacityFailed'), 'error')
     } finally {
       setSavingCapacity(false)
     }
@@ -129,10 +140,10 @@ export function GymClasses() {
     try {
       await schedulesApi.deactivate(profileId, deactivateId)
       setDeactivateId(null)
-      showToast('Class deactivated — clients refunded')
+      showToast(t('gym.classes.deactivated'))
       await load()
     } catch (e: any) {
-      showToast(e?.message || 'Could not deactivate this class.', 'error')
+      showToast(e?.message || t('gym.classes.deactivateFailed'), 'error')
     } finally {
       setDeactivating(false)
     }
@@ -158,11 +169,11 @@ export function GymClasses() {
       return
     }
     if (endTime <= startTime) {
-      setError('End time must be after start time.')
+      setError(t('coach.availability.endAfterStart'))
       return
     }
     if (!autoAssignCoaches && !coachProfileId) {
-      setError('Choose a coach for this class.')
+      setError(t('gym.classes.chooseCoach'))
       return
     }
 
@@ -179,10 +190,10 @@ export function GymClasses() {
       })
       setClassName(''); setClassDate(''); setStartTime('')
       setEndTime(''); setTotalSlots('10'); setPriceEgp(''); setCoachProfileId('')
-      showToast('Class scheduled')
+      showToast(t('gym.classes.scheduled'))
       await load()
     } catch (e: any) {
-      setError(e?.message || 'Could not create class.')
+      setError(e?.message || t('gym.classes.createFailed'))
     } finally {
       setCreating(false)
     }
@@ -190,26 +201,67 @@ export function GymClasses() {
 
   const activeClasses = classes.filter(c => c.isActive !== false)
 
+  /* Rosters back the name search. The page already fetches one on expand;
+     this fetches them all up front — upcoming and completed alike — so a
+     search can see into every class rather than only the one that happens to
+     be open. Searching who attended a class that already ran is the more
+     common question of the two. */
+  const rosterIds = [...activeClasses, ...completed].map(c => c.id)
+  useEffect(() => {
+    if (rosterIds.length === 0) return
+    let cancelled = false
+    Promise.allSettled(rosterIds.map(id =>
+      schedulesApi.listRegistrants(id).then(rs => ({ id, rs }))))
+      .then(results => {
+        if (cancelled) return
+        setRegistrantsByClass(prev => {
+          const next = { ...prev }
+          results.forEach(r => { if (r.status === 'fulfilled') next[r.value.id] = r.value.rs })
+          return next
+        })
+      })
+    return () => { cancelled = true }
+    // Keyed on the ids rather than the array, which is a fresh object each render.
+  }, [rosterIds.join(',')])
+
+  /** A class matches a name search when someone registered on it does. Shared
+   *  by the upcoming and completed lists, which each get their own controls —
+   *  they're separate collapsibles holding different days and different
+   *  people, so one pair of filters across both would narrow the wrong one. */
+  function narrow(list: ClassScheduleResponse[], day: string, query: string) {
+    return list.filter(c =>
+      (day === ALL_DAYS || c.classDate === day)
+      && (!query.trim() || (registrantsByClass[c.id] ?? [])
+          .filter(r => r.status !== 'CANCELLED')
+          .some(r => matchesName(r.clientFullName, query))))
+  }
+
+  const classDays = [...new Set(activeClasses.map(c => c.classDate))].sort()
+  const shownClasses = narrow(activeClasses, classDay, classQuery)
+
+  const completedDays = [...new Set(completed.map(c => c.classDate))].sort()
+  const shownCompleted = narrow(completed, completedDay, completedQuery)
+
   return (
     <div>
-      <TopHeader title="Classes" showBack={false} />
+      <TopHeader title={t('nav.classes')} showBack={false} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 space-y-6 pb-8">
 
         {error && <ErrorBanner message={error} />}
 
         {/* Create class form */}
-        <CollapsibleSection title="Schedule a Class" open={scheduleOpen} onOpenChange={setScheduleOpen}>
+        <CollapsibleSection title={t('gym.classes.scheduleTitle')} open={scheduleOpen} onOpenChange={setScheduleOpen}>
           <Card className="mt-3">
             <div className="space-y-3">
               <div>
-                <label className="text-xs font-medium text-ink-700 mb-1 block">Class name</label>
+                <label className="text-xs font-medium text-ink-700 mb-1 block">{t('gym.classes.className')}</label>
                 <input value={className} onChange={e => setClassName(e.target.value)}
-                  placeholder="e.g. HIIT, Yoga, Spinning"
+                  placeholder={t('gym.classes.classNamePlaceholder')}
                   className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
               </div>
               <div>
-                <label className="text-xs font-medium text-ink-700 mb-1 block">Date</label>
+                <label className="text-xs font-medium text-ink-700 mb-1 block">{t('client.classPay.date')}</label>
                 <input type="date" value={classDate} onChange={e => {
                     setClassDate(e.target.value)
                     // Clear times when date changes so stale past-times aren't silently kept
@@ -221,14 +273,14 @@ export function GymClasses() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-medium text-ink-700 mb-1 block">
-                    Start{isToday && <span className="text-ink-400"> (after {currentTimeStr()})</span>}
+                    {t('coach.availability.start')}{isToday && <span className="text-ink-400"> {t('coach.availability.afterTime', { time: currentTimeStr() })}</span>}
                   </label>
                   <input type="time" value={startTime} min={minTime}
                     onChange={e => setStartTime(e.target.value)}
                     className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-ink-700 mb-1 block">End</label>
+                  <label className="text-xs font-medium text-ink-700 mb-1 block">{t('coach.availability.end')}</label>
                   <input type="time" value={endTime}
                     min={startTime || minTime}
                     onChange={e => setEndTime(e.target.value)}
@@ -237,12 +289,12 @@ export function GymClasses() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-medium text-ink-700 mb-1 block">Total slots</label>
+                  <label className="text-xs font-medium text-ink-700 mb-1 block">{t('gym.classes.totalSlots')}</label>
                   <input type="number" min="1" value={totalSlots} onChange={e => setTotalSlots(e.target.value)}
                     className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-ink-700 mb-1 block">Price (EGP)</label>
+                  <label className="text-xs font-medium text-ink-700 mb-1 block">{t('coach.packages.priceEgp')}</label>
                   <input type="number" min="0" step="0.01" value={priceEgp}
                     onChange={e => setPriceEgp(e.target.value)} placeholder="0.00"
                     className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
@@ -253,10 +305,10 @@ export function GymClasses() {
                   away, which left gyms on auto-assign with no way to name a
                   coach at scheduling time at all. Whoever is picked is notified
                   and has to accept, exactly as a later reassignment does. */}
-              <SelectField label="Coach" required={!autoAssignCoaches} value={coachProfileId}
+              <SelectField label={t('gym.assignments.coach')} required={!autoAssignCoaches} value={coachProfileId}
                 onChange={e => setCoachProfileId(e.target.value)}>
                 <option value="">
-                  {autoAssignCoaches ? 'Auto-assign any available coach' : 'Choose a coach…'}
+                  {t(autoAssignCoaches ? 'gym.classes.autoAssign' : 'gym.classes.chooseCoachOption')}
                 </option>
                 {coaches.map(c => <option key={c.id} value={c.id}>{c.fullName}</option>)}
               </SelectField>
@@ -264,7 +316,7 @@ export function GymClasses() {
                 disabled={creating || !className || !classDate || !startTime || !endTime
                   || (!autoAssignCoaches && !coachProfileId)}
                 onClick={handleCreate}>
-                {creating ? 'Scheduling…' : 'Schedule Class'}
+                {creating ? t('gym.classes.scheduling') : t('gym.classes.scheduleClass')}
               </Button>
             </div>
           </Card>
@@ -273,25 +325,36 @@ export function GymClasses() {
         {/* Upcoming classes — deactivated classes are dropped entirely,
             not just greyed out; their history still lives on the class
             itself for registrants, just not surfaced in this list. */}
-        <CollapsibleSection title="Upcoming Classes">
+        <CollapsibleSection title={t('gym.classes.upcoming')}>
           <div className="pt-3">
+          {activeClasses.length > 0 && (
+            <div className="space-y-2 mb-3">
+              <ClientSearchField value={classQuery} onChange={setClassQuery} />
+              {classDays.length > 0 && (
+                <DayFilter value={classDay} onChange={setClassDay} days={classDays} />
+              )}
+            </div>
+          )}
+
           {loading ? <SkeletonList rows={3} /> : activeClasses.length === 0 ? (
-            <EmptyState icon={<Calendar className="w-6 h-6 text-brand" />} title="No classes scheduled"
-              action={{ label: 'Schedule a class', onClick: () => setScheduleOpen(true) }} />
+            <EmptyState icon={<Calendar className="w-6 h-6 text-brand" />} title={t('gym.classes.noneScheduled')}
+              action={{ label: t('gym.attendance.scheduleClass'), onClick: () => setScheduleOpen(true) }} />
+          ) : shownClasses.length === 0 ? (
+            <EmptyState icon={<Calendar className="w-6 h-6 text-brand" />} title={t('filters.noMatches')} />
           ) : (
             <div className="space-y-2">
-              {activeClasses.map(c => (
+              {shownClasses.map(c => (
                 <Card key={c.id}>
                   <div className="flex justify-between items-start mb-1">
                     <p className="font-semibold text-ink-900">{c.className}</p>
                     <div className="flex items-center gap-1.5">
                       <Badge tone={c.availableSlots > 0 ? 'teal' : 'amber'}>
-                        {c.availableSlots}/{c.totalSlots} open
+                        {t('gym.classes.slotsOpen', { available: c.availableSlots, total: c.totalSlots })}
                       </Badge>
                       {new Date(`${c.classDate}T${c.startTime}`) > new Date() && (
                         <button
                           onClick={() => { setEditingCapacityId(c.id); setCapacityInput(String(c.totalSlots)) }}
-                          className="p-1 text-ink-400 hover:text-brand" aria-label="Edit capacity">
+                          className="p-1 text-ink-400 hover:text-brand" aria-label={t('gym.classes.editCapacity')}>
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
                       )}
@@ -307,41 +370,41 @@ export function GymClasses() {
                         total slots ({c.totalSlots - c.availableSlots} registered)
                       </span>
                       <button disabled={savingCapacity} onClick={() => handleSaveCapacity(c.id)}
-                        className="text-xs text-brand font-semibold ml-auto">
-                        {savingCapacity ? 'Saving…' : 'Save'}
+                        className="text-xs text-brand font-semibold ms-auto">
+                        {savingCapacity ? t('common.saving') : t('common.save')}
                       </button>
                       <button onClick={() => setEditingCapacityId(null)}
                         className="text-xs text-ink-500 font-medium">
-                        Cancel
+                        {t('common.cancel')}
                       </button>
                     </div>
                   )}
                   <p className="text-sm text-ink-500">
-                    {new Date(c.classDate).toLocaleDateString(undefined, {
+                    {fmt.date(c.classDate, {
                       weekday: 'short', month: 'short', day: 'numeric',
                     })}
                     {' · '}{String(c.startTime).slice(0,5)} – {String(c.endTime).slice(0,5)}
                   </p>
                   {c.coachFullName && (
-                    <p className="text-xs text-ink-500">Coach: {c.coachFullName}</p>
+                    <p className="text-xs text-ink-500">{t('gym.classes.coachNamed', { name: c.coachFullName })}</p>
                   )}
                   {c.priceEgp != null && parseFloat(String(c.priceEgp)) > 0 && (
                     <p className="text-sm font-semibold text-brand mt-1">
-                      EGP {parseFloat(String(c.priceEgp)).toFixed(2)}
+                      {fmt.egp(parseFloat(String(c.priceEgp)))}
                     </p>
                   )}
 
                   {/* Reassigning always returns the class to PENDING, so the new
                       coach accepts for themselves. */}
                   <div className="mt-2">
-                    <label className="text-[11px] text-ink-500 block mb-1">Assign coach</label>
+                    <label className="text-[11px] text-ink-500 block mb-1">{t('gym.classes.assignCoach')}</label>
                     <select
                       value={c.coachProfileId ?? ''}
                       disabled={assigningId === c.id}
                       onChange={e => handleAssignCoach(c.id, e.target.value ? Number(e.target.value) : null)}
                       className="w-full h-9 px-2 rounded-xl border border-ink-200 text-sm bg-surface
                                  outline-none focus:border-border-brand disabled:opacity-50">
-                      <option value="">Unassigned</option>
+                      <option value="">{t('gym.classes.unassigned')}</option>
                       {coaches.map(gc => (
                         <option key={gc.id} value={gc.id}>{gc.fullName}</option>
                       ))}
@@ -351,12 +414,12 @@ export function GymClasses() {
                   <div className="flex items-center justify-between mt-2">
                     <button onClick={() => toggleRegistrants(c.id)}
                       className="text-xs text-brand font-semibold">
-                      {expandedId === c.id ? 'Hide registrants ↑' : 'View registrants →'}
+                      {t(expandedId === c.id ? 'gym.classes.hideRegistrants' : 'gym.classes.viewRegistrants')}
                     </button>
                     {!isWithinNoticeWindow(c) && (
                       <button onClick={() => setDeactivateId(c.id)}
                         className="text-xs text-red-600 font-semibold">
-                        Deactivate
+                        {t('coach.packages.deactivate')}
                       </button>
                     )}
                   </div>
@@ -364,7 +427,7 @@ export function GymClasses() {
                   {expandedId === c.id && (
                     <div className="mt-3 pt-3 border-t border-ink-100 space-y-2">
                       {(registrantsByClass[c.id] ?? []).length === 0 ? (
-                        <p className="text-xs text-ink-500">No one has registered yet.</p>
+                        <p className="text-xs text-ink-500">{t('gym.classes.noRegistrants')}</p>
                       ) : (
                         registrantsByClass[c.id].map((r) => (
                           <div key={r.registrationId} className="py-2 border-b border-ink-100 last:border-0">
@@ -378,12 +441,12 @@ export function GymClasses() {
                                   </a>
                                 )}
                               </div>
-                              <Badge tone={statusTone(r.status)}>{r.status}</Badge>
+                              <StatusBadge status={r.status} />
                             </div>
                             {r.status !== 'CANCELLED' && (
                               <Link to={`/gym/clients/${r.clientProfileId}/profile`}
                                 className="text-xs text-ink-500 font-medium mt-1 inline-block">
-                                View profile →
+                                {t('coach.clients.viewProfile')}
                               </Link>
                             )}
                           </div>
@@ -401,33 +464,42 @@ export function GymClasses() {
         {/* Classes already run. Kept out of the main list so "Classes" means
             what is still to come, and history stays available. */}
         {completed.length > 0 && (
-          <CollapsibleSection title={`Completed classes (${completed.length})`}>
+          <CollapsibleSection title={`${t('gym.classes.completed')} (${completed.length})`}>
             <div className="space-y-2 pt-3">
-              {completed.map(c => (
+              <div className="space-y-2">
+                <ClientSearchField value={completedQuery} onChange={setCompletedQuery} />
+                {completedDays.length > 0 && (
+                  <DayFilter value={completedDay} onChange={setCompletedDay} days={completedDays} />
+                )}
+              </div>
+
+              {shownCompleted.length === 0 ? (
+                <p className="text-sm text-ink-500 py-2">{t('filters.noMatches')}</p>
+              ) : shownCompleted.map(c => (
                 <Card key={c.id} className="!p-3">
                   <div className="flex justify-between items-baseline gap-3">
                     <p className="text-sm font-semibold text-ink-900">{c.className}</p>
                     {c.priceEgp != null && parseFloat(String(c.priceEgp)) > 0 && (
                       <span className="text-xs font-semibold text-brand whitespace-nowrap">
-                        EGP {parseFloat(String(c.priceEgp)).toFixed(2)}
+                        {fmt.egp(parseFloat(String(c.priceEgp)))}
                       </span>
                     )}
                   </div>
                   <p className="text-xs text-ink-500">
-                    {new Date(c.classDate).toLocaleDateString(undefined, {
+                    {fmt.date(c.classDate, {
                       weekday: 'short', month: 'short', day: 'numeric',
                     })}
                     {' · '}{String(c.startTime).slice(0,5)} – {String(c.endTime).slice(0,5)}
                   </p>
-                  {c.coachFullName && <p className="text-[11px] text-ink-400">Coach: {c.coachFullName}</p>}
+                  {c.coachFullName && <p className="text-[11px] text-ink-400">{t('gym.classes.coachNamed', { name: c.coachFullName })}</p>}
                   <button onClick={() => toggleRegistrants(c.id)}
                     className="text-xs text-brand font-semibold mt-1.5">
-                    {expandedId === c.id ? 'Hide attendees ↑' : 'View attendees →'}
+                    {t(expandedId === c.id ? 'gym.classes.hideAttendees' : 'gym.classes.viewAttendees')}
                   </button>
                   {expandedId === c.id && (
                     <div className="mt-2 pt-2 border-t border-ink-100 space-y-1">
                       {(registrantsByClass[c.id] ?? []).length === 0 ? (
-                        <p className="text-xs text-ink-400">Nobody registered.</p>
+                        <p className="text-xs text-ink-400">{t('gym.classes.nobodyRegistered')}</p>
                       ) : (
                         (registrantsByClass[c.id] ?? []).map(r => (
                           <p key={r.clientProfileId} className="text-xs text-ink-700">
@@ -447,20 +519,20 @@ export function GymClasses() {
       {deactivateId !== null && (
         <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-surface rounded-card w-full p-6 shadow-xl">
-            <p className="font-bold text-ink-900 mb-1">Deactivate this class?</p>
+            <p className="font-bold text-ink-900 mb-1">{t('gym.classes.deactivateTitle')}</p>
             <p className="text-sm text-ink-500 mb-4">
-              Registered clients will be refunded in full and notified.
+              {t('gym.classes.deactivateBody')}
             </p>
             <div className="flex gap-3">
               <button
                 className="flex-1 h-11 rounded-pill border border-ink-200 text-ink-700 text-sm font-semibold"
                 onClick={() => setDeactivateId(null)}>
-                Keep class
+                {t('gym.classes.keepClass')}
               </button>
               <button
                 className="flex-1 h-11 rounded-pill bg-danger-fill text-white text-sm font-semibold disabled:opacity-60"
                 disabled={deactivating} onClick={handleDeactivate}>
-                {deactivating ? 'Deactivating…' : 'Deactivate'}
+                {deactivating ? t('gym.classes.deactivating') : t('coach.packages.deactivate')}
               </button>
             </div>
           </div>

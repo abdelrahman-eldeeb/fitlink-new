@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Hourglass, Bell } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
@@ -14,12 +16,13 @@ import { sessionTypesApi } from '../../api/sessionTypes'
 import { ApiError } from '../../api/client'
 import type { WaitlistEntryResponse } from '../../types'
 
-function formatDate(d: string | null) {
+function formatDate(fmt: ReturnType<typeof useFormat>, d: string | null) {
   if (!d) return ''
-  return new Date(d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+  return fmt.date(d, { weekday: 'short', month: 'short', day: 'numeric' })
 }
 
 function Countdown({ expiresAt }: { expiresAt: string }) {
+  const { t: tr } = useTranslation()
   const [now, setNow] = useState(Date.now())
   const { showToast } = useToast()
   useEffect(() => {
@@ -27,17 +30,19 @@ function Countdown({ expiresAt }: { expiresAt: string }) {
     return () => clearInterval(id)
   }, [])
   const remainingMs = new Date(expiresAt).getTime() - now
-  if (remainingMs <= 0) return <span className="text-red-600 font-semibold">Expired</span>
+  if (remainingMs <= 0) return <span className="text-red-600 font-semibold">{tr('client.waitlist.expired')}</span>
   const mins = Math.floor(remainingMs / 60000)
   const secs = Math.floor((remainingMs % 60000) / 1000)
   return (
     <span className="text-amber-600 font-semibold">
-      {mins}:{String(secs).padStart(2, '0')} left
+      {tr('client.waitlist.timeLeft', { time: `${mins}:${String(secs).padStart(2, '0')}` })}
     </span>
   )
 }
 
 export function ClientWaitlist() {
+  const { t: tr } = useTranslation()
+  const fmt = useFormat()
   const { profileId } = useAuth()
   const navigate = useNavigate()
   const [entries, setEntries] = useState<WaitlistEntryResponse[]>([])
@@ -54,7 +59,7 @@ export function ClientWaitlist() {
   function load() {
     if (!profileId) return
     waitlistApi.listForClient(profileId).then(setEntries)
-      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load your waitlist.'))
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : tr('client.waitlist.loadFailed')))
       .finally(() => setLoading(false))
   }
 
@@ -93,12 +98,12 @@ export function ClientWaitlist() {
         sessionType,
         price: prices[sessionType] ?? 0,
       })
-      showToast('Slot confirmed')
+      showToast(tr('client.waitlist.slotConfirmed'))
       setConfirmingSlotEntry(null)
       load()
       navigate('/client/bookings')
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not confirm this offer.')
+      setError(err instanceof ApiError ? err.message : tr('client.waitlist.confirmFailed'))
       setConfirmingSlotEntry(null)
       load()
     } finally {
@@ -111,11 +116,11 @@ export function ClientWaitlist() {
     setBusyId(entry.id); setError(null)
     try {
       await waitlistApi.confirmClassOffer(entry.id, profileId, null)
-      showToast('Spot confirmed')
+      showToast(tr('client.waitlist.spotConfirmed'))
       load()
       navigate('/client/bookings')
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not confirm this offer.')
+      setError(err instanceof ApiError ? err.message : tr('client.waitlist.confirmFailed'))
       load()
     } finally {
       setBusyId(null)
@@ -127,10 +132,10 @@ export function ClientWaitlist() {
     setBusyId(entryId)
     try {
       await waitlistApi.leave(entryId, profileId)
-      showToast('Left the waitlist')
+      showToast(tr('client.waitlist.left'))
       load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not leave this waitlist.')
+      setError(err instanceof ApiError ? err.message : tr('client.waitlist.leaveFailed'))
     } finally {
       setBusyId(null)
     }
@@ -140,7 +145,7 @@ export function ClientWaitlist() {
   // shape loads, instead of blanking to a centred spinner.
   if (loading) return (
     <div>
-      <TopHeader title="Waitlist" subtitle="Slots and classes you're waiting on" />
+      <TopHeader title={tr('client.profile.waitlist.title')} subtitle={tr('client.profile.waitlist.subtitle')} />
       <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
     </div>
   )
@@ -150,13 +155,13 @@ export function ClientWaitlist() {
 
   function targetLabel(e: WaitlistEntryResponse) {
     return e.targetType === 'COACH_SLOT'
-      ? `${e.coachName} · ${formatDate(e.slotDate)} · ${e.startTime?.slice(0, 5)}–${e.endTime?.slice(0, 5)}`
-      : `${e.className} at ${e.gymName} · ${formatDate(e.classDate)} · ${e.classStartTime?.slice(0, 5)}`
+      ? `${e.coachName} · ${formatDate(fmt, e.slotDate)} · ${e.startTime?.slice(0, 5)}–${e.endTime?.slice(0, 5)}`
+      : `${tr('client.waitlist.classAtGym', { className: e.className, gymName: e.gymName })} · ${formatDate(fmt, e.classDate)} · ${e.classStartTime?.slice(0, 5)}`
   }
 
   return (
     <div>
-      <TopHeader title="Waitlist" subtitle="Slots and classes you're waiting on" />
+      <TopHeader title={tr('client.profile.waitlist.title')} subtitle={tr('client.profile.waitlist.subtitle')} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); load() }} />}
       <div className="px-5 space-y-4 pb-8">
         {error && (
@@ -168,24 +173,24 @@ export function ClientWaitlist() {
         {confirmingSlotEntry && (
           <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
             <div className="bg-surface rounded-card w-full p-6 shadow-xl">
-              <p className="font-bold text-ink-900 mb-1">Confirm your spot</p>
+              <p className="font-bold text-ink-900 mb-1">{tr('client.waitlist.confirmSpot')}</p>
               <p className="text-sm text-ink-500 mb-4">{targetLabel(confirmingSlotEntry)}</p>
-              <p className="text-xs font-medium text-ink-600 mb-2">Session type</p>
+              <p className="text-xs font-medium text-ink-600 mb-2">{tr('client.waitlist.sessionType')}</p>
               <div className="flex gap-2 mb-4">
                 {(['INDIVIDUAL', 'ONLINE'] as const).map(t => (
                   <button key={t} onClick={() => setSessionType(t)}
                     className={`flex-1 py-2.5 rounded-xl border-2 text-sm font-semibold transition-colors ${
                       sessionType === t ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-700'
                     }`}>
-                    {t === 'INDIVIDUAL' ? 'Individual' : 'Online'}
-                    {prices[t] != null && <span className="block text-xs font-normal">EGP {prices[t].toFixed(2)}</span>}
+                    {tr(t === 'INDIVIDUAL' ? 'client.waitlist.individual' : 'deliveryMode.online')}
+                    {prices[t] != null && <span className="block text-xs font-normal">{fmt.egp(prices[t])}</span>}
                   </button>
                 ))}
               </div>
               <div className="flex gap-3">
-                <Button fullWidth variant="outline" onClick={() => setConfirmingSlotEntry(null)}>Cancel</Button>
+                <Button fullWidth variant="outline" onClick={() => setConfirmingSlotEntry(null)}>{tr('common.cancel')}</Button>
                 <Button fullWidth disabled={confirming} onClick={handleConfirmSlot}>
-                  {confirming ? 'Confirming…' : 'Confirm Booking'}
+                  {confirming ? tr('client.waitlist.confirming') : tr('client.waitlist.confirmBooking')}
                 </Button>
               </div>
             </div>
@@ -194,23 +199,23 @@ export function ClientWaitlist() {
 
         <div>
           <p className="font-bold text-ink-900 mb-3 inline-flex items-center gap-1.5">
-            <Bell className="w-4 h-4 text-amber-600" /> Active Offers
+            <Bell className="w-4 h-4 text-amber-600" /> {tr('client.waitlist.activeOffers')}
           </p>
           {offers.length === 0 ? (
-            <p className="text-sm text-ink-500">No active offers right now.</p>
+            <p className="text-sm text-ink-500">{tr('client.waitlist.noOffers')}</p>
           ) : (
             <div className="space-y-2">
               {offers.map(e => (
                 <Card key={e.id} className="border-amber-200 bg-amber-50">
                   <p className="text-sm font-semibold text-ink-900">{targetLabel(e)}</p>
                   <p className="text-xs mt-1">
-                    A spot opened up! {e.offerExpiresAt && <Countdown expiresAt={e.offerExpiresAt} />}
+                    {tr('client.waitlist.spotOpened')} {e.offerExpiresAt && <Countdown expiresAt={e.offerExpiresAt} />}
                   </p>
                   <Button
                     fullWidth className="mt-3 h-10" disabled={busyId === e.id}
                     onClick={() => e.targetType === 'COACH_SLOT' ? openSlotConfirm(e) : handleConfirmClass(e)}
                   >
-                    {busyId === e.id ? 'Confirming…' : 'Claim this spot'}
+                    {busyId === e.id ? tr('client.waitlist.confirming') : tr('client.waitlist.claimSpot')}
                   </Button>
                 </Card>
               ))}
@@ -220,20 +225,20 @@ export function ClientWaitlist() {
 
         <div>
           <p className="font-bold text-ink-900 mb-3 inline-flex items-center gap-1.5">
-            <Hourglass className="w-4 h-4 text-ink-500" /> Waiting
+            <Hourglass className="w-4 h-4 text-ink-500" /> {tr('client.waitlist.waiting')}
           </p>
           {waiting.length === 0 ? (
-            <EmptyState icon={<Hourglass className="w-6 h-6 text-brand" />} title="Not waiting on anything"
-              description="Join a waitlist from a full class or a booked coach slot."
-              action={{ label: 'Browse gyms', to: '/client/explore?tab=gyms' }} />
+            <EmptyState icon={<Hourglass className="w-6 h-6 text-brand" />} title={tr('client.waitlist.empty')}
+              description={tr('client.waitlist.emptyHint')}
+              action={{ label: tr('client.memberships.browseGyms'), to: '/client/explore?tab=gyms' }} />
           ) : (
             <div className="space-y-2">
               {waiting.map(e => (
                 <Card key={e.id} className="flex justify-between items-center">
                   <p className="text-sm font-medium text-ink-900">{targetLabel(e)}</p>
                   <button onClick={() => handleLeave(e.id)} disabled={busyId === e.id}
-                    className="text-xs text-red-600 font-semibold flex-shrink-0 ml-2">
-                    {busyId === e.id ? '…' : 'Leave'}
+                    className="text-xs text-red-600 font-semibold flex-shrink-0 ms-2">
+                    {busyId === e.id ? '…' : tr('client.waitlist.leave')}
                   </button>
                 </Card>
               ))}

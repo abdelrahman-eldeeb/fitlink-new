@@ -22,3 +22,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+### graphify ###
+# Generated knowledge-graph artifacts — ~19 MB of JSON rebuilt by
+# `graphify update`, including one dated snapshot per run. The backend
+# repo already ignores these; this repo did not, so they were about to be
+# committed. Nothing here is a source of truth.
+graphify-out/

@@ -17,6 +17,10 @@ interface PendingDocument {
   entityName: string
   status: 'PENDING' | 'APPROVED' | 'REJECTED'
   rejectionReason: string | null
+  /** Certifications only. NUTRITION is the one that grants a capability rather
+   *  than just filing a document: approving it lets the coach sell packages
+   *  with a diet plan and write those plans. */
+  kind: 'TRAINING' | 'NUTRITION' | null
 }
 
 interface DocumentDetail extends PendingDocument {
@@ -186,7 +190,9 @@ export function AdminDocuments() {
                       <p className="font-semibold text-ink-900">{doc.entityName}</p>
                       <p className="text-xs text-ink-500">
                         {doc.documentType === 'COACH_CERTIFICATION'
-                          ? 'Coach Certification'
+                          ? doc.kind === 'NUTRITION'
+                            ? 'Nutrition Certification — approving unlocks diet plans'
+                            : 'Coach Certification (training)'
                           : 'Health Note Attachment'}
                       </p>
                     </div>

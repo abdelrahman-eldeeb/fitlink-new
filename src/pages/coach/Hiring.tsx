@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { CoachJobBoard } from './JobBoard'
@@ -17,6 +18,7 @@ type Tab = 'jobs' | 'invites'
  * switch, so neither has to be rewritten to live here.
  */
 export function CoachHiring() {
+  const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
   const [tab, setTab] = useState<Tab>(searchParams.get('tab') === 'invites' ? 'invites' : 'jobs')
 
@@ -29,11 +31,11 @@ export function CoachHiring() {
 
   return (
     <div>
-      <TopHeader title="Hiring" subtitle="Open positions and gym invitations" showBack={false} />
+      <TopHeader title={t('nav.hiring')} subtitle={t('coach.hiring.subtitle')} showBack={false} />
 
       <div className="px-5">
         <div className="flex bg-ink-100 rounded-pill p-1">
-          {([['jobs', 'Open positions'], ['invites', 'Invitations']] as const).map(([key, label]) => (
+          {([['jobs', 'coach.hiring.tab.jobs'], ['invites', 'coach.hiring.tab.invites']] as const).map(([key, labelKey]) => (
             <button
               key={key}
               onClick={() => selectTab(key)}
@@ -41,7 +43,7 @@ export function CoachHiring() {
                 tab === key ? 'bg-brand-fill text-on-fill' : 'text-ink-700'
               }`}
             >
-              {label}
+              {t(labelKey)}
             </button>
           ))}
         </div>

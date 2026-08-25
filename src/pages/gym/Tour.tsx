@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { EmptyState } from '../../components/EmptyState'
@@ -19,6 +20,7 @@ import type { GymAreaResponse } from '../../types'
  * the same viewer the client and coach get rather than a management console.
  */
 export function GymTour() {
+  const { t } = useTranslation()
   const { profileId } = useAuth()
   const [currentAreaId, setCurrentAreaId] = useState<number | null>(null)
 
@@ -26,7 +28,7 @@ export function GymTour() {
     () => (profileId ? gymsApi.listAreas(profileId) : null),
     [profileId],
     [] as GymAreaResponse[],
-    'Could not load your tour.',
+    t('gym.tour.loadFailed'),
   )
 
   const areas = areasSection.data
@@ -34,14 +36,14 @@ export function GymTour() {
 
   return (
     <div>
-      <TopHeader title="360° Tour" subtitle="What visitors see when they explore your gym" showBack={false} />
+      <TopHeader title={t('gym.tour.title')} subtitle={t('gym.tour.subtitle')} showBack={false} />
       <div className="px-5 space-y-3 pb-8">
         <SectionBody section={areasSection} skeleton={<SkeletonMedia />}>
           {areas.length === 0 || !current ? (
             <EmptyState
               icon="🌐"
-              title="No tour yet"
-              description="Tours are set up by the FitLink team. Get in touch and we'll photograph your gym and publish the walkthrough."
+              title={t('gym.tour.empty')}
+              description={t('gym.tour.emptyHint')}
             />
           ) : (
             <>

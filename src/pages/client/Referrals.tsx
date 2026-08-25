@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { Link } from 'react-router-dom'
 import { Copy, Check, Gift, Ticket, ChevronRight } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
@@ -12,11 +15,15 @@ import { referralApi } from '../../api/referral'
 import { ApiError } from '../../api/client'
 import type { ReferralSummaryResponse } from '../../types'
 
-function formatDiscount(discountType: string, discountValue: number) {
-  return discountType === 'PERCENTAGE' ? `${discountValue}% off` : `EGP ${discountValue.toFixed(2)} off`
+function formatDiscount(discountType: string, discountValue: number, t: TFunction, fmt: ReturnType<typeof useFormat>) {
+  return discountType === 'PERCENTAGE'
+    ? t('client.referrals.percentOff', { value: discountValue })
+    : t('client.referrals.amountOff', { amount: fmt.egp(discountValue) })
 }
 
 export function ClientReferrals() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { profileId } = useAuth()
   const [summary, setSummary] = useState<ReferralSummaryResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -28,7 +35,7 @@ export function ClientReferrals() {
   useEffect(() => {
     if (!profileId) return
     referralApi.getSummary(profileId).then(setSummary)
-      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load your loyalty points.'))
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : t('client.referrals.loadFailed')))
       .finally(() => setLoading(false))
   }, [profileId, reloadKey])
 
@@ -36,7 +43,7 @@ export function ClientReferrals() {
   // shape loads, instead of blanking to a centred spinner.
   if (loading) return (
     <div>
-      <TopHeader title="Loyalty Points" subtitle="Share your link, earn loyalty points" />
+      <TopHeader title={t('client.profile.loyalty.title')} subtitle={t('client.referrals.subtitle')} />
       <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
     </div>
   )
@@ -70,12 +77,12 @@ export function ClientReferrals() {
       sel?.removeAllRanges()
       sel?.addRange(range)
     }
-    showToast('Copying isn\'t available here — the link is selected, copy it manually.', 'error')
+    showToast(t('client.referrals.copyUnavailable'), 'error')
   }
 
   return (
     <div>
-      <TopHeader title="Loyalty Points" subtitle="Share your link, earn loyalty points" />
+      <TopHeader title={t('client.profile.loyalty.title')} subtitle={t('client.referrals.subtitle')} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 space-y-4 pb-8">
 
@@ -83,22 +90,22 @@ export function ClientReferrals() {
           <div className="w-14 h-14 rounded-full bg-surface-tint-1 flex items-center justify-center mb-3">
             <Gift className="w-6 h-6 text-brand" />
           </div>
-          <p className="text-sm text-ink-500">Loyalty Points</p>
+          <p className="text-sm text-ink-500">{t('client.profile.loyalty.title')}</p>
           <p className="text-3xl font-bold mt-1 text-brand">{summary.loyaltyPoints}</p>
         </Card>
 
         <Link to="/client/perks">
           <Card className="flex items-center justify-between hover:shadow-card-md transition-shadow">
             <div>
-              <p className="font-semibold text-ink-900">Redeem your points</p>
-              <p className="text-xs text-ink-500">Browse perks you can spend loyalty points on</p>
+              <p className="font-semibold text-ink-900">{t('client.referrals.redeemPoints')}</p>
+              <p className="text-xs text-ink-500">{t('client.referrals.redeemHint')}</p>
             </div>
-            <ChevronRight className="w-5 h-5 text-ink-400 flex-shrink-0" />
+            <ChevronRight className="w-5 h-5 text-ink-400 flex-shrink-0 rtl-mirror" />
           </Card>
         </Link>
 
         <Card>
-          <p className="text-sm font-semibold text-ink-900 mb-1">Your referral link</p>
+          <p className="text-sm font-semibold text-ink-900 mb-1">{t('client.referrals.yourLink')}</p>
           <p className="text-xs text-ink-500 mb-3">
             Share this link with a friend — when they sign up with it, you earn loyalty points
             and they get a one-time welcome discount.
@@ -110,8 +117,8 @@ export function ClientReferrals() {
             </div>
             <Button className="h-11 px-3 flex-shrink-0" onClick={handleCopy}>
               {copied
-                ? <span className="inline-flex items-center gap-1.5"><Check className="w-4 h-4" /> Copied</span>
-                : <span className="inline-flex items-center gap-1.5"><Copy className="w-4 h-4" /> Copy</span>}
+                ? <span className="inline-flex items-center gap-1.5"><Check className="w-4 h-4" /> {t('client.referrals.copied')}</span>
+                : <span className="inline-flex items-center gap-1.5"><Copy className="w-4 h-4" /> {t('client.referrals.copy')}</span>}
             </Button>
           </div>
         </Card>
@@ -119,7 +126,7 @@ export function ClientReferrals() {
         {summary.promoCodes.length > 0 && (
           <div>
             <p className="font-semibold text-ink-900 mb-2 inline-flex items-center gap-1.5">
-              <Ticket className="w-4 h-4 text-brand" /> Your Promo Codes
+              <Ticket className="w-4 h-4 text-brand" /> {t('client.referrals.promoCodes')}
             </p>
             <div className="space-y-2">
               {summary.promoCodes.map(p => (
@@ -127,12 +134,12 @@ export function ClientReferrals() {
                   <div>
                     <p className="text-sm font-semibold text-ink-900">{p.code}</p>
                     <p className="text-xs text-ink-500">
-                      {formatDiscount(p.discountType, p.discountValue)}
-                      {p.expiresAt && ` · expires ${new Date(p.expiresAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`}
+                      {formatDiscount(p.discountType, p.discountValue, t, fmt)}
+                      {p.expiresAt && ` · ${t('client.referrals.expires', { date: fmt.date(p.expiresAt, { month: 'short', day: 'numeric', year: 'numeric' }) })}`}
                     </p>
                   </div>
                   <span className={`text-xs font-semibold ${p.redeemed ? 'text-ink-400' : 'text-brand'}`}>
-                    {p.redeemed ? 'Used' : 'Active'}
+                    {t(p.redeemed ? 'client.referrals.used' : 'client.packages.active')}
                   </span>
                 </Card>
               ))}

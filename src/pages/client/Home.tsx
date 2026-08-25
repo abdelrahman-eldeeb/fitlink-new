@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Hand } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
@@ -10,7 +12,7 @@ import { membershipsApi } from '../../api/memberships'
 import { schedulesApi } from '../../api/schedules'
 import { useSection } from '../../lib/useSection'
 import { Card } from '../../components/Card'
-import { Badge, statusTone } from '../../components/Badge'
+import { StatusBadge } from '../../components/Badge'
 import { EmptyState } from '../../components/EmptyState'
 import { CalendarIcon, UsersIcon } from '../../components/Icons'
 import { NotificationBell } from '../../components/NotificationBell'
@@ -50,6 +52,8 @@ function PrimaryAction({ to, label, hint, icon }: {
 }
 
 export function ClientHome() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { user, profileId } = useAuth()
   const [upcoming, setUpcoming]   = useState<BookingResponse[]>([])
   const [coaches, setCoaches]     = useState<Record<number, CoachProfileResponse>>({})
@@ -70,7 +74,7 @@ export function ClientHome() {
     },
     [profileId],
     { packages: [] as ClientPackageResponse[], memberships: [] as ClientMembershipResponse[] },
-    'Could not check your packages.',
+    t('client.home.packagesFailed'),
   )
 
   const activePackage = entitlementsSection.data.packages.find(p =>
@@ -93,15 +97,15 @@ export function ClientHome() {
      holds up the schedule, and a failing one costs only its own row. */
   const coachesSection = useSection(
     () => (profileId ? coachesApi.recommend({ clientProfileId: profileId }) : null),
-    [profileId], [] as CoachProfileResponse[], 'Could not load recommendations.',
+    [profileId], [] as CoachProfileResponse[], t('client.home.recommendationsFailed'),
   )
   const gymsSection = useSection(
     () => gymsApi.search({}).then(list => [...list].sort(byRating).slice(0, 10)),
-    [], [] as GymResponse[], 'Could not load gyms.',
+    [], [] as GymResponse[], t('client.home.gymsFailed'),
   )
   const classesSection = useSection(
     () => schedulesApi.listUpcomingAcrossGyms(12),
-    [], [] as ClassScheduleResponse[], 'Could not load classes.',
+    [], [] as ClassScheduleResponse[], t('client.home.classesFailed'),
   )
 
   useEffect(() => {
@@ -138,8 +142,8 @@ export function ClientHome() {
 
       {/* Greeting */}
       <div className="px-5 mt-3 mb-5">
-        <p className="text-sm text-ink-500 inline-flex items-center gap-1.5">Hey, {firstName} <Hand className="w-4 h-4 text-brand" /></p>
-        <h1 className="text-xl font-bold text-ink-900">Ready to crush your goals today?</h1>
+        <p className="text-sm text-ink-500 inline-flex items-center gap-1.5">{t('client.home.hey', { name: firstName })} <Hand className="w-4 h-4 text-brand" /></p>
+        <h1 className="text-xl font-bold text-ink-900">{t('client.home.greeting')}</h1>
       </div>
 
       {/* The two things a client opens this app to do. Where each one leads
@@ -147,14 +151,14 @@ export function ClientHome() {
       <div className="px-5 grid grid-cols-2 gap-3 mb-6">
         <PrimaryAction
           to={sessionTo}
-          label="Book a session"
-          hint={activePackage ? `with ${activePackage.coachName ?? 'your coach'}` : 'Find a coach'}
+          label={t('client.home.bookSession')}
+          hint={activePackage ? t('client.home.withCoach', { name: activePackage.coachName ?? t('client.home.yourCoach') }) : t('client.home.findCoach')}
           icon={<CalendarIcon active size={22} />}
         />
         <PrimaryAction
           to={classTo}
-          label="Book a class"
-          hint={activeMembership ? `at ${activeMembership.gymName}` : 'Find a gym'}
+          label={t('client.home.bookClass')}
+          hint={activeMembership ? t('client.home.atGym', { name: activeMembership.gymName }) : t('client.home.findGym')}
           icon={<UsersIcon active size={22} />}
         />
       </div>
@@ -163,19 +167,19 @@ export function ClientHome() {
           shows them immediately rather than requiring the user to navigate away */}
       <div className="px-5">
         <div className="flex items-center justify-between mb-3">
-          <p className="font-bold text-ink-900">My Schedule</p>
+          <p className="font-bold text-ink-900">{t('client.home.mySchedule')}</p>
           <Link to="/client/bookings"
             className="text-xs font-semibold text-brand">
-            See all →
+            {t('common.seeAll')}
           </Link>
         </div>
 
         {loading ? <SkeletonList rows={2} /> : upcoming.length === 0 ? (
           <EmptyState
             icon={<CalendarIcon active size={28} />}
-            title="No upcoming sessions"
-            description="Find a coach to book your first session."
-            action={{ label: 'Find a coach', to: '/client/explore' }} />
+            title={t('client.home.noSessions')}
+            description={t('client.home.noSessionsHint')}
+            action={{ label: t('client.home.findCoach'), to: '/client/explore' }} />
         ) : (
           <div className="space-y-2">
             {upcoming.slice(0, 3).map(b => {
@@ -184,12 +188,12 @@ export function ClientHome() {
                 <Card key={b.id} className="flex justify-between items-start">
                   <div>
                     <p className="font-semibold text-ink-900 text-sm">
-                      {new Date(b.scheduledStart).toLocaleDateString(undefined, {
+                      {fmt.date(b.scheduledStart, {
                         weekday: 'short', month: 'short', day: 'numeric',
                       })}
                     </p>
                     <p className="text-xs text-ink-500">
-                      {new Date(b.scheduledStart).toLocaleTimeString(undefined, {
+                      {fmt.time(b.scheduledStart, {
                         hour: '2-digit', minute: '2-digit',
                       })}
                       {coach ? ` · with ${coach.fullName}` : ''}
@@ -197,10 +201,10 @@ export function ClientHome() {
                           INDIVIDUAL session Online. Same rule as My Bookings. */}
                       {' · '}{(b.deliveryMode
                         ? b.deliveryMode === 'ONLINE'
-                        : b.sessionType.includes('ONLINE')) ? 'Online' : 'In Person'}
+                        : b.sessionType.includes('ONLINE')) ? t('deliveryMode.online') : t('deliveryMode.inPerson')}
                     </p>
                   </div>
-                  <Badge tone={statusTone(b.status)}>{b.status}</Badge>
+                  <StatusBadge status={b.status} />
                 </Card>
               )
             })}
@@ -216,8 +220,8 @@ export function ClientHome() {
 
       {/* Discovery — the reason to open the app on a day with nothing booked. */}
       <Rail
-        title="Picked for your goals"
-        subtitle="Coaches matched to the specialties on your profile."
+        title={t('client.home.pickedTitle')}
+        subtitle={t('client.home.pickedSubtitle')}
         seeAllTo="/client/explore?tab=coaches"
       >
         <SectionBody section={coachesSection} skeleton={<RailSkeleton />}>
@@ -227,33 +231,33 @@ export function ClientHome() {
               to={`/client/coach/${c.id}`}
               name={c.fullName}
               image={c.photoImage}
-              meta={c.specialtyNames.slice(0, 3).join(' · ') || 'Personal training'}
+              meta={c.specialtyNames.slice(0, 3).join(' · ') || t('client.home.personalTraining')}
               location={c.city}
               rating={c.averageRating}
               ratingCount={c.ratingCount}
-              badge={c.offersOnline ? 'Online' : undefined}
+              badge={c.offersOnline ? t('deliveryMode.online') : undefined}
             />
           ))}
-          {coachesSection.data.length === 0 && <RailEmpty message="No coaches match your goals yet." />}
+          {coachesSection.data.length === 0 && <RailEmpty message={t('client.home.noCoaches')} />}
         </SectionBody>
       </Rail>
 
       <Rail
-        title="Classes near you"
-        subtitle="What's on across gyms this week."
+        title={t('client.home.classesTitle')}
+        subtitle={t('client.home.classesSubtitle')}
         seeAllTo="/client/explore?tab=gyms&withClasses=1"
       >
         <SectionBody section={classesSection} skeleton={<RailSkeleton />}>
           {classesSection.data.map(c => (
             <ClassCard key={c.id} cls={c} />
           ))}
-          {classesSection.data.length === 0 && <RailEmpty message="No classes scheduled yet." />}
+          {classesSection.data.length === 0 && <RailEmpty message={t('client.home.noClasses')} />}
         </SectionBody>
       </Rail>
 
       <Rail
-        title="Top-rated gyms"
-        subtitle="The best-reviewed places to train near you."
+        title={t('client.home.gymsTitle')}
+        subtitle={t('client.home.gymsSubtitle')}
         seeAllTo="/client/explore?tab=gyms"
       >
         <SectionBody section={gymsSection} skeleton={<RailSkeleton />}>
@@ -269,7 +273,7 @@ export function ClientHome() {
               ratingCount={g.ratingCount}
             />
           ))}
-          {gymsSection.data.length === 0 && <RailEmpty message="No gyms listed yet." />}
+          {gymsSection.data.length === 0 && <RailEmpty message={t('client.home.noGyms')} />}
         </SectionBody>
       </Rail>
     </div>
@@ -279,6 +283,8 @@ export function ClientHome() {
 /** A class is a time before it is a place, so the date leads and the gym
  *  follows — the opposite emphasis to a venue card. */
 function ClassCard({ cls }: { cls: ClassScheduleResponse }) {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const when = new Date(`${cls.classDate}T${String(cls.startTime).slice(0, 5)}`)
   const full = cls.availableSlots <= 0
 
@@ -289,17 +295,17 @@ function ClassCard({ cls }: { cls: ClassScheduleResponse }) {
     >
       <div className="rounded-card bg-surface shadow-card p-3.5 h-full flex flex-col gap-1">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-brand">
-          {when.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+          {fmt.date(when, { weekday: 'short', month: 'short', day: 'numeric' })}
           {' · '}
-          {when.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+          {fmt.time(when, { hour: '2-digit', minute: '2-digit' })}
         </p>
         <p className="font-semibold text-ink-900 text-sm leading-tight truncate">{cls.className}</p>
         {cls.gymName && <p className="text-xs text-ink-500 truncate">{cls.gymName}</p>}
         {cls.coachFullName && (
-          <p className="text-xs text-ink-400 truncate">with {cls.coachFullName}</p>
+          <p className="text-xs text-ink-400 truncate">{t('client.home.withCoach', { name: cls.coachFullName })}</p>
         )}
         <p className={`text-xs font-medium mt-auto pt-1 ${full ? 'text-red-600' : 'text-ink-500'}`}>
-          {full ? 'Full — join the waitlist' : `${cls.availableSlots} of ${cls.totalSlots} spots left`}
+          {full ? t('client.home.classFull') : t('client.home.spotsLeft', { available: cls.availableSlots, total: cls.totalSlots })}
         </p>
       </div>
     </Link>

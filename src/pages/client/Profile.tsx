@@ -1,20 +1,21 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ClipboardList, Wallet, Gift, Mail, Hourglass, Dumbbell } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { ClipboardList, Wallet, Gift, Mail, Hourglass, Dumbbell, Apple, Flag } from 'lucide-react'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TopHeader } from '../../components/TopHeader'
 import { ThemeToggle } from '../../components/ThemeToggle'
-import { ChartIcon, CalendarIcon, WalletIcon, ProfileIcon, ChevronRightIcon } from '../../components/Icons'
+import { LanguageToggle } from '../../components/LanguageToggle'
+import { ChartIcon, WalletIcon, ProfileIcon, ChevronRightIcon } from '../../components/Icons'
 import { useAuth } from '../../context/AuthContext'
 import { usersApi } from '../../api/users'
 import { referralApi } from '../../api/referral'
-
-function formatEGP(amount: number | null | undefined) {
-  return `EGP ${(amount ?? 0).toFixed(2)}`
-}
+import { useFormat } from '../../lib/format'
 
 export function ClientProfile() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { user, profileId, logout } = useAuth()
   const [creditBalance, setCreditBalance] = useState<number | null>(null)
   const [loyaltyPoints, setLoyaltyPoints] = useState<number | null>(null)
@@ -31,7 +32,7 @@ export function ClientProfile() {
 
   return (
     <div className="pb-6">
-      <TopHeader title="Profile" showBack={false} />
+      <TopHeader title={t('client.profile.title')} showBack={false} />
       <div className="px-5 space-y-4">
 
         {/* Avatar + info */}
@@ -53,8 +54,8 @@ export function ClientProfile() {
                 <ProfileIcon active size={20} />
               </div>
               <div className="flex-1">
-                <p className="font-semibold text-ink-900">My Profile</p>
-                <p className="text-xs text-ink-500">Personal details</p>
+                <p className="font-semibold text-ink-900">{t('client.profile.myProfile.title')}</p>
+                <p className="text-xs text-ink-500">{t('client.profile.myProfile.subtitle')}</p>
               </div>
               <ChevronRightIcon />
             </Card>
@@ -66,8 +67,8 @@ export function ClientProfile() {
                 <ChartIcon active size={20} />
               </div>
               <div className="flex-1">
-                <p className="font-semibold text-ink-900">My Progress</p>
-                <p className="text-xs text-ink-500">Health metrics, weight, notes</p>
+                <p className="font-semibold text-ink-900">{t('client.profile.myProgress.title')}</p>
+                <p className="text-xs text-ink-500">{t('client.profile.myProgress.subtitle')}</p>
               </div>
               <ChevronRightIcon />
             </Card>
@@ -79,21 +80,38 @@ export function ClientProfile() {
                 <Dumbbell className="w-5 h-5 text-brand" />
               </div>
               <div className="flex-1">
-                <p className="font-semibold text-ink-900">Completed Workouts</p>
-                <p className="text-xs text-ink-500">Log what you actually did each session</p>
+                <p className="font-semibold text-ink-900">{t('client.profile.workouts.title')}</p>
+                <p className="text-xs text-ink-500">{t('client.profile.workouts.subtitle')}</p>
               </div>
               <ChevronRightIcon />
             </Card>
           </Link>
 
-          <Link to="/client/bookings">
+          <Link to="/client/diet">
             <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
               <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
-                <CalendarIcon active size={20} />
+                <Apple className="w-5 h-5 text-brand" />
               </div>
               <div className="flex-1">
-                <p className="font-semibold text-ink-900">My Bookings</p>
-                <p className="text-xs text-ink-500">Upcoming and past sessions</p>
+                <p className="font-semibold text-ink-900">{t('client.profile.diet.title')}</p>
+                <p className="text-xs text-ink-500">{t('client.profile.diet.subtitle')}</p>
+              </div>
+              <ChevronRightIcon />
+            </Card>
+          </Link>
+
+          {/* My Bookings lived here as well as in the bottom nav, which is on
+              every client screen — two doors to the same page, one of them
+              buried. The nav tab is the one that stays. */}
+
+          <Link to="/client/reports">
+            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
+              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
+                <Flag className="w-5 h-5 text-brand" />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-ink-900">{t('client.profile.reports.title')}</p>
+                <p className="text-xs text-ink-500">{t('client.profile.reports.subtitle')}</p>
               </div>
               <ChevronRightIcon />
             </Card>
@@ -110,12 +128,12 @@ export function ClientProfile() {
               </div>
               <div className="flex-1">
                 <p className={`font-semibold ${(creditBalance ?? 0) < 0 ? 'text-red-700' : 'text-ink-900'}`}>
-                  My Credit
+                  {t('client.profile.myCredit.title')}
                 </p>
                 <p className={`text-xs ${(creditBalance ?? 0) < 0 ? 'text-red-600' : 'text-ink-500'}`}>
-                  {creditBalance == null ? 'Refunds redeemed to your balance'
-                    : (creditBalance) < 0 ? `${formatEGP(creditBalance)} — pay to unblock bookings`
-                    : formatEGP(creditBalance)}
+                  {creditBalance == null ? t('client.profile.myCredit.subtitle')
+                    : (creditBalance) < 0 ? t('client.profile.myCredit.owing', { amount: fmt.egp(creditBalance) })
+                    : fmt.egp(creditBalance)}
                 </p>
               </div>
               <ChevronRightIcon />
@@ -128,8 +146,8 @@ export function ClientProfile() {
                 <ClipboardList className="w-5 h-5 text-brand" />
               </div>
               <div className="flex-1">
-                <p className="font-semibold text-ink-900">My Packages</p>
-                <p className="text-xs text-ink-500">Session bundles and time-based access</p>
+                <p className="font-semibold text-ink-900">{t('client.profile.myPackages.title')}</p>
+                <p className="text-xs text-ink-500">{t('client.profile.myPackages.subtitle')}</p>
               </div>
               <ChevronRightIcon />
             </Card>
@@ -141,8 +159,8 @@ export function ClientProfile() {
                 <Wallet className="w-5 h-5 text-brand" />
               </div>
               <div className="flex-1">
-                <p className="font-semibold text-ink-900">My Memberships</p>
-                <p className="text-xs text-ink-500">Gym membership access</p>
+                <p className="font-semibold text-ink-900">{t('client.profile.myMemberships.title')}</p>
+                <p className="text-xs text-ink-500">{t('client.profile.myMemberships.subtitle')}</p>
               </div>
               <ChevronRightIcon />
             </Card>
@@ -154,8 +172,8 @@ export function ClientProfile() {
                 <Mail className="w-5 h-5 text-brand" />
               </div>
               <div className="flex-1">
-                <p className="font-semibold text-ink-900">Inquiries</p>
-                <p className="text-xs text-ink-500">Coaches who've reached out to you</p>
+                <p className="font-semibold text-ink-900">{t('client.profile.inquiries.title')}</p>
+                <p className="text-xs text-ink-500">{t('client.profile.inquiries.subtitle')}</p>
               </div>
               <ChevronRightIcon />
             </Card>
@@ -167,8 +185,8 @@ export function ClientProfile() {
                 <Hourglass className="w-5 h-5 text-brand" />
               </div>
               <div className="flex-1">
-                <p className="font-semibold text-ink-900">Waitlist</p>
-                <p className="text-xs text-ink-500">Slots and classes you're waiting on</p>
+                <p className="font-semibold text-ink-900">{t('client.profile.waitlist.title')}</p>
+                <p className="text-xs text-ink-500">{t('client.profile.waitlist.subtitle')}</p>
               </div>
               <ChevronRightIcon />
             </Card>
@@ -180,9 +198,11 @@ export function ClientProfile() {
                 <Gift className="w-5 h-5 text-brand" />
               </div>
               <div className="flex-1">
-                <p className="font-semibold text-ink-900">Loyalty Points</p>
+                <p className="font-semibold text-ink-900">{t('client.profile.loyalty.title')}</p>
                 <p className="text-xs text-ink-500">
-                  {loyaltyPoints == null ? 'Share your link, earn points' : `${loyaltyPoints} loyalty points`}
+                  {loyaltyPoints == null
+                    ? t('client.profile.loyalty.subtitle')
+                    : t('client.profile.loyalty.points', { count: loyaltyPoints })}
                 </p>
               </div>
               <ChevronRightIcon />
@@ -191,10 +211,11 @@ export function ClientProfile() {
 
         </div>
 
+        <LanguageToggle />
         <ThemeToggle />
 
         <Button variant="ghost" fullWidth onClick={logout}>
-          Sign Out
+          {t('common.signOut')}
         </Button>
       </div>
     </div>

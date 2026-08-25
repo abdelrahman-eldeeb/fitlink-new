@@ -1,4 +1,5 @@
 import { useParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { TopHeader } from '../../components/TopHeader'
 import { CoachBookingsList } from '../../components/CoachBookingsList'
 import { ErrorBanner } from '../../components/Spinner'
@@ -15,11 +16,12 @@ import type { CoachProfileResponse } from '../../types'
  * bookings these are is the first thing the gym needs to know.
  */
 export function GymCoachBookings() {
+  const { t } = useTranslation()
   const { coachProfileId } = useParams()
 
   const coachSection = useSection(
     () => (coachProfileId ? coachesApi.getById(Number(coachProfileId)) : null),
-    [coachProfileId], null as CoachProfileResponse | null, 'Could not load this coach.',
+    [coachProfileId], null as CoachProfileResponse | null, t('gym.coachBookings.loadFailed'),
   )
 
   return (
@@ -27,8 +29,8 @@ export function GymCoachBookings() {
       {/* Falls back to a plain title rather than blocking on the name — the
           list loads off the id in the URL and doesn't need it. */}
       <TopHeader
-        title={coachSection.data?.fullName ?? 'Bookings'}
-        subtitle="In-person sessions · view only"
+        title={coachSection.data?.fullName ?? t('nav.bookings')}
+        subtitle={t('gym.coachBookings.subtitle')}
       />
       {coachSection.error && <ErrorBanner message={coachSection.error} />}
       <div className="px-5 pb-8 pt-2">

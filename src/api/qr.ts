@@ -1,0 +1,63 @@
+import { api } from './client'
+import type {
+  MyQrResponse, QrVerifyResponse, AdminQrResponse, QrDetailResponse,
+  QrScanEventResponse, QrStatsResponse, PlatformCreditResponse,
+} from '../types'
+
+/**
+ * QR settlement credentials.
+ *
+ * Note what is absent: there is no endpoint here that fetches a token. The
+ * server mints one, hashes it, encrypts it and draws it into a PNG — the image
+ * URL is the only thing the client ever holds, so no live credential sits in
+ * page memory for injected script to read. `imageUrl` is a path, not a blob.
+ */
+export const qrApi = {
+  /** Everything currently live for this user. */
+  mine: (userId: number) => api.get<MyQrResponse[]>(`/api/users/${userId}/qr`),
+
+  /**
+   * A fresh gym-entry pass, revoking the previous one.
+   *
+   * Called every time the membership card is opened and again as each pass
+   * nears expiry — the rotation is the point. A screenshot someone forwards is
+   * already dead by the time it arrives.
+   */
+  entryPass: (userId: number, membershipId: number) =>
+    api.post<MyQrResponse>(`/api/users/${userId}/memberships/${membershipId}/entry-pass`, {}),
+
+  /**
+   * Present a scanned token.
+   *
+   * The scanner's identity is NOT sent. It comes from the session behind the
+   * request, which is the whole point of the change that added authentication:
+   * a caller who could name themselves could name anyone.
+   *
+   * A refusal comes back as a 200 with a refusing body rather than a 4xx, so the
+   * caller reads `status` rather than catching. The one exception is rate
+   * limiting, which is a real 429 — `api` will throw there, and the caller
+   * treats a throw as TOO_MANY_ATTEMPTS.
+   */
+  verify: (token: string) =>
+    api.post<QrVerifyResponse>('/api/qr/verify', { token }),
+}
+
+export const qrAdminApi = {
+  stats: () => api.get<QrStatsResponse>('/api/admin/qr/stats'),
+  list: (params: { status?: string; liveOnly?: boolean; limit?: number } = {}) => {
+    const q = new URLSearchParams()
+    if (params.status) q.set('status', params.status)
+    if (params.liveOnly) q.set('liveOnly', 'true')
+    if (params.limit) q.set('limit', String(params.limit))
+    const qs = q.toString()
+    return api.get<AdminQrResponse[]>(`/api/admin/qr${qs ? `?${qs}` : ''}`)
+  },
+  detail: (publicId: string) => api.get<QrDetailResponse>(`/api/admin/qr/${publicId}`),
+  alerts: (limit = 50) => api.get<QrScanEventResponse[]>(`/api/admin/qr/alerts?limit=${limit}`),
+  revoke: (publicId: string, reason: string) =>
+    api.post<AdminQrResponse>(`/api/admin/qr/${publicId}/revoke`, { reason }),
+  regenerate: (publicId: string) =>
+    api.post<AdminQrResponse>(`/api/admin/qr/${publicId}/regenerate`, {}),
+  /** The platform's holding account — admin's My Credit. */
+  credit: () => api.get<PlatformCreditResponse>('/api/admin/credit'),
+}

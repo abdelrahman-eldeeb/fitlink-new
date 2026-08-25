@@ -1,21 +1,61 @@
-import { api } from './client'
-import type { LoginRequest, PasswordLoginRequest, RegisterClientRequest, RegisterCoachRequest, UserResponse } from '../types'
+import { api, setAuthToken } from './client'
+import type { AuthenticatedResponse, GoogleSignInResponse, LinkGoogleRequest, PasswordLoginRequest, RegisterClientRequest, RegisterCoachRequest, UserResponse } from '../types'
+
+/**
+ * Takes the token out of a sign-in response and hands back just the user.
+ *
+ * <p>Every way of signing in — password, registration, Google — ends here, so
+ * there is exactly one line in the app that decides a token has been accepted.
+ * Returning the bare user is what lets the six existing call sites stay as they
+ * were: they never wanted the token, only the person.
+ */
+function adoptSession(response: AuthenticatedResponse): UserResponse {
+  setAuthToken(response.token)
+  return response.user
+}
 
 export const authApi = {
   registerClient: (req: RegisterClientRequest) =>
-    api.post<UserResponse>('/api/auth/register/client', req),
+    api.post<AuthenticatedResponse>('/api/auth/register/client', req).then(adoptSession),
 
   registerCoach: (req: RegisterCoachRequest) =>
-    api.post<UserResponse>('/api/auth/register/coach', req),
-
-  // 404 (ApiError with status 404) means "not registered yet" - callers
-  // should catch that specifically and redirect to registration.
-  login: (req: LoginRequest) =>
-    api.post<UserResponse>('/api/auth/login', req),
+    api.post<AuthenticatedResponse>('/api/auth/register/coach', req).then(adoptSession),
 
   // 409 means "incorrect email or password" - deliberately the same
   // message for both cases (see backend AuthServiceImpl), so don't try to
   // show a more specific error than that.
   loginWithPassword: (req: PasswordLoginRequest) =>
-    api.post<UserResponse>('/api/auth/login/password', req),
+    api.post<AuthenticatedResponse>('/api/auth/login/password', req).then(adoptSession),
+
+  // Real Google sign-in: post the ID token, the backend verifies it
+  // against Google's keys. Always 200 on a valid token - the three
+  // outcomes (SUCCESS / LINK_REQUIRED / REGISTRATION_REQUIRED) are all
+  // normal results in the body, so branch on `outcome`, not on status.
+  // A 409 means the token itself was rejected.
+  googleSignIn: (idToken: string) =>
+    api.post<GoogleSignInResponse>('/api/auth/google', { idToken }),
+
+  // Completes LINK_REQUIRED. Needs the existing account's password -
+  // the backend will not attach a Google identity to an account on the
+  // strength of a matching email alone.
+  linkGoogle: (req: LinkGoogleRequest) =>
+    api.post<UserResponse>('/api/auth/google/link', req),
+
+  /**
+   * Exchanges a verified Google identity for a session.
+   *
+   * <p>A second call rather than a token folded into googleSignIn's response,
+   * because that response has three possible outcomes and only one of them
+   * means "signed in". Only the success and link paths reach this.
+   */
+  googleSession: (idToken: string) =>
+    api.post<AuthenticatedResponse>('/api/auth/google/session', { idToken }).then(adoptSession),
+
+  /** Who the SERVER says you are. Called on boot instead of trusting the copy
+   *  of the user in localStorage, which anyone with dev tools can edit — and
+   *  it is also how a tab discovers its session was revoked while it was
+   *  closed. */
+  me: () => api.get<UserResponse>('/api/auth/me'),
+
+  logout: () => api.post<void>('/api/auth/logout', {}),
 }

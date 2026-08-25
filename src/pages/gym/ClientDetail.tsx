@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Phone } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
@@ -15,12 +17,14 @@ function InfoRow({ label, value }: { label: string; value: string | null | undef
   return (
     <div className="flex justify-between py-2 border-b border-ink-100 last:border-0">
       <span className="text-xs text-ink-500">{label}</span>
-      <span className="text-xs font-medium text-ink-900 text-right max-w-[65%]">{value}</span>
+      <span className="text-xs font-medium text-ink-900 text-end max-w-[65%]">{value}</span>
     </div>
   )
 }
 
 export function GymClientDetail() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { clientProfileId } = useParams()
   const [client, setClient] = useState<ClientDetailResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -30,7 +34,7 @@ export function GymClientDetail() {
   useEffect(() => {
     if (!clientProfileId) return
     clientsApi.getById(Number(clientProfileId)).then(setClient)
-      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load this client.'))
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : t('coach.clientDetail.loadFailed')))
       .finally(() => setLoading(false))
   }, [clientProfileId, reloadKey])
 
@@ -62,17 +66,17 @@ export function GymClientDetail() {
 
         {client.phoneNumber && (
           <Card>
-            <p className="font-semibold text-ink-900 mb-2">Contact</p>
+            <p className="font-semibold text-ink-900 mb-2">{t('coach.clientDetail.contact')}</p>
             <a href={`tel:${client.phoneNumber}`} className="text-sm font-semibold text-brand inline-flex items-center gap-1.5">
               <Phone className="w-4 h-4" /> {client.phoneNumber}
             </a>
           </Card>
         )}
 
-        <CollapsibleSection title="About">
-          <InfoRow label="Gender" value={client.gender ? client.gender.charAt(0).toUpperCase() + client.gender.slice(1) : null} />
-          <InfoRow label="Date of birth" value={client.dateOfBirth
-            ? new Date(client.dateOfBirth).toLocaleDateString(undefined, {
+        <CollapsibleSection title={t('coach.clientDetail.about')}>
+          <InfoRow label={t('auth.field.gender')} value={client.gender ? t(`gender.${client.gender}`, { defaultValue: client.gender }) : null} />
+          <InfoRow label={t('auth.field.dateOfBirth')} value={client.dateOfBirth
+            ? fmt.date(client.dateOfBirth, {
                 year: 'numeric', month: 'long', day: 'numeric' })
             : null} />
           {/* Training background, shown here for the same reason the coach's
@@ -80,9 +84,9 @@ export function GymClientDetail() {
               have trained before. The data was already on this response and
               only this screen was leaving it out. Lists, since a client can
               name several of each. */}
-          <InfoRow label="Trained with"
+          <InfoRow label={t('coach.clientDetail.trainedWith')}
             value={client.previousTrainers?.map(t => t.name).join(', ') || null} />
-          <InfoRow label="Trains at"
+          <InfoRow label={t('coach.clientDetail.trainsAt')}
             value={client.trainingGyms?.map(g => g.name).join(', ') || null} />
         </CollapsibleSection>
       </div>

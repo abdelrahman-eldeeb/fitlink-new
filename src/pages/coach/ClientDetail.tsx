@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Phone, Check } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
@@ -7,7 +9,7 @@ import { BmrSummary } from '../../components/BmrSummary'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { Button } from '../../components/Button'
 import { LineChart } from '../../components/LineChart'
-import { Badge, statusTone } from '../../components/Badge'
+import { StatusBadge } from '../../components/Badge'
 import { PromptModal } from '../../components/PromptModal'
 import { Skeleton, SkeletonList } from '../../components/Skeleton'
 import { ErrorBanner } from '../../components/Spinner'
@@ -30,12 +32,14 @@ function InfoRow({ label, value }: { label: string; value: string | null | undef
   return (
     <div className="flex justify-between py-2 border-b border-ink-100 last:border-0">
       <span className="text-xs text-ink-500">{label}</span>
-      <span className="text-xs font-medium text-ink-900 text-right max-w-[65%]">{value}</span>
+      <span className="text-xs font-medium text-ink-900 text-end max-w-[65%]">{value}</span>
     </div>
   )
 }
 
 export function CoachClientDetail() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { clientProfileId } = useParams()
   const { profileId } = useAuth()
   const [noteDrafts, setNoteDrafts] = useState<Record<number, string>>({})
@@ -67,7 +71,7 @@ export function CoachClientDetail() {
      Promise.all, so the client's name waited on all of it. */
   const clientSection = useSection(
     () => (clientProfileId ? clientsApi.getById(Number(clientProfileId)) : null),
-    [clientProfileId], null as ClientDetailResponse | null, 'Could not load this client.',
+    [clientProfileId], null as ClientDetailResponse | null, t('coach.clientDetail.loadFailed'),
   )
 
   const healthSection = useSection(
@@ -93,7 +97,7 @@ export function CoachClientDetail() {
       notes: [] as HealthNoteResponse[],
       annotations: {} as Record<number, HealthMetricAnnotationResponse[]>,
     },
-    'Could not load this client\'s health history.',
+    t('coach.clientDetail.healthFailed'),
   )
 
   const sessionsSection = useSection(
@@ -113,7 +117,7 @@ export function CoachClientDetail() {
     },
     [clientProfileId, profileId],
     { completed: [] as BookingResponse[], drafts: {} as Record<number, string> },
-    'Could not load your sessions with this client.',
+    t('coach.clientDetail.sessionsFailed'),
   )
 
   const client = clientSection.data
@@ -150,7 +154,7 @@ export function CoachClientDetail() {
       const inquiry = await inquiriesApi.send(profileId, Number(clientProfileId), message)
       setMyInquiry(inquiry)
     } catch (err) {
-      setInquiryError(err instanceof ApiError ? err.message : 'Could not send inquiry.')
+      setInquiryError(err instanceof ApiError ? err.message : t('coach.clientDetail.inquiryFailed'))
     }
   }
 
@@ -159,10 +163,10 @@ export function CoachClientDetail() {
     setSavingNoteId(bookingId); setNoteError(null)
     try {
       await bookingsApi.saveSessionNote(bookingId, profileId, noteDrafts[bookingId] ?? '')
-      showToast('Note saved')
+      showToast(t('coach.clientDetail.noteSaved'))
       setEditingNoteId(null)
     } catch (err) {
-      setNoteError(err instanceof ApiError ? err.message : 'Could not save note.')
+      setNoteError(err instanceof ApiError ? err.message : t('coach.clientDetail.noteFailed'))
     } finally {
       setSavingNoteId(null)
     }
@@ -175,12 +179,12 @@ export function CoachClientDetail() {
       const saved = await healthApi.addMetricAnnotation(metricId, {
         coachProfileId: profileId, text: annotationText.trim(),
       })
-      showToast('Note added')
+      showToast(t('coach.clientDetail.annotationAdded'))
       setAnnotationsByMetric(prev => ({ ...prev, [metricId]: [saved, ...(prev[metricId] ?? [])] }))
       setAddingAnnotationForMetricId(null)
       setAnnotationText('')
     } catch (err) {
-      setAnnotationError(err instanceof ApiError ? err.message : 'Could not save annotation.')
+      setAnnotationError(err instanceof ApiError ? err.message : t('coach.clientDetail.annotationFailed'))
     } finally {
       setSavingAnnotation(false)
     }
@@ -234,14 +238,14 @@ export function CoachClientDetail() {
         {completedBookings.length === 0 && !isPackagedClient && (
           <Card className="flex items-center justify-between">
             <div>
-              <p className="font-semibold text-ink-900">Introduce your services</p>
-              <p className="text-xs text-ink-500 mt-0.5">Send a short inquiry message to this client.</p>
+              <p className="font-semibold text-ink-900">{t('coach.clientDetail.introduce')}</p>
+              <p className="text-xs text-ink-500 mt-0.5">{t('coach.clientDetail.introduceHint')}</p>
             </div>
             {myInquiry ? (
-              <Badge tone={statusTone(myInquiry.status)}>{myInquiry.status}</Badge>
+              <StatusBadge status={myInquiry.status} />
             ) : (
               <Button className="h-11 px-4 text-sm flex-shrink-0" onClick={() => setSendingInquiry(true)}>
-                Send Inquiry
+                {t('coach.clientDetail.sendInquiry')}
               </Button>
             )}
           </Card>
@@ -249,42 +253,41 @@ export function CoachClientDetail() {
 
         {client.phoneNumber && (
           <Card>
-            <p className="font-semibold text-ink-900 mb-2">Contact</p>
+            <p className="font-semibold text-ink-900 mb-2">{t('coach.clientDetail.contact')}</p>
             <a href={`tel:${client.phoneNumber}`} className="text-sm font-semibold text-brand inline-flex items-center gap-1.5">
               <Phone className="w-4 h-4" /> {client.phoneNumber}
             </a>
           </Card>
         )}
 
-        <CollapsibleSection title="About">
-          <InfoRow label="Gender" value={client.gender ? client.gender.charAt(0).toUpperCase() + client.gender.slice(1) : null} />
-          <InfoRow label="Date of birth" value={client.dateOfBirth
-            ? new Date(client.dateOfBirth).toLocaleDateString(undefined, {
-                year: 'numeric', month: 'long', day: 'numeric' })
+        <CollapsibleSection title={t('coach.clientDetail.about')}>
+          <InfoRow label={t('auth.field.gender')} value={client.gender ? t(`gender.${client.gender}`, { defaultValue: client.gender }) : null} />
+          <InfoRow label={t('auth.field.dateOfBirth')} value={client.dateOfBirth
+            ? fmt.date(client.dateOfBirth, { year: 'numeric', month: 'long', day: 'numeric' })
             : null} />
           {/* Training Background folded in here rather than sitting in its own
               section. Clients can name several of each, so these are lists —
               the singular fields below are the fallback for older profiles. */}
-          <InfoRow label="Trained with"
+          <InfoRow label={t('coach.clientDetail.trainedWith')}
             value={client.previousTrainers?.map(t => t.name).join(', ') || null} />
-          <InfoRow label="Trains at"
+          <InfoRow label={t('coach.clientDetail.trainsAt')}
             value={client.trainingGyms?.map(g => g.name).join(', ') || null} />
         </CollapsibleSection>
 
-        <CollapsibleSection title="My Progress">
+        <CollapsibleSection title={t('client.profile.myProgress.title')}>
           <div className="pt-3">
           <SectionBody section={healthSection} rows={2}>
           {metrics.length === 0 ? (
-            <p className="text-sm text-ink-500">No health metrics logged yet.</p>
+            <p className="text-sm text-ink-500">{t('coach.clientDetail.noMetrics')}</p>
           ) : (
             <>
               <Card>
-                <p className="text-xs font-semibold text-ink-500 uppercase mb-2">Weight (kg)</p>
+                <p className="text-xs font-semibold text-ink-500 uppercase mb-2">{t('client.workouts.weightKg')}</p>
                 <LineChart
                   points={[...metrics]
                     .sort((a, b) => new Date(a.recordedAt).getTime() - new Date(b.recordedAt).getTime())
                     .map((m) => ({
-                      label: new Date(m.recordedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+                      label: fmt.date(m.recordedAt, { month: 'short', day: 'numeric' }),
                       value: m.weightKg,
                     }))}
                 />
@@ -312,7 +315,7 @@ export function CoachClientDetail() {
                         <div className="flex justify-between items-center">
                           <div>
                             <p className="text-sm font-medium text-ink-900">{m.weightKg} kg · {m.heightCm} cm</p>
-                            <p className="text-xs text-ink-500">{new Date(m.recordedAt).toLocaleDateString()}</p>
+                            <p className="text-xs text-ink-500">{fmt.date(m.recordedAt)}</p>
                           </div>
                         </div>
 
@@ -322,7 +325,7 @@ export function CoachClientDetail() {
                               <div key={a.id} className="bg-surface-tint-1 rounded-xl px-3 py-2">
                                 <p className="text-xs text-ink-700">{a.text}</p>
                                 <p className="text-[10px] text-ink-400 mt-0.5">
-                                  {a.coachFullName} · {new Date(a.createdAt).toLocaleDateString()}
+                                  {a.coachFullName} · {fmt.date(a.createdAt)}
                                 </p>
                               </div>
                             ))}
@@ -335,7 +338,7 @@ export function CoachClientDetail() {
                               <textarea
                                 value={annotationText}
                                 onChange={e => setAnnotationText(e.target.value)}
-                                placeholder="Add context or insight on this entry…"
+                                placeholder={t('coach.clientDetail.annotationPlaceholder')}
                                 rows={2}
                                 autoFocus
                                 className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
@@ -344,11 +347,11 @@ export function CoachClientDetail() {
                               <div className="flex gap-2 mt-2">
                                 <Button variant="ghost" className="flex-1 h-11 text-xs"
                                   onClick={() => { setAddingAnnotationForMetricId(null); setAnnotationText('') }}>
-                                  Cancel
+                                  {t('common.cancel')}
                                 </Button>
                                 <Button className="flex-1 h-11 text-xs" disabled={savingAnnotation || !annotationText.trim()}
                                   onClick={() => handleAddAnnotation(m.id)}>
-                                  {savingAnnotation ? 'Saving…' : 'Save'}
+                                  {savingAnnotation ? t('common.saving') : t('common.save')}
                                 </Button>
                               </div>
                             </div>
@@ -356,7 +359,7 @@ export function CoachClientDetail() {
                             <button
                               className="text-xs font-semibold text-brand mt-2"
                               onClick={() => { setAddingAnnotationForMetricId(m.id); setAnnotationText(''); setAnnotationError(null) }}>
-                              + Add annotation
+                              {t('coach.clientDetail.addAnnotation')}
                             </button>
                           )
                         )}
@@ -371,10 +374,10 @@ export function CoachClientDetail() {
         </CollapsibleSection>
 
         {completedBookings.length > 0 && (
-          <CollapsibleSection title="Session Notes">
+          <CollapsibleSection title={t('coach.clientDetail.sessionNotes')}>
             <div className="pt-3">
             <p className="text-xs text-ink-500 mb-2">
-              Private — only visible to you. Notes can only be added or edited within a day of the session.
+              {t('coach.clientDetail.notesHint')}
             </p>
             {noteError && (
               <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mb-2">
@@ -391,23 +394,23 @@ export function CoachClientDetail() {
                   const editing = editingNoteId === b.id
                   return (
                     <Card key={b.id}>
-                      <button className="w-full flex justify-between items-center text-left"
+                      <button className="w-full flex justify-between items-center text-start"
                         onClick={() => {
                           setSelectedNoteBookingId(selected ? null : b.id)
                           setEditingNoteId(null)
                         }}>
                         <div>
                           <p className="text-xs font-semibold text-ink-500 uppercase">
-                            {new Date(b.scheduledStart).toLocaleDateString(undefined, {
+                            {fmt.date(b.scheduledStart, {
                               weekday: 'short', month: 'short', day: 'numeric',
                             })}
                           </p>
                           <p className="text-xs text-ink-400 mt-0.5">
-                            {editable ? (hasNote ? 'Note added — editable' : 'No note yet — editable')
-                              : (hasNote ? 'Note added' : 'No note — window closed')}
+                            {editable ? t(hasNote ? 'coach.clientDetail.noteAddedEditable' : 'coach.clientDetail.noNoteEditable')
+                              : t(hasNote ? 'coach.clientDetail.noteAdded' : 'coach.clientDetail.noNoteClosed')}
                           </p>
                         </div>
-                        <span className="text-xs text-brand font-semibold">{selected ? 'Hide ↑' : 'Open →'}</span>
+                        <span className="text-xs text-brand font-semibold">{t(selected ? 'coach.clientDetail.hide' : 'coach.clientDetail.open')}</span>
                       </button>
 
                       {selected && (
@@ -417,7 +420,7 @@ export function CoachClientDetail() {
                               <textarea
                                 value={noteDrafts[b.id] ?? ''}
                                 onChange={e => setNoteDrafts(prev => ({ ...prev, [b.id]: e.target.value }))}
-                                placeholder="Add a private note about this session…"
+                                placeholder={t('coach.clientDetail.notePlaceholder')}
                                 rows={3}
                                 autoFocus
                                 className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
@@ -425,9 +428,9 @@ export function CoachClientDetail() {
                               />
                               <Button className="w-full h-11 text-sm mt-2" disabled={savingNoteId === b.id}
                                 onClick={() => handleSaveNote(b.id)}>
-                                {savingNoteId === b.id ? 'Saving…' : (
+                                {savingNoteId === b.id ? t('common.saving') : (
                                   <span className="inline-flex items-center justify-center gap-1.5">
-                                    <Check className="w-3.5 h-3.5" /> Save note
+                                    <Check className="w-3.5 h-3.5" /> {t('coach.clientDetail.saveNote')}
                                   </span>
                                 )}
                               </Button>
@@ -435,12 +438,12 @@ export function CoachClientDetail() {
                           ) : (
                             <>
                               <p className="text-sm text-ink-700 bg-ink-50 rounded-xl px-3 py-2">
-                                {hasNote ? noteDrafts[b.id] : 'No note was added for this session.'}
+                                {hasNote ? noteDrafts[b.id] : t('coach.clientDetail.noNoteForSession')}
                               </p>
                               {editable && (
                                 <Button variant="outline" className="w-full h-11 text-sm mt-2"
                                   onClick={() => setEditingNoteId(b.id)}>
-                                  Edit
+                                  {t('common.edit')}
                                 </Button>
                               )}
                             </>
@@ -456,7 +459,7 @@ export function CoachClientDetail() {
         )}
 
         {notes.length > 0 && (
-          <CollapsibleSection title="Health Notes">
+          <CollapsibleSection title={t('coach.clientDetail.healthNotes')}>
             <div className="space-y-2 pt-3">
               {notes.map((n) => (
                 <Card key={n.id}>
@@ -464,10 +467,10 @@ export function CoachClientDetail() {
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-pill ${
                       n.noteType === 'INJURY' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
                     }`}>
-                      {n.noteType}
+                      {t(`healthNote.${n.noteType}`, { defaultValue: n.noteType })}
                     </span>
                     <span className="text-xs text-ink-500">
-                      {new Date(n.recordedAt).toLocaleDateString()}
+                      {fmt.date(n.recordedAt)}
                     </span>
                   </div>
                   <p className="text-sm text-ink-700 mt-2">{n.description}</p>
@@ -480,8 +483,8 @@ export function CoachClientDetail() {
 
       <PromptModal
         open={sendingInquiry}
-        title={`Send inquiry to ${client.fullName}`}
-        label="Message (briefly introduce your services)"
+        title={t('coach.clientDetail.inquiryTitle', { name: client.fullName })}
+        label={t('coach.clientDetail.inquiryLabel')}
         onCancel={() => setSendingInquiry(false)}
         onConfirm={handleSendInquiry}
       />

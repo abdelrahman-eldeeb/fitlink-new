@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { Gift, History } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -16,13 +19,17 @@ import { SectionBody } from '../../components/SectionBody'
 import { Skeleton } from '../../components/Skeleton'
 import type { LoyaltyPerkResponse, LoyaltyPerkRedemptionResponse } from '../../types'
 
-function scopeLabel(p: LoyaltyPerkResponse) {
-  if (p.scope === 'COACH') return `From ${p.coachName ?? 'a coach'}`
-  if (p.scope === 'GYM') return `From ${p.gymName ?? 'a gym'}`
-  return 'Platform-wide'
+/* Takes t rather than building the phrase, because "From X" puts the source
+   on the other side of the preposition in Arabic. */
+function scopeLabel(p: LoyaltyPerkResponse, t: TFunction) {
+  if (p.scope === 'COACH') return t('client.perks.fromSource', { name: p.coachName ?? t('client.perks.aCoach') })
+  if (p.scope === 'GYM') return t('client.perks.fromSource', { name: p.gymName ?? t('client.perks.aGym') })
+  return t('client.perks.platformWide')
 }
 
 export function ClientPerks() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { profileId } = useAuth()
   const [busyId, setBusyId] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -34,15 +41,15 @@ export function ClientPerks() {
      catalogue shouldn't disappear because this client's summary failed. */
   const pointsSection = useSection(
     () => (profileId ? referralApi.getSummary(profileId).then(s => s.loyaltyPoints) : null),
-    [profileId], null as number | null, 'Could not load your points.',
+    [profileId], null as number | null, t('client.perks.pointsFailed'),
   )
   const perksSection = useSection(
     () => loyaltyApi.listActivePerks(),
-    [], [] as LoyaltyPerkResponse[], 'Could not load perks.',
+    [], [] as LoyaltyPerkResponse[], t('client.perks.perksFailed'),
   )
   const historySection = useSection(
     () => (profileId ? loyaltyApi.listRedemptionsForClient(profileId) : null),
-    [profileId], [] as LoyaltyPerkRedemptionResponse[], 'Could not load your redemptions.',
+    [profileId], [] as LoyaltyPerkRedemptionResponse[], t('client.perks.redemptionsFailed'),
   )
 
   const points = pointsSection.data
@@ -63,7 +70,7 @@ export function ClientPerks() {
       showToast(`Redeemed "${perk.name}"`)
       load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not redeem this perk.')
+      setError(err instanceof ApiError ? err.message : t('client.perks.redeemFailed'))
     } finally {
       setBusyId(null)
     }
@@ -74,7 +81,7 @@ export function ClientPerks() {
 
   return (
     <div>
-      <TopHeader title="Redeem Perks" subtitle="Spend your loyalty points" />
+      <TopHeader title={t('client.perks.title')} subtitle={t('client.perks.subtitle')} />
       <div className="px-5 space-y-4 pb-8">
         {error && (
           <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3">
@@ -93,16 +100,16 @@ export function ClientPerks() {
             <div className="w-14 h-14 rounded-full bg-surface-tint-1 flex items-center justify-center mb-3">
               <Gift className="w-6 h-6 text-brand" />
             </div>
-            <p className="text-sm text-ink-500">Your Balance</p>
+            <p className="text-sm text-ink-500">{t('client.perks.yourBalance')}</p>
             <p className="text-3xl font-bold mt-1 text-brand">{points} points</p>
           </Card>
         </SectionBody>
 
-        <CollapsibleSection title="Available Perks">
+        <CollapsibleSection title={t('client.perks.available')}>
           <div className="pt-3">
           <SectionBody section={perksSection} rows={2}>
           {perks.length === 0 ? (
-            <EmptyState icon={<Gift className="w-6 h-6 text-brand" />} title="No perks available right now" />
+            <EmptyState icon={<Gift className="w-6 h-6 text-brand" />} title={t('client.perks.none')} />
           ) : (
             <div className="space-y-2">
               {perks.map(p => {
@@ -116,14 +123,14 @@ export function ClientPerks() {
                         <p className="font-semibold text-ink-900">{p.name}</p>
                         {p.description && <p className="text-xs text-ink-500 mt-0.5">{p.description}</p>}
                         <p className="text-xs text-ink-400 mt-0.5">
-                          {scopeLabel(p)}
+                          {scopeLabel(p, t)}
                           {p.redemptionLimit != null && ` · ${p.redemptionCount}/${p.redemptionLimit} claimed`}
                         </p>
                       </div>
                       <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
                         <span className="text-sm font-bold text-brand">{p.pointCost} pts</span>
                         <Button className="h-11 px-3 text-xs" disabled={disabled} onClick={() => handleRedeem(p)}>
-                          {busyId === p.id ? 'Redeeming…' : limitReached ? 'Sold out' : !canAfford ? 'Not enough points' : 'Redeem'}
+                          {busyId === p.id ? t('client.credit.redeeming') : limitReached ? t('client.perks.soldOut') : !canAfford ? t('client.perks.notEnough') : t('client.credit.redeem')}
                         </Button>
                       </div>
                     </div>
@@ -137,15 +144,15 @@ export function ClientPerks() {
         </CollapsibleSection>
 
         {history.length > 0 && (
-          <CollapsibleSection title="Redemption History" icon={<History className="w-4 h-4 text-ink-500" />}>
+          <CollapsibleSection title={t('client.perks.history')} icon={<History className="w-4 h-4 text-ink-500" />}>
             <div className="space-y-2 pt-3">
               {history.map(h => (
                 <Card key={h.id} className="flex justify-between items-center">
                   <p className="text-sm font-medium text-ink-900">{h.perkName}</p>
-                  <div className="text-right">
+                  <div className="text-end">
                     <p className="text-xs text-ink-500">-{h.pointsSpent} pts</p>
                     <p className="text-xs text-ink-400">
-                      {new Date(h.redeemedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                      {fmt.date(h.redeemedAt, { month: 'short', day: 'numeric', year: 'numeric' })}
                     </p>
                   </div>
                 </Card>

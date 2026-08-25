@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Users, X, Check, ClipboardList, CalendarClock, CalendarDays } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
@@ -25,6 +26,7 @@ export function GymMyCoaches({
   embedded?: boolean
   onManageSessions?: (coach: CoachProfileResponse) => void
 } = {}) {
+  const { t } = useTranslation()
   const { profileId } = useAuth()
   const navigate = useNavigate()
   const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
@@ -38,7 +40,7 @@ export function GymMyCoaches({
   function load() {
     if (!profileId) return
     gymsApi.listAffiliatedCoaches(profileId).then(setCoaches)
-      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load your coaches.'))
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : t('gym.myCoaches.loadFailed')))
       .finally(() => setLoading(false))
   }
   useEffect(load, [profileId])
@@ -49,11 +51,11 @@ export function GymMyCoaches({
     setError(null)
     try {
       await gymsApi.removeCoach(profileId, coachProfileId)
-      showToast('Coach removed')
+      showToast(t('gym.myCoaches.removed'))
       setConfirmingId(null)
       load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not remove this coach.')
+      setError(err instanceof ApiError ? err.message : t('gym.myCoaches.removeFailed'))
     } finally {
       setRemovingId(null)
     }
@@ -63,21 +65,21 @@ export function GymMyCoaches({
   // shape loads, instead of blanking to a centred spinner.
   if (loading) return (
     <div>
-      {!embedded && <TopHeader title="Coaches" subtitle="Coaches affiliated with your gym" showBack={false} />}
+      {!embedded && <TopHeader title={t('nav.coaches')} subtitle={t('gym.myCoaches.subtitle')} showBack={false} />}
       <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
     </div>
   )
 
   return (
     <div>
-      {!embedded && <TopHeader title="Coaches" subtitle="Coaches affiliated with your gym" showBack={false} />}
+      {!embedded && <TopHeader title={t('nav.coaches')} subtitle={t('gym.myCoaches.subtitle')} showBack={false} />}
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); load() }} />}
       <div className="px-5 pb-6">
         {error && <ErrorBanner message={error} />}
         {coaches.length === 0 ? (
-          <EmptyState icon={<Users className="w-6 h-6 text-brand" />} title="No affiliated coaches yet"
-            description="Affiliate a coach and their sessions show up here."
-            action={{ label: 'Browse coaches', to: '/gym/browse-coaches' }} />
+          <EmptyState icon={<Users className="w-6 h-6 text-brand" />} title={t('gym.myCoaches.empty')}
+            description={t('gym.myCoaches.emptyHint')}
+            action={{ label: t('gym.coaches.browse'), to: '/gym/browse-coaches' }} />
         ) : (
           <div className="space-y-2">
             {coaches.map(c => (
@@ -101,21 +103,21 @@ export function GymMyCoaches({
                     <div className="flex gap-3 mt-2">
                       <button onClick={() => navigate('/gym/packages', { state: { coach: c } })}
                         className="text-xs text-brand font-semibold inline-flex items-center gap-1">
-                        <ClipboardList className="w-3.5 h-3.5" /> Generate package
+                        <ClipboardList className="w-3.5 h-3.5" /> {t('gym.myCoaches.generatePackage')}
                       </button>
                       <button
                         onClick={() => onManageSessions
                           ? onManageSessions(c)
                           : navigate('/gym/coaches?tab=sessions', { state: { coach: c } })}
                         className="text-xs text-brand font-semibold inline-flex items-center gap-1">
-                        <CalendarClock className="w-3.5 h-3.5" /> Manage sessions
+                        <CalendarClock className="w-3.5 h-3.5" /> {t('gym.myCoaches.manageSessions')}
                       </button>
                       {/* Opens the coach's bookings as its own page, the way
                           the coach sees them — not a panel inside Sessions,
                           which is about slots and opening hours. */}
                       <button onClick={() => navigate(`/gym/coaches/${c.id}/bookings`)}
                         className="text-xs text-brand font-semibold inline-flex items-center gap-1">
-                        <CalendarDays className="w-3.5 h-3.5" /> Bookings
+                        <CalendarDays className="w-3.5 h-3.5" /> {t('nav.bookings')}
                       </button>
                     </div>
                   </div>
@@ -125,7 +127,7 @@ export function GymMyCoaches({
                       <Button className="h-11 px-3 text-xs" disabled={removingId === c.id}
                         onClick={() => handleRemove(c.id)}>
                         {removingId === c.id ? '…' : (
-                          <span className="inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Confirm</span>
+                          <span className="inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> {t('common.confirm')}</span>
                         )}
                       </Button>
                       <button className="text-xs text-ink-500 font-medium" onClick={() => setConfirmingId(null)}>
@@ -135,7 +137,7 @@ export function GymMyCoaches({
                   ) : (
                     <button className="text-xs text-red-600 font-semibold flex-shrink-0"
                       onClick={() => setConfirmingId(c.id)}>
-                      Remove
+                      {t('common.remove')}
                     </button>
                   )}
                 </div>

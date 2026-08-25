@@ -108,8 +108,10 @@ export interface PortfolioPhotoResponse {
 }
 
 export interface RegisterClientRequest {
-  googleId: string
-  password: string
+  /** Set instead of a password when signing up through Google. The
+   *  backend re-verifies this token and links the identity. */
+  googleIdToken?: string | null
+  password: string | null
   email: string
   fullName: string
   phoneNumber: string | null
@@ -121,8 +123,9 @@ export interface RegisterClientRequest {
 }
 
 export interface RegisterCoachRequest {
-  googleId: string
-  password: string
+  /** See RegisterClientRequest.googleIdToken. */
+  googleIdToken?: string | null
+  password: string | null
   email: string
   fullName: string
   phoneNumber: string | null
@@ -135,6 +138,10 @@ export interface RegisterCoachRequest {
   experienceDescription: string | null
   /** Required at signup. */
   certificationPdf: string
+  /** Optional. Reviewed separately from the training one and never blocks the
+   *  coach's own approval; once admin clears it, diet plans unlock. Can also be
+   *  uploaded later from the profile. */
+  nutritionCertificationPdf?: string | null
   isIndependent: boolean
   offersOnline: boolean
   city: string | null
@@ -145,8 +152,39 @@ export interface RegisterCoachRequest {
   specialtyIds: number[]
 }
 
-export interface LoginRequest {
-  googleId: string
+/** Verified profile fields echoed back on REGISTRATION_REQUIRED, only to
+ *  prefill the signup form. These came from Google via our backend, not
+ *  from anything this app asserted. */
+export interface GoogleProfile {
+  email: string
+  fullName: string | null
+  pictureUrl: string | null
+}
+
+export type GoogleSignInOutcome =
+  /** Verified and already linked - the user is signed in. */
+  | 'SUCCESS'
+  /** An account already uses this email but has no Google identity
+   *  linked. Requires the account password before linking; the backend
+   *  will not merge silently. */
+  | 'LINK_REQUIRED'
+  /** Token is good but nobody holds this identity or email - continue to
+   *  registration, which re-verifies the same token. */
+  | 'REGISTRATION_REQUIRED'
+
+export interface GoogleSignInResponse {
+  outcome: GoogleSignInOutcome
+  /** Present only on SUCCESS. */
+  user?: UserResponse
+  /** Present only on REGISTRATION_REQUIRED. */
+  profile?: GoogleProfile
+  /** Present only on LINK_REQUIRED. */
+  email?: string
+}
+
+export interface LinkGoogleRequest {
+  idToken: string
+  password: string
 }
 
 export interface PasswordLoginRequest {
@@ -224,8 +262,9 @@ export interface GymResponse {
 }
 
 export interface RegisterGymRequest {
-  googleId: string
-  password: string
+  /** See RegisterClientRequest.googleIdToken. */
+  googleIdToken?: string | null
+  password: string | null
   email: string
   fullName: string
   phoneNumber: string
@@ -764,6 +803,10 @@ export interface RaiseDisputeRequest {
 export interface ResolveDisputeRequest {
   resolutionNotes: string
   refundIssued: boolean
+  /** How much of what the client paid to give back, 0 < p <= 100. Omitted
+   *  means the whole thing — a partly-valid complaint can be settled at 40%
+   *  instead of all or nothing. Ignored when refundIssued is false. */
+  refundPercentage?: number
 }
 
 export type DisputeStatus = 'OPEN' | 'RESOLVED' | 'REJECTED'
@@ -783,6 +826,14 @@ export interface DisputeResponse {
   refundIssued: boolean
   redeemed: boolean
   resolvedAt: string | null
+  /** What the client actually handed over — the completed payment behind the
+   *  disputed thing, not its list price. Null on the routes that read disputes
+   *  straight from the repository (the client's own "my reports" list). */
+  amountPaid: number | null
+  /** Both null until an admin grants a refund, and on disputes resolved before
+   *  partial refunds existed — those meant the whole amount. */
+  refundPercentage: number | null
+  refundAmount: number | null
   coachName: string | null
   clientName: string | null
   gymName: string | null
@@ -1000,6 +1051,8 @@ export interface CreateCoachPackageRequest {
   durationDays: number | null
   price: number
   isOnline: boolean
+  /** Needs an approved nutrition certification; the server rejects it otherwise. */
+  includesDietPlan?: boolean
 }
 
 export interface CoachPackageResponse {
@@ -1012,6 +1065,7 @@ export interface CoachPackageResponse {
   price: number
   isOnline: boolean
   isActive: boolean
+  includesDietPlan: boolean
 }
 
 export interface PurchasePackageRequest {
@@ -1041,6 +1095,8 @@ export interface ClientPackageResponse {
   paymentConfirmationStatus: 'PENDING' | 'CONFIRMED' | 'REJECTED'
   clientProfileId: number
   clientName: string
+  /** Whether this purchase lets the client ask their coach for diet plans. */
+  includesDietPlan: boolean
 }
 
 export interface AssignPackageCoachRequest {
@@ -1054,6 +1110,9 @@ export interface CoachPackageClientResponse {
   coachPackageId: number
   packageName: string
   packageType: PackageType
+  /** What it started with — null on a time-based package. Paired with
+   *  sessionsRemaining it gives how much of the bundle is spent. */
+  sessionCount: number | null
   sessionsRemaining: number | null
   expiresAt: string | null
   purchasedAt: string
@@ -1142,9 +1201,13 @@ export interface TrendPoint {
 export interface CoachEarningsResponse {
   sessionEarnings: number
   packageEarnings: number
+  /** The coach's agreed share of the gym classes they were staffed onto.
+   *  Zero for an independent coach, who runs none. */
+  classEarnings: number
   totalEarnings: number
   sessionCount: number
   packageCount: number
+  classCount: number
   trend: TrendPoint[]
 }
 
@@ -1161,7 +1224,7 @@ export interface GymRevenueResponse {
   membershipRevenue: number
   classRevenue: number
   penaltyReceipts: number
-  coachSessionRevenueShare: number
+  coachRevenueShare: number
   totalRevenue: number
   trend: TrendPoint[]
 }
@@ -1247,4 +1310,395 @@ export interface CreateGymAreaRequest {
 export interface CreateGymAreaLinkRequest {
   toAreaId: number
   direction: TourDirection
+}
+
+// ---------------------------------------------------------------------
+// nutrition / diet plans
+// ---------------------------------------------------------------------
+
+/** Which of the three lists a day sits in. Derived server-side from the day's
+ *  date and whether it was marked complete — never sent up by the client. */
+export type DietPlanBucket = 'UPCOMING' | 'COMPLETED' | 'UNUSED'
+
+/** COACH once a nutrition-certified coach has written the day; CLIENT when the
+ *  client logged their own food. A day is one or the other, never both. */
+export type DietPlanSource = 'COACH' | 'CLIENT'
+
+export type MealType = 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK'
+
+export type PortionUnit =
+  'GRAM' | 'ML' | 'PIECE' | 'SERVING' | 'CUP' | 'TBSP' | 'TSP' | 'OZ'
+
+export type DietPlanRequestStatus = 'PENDING' | 'FULFILLED' | 'DECLINED'
+
+export interface DietFoodItem {
+  mealType: MealType
+  name: string
+  brand: string | null
+  portionAmount: number | null
+  portionUnit: PortionUnit | null
+  calories: number | null
+  proteinGrams: number | null
+  carbsGrams: number | null
+  fatGrams: number | null
+  notes: string | null
+  orderIndex: number
+}
+
+export interface DietPlanResponse {
+  id: number
+  clientProfileId: number
+  clientName: string
+  coachProfileId: number | null
+  coachName: string | null
+  planDate: string          // ISO date, no time — a plan covers a whole day
+  source: DietPlanSource
+  bucket: DietPlanBucket
+  title: string
+  notes: string | null
+  completedAt: string | null
+  foodItems: DietFoodItem[]
+  /** The server's own answer to "can this still be edited", so the screen
+   *  doesn't re-derive a rule that lives in the service layer. */
+  editable: boolean
+  createdAt: string
+  updatedAt: string | null
+}
+
+export interface DietPlanRequestResponse {
+  id: number
+  clientProfileId: number
+  clientName: string
+  coachProfileId: number
+  coachName: string
+  clientPackageId: number
+  packageName: string
+  planDate: string
+  status: DietPlanRequestStatus
+  note: string | null
+  declineReason: string | null
+  createdAt: string
+  respondedAt: string | null
+}
+
+/** Everything one chosen day holds — the date-first flow reads this once
+ *  instead of stitching together plans, requests and package eligibility. */
+export interface DietDayResponse {
+  planDate: string
+  plan: DietPlanResponse | null
+  pendingRequest: DietPlanRequestResponse | null
+  eligibleClientPackageId: number | null
+  eligibleCoachName: string | null
+  eligibleCoachProfileId: number | null
+  /** Why asking a coach isn't on offer for this day. Null when it is. */
+  requestBlockedReason: string | null
+}
+
+export interface SaveOwnDietPlanRequest {
+  title: string | null
+  notes: string | null
+  foodItems: DietFoodItem[]
+}
+
+export interface SaveCoachDietPlanRequest {
+  clientProfileId: number
+  planDate: string
+  title: string | null
+  notes: string | null
+  foodItems: DietFoodItem[]
+}
+
+export interface CreateDietPlanRequestRequest {
+  planDate: string
+  note: string | null
+  /** Which purchase to draw on. The diet screen leaves it out and lets the
+   *  server pick; the packages screen sends the card that was tapped, because
+   *  a client with diet packages from two coaches means the one they're
+   *  looking at. */
+  clientPackageId?: number | null
+}
+
+/** A coach's reusable day of food — no client, no date. Loaded into the plan
+ *  editor as a starting point rather than applied whole, so the coach can
+ *  adjust it for the client in front of them before sending. */
+export interface DietTemplateResponse {
+  id: number
+  name: string
+  notes: string | null
+  foodItems: DietFoodItem[]
+  createdAt: string
+}
+
+export interface CreateDietTemplateRequest {
+  name: string
+  notes: string | null
+  foodItems: DietFoodItem[]
+}
+
+/** Whether a coach may sell and write diet plans, and if not, why not. */
+export interface NutritionEligibilityResponse {
+  canApplyDietPlans: boolean
+  pendingReview: boolean
+  rejectionReason: string | null
+  neverSubmitted: boolean
+}
+
+// ---------------------------------------------------------------------
+// nutrition / grocery lists
+// ---------------------------------------------------------------------
+// The shopping half of the same arrangement, so it reuses DietPlanBucket,
+// DietPlanSource, DietPlanRequestStatus and PortionUnit rather than declaring
+// four identical unions under new names.
+
+export type GroceryCategory =
+  'PRODUCE' | 'DAIRY' | 'PROTEIN' | 'BAKERY' | 'GRAINS'
+  | 'PANTRY' | 'FROZEN' | 'BEVERAGES' | 'SUPPLEMENTS' | 'OTHER'
+
+/** One thing to buy. Named for the wire rather than after the row it mirrors,
+ *  matching the server's `ShoppingItem`. */
+export interface ShoppingItem {
+  /** Server-assigned, and the handle a tick is sent against. Null on rows the
+   *  screen has just added — they have no server row yet. */
+  id: number | null
+  category: GroceryCategory
+  name: string
+  brand: string | null
+  quantity: number | null
+  unit: PortionUnit | null
+  notes: string | null
+  purchased: boolean
+  orderIndex: number
+}
+
+export interface GroceryListResponse {
+  id: number
+  clientProfileId: number
+  clientName: string
+  coachProfileId: number | null
+  coachName: string | null
+  listDate: string          // ISO date, no time — a list covers a whole day
+  source: DietPlanSource
+  bucket: DietPlanBucket
+  title: string
+  notes: string | null
+  completedAt: string | null
+  items: ShoppingItem[]
+  purchasedCount: number
+  itemCount: number
+  /** Whether the client may rewrite the list. False on a coach's list, and on
+   *  any day that went by unshopped. */
+  editable: boolean
+  /** Whether items may still be ticked off — true on a coach's list too, which
+   *  is the one thing the client may change about it. */
+  tickable: boolean
+  createdAt: string
+  updatedAt: string | null
+}
+
+export interface GroceryListRequestResponse {
+  id: number
+  clientProfileId: number
+  clientName: string
+  coachProfileId: number
+  coachName: string
+  clientPackageId: number
+  packageName: string
+  listDate: string
+  status: DietPlanRequestStatus
+  note: string | null
+  declineReason: string | null
+  createdAt: string
+  respondedAt: string | null
+}
+
+/** Everything one chosen day holds — the date-first flow reads this once
+ *  instead of stitching together lists, requests and package eligibility. */
+export interface GroceryDayResponse {
+  listDate: string
+  list: GroceryListResponse | null
+  pendingRequest: GroceryListRequestResponse | null
+  eligibleClientPackageId: number | null
+  eligibleCoachName: string | null
+  eligibleCoachProfileId: number | null
+  /** Why asking a coach isn't on offer for this day. Null when it is. */
+  requestBlockedReason: string | null
+}
+
+export interface SaveOwnGroceryListRequest {
+  title: string | null
+  notes: string | null
+  items: ShoppingItem[]
+}
+
+export interface SaveCoachGroceryListRequest {
+  clientProfileId: number
+  listDate: string
+  title: string | null
+  notes: string | null
+  items: ShoppingItem[]
+}
+
+export interface CreateGroceryListRequestRequest {
+  listDate: string
+  note: string | null
+  /** Same as its diet counterpart — see CreateDietPlanRequestRequest. */
+  clientPackageId?: number | null
+}
+
+/** A coach's reusable shopping list — no client, no date. Loaded into the list
+ *  editor as a starting point rather than applied whole. */
+export interface GroceryTemplateResponse {
+  id: number
+  name: string
+  notes: string | null
+  items: ShoppingItem[]
+  createdAt: string
+}
+
+export interface CreateGroceryTemplateRequest {
+  name: string
+  notes: string | null
+  items: ShoppingItem[]
+}
+
+// ---------------------------------------------------------------------
+// workout plan requests
+// ---------------------------------------------------------------------
+// The third request. Keyed on a booked session rather than a day, and gated on
+// the session being online rather than on a package — the client already paid
+// for the session, however they paid.
+
+export type WorkoutPlanRequestStatus = 'PENDING' | 'FULFILLED'
+
+export interface WorkoutPlanRequestResponse {
+  id: number
+  bookingId: number
+  clientProfileId: number
+  clientName: string
+  coachProfileId: number
+  coachName: string
+  status: WorkoutPlanRequestStatus
+  note: string | null
+  scheduledStart: string
+  createdAt: string
+  respondedAt: string | null
+}
+
+/** One of the client's online sessions as the picker sees it. The server
+ *  decides eligibility so the button and the rule behind it can't drift. */
+export interface RequestableSessionResponse {
+  bookingId: number
+  coachProfileId: number
+  coachName: string
+  scheduledStart: string
+  sessionType: SessionType
+  /** Null when the session can be asked about. */
+  blockedReason: string | null
+  hasPlan: boolean
+  hasPendingRequest: boolean
+}
+
+export interface CreateWorkoutPlanRequestRequest {
+  note: string | null
+}
+
+// ---------------------------------------------------------------------
+// QR settlement credentials
+// ---------------------------------------------------------------------
+
+export type QrPurpose = 'SESSION' | 'CLASS' | 'PACKAGE' | 'MEMBERSHIP'
+
+/** What a scan does, named for the effect rather than the payment method.
+ *  RELEASE_HELD hands money already collected to whoever earned it;
+ *  CONFIRM_CASH is the provider saying the notes are in their hand. */
+export type QrSettlementMode = 'RELEASE_HELD' | 'CONFIRM_CASH'
+
+/** The four refusals the brief specifies, plus rate limiting. Deliberately
+ *  coarser than what the server knows — a revoked credential and one that never
+ *  existed both come back INVALID. */
+export type QrVerifyStatus =
+  | 'VALID' | 'EXPIRED' | 'ALREADY_USED' | 'INVALID' | 'NOT_AUTHORIZED' | 'TOO_MANY_ATTEMPTS'
+
+/** The holder's own credential. Carries no token — `imageUrl` is the only way
+ *  to see one, and it renders server-side. */
+export interface MyQrResponse {
+  publicId: string
+  purpose: QrPurpose
+  settlementMode: QrSettlementMode
+  status: string
+  expiresAt: string
+  /** Drives the countdown and the auto-refresh. */
+  secondsRemaining: number
+  imageUrl: string
+  subjectLabel: string
+}
+
+export interface QrVerifyResponse {
+  status: QrVerifyStatus
+  message: string
+  /** Only on VALID, and only the minimum the scanner needs to act. */
+  subjectName: string | null
+  purpose: QrPurpose | null
+  amountSettled: number | null
+  pointsAwarded: string | null
+}
+
+export interface AdminQrResponse {
+  publicId: string
+  purpose: QrPurpose
+  settlementMode: QrSettlementMode
+  /** ACTIVE / EXPIRED / USED / REVOKED. EXPIRED is derived from the clock
+   *  server-side, so it appears here without being a stored status. */
+  status: string
+  subjectName: string
+  subjectLabel: string
+  authorizedScannerName: string | null
+  singleUse: boolean
+  createdAt: string | null
+  expiresAt: string
+  usedAt: string | null
+  usedByName: string | null
+  revokedReason: string | null
+  scanCount: number
+  failedScanCount: number
+}
+
+export interface QrScanEventResponse {
+  id: number
+  outcome: string
+  scannerName: string | null
+  clientIp: string | null
+  scannedAt: string | null
+  suspicious: boolean
+  suspicionReason: string | null
+}
+
+export interface QrDetailResponse {
+  credential: AdminQrResponse
+  scans: QrScanEventResponse[]
+}
+
+export interface QrStatsResponse {
+  live: number
+  used: number
+  revoked: number
+  scansLast24h: number
+  suspiciousLast24h: number
+  platformHeldBalance: number
+}
+
+/** Admin's My Credit — the escrow every card payment passes through. */
+export interface PlatformCreditResponse {
+  balance: number
+  heldPayments: number
+  heldMemberships: number
+}
+
+/** What every sign-in returns: the bearer token, when it lapses, and who you
+ *  are. The token is handed over exactly once — the server keeps only its hash
+ *  and cannot reproduce it. */
+export interface AuthenticatedResponse {
+  token: string
+  expiresAt: string
+  user: UserResponse
 }

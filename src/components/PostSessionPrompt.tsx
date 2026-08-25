@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Check } from 'lucide-react'
 import { Button } from './Button'
 import { PromptModal } from './PromptModal'
 import { ClassRatingPopup } from './ClassRatingPopup'
 import { RatingSkipRow } from './RatingSkipRow'
+import { useFormat } from '../lib/format'
 import { StarRating } from './StarRating'
 import { usePostSessionPrompt } from '../hooks/usePostSessionPrompt'
 import { isLowRating } from '../lib/rating'
@@ -33,6 +35,7 @@ export function PostSessionPrompt({
   submitMembershipRating, skipMembershipRating,
   dontRemindAgain,
 }: Hook) {
+  const { t } = useTranslation()
   return (
     <>
       {promptBooking && (
@@ -60,7 +63,7 @@ export function PostSessionPrompt({
 
       {ratingPackage && (
         <PurchaseRatingPopup
-          title="Rate your package"
+          title={t('rating.ratePackage')}
           name={ratingPackage.packageName}
           busyId={busyId}
           busyPrefix="rate-package-"
@@ -90,7 +93,7 @@ export function PostSessionPrompt({
       {/* Last in the queue — see the ordering note in usePostSessionPrompt. */}
       {ratingMembership && (
         <PurchaseRatingPopup
-          title="Rate your membership"
+          title={t('rating.rateMembership')}
           name={ratingMembership.tierName}
           busyId={busyId}
           busyPrefix="rate-membership-"
@@ -100,12 +103,12 @@ export function PostSessionPrompt({
         />
       )}
 
-      <PromptModal open={disputeBookingId !== null} title="Report a problem"
-        label="What went wrong?" onCancel={() => setDisputeBookingId(null)}
+      <PromptModal open={disputeBookingId !== null} title={t('rating.reportProblem')}
+        label={t('rating.whatWentWrong')} onCancel={() => setDisputeBookingId(null)}
         onConfirm={handleRaiseDispute} />
 
-      <PromptModal open={disputeClassReg !== null} title="Report a class problem"
-        label="What went wrong with this class?"
+      <PromptModal open={disputeClassReg !== null} title={t('rating.reportClassProblem')}
+        label={t('rating.whatWentWrongClass')}
         onCancel={() => setDisputeClassReg(null)}
         onConfirm={handleRaiseClassDispute} />
     </>
@@ -121,6 +124,7 @@ function RatingPopup({
   onSkip: () => void
   onDontRemind: () => void
 }) {
+  const { t } = useTranslation()
   const [stars, setStars] = useState(0)
   const [reviewText, setReviewText] = useState('')
   const submitting = busyId?.startsWith('rate-') ?? false
@@ -129,9 +133,9 @@ function RatingPopup({
   return (
     <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
       <div className="bg-surface rounded-card w-full p-6 shadow-xl">
-        <p className="font-bold text-ink-900 text-center mb-1">Rate your coach</p>
+        <p className="font-bold text-ink-900 text-center mb-1">{t('rating.rateCoach')}</p>
         <p className="text-sm text-ink-500 text-center mb-4">
-          How was your session? Your feedback helps other clients choose.
+          {t('rating.rateCoachBody')}
         </p>
         <div className="flex justify-center mb-4">
           <StarRating value={stars} onChange={setStars} size={32} />
@@ -139,7 +143,7 @@ function RatingPopup({
         <textarea
           value={reviewText}
           onChange={e => setReviewText(e.target.value)}
-          placeholder="Optional written review…"
+          placeholder={t('rating.reviewPlaceholder')}
           rows={3}
           className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
                      focus:border-border-brand mb-4 resize-none"
@@ -147,16 +151,16 @@ function RatingPopup({
         <div className="space-y-3">
           <Button fullWidth loading={submitting} disabled={stars === 0}
             onClick={() => onSubmit(stars, reviewText)}>
-            {submitting ? 'Submitting…' : (
+            {submitting ? t('common.submitting') : (
               <span className="inline-flex items-center justify-center gap-1.5">
-                <Check className="w-4 h-4" /> Submit rating
+                <Check className="w-4 h-4" /> {t('rating.submit')}
               </span>
             )}
           </Button>
           {lowRating && (
             <Button fullWidth variant="outline" disabled={submitting}
               onClick={() => onSubmitAndReport(stars, reviewText)}>
-              Submit and report an issue
+              {t('rating.submitAndReportIssue')}
             </Button>
           )}
           <RatingSkipRow onSkip={onSkip} onDontRemind={onDontRemind} />
@@ -179,6 +183,7 @@ function PurchaseRatingPopup({
   onSkip: () => void
   onDontRemind: () => void
 }) {
+  const { t } = useTranslation()
   const [stars, setStars] = useState(0)
   const [reviewText, setReviewText] = useState('')
   const submitting = busyId?.startsWith(busyPrefix) ?? false
@@ -188,7 +193,7 @@ function PurchaseRatingPopup({
       <div className="bg-surface rounded-card w-full p-6 shadow-xl">
         <p className="font-bold text-ink-900 text-center mb-1">{title}</p>
         <p className="text-sm text-ink-500 text-center mb-4">
-          "{name}" has ended. How was it overall?
+          {t('rating.purchaseEnded', { name })}
         </p>
         <div className="flex justify-center mb-4">
           <StarRating value={stars} onChange={setStars} size={32} />
@@ -196,7 +201,7 @@ function PurchaseRatingPopup({
         <textarea
           value={reviewText}
           onChange={e => setReviewText(e.target.value)}
-          placeholder="Optional written review…"
+          placeholder={t('rating.reviewPlaceholder')}
           rows={3}
           className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
                      focus:border-border-brand mb-4 resize-none"
@@ -204,9 +209,9 @@ function PurchaseRatingPopup({
         <div className="space-y-3">
           <Button fullWidth loading={submitting} disabled={stars === 0}
             onClick={() => onSubmit(stars, reviewText)}>
-            {submitting ? 'Submitting…' : (
+            {submitting ? t('common.submitting') : (
               <span className="inline-flex items-center justify-center gap-1.5">
-                <Check className="w-4 h-4" /> Submit rating
+                <Check className="w-4 h-4" /> {t('rating.submit')}
               </span>
             )}
           </Button>
@@ -226,28 +231,28 @@ function PostSessionPopup({
   onDismiss: () => void
   onReport: () => void
 }) {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   return (
     <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
       <div className="bg-surface rounded-card w-full p-6 shadow-xl">
-        <p className="font-bold text-ink-900 text-center mb-1">How did your session go?</p>
+        <p className="font-bold text-ink-900 text-center mb-1">{t('coach.sessionPrompt.title')}</p>
         <p className="text-sm text-ink-500 text-center mb-5">
-          {new Date(promptBooking.scheduledStart).toLocaleDateString(undefined, {
-            weekday: 'long', month: 'short', day: 'numeric',
-          })}
+          {fmt.date(promptBooking.scheduledStart, { weekday: 'long', month: 'short', day: 'numeric' })}
         </p>
         <div className="space-y-3">
           <Button fullWidth loading={busyId === `complete-${promptBooking.id}`} onClick={onComplete}>
-            {busyId === `complete-${promptBooking.id}` ? 'Saving…' : (
+            {busyId === `complete-${promptBooking.id}` ? t('common.saving') : (
               <span className="inline-flex items-center justify-center gap-1.5">
-                <Check className="w-4 h-4" /> Mark as completed
+                <Check className="w-4 h-4" /> {t('coach.sessionPrompt.markCompleted')}
               </span>
             )}
           </Button>
           <Button fullWidth variant="outline" onClick={onReport}>
-            Report a problem
+            {t('rating.reportProblem')}
           </Button>
           <button className="w-full text-xs text-ink-500 py-2" onClick={onDismiss}>
-            Remind me later
+            {t('rating.remindLater')}
           </button>
         </div>
       </div>

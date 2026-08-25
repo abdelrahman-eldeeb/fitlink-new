@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 type SpinnerSize = 'sm' | 'md'
 type SpinnerTone = 'brand' | 'light'
@@ -61,6 +62,7 @@ export function Spinner({
   delayMs = 0,
   inline = false,
 }: SpinnerProps) {
+  const { t } = useTranslation()
   const [shown, setShown] = useState(delayMs === 0)
   const [messageIndex, setMessageIndex] = useState(0)
   const messageCount = messages?.length ?? 0
@@ -89,7 +91,7 @@ export function Spinner({
 
   if (inline) {
     return (
-      <span className="inline-flex" role="status" aria-label={label ?? 'Working'}>
+      <span className="inline-flex" role="status" aria-label={label ?? t('common.working')}>
         {ring}
       </span>
     )
@@ -121,6 +123,7 @@ export function ErrorBanner({
    *  already has its own padding. */
   inline?: boolean
 }) {
+  const { t } = useTranslation()
   return (
     <div
       role="alert"
@@ -135,7 +138,7 @@ export function ErrorBanner({
           onClick={onRetry}
           className="mt-2 text-sm font-semibold text-red-700 underline underline-offset-2"
         >
-          Try again
+          {t('common.tryAgain')}
         </button>
       )}
     </div>

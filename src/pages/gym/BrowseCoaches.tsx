@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { UserSearch, SlidersHorizontal } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
@@ -19,6 +20,7 @@ import type { CoachProfileResponse, Specialty } from '../../types'
  *  context (rating, availability, city, specialty, online-only) - package/
  *  price filters are client-purchase-specific and don't apply to hiring. */
 export function GymBrowseCoaches() {
+  const { t } = useTranslation()
   const { profileId: gymId } = useAuth()
   const [searchTerm, setSearchTerm] = useState('')
   const [showRefine, setShowRefine] = useState(false)
@@ -63,31 +65,31 @@ export function GymBrowseCoaches() {
 
   return (
     <div>
-      <TopHeader title="Browse Coaches" subtitle="Find coaches to invite or contact" />
+      <TopHeader title={t('gym.browseCoaches.title')} subtitle={t('gym.browseCoaches.subtitle')} />
       <div className="px-5">
         <input
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          placeholder="Coach name"
+          placeholder={t('gym.browseCoaches.namePlaceholder')}
           className="w-full h-11 px-4 mb-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-border-brand"
         />
 
         <button onClick={() => setShowRefine(v => !v)}
           className="mb-3 text-xs text-brand font-semibold inline-flex items-center gap-1">
-          <SlidersHorizontal className="w-3.5 h-3.5" /> Refine
+          <SlidersHorizontal className="w-3.5 h-3.5" /> {t('client.explore.refine')}
         </button>
 
         {showRefine && (
           <Card className="mb-4 space-y-4">
             <div>
-              <p className="text-xs font-medium text-ink-600 mb-1">City</p>
+              <p className="text-xs font-medium text-ink-600 mb-1">{t('auth.field.city')}</p>
               <input type="text" value={city} onChange={e => setCity(e.target.value)}
                 placeholder="e.g. Alexandria"
                 className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
             </div>
 
             <div>
-              <p className="text-xs font-medium text-ink-600 mb-1">Minimum rating</p>
+              <p className="text-xs font-medium text-ink-600 mb-1">{t('gym.browseCoaches.minRating')}</p>
               <div className="flex gap-2">
                 {[0, 3, 4, 4.5].map(r => (
                   <button key={r} onClick={() => setMinRating(r === 0 ? '' : r)}
@@ -95,7 +97,7 @@ export function GymBrowseCoaches() {
                       (minRating === '' ? 0 : minRating) === r
                         ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                     }`}>
-                    {r === 0 ? 'Any' : `${r}+ ★`}
+                    {r === 0 ? t('coach.browseClients.any') : `${r}+ ★`}
                   </button>
                 ))}
               </div>
@@ -104,17 +106,17 @@ export function GymBrowseCoaches() {
             <label className="flex items-center gap-2 text-sm text-ink-700">
               <input type="checkbox" checked={availableOnly}
                 onChange={e => setAvailableOnly(e.target.checked)} className="accent-brand-fill" />
-              Has open slots only
+              {t('gym.browseCoaches.openSlotsOnly')}
             </label>
 
             <div>
-              <p className="text-xs font-medium text-ink-600 mb-1">Specialty</p>
+              <p className="text-xs font-medium text-ink-600 mb-1">{t('gym.browseCoaches.specialty')}</p>
               <select
                 value={specialtyId}
                 onChange={(e) => setSpecialtyId(e.target.value ? Number(e.target.value) : '')}
                 className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm bg-surface outline-none focus:border-border-brand"
               >
-                <option value="">Any specialty</option>
+                <option value="">{t('gym.browseCoaches.anySpecialty')}</option>
                 {specialties.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
@@ -125,7 +127,7 @@ export function GymBrowseCoaches() {
             <label className="flex items-center gap-2 text-sm text-ink-700">
               <input type="checkbox" checked={onlineOnly}
                 onChange={e => setOnlineOnly(e.target.checked)} className="accent-brand-fill" />
-              Offers online sessions
+              {t('gym.browseCoaches.offersOnline')}
             </label>
           </Card>
         )}
@@ -133,7 +135,7 @@ export function GymBrowseCoaches() {
         {loading ? (
           <SkeletonList rows={3} />
         ) : coaches.length === 0 ? (
-          <EmptyState icon={<UserSearch className="w-6 h-6 text-brand" />} title="No coaches found" description="Try a different name, city, or specialty." />
+          <EmptyState icon={<UserSearch className="w-6 h-6 text-brand" />} title={t('gym.browseCoaches.empty')} description={t('gym.browseCoaches.emptyHint')} />
         ) : (
           <div className="space-y-3">
             {coaches.map((c) => (
@@ -150,7 +152,7 @@ export function GymBrowseCoaches() {
                         <span className="text-xs text-ink-400">({c.ratingCount})</span>
                       </div>
                     )}
-                    <p className="text-xs text-ink-500">{c.specialtyNames.join(', ') || 'General Fitness'}</p>
+                    <p className="text-xs text-ink-500">{c.specialtyNames.join(t('common.listSeparator')) || t('gym.browseCoaches.generalFitness')}</p>
                     <p className="text-xs text-ink-500">
                       {c.city}
                       {c.offersOnline ? ' · Online available' : ''}

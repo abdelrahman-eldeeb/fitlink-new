@@ -1,0 +1,2490 @@
+{
+  "common": {
+    "currency": {
+      "egp": "{{amount}} ج.م"
+    },
+    "confirm": "تأكيد",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "saving": "جارٍ الحفظ…",
+    "delete": "حذف",
+    "edit": "تعديل",
+    "close": "إغلاق",
+    "goBack": "رجوع",
+    "notNow": "ليس الآن",
+    "tryAgain": "حاول مرة أخرى",
+    "working": "جارٍ التنفيذ…",
+    "loading": "جارٍ التحميل…",
+    "signOut": "تسجيل الخروج",
+    "required": "(مطلوب)",
+    "optional": "اختياري",
+    "search": "بحث",
+    "all": "الكل",
+    "none": "لا يوجد",
+    "choose": "اختر…",
+    "submit": "إرسال",
+    "submitting": "جارٍ الإرسال…",
+    "approve": "قبول",
+    "reject": "رفض",
+    "view": "عرض",
+    "remove": "إزالة",
+    "add": "إضافة",
+    "update": "تحديث",
+    "yes": "نعم",
+    "no": "لا",
+    "checkingSession": "جارٍ التحقق من جلستك…",
+    "listSeparator": "، ",
+    "back": "رجوع",
+    "seeAll": "عرض الكل ←",
+    "clear": "مسح"
+  },
+  "welcome": {
+    "chooseHighlight": "اختر عرضًا",
+    "getStarted": "ابدأ الآن",
+    "joinAs": "سجّل كـ",
+    "haveAccount": "لديك حساب بالفعل؟ <1>تسجيل الدخول</1>",
+    "slide": {
+      "coach": {
+        "headline": "اكتشف <1>مدربًا</1> جديدًا ومميزًا",
+        "body": "احجز تمارينك مع مدربين معتمدين، حضوريًا أو أونلاين.",
+        "tab": "اكتشف مدربًا جديدًا ومميزًا"
+      },
+      "gym": {
+        "headline": "تعرّف على <1>الجيم</1> المفضل لديك",
+        "body": "تصفح الجيمات، انضم لحصة، وشاهدها من الداخل قبل ما تروح.",
+        "tab": "تعرّف على الجيم المفضل لديك"
+      },
+      "clientBase": {
+        "headline": "وسّع <1>قاعدة عملائك</1>",
+        "body": "خلّي العملاء يلاقوك، نظّم حجوزاتك، وجهّز خطط التمرين في مكان واحد.",
+        "tab": "وسّع قاعدة عملائك"
+      },
+      "growGym": {
+        "headline": "املأ حصصك، ووسّع <1>جيمك</1>",
+        "body": "اعرض جيمك، وظّف مدربين، وحافظ على جدولك مليان.",
+        "tab": "املأ حصصك، ووسّع جيمك"
+      }
+    },
+    "role": {
+      "client": {
+        "title": "عميل",
+        "subtitle": "ابحث عن مدربين وجيمات، واحجز تمارينك"
+      },
+      "coach": {
+        "title": "مدرب",
+        "subtitle": "احصل على فرص عمل، وأدر عملاءك وخططك"
+      },
+      "gym": {
+        "title": "مدير جيم",
+        "subtitle": "اعرض جيمك، وظّف مدربين، ونظّم الحصص"
+      }
+    }
+  },
+  "settings": {
+    "theme": {
+      "title": "الوضع الليلي",
+      "subtitle": "أروح للعين في الإضاءة المنخفضة",
+      "ariaLabel": "الوضع الليلي"
+    },
+    "language": {
+      "title": "اللغة",
+      "subtitle": "اختر لغة التطبيق",
+      "option": {
+        "en": "EN",
+        "ar": "العربية"
+      }
+    }
+  },
+  "nav": {
+    "home": "الرئيسية",
+    "explore": "استكشف",
+    "bookings": "الحجوزات",
+    "profile": "حسابي",
+    "clients": "العملاء",
+    "schedule": "المواعيد",
+    "earnings": "الأرباح",
+    "classes": "الحصص",
+    "coaches": "المدربون",
+    "sessions": "التمارين",
+    "revenue": "الإيرادات",
+    "members": "الأعضاء",
+    "slots": "المواعيد",
+    "hiring": "التوظيف"
+  },
+  "auth": {
+    "backToLogin": "العودة لتسجيل الدخول",
+    "field": {
+      "email": "البريد الإلكتروني",
+      "emailAddress": "عنوان البريد الإلكتروني",
+      "emailPlaceholder": "you@example.com",
+      "password": "كلمة المرور",
+      "passwordPlaceholder": "كلمة المرور الخاصة بك",
+      "newPassword": "كلمة المرور الجديدة",
+      "confirmNewPassword": "تأكيد كلمة المرور الجديدة",
+      "fullName": "الاسم بالكامل",
+      "phone": "رقم الهاتف",
+      "dateOfBirth": "تاريخ الميلاد",
+      "gender": "النوع",
+      "selectGender": "اختر النوع…",
+      "city": "المدينة",
+      "managerFullName": "اسم المدير بالكامل",
+      "businessName": "الاسم التجاري",
+      "registrationNumber": "رقم السجل التجاري",
+      "buildingNumber": "رقم المبنى",
+      "streetName": "اسم الشارع",
+      "area": "المنطقة / الحي",
+      "governorate": "المحافظة",
+      "selectGovernorate": "اختر المحافظة…",
+      "googleMapsLink": "رابط خرائط جوجل (اختياري)",
+      "experienceDescription": "وصف الخبرة",
+      "bio": "نبذة عنك"
+    },
+    "login": {
+      "title": "أهلًا بعودتك",
+      "subtitle": "سجّل الدخول إلى حسابك في FitLink",
+      "continueWithGoogle": "المتابعة باستخدام Google",
+      "checking": "جارٍ التحقق…",
+      "or": "أو",
+      "forgotPassword": "نسيت كلمة المرور؟",
+      "submit": "تسجيل الدخول",
+      "submitting": "جارٍ تسجيل الدخول…",
+      "newHere": "جديد هنا؟ <1>أنشئ حسابًا</1>",
+      "failed": "تعذّر تسجيل الدخول.",
+      "noAccountForDevice": "لا يوجد حساب مرتبط بهذا الجهاز. سجّل حسابًا أولًا.",
+      "googleUnavailable": "تسجيل الدخول عبر جوجل غير متاح حاليًا. استخدم بريدك الإلكتروني وكلمة المرور بدلًا من ذلك.",
+      "googleNotConfigured": "لم يتم إعداد تسجيل الدخول عبر جوجل على هذا الخادم بعد. استخدم بريدك الإلكتروني وكلمة المرور أدناه."
+    },
+    "link": {
+      "title": "اربط حسابك",
+      "body": "يوجد حساب بالفعل يستخدم <1>{{email}}</1>. أدخل كلمة المرور الخاصة به لربط جوجل به.",
+      "submit": "اربط وسجّل الدخول",
+      "submitting": "جارٍ الربط…",
+      "cancel": "استخدم حسابًا آخر",
+      "forgot": "لا تتذكرها؟ <1>أعد تعيين كلمة المرور</1>"
+    },
+    "forgot": {
+      "title": "نسيت كلمة المرور؟",
+      "subtitle": "أدخل بريدك الإلكتروني وسنرسل لك رابطًا لإعادة تعيين كلمة المرور.",
+      "submit": "إرسال رابط إعادة التعيين",
+      "sending": "جارٍ الإرسال…",
+      "sentTitle": "تحقق من بريدك الإلكتروني",
+      "sentBody": "إذا كان هناك حساب مسجّل بـ <1>{{email}}</1>، فقد أُرسل رابط إعادة تعيين كلمة المرور إلى بريدك.",
+      "sentHint": "لم يصلك الرابط؟ راجع مجلد الرسائل غير المرغوب فيها أو انتظر بضع دقائق قبل المحاولة مرة أخرى.",
+      "tryDifferent": "جرّب بريدًا آخر",
+      "rememberPassword": "تتذكر كلمة المرور؟ <1>تسجيل الدخول</1>",
+      "serverError": "حدث خطأ لدينا. من فضلك حاول مرة أخرى."
+    },
+    "reset": {
+      "title": "تعيين كلمة مرور جديدة",
+      "subtitle": "اختر كلمة مرور قوية لحسابك.",
+      "submit": "تحديث كلمة المرور",
+      "updating": "جارٍ التحديث…",
+      "doneTitle": "تم تحديث كلمة المرور",
+      "doneBody": "تم تغيير كلمة المرور بنجاح.",
+      "loginWithNew": "سجّل الدخول بكلمة المرور الجديدة",
+      "mismatch": "كلمتا المرور غير متطابقتين.",
+      "missingToken": "رمز إعادة التعيين مفقود. استخدم الرابط الموجود في رسالة إعادة التعيين.",
+      "noToken": "لم يتم العثور على رمز إعادة التعيين. من فضلك استخدم الرابط الموجود في رسالة إعادة التعيين.",
+      "failed": "تعذّرت إعادة تعيين كلمة المرور."
+    },
+    "suspended": {
+      "titleTemporary": "تم إيقاف حسابك مؤقتًا",
+      "titlePermanent": "تم تعطيل حسابك",
+      "reason": "السبب",
+      "liftsOn": "يُرفع الإيقاف تلقائيًا في {{date}}",
+      "mistakeHint": "إذا كنت ترى أن هذا خطأ، يمكنك تقديم تظلّم بالأسفل، أو التواصل معنا مباشرة.",
+      "yourAppeal": "تظلّمك",
+      "previousAppeal": "التظلّم السابق",
+      "submittedAwaiting": "أُرسل في {{date}} — في انتظار مراجعة الإدارة.",
+      "adminResponse": "رد الإدارة: {{notes}}",
+      "appealPlaceholder": "اشرح لماذا ترى أنه يجب إعادة النظر في هذا الإيقاف…",
+      "submitAppeal": "إرسال التظلّم",
+      "appealFailed": "تعذّر إرسال تظلّمك."
+    },
+    "register": {
+      "failed": "فشل إنشاء الحساب. حاول مرة أخرى.",
+      "create": "إنشاء الحساب",
+      "creating": "جارٍ إنشاء الحساب…",
+      "client": {
+        "title": "سجّل كعميل",
+        "referralNote": "دعاك صديق — ستحصل على كود خصم ترحيبي بعد التسجيل.",
+        "goalsTitle": "ما أهدافك الرياضية؟ (اختياري)",
+        "goalsHint": "سنستخدمها لاقتراح مدربين متخصصين في المجالات التي تهمك."
+      },
+      "gym": {
+        "title": "سجّل جيمك",
+        "subtitle": "يحتاج موافقة الإدارة",
+        "submit": "إرسال للمراجعة",
+        "managerDetails": "بيانات المدير",
+        "businessDetails": "البيانات التجارية",
+        "address": "العنوان",
+        "accountSecurity": "أمان الحساب",
+        "pickGender": "من فضلك اختر النوع.",
+        "pickGovernorate": "من فضلك اختر المحافظة.",
+        "regNumberInvalid": "رقم السجل: حروف وأرقام و / أو - فقط (من ٣ إلى ٣٠ خانة).",
+        "regNumberHint": "حروف وأرقام و / أو - فقط (من ٣ إلى ٣٠ خانة)"
+      },
+      "coach": {
+        "title": "سجّل كمدرب",
+        "pickAffiliation": "من فضلك حدّد إذا كنت تابعًا لجيم أم لا.",
+        "pickGym": "من فضلك اختر جيمًا أو اختر «جيمي غير مدرج».",
+        "enterGymName": "من فضلك اكتب اسم جيمك.",
+        "needTrainingHistory": "أضف مكانًا واحدًا على الأقل تدربت فيه، بسنوات صحيحة.",
+        "needCert": "من فضلك أرفق شهادتك.",
+        "needSpecialty": "اختر تخصصًا واحدًا على الأقل.",
+        "affiliatedQuestion": "هل أنت تابع لجيم؟",
+        "searchGym": "ابحث عن جيمك",
+        "searchGymPlaceholder": "اكتب اسم الجيم أو المدينة…",
+        "searching": "جارٍ البحث…",
+        "select": "اختيار",
+        "change": "تغيير",
+        "yourGymName": "اسم جيمك",
+        "searchInstead": "البحث في جيمات FitLink بدلًا من ذلك ←",
+        "notListed": "جيمي غير مدرج هنا ←",
+        "specialtiesTitle": "ما تخصصك؟",
+        "specialtiesHint": "اختر واحدًا على الأقل. العملاء يجدونك من خلالها.",
+        "certLabel": "مستند الشهادة (PDF أو صورة)",
+        "offersOnline": "أقدّم أيضًا تمارين أونلاين",
+        "nutritionCertLabel": "شهادة تغذية (اختياري)",
+        "nutritionCertHint": "تُراجع بشكل منفصل ولا تؤخر اعتمادك. بعد قبولها يمكنك تقديم خطط غذائية."
+      }
+    }
+  },
+  "client": {
+    "profile": {
+      "title": "حسابي",
+      "myProfile": {
+        "title": "ملفي الشخصي",
+        "subtitle": "البيانات الشخصية"
+      },
+      "myProgress": {
+        "title": "تقدّمي",
+        "subtitle": "المؤشرات الصحية والوزن والملاحظات"
+      },
+      "workouts": {
+        "title": "التمارين المكتملة",
+        "subtitle": "سجّل ما نفّذته فعليًا في كل تمرين"
+      },
+      "myBookings": {
+        "title": "حجوزاتي",
+        "subtitle": "التمارين القادمة والسابقة"
+      },
+      "myCredit": {
+        "title": "رصيدي",
+        "subtitle": "المبالغ المستردة تُضاف إلى رصيدك",
+        "owing": "{{amount}} — ادفع لإلغاء حظر الحجز"
+      },
+      "myPackages": {
+        "title": "باقاتي",
+        "subtitle": "باقات الحصص والاشتراكات الزمنية"
+      },
+      "myMemberships": {
+        "title": "عضوياتي",
+        "subtitle": "الدخول بعضوية الجيم"
+      },
+      "inquiries": {
+        "title": "طلبات التواصل",
+        "subtitle": "المدربون الذين تواصلوا معك"
+      },
+      "waitlist": {
+        "title": "قائمة الانتظار",
+        "subtitle": "المواعيد والحصص التي تنتظرها"
+      },
+      "loyalty": {
+        "title": "نقاط الولاء",
+        "subtitle": "شارك رابطك واكسب نقاطًا",
+        "points_zero": "لا توجد نقاط ولاء",
+        "points_one": "نقطة ولاء واحدة",
+        "points_two": "نقطتا ولاء",
+        "points_few": "{{count}} نقاط ولاء",
+        "points_many": "{{count}} نقطة ولاء",
+        "points_other": "{{count}} نقطة ولاء"
+      },
+      "diet": {
+        "title": "نظامي الغذائي",
+        "subtitle": "خطط الكابتن وسجل أكلك"
+      },
+      "grocery": {
+        "title": "مشترياتي",
+        "subtitle": "قوائم مدربك وقائمتك الخاصة"
+      },
+      "reports": {
+        "title": "الجلسات المُبلّغ عنها",
+        "subtitle": "بلاغاتك والردود عليها"
+      }
+    },
+    "home": {
+      "greeting": "مستعد تحقق أهدافك النهاردة؟",
+      "bookSession": "احجز تمرين",
+      "bookClass": "احجز حصة",
+      "withCoach": "مع {{name}}",
+      "atGym": "في {{name}}",
+      "yourCoach": "مدربك",
+      "findCoach": "ابحث عن مدرب",
+      "findGym": "ابحث عن جيم",
+      "mySchedule": "جدولي",
+      "noSessions": "لا توجد تمارين قادمة",
+      "noSessionsHint": "ابحث عن مدرب لتحجز أول تمرين لك.",
+      "pickedTitle": "مختار لأهدافك",
+      "pickedSubtitle": "مدربون يناسبون التخصصات المذكورة في ملفك.",
+      "personalTraining": "تدريب شخصي",
+      "noCoaches": "لا يوجد مدربون يناسبون أهدافك بعد.",
+      "classesTitle": "حصص قريبة منك",
+      "classesSubtitle": "ما يُقام في الجيمات هذا الأسبوع.",
+      "noClasses": "لا توجد حصص مجدولة بعد.",
+      "gymsTitle": "أعلى الجيمات تقييمًا",
+      "gymsSubtitle": "أفضل الأماكن تقييمًا للتمرين بالقرب منك.",
+      "noGyms": "لا توجد جيمات مدرجة بعد.",
+      "classFull": "مكتملة — انضم لقائمة الانتظار",
+      "spotsLeft": "باقي {{available}} من {{total}} مكان",
+      "packagesFailed": "تعذّر التحقق من باقاتك.",
+      "recommendationsFailed": "تعذّر تحميل الاقتراحات.",
+      "gymsFailed": "تعذّر تحميل الجيمات.",
+      "classesFailed": "تعذّر تحميل الحصص.",
+      "hey": "أهلًا يا {{name}}"
+    },
+    "credit": {
+      "balanceFailed": "تعذّر تحميل رصيدك.",
+      "historyFailed": "تعذّر تحميل سجل الغرامات.",
+      "redeemed": "تم استرداد الرصيد",
+      "redeemFailed": "تعذّر استرداد رصيدك.",
+      "outstandingFee": "غرامة مستحقة",
+      "amountOwed": "المبلغ المستحق",
+      "availableBalance": "الرصيد المتاح",
+      "redeem": "استرداد",
+      "redeeming": "جارٍ الاسترداد…",
+      "explainerOwed": "إلغاء تمرين أو حصة قبل موعدها بأقل من ساعتين يترتب عليه غرامة ٥٠٪. وطالما عليك غرامة، لن تتمكن من الحجز أو التسجيل في حصص حتى تسددها.",
+      "explainerCredit": "عندما يحل أحد المشرفين مشكلة مُبلَّغ عنها باسترداد المبلغ، يمكنك استرداده هنا من «حجوزاتي» — يُضاف إلى هذا الرصيد بدلًا من إعادته إلى وسيلة الدفع الأصلية. كما تظهر غرامة الإلغاء المتأخر هنا كرصيد سالب."
+    },
+    "pay": {
+      "title": "الدفع",
+      "payingOff": "سداد",
+      "class": "حصة",
+      "session": "تمرين"
+    },
+    "bookSlot": {
+      "title": "اختر التاريخ والوقت",
+      "subtitle": "اختر موعدًا متاحًا حدده هذا المدرب",
+      "noSlots": "لا توجد مواعيد متاحة",
+      "noSlotsHint": "لم يحدد هذا المدرب أي مواعيد بعد.",
+      "findAnother": "ابحث عن مدرب آخر",
+      "individualInPerson": "فردي (حضوري)",
+      "continue": "متابعة"
+    },
+    "bookingConfirmed": {
+      "title": "تم تأكيد الحجز!",
+      "subtitle": "كل شيء جاهز. نراك في تمرينك.",
+      "onlineSession": "تمرين أونلاين",
+      "inPersonSession": "تمرين حضوري",
+      "viewBookings": "عرض حجوزاتي",
+      "backHome": "العودة للرئيسية"
+    },
+    "inquiries": {
+      "title": "طلبات المدربين",
+      "subtitle": "مدربون مهتمون بالعمل معك",
+      "empty": "لا توجد طلبات بعد",
+      "emptyHint": "يمكن للمدربين التواصل معك مباشرة للتعريف بخدماتهم.",
+      "accept": "قبول",
+      "decline": "رفض",
+      "loadFailed": "تعذّر تحميل طلباتك.",
+      "responseSent": "تم إرسال الرد",
+      "respondFailed": "تعذّر إرسال الرد."
+    },
+    "gymTour": {
+      "loadFailed": "تعذّر تحميل الجولة.",
+      "empty": "لا توجد جولة متاحة",
+      "emptyHint": "لم يرفع هذا الجيم جولة ٣٦٠° بعد."
+    },
+    "perks": {
+      "title": "استبدال المكافآت",
+      "subtitle": "اصرف نقاط ولائك",
+      "yourBalance": "رصيدك",
+      "available": "المكافآت المتاحة",
+      "none": "لا توجد مكافآت متاحة حاليًا",
+      "history": "سجل الاستبدال",
+      "soldOut": "نفدت",
+      "notEnough": "النقاط غير كافية",
+      "fromSource": "من {{name}}",
+      "aCoach": "أحد المدربين",
+      "aGym": "أحد الجيمات",
+      "platformWide": "على مستوى المنصة",
+      "pointsFailed": "تعذّر تحميل نقاطك.",
+      "perksFailed": "تعذّر تحميل المكافآت.",
+      "redemptionsFailed": "تعذّر تحميل عمليات الاستبدال.",
+      "redeemFailed": "تعذّر استبدال هذه المكافأة."
+    },
+    "packages": {
+      "loadFailed": "تعذّر تحميل باقاتك.",
+      "issueFailed": "تعذّر إرسال البلاغ.",
+      "awaiting": "في انتظار التأكيد",
+      "empty": "لا توجد باقات بعد",
+      "emptyHint": "اشترِ باقة حصص أو باقة زمنية من ملف أحد المدربين.",
+      "expired": "منتهية",
+      "usedUp": "استُهلكت",
+      "active": "نشطة",
+      "unlimited": "وصول غير محدود",
+      "sessionsRemaining_zero": "لم يتبق أي حصص",
+      "sessionsRemaining_one": "تبقّت حصة واحدة",
+      "sessionsRemaining_two": "تبقّت حصتان",
+      "sessionsRemaining_few": "تبقّت {{count}} حصص",
+      "sessionsRemaining_many": "تبقّت {{count}} حصة",
+      "sessionsRemaining_other": "تبقّت {{count}} حصة",
+      "accessUntil": "الوصول حتى {{date}}",
+      "purchased": "اشتُريت في {{date}} · {{amount}}",
+      "reportProblem": "الإبلاغ عن مشكلة في الباقة",
+      "whatWentWrong": "ما المشكلة في هذه الباقة؟",
+      "request": {
+        "diet": "اطلب خطة غذائية",
+        "grocery": "اطلب قائمة مشتريات",
+        "workout": "اطلب خطة تمارين",
+        "day": "أي يوم",
+        "session": "أي جلسة",
+        "note": "ملاحظة (اختياري)",
+        "send": "إرسال الطلب",
+        "failed": "تعذّر إرسال الطلب.",
+        "pickSession": "اختر جلسة أولًا.",
+        "noOnlineSessions": "ليس لديك جلسات أونلاين قادمة. خطط التمارين تُكتب للجلسات الأونلاين، حيث تتمرن بمفردك.",
+        "allSessionsCovered": "كل جلسة أونلاين قادمة لديها خطة أو طلب بالفعل.",
+        "title": {
+          "diet": "اطلب خطة غذائية من {{coach}}",
+          "grocery": "اطلب قائمة مشتريات من {{coach}}",
+          "workout": "اطلب خطة تمارين"
+        },
+        "hint": {
+          "diet": "سيكتب خطة اليوم الذي تختاره. يُحتسب ذلك على هذه الباقة.",
+          "grocery": "سيكتب قائمة تسوق اليوم الذي تختاره. يُحتسب ذلك على هذه الباقة.",
+          "workout": "اختر إحدى جلساتك الأونلاين. سيكتب مدربك خطتها — ولا يُخصم ذلك من باقتك."
+        },
+        "notePlaceholder": {
+          "diet": "مثال: تمرين مسائي، سفر",
+          "grocery": "مثال: التسوق لشخصين، بدون مأكولات بحرية",
+          "workout": "مثال: ألم في الكتف، دمبل فقط"
+        },
+        "sent": {
+          "diet": "تم طلب الخطة الغذائية",
+          "grocery": "تم طلب قائمة المشتريات",
+          "workout": "تم طلب خطة التمارين"
+        }
+      }
+    },
+    "memberships": {
+      "loadFailed": "تعذّر تحميل عضوياتك.",
+      "empty": "لا توجد عضويات بعد",
+      "emptyHint": "اشترِ عضوية من ملف أحد الجيمات.",
+      "browseGyms": "تصفح الجيمات",
+      "accessUntilLabel": "الوصول حتى",
+      "purchasedOn": "اشتُريت في",
+      "reportProblem": "الإبلاغ عن مشكلة في العضوية",
+      "whatWentWrong": "ما المشكلة في هذه العضوية؟"
+    },
+    "packagePay": {
+      "title": "دفع الباقة",
+      "notFound": "الباقة غير موجودة.",
+      "sessionCount_zero": "لا توجد حصص",
+      "sessionCount_one": "حصة واحدة",
+      "sessionCount_two": "حصتان",
+      "sessionCount_few": "{{count}} حصص",
+      "sessionCount_many": "{{count}} حصة",
+      "sessionCount_other": "{{count}} حصة",
+      "daysAccess_zero": "لا توجد أيام",
+      "daysAccess_one": "وصول ليوم واحد",
+      "daysAccess_two": "وصول ليومين",
+      "daysAccess_few": "وصول لـ {{count}} أيام",
+      "daysAccess_many": "وصول لـ {{count}} يومًا",
+      "daysAccess_other": "وصول لـ {{count}} يومًا",
+      "cashNote": "تُفعَّل باقتك الآن — سدّد المبلغ للمدرب أو الجيم شخصيًا."
+    },
+    "classPay": {
+      "title": "تأكيد الحصة",
+      "notFound": "الحصة غير موجودة.",
+      "registerFailed": "تعذّر التسجيل — حاول مرة أخرى.",
+      "date": "التاريخ",
+      "time": "الوقت",
+      "price": "سعر الحصة",
+      "free": "مجانًا",
+      "includedFree": "مشمولة — مجانًا",
+      "registering": "جارٍ التسجيل…",
+      "bookWithMembership": "الحجز بالعضوية",
+      "bookCash": "الحجز (دفع نقدي)",
+      "proceed": "المتابعة للدفع",
+      "gym": "الجيم"
+    },
+    "waitlist": {
+      "expired": "انتهت المهلة",
+      "timeLeft": "باقي {{time}}",
+      "loadFailed": "تعذّر تحميل قائمة انتظارك.",
+      "slotConfirmed": "تم تأكيد الموعد",
+      "spotConfirmed": "تم تأكيد المكان",
+      "left": "تم الخروج من قائمة الانتظار",
+      "confirmFailed": "تعذّر تأكيد هذا العرض.",
+      "leaveFailed": "تعذّر الخروج من قائمة الانتظار.",
+      "classAtGym": "{{className}} في {{gymName}}",
+      "confirmSpot": "أكّد مكانك",
+      "sessionType": "نوع التمرين",
+      "individual": "فردي",
+      "confirming": "جارٍ التأكيد…",
+      "confirmBooking": "تأكيد الحجز",
+      "activeOffers": "العروض النشطة",
+      "noOffers": "لا توجد عروض نشطة حاليًا.",
+      "spotOpened": "ظهر مكان شاغر!",
+      "claimSpot": "احجز هذا المكان",
+      "waiting": "في الانتظار",
+      "empty": "لا تنتظر أي شيء",
+      "emptyHint": "انضم لقائمة انتظار من حصة مكتملة أو موعد مدرب محجوز.",
+      "leave": "خروج"
+    },
+    "referrals": {
+      "subtitle": "شارك رابطك واكسب نقاط ولاء",
+      "loadFailed": "تعذّر تحميل نقاط ولائك.",
+      "copyUnavailable": "النسخ غير متاح هنا — الرابط محدد، انسخه يدويًا.",
+      "redeemPoints": "استبدل نقاطك",
+      "redeemHint": "تصفح المكافآت التي يمكنك صرف نقاطك عليها",
+      "yourLink": "رابط الدعوة الخاص بك",
+      "copied": "تم النسخ",
+      "copy": "نسخ",
+      "promoCodes": "أكواد الخصم الخاصة بك",
+      "percentOff": "خصم {{value}}٪",
+      "amountOff": "خصم {{amount}}",
+      "expires": "تنتهي في {{date}}",
+      "used": "مستخدم"
+    },
+    "workouts": {
+      "subtitle": "سجّل ما نفّذته فعليًا",
+      "loadFailed": "تعذّر تحميل تمارينك.",
+      "needExercise": "أضف تمرينًا واحدًا على الأقل قبل الحفظ.",
+      "logged": "تم تسجيل التمرين",
+      "saveFailed": "تعذّر حفظ سجل تمرينك.",
+      "empty": "لا توجد تمارين لتسجيلها بعد",
+      "emptyHint": "بمجرد بدء التمرين، سيظهر هنا لتسجّله.",
+      "statusLogged": "مسجّل",
+      "statusNotLogged": "غير مسجّل",
+      "editLog": "تعديل السجل",
+      "logCoachPlan": "سجّل خطة المدرب",
+      "logWorkout": "سجّل هذا التمرين",
+      "logTitle": "سجّل تمرينك",
+      "logHint": "سجّل ما نفّذته في هذا التمرين.",
+      "exercise": "التمرين",
+      "sets": "المجموعات",
+      "reps": "التكرارات",
+      "weightKg": "الوزن (كجم)",
+      "notesOptional": "ملاحظات (اختياري)",
+      "howDidItFeel": "كيف كان شعورك؟",
+      "addExercise": "إضافة تمرين",
+      "saveLog": "حفظ السجل"
+    },
+    "explore": {
+      "tab": {
+        "coaches": "المدربون",
+        "gyms": "الجيمات"
+      },
+      "coachNamePlaceholder": "اسم المدرب…",
+      "gymNamePlaceholder": "اسم الجيم…",
+      "recommended": "مقترح لك",
+      "refine": "تصفية",
+      "bookableChip": "مدربون لديهم تمارين فردية متاحة",
+      "withClassesChip": "جيمات تقدّم حصصًا",
+      "packageFilter": {
+        "ANY": "الكل",
+        "TIME_BASED": "حسب المدة",
+        "SESSION_COUNT": "حسب عدد الحصص",
+        "INDIVIDUAL_SESSION": "تمرين فردي"
+      },
+      "months_zero": "لا شهور",
+      "months_one": "شهر واحد",
+      "months_two": "شهران",
+      "months_few": "{{count}} شهور",
+      "months_many": "{{count}} شهرًا",
+      "months_other": "{{count}} شهر",
+      "minPrice": "أقل سعر",
+      "maxPrice": "أعلى سعر",
+      "tryDifferent": "جرّب اسمًا أو مدينة مختلفة.",
+      "classType": "نوع الحصص المتاحة",
+      "anyClassType": "أي نوع حصص",
+      "noGyms": "لا توجد جيمات"
+    },
+    "confirmBooking": {
+      "missingDetails": "بيانات الحجز ناقصة — ارجع واختر موعدًا من جديد.",
+      "chooseCoachFirst": "اختر «عشوائي» أو هذا المدرب قبل الحجز.",
+      "selectPackage": "اختر باقة لاستخدامها.",
+      "selectMembership": "اختر عضوية لاستخدامها.",
+      "insufficientCredit": "الرصيد غير كافٍ.",
+      "bookFailed": "تعذّر الحجز.",
+      "sessionType": "نوع التمرين",
+      "whoTrains": "من الذي سيدربك؟",
+      "letGymAssign": "اترك الاختيار للجيم (عشوائي)",
+      "bookWith": "احجز مع {{name}}",
+      "chooseCoach": "اختر «عشوائي» أو مدربًا محددًا",
+      "sessionPrice": "سعر التمرين",
+      "coveredByPackage": "مشمول ضمن باقتك",
+      "coveredByMembership": "مشمول ضمن عضويتك",
+      "normally": "السعر المعتاد {{amount}}",
+      "priceNotSet": "المدرب لم يحدد سعرًا — أكّد معه مباشرة.",
+      "payAtSession": "ادفع عند التمرين",
+      "useCredit": "استخدم حصة",
+      "available": "{{amount}} متاح",
+      "freeOnceDaily": "مجانًا، مرة يوميًا",
+      "insufficientDetail": "الرصيد غير كافٍ — لديك {{balance}}، وهذا التمرين بـ {{price}}.",
+      "nLeft_zero": "لم يتبق شيء",
+      "nLeft_one": "تبقّت واحدة",
+      "nLeft_two": "تبقّت اثنتان",
+      "nLeft_few": "تبقّت {{count}}",
+      "nLeft_many": "تبقّت {{count}}",
+      "nLeft_other": "تبقّت {{count}}",
+      "unlimited": "غير محدود",
+      "booking": "جارٍ الحجز…",
+      "bookWithPackage": "الحجز بالباقة",
+      "bookWithCredit": "الحجز من رصيدي",
+      "fixedByPackage": "محدد بحسب باقتك — لا يمكن استخدامها إلا مع هذا المدرب.",
+      "package": "باقة",
+      "payByCard": "ادفع بالبطاقة بدلًا من ذلك",
+      "membershipDailyLimit": "مجاني بعضويتك — بحد أقصى تمرين واحد مشمول بالعضوية يوميًا."
+    },
+    "coachDetail": {
+      "sameDay": "لديك بالفعل تمرين مع هذا المدرب في هذا اليوم.",
+      "waitlistFailed": "تعذّر الانضمام لقائمة الانتظار.",
+      "packagePurchased": "تم شراء الباقة! تجدها في «باقاتي».",
+      "purchaseFailed": "تعذّر إتمام الشراء.",
+      "bookSession": "احجز تمرينًا",
+      "buyPackage": "شراء هذه الباقة؟",
+      "continueToPayment": "المتابعة للدفع",
+      "backArrow": "رجوع ←",
+      "chooseSessionType": "اختر نوع التمرين",
+      "onlineSlotNote": "هذا موعد أونلاين، لذا تتاح أنواع التمارين الأونلاين فقط.",
+      "inPersonSlotNote": "هذا موعد حضوري، لذا تتاح أنواع التمارين الحضورية فقط.",
+      "noDetails": "لا توجد تفاصيل إضافية في الملف بعد.",
+      "noPackages": "لا توجد باقات متاحة.",
+      "buy": "شراء",
+      "noSlots": "لا توجد مواعيد قادمة حاليًا.",
+      "booked": "محجوز",
+      "onWaitlist": "في قائمة الانتظار",
+      "joining": "جارٍ الانضمام…",
+      "joinWaitlist": "انضم لقائمة الانتظار",
+      "book": "احجز",
+      "firstTimeOnly": "متاح للعملاء الجدد فقط",
+      "onlineAvailable": "متاح أونلاين"
+    },
+    "gymDetail": {
+      "membershipPurchased": "تم شراء العضوية",
+      "packagePurchased": "تم شراء الباقة",
+      "registered": "تم التسجيل بنجاح",
+      "registerFailed": "تعذّر التسجيل.",
+      "onWaitlist": "أنت الآن في قائمة الانتظار",
+      "membershipTiers": "فئات العضوية",
+      "unavailable": "غير متاح",
+      "random": "عشوائي",
+      "nothingAvailable": "لا يوجد شيء متاح بعد",
+      "registerFor": "سجّل — {{amount}}",
+      "registerFree": "سجّل (مجانًا)",
+      "noCoachesForBooking": "لا يوجد مدربون متاحون للحجز",
+      "buyMembership": "شراء هذه العضوية؟",
+      "cashNote": "تُفعَّل الآن — سدّد المبلغ في الجيم شخصيًا.",
+      "coachAssignedByGym": "المدرب يحدده الجيم"
+    },
+    "myBookings": {
+      "bookingCancelled": "تم إلغاء الحجز",
+      "registrationCancelled": "تم إلغاء التسجيل",
+      "cancelFailed": "تعذّر الإلغاء.",
+      "refundAdded": "تمت إضافة المبلغ المسترد إلى رصيدي",
+      "redeemFailed": "تعذّر استرداد المبلغ.",
+      "emptyUpcoming": "احجز مع مدرب لتبدأ.",
+      "emptyPending": "التمارين التي تنتظر المراجعة ستظهر هنا.",
+      "emptyClassesUpcoming": "سجّل في حصة بأحد الجيمات لتبدأ.",
+      "viewCoachProfile": "عرض ملف المدرب ←",
+      "viewGymProfile": "عرض ملف الجيم ←",
+      "hidePlan": "إخفاء خطة التمرين ↑",
+      "viewPlan": "عرض خطة التمرين ←",
+      "noPlan": "لم يسند لك مدربك خطة لهذا التمرين بعد.",
+      "redeemToCredit": "استرداد إلى رصيدي",
+      "rateSession": "قيّم هذا التمرين",
+      "rateClass": "قيّم هذه الحصة",
+      "reviewSpentCoach": "لقد كتبت مراجعة لهذا المدرب بالفعل، لذا تُسجَّل نجومك دون مراجعة جديدة.",
+      "reviewSpentGym": "لقد راجعت هذا الجيم بالفعل، لذا تُسجَّل نجومك دون مراجعة مكتوبة جديدة.",
+      "reviewSpentGymAndCoach": "لقد راجعت هذا الجيم و{{name}} بالفعل، لذا تُسجَّل نجومك دون مراجعة مكتوبة جديدة.",
+      "cancelBookingTitle": "إلغاء هذا الحجز؟",
+      "cancelClassTitle": "إلغاء التسجيل في الحصة؟",
+      "cannotUndo": "لا يمكن التراجع عن هذا.",
+      "penaltyWarning": "الإلغاء قبل الموعد بأقل من ساعتين يترتب عليه غرامة ٥٠٪.",
+      "keepIt": "الإبقاء عليه",
+      "yesCancel": "نعم، ألغِ",
+      "redeemedToCredit": "تم استرداده إلى رصيدي",
+      "cancelRegistration": "إلغاء التسجيل",
+      "awaitingCoachReschedule": "في انتظار رد كابتنك على طلب تغيير الموعد."
+    },
+    "health": {
+      "weightFailed": "تعذّر تحميل سجلات وزنك.",
+      "notesFailed": "تعذّر تحميل ملاحظاتك الصحية.",
+      "metricLogged": "تم تسجيل القياس",
+      "metricFailed": "تعذّر تسجيل القياس.",
+      "noteFailed": "تعذّرت إضافة الملاحظة.",
+      "logMetric": "تسجيل قياس صحي",
+      "heightCm": "الطول (سم)",
+      "fitnessGoal": "الهدف الرياضي (اختياري)",
+      "fitnessGoalPlaceholder": "إنقاص ٥ كجم",
+      "activityLevel": "مستوى النشاط (اختياري)",
+      "selectPlaceholder": "اختر…",
+      "saveMetric": "حفظ القياس",
+      "weightLogs": "سجلات الوزن",
+      "noWeightLogs": "لا توجد سجلات وزن بعد",
+      "noWeightLogsHint": "سجّل وزنك وطولك لتبدأ متابعة تقدّمك.",
+      "logAMetric": "سجّل قياسًا",
+      "addNote": "إضافة ملاحظة صحية",
+      "injury": "إصابة",
+      "medical": "حالة طبية",
+      "injuryPlaceholder": "شد خفيف أسفل الظهر، تجنّب الديدليفت الثقيل",
+      "medicalPlaceholder": "حساسية من البنسلين",
+      "attachPdf": "إرفاق ملف PDF (اختياري)",
+      "addNoteButton": "إضافة الملاحظة",
+      "noNotes": "لا توجد ملاحظات بعد",
+      "noNotesHint": "دوّن شعورك أو إصاباتك أو أي شيء يجب أن يعرفه مدربك.",
+      "addANote": "أضف ملاحظة",
+      "upcomingWorkouts": "التمارين القادمة",
+      "noPlans": "لا توجد خطط بعد",
+      "noPlansHint": "لم يسند لك مدربك خطة لأي من تمارينك بعد.",
+      "inProgress": "جارٍ",
+      "loggedOn": "سُجّل في {{date}}",
+      "downloadAttachment": "تنزيل المرفق"
+    },
+    "editProfile": {
+      "notSet": "غير محدد",
+      "pickCoachFirst": "اختر مدربًا من القائمة أولًا.",
+      "typeCoachFirst": "اكتب اسم مدرب أولًا.",
+      "pickGymFirst": "اختر جيمًا من القائمة أولًا.",
+      "typeGymFirst": "اكتب اسم جيم أولًا.",
+      "cityFailed": "تعذّر حفظ المدينة.",
+      "goalsSaved": "تم حفظ الأهداف",
+      "goalsFailed": "تعذّر حفظ الأهداف الرياضية.",
+      "cityHint": "تُستخدم لاقتراح مدربين قريبين منك.",
+      "saveCity": "حفظ المدينة",
+      "fitnessGoals": "الأهداف الرياضية",
+      "fitnessGoalsHint": "تُستخدم لاقتراح مدربين متخصصين في المجالات التي تهمك.",
+      "saveGoals": "حفظ الأهداف",
+      "coachInquiries": "طلبات المدربين",
+      "coachInquiriesHint": "تحكّم في إمكانية تواصل المدربين معك مباشرة بطلب.",
+      "openToInquiries": "متاح للطلبات",
+      "openToInquiriesHint": "يمكن للمدربين التواصل معك",
+      "blockedHint": "لا طلبات جديدة",
+      "trainedWith": "تدربت سابقًا مع",
+      "trainsIn": "أتدرب في",
+      "addAsMany": "أضف ما تشاء.",
+      "removeNamed": "إزالة {{name}}",
+      "fitlinkCoach": "مدرب FitLink",
+      "fitlinkGym": "جيم FitLink",
+      "other": "آخر",
+      "searchCoach": "ابحث عن مدرب بالاسم",
+      "searchGym": "ابحث عن جيم بالاسم",
+      "trainerName": "اسم المدرب",
+      "trainerNamePlaceholder": "مثال: أحمد سمير",
+      "gymNamePlaceholder": "مثال: داون تاون فيتنس",
+      "addTrainer": "+ إضافة مدرب",
+      "addGym": "+ إضافة جيم"
+    },
+    "diet": {
+      "title": "النظام الغذائي",
+      "subtitle": "خطة واحدة كل يوم — من الكابتن أو من عندك",
+      "pickDay": "اختر يومًا",
+      "emptyDay": "لا يوجد شيء لهذا اليوم بعد.",
+      "logMyOwn": "سجّل أكلي بنفسي",
+      "askCoach": "اطلب من {{name}}",
+      "fromCoach": "من {{name}}",
+      "ownLog": "سجلك أنت",
+      "openDay": "افتح هذا اليوم",
+      "markComplete": "تحديد كمكتمل",
+      "markedComplete": "تم التحديد كمكتمل",
+      "editLog": "تعديل",
+      "deleted": "تم الحذف",
+      "copyToDay": "استخدمها في يوم آخر",
+      "copied": "تم النسخ إلى ذلك اليوم",
+      "unusedHint": "مرّ هذا اليوم دون تحديده كمكتمل، لذلك لا يمكن تغييره — لكن يمكنك استخدام الخطة في يوم آخر.",
+      "awaitingCoach": "في انتظار {{name}} لكتابة خطتك.",
+      "cancelRequest": "إلغاء الطلب",
+      "requestCancelled": "تم إلغاء الطلب",
+      "logTitle": "سجّل أكلك — {{date}}",
+      "logPastHint": "أنت تسجّل يومًا مضى، لذلك سيُحفظ كمكتمل.",
+      "logHint": "خطّط لما ستأكله، وحدّده كمكتمل بعد أن تتبعه.",
+      "dayTitle": "الاسم (اختياري)",
+      "dayTitlePlaceholder": "مثال: يوم عالي البروتين",
+      "dayNotes": "ملاحظات (اختياري)",
+      "food": "الطعام",
+      "foodPlaceholder": "مثال: زبادي يوناني",
+      "brand": "الماركة (اختياري)",
+      "brandPlaceholder": "مثال: جهينة",
+      "meal": "الوجبة",
+      "amount": "الكمية",
+      "unit": "الوحدة",
+      "calories": "السعرات",
+      "protein": "بروتين (جم)",
+      "carbs": "كربوهيدرات (جم)",
+      "fat": "دهون (جم)",
+      "kcal": "{{count}} سعرة",
+      "notesOptional": "ملاحظات (اختياري)",
+      "notesPlaceholder": "كيف كانت؟",
+      "addFood": "أضف طعامًا",
+      "needFood": "أضف صنفًا واحدًا على الأقل.",
+      "saveLog": "حفظ",
+      "logSaved": "تم الحفظ",
+      "saveFailed": "تعذّر حفظ هذا اليوم.",
+      "loadFailed": "تعذّر تحميل خططك الغذائية.",
+      "actionFailed": "لم ينجح ذلك.",
+      "requestTitle": "اطلب من كابتنك — {{date}}",
+      "requestHint": "يكتب كابتنك خطة هذا اليوم. أضف أي شيء يجب أن يعرفه.",
+      "requestNote": "ملاحظة (اختياري)",
+      "requestNotePlaceholder": "مثال: تدريب بالمساء، أو سفر",
+      "sendRequest": "إرسال الطلب",
+      "requestSent": "تم إرسال الطلب",
+      "requestFailed": "تعذّر إرسال الطلب.",
+      "copyTitle": "استخدم هذه الخطة مرة أخرى",
+      "copyHint": "تنسخ الطعام إلى يوم لم تخطط له بعد.",
+      "copyTo": "انسخ إلى",
+      "copyConfirm": "نسخ",
+      "empty": {
+        "UPCOMING": "لا توجد خطط بعد",
+        "COMPLETED": "لا يوجد شيء مكتمل بعد",
+        "UNUSED": "لا يوجد شيء غير مستخدم"
+      },
+      "emptyHint": {
+        "UPCOMING": "اختر يومًا بالأعلى لتسجّل أكلك أو تطلب خطة من كابتنك.",
+        "COMPLETED": "الأيام التي تحددها كمكتملة تظهر هنا.",
+        "UNUSED": "الأيام التي مرّت دون تحديدها كمكتملة تظهر هنا."
+      },
+      "tab": {
+        "meals": "الوجبات",
+        "grocery": "المشتريات"
+      },
+      "tabHint": {
+        "meals": "خطة واحدة كل يوم — من مدربك أو من عندك",
+        "grocery": "قائمة واحدة كل يوم — من مدربك أو من عندك"
+      }
+    },
+    "reports": {
+      "title": "الجلسات المُبلّغ عنها",
+      "subtitle": "ما أبلغت عنه، والرد",
+      "loadFailed": "تعذّر تحميل بلاغاتك.",
+      "empty": "لا توجد بلاغات",
+      "emptyHint": "إذا حدث خطأ في جلسة أو حصة أو باقة أو اشتراك، أبلغ عنه وسيظهر هنا.",
+      "awaiting": "في انتظار الرد",
+      "answered": "تم الرد",
+      "awaitingHint": "تتم مراجعة هذا من قبل الإدارة. ستصلك إشعار عند الرد.",
+      "response": "الرد",
+      "noNotes": "تمت المراجعة والإغلاق دون ملاحظات إضافية.",
+      "refundAvailable": "تمت الموافقة على استرداد — احصل عليه من رصيدي.",
+      "refundAvailableAmount": "تمت الموافقة على رد {{amount}} — احصل عليه من رصيدي.",
+      "refundRedeemed": "تم استلام المبلغ المسترد.",
+      "refundRedeemedAmount": "تم استلام مبلغ {{amount}} المسترد.",
+      "status": {
+        "open": "مفتوح",
+        "resolved": "تم الحل"
+      },
+      "subject": {
+        "session": "جلسة مع {{name}}",
+        "class": "حصة في {{name}}",
+        "package": "باقة من {{name}}",
+        "membership": "اشتراك في {{name}}",
+        "other": "بلاغ"
+      }
+    }
+  },
+  "status": {
+    "PENDING": "قيد المراجعة",
+    "APPROVED": "مقبول",
+    "REJECTED": "مرفوض",
+    "ACCEPTED": "مقبول",
+    "ACTIVE": "نشط",
+    "SUSPENDED": "موقوف",
+    "OPEN": "مفتوح",
+    "CLOSED": "مغلق",
+    "CONFIRMED": "مؤكد",
+    "CANCELLED": "ملغي",
+    "COMPLETED": "مكتمل",
+    "FAILED": "فشل",
+    "REFUNDED": "مسترد",
+    "RESOLVED": "تم الحل",
+    "WAITING": "في الانتظار",
+    "OFFERED": "تم العرض",
+    "EXPIRED": "منتهي",
+    "REGISTERED": "مسجل",
+    "FULL": "مكتمل العدد"
+  },
+  "notifications": {
+    "title": "الإشعارات",
+    "empty": "لا يوجد شيء بعد. تذكيرات الحجز وتغييرات الرصيد والعروض تظهر هنا.",
+    "time": {
+      "justNow": "الآن",
+      "minutes_zero": "الآن",
+      "minutes_one": "منذ دقيقة",
+      "minutes_two": "منذ دقيقتين",
+      "minutes_few": "منذ {{count}} دقائق",
+      "minutes_many": "منذ {{count}} دقيقة",
+      "minutes_other": "منذ {{count}} دقيقة",
+      "hours_zero": "الآن",
+      "hours_one": "منذ ساعة",
+      "hours_two": "منذ ساعتين",
+      "hours_few": "منذ {{count}} ساعات",
+      "hours_many": "منذ {{count}} ساعة",
+      "hours_other": "منذ {{count}} ساعة",
+      "days_zero": "اليوم",
+      "days_one": "منذ يوم",
+      "days_two": "منذ يومين",
+      "days_few": "منذ {{count}} أيام",
+      "days_many": "منذ {{count}} يوم",
+      "days_other": "منذ {{count}} يوم"
+    },
+    "clearAll": "مسح الكل",
+    "dismiss": "إخفاء",
+    "newCount": "{{count}} إشعارات جديدة",
+    "newCount_one": "إشعار جديد",
+    "newCount_other": "{{count}} إشعارات جديدة"
+  },
+  "rating": {
+    "skip": "تخطي",
+    "dontRemind": "لا تذكّرني مرة أخرى",
+    "yourRating": "تقييمك",
+    "rateThis": "قيّم هذا",
+    "loadFailed": "تعذّر تحميل تقييمك.",
+    "retry": "إعادة المحاولة",
+    "reviewPlaceholder": "مراجعة مكتوبة (اختياري)…",
+    "reviewTarget": "ستُنشر مراجعتك لـ {{target}}.",
+    "reviewSpent": "لقد كتبت مراجعة هنا بالفعل، لذا تُسجَّل نجومك وحدها.",
+    "submit": "إرسال التقييم",
+    "submitAndReport": "إرسال والإبلاغ",
+    "submitAndReportIssue": "إرسال والإبلاغ عن مشكلة",
+    "issueReported": "تم الإبلاغ عن المشكلة",
+    "reportIssue": "الإبلاغ عن مشكلة",
+    "reportProblem": "الإبلاغ عن مشكلة",
+    "whatWentWrong": "ما الذي حدث؟",
+    "reportClassProblem": "الإبلاغ عن مشكلة في الحصة",
+    "whatWentWrongClass": "ما الذي حدث في هذه الحصة؟",
+    "rateCoach": "قيّم مدربك",
+    "rateCoachBody": "كيف كان تمرينك؟ رأيك يساعد عملاء آخرين على الاختيار.",
+    "ratePackage": "قيّم باقتك",
+    "rateMembership": "قيّم عضويتك",
+    "howWasClass": "كيف كانت الحصة؟",
+    "purchaseEnded": "انتهت «{{name}}». كيف كانت بشكل عام؟",
+    "remindLater": "ذكّرني لاحقًا",
+    "classFeedbackHint": "رأيك يساعد عملاء آخرين على الاختيار.",
+    "ratesGymAndCoach": "هذا التقييم للجيم ولـ<1>{{name}}</1> الذي أدار الحصة."
+  },
+  "rejection": {
+    "title": "تم رفض الطلب",
+    "bodyCoach": "لم تتم الموافقة على طلبك كمدرب.",
+    "bodyGym": "لم تتم الموافقة على تسجيل جيمك.",
+    "reason": "السبب:",
+    "contactSupport": "تواصل مع فريق الدعم إذا كنت ترى أن هذا خطأ أو إذا عالجت المشكلة.",
+    "understood": "مفهوم"
+  },
+  "badge": {
+    "topCoach": "مدرب متميز"
+  },
+  "cert": {
+    "notAvailable": "المستند غير متاح."
+  },
+  "chart": {
+    "noData": "لا توجد بيانات بعد."
+  },
+  "bmr": {
+    "lastCalculated": "آخر معدل أيض أساسي محسوب",
+    "theirNeeds": "احتياجه اليومي من السعرات",
+    "yourNeeds": "احتياجك اليومي من السعرات",
+    "needsByActivity": "الاحتياج اليومي من السعرات حسب مستوى النشاط",
+    "noActivityLevel": "لم يُحدَّد مستوى نشاط في آخر تسجيل له.",
+    "pickActivityLevel": "اختر مستوى نشاط عند تسجيل قياس لترى احتياجك أنت فقط.",
+    "description": "معدل الأيض الأساسي (BMR) هو عدد السعرات التي يحرقها جسمك يوميًا في حالة الراحة التامة، دون أي نشاط بدني أو تمرين. تُستخدم هذه السعرات لدعم الوظائف الأساسية مثل التنفس والدورة الدموية والحفاظ على حرارة الجسم وعمل الأعضاء. وهو الأساس الذي يُقدَّر منه احتياجك اليومي من السعرات حسب مستوى نشاطك."
+  },
+  "cash": {
+    "notYetEnded": "متاح بعد انتهاء التمرين",
+    "windowClosed": "انتهت المهلة — تم التأكيد تلقائيًا",
+    "accepted": "تم قبول الدفع",
+    "markedUnpaid": "سُجِّل كغير مدفوع — تم تحرير المكان",
+    "updateFailed": "تعذّر تحديث هذه العملية.",
+    "notConfirmedYet": "لم يتم تأكيد الدفع النقدي بعد"
+  },
+  "deliveryMode": {
+    "online": "أونلاين",
+    "inPerson": "حضوري"
+  },
+  "payment": {
+    "failed": "فشل الدفع — حاول مرة أخرى.",
+    "totalDue": "الإجمالي المستحق",
+    "visaOnline": "فيزا — دفع أونلاين",
+    "viaPaymob": "تتم المعالجة بأمان عبر Paymob",
+    "processing": "جارٍ المعالجة…",
+    "pay": "ادفع {{amount}}",
+    "method": "طريقة الدفع",
+    "visa": "فيزا",
+    "cash": "نقدًا",
+    "payOnlineNow": "ادفع أونلاين الآن",
+    "payAtGym": "ادفع في الجيم",
+    "viaPaymobDot": "تتم المعالجة بأمان عبر Paymob.",
+    "payCash": "تأكيد — ادفع {{amount}} نقدًا"
+  },
+  "reschedule": {
+    "loadFailed": "تعذّر تحميل المواعيد المتاحة.",
+    "requestFailed": "تعذّر طلب تغيير الموعد.",
+    "approveFailed": "تعذّرت الموافقة على هذا الطلب.",
+    "rejectFailed": "تعذّر رفض هذا الطلب.",
+    "approve": "موافقة",
+    "pickNewTime": "اختر موعدًا جديدًا",
+    "noOpenSlots": "لا توجد مواعيد متاحة أخرى حاليًا.",
+    "request": "طلب تغيير الموعد"
+  },
+  "bookings": {
+    "tab": {
+      "upcoming": "القادمة",
+      "pending": "قيد الانتظار",
+      "completed": "المكتملة"
+    }
+  },
+  "training": {
+    "somewhereElse": "مكان آخر…",
+    "gymName": "اسم الجيم",
+    "missingPlace": "اكتب اسم المكان الذي تدربت فيه.",
+    "from": "من",
+    "invalidRange": "يجب أن يكون بعد سنة البداية.",
+    "gym": "الجيم",
+    "whereTrained": "الأماكن التي دربت فيها عملاء",
+    "needOnePlace": "أضف مكانًا واحدًا على الأقل — سنوات خبرتك محسوبة منه.",
+    "addPlace": "إضافة مكان"
+  },
+  "penalty": {
+    "historyTitle": "سجل الغرامات",
+    "lateCancellationOf": "إلغاء متأخر: {{name}}",
+    "clientLateCancellation": "إلغاء متأخر من العميل",
+    "sessionCancellationFee": "رسوم إلغاء تمرين",
+    "deactivated": "تم التعطيل: {{name}}",
+    "classFallback": "حصة",
+    "sessionWith": "تمرين مع {{name}}",
+    "classAt": "حصة في {{name}}",
+    "cancellationPenalty": "غرامة إلغاء",
+    "compensation": "تعويض",
+    "reversedOnAppeal": "أُلغيت بعد التظلّم",
+    "paid": "مدفوعة",
+    "unpaid": "غير مدفوعة",
+    "appealStatus": {
+      "PENDING": "التظلّم قيد المراجعة",
+      "APPROVED": "تم قبول التظلّم",
+      "REJECTED": "تم رفض التظلّم"
+    },
+    "creditedBack": " — تم رد {{amount}} إلى رصيدك",
+    "appealCharge": "تظلّم على هذه الغرامة",
+    "appealTitle": "تظلّم على هذه الغرامة",
+    "appealLabel": "لماذا يجب إعادة النظر في هذا؟",
+    "appealPlaceholder": "اشرح الظروف — سيراجع أحد المشرفين حالتك.",
+    "evidenceOptional": "دليل (اختياري)",
+    "submitAppeal": "إرسال التظلّم",
+    "appealFailed": "تعذّر إرسال التظلّم."
+  },
+  "workingHours": {
+    "intro": "حدّد ساعات عملك؛ سنقسّمها إلى مواعيد قابلة للحجز بالمدة التي تختارها. أي وقت متبقٍ يصبح موعدًا أخيرًا أقصر.",
+    "slotLength": "مدة الموعد",
+    "slotLengthHint": "تُقسَّم كل وردية إلى مواعيد بهذه المدة.",
+    "clientsPerSlot": "عدد العملاء في الموعد",
+    "clientsPerSlotHint": "الرقم ١ يجعلها تمارين فردية.",
+    "minutes": "{{count}} دقيقة",
+    "save": "حفظ ساعات العمل",
+    "saved": "تم حفظ ساعات العمل — وتوليد المواعيد",
+    "saveFailed": "تعذّر حفظ ساعات عملك."
+  },
+  "weekday": {
+    "short": {
+      "MONDAY": "إثن",
+      "TUESDAY": "ثلا",
+      "WEDNESDAY": "أرب",
+      "THURSDAY": "خمي",
+      "FRIDAY": "جمع",
+      "SATURDAY": "سبت",
+      "SUNDAY": "أحد"
+    },
+    "long": {
+      "MONDAY": "الإثنين",
+      "TUESDAY": "الثلاثاء",
+      "WEDNESDAY": "الأربعاء",
+      "THURSDAY": "الخميس",
+      "FRIDAY": "الجمعة",
+      "SATURDAY": "السبت",
+      "SUNDAY": "الأحد"
+    }
+  },
+  "password": {
+    "strength": {
+      "weak": "ضعيفة",
+      "fair": "مقبولة",
+      "good": "جيدة",
+      "strong": "قوية"
+    },
+    "needs": "— ينقصها: {{list}}",
+    "requirement": {
+      "length": "٩ أحرف على الأقل",
+      "uppercase": "حرف كبير",
+      "lowercase": "حرف صغير",
+      "number": "رقم",
+      "special": "رمز خاص"
+    },
+    "placeholder": "٩ أحرف على الأقل • A-z • 0-9 • !@#…",
+    "show": "إظهار كلمة المرور",
+    "hide": "إخفاء كلمة المرور"
+  },
+  "governorate": {
+    "Cairo": "القاهرة",
+    "Alexandria": "الإسكندرية",
+    "Giza": "الجيزة",
+    "Qalyubia": "القليوبية",
+    "Port Said": "بورسعيد",
+    "Suez": "السويس",
+    "Ismailia": "الإسماعيلية",
+    "Sharqia": "الشرقية",
+    "Dakahlia": "الدقهلية",
+    "Damietta": "دمياط",
+    "Gharbia": "الغربية",
+    "Monufia": "المنوفية",
+    "Kafr El Sheikh": "كفر الشيخ",
+    "Beheira": "البحيرة",
+    "Matrouh": "مطروح",
+    "North Sinai": "شمال سيناء",
+    "South Sinai": "جنوب سيناء",
+    "Red Sea": "البحر الأحمر",
+    "New Valley": "الوادي الجديد",
+    "Assiut": "أسيوط",
+    "Minya": "المنيا",
+    "Beni Suef": "بني سويف",
+    "Faiyum": "الفيوم",
+    "Sohag": "سوهاج",
+    "Qena": "قنا",
+    "Aswan": "أسوان",
+    "Luxor": "الأقصر"
+  },
+  "gender": {
+    "male": "ذكر",
+    "female": "أنثى"
+  },
+  "dispute": {
+    "refundIssued": "الإدارة: تم رد المبلغ",
+    "refundIssuedAmount": "الإدارة: تم رد المبلغ — {{amount}}",
+    "noRefund": "الإدارة: لا يوجد رد للمبلغ"
+  },
+  "penaltyPay": {
+    "title": "دفع الغرامة",
+    "label": "رصيد الغرامات المستحق"
+  },
+  "period": {
+    "DAY": "يوم",
+    "WEEK": "أسبوع",
+    "MONTH": "شهر",
+    "label": {
+      "DAY": "اليوم",
+      "WEEK": "هذا الأسبوع",
+      "MONTH": "هذا الشهر"
+    },
+    "YEAR": "سنة",
+    "ALL": "كل الفترات"
+  },
+  "coach": {
+    "clearFilters": "مسح الفلاتر",
+    "sessionPrompt": {
+      "title": "كيف سار تمرينك؟",
+      "markCompleted": "وضع علامة مكتمل"
+    },
+    "hiring": {
+      "subtitle": "الوظائف المتاحة ودعوات الجيمات",
+      "tab": {
+        "jobs": "الوظائف المتاحة",
+        "invites": "الدعوات"
+      }
+    },
+    "browseClients": {
+      "title": "تصفح العملاء",
+      "subtitle": "ابحث عن عملاء لتعرّفهم بخدماتك",
+      "searchByName": "ابحث بالاسم",
+      "any": "الكل",
+      "empty": "لا يوجد عملاء",
+      "emptyHint": "جرّب اسمًا أو فلترًا مختلفًا."
+    },
+    "invitations": {
+      "title": "دعوات الجيمات",
+      "subtitle": "جيمات مهتمة بتوظيفك",
+      "empty": "لا توجد دعوات بعد",
+      "emptyHint": "يمكن للجيمات دعوتك مباشرة عندما تكون مسجلًا كمدرب مستقل.",
+      "browsePositions": "تصفح الوظائف المتاحة",
+      "gymContact": "بيانات التواصل",
+      "loadFailed": "تعذّر تحميل دعواتك."
+    },
+    "jobBoard": {
+      "title": "لوحة الوظائف",
+      "subtitle": "ابحث في وظائف الجيمات المتاحة",
+      "anySpecialty": "ابحث بالتخصص — الكل",
+      "minRating": "أقل تقييم للجيم",
+      "anyRating": "أي تقييم",
+      "empty": "لا توجد وظائف مطابقة",
+      "emptyFiltered": "جرّب تخصصًا آخر، أو وسّع فلاتر المدينة والتقييم.",
+      "emptyNone": "لا توجد جيمات توظّف حاليًا. تابعنا قريبًا.",
+      "apply": "تقديم",
+      "applying": "جارٍ التقديم…",
+      "applyFailed": "تعذّر التقديم."
+    },
+    "myClasses": {
+      "title": "حصصي",
+      "subtitle": "الحصص التي أسندها لك الجيم",
+      "loadFailed": "تعذّر تحميل حصصك.",
+      "empty": {
+        "upcoming": "لا توجد حصص قادمة",
+        "pending": "لا توجد حصص جارية",
+        "completed": "لا توجد حصص مكتملة"
+      },
+      "emptyHint": {
+        "upcoming": "الحصص التي يسندها لك الجيم ستظهر هنا.",
+        "pending": "الحصة التي تديرها حاليًا تظهر هنا حتى تنتهي.",
+        "completed": "الحصص التي أدرتها ستُدرج هنا."
+      }
+    },
+    "home": {
+      "title": "لوحة المدرب",
+      "welcomeBack": "أهلًا بعودتك، {{name}}",
+      "profileFailed": "تعذّر تحميل ملفك.",
+      "scheduleFailed": "تعذّر تحميل جدولك.",
+      "invitationsFailed": "تعذّر تحميل الدعوات.",
+      "revenueFailed": "تعذّر تحميل الإيرادات.",
+      "plansFailed": "تعذّر التحقق من خطط التمرين.",
+      "awaitingApproval": "في انتظار موافقة الإدارة",
+      "applicationRejected": "تم رفض الطلب",
+      "approvalHint": "لن تتمكن من قبول الحجوزات حتى يوافق أحد المشرفين على حسابك.",
+      "todaysOverview": "نظرة على اليوم",
+      "overview": {
+        "noSessionsToday": "لا توجد تمارين اليوم",
+        "sessionsToday_zero": "لا توجد تمارين اليوم",
+        "sessionsToday_one": "<1>تمرين</1> واحد اليوم",
+        "sessionsToday_two": "<1>تمرينان</1> اليوم",
+        "sessionsToday_few": "<1>{{count}}</1> تمارين اليوم",
+        "sessionsToday_many": "<1>{{count}}</1> تمرينًا اليوم",
+        "sessionsToday_other": "<1>{{count}}</1> تمرين اليوم",
+        "classesToday_zero": "لا توجد حصص اليوم",
+        "classesToday_one": "<1>حصة</1> واحدة اليوم",
+        "classesToday_two": "<1>حصتان</1> اليوم",
+        "classesToday_few": "<1>{{count}}</1> حصص اليوم",
+        "classesToday_many": "<1>{{count}}</1> حصة اليوم",
+        "classesToday_other": "<1>{{count}}</1> حصة اليوم",
+        "plansToWrite_zero": "لا توجد خطط للكتابة",
+        "plansToWrite_one": "<1>خطة</1> تمرين للكتابة",
+        "plansToWrite_two": "<1>خطتا</1> تمرين للكتابة",
+        "plansToWrite_few": "<1>{{count}}</1> خطط تمرين للكتابة",
+        "plansToWrite_many": "<1>{{count}}</1> خطة تمرين للكتابة",
+        "plansToWrite_other": "<1>{{count}}</1> خطة تمرين للكتابة",
+        "newInvitations_zero": "لا توجد دعوات جديدة",
+        "newInvitations_one": "<1>دعوة</1> جديدة",
+        "newInvitations_two": "<1>دعوتان</1> جديدتان",
+        "newInvitations_few": "<1>{{count}}</1> دعوات جديدة",
+        "newInvitations_many": "<1>{{count}}</1> دعوة جديدة",
+        "newInvitations_other": "<1>{{count}}</1> دعوة جديدة"
+      },
+      "sessionCount_zero": "لا توجد تمارين",
+      "sessionCount_one": "تمرين واحد",
+      "sessionCount_two": "تمرينان",
+      "sessionCount_few": "{{count}} تمارين",
+      "sessionCount_many": "{{count}} تمرينًا",
+      "sessionCount_other": "{{count}} تمرين",
+      "packageCount_zero": "لا توجد باقات",
+      "packageCount_one": "باقة واحدة",
+      "packageCount_two": "باقتان",
+      "packageCount_few": "{{count}} باقات",
+      "packageCount_many": "{{count}} باقة",
+      "packageCount_other": "{{count}} باقة",
+      "seeBreakdown": "اعرض التفاصيل كاملة ←",
+      "cancellationsTitle": "إلغاءات باقات تنتظر قرارك",
+      "cancellationBody": "ألغى حصة من باقته قبل موعدها بأقل من ساعتين. هل تعيد له الحصة أم تُحتسب عليه؟",
+      "returnCredit": "إعادة الحصة",
+      "consumeCredit": "احتساب الحصة",
+      "nextUp": "التالي",
+      "nothingComing": "لا يوجد شيء قادم."
+    },
+    "clients": {
+      "title": "عملائي",
+      "subtitle": "كل من يملك إحدى باقاتك",
+      "packagesFailed": "تعذّر تحميل عملاء باقاتك.",
+      "packageClients": "عملاء الباقات",
+      "sessionsLeft_zero": "لم تتبق حصص",
+      "sessionsLeft_one": "تبقّت حصة واحدة",
+      "sessionsLeft_two": "تبقّت حصتان",
+      "sessionsLeft_few": "تبقّت {{count}} حصص",
+      "sessionsLeft_many": "تبقّت {{count}} حصة",
+      "sessionsLeft_other": "تبقّت {{count}} حصة",
+      "expires": "تنتهي في {{date}}",
+      "expiredOn": "انتهت في {{date}}",
+      "unlimited": "غير محدودة",
+      "purchasedOption": "{{name}} — اشتُريت في {{date}}",
+      "viewProfile": "عرض الملف ←",
+      "noActivePackage": "لا توجد باقات نشطة",
+      "noCompletedPackage": "لا توجد باقات منتهية"
+    },
+    "templates": {
+      "title": "قوالب التمارين",
+      "subtitle": "أعد استخدامها مع كل عميل دون إعادة بناء",
+      "newTemplate": "قالب جديد",
+      "name": "اسم القالب",
+      "namePlaceholder": "مبتدئ - الجسم كامل",
+      "exerciseN": "التمرين {{n}}",
+      "rest": "الراحة (ث)",
+      "removeExercise": "حذف التمرين",
+      "addExercise": "+ إضافة تمرين",
+      "save": "حفظ القالب",
+      "yours": "قوالبك",
+      "empty": "لا توجد قوالب بعد",
+      "emptyHint": "أنشئ قالبًا مرة واحدة وأعد استخدامه مع كل عميل.",
+      "build": "أنشئ قالبًا",
+      "created": "تم إنشاء القالب",
+      "createFailed": "تعذّر إنشاء القالب."
+    },
+    "earnings": {
+      "subtitle": "إيراداتك وإحصاءات التشغيل",
+      "loadFailed": "تعذّر تحميل أرباحك.",
+      "statsFailed": "تعذّر تحميل إحصاءات التشغيل.",
+      "pendingCash": "مدفوعات نقدية معلّقة",
+      "total": "إجمالي الأرباح",
+      "trend": "المسار",
+      "operationalStats": "إحصاءات التشغيل",
+      "totalBookings": "إجمالي الحجوزات",
+      "cancellationRate": "نسبة الإلغاء",
+      "clientRoster": "قائمة العملاء",
+      "activeClients": "العملاء النشطون",
+      "points": "{{count}} نقطة",
+      "sessionsN": "التمارين ({{count}})",
+      "packagesN": "الباقات ({{count}})",
+      "classesN": "الحصص ({{count}})"
+    },
+    "availability": {
+      "title": "المواعيد والأسعار",
+      "packages": "الباقات",
+      "sessionPricing": "أسعار التمارين",
+      "pricingHint": "حدّد سعرك لكل نوع تمرين. سيراه العملاء قبل الحجز.",
+      "setByGym": "محدد من جيمك",
+      "notSetYet": "لم يُحدَّد بعد",
+      "currencyPrefix": "ج.م",
+      "savePricing": "حفظ الأسعار",
+      "weeklyHours": "ساعات العمل الأسبوعية",
+      "addOneOff": "إضافة موعد منفرد",
+      "start": "البداية",
+      "end": "النهاية",
+      "afterTime": "(بعد {{time}})",
+      "delivered": "طريقة التقديم",
+      "addSlot": "إضافة موعد",
+      "adding": "جارٍ الإضافة…",
+      "upcomingSlots": "المواعيد القادمة",
+      "noSlots": "لا توجد مواعيد متاحة — أضف واحدًا بالأعلى.",
+      "onlineOnlyNote": "هذه مواعيد أونلاين. جيمك هو من يجدول تمارينك الحضورية.",
+      "noOnlineToday": "لا توجد مواعيد أونلاين في هذا اليوم.",
+      "noInPersonToday": "لا توجد مواعيد حضورية في هذا اليوم.",
+      "viewBookings_zero": "لا توجد حجوزات",
+      "viewBookings_one": "عرض الحجز ←",
+      "viewBookings_two": "عرض الحجزين ←",
+      "viewBookings_few": "عرض الحجوزات ←",
+      "viewBookings_many": "عرض الحجوزات ←",
+      "viewBookings_other": "عرض الحجوزات ←",
+      "cancelSlot": "إلغاء الموعد",
+      "cancelling": "جارٍ الإلغاء…",
+      "cancelFailed": "تعذّر إلغاء هذا الموعد.",
+      "endAfterStart": "وقت النهاية يجب أن يكون بعد وقت البداية.",
+      "slotAdded": "تمت إضافة الموعد",
+      "addFailed": "تعذّرت إضافة الموعد.",
+      "pricingSaved": "تم حفظ الأسعار",
+      "pricingSaveFailed": "تعذّر حفظ الأسعار.",
+      "pricingFailed": "تعذّر تحميل أسعارك."
+    },
+    "bookings": {
+      "markedCompleted": "تم وضع علامة مكتمل على التمرين",
+      "markFailed": "تعذّر وضع علامة مكتمل.",
+      "cancelled": "تم إلغاء التمرين — استُرد المبلغ للعميل كاملًا",
+      "cancelFailed": "تعذّر إلغاء هذا التمرين.",
+      "oneSlotOnly": "عرض حجوزات موعد واحد فقط.",
+      "showAll": "عرض الكل",
+      "awaitingReview": "في انتظار مراجعة الإدارة",
+      "underReview": "قيد المراجعة",
+      "emptyHint": "افتح بعض المواعيد ليتمكن العملاء من حجزك.",
+      "setAvailability": "تحديد المواعيد",
+      "empty": {
+        "upcoming": "لا توجد تمارين قادمة",
+        "pending": "لا توجد تمارين قيد الانتظار",
+        "completed": "لا توجد تمارين مكتملة"
+      },
+      "cancelTitle": "إلغاء هذا التمرين؟",
+      "cancelBody": "سيُسترد المبلغ لعميلك كاملًا. وستُحتسب عليك رسوم إلغاء ١٠٠ ج.م، ويُسجَّل هذا كمخالفة — ٣ مخالفات تُحيل حسابك لمراجعة الإدارة.",
+      "keepSession": "إبقاء التمرين",
+      "cancelSession": "إلغاء التمرين",
+      "yourShare": "({{percent}}% حصتك)",
+      "planRequested": "مطلوبة",
+      "manageWorkoutPlan": "إدارة خطة التمارين",
+      "viewWorkoutPlan": "عرض خطة التمارين"
+    },
+    "plan": {
+      "title": "خطة التمرين",
+      "notFound": "الحجز غير موجود.",
+      "assigned": "تم إسناد الخطة",
+      "saveFailed": "تعذّر حفظ الخطة.",
+      "applyFailed": "تعذّر تطبيق القالب.",
+      "sessionCompleted": "هذا التمرين اكتمل بالفعل",
+      "sessionEnded": "هذا التمرين انتهى بالفعل",
+      "planLocked": "— لم يعد بالإمكان تعديل الخطة.",
+      "none": "لم تُسند أي خطة تمرين لهذا التمرين.",
+      "currentlyAssigned": "المسندة حاليًا",
+      "applyTemplate": "تطبيق قالب",
+      "editPlan": "تعديل الخطة",
+      "buildNew": "إنشاء خطة جديدة",
+      "openToPreview": "افتح أحدها لترى محتواه قبل التطبيق.",
+      "exerciseCount_zero": "لا توجد تمارين",
+      "exerciseCount_one": "تمرين واحد",
+      "exerciseCount_two": "تمرينان",
+      "exerciseCount_few": "{{count}} تمارين",
+      "exerciseCount_many": "{{count}} تمرينًا",
+      "exerciseCount_other": "{{count}} تمرين",
+      "hide": "إخفاء",
+      "replaceWithTemplate": "استبدال الخطة بهذا القالب",
+      "applyToClient": "تطبيق على العميل",
+      "planName": "اسم الخطة",
+      "planNamePlaceholder": "الأسبوع ١ - الأساسيات",
+      "notes": "ملاحظات",
+      "notesPlaceholder": "ركّز على الأداء الصحيح",
+      "exercises": "التمارين",
+      "exercisePlaceholder": "سكوات",
+      "saveChanges": "حفظ التعديلات",
+      "assignPlan": "إسناد الخطة",
+      "noTemplates": "لم تحفظ أي قوالب بعد."
+    },
+    "packages": {
+      "subtitle": "بِع باقات حصص أو اشتراكات زمنية",
+      "cashPayments": "المدفوعات النقدية",
+      "noCashWaiting": "لا يوجد شيء في الانتظار. الباقة المشتراة نقدًا تظهر هنا ولا تُفعَّل إلا بعد تأكيدك استلام المبلغ.",
+      "clientPaidCash": "{{name}} · {{amount}} نقدًا",
+      "paymentReceived": "تم استلام المبلغ",
+      "notPaid": "لم يُدفع",
+      "paymentConfirmed": "تم تأكيد الدفع",
+      "paymentRejected": "تم رفض الدفع",
+      "decisionFailed": "تعذّر تسجيل هذا القرار.",
+      "newPackage": "باقة جديدة",
+      "name": "اسم الباقة",
+      "namePlaceholder": "باقة القوة - ١٠ حصص",
+      "sessionBundle": "باقة حصص",
+      "timeBased": "اشتراك زمني",
+      "numberOfSessions": "عدد الحصص",
+      "durationDays": "مدة الوصول (أيام)",
+      "priceEgp": "السعر (ج.م)",
+      "create": "إنشاء الباقة",
+      "yours": "باقاتك",
+      "createOne": "أنشئ باقة",
+      "deactivate": "إيقاف",
+      "reactivate": "إعادة تفعيل",
+      "inactive": "موقوفة",
+      "deleteTitle": "حذف «{{name}}»؟",
+      "deleteMessage": "هذا يحذف الباقة نهائيًا — لا يمكن إعادة تفعيلها لاحقًا. العملاء الذين اشتروها بالفعل لن يتأثروا، والباقة التي سبق بيعها لا يمكن حذفها أصلًا.",
+      "created": "تم إنشاء الباقة",
+      "createFailed": "تعذّر إنشاء الباقة.",
+      "reactivated": "عادت الباقة للبيع",
+      "reactivateFailed": "تعذّرت إعادة التفعيل.",
+      "deleted": "تم حذف الباقة",
+      "deleteFailed": "تعذّر حذف هذه الباقة.",
+      "deactivated": "تم إيقاف الباقة",
+      "deactivateFailed": "تعذّر الإيقاف.",
+      "includesDietPlan": "تتضمن خطة غذائية",
+      "includesDietPlanHint": "من يشتري هذه الباقة يمكنه طلب خطة غذائية لأي يوم حتى تنتهي الباقة."
+    },
+    "clientDetail": {
+      "loadFailed": "تعذّر تحميل بيانات هذا العميل.",
+      "healthFailed": "تعذّر تحميل السجل الصحي لهذا العميل.",
+      "sessionsFailed": "تعذّر تحميل تمارينك مع هذا العميل.",
+      "inquiryFailed": "تعذّر إرسال الطلب.",
+      "noteSaved": "تم حفظ الملاحظة",
+      "noteFailed": "تعذّر حفظ الملاحظة.",
+      "annotationAdded": "تمت إضافة الملاحظة",
+      "annotationFailed": "تعذّر حفظ التعليق.",
+      "introduce": "عرّف بخدماتك",
+      "introduceHint": "أرسل رسالة تعريفية قصيرة لهذا العميل.",
+      "sendInquiry": "إرسال طلب",
+      "contact": "التواصل",
+      "about": "نبذة",
+      "trainedWith": "تدرّب مع",
+      "trainsAt": "يتدرب في",
+      "noMetrics": "لم تُسجَّل أي قياسات صحية بعد.",
+      "annotationPlaceholder": "أضف سياقًا أو ملاحظة على هذا القياس…",
+      "addAnnotation": "+ إضافة تعليق",
+      "sessionNotes": "ملاحظات التمارين",
+      "notesHint": "خاصة — مرئية لك وحدك. يمكن إضافة الملاحظات أو تعديلها خلال يوم واحد من التمرين فقط.",
+      "noteAddedEditable": "ملاحظة مضافة — قابلة للتعديل",
+      "noNoteEditable": "لا توجد ملاحظة بعد — قابلة للإضافة",
+      "noteAdded": "ملاحظة مضافة",
+      "noNoteClosed": "لا توجد ملاحظة — انتهت المهلة",
+      "hide": "إخفاء ↑",
+      "open": "فتح ←",
+      "notePlaceholder": "أضف ملاحظة خاصة عن هذا التمرين…",
+      "saveNote": "حفظ الملاحظة",
+      "noNoteForSession": "لم تُضف ملاحظة لهذا التمرين.",
+      "healthNotes": "الملاحظات الصحية",
+      "inquiryTitle": "إرسال طلب إلى {{name}}",
+      "inquiryLabel": "الرسالة (عرّف بخدماتك باختصار)"
+    },
+    "profile": {
+      "certApproved": "مقبولة",
+      "certRejected": "مرفوضة",
+      "certPending": "قيد المراجعة",
+      "specialtiesSaved": "تم حفظ التخصصات",
+      "specialtiesFailed": "تعذّر حفظ التخصصات.",
+      "certUploaded": "تم رفع الشهادة",
+      "certUploadFailed": "تعذّر رفع الشهادة.",
+      "certDeleted": "تم حذف الشهادة",
+      "certDeleteFailed": "تعذّر حذف الشهادة.",
+      "needConsent": "من فضلك أكّد أنك حصلت على موافقة العميل قبل الرفع.",
+      "photoUploadFailed": "تعذّر رفع الصورة.",
+      "photoUpdated": "تم تحديث الصورة",
+      "photoDeleteFailed": "تعذّر حذف الصورة.",
+      "changePhoto": "تغيير صورتك",
+      "addPhotoAria": "إضافة صورة",
+      "workoutTemplates": "قوالب التمارين",
+      "availabilityPaused": "نشر مواعيدك متوقف حتى تسوية هذا المبلغ.",
+      "strikes_zero": "لا توجد مخالفات إلغاء",
+      "strikes_one": "مخالفة إلغاء واحدة",
+      "strikes_two": "مخالفتا إلغاء",
+      "strikes_few": "{{count}} مخالفات إلغاء",
+      "strikes_many": "{{count}} مخالفة إلغاء",
+      "strikes_other": "{{count}} مخالفة إلغاء",
+      "flagged": "محال لمراجعة الإدارة",
+      "penaltyExplainer": "إلغاء تمرين مؤكد يترتب عليه دائمًا غرامة ثابتة ١٠٠ ج.م تُخصم من هذا الرصيد بغض النظر عن مدة الإشعار. وإذا كان الإلغاء مبرَّرًا، يمكنك التظلّم على أي غرامة بالأسفل.",
+      "cancellationFees": "رسوم الإلغاء",
+      "editProfile": "تعديل الملف",
+      "yearsOfExperience": "سنوات الخبرة",
+      "yearsHint": "محسوبة من الأماكن المذكورة بالأعلى. السنوات المتداخلة تُحتسب مرة واحدة.",
+      "bioPlaceholder": "نبذة قصيرة يراها العملاء في ملفك",
+      "experiencePlaceholder": "اشرح خلفيتك وخبرتك في التدريب",
+      "minNotice": "أقل مدة إشعار للحجز (بالساعات)",
+      "minNoticePlaceholder": "مثال: ٢٤ — اتركه فارغًا لعدم وجود حد أدنى",
+      "saveProfile": "حفظ الملف",
+      "jobOffers": "عروض عمل الجيمات",
+      "jobOffersHint": "تحكّم في إمكانية إرسال الجيمات دعوات لك لشغل وظائف متاحة.",
+      "openToOffers": "متاح للعروض",
+      "openToOffersHint": "يمكن للجيمات دعوتك",
+      "blocked": "محظور",
+      "blockedHint": "لا دعوات جديدة",
+      "pickSpecialty": "اختر تخصصًا واحدًا على الأقل.",
+      "saveSpecialties": "حفظ التخصصات",
+      "rejectedReason": "مرفوضة: {{reason}}",
+      "addCert": "إضافة شهادة",
+      "certTitlePlaceholder": "العنوان (مثال: NSCA-CPT، مدرب شخصي مستوى ٣)",
+      "uploadPdf": "رفع ملف PDF",
+      "choosePdf": "اختر ملف PDF للرفع.",
+      "portfolioHint": "ارفع صور نتائج العملاء قبل/بعد. لا ترفع صورة إلا إذا كان لديك موافقة صريحة من العميل على نشرها علنًا.",
+      "addPhoto": "إضافة صورة",
+      "captionOptional": "التعليق (اختياري)",
+      "consentLabel": "أؤكد أنني حصلت على موافقة هذا العميل على مشاركة الصورة علنًا على FitLink.",
+      "uploadPhoto": "رفع الصورة",
+      "dietPlans": "الخطط الغذائية",
+      "groceryLists": "قوائم المشتريات",
+      "certKind": {
+        "TRAINING": "شهادة تدريب",
+        "NUTRITION": "شهادة تغذية"
+      },
+      "nutritionCertHint": "بمجرد موافقة الإدارة، يمكنك بيع باقات تتضمن خطة غذائية وكتابة تلك الخطط.",
+      "photoMustBeImage": "اختر صورة — هذا الملف ليس صورة."
+    },
+    "diet": {
+      "title": "الخطط الغذائية",
+      "subtitle": "طلبات عملائك أصحاب الباقات",
+      "tab": {
+        "requests": "الطلبات",
+        "plans": "المكتوبة",
+        "templates": "القوالب"
+      },
+      "lockedTitle": "الخطط الغذائية غير مُفعّلة بعد",
+      "lockedPending": "شهادة التغذية الخاصة بك قيد المراجعة لدى الإدارة.",
+      "lockedRejected": "تم رفض شهادة التغذية: {{reason}}",
+      "lockedNotSubmitted": "ارفع شهادة تغذية من صفحتك الشخصية. بعد موافقة الإدارة يمكنك بيع باقات بخطة غذائية وكتابة تلك الخطط.",
+      "uploadCert": "ارفع شهادة تغذية",
+      "emptyRequests": "لا توجد طلبات مفتوحة",
+      "emptyRequestsHint": "العملاء أصحاب باقة تتضمن خطة غذائية يمكنهم طلب خطة كل يوم.",
+      "emptyPlans": "لم تكتب أي خطة بعد",
+      "emptyPlansHint": "الخطط التي تكتبها تظهر هنا.",
+      "writePlan": "اكتب الخطة",
+      "editPlan": "تعديل الخطة",
+      "decline": "رفض",
+      "declineTitle": "رفض هذا الطلب",
+      "declineHint": "سيرى عميلك هذا، ويمكنه أن يطلب نفس اليوم مرة أخرى.",
+      "declineReason": "السبب",
+      "confirmDecline": "رفض الطلب",
+      "declined": "تم رفض الطلب",
+      "planFor": "خطة {{name}} — {{date}}",
+      "planHint": "سيتبعها عميلك ويحدد اليوم كمكتمل.",
+      "planTitle": "الاسم (اختياري)",
+      "planTitlePlaceholder": "مثال: يوم راحة — ١٨٠٠ سعرة",
+      "planNotes": "ملاحظات (اختياري)",
+      "sendPlan": "إرسال الخطة",
+      "planSent": "تم إرسال الخطة",
+      "needFood": "أضف صنفًا واحدًا على الأقل.",
+      "saveFailed": "تعذّر الحفظ.",
+      "loadFailed": "تعذّر تحميل خططك الغذائية.",
+      "newTemplate": "قالب جديد",
+      "editTemplate": "تعديل القالب",
+      "templateHint": "يوم طعام قابل لإعادة الاستخدام، بدون عميل وبدون تاريخ.",
+      "templateName": "اسم القالب",
+      "templateNamePlaceholder": "مثال: يوم راحة — ١٨٠٠ سعرة",
+      "templateSaved": "تم حفظ القالب",
+      "templateDeleted": "تم حذف القالب",
+      "needTemplateName": "أعطِ هذا القالب اسمًا.",
+      "untitledTemplate": "قالب بدون اسم",
+      "emptyTemplates": "لا توجد قوالب بعد",
+      "emptyTemplatesHint": "احفظ يومًا تكتبه كثيرًا، ثم ابدأ منه في المرة القادمة بدلًا من إعادة كتابته.",
+      "startFromTemplate": "ابدأ من قالب",
+      "chooseTemplate": "اختر قالبًا…",
+      "saveAsTemplate": "احفظ هذا كقالب"
+    },
+    "grocery": {
+      "title": "قوائم المشتريات",
+      "subtitle": "قوائم تسوق لعملائك أصحاب الباقات",
+      "tab": {
+        "requests": "الطلبات",
+        "lists": "المكتوبة",
+        "templates": "القوالب"
+      },
+      "lockedTitle": "قوائم المشتريات غير مفعّلة بعد",
+      "lockedNotSubmitted": "ارفع شهادة تغذية من ملفك الشخصي. بعد موافقة الإدارة، يمكنك كتابة قوائم مشتريات للعملاء أصحاب باقة تتضمن خطة غذائية.",
+      "emptyRequests": "لا توجد طلبات مفتوحة",
+      "emptyRequestsHint": "العملاء أصحاب باقة تتضمن خطة غذائية يمكنهم طلب قائمة واحدة كل يوم.",
+      "emptyLists": "لم تكتب أي قائمة بعد",
+      "emptyListsHint": "القوائم التي تكتبها تظهر هنا، مع ما اشتراه العميل منها.",
+      "writeList": "اكتب القائمة",
+      "editList": "تعديل القائمة",
+      "declineTitle": "رفض هذا الطلب",
+      "declined": "تم رفض الطلب",
+      "listFor": "قائمة {{name}} — {{date}}",
+      "listHint": "يتسوق عميلك بها ويعلّم على الأصناف أثناء الشراء.",
+      "listTitle": "الاسم (اختياري)",
+      "listTitlePlaceholder": "مثال: تسوق الأسبوع — بروتين عالي",
+      "sendList": "إرسال القائمة",
+      "listSent": "تم إرسال القائمة",
+      "needItem": "أضف صنفًا واحدًا على الأقل.",
+      "saveFailed": "تعذّر الحفظ.",
+      "loadFailed": "تعذّر تحميل قوائم المشتريات.",
+      "newTemplate": "قالب جديد",
+      "editTemplate": "تعديل القالب",
+      "templateHint": "قائمة تسوق قابلة لإعادة الاستخدام، بدون عميل أو تاريخ.",
+      "templateNamePlaceholder": "مثال: تسوق الأسبوع — بروتين عالي",
+      "templateSaved": "تم حفظ القالب",
+      "templateDeleted": "تم حذف القالب",
+      "needTemplateName": "أعطِ هذا القالب اسمًا.",
+      "untitledTemplate": "قالب بدون اسم",
+      "emptyTemplates": "لا توجد قوالب بعد",
+      "emptyTemplatesHint": "احفظ قائمة تكتبها كثيرًا، ثم ابدأ منها في المرة القادمة بدل إعادة كتابتها.",
+      "startFromTemplate": "ابدأ من قالب",
+      "saveAsTemplate": "احفظ هذه كقالب"
+    }
+  },
+  "gym": {
+    "classPrompt": {
+      "title": "كيف سارت هذه الحصة؟",
+      "reportIssue": "الإبلاغ عن مشكلة في الحصة"
+    },
+    "coachBookings": {
+      "subtitle": "التمارين الحضورية · للعرض فقط",
+      "loadFailed": "تعذّر تحميل بيانات هذا المدرب.",
+      "emptyHint": "التمارين الأونلاين لا تظهر هنا — فهي لا تستخدم الجيم.",
+      "empty": {
+        "upcoming": "لا توجد تمارين حضورية قادمة",
+        "pending": "لا توجد تمارين حضورية قيد الانتظار",
+        "completed": "لا توجد تمارين حضورية مكتملة"
+      }
+    },
+    "coaches": {
+      "subtitle": "فريقك وتمارينهم والتوظيف",
+      "browse": "تصفح المدربين",
+      "tab": {
+        "roster": "مدربيني",
+        "sessions": "التمارين",
+        "hiring": "التوظيف"
+      }
+    },
+    "tour": {
+      "title": "جولة ٣٦٠°",
+      "subtitle": "ما يراه الزوار عند استكشاف جيمك",
+      "empty": "لا توجد جولة بعد",
+      "loadFailed": "تعذّر تحميل جولتك.",
+      "emptyHint": "يقوم فريق FitLink بإعداد الجولات. تواصل معنا وسنصوّر جيمك وننشر الجولة."
+    },
+    "detail": {
+      "loadFailed": "تعذّر تحميل بيانات هذا الجيم.",
+      "about": "عن هذا الجيم",
+      "building": "رقم المبنى",
+      "street": "الشارع",
+      "area": "المنطقة",
+      "location": "الموقع",
+      "viewOnMaps": "عرض على خرائط جوجل"
+    },
+    "attendance": {
+      "title": "الحضور",
+      "subtitle": "من حضر، ومن استمر",
+      "loadFailed": "تعذّر تحميل بيانات الحضور.",
+      "noClasses": "لم تُقَم أي حصص في هذه الفترة، فلا يوجد حضور لعرضه.",
+      "noMemberships": "لم تنتهِ أي عضويات في هذه الفترة، فلا يوجد ما يُجدَّد بعد.",
+      "turnoutSentence": "ممن حجزوا حصة حضروا فعلًا",
+      "turnoutFootnote": "نسبة حضور {{percent}}٪",
+      "noShows": "{{count}} لم يحضروا",
+      "renewSentence": "من الأعضاء اشتروا مجددًا بعد انتهاء عضويتهم",
+      "didntReturn": "{{count}} لم يعودوا",
+      "popularClasses": "أكثر الحصص إقبالًا",
+      "noRegistrations": "لا توجد تسجيلات في الحصص بعد",
+      "noRegistrationsHint": "بمجرد أن يبدأ العملاء بالتسجيل، ستظهر هنا أكثر حصصك ازدحامًا.",
+      "scheduleClass": "جدولة حصة"
+    },
+    "browseCoaches": {
+      "title": "تصفح المدربين",
+      "subtitle": "ابحث عن مدربين لدعوتهم أو التواصل معهم",
+      "namePlaceholder": "اسم المدرب",
+      "minRating": "أقل تقييم",
+      "openSlotsOnly": "من لديهم مواعيد متاحة فقط",
+      "specialty": "التخصص",
+      "anySpecialty": "أي تخصص",
+      "empty": "لا يوجد مدربون",
+      "emptyHint": "جرّب اسمًا أو مدينة أو تخصصًا مختلفًا.",
+      "generalFitness": "لياقة عامة",
+      "offersOnline": "يقدّم تمارين أونلاين"
+    },
+    "myCoaches": {
+      "subtitle": "المدربون التابعون لجيمك",
+      "loadFailed": "تعذّر تحميل مدربيك.",
+      "removed": "تمت إزالة المدرب",
+      "removeFailed": "تعذّرت إزالة هذا المدرب.",
+      "empty": "لا يوجد مدربون تابعون بعد",
+      "emptyHint": "أضف مدربًا لجيمك وستظهر تمارينه هنا.",
+      "generatePackage": "إنشاء باقة",
+      "manageSessions": "إدارة التمارين"
+    },
+    "assignments": {
+      "title": "الإسناد التلقائي",
+      "subtitle": "العملاء الذين تركوا لك اختيار مدربهم",
+      "coach": "المدرب",
+      "assigned": "تم إسناد المدرب",
+      "assignFailed": "تعذّر إسناد مدرب.",
+      "confirmFailed": "تعذّر التأكيد.",
+      "noPackages": "لا توجد باقات في انتظار الإسناد",
+      "noSessions": "لا توجد تمارين في انتظار الإسناد",
+      "assignCoach": "إسناد مدرب"
+    },
+    "revenue": {
+      "subtitle": "تفصيل دخل جيمك",
+      "pendingClassPayments": "مدفوعات حصص معلّقة",
+      "pendingSessionPayments": "مدفوعات تمارين معلّقة",
+      "deactivationPenalties": "غرامات التعطيل",
+      "total": "إجمالي الإيرادات",
+      "penaltyReceipts": "متحصلات الغرامات",
+      "coachShare": "حصة إيرادات المدربين",
+      "classDeactivationPenalties": "غرامات تعطيل الحصص"
+    },
+    "sessions": {
+      "subtitle": "أدر مواعيد التمارين لمدربيك",
+      "slotsSubtitle": "مواعيد التمارين",
+      "weeklyHours": "ساعات العمل الأسبوعية",
+      "noSlotsOnDay": "لا توجد مواعيد يوم {{day}}",
+      "noSlotsYet": "لا توجد مواعيد بعد",
+      "otherDays": "لدى هذا المدرب مواعيد في أيام أخرى.",
+      "setHoursHint": "حدّد ساعات العمل بالأعلى لتوليدها.",
+      "showEveryDay": "عرض كل الأيام",
+      "setHours": "تحديد ساعات العمل",
+      "bookedOf": "{{booked}}/{{total}} محجوز",
+      "seats": "المقاعد",
+      "bookedLocked": "محجوز — ألغِ التمرين لتحريره",
+      "removeSlot": "إزالة الموعد",
+      "changeFailed": "تعذّر تعديل هذا الموعد.",
+      "slotRemoved": "تمت إزالة الموعد",
+      "removeFailed": "تعذّرت إزالة هذا الموعد.",
+      "allCoaches": "كل المدربين"
+    },
+    "packages": {
+      "subtitle": "أنشئ باقات حضورية لمدربيك",
+      "inPersonPackages": "الباقات الحضورية",
+      "emptyHint": "أنشئ واحدة بالأعلى ليبدأ هذا المدرب في بيعها."
+    },
+    "home": {
+      "title": "لوحة الجيم",
+      "gymFailed": "تعذّر تحميل بيانات جيمك.",
+      "membershipsFailed": "تعذّر تحميل العضويات.",
+      "approvalHint": "لن يظهر جيمك في بحث العملاء حتى تتم الموافقة عليه.",
+      "membershipRevenue": "{{amount}} من العضويات",
+      "classRevenue": "{{amount}} من الحصص",
+      "breakdown": "التفاصيل ←",
+      "classAttendance": "حضور الحصص",
+      "retention": "نسبة الاستمرار",
+      "signups": "{{count}} تسجيل",
+      "viewAttendance": "عرض الحضور",
+      "noClassesHint": "ضع حصة في الجدول وسيبدأ العملاء بالتسجيل.",
+      "classFull": "{{taken}}/{{total}} ممتلئ",
+      "viewAllClasses": "عرض كل الحصص",
+      "memberships": "العضويات",
+      "noTiersHint": "أنشئ فئة عضوية ليتمكن العملاء من شراء عضوية في جيمك.",
+      "activeMembers": "الأعضاء النشطون",
+      "tiersOnSale": "الفئات المعروضة",
+      "allTiersOff": "كل الفئات موقوفة — لا يمكن لأحد شراء عضوية الآن.",
+      "offSale": "موقوفة عن البيع",
+      "days": "{{count}} يوم"
+    },
+    "classes": {
+      "coachAssigned": "تم إسناد المدرب — في انتظار موافقته",
+      "coachUnassigned": "تم إلغاء إسناد المدرب",
+      "assignFailed": "تعذّر إسناد هذا المدرب.",
+      "capacityUpdated": "تم تحديث السعة",
+      "capacityFailed": "تعذّر تحديث السعة.",
+      "deactivated": "تم تعطيل الحصة — واسترداد المبالغ للعملاء",
+      "deactivateFailed": "تعذّر تعطيل هذه الحصة.",
+      "chooseCoach": "اختر مدربًا لهذه الحصة.",
+      "scheduled": "تمت جدولة الحصة",
+      "createFailed": "تعذّر إنشاء الحصة.",
+      "scheduleTitle": "جدولة حصة",
+      "className": "اسم الحصة",
+      "classNamePlaceholder": "مثال: هيت، يوجا، سبينينج",
+      "totalSlots": "إجمالي الأماكن",
+      "autoAssign": "إسناد تلقائي لأي مدرب متاح",
+      "chooseCoachOption": "اختر مدربًا…",
+      "scheduling": "جارٍ الجدولة…",
+      "scheduleClass": "جدولة الحصة",
+      "upcoming": "الحصص القادمة",
+      "noneScheduled": "لا توجد حصص مجدولة",
+      "slotsOpen": "{{available}}/{{total}} متاح",
+      "editCapacity": "تعديل السعة",
+      "coachNamed": "المدرب: {{name}}",
+      "assignCoach": "إسناد مدرب",
+      "unassigned": "غير مُسند",
+      "hideRegistrants": "إخفاء المسجلين ↑",
+      "viewRegistrants": "عرض المسجلين ←",
+      "noRegistrants": "لم يسجّل أحد بعد.",
+      "completed": "الحصص المكتملة",
+      "hideAttendees": "إخفاء الحاضرين ↑",
+      "viewAttendees": "عرض الحاضرين ←",
+      "nobodyRegistered": "لم يسجّل أحد.",
+      "deactivateTitle": "تعطيل هذه الحصة؟",
+      "deactivateBody": "سيُسترد المبلغ كاملًا للعملاء المسجلين وسيتم إخطارهم.",
+      "keepClass": "إبقاء الحصة",
+      "deactivating": "جارٍ التعطيل…"
+    },
+    "memberships": {
+      "subtitle": "بِع اشتراكات زمنية للدخول إلى جيمك",
+      "newTier": "فئة عضوية جديدة",
+      "tierName": "اسم الفئة",
+      "tierNamePlaceholder": "شهري غير محدود",
+      "description": "الوصف (اختياري)",
+      "descriptionPlaceholder": "دخول كامل للجيم، وكل الحصص مشمولة",
+      "includeClasses": "تضمين الحصص",
+      "includeClassesHint": "أعضاء هذه الفئة يمكنهم حجز حصصك مجانًا بدلًا من الدفع لكل حصة.",
+      "coversWholeGym": "العضوية تغطي جيمك بالكامل — يمكن للأعضاء الحجز مع أي من مدربيك.",
+      "createTier": "إنشاء فئة العضوية",
+      "yourTiers": "فئات عضويتك",
+      "noTiers": "لا توجد فئات عضوية بعد",
+      "createOne": "أنشئ فئة",
+      "classesIncluded": "الحصص مشمولة",
+      "sessionsOnly": "التمارين فقط",
+      "purchases": "المشتريات",
+      "tierCreated": "تم إنشاء الفئة",
+      "createFailed": "تعذّر إنشاء فئة العضوية.",
+      "tierDeleted": "تم حذف الفئة",
+      "deleteFailed": "تعذّر حذف هذه الفئة.",
+      "tierActivated": "تم تفعيل الفئة",
+      "tierDeactivated": "تم إيقاف الفئة",
+      "deleteTitle": "حذف «{{name}}»؟",
+      "deleteMessage": "هذا يحذف الفئة نهائيًا — لا يمكن إعادة تفعيلها لاحقًا. العملاء الذين اشتروها بالفعل لن يتأثروا، والفئة التي سبق بيعها لا يمكن حذفها أصلًا.",
+      "noActive": "لا توجد اشتراكات نشطة",
+      "noCompleted": "لا توجد اشتراكات منتهية"
+    },
+    "positions": {
+      "subtitle": "انشر وظائف وراجع الطلبات",
+      "browseProfiles": "تصفح ملفات المدربين ←",
+      "postTitle": "نشر وظيفة",
+      "jobTitle": "المسمى الوظيفي",
+      "jobTitlePlaceholder": "مدرب قوة وتحمل",
+      "specialtyOptional": "التخصص (اختياري)",
+      "coachesNeeded": "عدد المدربين المطلوب",
+      "posting": "جارٍ النشر…",
+      "post": "نشر الوظيفة",
+      "yours": "وظائفك",
+      "empty": "لم تنشر أي وظائف بعد",
+      "emptyHint": "انشر وظيفة ليتقدّم المدربون، أو ادعُهم مباشرة.",
+      "hideApplicants": "إخفاء المتقدمين ↑",
+      "viewApplicants": "عرض المتقدمين ←",
+      "hideBrowse": "إخفاء تصفح المدربين ↑",
+      "browseCoaches": "تصفح المدربين ←",
+      "close": "إغلاق الوظيفة",
+      "noApplications": "لا توجد طلبات بعد.",
+      "nameOrCity": "الاسم أو المدينة",
+      "general": "عام",
+      "invite": "دعوة",
+      "searchHint": "ابحث عن مدربين لدعوتهم لهذه الوظيفة.",
+      "invitedLabel": "المدعوون",
+      "posted": "تم نشر الوظيفة",
+      "createFailed": "تعذّر إنشاء الوظيفة.",
+      "closed": "تم إغلاق الوظيفة",
+      "closeFailed": "تعذّر إغلاق الوظيفة.",
+      "reviewed": "تمت مراجعة الطلب",
+      "invited": "تم إرسال الدعوة",
+      "inviteFailed": "تعذّر إرسال الدعوة.",
+      "closeTitle": "إغلاق «{{name}}»؟",
+      "closeMessage": "هذه الوظيفة ستتوقف عن استقبال الطلبات وستُزال من قائمة وظائفك. لا يمكن إعادة فتحها — سيلزمك نشرها من جديد.",
+      "inviteTitle": "دعوة {{name}}",
+      "inviteLabel": "الرسالة (عرّف بجيمك والوظيفة)"
+    },
+    "profile": {
+      "title": "ملف الجيم",
+      "managedBy": "يديره {{name}}",
+      "saved": "تم حفظ الملف",
+      "saveFailed": "تعذّر حفظ الملف.",
+      "settingFailed": "تعذّر حفظ هذا الإعداد.",
+      "splitFailed": "تعذّر حفظ نسبة التقسيم.",
+      "coverUpdated": "تم تحديث صورة الغلاف",
+      "coverFailed": "تعذّر رفع صورة الغلاف.",
+      "dismissed": "تم التجاهل",
+      "changeCoverAria": "تغيير صورة الغلاف",
+      "addCoverAria": "إضافة صورة غلاف",
+      "uploading": "جارٍ الرفع…",
+      "changeCover": "تغيير الغلاف",
+      "addCover": "إضافة غلاف",
+      "manage": "الإدارة",
+      "coachPackages": "باقات المدربين",
+      "coachPackagesHint": "باقات حصص يمكن للعملاء شراؤها من مدربيك",
+      "randomAssignments": "الإسناد التلقائي",
+      "randomAssignmentsHint": "حجوزات تنتظر أن تختار لها مدربًا",
+      "tour": "جولة ٣٦٠°",
+      "tourHint": "صور بانورامية تظهر في صفحة جيمك",
+      "schedulingPaused": "جدولة الحصص متوقفة حتى تسوية هذا المبلغ.",
+      "payNow": "ادفع الآن",
+      "penaltyExplainer": "تعطيل حصة مجدولة قبل موعدها بأقل من ساعتين يترتب عليه غرامة ثابتة ١٠٠ ج.م تُخصم من هذا الرصيد. وإذا كان التعطيل مبرَّرًا، يمكنك التظلّم على أي غرامة بالأسفل.",
+      "compensationReceived": "التعويضات المستلمة",
+      "editDetails": "تعديل البيانات",
+      "bioPlaceholder": "نبذة قصيرة يراها العملاء في صفحة جيمك",
+      "savedLabel": "تم الحفظ",
+      "coachAssignment": "إسناد المدربين",
+      "coachAssignmentHint": "كيف تُسند التمارين والحصص لمدرب عندما لا يختار العميل مدربًا، أو عندما لا تسند أنت مدربًا عند إنشاء الحصة؟",
+      "autoAssign": "إسناد تلقائي",
+      "autoAssignHint": "عشوائي وفوري",
+      "manual": "يدوي",
+      "manualHint": "سأختار بنفسي",
+      "individualPricing": "سعر التمرين الفردي",
+      "individualPricingHint": "هذا هو السعر الحضوري لجميع مدربيك — ويظل بإمكانهم تحديد سعرهم الخاص للتمارين الأونلاين.",
+      "payout": "حصة المدرب من التمارين",
+      "payoutHint": "اختر أحد مدربيك وحدّد النسبة التي يحتفظ بها من سعر كل تمرين. يحتفظ جيمك بالباقي. ينطبق هذا على كل تمرين يتقاضى عنه أجرًا، بما في ذلك التمارين الأونلاين التي يحدد سعرها بنفسه.",
+      "noCoachesYet": "لا يوجد مدربون تابعون بعد — وظّف مدربًا أولًا وسيظهر هنا.",
+      "selectCoach": "اختر مدربًا…",
+      "keepsPercent": "يحتفظ بـ {{percent}}٪",
+      "coachKeeps": "حصة المدرب",
+      "percentPlaceholder": "مثال: ٦٠",
+      "perSession": "٪ لكل تمرين",
+      "splitExample": "في تمرين فردي بـ {{total}}، يحصل المدرب على {{coach}} ويحتفظ جيمك بـ {{gym}}.",
+      "saveSplit": "حفظ التقسيم",
+      "coverMustBeImage": "اختر صورة — هذا الملف ليس صورة."
+    }
+  },
+  "healthNote": {
+    "INJURY": "إصابة",
+    "MEDICAL": "حالة طبية"
+  },
+  "coachDetail": {
+    "certsFailed": "تعذّر تحميل الشهادات.",
+    "portfolioFailed": "تعذّر تحميل معرض الأعمال.",
+    "reviewsFailed": "تعذّر تحميل المراجعات.",
+    "independent": "مستقل",
+    "worksAt": "يعمل في {{name}}",
+    "gymAffiliated": "تابع لجيم",
+    "noPhone": "لا يوجد رقم هاتف مسجل.",
+    "experience": "الخبرة",
+    "years_zero": "لا توجد خبرة",
+    "years_one": "سنة واحدة",
+    "years_two": "سنتان",
+    "years_few": "{{count}} سنوات",
+    "years_many": "{{count}} سنة",
+    "years_other": "{{count}} سنة",
+    "gymAffiliation": "الانتماء لجيم",
+    "reviews": "المراجعات",
+    "noReviews": "لا توجد مراجعات مكتوبة بعد.",
+    "specialties": "التخصصات",
+    "certifications": "الشهادات",
+    "view": "عرض ←",
+    "certsVerified": "جميع الشهادات موثّقة من إدارة FitLink.",
+    "portfolio": "معرض الأعمال",
+    "portfolioPhoto": "صورة من معرض الأعمال"
+  },
+  "sessionType": {
+    "INDIVIDUAL": "فردي (حضوري)",
+    "ONLINE": "أونلاين",
+    "ASSESSMENT_IN_PERSON": "تقييم (حضوري)",
+    "ASSESSMENT_ONLINE": "تقييم (أونلاين)",
+    "IN_PERSON": "حضوري",
+    "desc": {
+      "INDIVIDUAL": "تمرين فردي حضوري",
+      "ONLINE": "تدريب عن بُعد",
+      "ASSESSMENT_IN_PERSON": "تقييم لياقة مبدئي حضوري",
+      "ASSESSMENT_ONLINE": "تقييم لياقة مبدئي أونلاين"
+    }
+  },
+  "activity": {
+    "SEDENTARY": {
+      "label": "قليل الحركة",
+      "blurb": "تمرين قليل أو معدوم"
+    },
+    "LIGHTLY_ACTIVE": {
+      "label": "نشاط خفيف",
+      "blurb": "تمرين خفيف ١–٣ أيام أسبوعيًا"
+    },
+    "MODERATELY_ACTIVE": {
+      "label": "نشاط متوسط",
+      "blurb": "تمرين متوسط ٣–٥ أيام أسبوعيًا"
+    },
+    "VERY_ACTIVE": {
+      "label": "نشاط عالٍ",
+      "blurb": "تمرين شاق ٦–٧ أيام أسبوعيًا"
+    }
+  },
+  "promo": {
+    "code": "كود الخصم",
+    "apply": "تطبيق",
+    "invalid": "كود خصم غير صالح.",
+    "validateFailed": "تعذّر التحقق من كود الخصم."
+  },
+  "reports": {
+    "exportPdf": "تصدير PDF",
+    "loyaltyPerks": "مكافآت الولاء"
+  },
+  "filters": {
+    "searchClient": "ابحث باسم العميل",
+    "allDays": "كل الأيام",
+    "active": "نشط",
+    "completed": "منتهي",
+    "expiringSoon": "على وشك الانتهاء",
+    "noMatches": "لا أحد يطابق هذا البحث."
+  },
+  "packageClients": {
+    "title": "عملاء على باقاتك",
+    "gymTitle": "عملاء على باقات هذا المدرب",
+    "empty": "لا أحد يحمل إحدى هذه الباقات بعد.",
+    "sessionsLeft": "متبقٍ {{remaining}} من {{total}} حصة",
+    "until": "وصول حتى {{date}}"
+  },
+  "diet": {
+    "bucket": {
+      "UPCOMING": "القادمة",
+      "COMPLETED": "المكتملة",
+      "UNUSED": "غير المستخدمة"
+    },
+    "meal": {
+      "BREAKFAST": "الفطار",
+      "LUNCH": "الغداء",
+      "DINNER": "العشاء",
+      "SNACK": "وجبة خفيفة"
+    },
+    "unit": {
+      "GRAM": "جم",
+      "ML": "مل",
+      "PIECE": "قطعة",
+      "SERVING": "حصة",
+      "CUP": "كوب",
+      "TBSP": "ملعقة كبيرة",
+      "TSP": "ملعقة صغيرة",
+      "OZ": "أونصة"
+    }
+  },
+  "grocery": {
+    "title": "المشتريات",
+    "subtitle": "قائمة واحدة كل يوم — من مدربك أو من عندك",
+    "pickDay": "اختر يومًا",
+    "emptyDay": "لا توجد مشتريات لهذا اليوم بعد.",
+    "writeMyOwn": "أكتب قائمتي",
+    "askCoach": "اطلب من {{name}}",
+    "fromCoach": "من {{name}}",
+    "ownList": "قائمتك",
+    "progress": "تم شراء {{bought}} من {{total}}",
+    "openDay": "افتح هذا اليوم",
+    "markShopped": "تم الشراء",
+    "markedShopped": "تم تسجيل الشراء",
+    "editList": "تعديل",
+    "deleted": "تم الحذف",
+    "copyToDay": "استخدمها في يوم آخر",
+    "copied": "تم النسخ إلى ذلك اليوم",
+    "unusedHint": "مرّ هذا اليوم دون تسجيل الشراء، لذا لا يمكن تعديله — لكن يمكنك استخدام القائمة في يوم آخر.",
+    "awaitingCoach": "في انتظار {{name}} لكتابة قائمتك.",
+    "cancelRequest": "إلغاء الطلب",
+    "requestCancelled": "تم إلغاء الطلب",
+    "listTitle": "قائمة مشترياتك — {{date}}",
+    "listHint": "اكتب ما تحتاج شراءه، وعلّم على كل صنف أثناء التسوق.",
+    "listPastHint": "تسجيل تسوق تم بالفعل، لذا ستُحفظ كمكتملة.",
+    "dayTitle": "الاسم (اختياري)",
+    "dayTitlePlaceholder": "مثال: تسوق الأسبوع",
+    "dayNotes": "ملاحظات (اختياري)",
+    "item": "الصنف",
+    "itemPlaceholder": "مثال: زبادي يوناني",
+    "category": "القسم",
+    "brand": "الماركة (اختياري)",
+    "brandPlaceholder": "مثال: جهينة",
+    "quantity": "الكمية",
+    "unit": "الوحدة",
+    "notesOptional": "ملاحظات (اختياري)",
+    "notesPlaceholder": "مثال: العبوة الكبيرة",
+    "addItem": "إضافة صنف",
+    "needItem": "أضف صنفًا واحدًا على الأقل.",
+    "saveList": "حفظ",
+    "listSaved": "تم الحفظ",
+    "saveFailed": "تعذّر حفظ هذه القائمة.",
+    "loadFailed": "تعذّر تحميل قوائم مشترياتك.",
+    "actionFailed": "لم تنجح العملية.",
+    "requestTitle": "اطلب من مدربك — {{date}}",
+    "requestHint": "سيكتب مدربك قائمة هذا اليوم. أضف ما يجب أن يعرفه.",
+    "requestNote": "ملاحظة (اختياري)",
+    "requestNotePlaceholder": "مثال: التسوق لشخصين، بدون مأكولات بحرية",
+    "sendRequest": "إرسال الطلب",
+    "requestSent": "تم إرسال الطلب",
+    "requestFailed": "تعذّر إرسال الطلب.",
+    "copyTitle": "استخدم هذه القائمة مرة أخرى",
+    "copyHint": "تنسخ الأصناف إلى يوم لم تخطط له بعد، دون أي علامات شراء.",
+    "copyTo": "انسخ إلى",
+    "copyConfirm": "نسخ",
+    "bucket": {
+      "UPCOMING": "قادمة",
+      "COMPLETED": "تم شراؤها",
+      "UNUSED": "غير مستخدمة"
+    },
+    "categoryName": {
+      "PRODUCE": "خضار وفواكه",
+      "PROTEIN": "لحوم وأسماك",
+      "DAIRY": "ألبان وبيض",
+      "BAKERY": "مخبوزات",
+      "GRAINS": "أرز ومكرونة وحبوب",
+      "PANTRY": "بقالة",
+      "FROZEN": "مجمدات",
+      "BEVERAGES": "مشروبات",
+      "SUPPLEMENTS": "مكملات",
+      "OTHER": "أخرى"
+    },
+    "empty": {
+      "UPCOMING": "لا يوجد تخطيط بعد",
+      "COMPLETED": "لم تُشترَ أي قائمة بعد",
+      "UNUSED": "لا توجد قوائم غير مستخدمة"
+    },
+    "emptyHint": {
+      "UPCOMING": "اختر يومًا بالأعلى لكتابة قائمتك أو طلبها من مدربك.",
+      "COMPLETED": "القوائم التي تعلّمها كمشتراة تظهر هنا.",
+      "UNUSED": "الأيام التي مرت دون تسجيل الشراء تظهر هنا."
+    }
+  },
+  "notif": {
+    "account": {
+      "coachApproved": {
+        "title": "تمت الموافقة عليك",
+        "body": "وافقت الإدارة على حسابك كمدرب. يمكنك الآن نشر مواعيدك وبيع الباقات."
+      },
+      "coachRejected": {
+        "title": "لم تتم الموافقة على حسابك",
+        "body": "راجعت الإدارة حسابك كمدرب: {{reason}}"
+      },
+      "gymApproved": {
+        "title": "تمت الموافقة عليك",
+        "body": "وافقت الإدارة على صالتك. يمكنك الآن جدولة الحصص وبيع الاشتراكات."
+      },
+      "gymRejected": {
+        "title": "لم تتم الموافقة على صالتك",
+        "body": "راجعت الإدارة صالتك: {{reason}}"
+      },
+      "suspendedIndefinite": {
+        "title": "تم إيقاف حسابك",
+        "body": "أوقفت الإدارة حسابك: {{reason}}"
+      },
+      "suspendedUntil": {
+        "title": "تم إيقاف حسابك",
+        "body": "أوقفت الإدارة حسابك حتى {{date}}: {{reason}}"
+      }
+    },
+    "appeal": {
+      "approved": {
+        "title": "تم قبول التظلم",
+        "body": "تم قبول تظلمك. أُعيد {{amount}} ج.م إلى رصيدك."
+      },
+      "rejected": {
+        "title": "تم رفض التظلم",
+        "body": "تمت مراجعة تظلمك ورفضه. {{notes}}"
+      },
+      "compensationReversed": {
+        "title": "تم سحب التعويض",
+        "body": "تم قبول تظلم على رسوم إلغاء متأخر كنت قد عُوّضت عنها، لذلك تم سحب {{amount}} ج.م."
+      }
+    },
+    "booking": {
+      "created": {
+        "title": "حجز جديد",
+        "body": "حجز {{client}} معك يوم {{date}} الساعة {{time}}."
+      },
+      "cancelledByClient": {
+        "title": "تم إلغاء الحجز",
+        "body": "ألغى {{client}} جلسته يوم {{date}}."
+      },
+      "reminderClient": {
+        "title": "تذكير بالجلسة",
+        "body": "جلستك مع {{coach}} تبدأ الساعة {{time}}."
+      },
+      "reminderCoach": {
+        "title": "تذكير بالجلسة",
+        "body": "جلستك مع {{client}} تبدأ الساعة {{time}}."
+      }
+    },
+    "cash": {
+      "sessionConfirmed": {
+        "title": "تم تأكيد الدفع",
+        "body": "تم تأكيد دفعتك النقدية لجلسة يوم {{date}}."
+      },
+      "sessionCancelled": {
+        "title": "تم إلغاء الجلسة",
+        "body": "لم يتم تأكيد دفعتك النقدية لجلسة يوم {{date}}، لذلك أُلغي الحجز."
+      },
+      "classConfirmed": {
+        "title": "تم تأكيد الدفع",
+        "body": "تم تأكيد دفعتك النقدية لحصة \"{{class}}\"."
+      },
+      "classCancelled": {
+        "title": "تم إلغاء التسجيل",
+        "body": "لم يتم تأكيد دفعتك النقدية لحصة \"{{class}}\"، لذلك أُلغي مكانك."
+      }
+    },
+    "cert": {
+      "approved": {
+        "title": "تمت الموافقة على الشهادة",
+        "body": "تمت الموافقة على شهادتك \"{{title}}\"."
+      },
+      "nutritionApproved": {
+        "title": "تمت الموافقة على الشهادة",
+        "body": "تمت الموافقة على شهادة التغذية. يمكنك الآن بيع باقات تتضمن خطة غذائية وكتابة تلك الخطط."
+      },
+      "rejected": {
+        "title": "تم رفض الشهادة",
+        "body": "تم رفض شهادتك \"{{title}}\": {{reason}}"
+      }
+    },
+    "class": {
+      "assigned": {
+        "title": "تم إسناد حصة جديدة",
+        "body": "أسندت صالتك إليك حصة \"{{class}}\" يوم {{date}}. ستجدها في حصصك القادمة."
+      },
+      "assignedNeedsResponse": {
+        "title": "تم إسناد حصة جديدة",
+        "body": "أسندت صالتك إليك حصة \"{{class}}\" يوم {{date}}. اقبلها أو ارفضها من حصصي."
+      },
+      "cancelledByGym": {
+        "title": "تم إلغاء الحصة",
+        "body": "ألغت الصالة حصة \"{{class}}\". تم رد المبلغ بالكامل."
+      },
+      "registered": {
+        "title": "تسجيل جديد في حصة",
+        "body": "سجّل {{client}} في حصة \"{{class}}\" يوم {{date}}."
+      },
+      "registrationCancelled": {
+        "title": "إلغاء تسجيل في حصة",
+        "body": "ألغى {{client}} مكانه في حصة \"{{class}}\" يوم {{date}}."
+      }
+    },
+    "credit": {
+      "added": {
+        "title": "تمت إضافة رصيد",
+        "body": "تمت إضافة {{amount}} ج.م إلى رصيدك بعد {{reason}}."
+      },
+      "used": {
+        "title": "تم استخدام الرصيد",
+        "body": "تم خصم {{amount}} ج.م من رصيدك مقابل {{reason}}."
+      },
+      "redeemed": {
+        "title": "تم صرف الرصيد",
+        "body": "تم صرف {{amount}} ج.م من رصيدك في فيتلينك."
+      }
+    },
+    "diet": {
+      "requested": {
+        "title": "طلب خطة غذائية",
+        "body": "طلب منك {{client}} خطة غذائية ليوم {{date}}."
+      },
+      "planReady": {
+        "title": "خطتك الغذائية جاهزة",
+        "body": "كتب {{coach}} خطتك الغذائية ليوم {{date}}."
+      },
+      "planDeclined": {
+        "title": "تم رفض الخطة الغذائية",
+        "body": "لم يتمكن {{coach}} من كتابة خطتك ليوم {{date}}: {{reason}}"
+      }
+    },
+    "grocery": {
+      "requested": {
+        "title": "طلب قائمة مشتريات",
+        "body": "طلب منك {{client}} قائمة مشتريات ليوم {{date}}."
+      },
+      "listReady": {
+        "title": "قائمة المشتريات جاهزة",
+        "body": "كتب {{coach}} قائمة مشترياتك ليوم {{date}}."
+      },
+      "listDeclined": {
+        "title": "تم رفض قائمة المشتريات",
+        "body": "تعذّر على {{coach}} كتابة قائمتك ليوم {{date}}: {{reason}}"
+      }
+    },
+    "dispute": {
+      "resolved": {
+        "title": "تم حل البلاغ",
+        "body": "راجعت الإدارة بلاغك وتم حله. {{notes}}"
+      },
+      "resolvedRefund": {
+        "title": "تم حل البلاغ",
+        "body": "راجعت الإدارة بلاغك ووافقت على استرداد — احصل عليه من رصيدي. {{notes}}"
+      }
+    },
+    "hiring": {
+      "positionFilled": {
+        "title": "تحديث بشأن التقديم",
+        "body": "تم شغل وظيفة '{{position}}' في {{gym}}."
+      },
+      "applicationUpdated": {
+        "title": "تحديث بشأن التقديم",
+        "body": "تم تحديث تقديمك لوظيفة '{{position}}' في {{gym}}."
+      }
+    },
+    "inquiry": {
+      "received": {
+        "title": "طلب تدريب جديد",
+        "body": "يرغب {{coach}} في العمل معك. افتح الطلبات من صفحتك للرد."
+      }
+    },
+    "invitation": {
+      "received": {
+        "title": "دعوة من صالة",
+        "body": "دعتك {{gym}} للانضمام إليها. افتح التوظيف للقبول أو الرفض."
+      }
+    },
+    "loyalty": {
+      "earned": {
+        "title": "حصلت على نقاط ولاء",
+        "body": "حصلت على {{points}} نقطة ولاء مقابل {{reason}} — لديك الآن {{total}}."
+      }
+    },
+    "membership": {
+      "added": {
+        "title": "تمت إضافة الاشتراك",
+        "body": "أصبح \"{{tier}}\" في {{gym}} ضمن اشتراكاتي."
+      },
+      "activated": {
+        "title": "تم تفعيل الاشتراك",
+        "body": "تم تأكيد دفعتك النقدية لـ \"{{tier}}\". اشتراكك مفعّل الآن."
+      },
+      "notActivated": {
+        "title": "لم يتم تفعيل الاشتراك",
+        "body": "لم يتم تأكيد دفعتك النقدية لـ \"{{tier}}\"، لذلك أُلغي الشراء."
+      },
+      "purchaseExpired": {
+        "title": "انتهت صلاحية شراء الاشتراك",
+        "body": "لم يتم تأكيد دفعتك النقدية لـ \"{{tier}}\" في الوقت المحدد، لذلك انتهت صلاحية الشراء."
+      }
+    },
+    "package": {
+      "added": {
+        "title": "تمت إضافة الباقة",
+        "body": "أصبحت \"{{package}}\" مع {{coach}} ضمن باقاتي."
+      },
+      "activated": {
+        "title": "تم تفعيل الباقة",
+        "body": "تم تأكيد دفعتك النقدية لـ \"{{package}}\". الباقة جاهزة للاستخدام."
+      },
+      "notActivated": {
+        "title": "لم يتم تفعيل الباقة",
+        "body": "لم يتم تأكيد دفعتك النقدية لـ \"{{package}}\"، لذلك أُلغي الشراء."
+      },
+      "purchaseExpired": {
+        "title": "انتهت صلاحية شراء الباقة",
+        "body": "لم يتم تأكيد دفعتك النقدية لـ \"{{package}}\" في الوقت المحدد، لذلك انتهت صلاحية الشراء."
+      },
+      "sessionCancelledLate": {
+        "title": "إلغاء متأخر لجلسة من باقة",
+        "body": "ألغى عميل جلسة مدفوعة من باقة داخل مدة الإلغاء. اختر إعادة الجلسة أو احتسابها."
+      }
+    },
+    "penalty": {
+      "lateCancellationClient": {
+        "title": "رسوم إلغاء متأخر",
+        "body": "ألغيت قبل أقل من ساعتين من موعد البدء، لذلك أُضيفت رسوم {{amount}} ج.م إلى حسابك."
+      },
+      "lateCancellationCoach": {
+        "title": "إلغاء متأخر",
+        "body": "ألغى عميل جلسة معك قبل أقل من ساعتين من موعد البدء. تمت إضافة {{amount}} ج.م إلى رصيدك."
+      },
+      "lateCancellationGym": {
+        "title": "إلغاء متأخر",
+        "body": "ألغى عميل تسجيله في حصة قبل أقل من ساعتين من موعد البدء. تمت إضافة {{amount}} ج.م إلى رصيدك."
+      },
+      "unpaidCashSessionClient": {
+        "title": "رسوم نقدية غير مدفوعة",
+        "body": "لم تصل دفعتك النقدية البالغة {{amount}} ج.م لجلسة يوم {{date}}، لذلك تم خصمها من حسابك."
+      },
+      "unpaidCashClassClient": {
+        "title": "رسوم نقدية غير مدفوعة",
+        "body": "لم تصل دفعتك النقدية البالغة {{amount}} ج.م لحصة \"{{class}}\"، لذلك تم خصمها من حسابك."
+      },
+      "unpaidCashCoach": {
+        "title": "تم تعويض نقدية غير مدفوعة",
+        "body": "لم يدفع أحد العملاء نقدًا مقابل جلسته. تمت إضافة {{amount}} ج.م إلى رصيدك لتغطيتها."
+      },
+      "unpaidCashGym": {
+        "title": "تم تعويض نقدية غير مدفوعة",
+        "body": "لم يدفع أحد العملاء نقدًا مقابل مكانه في الحصة. تمت إضافة {{amount}} ج.م إلى رصيد صالتك لتغطيتها."
+      },
+      "sessionCreditReturnedClient": {
+        "title": "تم إرجاع رصيد الجلسة",
+        "body": "لم تتضمن جلستك أونلاين خطة تمارين، لذلك أُعيدت الجلسة إلى باقتك."
+      },
+      "sessionCreditReturnedCoach": {
+        "title": "تم إرجاع الجلسة للعميل",
+        "body": "جلسة أونلاين قدّمتها لم تتضمن خطة تمارين، لذلك أُعيد رصيد الجلسة للعميل."
+      },
+      "missingPlanRefundClient": {
+        "title": "استرداد لغياب خطة التمارين",
+        "body": "لم تتضمن جلستك أونلاين خطة تمارين، لذلك أُضيف {{amount}} ج.م إلى رصيدك."
+      },
+      "missingPlanFeeCoach": {
+        "title": "رسوم غياب خطة التمارين",
+        "body": "جلسة أونلاين قدّمتها لم تتضمن خطة تمارين، لذلك خُصم {{amount}} ج.م من حسابك."
+      },
+      "coachCancellationFee": {
+        "title": "رسوم إلغاء جلسة",
+        "body": "ألغيت جلسة مؤكدة، لذلك أُضيفت رسوم {{amount}} ج.م إلى حسابك."
+      },
+      "classDeactivationFee": {
+        "title": "رسوم إلغاء حصة",
+        "body": "ألغيت \"{{class}}\" قبل أقل من ساعتين من موعد بدايتها، لذلك أُضيفت رسوم إلى حسابك."
+      }
+    },
+    "reschedule": {
+      "requested": {
+        "title": "طلب تغيير موعد",
+        "body": "تم اقتراح موعد جديد لجلستك يوم {{date}}. راجعه ورد عليه."
+      },
+      "approved": {
+        "title": "تم قبول تغيير الموعد",
+        "body": "تمت الموافقة على الموعد الجديد الذي اقترحته لجلسة يوم {{date}}."
+      },
+      "rejected": {
+        "title": "تم رفض تغيير الموعد",
+        "body": "تم رفض الموعد الجديد الذي اقترحته. يبقى موعد الجلسة الأصلي كما هو."
+      },
+      "sessionTypeChanged": {
+        "title": "تغيّر نوع الجلسة",
+        "body": "تغيّرت طريقة تقديم جلستك."
+      },
+      "paymentTaken": {
+        "title": "دفعة تغيير الموعد",
+        "body": "تم خصم {{amount}} ج.م مقابل نقل جلستك إلى {{slot}}."
+      },
+      "refund": {
+        "title": "استرداد تغيير الموعد",
+        "body": "أُعيد {{amount}} ج.م إلى رصيدك مقابل نقل جلستك إلى {{slot}}."
+      }
+    },
+    "waitlist": {
+      "spotOpened": {
+        "title": "ظهر مكان شاغر",
+        "body": "أصبح المكان الذي كنت تنتظره متاحًا. أمامك {{minutes}} دقيقة لتأكيده."
+      }
+    },
+    "workout": {
+      "planAssigned": {
+        "title": "خطة التمارين جاهزة",
+        "body": "أضاف {{coach}} خطة تمارين لجلستك يوم {{date}}."
+      },
+      "requested": {
+        "title": "طلب خطة تمارين",
+        "body": "طلب منك {{client}} خطة تمارين لجلسته الأونلاين يوم {{date}}."
+      }
+    }
+  }
+}

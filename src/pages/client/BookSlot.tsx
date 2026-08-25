@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Calendar } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
@@ -11,6 +13,8 @@ import { ApiError } from '../../api/client'
 import type { AvailabilitySlotResponse } from '../../types'
 
 export function ClientBookSlot() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { coachProfileId } = useParams()
   const navigate = useNavigate()
   const [slots, setSlots] = useState<AvailabilitySlotResponse[]>([])
@@ -24,7 +28,7 @@ export function ClientBookSlot() {
     bookingsApi
       .listOpenSlots(Number(coachProfileId))
       .then(setSlots)
-      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load open slots.'))
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : t('reschedule.loadFailed')))
       .finally(() => setLoading(false))
   }, [coachProfileId, reloadKey])
 
@@ -37,20 +41,20 @@ export function ClientBookSlot() {
 
   return (
     <div className="flex flex-col h-full">
-      <TopHeader title="Select Date & Time" subtitle="Pick an open slot this coach has set" />
+      <TopHeader title={t('client.bookSlot.title')} subtitle={t('client.bookSlot.subtitle')} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 flex-1">
         {loading ? (
           <SkeletonList rows={3} />
         ) : slots.length === 0 ? (
-          <EmptyState icon={<Calendar className="w-6 h-6 text-brand" />} title="No open slots"
-            description="This coach hasn't opened any availability yet."
-            action={{ label: 'Find another coach', to: '/client/explore' }} />
+          <EmptyState icon={<Calendar className="w-6 h-6 text-brand" />} title={t('client.bookSlot.noSlots')}
+            description={t('client.bookSlot.noSlotsHint')}
+            action={{ label: t('client.bookSlot.findAnother'), to: '/client/explore' }} />
         ) : (
           Object.entries(byDate).map(([date, daySlots]) => (
             <div key={date} className="mb-5">
               <p className="font-semibold text-ink-900 mb-2">
-                {new Date(date).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
+                {fmt.date(date, { weekday: 'long', month: 'long', day: 'numeric' })}
               </p>
               <div className="grid grid-cols-3 gap-2">
                 {daySlots.map((slot) => (
@@ -67,7 +71,7 @@ export function ClientBookSlot() {
                     <span className={`block text-[10px] font-normal leading-tight ${
                       selected?.id === slot.id ? 'text-on-fill' : 'text-ink-400'
                     }`}>
-                      {slot.deliveryMode === 'ONLINE' ? 'Online' : 'In person'}
+                      {t(slot.deliveryMode === 'ONLINE' ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
                     </span>
                   </button>
                 ))}
@@ -90,12 +94,12 @@ export function ClientBookSlot() {
               state: {
                 slot: selected,
                 sessionType: online ? 'ONLINE' : 'INDIVIDUAL',
-                sessionLabel: online ? 'Online' : 'Individual (In Person)',
+                sessionLabel: online ? t('deliveryMode.online') : t('client.bookSlot.individualInPerson'),
               },
             })
           }}
         >
-          Continue
+          {t('client.bookSlot.continue')}
         </Button>
       </div>
     </div>

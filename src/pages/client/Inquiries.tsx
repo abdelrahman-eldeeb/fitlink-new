@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Mail } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { Badge, statusTone } from '../../components/Badge'
+import { StatusBadge } from '../../components/Badge'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { SkeletonList } from '../../components/Skeleton'
@@ -16,6 +18,8 @@ import { ApiError } from '../../api/client'
 /** Client-side "coach inquiries" — mirrors CoachInvitations, but for
  *  coaches reaching out to a client instead of gyms reaching out to a coach. */
 export function ClientInquiries() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { profileId } = useAuth()
   const [inquiries, setInquiries] = useState<InquiryResponse[]>([])
   const { showToast } = useToast()
@@ -27,7 +31,7 @@ export function ClientInquiries() {
   function load() {
     if (!profileId) return
     inquiriesApi.listForClient(profileId).then(setInquiries)
-      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load your inquiries.'))
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : t('client.inquiries.loadFailed')))
       .finally(() => setLoading(false))
   }
 
@@ -38,10 +42,10 @@ export function ClientInquiries() {
     setError(null)
     try {
       await inquiriesApi.respond(id, decision)
-      showToast('Response sent')
+      showToast(t('client.inquiries.responseSent'))
       load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not respond.')
+      setError(err instanceof ApiError ? err.message : t('client.inquiries.respondFailed'))
     } finally {
       setBusyId(null)
     }
@@ -51,21 +55,21 @@ export function ClientInquiries() {
   // shape loads, instead of blanking to a centred spinner.
   if (loading) return (
     <div>
-      <TopHeader title="Coach Inquiries" subtitle="Coaches interested in working with you" />
+      <TopHeader title={t('client.inquiries.title')} subtitle={t('client.inquiries.subtitle')} />
       <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
     </div>
   )
 
   return (
     <div>
-      <TopHeader title="Coach Inquiries" subtitle="Coaches interested in working with you" />
+      <TopHeader title={t('client.inquiries.title')} subtitle={t('client.inquiries.subtitle')} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); load() }} />}
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
         {inquiries.length === 0 ? (
-          <EmptyState icon={<Mail className="w-6 h-6 text-brand" />} title="No inquiries yet"
-            description="Coaches can reach out to you directly to introduce their services."
-            action={{ label: 'Find a coach', to: '/client/explore' }} />
+          <EmptyState icon={<Mail className="w-6 h-6 text-brand" />} title={t('client.inquiries.empty')}
+            description={t('client.inquiries.emptyHint')}
+            action={{ label: t('client.home.findCoach'), to: '/client/explore' }} />
         ) : (
           <div className="space-y-3 mt-3">
             {inquiries.map(inq => (
@@ -76,18 +80,18 @@ export function ClientInquiries() {
                     <Link to={`/client/coach/${inq.coachProfileId}`} className="text-xs text-ink-500 font-medium underline">
                       View coach profile →
                     </Link>
-                    <p className="text-xs text-ink-500">{new Date(inq.sentAt).toLocaleDateString()}</p>
+                    <p className="text-xs text-ink-500">{fmt.date(inq.sentAt)}</p>
                   </div>
-                  <Badge tone={statusTone(inq.status)}>{inq.status}</Badge>
+                  <StatusBadge status={inq.status} />
                 </div>
                 {inq.message && <p className="text-sm text-ink-700 mb-3">"{inq.message}"</p>}
                 {inq.status === 'PENDING' && (
                   <div className="flex gap-2">
                     <Button className="flex-1 h-11" disabled={busyId === inq.id} onClick={() => respond(inq.id, 'ACCEPTED')}>
-                      Accept
+                      {t('client.inquiries.accept')}
                     </Button>
                     <Button variant="outline" className="flex-1 h-11" disabled={busyId === inq.id} onClick={() => respond(inq.id, 'DECLINED')}>
-                      Decline
+                      {t('client.inquiries.decline')}
                     </Button>
                   </div>
                 )}

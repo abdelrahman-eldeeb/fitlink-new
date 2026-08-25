@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
@@ -36,6 +38,8 @@ function currentTimeStr() {
 const SLOT_CANCEL_NOTICE_HOURS = 6
 
 export function CoachAvailability() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { profileId } = useAuth()
   const [slots, setSlots]           = useState<AvailabilitySlotResponse[]>([])
   const [loading, setLoading]       = useState(true)
@@ -71,7 +75,7 @@ export function CoachAvailability() {
     },
     [profileId],
     { types: [] as SessionTypeResponse[], existing: [] as PricingResponse[], gymAffiliated: false },
-    'Could not load your pricing.',
+    t('coach.availability.pricingFailed'),
   )
 
   useEffect(() => {
@@ -130,7 +134,7 @@ export function CoachAvailability() {
       await bookingsApi.cancelSlot(profileId, slotId)
       setSlots(prev => prev.filter(x => x.id !== slotId))
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not cancel that slot.')
+      setError(err instanceof ApiError ? err.message : t('coach.availability.cancelFailed'))
     } finally {
       setCancellingId(null)
     }
@@ -146,7 +150,7 @@ export function CoachAvailability() {
       return
     }
     if (endTime <= startTime) {
-      setError('End time must be after start time.')
+      setError(t('coach.availability.endAfterStart'))
       return
     }
 
@@ -160,9 +164,9 @@ export function CoachAvailability() {
         deliveryMode: gymAffiliated ? 'ONLINE' : deliveryMode,
       })
       setSlotDate(''); setStartTime(''); setEndTime('')
-      showToast('Slot added')
+      showToast(t('coach.availability.slotAdded'))
       await loadAll()
-    } catch (e: any) { setError(e?.message || 'Could not add slot.') }
+    } catch (e: any) { setError(e?.message || t('coach.availability.addFailed')) }
     finally { setAddingSlot(false) }
   }
 
@@ -175,14 +179,14 @@ export function CoachAvailability() {
         .filter(t => prices[t.id] && parseFloat(prices[t.id]) > 0)
         .map(t => ({ sessionTypeId: t.id, priceEgp: parseFloat(prices[t.id]) }))
       await sessionTypesApi.saveCoachPricing(profileId, entries)
-      showToast('Pricing saved')
-    } catch (e: any) { setError(e?.message || 'Could not save pricing.') }
+      showToast(t('coach.availability.pricingSaved'))
+    } catch (e: any) { setError(e?.message || t('coach.availability.pricingSaveFailed')) }
     finally { setSavingPrices(false) }
   }
 
   return (
     <div>
-      <TopHeader title="Availability & Pricing" showBack={false} />
+      <TopHeader title={t('coach.availability.title')} showBack={false} />
       <div className="px-5 space-y-4 pb-8">
 
         {error && <ErrorBanner message={error} />}
@@ -195,39 +199,41 @@ export function CoachAvailability() {
         <Link to="/coach/packages" className="block">
           <Card padded={false} className="overflow-hidden">
             <div className="w-full flex items-center justify-between px-4 py-3.5">
-              <span className="font-semibold text-ink-900">Packages</span>
-              <ChevronRight className="w-4 h-4 text-ink-400" />
+              <span className="font-semibold text-ink-900">{t('coach.availability.packages')}</span>
+              <ChevronRight className="w-4 h-4 text-ink-400 rtl-mirror" />
             </div>
           </Card>
         </Link>
 
         {/* Session Pricing */}
         {sessionTypes.length > 0 && (
-          <CollapsibleSection title="Session Pricing">
+          <CollapsibleSection title={t('coach.availability.sessionPricing')}>
             <p className="text-xs text-ink-500 mb-3 pt-3">
-              Set your price per session type. Clients will see this before booking.
+              {t('coach.availability.pricingHint')}
             </p>
             <div className="space-y-3">
-                {sessionTypes.map(t => {
-                  const gymSet = gymAffiliated && isIndividualSessionType(t.name)
+                {/* `st`, not `t` — the loop variable used to shadow the
+                    translator that this block now needs. */}
+                {sessionTypes.map(st => {
+                  const gymSet = gymAffiliated && isIndividualSessionType(st.name)
                   return (
-                    <div key={t.id} className="flex items-center gap-3">
+                    <div key={st.id} className="flex items-center gap-3">
                       <span className="text-sm text-ink-700 flex-1">
-                        {t.name}
-                        {gymSet && <span className="block text-xs text-ink-400">Set by your gym</span>}
+                        {st.name}
+                        {gymSet && <span className="block text-xs text-ink-400">{t('coach.availability.setByGym')}</span>}
                       </span>
                       {gymSet ? (
                         <span className="text-sm font-medium text-ink-500">
-                          {prices[t.id] ? `EGP ${prices[t.id]}` : 'Not set yet'}
+                          {prices[st.id] ? fmt.egpWhole(Number(prices[st.id])) : t('coach.availability.notSetYet')}
                         </span>
                       ) : (
                         <>
-                          <span className="text-xs text-ink-400">EGP</span>
+                          <span className="text-xs text-ink-400">{t('coach.availability.currencyPrefix')}</span>
                           <input type="number" min="0" step="0.01"
-                            value={prices[t.id] ?? ''}
-                            onChange={e => setPrices(p => ({ ...p, [t.id]: e.target.value }))}
+                            value={prices[st.id] ?? ''}
+                            onChange={e => setPrices(p => ({ ...p, [st.id]: e.target.value }))}
                             placeholder="0.00"
-                            className="w-24 h-9 px-2 text-right rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
+                            className="w-24 h-9 px-2 text-end rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                         </>
                       )}
                     </div>
@@ -235,7 +241,7 @@ export function CoachAvailability() {
                 })}
               </div>
             <Button fullWidth className="mt-4" loading={savingPrices} onClick={handleSavePricing}>
-              {savingPrices ? 'Saving…' : 'Save Pricing'}
+              {savingPrices ? t('common.saving') : t('coach.availability.savePricing')}
             </Button>
           </CollapsibleSection>
         )}
@@ -243,7 +249,7 @@ export function CoachAvailability() {
         {/* Weekly working hours — the normal way to publish availability. The
             single-slot form below is for one-off additions. */}
         {profileId && (
-          <CollapsibleSection title="Weekly Working Hours">
+          <CollapsibleSection title={t('coach.availability.weeklyHours')}>
             <WorkingHoursEditor
               coachProfileId={profileId}
               onlineOnly={gymAffiliated}
@@ -253,10 +259,10 @@ export function CoachAvailability() {
         )}
 
         {/* Add Slot */}
-        <CollapsibleSection title="Add a One-Off Slot">
+        <CollapsibleSection title={t('coach.availability.addOneOff')}>
           <div className="space-y-3 pt-3">
               <div>
-                <label className="text-xs font-medium text-ink-700 mb-1 block">Date</label>
+                <label className="text-xs font-medium text-ink-700 mb-1 block">{t('client.classPay.date')}</label>
                 <input type="date" value={slotDate}
                   onChange={e => { setSlotDate(e.target.value); setStartTime(''); setEndTime('') }}
                   min={todayStr()}
@@ -265,14 +271,14 @@ export function CoachAvailability() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-medium text-ink-700 mb-1 block">
-                    Start{isToday && <span className="text-ink-400"> (after {currentTimeStr()})</span>}
+                    {t('coach.availability.start')}{isToday && <span className="text-ink-400"> {t('coach.availability.afterTime', { time: currentTimeStr() })}</span>}
                   </label>
                   <input type="time" value={startTime} min={minTime}
                     onChange={e => setStartTime(e.target.value)}
                     className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-ink-700 mb-1 block">End</label>
+                  <label className="text-xs font-medium text-ink-700 mb-1 block">{t('coach.availability.end')}</label>
                   <input type="time" value={endTime}
                     min={startTime || minTime}
                     onChange={e => setEndTime(e.target.value)}
@@ -284,16 +290,15 @@ export function CoachAvailability() {
                   their in-person hours are generated by the gym. */}
               {gymAffiliated ? (
                 <p className="text-xs text-ink-500 bg-ink-50 rounded-xl px-3 py-2">
-                  These are <span className="font-semibold">online</span> slots. Your gym
-                  schedules your in-person sessions.
+                  {t('coach.availability.onlineOnlyNote')}
                 </p>
               ) : (
                 <div>
-                  <label className="text-xs font-medium text-ink-700 mb-1 block">Delivered</label>
+                  <label className="text-xs font-medium text-ink-700 mb-1 block">{t('coach.availability.delivered')}</label>
                   <div className="flex gap-2">
                     {([
-                      { v: 'IN_PERSON', label: 'In person' },
-                      { v: 'ONLINE', label: 'Online' },
+                      { v: 'IN_PERSON', label: t('deliveryMode.inPerson') },
+                      { v: 'ONLINE', label: t('deliveryMode.online') },
                     ] as const).map(o => (
                       <button key={o.v} type="button"
                         onClick={() => setDeliveryMode(o.v)}
@@ -311,7 +316,7 @@ export function CoachAvailability() {
 
               <div>
                 <label className="text-xs font-medium text-ink-700 mb-1 block">
-                  Clients per slot
+                  {t('workingHours.clientsPerSlot')}
                 </label>
                 <input type="number" min={1} value={slotMaxClients}
                   onChange={e => setSlotMaxClients(e.target.value)}
@@ -320,16 +325,16 @@ export function CoachAvailability() {
 
             <Button fullWidth disabled={addingSlot || !slotDate || !startTime || !endTime}
               onClick={handleAddSlot}>
-              {addingSlot ? 'Adding…' : 'Add Slot'}
+              {addingSlot ? t('coach.availability.adding') : t('coach.availability.addSlot')}
             </Button>
           </div>
         </CollapsibleSection>
 
         {/* Upcoming Slots — pick a date, then see the times generated for it */}
-        <CollapsibleSection title="Upcoming Slots">
+        <CollapsibleSection title={t('coach.availability.upcomingSlots')}>
           <div className="pt-3">
           {loading ? <SkeletonList rows={3} /> : slots.length === 0 ? (
-            <p className="text-sm text-ink-500">No open slots — add one above.</p>
+            <p className="text-sm text-ink-500">{t('coach.availability.noSlots')}</p>
           ) : (
             <>
               <div className="flex gap-2 mb-3">
@@ -340,7 +345,7 @@ export function CoachAvailability() {
                 >
                   {upcomingDates.map(d => (
                     <option key={d} value={d}>
-                      {new Date(d).toLocaleDateString(undefined, {
+                      {fmt.date(d, {
                         weekday: 'long', month: 'short', day: 'numeric',
                       })}
                     </option>
@@ -354,15 +359,15 @@ export function CoachAvailability() {
                   onChange={e => setModeFilter(e.target.value as '' | 'IN_PERSON' | 'ONLINE')}
                   className="h-10 px-2 rounded-xl border border-ink-200 text-sm bg-surface outline-none focus:border-border-brand flex-shrink-0"
                 >
-                  <option value="">All</option>
-                  <option value="IN_PERSON">In person</option>
-                  <option value="ONLINE">Online</option>
+                  <option value="">{t('common.all')}</option>
+                  <option value="IN_PERSON">{t('deliveryMode.inPerson')}</option>
+                  <option value="ONLINE">{t('deliveryMode.online')}</option>
                 </select>
               </div>
 
               {slotsForUpcomingDate.length === 0 && (
                 <p className="text-sm text-ink-500 mb-2">
-                  No {modeFilter === 'ONLINE' ? 'online' : 'in-person'} slots on this day.
+                  {t(modeFilter === 'ONLINE' ? 'coach.availability.noOnlineToday' : 'coach.availability.noInPersonToday')}
                 </p>
               )}
 
@@ -383,7 +388,7 @@ export function CoachAvailability() {
                               ? 'text-indigo-700 bg-indigo-50'
                               : 'text-ink-600 bg-ink-100'
                           }`}>
-                            {s.deliveryMode === 'ONLINE' ? 'Online' : 'In person'}
+                            {t(s.deliveryMode === 'ONLINE' ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
                           </span>
                           {/* Seats taken out of seats offered, rather than a bare
                               "Open" that says nothing about how full it is. */}
@@ -402,7 +407,7 @@ export function CoachAvailability() {
                         <Link
                           to={`/coach/bookings?slotId=${s.id}`}
                           className="text-xs font-semibold text-brand mt-2 inline-block">
-                          View {s.bookedCount === 1 ? 'booking' : 'bookings'} →
+                          {t('coach.availability.viewBookings', { count: s.bookedCount })}
                         </Link>
                       )}
                       {cancellable ? (
@@ -410,7 +415,7 @@ export function CoachAvailability() {
                           disabled={cancellingId === s.id}
                           onClick={() => handleCancelSlot(s.id)}
                           className="text-xs font-semibold text-red-600 mt-2 disabled:opacity-60">
-                          {cancellingId === s.id ? 'Cancelling…' : 'Cancel slot'}
+                          {cancellingId === s.id ? t('coach.availability.cancelling') : t('coach.availability.cancelSlot')}
                         </button>
                       ) : (
                         <p className="text-[11px] text-ink-400 mt-2">

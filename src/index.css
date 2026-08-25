@@ -220,6 +220,42 @@ body {
   outline-offset: 2px;
 }
 
+/* ---------------------------------------------------------------------------
+   Right-to-left support.
+
+   Layout direction comes from <html dir>, set by LanguageContext (and by the
+   pre-paint snippet in index.html so the first frame is already correct). The
+   app is built almost entirely from flex + gap, which mirrors on its own, so
+   what is left here is the handful of things `dir` alone does not fix.
+
+   Note what is deliberately NOT here: `.app-shell` / `.app-page` keep physical
+   padding-left/right for env(safe-area-inset-*). Those insets describe the
+   physical notch and rounded corners, which do not move when text direction
+   does — making them logical would put the landscape notch padding on the
+   wrong side in Arabic.
+   ------------------------------------------------------------------------- */
+
+/* Arabic gets its own family; everything else keeps Inter exactly as before. */
+html[lang='ar'] body {
+  font-family: 'Noto Sans Arabic', 'Inter', system-ui, sans-serif;
+}
+
+/* Icons that encode a direction — a back arrow, a "drill in" chevron — point
+   the other way in RTL. Applied by the icon components themselves (Icons.tsx)
+   so every call site inherits it. Icons whose meaning is not directional (a
+   star, a clock, a dumbbell) must NOT get this class. */
+[dir='rtl'] .rtl-mirror {
+  transform: scaleX(-1);
+}
+
+/* Numeric and Latin runs (prices, times, "EGP 250.00", phone numbers) inside
+   Arabic paragraphs are laid out by the Unicode bidi algorithm, which needs to
+   know the paragraph is RTL to place them correctly. Isolating them keeps a
+   trailing digit from jumping to the wrong end of the line. */
+[dir='rtl'] .bidi-isolate {
+  unicode-bidi: isolate;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

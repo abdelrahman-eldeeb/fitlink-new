@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { ClipboardList } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -7,19 +9,21 @@ import { TextField } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
+import { PackageClientsList } from '../../components/PackageClientsList'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { packagesApi } from '../../api/packages'
 import { coachesApi } from '../../api/coaches'
+import { certificationsApi } from '../../api/certifications'
 import { ApiError } from '../../api/client'
-import type { CoachPackageResponse, ClientPackageResponse, PackageType } from '../../types'
-
-function formatEGP(p: number | string) {
-  return `EGP ${parseFloat(String(p)).toFixed(2)}`
-}
+import type {
+  CoachPackageResponse, ClientPackageResponse, PackageType, NutritionEligibilityResponse,
+} from '../../types'
 
 export function CoachPackages() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { profileId } = useAuth()
   const [packages, setPackages] = useState<CoachPackageResponse[]>([])
   const { showToast } = useToast()
@@ -28,6 +32,11 @@ export function CoachPackages() {
   const [name, setName] = useState('')
   const [packageType, setPackageType] = useState<PackageType>('SESSION_COUNT')
   const [onlineOnly, setOnlineOnly] = useState(false)
+  const [includesDietPlan, setIncludesDietPlan] = useState(false)
+  /** Null until the eligibility call lands; the toggle only appears for a coach
+   *  whose nutrition certificate has been approved, since the server refuses
+   *  the flag from anyone else. */
+  const [nutrition, setNutrition] = useState<NutritionEligibilityResponse | null>(null)
   const [sessionCount, setSessionCount] = useState('10')
   const [durationDays, setDurationDays] = useState('30')
   const [price, setPrice] = useState('')
@@ -46,10 +55,10 @@ export function CoachPackages() {
     try {
       if (received) await packagesApi.confirmPayment(clientPackageId)
       else await packagesApi.rejectPayment(clientPackageId)
-      showToast(received ? 'Payment confirmed' : 'Payment rejected')
+      showToast(t(received ? 'coach.packages.paymentConfirmed' : 'coach.packages.paymentRejected'))
       setPendingPayments(prev => prev.filter(p => p.id !== clientPackageId))
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not record that decision.')
+      setError(err instanceof ApiError ? err.message : t('coach.packages.decisionFailed'))
     } finally {
       setPayBusyId(null)
     }
@@ -60,18 +69,9 @@ export function CoachPackages() {
     packagesApi.listForCoach(profileId).then(setPackages)
     packagesApi.listPendingPaymentsForCoach(profileId).then(setPendingPayments).catch(() => {})
     coachesApi.getById(profileId).then(c => setIsGymAffiliated(c.affiliatedGymId != null))
+    certificationsApi.nutritionEligibility(profileId).then(setNutrition).catch(() => {})
   }
   useEffect(load, [profileId])
-
-  // Anything a coach places here is online when they're gym-affiliated (the gym
-  // places their in-person packages instead), otherwise it follows the toggle.
-  const isOnlinePackage = isGymAffiliated || onlineOnly
-
-  // Online coaching is sold as a period of access, never a session tally — the
-  // backend rejects the combination, so keep the form from offering it.
-  useEffect(() => {
-    if (isOnlinePackage) setPackageType('TIME_BASED')
-  }, [isOnlinePackage])
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
@@ -87,12 +87,13 @@ export function CoachPackages() {
         // Gym-affiliated coaches can only place online packages themselves —
         // the gym places in-person ones on their behalf.
         isOnline: isGymAffiliated ? true : onlineOnly,
+        includesDietPlan,
       })
-      showToast('Package created')
-      setName(''); setPrice('')
+      showToast(t('coach.packages.created'))
+      setName(''); setPrice(''); setIncludesDietPlan(false)
       load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not create package.')
+      setError(err instanceof ApiError ? err.message : t('coach.packages.createFailed'))
     } finally {
       setSubmitting(false)
     }
@@ -102,10 +103,10 @@ export function CoachPackages() {
     setBusyId(id)
     try {
       await packagesApi.reactivate(id)
-      showToast('Package back on sale')
+      showToast(t('coach.packages.reactivated'))
       load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not reactivate.')
+      setError(err instanceof ApiError ? err.message : t('coach.packages.reactivateFailed'))
     } finally {
       setBusyId(null)
     }
@@ -118,13 +119,13 @@ export function CoachPackages() {
     try {
       await packagesApi.delete(deletePkg.id)
       setDeletePkg(null)
-      showToast('Package deleted')
+      showToast(t('coach.packages.deleted'))
       load()
     } catch (err) {
       // Refusal because clients already bought it is the interesting case, and
       // the server's message is the one that says what to do instead.
       setDeletePkg(null)
-      setError(err instanceof ApiError ? err.message : 'Could not delete that package.')
+      setError(err instanceof ApiError ? err.message : t('coach.packages.deleteFailed'))
     } finally {
       setDeleting(false)
     }
@@ -134,10 +135,10 @@ export function CoachPackages() {
     setBusyId(id)
     try {
       await packagesApi.deactivate(id)
-      showToast('Package deactivated')
+      showToast(t('coach.packages.deactivated'))
       load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not deactivate.')
+      setError(err instanceof ApiError ? err.message : t('coach.packages.deactivateFailed'))
     } finally {
       setBusyId(null)
     }
@@ -145,7 +146,7 @@ export function CoachPackages() {
 
   return (
     <div>
-      <TopHeader title="Packages" subtitle="Sell session bundles or time-based access" />
+      <TopHeader title={t('coach.availability.packages')} subtitle={t('coach.packages.subtitle')} />
       <div className="px-5 space-y-4 pb-6">
         {error && <ErrorBanner message={error} />}
 
@@ -159,12 +160,11 @@ export function CoachPackages() {
         )}
 
 
-        <CollapsibleSection title={`Cash Payments${pendingPayments.length ? ` (${pendingPayments.length})` : ''}`}>
+        <CollapsibleSection title={`${t('coach.packages.cashPayments')}${pendingPayments.length ? ` (${pendingPayments.length})` : ''}`}>
           <div className="pt-3">
             {pendingPayments.length === 0 ? (
               <p className="text-sm text-ink-500">
-                Nothing waiting. A package bought with cash lands here and only activates
-                once you confirm the money arrived.
+                {t('coach.packages.noCashWaiting')}
               </p>
             ) : (
               <div className="space-y-2">
@@ -172,19 +172,18 @@ export function CoachPackages() {
                   <Card key={p.id} className="border-amber-200 bg-amber-50">
                     <p className="font-semibold text-ink-900">{p.packageName}</p>
                     <p className="text-xs text-ink-500 mt-0.5">
-                      {p.clientName} · EGP {Number(p.pricePaid).toFixed(2)} in cash
-                      
+                      {t('coach.packages.clientPaidCash', { name: p.clientName, amount: fmt.egp(Number(p.pricePaid)) })}
                     </p>
                     <div className="flex gap-2 mt-3">
                       <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, true)}
                         className="flex-1 h-10 rounded-pill bg-brand-fill text-on-fill text-sm font-semibold
                                    disabled:opacity-60">
-                        {payBusyId === p.id ? 'Saving…' : 'Payment received'}
+                        {payBusyId === p.id ? t('common.saving') : t('coach.packages.paymentReceived')}
                       </button>
                       <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, false)}
                         className="flex-1 h-10 rounded-pill border border-ink-200 text-ink-700 text-sm
                                    font-semibold disabled:opacity-60">
-                        Not paid
+                        {t('coach.packages.notPaid')}
                       </button>
                     </div>
                   </Card>
@@ -194,36 +193,31 @@ export function CoachPackages() {
           </div>
         </CollapsibleSection>
 
-        <CollapsibleSection title="New package" open={newOpen} onOpenChange={setNewOpen}>
+        <CollapsibleSection title={t('coach.packages.newPackage')} open={newOpen} onOpenChange={setNewOpen}>
           <form onSubmit={handleCreate} className="space-y-3 pt-3">
-            <TextField label="Package name" required value={name} onChange={e => setName(e.target.value)}
-              placeholder="10-Session Strength Bundle" />
+            <TextField label={t('coach.packages.name')} required value={name} onChange={e => setName(e.target.value)}
+              placeholder={t('coach.packages.namePlaceholder')} />
 
             <div className="flex gap-2">
-              {(['SESSION_COUNT', 'TIME_BASED'] as PackageType[]).map(t => {
-                const locked = isOnlinePackage && t === 'SESSION_COUNT'
-                return (
-                  <button key={t} type="button" disabled={locked}
-                    onClick={() => setPackageType(t)}
-                    className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
-                      packageType === t ? 'bg-brand-fill text-on-fill border-border-brand'
-                        : locked ? 'border-ink-200 text-ink-400'
-                        : 'border-ink-300 text-ink-700'
-                    }`}>
-                    {t === 'SESSION_COUNT' ? 'Session bundle' : 'Time-based'}
-                  </button>
-                )
-              })}
+              {/* Both shapes sell online as well as in person — a session
+                  bundle is what makes an online package comparable on price to
+                  an in-person one. (`pt`, not `t`: the loop variable used to
+                  shadow the translator.) */}
+              {(['SESSION_COUNT', 'TIME_BASED'] as PackageType[]).map(pt => (
+                <button key={pt} type="button"
+                  onClick={() => setPackageType(pt)}
+                  className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
+                    packageType === pt ? 'bg-brand-fill text-on-fill border-border-brand'
+                      : 'border-ink-300 text-ink-700'
+                  }`}>
+                  {t(pt === 'SESSION_COUNT' ? 'coach.packages.sessionBundle' : 'coach.packages.timeBased')}
+                </button>
+              ))}
             </div>
-            {isOnlinePackage && (
-              <p className="text-xs text-ink-500 -mt-1">
-                Online packages are time-based only — clients buy a period of access.
-              </p>
-            )}
 
             {!isGymAffiliated && (
               <div className="flex gap-2">
-                {[{ label: 'In-person', value: false }, { label: 'Online', value: true }].map(o => (
+                {[{ label: t('deliveryMode.inPerson'), value: false }, { label: t('deliveryMode.online'), value: true }].map(o => (
                   <button key={o.label} type="button" onClick={() => setOnlineOnly(o.value)}
                     className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
                       onlineOnly === o.value ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
@@ -235,27 +229,56 @@ export function CoachPackages() {
             )}
 
             {packageType === 'SESSION_COUNT' ? (
-              <TextField label="Number of sessions" type="number" min={1} required
+              <TextField label={t('coach.packages.numberOfSessions')} type="number" min={1} required
                 value={sessionCount} onChange={e => setSessionCount(e.target.value)} />
             ) : (
-              <TextField label="Access duration (days)" type="number" min={1} required
+              <TextField label={t('coach.packages.durationDays')} type="number" min={1} required
                 value={durationDays} onChange={e => setDurationDays(e.target.value)} />
             )}
 
-            <TextField label="Price (EGP)" type="number" min={0} step="0.01" required
+            <TextField label={t('coach.packages.priceEgp')} type="number" min={0} step="0.01" required
               value={price} onChange={e => setPrice(e.target.value)} placeholder="2000" />
 
+            {/* Only offered to a coach who is actually cleared to write diet
+                plans — the alternative is a checkbox that always fails on
+                submit. Uncertified coaches see where their certificate stands
+                on the Diet plans screen instead. */}
+            {nutrition?.canApplyDietPlans && (
+              <label className="flex items-start gap-2 text-sm text-ink-700">
+                <input type="checkbox" checked={includesDietPlan}
+                  onChange={e => setIncludesDietPlan(e.target.checked)}
+                  className="w-4 h-4 mt-0.5" />
+                <span>
+                  {t('coach.packages.includesDietPlan')}
+                  <span className="block text-xs text-ink-500">
+                    {t('coach.packages.includesDietPlanHint')}
+                  </span>
+                </span>
+              </label>
+            )}
+
             <Button type="submit" fullWidth loading={submitting}>
-              {submitting ? 'Saving…' : 'Create Package'}
+              {submitting ? t('common.saving') : t('coach.packages.create')}
             </Button>
           </form>
         </CollapsibleSection>
 
-        <CollapsibleSection title="Your packages">
+        {/* Who is actually holding these packages, and how much of each is
+            left — the renewal conversation lives next to the offerings that
+            produced it rather than on a separate screen. */}
+        {profileId && (
+          <CollapsibleSection title={t('packageClients.title')}>
+            <div className="pt-3">
+              <PackageClientsList coachProfileId={profileId} />
+            </div>
+          </CollapsibleSection>
+        )}
+
+        <CollapsibleSection title={t('coach.packages.yours')}>
           <div className="pt-3">
           {packages.length === 0 ? (
-            <EmptyState icon={<ClipboardList className="w-6 h-6 text-brand" />} title="No packages yet"
-              action={{ label: 'Create a package', onClick: () => setNewOpen(true) }} />
+            <EmptyState icon={<ClipboardList className="w-6 h-6 text-brand" />} title={t('client.packages.empty')}
+              action={{ label: t('coach.packages.createOne'), onClick: () => setNewOpen(true) }} />
           ) : (
             <div className="space-y-2">
               {packages.map(p => (
@@ -267,36 +290,36 @@ export function CoachPackages() {
                         <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-pill ${
                           p.isOnline ? 'bg-surface-tint-2 text-brand' : 'bg-ink-100 text-ink-600'
                         }`}>
-                          {p.isOnline ? 'Online' : 'In-person'}
+                          {t(p.isOnline ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
                         </span>
                       </div>
                       <p className="text-xs text-ink-500">
                         {p.packageType === 'SESSION_COUNT'
-                          ? `${p.sessionCount} sessions`
-                          : `${p.durationDays} days access`}
+                          ? t('client.packagePay.sessionCount', { count: p.sessionCount ?? 0 })
+                          : t('client.packagePay.daysAccess', { count: p.durationDays ?? 0 })}
                       </p>
-                      <p className="text-sm font-semibold text-brand mt-1">{formatEGP(p.price)}</p>
+                      <p className="text-sm font-semibold text-brand mt-1">{fmt.egp(Number(p.price))}</p>
                     </div>
-                    <div className="text-right flex-shrink-0">
+                    <div className="text-end flex-shrink-0">
                       {p.isActive ? (
                         <button onClick={() => handleDeactivate(p.id)} disabled={busyId === p.id}
                           className="text-xs text-red-600 font-semibold">
-                          {busyId === p.id ? 'Saving…' : 'Deactivate'}
+                          {busyId === p.id ? t('common.saving') : t('coach.packages.deactivate')}
                         </button>
                       ) : (
                         <>
-                          <span className="block text-xs text-ink-400 font-medium">Inactive</span>
+                          <span className="block text-xs text-ink-400 font-medium">{t('coach.packages.inactive')}</span>
                           <button onClick={() => handleReactivate(p.id)} disabled={busyId === p.id}
                             className="text-xs text-brand font-semibold mt-0.5">
-                            {busyId === p.id ? 'Saving…' : 'Reactivate'}
+                            {busyId === p.id ? t('common.saving') : t('coach.packages.reactivate')}
                           </button>
                         </>
                       )}
                       {/* Deactivate pauses sales; this is for one you never
                           want back on the list. */}
                       <button onClick={() => setDeletePkg(p)} disabled={busyId === p.id}
-                        className="block ml-auto text-xs text-ink-400 font-semibold mt-2">
-                        Delete
+                        className="block ms-auto text-xs text-ink-400 font-semibold mt-2">
+                        {t('common.delete')}
                       </button>
                     </div>
                   </div>
@@ -310,9 +333,9 @@ export function CoachPackages() {
 
       <ConfirmModal
         open={deletePkg !== null}
-        title={`Delete "${deletePkg?.name ?? ''}"?`}
-        message="This removes the package for good — it can't be reactivated later. Clients who already bought it aren't affected, and a package that has ever sold can't be deleted at all."
-        confirmLabel="Delete"
+        title={t('coach.packages.deleteTitle', { name: deletePkg?.name ?? '' })}
+        message={t('coach.packages.deleteMessage')}
+        confirmLabel={t('common.delete')}
         destructive
         busy={deleting}
         onCancel={() => setDeletePkg(null)}

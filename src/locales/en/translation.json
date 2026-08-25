@@ -1,0 +1,2407 @@
+{
+  "common": {
+    "currency": {
+      "egp": "EGP {{amount}}"
+    },
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving…",
+    "delete": "Delete",
+    "edit": "Edit",
+    "close": "Close",
+    "goBack": "Go back",
+    "notNow": "Not now",
+    "tryAgain": "Try again",
+    "working": "Working…",
+    "loading": "Loading…",
+    "signOut": "Sign Out",
+    "required": "(required)",
+    "optional": "Optional",
+    "search": "Search",
+    "all": "All",
+    "none": "None",
+    "choose": "Choose…",
+    "submit": "Submit",
+    "submitting": "Submitting…",
+    "approve": "Approve",
+    "reject": "Reject",
+    "view": "View",
+    "remove": "Remove",
+    "add": "Add",
+    "update": "Update",
+    "yes": "Yes",
+    "no": "No",
+    "checkingSession": "Checking your session…",
+    "listSeparator": ", ",
+    "back": "Back",
+    "seeAll": "See all →",
+    "clear": "Clear"
+  },
+  "welcome": {
+    "chooseHighlight": "Choose a highlight",
+    "getStarted": "Get started",
+    "joinAs": "Join as",
+    "haveAccount": "Already have an account? <1>Log in</1>",
+    "slide": {
+      "coach": {
+        "headline": "Discover a great new <1>coach</1>",
+        "body": "Book sessions with certified coaches, in person or online.",
+        "tab": "Discover a great new coach"
+      },
+      "gym": {
+        "headline": "Meet your new favorite <1>gym</1>",
+        "body": "Browse gyms, join a class, and walk through it before you go.",
+        "tab": "Meet your new favorite gym"
+      },
+      "clientBase": {
+        "headline": "Grow your <1>client base</1>",
+        "body": "Get discovered, manage your bookings, and build training plans in one place.",
+        "tab": "Grow your client base"
+      },
+      "growGym": {
+        "headline": "Pack your classes, Grow your <1>gym</1>",
+        "body": "List your gym, hire coaches, and keep your schedule full.",
+        "tab": "Pack your classes, Grow your gym"
+      }
+    },
+    "role": {
+      "client": {
+        "title": "Client",
+        "subtitle": "Find coaches & gyms, book sessions"
+      },
+      "coach": {
+        "title": "Coach",
+        "subtitle": "Get hired, manage clients & plans"
+      },
+      "gym": {
+        "title": "Gym Manager",
+        "subtitle": "List your gym, hire coaches, run classes"
+      }
+    }
+  },
+  "settings": {
+    "theme": {
+      "title": "Dark Mode",
+      "subtitle": "Easier on the eyes in low light",
+      "ariaLabel": "Dark mode"
+    },
+    "language": {
+      "title": "Language",
+      "subtitle": "Choose the language of the app",
+      "option": {
+        "en": "EN",
+        "ar": "العربية"
+      }
+    }
+  },
+  "nav": {
+    "home": "Home",
+    "explore": "Explore",
+    "bookings": "Bookings",
+    "profile": "Profile",
+    "clients": "Clients",
+    "schedule": "Schedule",
+    "earnings": "Earnings",
+    "classes": "Classes",
+    "coaches": "Coaches",
+    "sessions": "Sessions",
+    "revenue": "Revenue",
+    "members": "Members",
+    "slots": "Slots",
+    "hiring": "Hiring"
+  },
+  "auth": {
+    "backToLogin": "Back to login",
+    "field": {
+      "email": "Email",
+      "emailAddress": "Email address",
+      "emailPlaceholder": "you@example.com",
+      "password": "Password",
+      "passwordPlaceholder": "Your password",
+      "newPassword": "New password",
+      "confirmNewPassword": "Confirm new password",
+      "fullName": "Full name",
+      "phone": "Phone number",
+      "dateOfBirth": "Date of birth",
+      "gender": "Gender",
+      "selectGender": "Select gender…",
+      "city": "City",
+      "managerFullName": "Manager full name",
+      "businessName": "Business name",
+      "registrationNumber": "Registration number",
+      "buildingNumber": "Building number",
+      "streetName": "Street name",
+      "area": "Area / District",
+      "governorate": "Governorate",
+      "selectGovernorate": "Select governorate…",
+      "googleMapsLink": "Google Maps link (optional)",
+      "experienceDescription": "Experience description",
+      "bio": "Bio"
+    },
+    "login": {
+      "title": "Welcome back",
+      "subtitle": "Log in to your FitLink account",
+      "continueWithGoogle": "Continue with Google",
+      "checking": "Checking…",
+      "or": "or",
+      "forgotPassword": "Forgot password?",
+      "submit": "Log In",
+      "submitting": "Logging in…",
+      "newHere": "New here? <1>Create an account</1>",
+      "failed": "Could not log in.",
+      "noAccountForDevice": "No account found for this device. Sign up first.",
+      "googleUnavailable": "Google sign-in isn't available right now. Use your email and password instead.",
+      "googleNotConfigured": "Google sign-in isn't set up on this server yet. Use your email and password below."
+    },
+    "link": {
+      "title": "Link your account",
+      "body": "An account already uses <1>{{email}}</1>. Enter its password to link Google to it.",
+      "submit": "Link and sign in",
+      "submitting": "Linking…",
+      "cancel": "Use a different account",
+      "forgot": "Don't remember it? <1>Reset your password</1>"
+    },
+    "forgot": {
+      "title": "Forgot password?",
+      "subtitle": "Enter your email address and we'll send you a link to reset your password.",
+      "submit": "Send reset link",
+      "sending": "Sending…",
+      "sentTitle": "Check your email",
+      "sentBody": "If an account is registered with <1>{{email}}</1>, a password reset link has been sent to your inbox.",
+      "sentHint": "Didn't receive it? Check your spam folder or wait a few minutes before trying again.",
+      "tryDifferent": "Try a different email",
+      "rememberPassword": "Remember your password? <1>Log in</1>",
+      "serverError": "Something went wrong on our end. Please try again."
+    },
+    "reset": {
+      "title": "Set new password",
+      "subtitle": "Choose a strong password for your account.",
+      "submit": "Update password",
+      "updating": "Updating…",
+      "doneTitle": "Password updated",
+      "doneBody": "Your password has been changed successfully.",
+      "loginWithNew": "Log in with new password",
+      "mismatch": "Passwords do not match.",
+      "missingToken": "Missing reset token. Use the link from the reset email.",
+      "noToken": "No reset token found. Please use the link from your reset email.",
+      "failed": "Could not reset password."
+    },
+    "suspended": {
+      "titleTemporary": "Your account has been temporarily suspended",
+      "titlePermanent": "Your account has been disabled",
+      "reason": "Reason",
+      "liftsOn": "Lifts automatically on {{date}}",
+      "mistakeHint": "If you believe this is a mistake, you can submit an appeal below, or get in touch directly.",
+      "yourAppeal": "Your appeal",
+      "previousAppeal": "Previous appeal",
+      "submittedAwaiting": "Submitted {{date}} — awaiting admin review.",
+      "adminResponse": "Admin response: {{notes}}",
+      "appealPlaceholder": "Explain why you believe this suspension should be reconsidered…",
+      "submitAppeal": "Submit Appeal",
+      "appealFailed": "Could not submit your appeal."
+    },
+    "register": {
+      "failed": "Registration failed. Try again.",
+      "create": "Create account",
+      "creating": "Creating account…",
+      "client": {
+        "title": "Join as a Client",
+        "referralNote": "You were invited by a friend — you'll get a welcome discount code after you sign up.",
+        "goalsTitle": "What are your fitness goals? (optional)",
+        "goalsHint": "We'll use these to recommend coaches who specialize in your areas of interest."
+      },
+      "gym": {
+        "title": "Register Your Gym",
+        "subtitle": "Needs admin approval",
+        "submit": "Submit for approval",
+        "managerDetails": "Manager Details",
+        "businessDetails": "Business Details",
+        "address": "Address",
+        "accountSecurity": "Account Security",
+        "pickGender": "Please select a gender.",
+        "pickGovernorate": "Please select a governorate.",
+        "regNumberInvalid": "Registration number: letters, digits, / or - only (3-30 characters).",
+        "regNumberHint": "Letters, digits, / or - only (3-30 characters)"
+      },
+      "coach": {
+        "title": "Join as a Coach",
+        "pickAffiliation": "Please specify whether you are affiliated with a gym.",
+        "pickGym": "Please select a gym or choose \"My gym is not listed\".",
+        "enterGymName": "Please enter your gym name.",
+        "needTrainingHistory": "Add at least one place you have trained, with valid years.",
+        "needCert": "Please attach your certification document.",
+        "needSpecialty": "Select at least one specialty.",
+        "affiliatedQuestion": "Are you affiliated with a gym?",
+        "searchGym": "Search for your gym",
+        "searchGymPlaceholder": "Type gym name or city…",
+        "searching": "Searching…",
+        "select": "Select",
+        "change": "Change",
+        "yourGymName": "Your gym's name",
+        "searchInstead": "← Search gyms on FitLink instead",
+        "notListed": "My gym isn't listed here →",
+        "specialtiesTitle": "What do you specialize in?",
+        "specialtiesHint": "Pick at least one. Clients find you by these.",
+        "certLabel": "Certification document (PDF or photo)",
+        "offersOnline": "I also offer online sessions",
+        "nutritionCertLabel": "Nutrition certification (optional)",
+        "nutritionCertHint": "Reviewed separately and never holds up your approval. Once accepted, you can offer diet plans."
+      }
+    }
+  },
+  "client": {
+    "profile": {
+      "title": "Profile",
+      "myProfile": {
+        "title": "My Profile",
+        "subtitle": "Personal details"
+      },
+      "myProgress": {
+        "title": "My Progress",
+        "subtitle": "Health metrics, weight, notes"
+      },
+      "workouts": {
+        "title": "Completed Workouts",
+        "subtitle": "Log what you actually did each session"
+      },
+      "myBookings": {
+        "title": "My Bookings",
+        "subtitle": "Upcoming and past sessions"
+      },
+      "myCredit": {
+        "title": "My Credit",
+        "subtitle": "Refunds redeemed to your balance",
+        "owing": "{{amount}} — pay to unblock bookings"
+      },
+      "myPackages": {
+        "title": "My Packages",
+        "subtitle": "Session bundles and time-based access"
+      },
+      "myMemberships": {
+        "title": "My Memberships",
+        "subtitle": "Gym membership access"
+      },
+      "inquiries": {
+        "title": "Inquiries",
+        "subtitle": "Coaches who've reached out to you"
+      },
+      "waitlist": {
+        "title": "Waitlist",
+        "subtitle": "Slots and classes you're waiting on"
+      },
+      "loyalty": {
+        "title": "Loyalty Points",
+        "subtitle": "Share your link, earn points",
+        "points_one": "{{count}} loyalty point",
+        "points_other": "{{count}} loyalty points"
+      },
+      "diet": {
+        "title": "My diet",
+        "subtitle": "Coach plans and your own food log"
+      },
+      "grocery": {
+        "title": "My groceries",
+        "subtitle": "Coach lists and your own shopping list"
+      },
+      "reports": {
+        "title": "Reported sessions",
+        "subtitle": "Reports you raised and what came back"
+      }
+    },
+    "home": {
+      "greeting": "Ready to crush your goals today?",
+      "bookSession": "Book a session",
+      "bookClass": "Book a class",
+      "withCoach": "with {{name}}",
+      "atGym": "at {{name}}",
+      "yourCoach": "your coach",
+      "findCoach": "Find a coach",
+      "findGym": "Find a gym",
+      "mySchedule": "My Schedule",
+      "noSessions": "No upcoming sessions",
+      "noSessionsHint": "Find a coach to book your first session.",
+      "pickedTitle": "Picked for your goals",
+      "pickedSubtitle": "Coaches matched to the specialties on your profile.",
+      "personalTraining": "Personal training",
+      "noCoaches": "No coaches match your goals yet.",
+      "classesTitle": "Classes near you",
+      "classesSubtitle": "What's on across gyms this week.",
+      "noClasses": "No classes scheduled yet.",
+      "gymsTitle": "Top-rated gyms",
+      "gymsSubtitle": "The best-reviewed places to train near you.",
+      "noGyms": "No gyms listed yet.",
+      "classFull": "Full — join the waitlist",
+      "spotsLeft": "{{available}} of {{total}} spots left",
+      "packagesFailed": "Could not check your packages.",
+      "recommendationsFailed": "Could not load recommendations.",
+      "gymsFailed": "Could not load gyms.",
+      "classesFailed": "Could not load classes.",
+      "hey": "Hey, {{name}}"
+    },
+    "credit": {
+      "balanceFailed": "Could not load your balance.",
+      "historyFailed": "Could not load your penalty history.",
+      "redeemed": "Credit redeemed",
+      "redeemFailed": "Could not redeem your credit.",
+      "outstandingFee": "Outstanding penalty fee",
+      "amountOwed": "Amount Owed",
+      "availableBalance": "Available Balance",
+      "redeem": "Redeem",
+      "redeeming": "Redeeming…",
+      "explainerOwed": "Cancelling a session or class within 2 hours of the start time incurs a 50% penalty fee. While you owe a fee, you can't make new bookings or class registrations until it's paid off.",
+      "explainerCredit": "When an admin resolves a reported problem with a refund, you can redeem it here from My Bookings — it's added to this balance instead of being sent back to your original payment method. A late-cancellation penalty fee also shows up here as a negative balance."
+    },
+    "pay": {
+      "title": "Payment",
+      "payingOff": "Paying off",
+      "class": "Class",
+      "session": "Session"
+    },
+    "bookSlot": {
+      "title": "Select Date & Time",
+      "subtitle": "Pick an open slot this coach has set",
+      "noSlots": "No open slots",
+      "noSlotsHint": "This coach hasn't opened any availability yet.",
+      "findAnother": "Find another coach",
+      "individualInPerson": "Individual (In Person)",
+      "continue": "Continue"
+    },
+    "bookingConfirmed": {
+      "title": "Booking Confirmed!",
+      "subtitle": "You're all set. See you at your session.",
+      "onlineSession": "Online session",
+      "inPersonSession": "In Person session",
+      "viewBookings": "View My Bookings",
+      "backHome": "Back to Home"
+    },
+    "inquiries": {
+      "title": "Coach Inquiries",
+      "subtitle": "Coaches interested in working with you",
+      "empty": "No inquiries yet",
+      "emptyHint": "Coaches can reach out to you directly to introduce their services.",
+      "accept": "Accept",
+      "decline": "Decline",
+      "loadFailed": "Could not load your inquiries.",
+      "responseSent": "Response sent",
+      "respondFailed": "Could not respond."
+    },
+    "gymTour": {
+      "loadFailed": "Could not load this tour.",
+      "empty": "No tour available",
+      "emptyHint": "This gym hasn't uploaded a 360° tour yet."
+    },
+    "perks": {
+      "title": "Redeem Perks",
+      "subtitle": "Spend your loyalty points",
+      "yourBalance": "Your Balance",
+      "available": "Available Perks",
+      "none": "No perks available right now",
+      "history": "Redemption History",
+      "soldOut": "Sold out",
+      "notEnough": "Not enough points",
+      "fromSource": "From {{name}}",
+      "aCoach": "a coach",
+      "aGym": "a gym",
+      "platformWide": "Platform-wide",
+      "pointsFailed": "Could not load your points.",
+      "perksFailed": "Could not load perks.",
+      "redemptionsFailed": "Could not load your redemptions.",
+      "redeemFailed": "Could not redeem this perk."
+    },
+    "packages": {
+      "loadFailed": "Could not load your packages.",
+      "issueFailed": "Could not submit issue.",
+      "awaiting": "Awaiting confirmation",
+      "empty": "No packages yet",
+      "emptyHint": "Buy a session bundle or time-based package from a coach's profile.",
+      "expired": "Expired",
+      "usedUp": "Used up",
+      "active": "Active",
+      "unlimited": "Unlimited access",
+      "sessionsRemaining_one": "{{count}} session remaining",
+      "sessionsRemaining_other": "{{count}} sessions remaining",
+      "accessUntil": "Access until {{date}}",
+      "purchased": "Purchased {{date}} · {{amount}}",
+      "reportProblem": "Report a package problem",
+      "whatWentWrong": "What went wrong with this package?",
+      "request": {
+        "diet": "Request diet plan",
+        "grocery": "Request grocery list",
+        "workout": "Request workout plan",
+        "day": "Which day",
+        "session": "Which session",
+        "note": "Note (optional)",
+        "send": "Send request",
+        "failed": "Could not send that request.",
+        "pickSession": "Pick a session first.",
+        "noOnlineSessions": "You have no upcoming online sessions. Workout plans are written for online sessions, where you train on your own.",
+        "allSessionsCovered": "Every upcoming online session already has a plan or a request on it.",
+        "title": {
+          "diet": "Ask {{coach}} for a diet plan",
+          "grocery": "Ask {{coach}} for a grocery list",
+          "workout": "Ask for a workout plan"
+        },
+        "hint": {
+          "diet": "They write the plan for the day you pick. This uses this package.",
+          "grocery": "They write the shopping list for the day you pick. This uses this package.",
+          "workout": "Pick one of your online sessions. Your coach writes the plan for it — this doesn’t use up your package."
+        },
+        "notePlaceholder": {
+          "diet": "e.g. Training in the evening, travelling",
+          "grocery": "e.g. Shopping for two, no seafood",
+          "workout": "e.g. Sore shoulder, dumbbells only"
+        },
+        "sent": {
+          "diet": "Diet plan requested",
+          "grocery": "Grocery list requested",
+          "workout": "Workout plan requested"
+        }
+      }
+    },
+    "memberships": {
+      "loadFailed": "Could not load your memberships.",
+      "empty": "No memberships yet",
+      "emptyHint": "Buy a membership tier from a gym's profile.",
+      "browseGyms": "Browse gyms",
+      "accessUntilLabel": "Access until",
+      "purchasedOn": "Purchased",
+      "reportProblem": "Report a membership problem",
+      "whatWentWrong": "What went wrong with this membership?"
+    },
+    "packagePay": {
+      "title": "Package Payment",
+      "notFound": "Package not found.",
+      "sessionCount_one": "{{count}} session",
+      "sessionCount_other": "{{count}} sessions",
+      "daysAccess_one": "{{count}} day access",
+      "daysAccess_other": "{{count}} days access",
+      "cashNote": "Your package activates now — settle the amount with the coach or gym in person."
+    },
+    "classPay": {
+      "title": "Confirm Class",
+      "notFound": "Class not found.",
+      "registerFailed": "Could not register — try again.",
+      "date": "Date",
+      "time": "Time",
+      "price": "Class price",
+      "free": "Free",
+      "includedFree": "Included — free",
+      "registering": "Registering…",
+      "bookWithMembership": "Book with Membership",
+      "bookCash": "Book (Pay by Cash)",
+      "proceed": "Proceed to Payment",
+      "gym": "Gym"
+    },
+    "waitlist": {
+      "expired": "Expired",
+      "timeLeft": "{{time}} left",
+      "loadFailed": "Could not load your waitlist.",
+      "slotConfirmed": "Slot confirmed",
+      "spotConfirmed": "Spot confirmed",
+      "left": "Left the waitlist",
+      "confirmFailed": "Could not confirm this offer.",
+      "leaveFailed": "Could not leave this waitlist.",
+      "classAtGym": "{{className}} at {{gymName}}",
+      "confirmSpot": "Confirm your spot",
+      "sessionType": "Session type",
+      "individual": "Individual",
+      "confirming": "Confirming…",
+      "confirmBooking": "Confirm Booking",
+      "activeOffers": "Active Offers",
+      "noOffers": "No active offers right now.",
+      "spotOpened": "A spot opened up!",
+      "claimSpot": "Claim this spot",
+      "waiting": "Waiting",
+      "empty": "Not waiting on anything",
+      "emptyHint": "Join a waitlist from a full class or a booked coach slot.",
+      "leave": "Leave"
+    },
+    "referrals": {
+      "subtitle": "Share your link, earn loyalty points",
+      "loadFailed": "Could not load your loyalty points.",
+      "copyUnavailable": "Copying isn't available here — the link is selected, copy it manually.",
+      "redeemPoints": "Redeem your points",
+      "redeemHint": "Browse perks you can spend loyalty points on",
+      "yourLink": "Your referral link",
+      "copied": "Copied",
+      "copy": "Copy",
+      "promoCodes": "Your Promo Codes",
+      "percentOff": "{{value}}% off",
+      "amountOff": "{{amount}} off",
+      "expires": "expires {{date}}",
+      "used": "Used"
+    },
+    "workouts": {
+      "subtitle": "Log what you actually did",
+      "loadFailed": "Could not load your workouts.",
+      "needExercise": "Add at least one exercise before saving.",
+      "logged": "Workout logged",
+      "saveFailed": "Could not save your workout log.",
+      "empty": "No sessions to log yet",
+      "emptyHint": "Once a session starts, it shows up here for you to log.",
+      "statusLogged": "Logged",
+      "statusNotLogged": "Not logged",
+      "editLog": "Edit log",
+      "logCoachPlan": "Log the coach's plan",
+      "logWorkout": "Log this workout",
+      "logTitle": "Log your workout",
+      "logHint": "Record what you did in this session.",
+      "exercise": "Exercise",
+      "sets": "Sets",
+      "reps": "Reps",
+      "weightKg": "Weight (kg)",
+      "notesOptional": "Notes (optional)",
+      "howDidItFeel": "How did it feel?",
+      "addExercise": "Add exercise",
+      "saveLog": "Save Log"
+    },
+    "explore": {
+      "tab": {
+        "coaches": "Coaches",
+        "gyms": "Gyms"
+      },
+      "coachNamePlaceholder": "Coach name…",
+      "gymNamePlaceholder": "Gym name…",
+      "recommended": "Recommended for you",
+      "refine": "Refine",
+      "bookableChip": "Coaches with individual sessions open",
+      "withClassesChip": "Gyms running classes",
+      "packageFilter": {
+        "ANY": "Any",
+        "TIME_BASED": "By duration",
+        "SESSION_COUNT": "By session count",
+        "INDIVIDUAL_SESSION": "Individual session"
+      },
+      "months_one": "{{count}} month",
+      "months_other": "{{count}} months",
+      "minPrice": "Min EGP",
+      "maxPrice": "Max EGP",
+      "tryDifferent": "Try a different name or city.",
+      "classType": "Type of classes offered",
+      "anyClassType": "Any class type",
+      "noGyms": "No gyms found"
+    },
+    "confirmBooking": {
+      "missingDetails": "Missing booking details — go back and pick a slot again.",
+      "chooseCoachFirst": "Choose Random or this coach before booking.",
+      "selectPackage": "Select a package to use.",
+      "selectMembership": "Select a membership to use.",
+      "insufficientCredit": "Insufficient credit.",
+      "bookFailed": "Could not book.",
+      "sessionType": "Session type",
+      "whoTrains": "Who should train you?",
+      "letGymAssign": "Let the gym assign (Random)",
+      "bookWith": "Book with {{name}}",
+      "chooseCoach": "Choose Random or a specific coach",
+      "sessionPrice": "Session price",
+      "coveredByPackage": "Covered by your package",
+      "coveredByMembership": "Covered by your membership",
+      "normally": "normally {{amount}}",
+      "priceNotSet": "Price not set by coach — confirm directly.",
+      "payAtSession": "Pay at session",
+      "useCredit": "Use a credit",
+      "available": "{{amount}} available",
+      "freeOnceDaily": "Free, once a day",
+      "insufficientDetail": "Insufficient credit — you have {{balance}}, this session costs {{price}}.",
+      "nLeft_one": "{{count}} left",
+      "nLeft_other": "{{count}} left",
+      "unlimited": "Unlimited",
+      "booking": "Booking…",
+      "bookWithPackage": "Book with Package",
+      "bookWithCredit": "Book with My Credit",
+      "fixedByPackage": "Fixed by your package — it can only be used with this coach.",
+      "package": "Package",
+      "payByCard": "Pay by card instead",
+      "membershipDailyLimit": "Free with your membership — limited to one membership-covered session per day."
+    },
+    "coachDetail": {
+      "sameDay": "You already have a session with this coach on this day.",
+      "waitlistFailed": "Could not join the waitlist.",
+      "packagePurchased": "Package purchased! View it under My Packages.",
+      "purchaseFailed": "Could not complete purchase.",
+      "bookSession": "Book a Session",
+      "buyPackage": "Buy this package?",
+      "continueToPayment": "Continue to Payment",
+      "backArrow": "← Back",
+      "chooseSessionType": "Choose session type",
+      "onlineSlotNote": "This is an online slot, so only online session types are available.",
+      "inPersonSlotNote": "This is an in-person slot, so only in-person session types are available.",
+      "noDetails": "No additional profile details yet.",
+      "noPackages": "No packages available.",
+      "buy": "Buy",
+      "noSlots": "No upcoming slots at the moment.",
+      "booked": "Booked",
+      "onWaitlist": "On Waitlist",
+      "joining": "Joining…",
+      "joinWaitlist": "Join Waitlist",
+      "book": "Book",
+      "firstTimeOnly": "Only available for first-time clients",
+      "onlineAvailable": "Online available"
+    },
+    "gymDetail": {
+      "membershipPurchased": "Membership purchased",
+      "packagePurchased": "Package purchased",
+      "registered": "Registered successfully",
+      "registerFailed": "Could not register.",
+      "onWaitlist": "You're on the waitlist",
+      "membershipTiers": "Membership Tiers",
+      "unavailable": "Unavailable",
+      "random": "Random",
+      "nothingAvailable": "Nothing available yet",
+      "registerFor": "Register — {{amount}}",
+      "registerFree": "Register (Free)",
+      "noCoachesForBooking": "No coaches available for booking",
+      "buyMembership": "Buy this membership?",
+      "cashNote": "Activates now — settle the amount at the gym in person.",
+      "coachAssignedByGym": "Coach assigned by gym"
+    },
+    "myBookings": {
+      "bookingCancelled": "Booking cancelled",
+      "registrationCancelled": "Registration cancelled",
+      "cancelFailed": "Could not cancel.",
+      "refundAdded": "Refund added to My Credit",
+      "redeemFailed": "Could not redeem refund.",
+      "emptyUpcoming": "Book a coach to get started.",
+      "emptyPending": "Sessions awaiting review will appear here.",
+      "emptyClassesUpcoming": "Register for a gym class to get started.",
+      "viewCoachProfile": "View coach profile →",
+      "viewGymProfile": "View gym profile →",
+      "hidePlan": "Hide workout plan ↑",
+      "viewPlan": "View workout plan →",
+      "noPlan": "Your coach hasn't assigned a plan for this session yet.",
+      "redeemToCredit": "Redeem to My Credit",
+      "rateSession": "Rate this session",
+      "rateClass": "Rate this class",
+      "reviewSpentCoach": "You've already written a review for this coach, so your stars are recorded without a new one.",
+      "reviewSpentGym": "You've already reviewed this gym, so your stars are recorded without a new written review.",
+      "reviewSpentGymAndCoach": "You've already reviewed this gym and {{name}}, so your stars are recorded without a new written review.",
+      "cancelBookingTitle": "Cancel this booking?",
+      "cancelClassTitle": "Cancel class registration?",
+      "cannotUndo": "This cannot be undone.",
+      "penaltyWarning": "Cancelling within 2 hours of the start time incurs a 50% penalty fee.",
+      "keepIt": "Keep it",
+      "yesCancel": "Yes, cancel",
+      "redeemedToCredit": "Redeemed to My Credit",
+      "cancelRegistration": "Cancel registration",
+      "awaitingCoachReschedule": "Waiting for your coach to answer your reschedule request."
+    },
+    "health": {
+      "weightFailed": "Could not load your weight logs.",
+      "notesFailed": "Could not load your health notes.",
+      "metricLogged": "Metric logged",
+      "metricFailed": "Could not log metric.",
+      "noteFailed": "Could not add note.",
+      "logMetric": "Log a Health Metric",
+      "heightCm": "Height (cm)",
+      "fitnessGoal": "Fitness goal (optional)",
+      "fitnessGoalPlaceholder": "Lose 5 kg",
+      "activityLevel": "Activity level (optional)",
+      "selectPlaceholder": "Select…",
+      "saveMetric": "Save Metric",
+      "weightLogs": "Weight Logs",
+      "noWeightLogs": "No weight logs yet",
+      "noWeightLogsHint": "Log your weight and height to start tracking progress.",
+      "logAMetric": "Log a metric",
+      "addNote": "Add a Health Note",
+      "injury": "Injury",
+      "medical": "Medical",
+      "injuryPlaceholder": "Mild lower back strain, avoid heavy deadlifts",
+      "medicalPlaceholder": "Allergic to penicillin",
+      "attachPdf": "Attach PDF (optional)",
+      "addNoteButton": "Add Note",
+      "noNotes": "No notes yet",
+      "noNotesHint": "Jot down how you're feeling, injuries, or anything your coach should know.",
+      "addANote": "Add a note",
+      "upcomingWorkouts": "Upcoming Workouts",
+      "noPlans": "No plans yet",
+      "noPlansHint": "Your coach hasn't assigned one for any of your sessions yet.",
+      "inProgress": "In progress",
+      "loggedOn": "Logged {{date}}",
+      "downloadAttachment": "Download attachment"
+    },
+    "editProfile": {
+      "notSet": "Not set",
+      "pickCoachFirst": "Pick a coach from the list first.",
+      "typeCoachFirst": "Type a coach name first.",
+      "pickGymFirst": "Pick a gym from the list first.",
+      "typeGymFirst": "Type a gym name first.",
+      "cityFailed": "Could not save city.",
+      "goalsSaved": "Goals saved",
+      "goalsFailed": "Could not save fitness goals.",
+      "cityHint": "Used to recommend coaches near you.",
+      "saveCity": "Save City",
+      "fitnessGoals": "Fitness Goals",
+      "fitnessGoalsHint": "Used to recommend coaches who specialize in your areas of interest.",
+      "saveGoals": "Save Fitness Goals",
+      "coachInquiries": "Coach Inquiries",
+      "coachInquiriesHint": "Control whether coaches can reach out to you directly with an inquiry.",
+      "openToInquiries": "Open to inquiries",
+      "openToInquiriesHint": "Coaches can contact you",
+      "blockedHint": "No new inquiries",
+      "trainedWith": "Trained previously with",
+      "trainsIn": "Trains in",
+      "addAsMany": "Add as many as you like.",
+      "removeNamed": "Remove {{name}}",
+      "fitlinkCoach": "FitLink Coach",
+      "fitlinkGym": "FitLink Gym",
+      "other": "Other",
+      "searchCoach": "Search coach by name",
+      "searchGym": "Search gym by name",
+      "trainerName": "Trainer name",
+      "trainerNamePlaceholder": "e.g. Ahmed Samir",
+      "gymNamePlaceholder": "e.g. Downtown Fitness",
+      "addTrainer": "+ Add trainer",
+      "addGym": "+ Add gym"
+    },
+    "diet": {
+      "title": "Diet",
+      "subtitle": "One plan a day — your coach’s, or your own",
+      "pickDay": "Choose a day",
+      "emptyDay": "Nothing planned for this day yet.",
+      "logMyOwn": "Log my own food",
+      "askCoach": "Ask {{name}}",
+      "fromCoach": "From {{name}}",
+      "ownLog": "Your own log",
+      "openDay": "Open this day",
+      "markComplete": "Mark complete",
+      "markedComplete": "Marked complete",
+      "editLog": "Edit",
+      "deleted": "Removed",
+      "copyToDay": "Use on another day",
+      "copied": "Copied to that day",
+      "unusedHint": "This day passed without being marked complete, so it can’t be changed — but you can still use the plan on another day.",
+      "awaitingCoach": "Waiting for {{name}} to write your plan.",
+      "cancelRequest": "Cancel request",
+      "requestCancelled": "Request cancelled",
+      "logTitle": "Log your food — {{date}}",
+      "logHint": "Plan what you’ll eat. Mark the day complete once you’ve followed it.",
+      "logPastHint": "Recording a day that has passed, so it saves as completed.",
+      "dayTitle": "Name (optional)",
+      "dayTitlePlaceholder": "e.g. High protein day",
+      "dayNotes": "Notes (optional)",
+      "food": "Food",
+      "foodPlaceholder": "e.g. Greek yoghurt",
+      "brand": "Brand (optional)",
+      "brandPlaceholder": "e.g. Juhayna",
+      "meal": "Meal",
+      "amount": "Portion",
+      "unit": "Unit",
+      "calories": "Calories",
+      "protein": "Protein (g)",
+      "carbs": "Carbs (g)",
+      "fat": "Fat (g)",
+      "kcal": "{{count}} kcal",
+      "notesOptional": "Notes (optional)",
+      "notesPlaceholder": "How was it?",
+      "addFood": "Add food",
+      "needFood": "Add at least one food.",
+      "saveLog": "Save",
+      "logSaved": "Saved",
+      "saveFailed": "Could not save this day.",
+      "loadFailed": "Could not load your diet plans.",
+      "actionFailed": "That didn’t work.",
+      "requestTitle": "Ask your coach — {{date}}",
+      "requestHint": "Your coach writes the plan for this day. Add anything they should know.",
+      "requestNote": "Note (optional)",
+      "requestNotePlaceholder": "e.g. Training in the evening, travelling",
+      "sendRequest": "Send request",
+      "requestSent": "Request sent",
+      "requestFailed": "Could not send that request.",
+      "copyTitle": "Use this plan again",
+      "copyHint": "Copies the food onto a day you haven’t planned yet.",
+      "copyTo": "Copy to",
+      "copyConfirm": "Copy",
+      "empty": {
+        "UPCOMING": "Nothing planned yet",
+        "COMPLETED": "Nothing completed yet",
+        "UNUSED": "Nothing unused"
+      },
+      "emptyHint": {
+        "UPCOMING": "Pick a day above to log your food or ask your coach for a plan.",
+        "COMPLETED": "Days you mark complete show up here.",
+        "UNUSED": "Days that passed without being marked complete land here."
+      },
+      "tab": {
+        "meals": "Meals",
+        "grocery": "Groceries"
+      },
+      "tabHint": {
+        "meals": "One plan a day — your coach’s, or your own",
+        "grocery": "One list a day — your coach’s, or your own"
+      }
+    },
+    "reports": {
+      "title": "Reported sessions",
+      "subtitle": "What you reported, and the response",
+      "loadFailed": "Could not load your reports.",
+      "empty": "Nothing reported",
+      "emptyHint": "If something goes wrong with a session, class, package or membership, report it and it shows up here.",
+      "awaiting": "Awaiting response",
+      "answered": "Answered",
+      "awaitingHint": "An admin is reviewing this. You’ll get a notification when they respond.",
+      "response": "Response",
+      "noNotes": "Reviewed and closed, with no further notes.",
+      "refundAvailable": "A refund was approved — claim it from My Credit.",
+      "refundAvailableAmount": "A refund of {{amount}} was approved — claim it from My Credit.",
+      "refundRedeemed": "Refund claimed.",
+      "refundRedeemedAmount": "Refund of {{amount}} claimed.",
+      "status": {
+        "open": "Open",
+        "resolved": "Resolved"
+      },
+      "subject": {
+        "session": "Session with {{name}}",
+        "class": "Class at {{name}}",
+        "package": "Package from {{name}}",
+        "membership": "Membership at {{name}}",
+        "other": "Report"
+      }
+    }
+  },
+  "status": {
+    "PENDING": "PENDING",
+    "APPROVED": "APPROVED",
+    "REJECTED": "REJECTED",
+    "ACCEPTED": "ACCEPTED",
+    "ACTIVE": "ACTIVE",
+    "SUSPENDED": "SUSPENDED",
+    "OPEN": "OPEN",
+    "CLOSED": "CLOSED",
+    "CONFIRMED": "CONFIRMED",
+    "CANCELLED": "CANCELLED",
+    "COMPLETED": "COMPLETED",
+    "FAILED": "FAILED",
+    "REFUNDED": "REFUNDED",
+    "RESOLVED": "RESOLVED",
+    "WAITING": "WAITING",
+    "OFFERED": "OFFERED",
+    "EXPIRED": "EXPIRED",
+    "REGISTERED": "REGISTERED",
+    "FULL": "FULL"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "Nothing yet. Booking reminders, credit changes and offers land here.",
+    "time": {
+      "justNow": "just now",
+      "minutes": "{{count}}m ago",
+      "hours": "{{count}}h ago",
+      "days": "{{count}}d ago"
+    },
+    "clearAll": "Clear all",
+    "dismiss": "Dismiss",
+    "newCount": "{{count}} new notifications",
+    "newCount_one": "{{count}} new notification",
+    "newCount_other": "{{count}} new notifications"
+  },
+  "rating": {
+    "skip": "Skip",
+    "dontRemind": "Don't remind me again",
+    "yourRating": "Your rating",
+    "rateThis": "Rate this",
+    "loadFailed": "Couldn't load your rating.",
+    "retry": "Retry",
+    "reviewPlaceholder": "Optional written review…",
+    "reviewTarget": "Your review will be posted for {{target}}.",
+    "reviewSpent": "You've already left a written review here, so your stars are recorded on their own.",
+    "submit": "Submit rating",
+    "submitAndReport": "Submit and report",
+    "submitAndReportIssue": "Submit and report an issue",
+    "issueReported": "Issue reported",
+    "reportIssue": "Report an issue",
+    "reportProblem": "Report a problem",
+    "whatWentWrong": "What went wrong?",
+    "reportClassProblem": "Report a class problem",
+    "whatWentWrongClass": "What went wrong with this class?",
+    "rateCoach": "Rate your coach",
+    "rateCoachBody": "How was your session? Your feedback helps other clients choose.",
+    "ratePackage": "Rate your package",
+    "rateMembership": "Rate your membership",
+    "howWasClass": "How was your class?",
+    "purchaseEnded": "\"{{name}}\" has ended. How was it overall?",
+    "remindLater": "Remind me later",
+    "classFeedbackHint": "Your feedback helps other clients choose.",
+    "ratesGymAndCoach": "This rates the gym and <1>{{name}}</1>, who ran the class."
+  },
+  "rejection": {
+    "title": "Application Rejected",
+    "bodyCoach": "Your coach application was not approved.",
+    "bodyGym": "Your gym registration was not approved.",
+    "reason": "Reason:",
+    "contactSupport": "Contact our support team if you believe this is an error or if you've addressed the issue.",
+    "understood": "Understood"
+  },
+  "badge": {
+    "topCoach": "Top Coach"
+  },
+  "cert": {
+    "notAvailable": "Document not available."
+  },
+  "chart": {
+    "noData": "No data yet."
+  },
+  "bmr": {
+    "lastCalculated": "Last calculated BMR",
+    "theirNeeds": "Their daily calorie needs",
+    "yourNeeds": "Your daily calorie needs",
+    "needsByActivity": "Daily calorie needs by activity level",
+    "noActivityLevel": "No activity level set on their latest entry.",
+    "pickActivityLevel": "Pick an activity level when logging a metric to see just yours.",
+    "description": "BMR (Basal Metabolic Rate) is the number of calories your body burns each day at complete rest, without any physical activity or exercise. These calories are used to support essential functions such as breathing, blood circulation, maintaining body temperature, and keeping your organs functioning. It serves as the foundation for estimating your daily calorie needs based on your activity level."
+  },
+  "cash": {
+    "notYetEnded": "Available once the session ends",
+    "windowClosed": "Window closed — auto-confirmed",
+    "accepted": "Payment accepted",
+    "markedUnpaid": "Marked unpaid — place released",
+    "updateFailed": "Could not update that payment.",
+    "notConfirmedYet": "Cash not confirmed yet"
+  },
+  "deliveryMode": {
+    "online": "Online",
+    "inPerson": "In person"
+  },
+  "payment": {
+    "failed": "Payment failed — try again.",
+    "totalDue": "Total due",
+    "visaOnline": "Visa — Online payment",
+    "viaPaymob": "Processed securely via Paymob",
+    "processing": "Processing…",
+    "pay": "Pay {{amount}}",
+    "method": "Payment method",
+    "visa": "Visa",
+    "cash": "Cash",
+    "payOnlineNow": "Pay online now",
+    "payAtGym": "Pay at the gym",
+    "viaPaymobDot": "Processed securely via Paymob.",
+    "payCash": "Confirm — Pay {{amount}} in cash"
+  },
+  "reschedule": {
+    "loadFailed": "Could not load open slots.",
+    "requestFailed": "Could not request a reschedule.",
+    "approveFailed": "Could not approve this request.",
+    "rejectFailed": "Could not reject this request.",
+    "approve": "Approve",
+    "pickNewTime": "Pick a new time",
+    "noOpenSlots": "No other open slots right now.",
+    "request": "Request Reschedule"
+  },
+  "bookings": {
+    "tab": {
+      "upcoming": "Upcoming",
+      "pending": "Pending",
+      "completed": "Completed"
+    }
+  },
+  "training": {
+    "somewhereElse": "Somewhere else…",
+    "gymName": "Gym name",
+    "missingPlace": "Name where you trained.",
+    "from": "From",
+    "invalidRange": "Must be after the start year.",
+    "gym": "Gym",
+    "whereTrained": "Where you've trained clients",
+    "needOnePlace": "Add at least one place — this is what your years of experience are based on.",
+    "addPlace": "Add a place"
+  },
+  "penalty": {
+    "historyTitle": "Penalty History",
+    "lateCancellationOf": "Late cancellation: {{name}}",
+    "clientLateCancellation": "Client late cancellation",
+    "sessionCancellationFee": "Session cancellation fee",
+    "deactivated": "Deactivated: {{name}}",
+    "classFallback": "Class",
+    "sessionWith": "Session with {{name}}",
+    "classAt": "Class at {{name}}",
+    "cancellationPenalty": "Cancellation penalty",
+    "compensation": "Compensation",
+    "reversedOnAppeal": "Reversed on appeal",
+    "paid": "Paid",
+    "unpaid": "Unpaid",
+    "appealStatus": {
+      "PENDING": "Appeal pending",
+      "APPROVED": "Appeal approved",
+      "REJECTED": "Appeal rejected"
+    },
+    "creditedBack": " — {{amount}} credited back",
+    "appealCharge": "Appeal this charge",
+    "appealTitle": "Appeal this penalty",
+    "appealLabel": "Why should this be reviewed?",
+    "appealPlaceholder": "Explain the circumstances — an admin will review your case.",
+    "evidenceOptional": "Evidence (optional)",
+    "submitAppeal": "Submit Appeal",
+    "appealFailed": "Could not submit appeal."
+  },
+  "workingHours": {
+    "intro": "Set the hours you work; we split them into bookable slots of the length you choose. A leftover tail becomes a shorter final slot.",
+    "slotLength": "Slot length",
+    "slotLengthHint": "Each shift is divided into slots this long.",
+    "clientsPerSlot": "Clients per slot",
+    "clientsPerSlotHint": "1 keeps them individual sessions.",
+    "minutes": "{{count}} min",
+    "save": "Save working hours",
+    "saved": "Working hours saved — slots generated",
+    "saveFailed": "Could not save your working hours."
+  },
+  "weekday": {
+    "short": {
+      "MONDAY": "MON",
+      "TUESDAY": "TUE",
+      "WEDNESDAY": "WED",
+      "THURSDAY": "THU",
+      "FRIDAY": "FRI",
+      "SATURDAY": "SAT",
+      "SUNDAY": "SUN"
+    },
+    "long": {
+      "MONDAY": "Monday",
+      "TUESDAY": "Tuesday",
+      "WEDNESDAY": "Wednesday",
+      "THURSDAY": "Thursday",
+      "FRIDAY": "Friday",
+      "SATURDAY": "Saturday",
+      "SUNDAY": "Sunday"
+    }
+  },
+  "password": {
+    "strength": {
+      "weak": "Weak",
+      "fair": "Fair",
+      "good": "Good",
+      "strong": "Strong"
+    },
+    "needs": "— needs: {{list}}",
+    "requirement": {
+      "length": "9+ chars",
+      "uppercase": "uppercase",
+      "lowercase": "lowercase",
+      "number": "number",
+      "special": "special char"
+    },
+    "placeholder": "Min 9 chars • A-z • 0-9 • !@#…",
+    "show": "Show password",
+    "hide": "Hide password"
+  },
+  "governorate": {
+    "Cairo": "Cairo",
+    "Alexandria": "Alexandria",
+    "Giza": "Giza",
+    "Qalyubia": "Qalyubia",
+    "Port Said": "Port Said",
+    "Suez": "Suez",
+    "Ismailia": "Ismailia",
+    "Sharqia": "Sharqia",
+    "Dakahlia": "Dakahlia",
+    "Damietta": "Damietta",
+    "Gharbia": "Gharbia",
+    "Monufia": "Monufia",
+    "Kafr El Sheikh": "Kafr El Sheikh",
+    "Beheira": "Beheira",
+    "Matrouh": "Matrouh",
+    "North Sinai": "North Sinai",
+    "South Sinai": "South Sinai",
+    "Red Sea": "Red Sea",
+    "New Valley": "New Valley",
+    "Assiut": "Assiut",
+    "Minya": "Minya",
+    "Beni Suef": "Beni Suef",
+    "Faiyum": "Faiyum",
+    "Sohag": "Sohag",
+    "Qena": "Qena",
+    "Aswan": "Aswan",
+    "Luxor": "Luxor"
+  },
+  "gender": {
+    "male": "Male",
+    "female": "Female"
+  },
+  "dispute": {
+    "refundIssued": "Admin: Refund issued",
+    "refundIssuedAmount": "Admin: Refund issued — {{amount}}",
+    "noRefund": "Admin: No refund"
+  },
+  "penaltyPay": {
+    "title": "Pay Penalty",
+    "label": "Outstanding penalty balance"
+  },
+  "period": {
+    "DAY": "Day",
+    "WEEK": "Week",
+    "MONTH": "Month",
+    "label": {
+      "DAY": "Today",
+      "WEEK": "This week",
+      "MONTH": "This month"
+    },
+    "YEAR": "Year",
+    "ALL": "All-time"
+  },
+  "coach": {
+    "clearFilters": "Clear filters",
+    "sessionPrompt": {
+      "title": "How did your session go?",
+      "markCompleted": "Mark as completed"
+    },
+    "hiring": {
+      "subtitle": "Open positions and gym invitations",
+      "tab": {
+        "jobs": "Open positions",
+        "invites": "Invitations"
+      }
+    },
+    "browseClients": {
+      "title": "Browse Clients",
+      "subtitle": "Find clients to introduce your services to",
+      "searchByName": "Search by name",
+      "any": "Any",
+      "empty": "No clients found",
+      "emptyHint": "Try a different name or filter."
+    },
+    "invitations": {
+      "title": "Gym Invitations",
+      "subtitle": "Gyms interested in hiring you",
+      "empty": "No invitations yet",
+      "emptyHint": "Gyms can invite you directly when you're listed as independent.",
+      "browsePositions": "Browse open positions",
+      "gymContact": "Gym Contact",
+      "loadFailed": "Could not load your invitations."
+    },
+    "jobBoard": {
+      "title": "Job Board",
+      "subtitle": "Search open gym positions",
+      "anySpecialty": "Search by specialty — any",
+      "minRating": "Minimum gym rating",
+      "anyRating": "Any rating",
+      "empty": "No matching positions",
+      "emptyFiltered": "Try another specialty, or widen the city and rating filters.",
+      "emptyNone": "No gyms are hiring right now. Check back soon.",
+      "apply": "Apply",
+      "applying": "Applying…",
+      "applyFailed": "Could not apply."
+    },
+    "myClasses": {
+      "title": "My Classes",
+      "subtitle": "Classes your gym assigned to you",
+      "loadFailed": "Could not load your classes.",
+      "empty": {
+        "upcoming": "No upcoming classes",
+        "pending": "No ongoing classes",
+        "completed": "No completed classes"
+      },
+      "emptyHint": {
+        "upcoming": "Classes your gym assigns you will show up here.",
+        "pending": "A class you are in the middle of running shows here until it ends.",
+        "completed": "Classes you have run will be listed here."
+      }
+    },
+    "home": {
+      "title": "Coach Dashboard",
+      "welcomeBack": "Welcome back, {{name}}",
+      "profileFailed": "Could not load your profile.",
+      "scheduleFailed": "Could not load your schedule.",
+      "invitationsFailed": "Could not load invitations.",
+      "revenueFailed": "Could not load revenue.",
+      "plansFailed": "Could not check workout plans.",
+      "awaitingApproval": "Awaiting admin approval",
+      "applicationRejected": "Application rejected",
+      "approvalHint": "You can't accept bookings until an admin approves your account.",
+      "todaysOverview": "Today's Overview",
+      "overview": {
+        "noSessionsToday": "No sessions today",
+        "sessionsToday_one": "<1>{{count}}</1> session today",
+        "sessionsToday_other": "<1>{{count}}</1> sessions today",
+        "classesToday_one": "<1>{{count}}</1> class today",
+        "classesToday_other": "<1>{{count}}</1> classes today",
+        "plansToWrite_one": "<1>{{count}}</1> workout plan to write",
+        "plansToWrite_other": "<1>{{count}}</1> workout plans to write",
+        "newInvitations_one": "<1>{{count}}</1> new invitation",
+        "newInvitations_other": "<1>{{count}}</1> new invitations"
+      },
+      "sessionCount_one": "{{count}} session",
+      "sessionCount_other": "{{count}} sessions",
+      "packageCount_one": "{{count}} package",
+      "packageCount_other": "{{count}} packages",
+      "seeBreakdown": "see full breakdown →",
+      "cancellationsTitle": "Package Cancellations Awaiting You",
+      "cancellationBody": "Cancelled a package session within 2 hours of the start time. Return the credit, or let it be consumed?",
+      "returnCredit": "Return credit",
+      "consumeCredit": "Consume credit",
+      "nextUp": "Next Up",
+      "nothingComing": "Nothing coming up."
+    },
+    "clients": {
+      "title": "My Clients",
+      "subtitle": "Everyone holding one of your packages",
+      "packagesFailed": "Could not load your package clients.",
+      "packageClients": "Package clients",
+      "sessionsLeft_one": "{{count}} session left",
+      "sessionsLeft_other": "{{count}} sessions left",
+      "expires": "expires {{date}}",
+      "expiredOn": "expired {{date}}",
+      "unlimited": "unlimited",
+      "purchasedOption": "{{name}} — purchased {{date}}",
+      "viewProfile": "View profile →",
+      "noActivePackage": "No active packages",
+      "noCompletedPackage": "No completed packages"
+    },
+    "templates": {
+      "title": "Workout Templates",
+      "subtitle": "Reuse across clients without rebuilding",
+      "newTemplate": "New template",
+      "name": "Template name",
+      "namePlaceholder": "Beginner Full Body",
+      "exerciseN": "Exercise {{n}}",
+      "rest": "Rest (s)",
+      "removeExercise": "Remove exercise",
+      "addExercise": "+ Add exercise",
+      "save": "Save Template",
+      "yours": "Your templates",
+      "empty": "No templates yet",
+      "emptyHint": "Build one once and reuse it across every client.",
+      "build": "Build a template",
+      "created": "Template created",
+      "createFailed": "Could not create template."
+    },
+    "earnings": {
+      "subtitle": "Your revenue and operational stats",
+      "loadFailed": "Could not load your earnings.",
+      "statsFailed": "Could not load your operational stats.",
+      "pendingCash": "Pending cash payments",
+      "total": "Total earnings",
+      "trend": "Trend",
+      "operationalStats": "Operational Stats",
+      "totalBookings": "Total bookings",
+      "cancellationRate": "Cancellation rate",
+      "clientRoster": "Client roster",
+      "activeClients": "Active clients",
+      "points": "{{count}} points",
+      "sessionsN": "Sessions ({{count}})",
+      "packagesN": "Packages ({{count}})",
+      "classesN": "Classes ({{count}})"
+    },
+    "availability": {
+      "title": "Availability & Pricing",
+      "packages": "Packages",
+      "sessionPricing": "Session Pricing",
+      "pricingHint": "Set your price per session type. Clients will see this before booking.",
+      "setByGym": "Set by your gym",
+      "notSetYet": "Not set yet",
+      "currencyPrefix": "EGP",
+      "savePricing": "Save Pricing",
+      "weeklyHours": "Weekly Working Hours",
+      "addOneOff": "Add a One-Off Slot",
+      "start": "Start",
+      "end": "End",
+      "afterTime": "(after {{time}})",
+      "delivered": "Delivered",
+      "addSlot": "Add Slot",
+      "adding": "Adding…",
+      "upcomingSlots": "Upcoming Slots",
+      "noSlots": "No open slots — add one above.",
+      "onlineOnlyNote": "These are online slots. Your gym schedules your in-person sessions.",
+      "noOnlineToday": "No online slots on this day.",
+      "noInPersonToday": "No in-person slots on this day.",
+      "viewBookings_one": "View booking →",
+      "viewBookings_other": "View bookings →",
+      "cancelSlot": "Cancel slot",
+      "cancelling": "Cancelling…",
+      "cancelFailed": "Could not cancel that slot.",
+      "endAfterStart": "End time must be after start time.",
+      "slotAdded": "Slot added",
+      "addFailed": "Could not add slot.",
+      "pricingSaved": "Pricing saved",
+      "pricingSaveFailed": "Could not save pricing.",
+      "pricingFailed": "Could not load your pricing."
+    },
+    "bookings": {
+      "markedCompleted": "Session marked as completed",
+      "markFailed": "Could not mark as completed.",
+      "cancelled": "Session cancelled — client refunded in full",
+      "cancelFailed": "Could not cancel this session.",
+      "oneSlotOnly": "Showing one slot's bookings.",
+      "showAll": "Show all",
+      "awaitingReview": "Awaiting Admin Review",
+      "underReview": "Under review",
+      "emptyHint": "Open some slots and clients can book you.",
+      "setAvailability": "Set availability",
+      "empty": {
+        "upcoming": "No upcoming sessions",
+        "pending": "No pending sessions",
+        "completed": "No completed sessions"
+      },
+      "cancelTitle": "Cancel this session?",
+      "cancelBody": "Your client will be refunded in full. You'll be charged a EGP 100 cancellation fee, and this counts as a strike — 3 strikes flags your account for admin review.",
+      "keepSession": "Keep session",
+      "cancelSession": "Cancel session",
+      "yourShare": "(your {{percent}}%)",
+      "planRequested": "Requested",
+      "manageWorkoutPlan": "Manage workout plan",
+      "viewWorkoutPlan": "View workout plan"
+    },
+    "plan": {
+      "title": "Workout Plan",
+      "notFound": "Booking not found.",
+      "assigned": "Plan assigned",
+      "saveFailed": "Could not save plan.",
+      "applyFailed": "Could not apply template.",
+      "sessionCompleted": "This session has already completed",
+      "sessionEnded": "This session has already ended",
+      "planLocked": "— the plan can no longer be changed.",
+      "none": "No workout plan was assigned for this session.",
+      "currentlyAssigned": "Currently assigned",
+      "applyTemplate": "Apply a template",
+      "editPlan": "Edit plan",
+      "buildNew": "Build a new plan",
+      "openToPreview": "Open one to see what's in it before applying.",
+      "exerciseCount_one": "{{count}} exercise",
+      "exerciseCount_other": "{{count}} exercises",
+      "hide": "Hide",
+      "replaceWithTemplate": "Replace plan with this template",
+      "applyToClient": "Apply to client",
+      "planName": "Plan name",
+      "planNamePlaceholder": "Week 1 - Foundations",
+      "notes": "Notes",
+      "notesPlaceholder": "Focus on form",
+      "exercises": "Exercises",
+      "exercisePlaceholder": "Squat",
+      "saveChanges": "Save Changes",
+      "assignPlan": "Assign Plan",
+      "noTemplates": "You haven't saved any templates yet."
+    },
+    "packages": {
+      "subtitle": "Sell session bundles or time-based access",
+      "cashPayments": "Cash Payments",
+      "noCashWaiting": "Nothing waiting. A package bought with cash lands here and only activates once you confirm the money arrived.",
+      "clientPaidCash": "{{name}} · {{amount}} in cash",
+      "paymentReceived": "Payment received",
+      "notPaid": "Not paid",
+      "paymentConfirmed": "Payment confirmed",
+      "paymentRejected": "Payment rejected",
+      "decisionFailed": "Could not record that decision.",
+      "newPackage": "New package",
+      "name": "Package name",
+      "namePlaceholder": "10-Session Strength Bundle",
+      "sessionBundle": "Session bundle",
+      "timeBased": "Time-based",
+      "numberOfSessions": "Number of sessions",
+      "durationDays": "Access duration (days)",
+      "priceEgp": "Price (EGP)",
+      "create": "Create Package",
+      "yours": "Your packages",
+      "createOne": "Create a package",
+      "deactivate": "Deactivate",
+      "reactivate": "Reactivate",
+      "inactive": "Inactive",
+      "deleteTitle": "Delete \"{{name}}\"?",
+      "deleteMessage": "This removes the package for good — it can't be reactivated later. Clients who already bought it aren't affected, and a package that has ever sold can't be deleted at all.",
+      "created": "Package created",
+      "createFailed": "Could not create package.",
+      "reactivated": "Package back on sale",
+      "reactivateFailed": "Could not reactivate.",
+      "deleted": "Package deleted",
+      "deleteFailed": "Could not delete that package.",
+      "deactivated": "Package deactivated",
+      "deactivateFailed": "Could not deactivate.",
+      "includesDietPlan": "Include a diet plan",
+      "includesDietPlanHint": "Clients who buy this can ask you for a diet plan for any day until the package runs out."
+    },
+    "clientDetail": {
+      "loadFailed": "Could not load this client.",
+      "healthFailed": "Could not load this client's health history.",
+      "sessionsFailed": "Could not load your sessions with this client.",
+      "inquiryFailed": "Could not send inquiry.",
+      "noteSaved": "Note saved",
+      "noteFailed": "Could not save note.",
+      "annotationAdded": "Note added",
+      "annotationFailed": "Could not save annotation.",
+      "introduce": "Introduce your services",
+      "introduceHint": "Send a short inquiry message to this client.",
+      "sendInquiry": "Send Inquiry",
+      "contact": "Contact",
+      "about": "About",
+      "trainedWith": "Trained with",
+      "trainsAt": "Trains at",
+      "noMetrics": "No health metrics logged yet.",
+      "annotationPlaceholder": "Add context or insight on this entry…",
+      "addAnnotation": "+ Add annotation",
+      "sessionNotes": "Session Notes",
+      "notesHint": "Private — only visible to you. Notes can only be added or edited within a day of the session.",
+      "noteAddedEditable": "Note added — editable",
+      "noNoteEditable": "No note yet — editable",
+      "noteAdded": "Note added",
+      "noNoteClosed": "No note — window closed",
+      "hide": "Hide ↑",
+      "open": "Open →",
+      "notePlaceholder": "Add a private note about this session…",
+      "saveNote": "Save note",
+      "noNoteForSession": "No note was added for this session.",
+      "healthNotes": "Health Notes",
+      "inquiryTitle": "Send inquiry to {{name}}",
+      "inquiryLabel": "Message (briefly introduce your services)"
+    },
+    "profile": {
+      "certApproved": "Approved",
+      "certRejected": "Rejected",
+      "certPending": "Pending",
+      "specialtiesSaved": "Specialties saved",
+      "specialtiesFailed": "Could not save specialties.",
+      "certUploaded": "Certificate uploaded",
+      "certUploadFailed": "Could not upload certification.",
+      "certDeleted": "Certificate deleted",
+      "certDeleteFailed": "Could not delete certification.",
+      "needConsent": "Please confirm you have the client's consent before uploading.",
+      "photoUploadFailed": "Could not upload photo.",
+      "photoUpdated": "Photo updated",
+      "photoDeleteFailed": "Could not delete photo.",
+      "changePhoto": "Change your photo",
+      "addPhotoAria": "Add a photo",
+      "workoutTemplates": "Workout templates",
+      "availabilityPaused": "Publishing availability is paused until this is settled.",
+      "strikes_one": "{{count}} cancellation strike",
+      "strikes_other": "{{count}} cancellation strikes",
+      "flagged": "Flagged for admin review",
+      "penaltyExplainer": "Cancelling a confirmed session always incurs a flat EGP 100 penalty, deducted from this balance regardless of notice given. If a cancellation was justified, you can appeal any charge below.",
+      "cancellationFees": "Cancellation Fees",
+      "editProfile": "Edit Profile",
+      "yearsOfExperience": "Years of experience",
+      "yearsHint": "Worked out from the places above. Overlapping years count once.",
+      "bioPlaceholder": "A short introduction clients will see on your profile",
+      "experiencePlaceholder": "Describe your coaching background and experience",
+      "minNotice": "Minimum booking notice (hours)",
+      "minNoticePlaceholder": "e.g. 24 — leave blank for no minimum",
+      "saveProfile": "Save Profile",
+      "jobOffers": "Gym Job Offers",
+      "jobOffersHint": "Control whether gyms can send you an invitation to fill an open position.",
+      "openToOffers": "Open to offers",
+      "openToOffersHint": "Gyms can invite you",
+      "blocked": "Blocked",
+      "blockedHint": "No new invitations",
+      "pickSpecialty": "Pick at least one specialty.",
+      "saveSpecialties": "Save Specialties",
+      "rejectedReason": "Rejected: {{reason}}",
+      "addCert": "Add a certification",
+      "certTitlePlaceholder": "Title (e.g. NSCA-CPT, Level 3 PT)",
+      "uploadPdf": "Upload PDF",
+      "choosePdf": "Choose a PDF to upload.",
+      "portfolioHint": "Upload before/after photos of clients' results. Only upload a photo if you have that client's explicit consent to share it publicly.",
+      "addPhoto": "Add a photo",
+      "captionOptional": "Caption (optional)",
+      "consentLabel": "I confirm I have obtained this client's consent to share this photo publicly on FitLink.",
+      "uploadPhoto": "Upload Photo",
+      "dietPlans": "Diet plans",
+      "groceryLists": "Grocery lists",
+      "certKind": {
+        "TRAINING": "Training certification",
+        "NUTRITION": "Nutrition certification"
+      },
+      "nutritionCertHint": "Once an admin approves this, you can sell packages that include a diet plan and write those plans.",
+      "photoMustBeImage": "Choose a photo — that file isn’t an image."
+    },
+    "diet": {
+      "title": "Diet plans",
+      "subtitle": "Requests from your packaged clients",
+      "tab": {
+        "requests": "Requests",
+        "plans": "Written",
+        "templates": "Templates"
+      },
+      "lockedTitle": "Diet plans aren’t unlocked yet",
+      "lockedPending": "Your nutrition certification is with an admin for review.",
+      "lockedRejected": "Your nutrition certification was rejected: {{reason}}",
+      "lockedNotSubmitted": "Upload a nutrition certification from your profile. Once an admin approves it, you can sell packages with a diet plan and write those plans.",
+      "uploadCert": "Upload a nutrition certification",
+      "emptyRequests": "No open requests",
+      "emptyRequestsHint": "Clients on a package that includes a diet plan can ask you for one per day.",
+      "emptyPlans": "No plans written yet",
+      "emptyPlansHint": "Plans you write show up here.",
+      "writePlan": "Write plan",
+      "editPlan": "Edit plan",
+      "decline": "Decline",
+      "declineTitle": "Decline this request",
+      "declineHint": "Your client sees this, and can ask again for the same day.",
+      "declineReason": "Reason",
+      "confirmDecline": "Decline request",
+      "declined": "Request declined",
+      "planFor": "Plan for {{name}} — {{date}}",
+      "planHint": "Your client follows this and marks the day complete.",
+      "planTitle": "Name (optional)",
+      "planTitlePlaceholder": "e.g. Rest day — 1,800 kcal",
+      "planNotes": "Notes (optional)",
+      "sendPlan": "Send plan",
+      "planSent": "Plan sent",
+      "needFood": "Add at least one food.",
+      "saveFailed": "Could not save that.",
+      "loadFailed": "Could not load your diet plans.",
+      "newTemplate": "New template",
+      "editTemplate": "Edit template",
+      "templateHint": "A reusable day of food, with no client and no date attached.",
+      "templateName": "Template name",
+      "templateNamePlaceholder": "e.g. Rest day — 1,800 kcal",
+      "templateSaved": "Template saved",
+      "templateDeleted": "Template deleted",
+      "needTemplateName": "Give this template a name.",
+      "untitledTemplate": "Untitled template",
+      "emptyTemplates": "No templates yet",
+      "emptyTemplatesHint": "Save a day you write often, then start from it next time instead of retyping it.",
+      "startFromTemplate": "Start from a template",
+      "chooseTemplate": "Choose a template…",
+      "saveAsTemplate": "Save this as a template"
+    },
+    "grocery": {
+      "title": "Grocery lists",
+      "subtitle": "Shopping lists for your packaged clients",
+      "tab": {
+        "requests": "Requests",
+        "lists": "Written",
+        "templates": "Templates"
+      },
+      "lockedTitle": "Grocery lists aren't unlocked yet",
+      "lockedNotSubmitted": "Upload a nutrition certification from your profile. Once an admin approves it, you can write grocery lists for clients on a package that includes a diet plan.",
+      "emptyRequests": "No open requests",
+      "emptyRequestsHint": "Clients on a package that includes a diet plan can ask you for one list per day.",
+      "emptyLists": "No lists written yet",
+      "emptyListsHint": "Lists you write show up here, with how much of each your client has bought.",
+      "writeList": "Write list",
+      "editList": "Edit list",
+      "declineTitle": "Decline this request",
+      "declined": "Request declined",
+      "listFor": "List for {{name}} — {{date}}",
+      "listHint": "Your client shops from this and ticks items off as they go.",
+      "listTitle": "Name (optional)",
+      "listTitlePlaceholder": "e.g. Weekly shop — high protein",
+      "sendList": "Send list",
+      "listSent": "List sent",
+      "needItem": "Add at least one item.",
+      "saveFailed": "Could not save that.",
+      "loadFailed": "Could not load your grocery lists.",
+      "newTemplate": "New template",
+      "editTemplate": "Edit template",
+      "templateHint": "A reusable shopping list, with no client and no date attached.",
+      "templateNamePlaceholder": "e.g. Weekly shop — high protein",
+      "templateSaved": "Template saved",
+      "templateDeleted": "Template deleted",
+      "needTemplateName": "Give this template a name.",
+      "untitledTemplate": "Untitled template",
+      "emptyTemplates": "No templates yet",
+      "emptyTemplatesHint": "Save a list you write often, then start from it next time instead of retyping it.",
+      "startFromTemplate": "Start from a template",
+      "saveAsTemplate": "Save this as a template"
+    }
+  },
+  "gym": {
+    "classPrompt": {
+      "title": "How did this class go?",
+      "reportIssue": "Report a class issue"
+    },
+    "coachBookings": {
+      "subtitle": "In-person sessions · view only",
+      "loadFailed": "Could not load this coach.",
+      "emptyHint": "Online sessions aren't shown here — they don't use the gym.",
+      "empty": {
+        "upcoming": "No upcoming in-person sessions",
+        "pending": "No pending in-person sessions",
+        "completed": "No completed in-person sessions"
+      }
+    },
+    "coaches": {
+      "subtitle": "Your roster, their sessions, and hiring",
+      "browse": "Browse coaches",
+      "tab": {
+        "roster": "My coaches",
+        "sessions": "Sessions",
+        "hiring": "Hiring"
+      }
+    },
+    "tour": {
+      "title": "360° Tour",
+      "subtitle": "What visitors see when they explore your gym",
+      "empty": "No tour yet",
+      "loadFailed": "Could not load your tour.",
+      "emptyHint": "Tours are set up by the FitLink team. Get in touch and we'll photograph your gym and publish the walkthrough."
+    },
+    "detail": {
+      "loadFailed": "Could not load this gym.",
+      "about": "About this gym",
+      "building": "Building",
+      "street": "Street",
+      "area": "Area",
+      "location": "Location",
+      "viewOnMaps": "View on Google Maps"
+    },
+    "attendance": {
+      "title": "Attendance",
+      "subtitle": "Who turned up, and who stayed",
+      "loadFailed": "Could not load attendance.",
+      "noClasses": "No classes have been held in this period yet, so there's no turnout to show.",
+      "noMemberships": "No memberships ended in this period, so there's nothing to renew yet.",
+      "turnoutSentence": "people who booked a class actually turned up",
+      "turnoutFootnote": "{{percent}}% turnout",
+      "noShows": "{{count}} didn't show",
+      "renewSentence": "members bought again after their membership ended",
+      "didntReturn": "{{count}} didn't come back",
+      "popularClasses": "Most Popular Classes",
+      "noRegistrations": "No class registrations yet",
+      "noRegistrationsHint": "Once clients start registering, your busiest classes show up here.",
+      "scheduleClass": "Schedule a class"
+    },
+    "browseCoaches": {
+      "title": "Browse Coaches",
+      "subtitle": "Find coaches to invite or contact",
+      "namePlaceholder": "Coach name",
+      "minRating": "Minimum rating",
+      "openSlotsOnly": "Has open slots only",
+      "specialty": "Specialty",
+      "anySpecialty": "Any specialty",
+      "empty": "No coaches found",
+      "emptyHint": "Try a different name, city, or specialty.",
+      "generalFitness": "General Fitness",
+      "offersOnline": "Offers online sessions"
+    },
+    "myCoaches": {
+      "subtitle": "Coaches affiliated with your gym",
+      "loadFailed": "Could not load your coaches.",
+      "removed": "Coach removed",
+      "removeFailed": "Could not remove this coach.",
+      "empty": "No affiliated coaches yet",
+      "emptyHint": "Affiliate a coach and their sessions show up here.",
+      "generatePackage": "Generate package",
+      "manageSessions": "Manage sessions"
+    },
+    "assignments": {
+      "title": "Random Assignments",
+      "subtitle": "Clients who let you pick their coach",
+      "coach": "Coach",
+      "assigned": "Coach assigned",
+      "assignFailed": "Could not assign a coach.",
+      "confirmFailed": "Could not confirm.",
+      "noPackages": "No pending package assignments",
+      "noSessions": "No pending session assignments",
+      "assignCoach": "Assign a coach"
+    },
+    "revenue": {
+      "subtitle": "Your gym's income breakdown",
+      "pendingClassPayments": "Pending class payments",
+      "pendingSessionPayments": "Pending session payments",
+      "deactivationPenalties": "Deactivation Penalties",
+      "total": "Total revenue",
+      "penaltyReceipts": "Penalty receipts",
+      "coachShare": "Coach revenue share",
+      "classDeactivationPenalties": "Class Deactivation Penalties"
+    },
+    "sessions": {
+      "subtitle": "Manage session slots for your affiliated coaches",
+      "slotsSubtitle": "Session slots",
+      "weeklyHours": "Weekly opening hours",
+      "noSlotsOnDay": "No slots on {{day}}",
+      "noSlotsYet": "No slots yet",
+      "otherDays": "This coach has slots on other days.",
+      "setHoursHint": "Set opening hours above to generate them.",
+      "showEveryDay": "Show every day",
+      "setHours": "Set opening hours",
+      "bookedOf": "{{booked}}/{{total}} booked",
+      "seats": "Seats",
+      "bookedLocked": "Booked — cancel the session to free it",
+      "removeSlot": "Remove slot",
+      "changeFailed": "Could not change this slot.",
+      "slotRemoved": "Slot removed",
+      "removeFailed": "Could not remove that slot.",
+      "allCoaches": "All coaches"
+    },
+    "packages": {
+      "subtitle": "Place in-person packages for your affiliated coaches",
+      "inPersonPackages": "In-person packages",
+      "emptyHint": "Create one above and this coach can start selling it."
+    },
+    "home": {
+      "title": "Gym Dashboard",
+      "gymFailed": "Could not load your gym.",
+      "membershipsFailed": "Could not load memberships.",
+      "approvalHint": "Your gym won't appear in client search until approved.",
+      "membershipRevenue": "{{amount}} memberships",
+      "classRevenue": "{{amount}} classes",
+      "breakdown": "breakdown →",
+      "classAttendance": "Class attendance",
+      "retention": "Retention",
+      "signups": "{{count}} signups",
+      "viewAttendance": "View attendance",
+      "noClassesHint": "Put one on the timetable and clients can start registering.",
+      "classFull": "{{taken}}/{{total}} full",
+      "viewAllClasses": "View all classes",
+      "memberships": "Memberships",
+      "noTiersHint": "Create a tier and clients can buy a membership to your gym.",
+      "activeMembers": "Active members",
+      "tiersOnSale": "Tiers on sale",
+      "allTiersOff": "Every tier is deactivated — nobody can buy a membership right now.",
+      "offSale": "Off sale",
+      "days": "{{count}}d"
+    },
+    "classes": {
+      "coachAssigned": "Coach assigned — awaiting their acceptance",
+      "coachUnassigned": "Coach unassigned",
+      "assignFailed": "Could not assign that coach.",
+      "capacityUpdated": "Capacity updated",
+      "capacityFailed": "Could not update capacity.",
+      "deactivated": "Class deactivated — clients refunded",
+      "deactivateFailed": "Could not deactivate this class.",
+      "chooseCoach": "Choose a coach for this class.",
+      "scheduled": "Class scheduled",
+      "createFailed": "Could not create class.",
+      "scheduleTitle": "Schedule a Class",
+      "className": "Class name",
+      "classNamePlaceholder": "e.g. HIIT, Yoga, Spinning",
+      "totalSlots": "Total slots",
+      "autoAssign": "Auto-assign any available coach",
+      "chooseCoachOption": "Choose a coach…",
+      "scheduling": "Scheduling…",
+      "scheduleClass": "Schedule Class",
+      "upcoming": "Upcoming Classes",
+      "noneScheduled": "No classes scheduled",
+      "slotsOpen": "{{available}}/{{total}} open",
+      "editCapacity": "Edit capacity",
+      "coachNamed": "Coach: {{name}}",
+      "assignCoach": "Assign coach",
+      "unassigned": "Unassigned",
+      "hideRegistrants": "Hide registrants ↑",
+      "viewRegistrants": "View registrants →",
+      "noRegistrants": "No one has registered yet.",
+      "completed": "Completed classes",
+      "hideAttendees": "Hide attendees ↑",
+      "viewAttendees": "View attendees →",
+      "nobodyRegistered": "Nobody registered.",
+      "deactivateTitle": "Deactivate this class?",
+      "deactivateBody": "Registered clients will be refunded in full and notified.",
+      "keepClass": "Keep class",
+      "deactivating": "Deactivating…"
+    },
+    "memberships": {
+      "subtitle": "Sell time-based access to your gym",
+      "newTier": "New membership tier",
+      "tierName": "Tier name",
+      "tierNamePlaceholder": "Monthly Unlimited",
+      "description": "Description (optional)",
+      "descriptionPlaceholder": "Full gym access, all classes included",
+      "includeClasses": "Include class access",
+      "includeClassesHint": "Members on this tier can book your classes for free, instead of paying per class.",
+      "coversWholeGym": "A membership covers your whole gym — members can book any of your coaches.",
+      "createTier": "Create Membership Tier",
+      "yourTiers": "Your membership tiers",
+      "noTiers": "No membership tiers yet",
+      "createOne": "Create a tier",
+      "classesIncluded": "classes included",
+      "sessionsOnly": "sessions only",
+      "purchases": "Purchases",
+      "tierCreated": "Tier created",
+      "createFailed": "Could not create membership tier.",
+      "tierDeleted": "Tier deleted",
+      "deleteFailed": "Could not delete that tier.",
+      "tierActivated": "Tier activated",
+      "tierDeactivated": "Tier deactivated",
+      "deleteTitle": "Delete \"{{name}}\"?",
+      "deleteMessage": "This removes the tier for good — it can't be reactivated later. Clients who already bought it aren't affected, and a tier that has ever sold can't be deleted at all.",
+      "noActive": "No active memberships",
+      "noCompleted": "No completed memberships"
+    },
+    "positions": {
+      "subtitle": "Post positions, review applications",
+      "browseProfiles": "Browse coach profiles →",
+      "postTitle": "Post a position",
+      "jobTitle": "Title",
+      "jobTitlePlaceholder": "S&C Trainer",
+      "specialtyOptional": "Specialty (optional)",
+      "coachesNeeded": "Coaches needed",
+      "posting": "Posting…",
+      "post": "Post Position",
+      "yours": "Your positions",
+      "empty": "No positions posted yet",
+      "emptyHint": "Post one and coaches can apply, or you can invite them directly.",
+      "hideApplicants": "Hide applicants ↑",
+      "viewApplicants": "View applicants →",
+      "hideBrowse": "Hide browse coaches ↑",
+      "browseCoaches": "Browse coaches →",
+      "close": "Close position",
+      "noApplications": "No applications yet.",
+      "nameOrCity": "Name or city",
+      "general": "General",
+      "invite": "Invite",
+      "searchHint": "Search for coaches to invite to this position.",
+      "invitedLabel": "Invited",
+      "posted": "Position posted",
+      "createFailed": "Could not create position.",
+      "closed": "Position closed",
+      "closeFailed": "Could not close position.",
+      "reviewed": "Application reviewed",
+      "invited": "Invitation sent",
+      "inviteFailed": "Could not send invitation.",
+      "closeTitle": "Close \"{{name}}\"?",
+      "closeMessage": "This position stops accepting applications and is removed from your positions. You can't reopen it — you'd have to post it again.",
+      "inviteTitle": "Invite {{name}}",
+      "inviteLabel": "Message (introduce your gym and the position)"
+    },
+    "profile": {
+      "title": "Gym Profile",
+      "managedBy": "Managed by {{name}}",
+      "saved": "Profile saved",
+      "saveFailed": "Could not save profile.",
+      "settingFailed": "Could not save this setting.",
+      "splitFailed": "Could not save the payout split.",
+      "coverUpdated": "Cover photo updated",
+      "coverFailed": "Could not upload the cover photo.",
+      "dismissed": "Dismissed",
+      "changeCoverAria": "Change cover photo",
+      "addCoverAria": "Add cover photo",
+      "uploading": "Uploading…",
+      "changeCover": "Change cover",
+      "addCover": "Add cover",
+      "manage": "Manage",
+      "coachPackages": "Coach packages",
+      "coachPackagesHint": "Session bundles clients can buy from your coaches",
+      "randomAssignments": "Random assignments",
+      "randomAssignmentsHint": "Bookings waiting for you to pick the coach",
+      "tour": "360° tour",
+      "tourHint": "Panorama photos shown on your venue page",
+      "schedulingPaused": "Scheduling classes is paused until this is settled.",
+      "payNow": "Pay now",
+      "penaltyExplainer": "Deactivating a scheduled class within 2 hours of its start time incurs a flat EGP 100 penalty, deducted from this balance. If a deactivation was justified, you can appeal any charge below.",
+      "compensationReceived": "Compensation Received",
+      "editDetails": "Edit details",
+      "bioPlaceholder": "A brief introduction clients will see on your gym's profile",
+      "savedLabel": "Saved",
+      "coachAssignment": "Coach Assignment",
+      "coachAssignmentHint": "How should sessions and classes get a coach when a client doesn't pick one, or when you don't assign one at class creation?",
+      "autoAssign": "Auto-assign",
+      "autoAssignHint": "Random, instantly",
+      "manual": "Manual",
+      "manualHint": "I'll choose",
+      "individualPricing": "Individual Session Pricing",
+      "individualPricingHint": "This is the in-person price for all of your affiliated coaches — they can still set their own price for online sessions.",
+      "payout": "Coach Session Payout",
+      "payoutHint": "Pick one of your coaches and set what they keep of each session price. Your gym keeps the rest. This applies to every session they're paid for, including online sessions they price themselves.",
+      "noCoachesYet": "No affiliated coaches yet — hire a coach first and they'll appear here.",
+      "selectCoach": "Select a coach…",
+      "keepsPercent": "keeps {{percent}}%",
+      "coachKeeps": "Coach keeps",
+      "percentPlaceholder": "e.g. 60",
+      "perSession": "% per session",
+      "splitExample": "On an {{total}} individual session, the coach gets {{coach}} and your gym keeps {{gym}}.",
+      "saveSplit": "Save Split",
+      "coverMustBeImage": "Choose a photo — that file isn’t an image."
+    }
+  },
+  "healthNote": {
+    "INJURY": "INJURY",
+    "MEDICAL": "MEDICAL"
+  },
+  "coachDetail": {
+    "certsFailed": "Could not load certifications.",
+    "portfolioFailed": "Could not load the portfolio.",
+    "reviewsFailed": "Could not load reviews.",
+    "independent": "Independent",
+    "worksAt": "Works at {{name}}",
+    "gymAffiliated": "Gym affiliated",
+    "noPhone": "No phone number on file.",
+    "experience": "Experience",
+    "years_one": "{{count}} year",
+    "years_other": "{{count}} years",
+    "gymAffiliation": "Gym affiliation",
+    "reviews": "Reviews",
+    "noReviews": "No written reviews yet.",
+    "specialties": "Specialties",
+    "certifications": "Certifications",
+    "view": "View →",
+    "certsVerified": "All certifications verified by FitLink admin.",
+    "portfolio": "Portfolio",
+    "portfolioPhoto": "Portfolio photo"
+  },
+  "sessionType": {
+    "INDIVIDUAL": "Individual (In Person)",
+    "ONLINE": "Online",
+    "ASSESSMENT_IN_PERSON": "Assessment (In Person)",
+    "ASSESSMENT_ONLINE": "Assessment (Online)",
+    "IN_PERSON": "In Person",
+    "desc": {
+      "INDIVIDUAL": "1-on-1 in-person session",
+      "ONLINE": "Remote coaching session",
+      "ASSESSMENT_IN_PERSON": "Initial in-person fitness assessment",
+      "ASSESSMENT_ONLINE": "Initial online fitness assessment"
+    }
+  },
+  "activity": {
+    "SEDENTARY": {
+      "label": "Sedentary",
+      "blurb": "Little or no exercise"
+    },
+    "LIGHTLY_ACTIVE": {
+      "label": "Lightly Active",
+      "blurb": "Light exercise 1–3 days/week"
+    },
+    "MODERATELY_ACTIVE": {
+      "label": "Moderately Active",
+      "blurb": "Moderate exercise 3–5 days/week"
+    },
+    "VERY_ACTIVE": {
+      "label": "Very Active",
+      "blurb": "Hard exercise 6–7 days/week"
+    }
+  },
+  "promo": {
+    "code": "Promo code",
+    "apply": "Apply",
+    "invalid": "Invalid promo code.",
+    "validateFailed": "Could not validate promo code."
+  },
+  "reports": {
+    "exportPdf": "Export PDF",
+    "loyaltyPerks": "Loyalty Perks"
+  },
+  "filters": {
+    "searchClient": "Search by client name",
+    "allDays": "All days",
+    "active": "Active",
+    "completed": "Completed",
+    "expiringSoon": "Expiring soon",
+    "noMatches": "No one matches that search."
+  },
+  "packageClients": {
+    "title": "Clients on your packages",
+    "gymTitle": "Clients on this coach's packages",
+    "empty": "No one is holding one of these packages yet.",
+    "sessionsLeft": "{{remaining}} of {{total}} sessions left",
+    "until": "Access until {{date}}"
+  },
+  "diet": {
+    "bucket": {
+      "UPCOMING": "Upcoming",
+      "COMPLETED": "Completed",
+      "UNUSED": "Unused"
+    },
+    "meal": {
+      "BREAKFAST": "Breakfast",
+      "LUNCH": "Lunch",
+      "DINNER": "Dinner",
+      "SNACK": "Snack"
+    },
+    "unit": {
+      "GRAM": "g",
+      "ML": "ml",
+      "PIECE": "piece",
+      "SERVING": "serving",
+      "CUP": "cup",
+      "TBSP": "tbsp",
+      "TSP": "tsp",
+      "OZ": "oz"
+    }
+  },
+  "grocery": {
+    "title": "Groceries",
+    "subtitle": "One list a day — your coach's, or your own",
+    "pickDay": "Choose a day",
+    "emptyDay": "Nothing to buy on this day yet.",
+    "writeMyOwn": "Write my own list",
+    "askCoach": "Ask {{name}}",
+    "fromCoach": "From {{name}}",
+    "ownList": "Your own list",
+    "progress": "{{bought}} of {{total}} bought",
+    "openDay": "Open this day",
+    "markShopped": "Mark shopped",
+    "markedShopped": "Marked shopped",
+    "editList": "Edit",
+    "deleted": "Removed",
+    "copyToDay": "Use on another day",
+    "copied": "Copied to that day",
+    "unusedHint": "This day passed without being marked shopped, so it can't be changed — but you can still use the list on another day.",
+    "awaitingCoach": "Waiting for {{name}} to write your list.",
+    "cancelRequest": "Cancel request",
+    "requestCancelled": "Request cancelled",
+    "listTitle": "Your grocery list — {{date}}",
+    "listHint": "Write what you need to buy. Tick items off as you shop.",
+    "listPastHint": "Recording a shop that has already happened, so it saves as done.",
+    "dayTitle": "Name (optional)",
+    "dayTitlePlaceholder": "e.g. Weekly shop",
+    "dayNotes": "Notes (optional)",
+    "item": "Item",
+    "itemPlaceholder": "e.g. Greek yoghurt",
+    "category": "Aisle",
+    "brand": "Brand (optional)",
+    "brandPlaceholder": "e.g. Juhayna",
+    "quantity": "Quantity",
+    "unit": "Unit",
+    "notesOptional": "Notes (optional)",
+    "notesPlaceholder": "e.g. the large tub",
+    "addItem": "Add item",
+    "needItem": "Add at least one item.",
+    "saveList": "Save",
+    "listSaved": "Saved",
+    "saveFailed": "Could not save this list.",
+    "loadFailed": "Could not load your grocery lists.",
+    "actionFailed": "That didn't work.",
+    "requestTitle": "Ask your coach — {{date}}",
+    "requestHint": "Your coach writes the list for this day. Add anything they should know.",
+    "requestNote": "Note (optional)",
+    "requestNotePlaceholder": "e.g. Shopping for two, no seafood",
+    "sendRequest": "Send request",
+    "requestSent": "Request sent",
+    "requestFailed": "Could not send that request.",
+    "copyTitle": "Use this list again",
+    "copyHint": "Copies the items onto a day you haven't planned yet, with nothing ticked off.",
+    "copyTo": "Copy to",
+    "copyConfirm": "Copy",
+    "bucket": {
+      "UPCOMING": "Upcoming",
+      "COMPLETED": "Shopped",
+      "UNUSED": "Unused"
+    },
+    "categoryName": {
+      "PRODUCE": "Fruit & veg",
+      "PROTEIN": "Meat & fish",
+      "DAIRY": "Dairy & eggs",
+      "BAKERY": "Bakery",
+      "GRAINS": "Rice, pasta & grains",
+      "PANTRY": "Pantry",
+      "FROZEN": "Frozen",
+      "BEVERAGES": "Drinks",
+      "SUPPLEMENTS": "Supplements",
+      "OTHER": "Other"
+    },
+    "empty": {
+      "UPCOMING": "Nothing planned yet",
+      "COMPLETED": "Nothing shopped yet",
+      "UNUSED": "Nothing unused"
+    },
+    "emptyHint": {
+      "UPCOMING": "Pick a day above to write your list or ask your coach for one.",
+      "COMPLETED": "Lists you mark shopped show up here.",
+      "UNUSED": "Days that passed without being marked shopped land here."
+    }
+  },
+  "notif": {
+    "account": {
+      "coachApproved": {
+        "title": "You're approved",
+        "body": "An admin approved your coach account. You can now publish availability and sell packages."
+      },
+      "coachRejected": {
+        "title": "Your account wasn't approved",
+        "body": "An admin reviewed your coach account: {{reason}}"
+      },
+      "gymApproved": {
+        "title": "You're approved",
+        "body": "An admin approved your gym. You can now schedule classes and sell memberships."
+      },
+      "gymRejected": {
+        "title": "Your gym wasn't approved",
+        "body": "An admin reviewed your gym: {{reason}}"
+      },
+      "suspendedIndefinite": {
+        "title": "Your account is suspended",
+        "body": "An admin suspended your account: {{reason}}"
+      },
+      "suspendedUntil": {
+        "title": "Your account is suspended",
+        "body": "An admin suspended your account until {{date}}: {{reason}}"
+      }
+    },
+    "appeal": {
+      "approved": {
+        "title": "Penalty appeal approved",
+        "body": "Your appeal was approved. EGP {{amount}} was credited back to your account."
+      },
+      "rejected": {
+        "title": "Penalty appeal rejected",
+        "body": "Your penalty appeal was reviewed and rejected. {{notes}}"
+      },
+      "compensationReversed": {
+        "title": "Compensation reversed",
+        "body": "A late-cancellation fee you were compensated for was appealed successfully, so EGP {{amount}} has been taken back."
+      }
+    },
+    "booking": {
+      "created": {
+        "title": "New booking",
+        "body": "{{client}} booked you for {{date}} at {{time}}."
+      },
+      "cancelledByClient": {
+        "title": "Booking cancelled",
+        "body": "{{client}} cancelled their session on {{date}}."
+      },
+      "reminderClient": {
+        "title": "Session reminder",
+        "body": "Your session with {{coach}} starts at {{time}}."
+      },
+      "reminderCoach": {
+        "title": "Session reminder",
+        "body": "Your session with {{client}} starts at {{time}}."
+      }
+    },
+    "cash": {
+      "sessionConfirmed": {
+        "title": "Payment confirmed",
+        "body": "Your cash payment for the session on {{date}} was confirmed."
+      },
+      "sessionCancelled": {
+        "title": "Session cancelled",
+        "body": "Your cash payment for the session on {{date}} wasn't confirmed, so the booking was cancelled."
+      },
+      "classConfirmed": {
+        "title": "Payment confirmed",
+        "body": "Your cash payment for \"{{class}}\" was confirmed."
+      },
+      "classCancelled": {
+        "title": "Registration cancelled",
+        "body": "Your cash payment for \"{{class}}\" wasn't confirmed, so your place was released."
+      }
+    },
+    "cert": {
+      "approved": {
+        "title": "Certification approved",
+        "body": "Your certification \"{{title}}\" was approved."
+      },
+      "nutritionApproved": {
+        "title": "Certification approved",
+        "body": "Your nutrition certification was approved. You can now sell packages that include a diet plan and write those plans."
+      },
+      "rejected": {
+        "title": "Certification rejected",
+        "body": "Your certification \"{{title}}\" was rejected: {{reason}}"
+      }
+    },
+    "class": {
+      "assigned": {
+        "title": "New class assigned",
+        "body": "Your gym assigned you \"{{class}}\" on {{date}}. It's in your upcoming classes."
+      },
+      "assignedNeedsResponse": {
+        "title": "New class assigned",
+        "body": "Your gym assigned you \"{{class}}\" on {{date}}. Accept or decline it from My Classes."
+      },
+      "cancelledByGym": {
+        "title": "Class cancelled",
+        "body": "\"{{class}}\" was cancelled by the gym. You've been refunded in full."
+      },
+      "registered": {
+        "title": "New class registration",
+        "body": "{{client}} registered for \"{{class}}\" on {{date}}."
+      },
+      "registrationCancelled": {
+        "title": "Class registration cancelled",
+        "body": "{{client}} cancelled their place in \"{{class}}\" on {{date}}."
+      }
+    },
+    "credit": {
+      "added": {
+        "title": "Credit added",
+        "body": "EGP {{amount}} was added to your My Credit balance after {{reason}}."
+      },
+      "used": {
+        "title": "Credit used",
+        "body": "EGP {{amount}} was taken from your My Credit balance for {{reason}}."
+      },
+      "redeemed": {
+        "title": "Credit redeemed",
+        "body": "EGP {{amount}} has been paid out from your FitLink credit balance."
+      }
+    },
+    "diet": {
+      "requested": {
+        "title": "Diet plan requested",
+        "body": "{{client}} asked you for a diet plan for {{date}}."
+      },
+      "planReady": {
+        "title": "Diet plan ready",
+        "body": "{{coach}} wrote your diet plan for {{date}}."
+      },
+      "planDeclined": {
+        "title": "Diet plan declined",
+        "body": "{{coach}} couldn't write your plan for {{date}}: {{reason}}"
+      }
+    },
+    "grocery": {
+      "requested": {
+        "title": "Grocery list requested",
+        "body": "{{client}} asked you for a grocery list for {{date}}."
+      },
+      "listReady": {
+        "title": "Grocery list ready",
+        "body": "{{coach}} wrote your grocery list for {{date}}."
+      },
+      "listDeclined": {
+        "title": "Grocery list declined",
+        "body": "{{coach}} couldn't write your list for {{date}}: {{reason}}"
+      }
+    },
+    "dispute": {
+      "resolved": {
+        "title": "Report resolved",
+        "body": "An admin reviewed your report and resolved it. {{notes}}"
+      },
+      "resolvedRefund": {
+        "title": "Report resolved",
+        "body": "An admin reviewed your report and approved a refund — claim it from My Credit. {{notes}}"
+      }
+    },
+    "hiring": {
+      "positionFilled": {
+        "title": "Application update",
+        "body": "The position '{{position}}' at {{gym}} has been filled."
+      },
+      "applicationUpdated": {
+        "title": "Application update",
+        "body": "Your application for '{{position}}' at {{gym}} was updated."
+      }
+    },
+    "inquiry": {
+      "received": {
+        "title": "New coach inquiry",
+        "body": "{{coach}} would like to work with you. Open Inquiries from your profile to reply."
+      }
+    },
+    "invitation": {
+      "received": {
+        "title": "Gym invitation",
+        "body": "{{gym}} has invited you to join them. Open Hiring to accept or decline."
+      }
+    },
+    "loyalty": {
+      "earned": {
+        "title": "Loyalty points earned",
+        "body": "You earned {{points}} loyalty points for {{reason}} — you now have {{total}}."
+      }
+    },
+    "membership": {
+      "added": {
+        "title": "Membership added",
+        "body": "\"{{tier}}\" at {{gym}} is now in My Memberships."
+      },
+      "activated": {
+        "title": "Membership activated",
+        "body": "Your cash payment for \"{{tier}}\" was confirmed. Your membership is active."
+      },
+      "notActivated": {
+        "title": "Membership not activated",
+        "body": "Your cash payment for \"{{tier}}\" wasn't confirmed, so the purchase was cancelled."
+      },
+      "purchaseExpired": {
+        "title": "Membership purchase expired",
+        "body": "Your cash payment for \"{{tier}}\" wasn't confirmed in time, so the purchase expired."
+      }
+    },
+    "package": {
+      "added": {
+        "title": "Package added",
+        "body": "\"{{package}}\" with {{coach}} is now in My Packages."
+      },
+      "activated": {
+        "title": "Package activated",
+        "body": "Your cash payment for \"{{package}}\" was confirmed. The package is ready to use."
+      },
+      "notActivated": {
+        "title": "Package not activated",
+        "body": "Your cash payment for \"{{package}}\" wasn't confirmed, so the purchase was cancelled."
+      },
+      "purchaseExpired": {
+        "title": "Package purchase expired",
+        "body": "Your cash payment for \"{{package}}\" wasn't confirmed in time, so the purchase expired."
+      },
+      "sessionCancelledLate": {
+        "title": "Package session cancelled late",
+        "body": "A client cancelled a package-paid session inside the cancellation window. Choose whether to return or consume the session."
+      }
+    },
+    "penalty": {
+      "lateCancellationClient": {
+        "title": "Late cancellation fee",
+        "body": "You cancelled within 2 hours of the start time, so a penalty fee of EGP {{amount}} was added to your account."
+      },
+      "lateCancellationCoach": {
+        "title": "Late cancellation",
+        "body": "A client cancelled a session with you within 2 hours of the start time. EGP {{amount}} has been credited to your account."
+      },
+      "lateCancellationGym": {
+        "title": "Late cancellation",
+        "body": "A client cancelled a class registration within 2 hours of the start time. EGP {{amount}} has been credited to your account."
+      },
+      "unpaidCashSessionClient": {
+        "title": "Unpaid cash fee",
+        "body": "Your cash payment of EGP {{amount}} for the session on {{date}} was never received, so it has been charged to your account."
+      },
+      "unpaidCashClassClient": {
+        "title": "Unpaid cash fee",
+        "body": "Your cash payment of EGP {{amount}} for \"{{class}}\" was never received, so it has been charged to your account."
+      },
+      "unpaidCashCoach": {
+        "title": "Unpaid cash recovered",
+        "body": "A client did not pay cash for their session. EGP {{amount}} has been credited to your account to cover it."
+      },
+      "unpaidCashGym": {
+        "title": "Unpaid cash recovered",
+        "body": "A client did not pay cash for their class place. EGP {{amount}} has been credited to your gym to cover it."
+      },
+      "sessionCreditReturnedClient": {
+        "title": "Session credit returned",
+        "body": "Your online session had no workout plan, so the session has been returned to your package."
+      },
+      "sessionCreditReturnedCoach": {
+        "title": "Session returned to client",
+        "body": "An online session you ran had no workout plan, so the client's session credit was returned."
+      },
+      "missingPlanRefundClient": {
+        "title": "Refund for missing workout plan",
+        "body": "Your online session had no workout plan, so EGP {{amount}} has been added to your credit."
+      },
+      "missingPlanFeeCoach": {
+        "title": "Missing workout plan fee",
+        "body": "An online session you ran had no workout plan, so EGP {{amount}} was charged to your account."
+      },
+      "coachCancellationFee": {
+        "title": "Session cancellation fee",
+        "body": "You cancelled a confirmed session, so a penalty fee of EGP {{amount}} was added to your account."
+      },
+      "classDeactivationFee": {
+        "title": "Class deactivation fee",
+        "body": "You deactivated \"{{class}}\" within 2 hours of its start time, so a penalty fee was added to your account."
+      }
+    },
+    "reschedule": {
+      "requested": {
+        "title": "Reschedule requested",
+        "body": "A new time has been proposed for your session on {{date}}. Review and respond."
+      },
+      "approved": {
+        "title": "Reschedule approved",
+        "body": "Your proposed new time for the session on {{date}} was approved."
+      },
+      "rejected": {
+        "title": "Reschedule rejected",
+        "body": "Your proposed new time was rejected. The original session time stays as booked."
+      },
+      "sessionTypeChanged": {
+        "title": "Session type changed",
+        "body": "The delivery format of your session has changed."
+      },
+      "paymentTaken": {
+        "title": "Reschedule payment taken",
+        "body": "EGP {{amount}} was charged for moving your session to {{slot}}."
+      },
+      "refund": {
+        "title": "Reschedule refund",
+        "body": "EGP {{amount}} was returned to your credit for moving your session to {{slot}}."
+      }
+    },
+    "waitlist": {
+      "spotOpened": {
+        "title": "A spot opened up",
+        "body": "A place you were waiting for is now available. You have {{minutes}} minutes to confirm it."
+      }
+    },
+    "workout": {
+      "planAssigned": {
+        "title": "Workout plan ready",
+        "body": "{{coach}} added a workout plan for your session on {{date}}."
+      },
+      "requested": {
+        "title": "Workout plan requested",
+        "body": "{{client}} asked you for a workout plan for their online session on {{date}}."
+      }
+    }
+  }
+}

@@ -2,9 +2,9 @@ import type { ActivityLevel } from '../types'
 
 export interface ActivityFactor {
   level: ActivityLevel
-  label: string
+  labelKey: string
   factor: number
-  blurb: string
+  blurbKey: string
 }
 
 /** Standard TDEE multipliers. BMR is the resting rate, so daily calorie needs
@@ -18,10 +18,12 @@ export interface ActivityFactor {
  *  here deliberately — no data uses it, and lookups fall back to showing every
  *  level rather than erroring. */
 export const ACTIVITY_FACTORS: ActivityFactor[] = [
-  { level: 'SEDENTARY',         label: 'Sedentary',         factor: 1.2,   blurb: 'Little or no exercise' },
-  { level: 'LIGHTLY_ACTIVE',    label: 'Lightly Active',    factor: 1.375, blurb: 'Light exercise 1–3 days/week' },
-  { level: 'MODERATELY_ACTIVE', label: 'Moderately Active', factor: 1.55,  blurb: 'Moderate exercise 3–5 days/week' },
-  { level: 'VERY_ACTIVE',       label: 'Very Active',       factor: 1.725, blurb: 'Hard exercise 6–7 days/week' },
+  /* labelKey/blurbKey, not literals — the factor is a number and stays put,
+     but the two strings are rendered through t() at the call site. */
+  { level: 'SEDENTARY',         labelKey: 'activity.SEDENTARY.label',         factor: 1.2,   blurbKey: 'activity.SEDENTARY.blurb' },
+  { level: 'LIGHTLY_ACTIVE',    labelKey: 'activity.LIGHTLY_ACTIVE.label',    factor: 1.375, blurbKey: 'activity.LIGHTLY_ACTIVE.blurb' },
+  { level: 'MODERATELY_ACTIVE', labelKey: 'activity.MODERATELY_ACTIVE.label', factor: 1.55,  blurbKey: 'activity.MODERATELY_ACTIVE.blurb' },
+  { level: 'VERY_ACTIVE',       labelKey: 'activity.VERY_ACTIVE.label',       factor: 1.725, blurbKey: 'activity.VERY_ACTIVE.blurb' },
 ]
 
 /** Null when the client never picked a level (or picked one we don't chart),
@@ -30,9 +32,5 @@ export function activityFactorFor(level: ActivityLevel | null | undefined): Acti
   return ACTIVITY_FACTORS.find(a => a.level === level) ?? null
 }
 
-export const BMR_DESCRIPTION =
-  'BMR (Basal Metabolic Rate) is the number of calories your body burns each day at complete ' +
-  'rest, without any physical activity or exercise. These calories are used to support essential ' +
-  'functions such as breathing, blood circulation, maintaining body temperature, and keeping ' +
-  'your organs functioning. It serves as the foundation for estimating your daily calorie needs ' +
-  'based on your activity level.'
+/** Translation key for the explainer paragraph under the BMR figure. */
+export const BMR_DESCRIPTION_KEY = 'bmr.description'

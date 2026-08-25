@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../lib/format'
+import { useTranslation } from 'react-i18next'
 import { CalendarClock } from 'lucide-react'
 import { Button } from './Button'
 import { bookingsApi } from '../api/bookings'
@@ -6,9 +8,10 @@ import { rescheduleApi } from '../api/reschedule'
 import { ApiError } from '../api/client'
 import type { AvailabilitySlotResponse, BookingResponse, RescheduleRequestResponse, RescheduleRequester } from '../types'
 
-function formatSlot(date: string, start: string, end: string) {
-  const d = new Date(`${date}T${start}`)
-  return `${d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · ${start.slice(0, 5)}–${end.slice(0, 5)}`
+/* Takes the locale-bound formatter rather than reaching for the browser's
+   locale, so slot labels follow the language the user picked. */
+function formatSlot(fmt: ReturnType<typeof useFormat>, date: string, start: string, end: string) {
+  return `${fmt.date(`${date}T${start}`, { weekday: 'short', month: 'short', day: 'numeric' })} · ${start.slice(0, 5)}–${end.slice(0, 5)}`
 }
 
 /** US-60a/US-60b — request/approve/reject a new time for a confirmed
@@ -20,6 +23,8 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
   myProfileId: number
   onChanged?: () => void
 }) {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const [pending, setPending] = useState<RescheduleRequestResponse | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [slots, setSlots] = useState<AvailabilitySlotResponse[]>([])
@@ -40,7 +45,7 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
       setSlots(all.filter(s => !s.isBooked))
       setPickerOpen(true)
     } catch {
-      setError('Could not load open slots.')
+      setError(t('reschedule.loadFailed'))
     }
   }
 
@@ -54,7 +59,7 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
       load()
       onChanged?.()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not request a reschedule.')
+      setError(err instanceof ApiError ? err.message : t('reschedule.requestFailed'))
     } finally {
       setBusy(false)
     }
@@ -69,7 +74,7 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
       load()
       onChanged?.()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not approve this request.')
+      setError(err instanceof ApiError ? err.message : t('reschedule.approveFailed'))
     } finally {
       setBusy(false)
     }
@@ -83,7 +88,7 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
       load()
       onChanged?.()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not reject this request.')
+      setError(err instanceof ApiError ? err.message : t('reschedule.rejectFailed'))
     } finally {
       setBusy(false)
     }
@@ -95,13 +100,13 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
 
       {!pending && (
         <button onClick={openPicker} className="text-xs text-brand font-semibold inline-flex items-center gap-1 mt-2">
-          <CalendarClock className="w-3.5 h-3.5" /> Request Reschedule
+          <CalendarClock className="w-3.5 h-3.5" /> {t('reschedule.request')}
         </button>
       )}
 
       {pending && pending.requestedBy === myRole && (
         <p className="text-xs text-amber-600 font-medium mt-2">
-          Reschedule proposed to {formatSlot(pending.proposedSlotDate, pending.proposedStartTime, pending.proposedEndTime)}
+          Reschedule proposed to {formatSlot(fmt, pending.proposedSlotDate, pending.proposedStartTime, pending.proposedEndTime)}
           {' — waiting for a response.'}
         </p>
       )}
@@ -109,8 +114,8 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
       {pending && pending.requestedBy !== myRole && (
         <div className="mt-2 bg-amber-50 border border-amber-100 rounded-xl p-3">
           <p className="text-xs font-semibold text-amber-700">
-            New time proposed: {formatSlot(pending.proposedSlotDate, pending.proposedStartTime, pending.proposedEndTime)}
-            {' · '}{pending.proposedDeliveryMode === 'ONLINE' ? 'Online' : 'In person'}
+            New time proposed: {formatSlot(fmt, pending.proposedSlotDate, pending.proposedStartTime, pending.proposedEndTime)}
+            {' · '}{t(pending.proposedDeliveryMode === 'ONLINE' ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
           </p>
           {pending.priceDifference !== 0 && (
             <p className="text-xs text-amber-700 mt-0.5">
@@ -121,10 +126,10 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
           )}
           <div className="flex gap-3 mt-2">
             <button onClick={handleApprove} disabled={busy} className="text-xs text-brand font-semibold">
-              {busy ? 'Saving…' : 'Approve'}
+              {busy ? t('common.saving') : t('reschedule.approve')}
             </button>
             <button onClick={handleReject} disabled={busy} className="text-xs text-red-600 font-semibold">
-              Reject
+              {t('common.reject')}
             </button>
           </div>
         </div>
@@ -133,16 +138,16 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
       {pickerOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-surface rounded-card w-full p-6 shadow-xl max-h-[70vh] overflow-y-auto">
-            <p className="font-bold text-ink-900 mb-3">Pick a new time</p>
+            <p className="font-bold text-ink-900 mb-3">{t('reschedule.pickNewTime')}</p>
             {slots.length === 0 ? (
-              <p className="text-sm text-ink-500">No other open slots right now.</p>
+              <p className="text-sm text-ink-500">{t('reschedule.noOpenSlots')}</p>
             ) : (
               <div className="space-y-2">
                 {slots.map(s => (
                   <button key={s.id} disabled={busy} onClick={() => handlePropose(s.id)}
-                    className="w-full text-left px-4 py-3 rounded-xl border border-ink-200 text-sm font-medium text-ink-900
+                    className="w-full text-start px-4 py-3 rounded-xl border border-ink-200 text-sm font-medium text-ink-900
                                hover:border-border-brand hover:bg-surface-tint-1 transition-colors">
-                    <span className="block">{formatSlot(s.slotDate, s.startTime, s.endTime)}</span>
+                    <span className="block">{formatSlot(fmt, s.slotDate, s.startTime, s.endTime)}</span>
                     {/* Mode is visible before proposing: switching between
                         online and in-person changes what the session costs. */}
                     <span className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded-full mt-1 ${
@@ -150,14 +155,14 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
                         ? 'text-indigo-700 bg-indigo-50'
                         : 'text-ink-600 bg-ink-100'
                     }`}>
-                      {s.deliveryMode === 'ONLINE' ? 'Online' : 'In person'}
+                      {t(s.deliveryMode === 'ONLINE' ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
                     </span>
                   </button>
                 ))}
               </div>
             )}
             <Button fullWidth variant="outline" className="mt-4" onClick={() => setPickerOpen(false)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
           </div>
         </div>

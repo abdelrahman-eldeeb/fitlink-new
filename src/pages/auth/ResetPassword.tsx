@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { FLLogo } from '../../components/Logo'
 import { PasswordField } from '../../components/PasswordField'
 import { Button } from '../../components/Button'
@@ -8,6 +9,7 @@ import { api } from '../../api/client'
 import { ApiError } from '../../api/client'
 
 export function ResetPassword() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const token = params.get('token') ?? ''
@@ -21,11 +23,11 @@ export function ResetPassword() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (newPassword !== confirm) {
-      setError('Passwords do not match.')
+      setError(t('auth.reset.mismatch'))
       return
     }
     if (!token) {
-      setError('Missing reset token. Use the link from the reset email.')
+      setError(t('auth.reset.missingToken'))
       return
     }
     setSubmitting(true)
@@ -34,7 +36,7 @@ export function ResetPassword() {
       await api.post('/api/auth/reset-password', { token, newPassword })
       setDone(true)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not reset password.')
+      setError(err instanceof ApiError ? err.message : t('auth.reset.failed'))
     } finally {
       setSubmitting(false)
     }
@@ -52,13 +54,13 @@ export function ResetPassword() {
               <path d="M22 4L12 14.01l-3-3" />
             </svg>
           </div>
-          <h1 className="text-xl font-bold text-ink-900">Password updated</h1>
+          <h1 className="text-xl font-bold text-ink-900">{t('auth.reset.doneTitle')}</h1>
           <p className="text-sm text-ink-500 mt-2">
-            Your password has been changed successfully.
+            {t('auth.reset.doneBody')}
           </p>
         </div>
         <Button fullWidth onClick={() => navigate('/login', { replace: true })}>
-          Log in with new password
+          {t('auth.reset.loginWithNew')}
         </Button>
       </div>
     )
@@ -68,38 +70,38 @@ export function ResetPassword() {
     <div className="app-shell px-6 pt-12">
       <div className="flex flex-col items-center text-center mb-8">
         <FLLogo size={56} className="mb-4" />
-        <h1 className="text-xl font-bold text-ink-900">Set new password</h1>
+        <h1 className="text-xl font-bold text-ink-900">{t('auth.reset.title')}</h1>
         <p className="text-sm text-ink-500 mt-2">
-          Choose a strong password for your account.
+          {t('auth.reset.subtitle')}
         </p>
       </div>
 
       {error && <ErrorBanner message={error} />}
 
       {!token && (
-        <ErrorBanner message="No reset token found. Please use the link from your reset email." />
+        <ErrorBanner message={t('auth.reset.noToken')} />
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <PasswordField
-          label="New password"
+          label={t('auth.field.newPassword')}
           required
           value={newPassword}
           onChange={setNewPassword}
         />
         <PasswordField
-          label="Confirm new password"
+          label={t('auth.field.confirmNewPassword')}
           required
           value={confirm}
           onChange={setConfirm}
         />
         <Button type="submit" fullWidth loading={submitting} disabled={!token}>
-          {submitting ? 'Updating…' : 'Update password'}
+          {submitting ? t('auth.reset.updating') : t('auth.reset.submit')}
         </Button>
       </form>
 
       <p className="text-center text-sm text-ink-500 mt-5">
-        <Link to="/login" className="text-brand font-semibold">Back to login</Link>
+        <Link to="/login" className="text-brand font-semibold">{t('auth.backToLogin')}</Link>
       </p>
     </div>
   )

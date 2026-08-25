@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Mail, Phone } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { Badge, statusTone } from '../../components/Badge'
+import { StatusBadge } from '../../components/Badge'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { SkeletonList } from '../../components/Skeleton'
@@ -15,6 +17,8 @@ import { ApiError } from '../../api/client'
 
 /** `embedded` drops the page header when this renders inside Hiring. */
 export function CoachInvitations({ embedded = false }: { embedded?: boolean } = {}) {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { profileId } = useAuth()
   const [invitations, setInvitations] = useState<InvitationResponse[]>([])
   const { showToast } = useToast()
@@ -26,7 +30,7 @@ export function CoachInvitations({ embedded = false }: { embedded?: boolean } = 
   function load() {
     if (!profileId) return
     invitationsApi.listForCoach(profileId).then(setInvitations)
-      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load your invitations.'))
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : t('coach.invitations.loadFailed')))
       .finally(() => setLoading(false))
   }
 
@@ -37,10 +41,10 @@ export function CoachInvitations({ embedded = false }: { embedded?: boolean } = 
     setError(null)
     try {
       await invitationsApi.respond(id, decision)
-      showToast('Response sent')
+      showToast(t('client.inquiries.responseSent'))
       load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not respond.')
+      setError(err instanceof ApiError ? err.message : t('client.inquiries.respondFailed'))
     } finally {
       setBusyId(null)
     }
@@ -50,21 +54,21 @@ export function CoachInvitations({ embedded = false }: { embedded?: boolean } = 
   // shape loads, instead of blanking to a centred spinner.
   if (loading) return (
     <div>
-      {!embedded && <TopHeader title="Gym Invitations" subtitle="Gyms interested in hiring you" />}
+      {!embedded && <TopHeader title={t('coach.invitations.title')} subtitle={t('coach.invitations.subtitle')} />}
       <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
     </div>
   )
 
   return (
     <div>
-      {!embedded && <TopHeader title="Gym Invitations" subtitle="Gyms interested in hiring you" />}
+      {!embedded && <TopHeader title={t('coach.invitations.title')} subtitle={t('coach.invitations.subtitle')} />}
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); load() }} />}
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
         {invitations.length === 0 ? (
-          <EmptyState icon={<Mail className="w-6 h-6 text-brand" />} title="No invitations yet"
-            description="Gyms can invite you directly when you're listed as independent."
-            action={{ label: 'Browse open positions', to: '/coach/hiring' }} />
+          <EmptyState icon={<Mail className="w-6 h-6 text-brand" />} title={t('coach.invitations.empty')}
+            description={t('coach.invitations.emptyHint')}
+            action={{ label: t('coach.invitations.browsePositions'), to: '/coach/hiring' }} />
         ) : (
           <div className="space-y-3 mt-3">
             {invitations.map(inv => (
@@ -78,13 +82,13 @@ export function CoachInvitations({ embedded = false }: { embedded?: boolean } = 
                     <Link to={`/coach/gyms/${inv.gymId}`} className="text-xs text-ink-500 font-medium underline">
                       View gym profile →
                     </Link>
-                    <p className="text-xs text-ink-500">{new Date(inv.sentAt).toLocaleDateString()}</p>
+                    <p className="text-xs text-ink-500">{fmt.date(inv.sentAt)}</p>
                   </div>
-                  <Badge tone={statusTone(inv.status)}>{inv.status}</Badge>
+                  <StatusBadge status={inv.status} />
                 </div>
                 {inv.message && <p className="text-sm text-ink-700 mb-3">"{inv.message}"</p>}
                 <div className="bg-ink-50 rounded-xl p-3 mb-3 text-sm">
-                  <p className="text-xs font-semibold text-ink-500 uppercase mb-1">Gym Contact</p>
+                  <p className="text-xs font-semibold text-ink-500 uppercase mb-1">{t('coach.invitations.gymContact')}</p>
                   {inv.contactEmail && (
                     <p className="text-ink-700 inline-flex items-center gap-1.5">
                       <Mail className="w-3.5 h-3.5" /> {inv.contactEmail}
@@ -99,10 +103,10 @@ export function CoachInvitations({ embedded = false }: { embedded?: boolean } = 
                 {inv.status === 'PENDING' && (
                   <div className="flex gap-2">
                     <Button className="flex-1 h-11" disabled={busyId === inv.id} onClick={() => respond(inv.id, 'ACCEPTED')}>
-                      Accept
+                      {t('client.inquiries.accept')}
                     </Button>
                     <Button variant="outline" className="flex-1 h-11" disabled={busyId === inv.id} onClick={() => respond(inv.id, 'DECLINED')}>
-                      Decline
+                      {t('client.inquiries.decline')}
                     </Button>
                   </div>
                 )}

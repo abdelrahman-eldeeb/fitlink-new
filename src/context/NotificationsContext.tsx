@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { notificationsApi } from '../api/notifications'
 import type { NotificationResponse } from '../api/notifications'
+import { useTranslation } from 'react-i18next'
 import { useAuth } from './AuthContext'
 import { useToast } from '../components/Toast'
+import { notificationText } from '../lib/notificationText'
 
 /**
  * The one place that talks to the notification inbox, for two reasons.
@@ -47,6 +49,8 @@ interface NotificationsApi {
   /** Pull the list now — the bell calls this as its panel opens. */
   refresh: () => Promise<void>
   markAllRead: () => Promise<void>
+  clearOne: (notificationId: number) => Promise<void>
+  clearAll: () => Promise<void>
 }
 
 const NotificationsContext = createContext<NotificationsApi | null>(null)
@@ -54,6 +58,7 @@ const NotificationsContext = createContext<NotificationsApi | null>(null)
 export function NotificationsProvider({ children }: { children: React.ReactNode }) {
   const { user, suspended } = useAuth()
   const { showToast } = useToast()
+  const { t } = useTranslation()
   const [items, setItems] = useState<NotificationResponse[]>([])
   const [unread, setUnread] = useState(0)
 
@@ -82,8 +87,10 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     // notification is technically "new" and announcing the backlog is wrong.
     if (announce && lastSeenId.current !== null) {
       const fresh = list.filter(n => n.id > lastSeenId.current! && !n.isRead)
-      if (fresh.length === 1) showToast(fresh[0].title, 'info')
-      else if (fresh.length > 1) showToast(`You have ${fresh.length} new notifications`, 'info')
+      // Through the same renderer the bell uses, so a toast and the panel entry
+      // it corresponds to can never be in different languages.
+      if (fresh.length === 1) showToast(notificationText(fresh[0], t).title, 'info')
+      else if (fresh.length > 1) showToast(t('notifications.newCount', { count: fresh.length }), 'info')
     }
 
     // Advances regardless, so opening the bell also counts as having seen them.
@@ -91,7 +98,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       lastSeenId.current = highest
       saveSeenId(uid, highest)
     }
-  }, [showToast])
+  }, [showToast, t])
 
   // Per-user watermark, restored from storage so a reopen can tell what arrived
   // while the app was closed. Null for an account this device has never seen,
@@ -156,9 +163,34 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     lastCount.current = 0
   }, [userId])
 
+  /**
+   * Dismissing removes the row locally as well as on the server, so the panel
+   * reacts immediately rather than waiting out a poll tick.
+   *
+   * The watermark is deliberately left alone. It tracks the highest id the user
+   * has been *told about*, and clearing an inbox does not un-tell them —
+   * rewinding it would make the next poll re-toast everything that followed the
+   * deleted row.
+   */
+  const clearOne = useCallback(async (notificationId: number) => {
+    if (!userId) return
+    const { unread: remaining } = await notificationsApi.clearOne(userId, notificationId)
+    setItems(prev => prev.filter(n => n.id !== notificationId))
+    setUnread(remaining)
+    lastCount.current = remaining
+  }, [userId])
+
+  const clearAll = useCallback(async () => {
+    if (!userId) return
+    await notificationsApi.clearAll(userId)
+    setItems([])
+    setUnread(0)
+    lastCount.current = 0
+  }, [userId])
+
   const api = useMemo(
-    () => ({ items, unread, refresh, markAllRead }),
-    [items, unread, refresh, markAllRead],
+    () => ({ items, unread, refresh, markAllRead, clearOne, clearAll }),
+    [items, unread, refresh, markAllRead, clearOne, clearAll],
   )
 
   return <NotificationsContext.Provider value={api}>{children}</NotificationsContext.Provider>

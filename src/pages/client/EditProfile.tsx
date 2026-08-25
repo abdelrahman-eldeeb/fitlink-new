@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Check } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -16,10 +18,11 @@ import { ApiError } from '../../api/client'
 import type { TrainingBackgroundEntry, CoachProfileResponse, GymResponse, Specialty } from '../../types'
 
 function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
+  const { t } = useTranslation()
   return (
     <div className="flex justify-between py-2 border-b border-ink-100 last:border-0">
       <span className="text-xs text-ink-500">{label}</span>
-      <span className="text-xs font-medium text-ink-900 text-right max-w-[65%]">{value || 'Not set'}</span>
+      <span className="text-xs font-medium text-ink-900 text-end max-w-[65%]">{value || t('client.editProfile.notSet')}</span>
     </div>
   )
 }
@@ -27,6 +30,8 @@ function InfoRow({ label, value }: { label: string; value: string | null | undef
 type PickerMode = 'app' | 'other'
 
 export function ClientEditProfile() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { user } = useAuth()
   const [gender, setGender] = useState<string | null>(null)
   const { showToast } = useToast()
@@ -78,7 +83,7 @@ export function ClientEditProfile() {
       setFitnessGoals(new Set(p.fitnessGoalSpecialtyIds))
       setCity(p.city ?? '')
     }).catch((err) => {
-      setError(err instanceof ApiError ? err.message : 'Could not load your profile.')
+      setError(err instanceof ApiError ? err.message : t('coach.home.profileFailed'))
     }).finally(() => setLoading(false))
     specialtiesApi.listActive().then(setSpecialties).catch(() => {})
   }, [user])
@@ -94,8 +99,8 @@ export function ClientEditProfile() {
       : null
     if (!entry) {
       showToast(coachMode === 'app'
-        ? 'Pick a coach from the list first.'
-        : 'Type a coach name first.', 'error')
+        ? t('client.editProfile.pickCoachFirst')
+        : t('client.editProfile.typeCoachFirst'), 'error')
       return
     }
     if (trainers.some(t => t.id === entry.id && t.name === entry.name)) {
@@ -114,8 +119,8 @@ export function ClientEditProfile() {
       : null
     if (!entry) {
       showToast(gymMode === 'app'
-        ? 'Pick a gym from the list first.'
-        : 'Type a gym name first.', 'error')
+        ? t('client.editProfile.pickGymFirst')
+        : t('client.editProfile.typeGymFirst'), 'error')
       return
     }
     if (trainingGyms.some(g => g.id === entry.id && g.name === entry.name)) {
@@ -147,11 +152,11 @@ export function ClientEditProfile() {
         blockCoachInquiries,
         city: city.trim() || null,
       })
-      showToast('Profile saved')
+      showToast(t('gym.profile.saved'))
       setSavedCity(true)
       setTimeout(() => setSavedCity(false), 2000)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not save city.')
+      setError(err instanceof ApiError ? err.message : t('client.editProfile.cityFailed'))
     } finally {
       setSavingCity(false)
     }
@@ -163,11 +168,11 @@ export function ClientEditProfile() {
     setError(null)
     try {
       await usersApi.updateClientFitnessGoals(user.id, { specialtyIds: Array.from(fitnessGoals) })
-      showToast('Goals saved')
+      showToast(t('client.editProfile.goalsSaved'))
       setSavedGoals(true)
       setTimeout(() => setSavedGoals(false), 2000)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not save fitness goals.')
+      setError(err instanceof ApiError ? err.message : t('client.editProfile.goalsFailed'))
     } finally {
       setSavingGoals(false)
     }
@@ -207,11 +212,11 @@ export function ClientEditProfile() {
         blockCoachInquiries,
         city: city.trim() || null,
       })
-      showToast('Profile saved')
+      showToast(t('gym.profile.saved'))
       setDone(true)
       setTimeout(() => setDone(false), 2000)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not save profile.')
+      setError(err instanceof ApiError ? err.message : t('gym.profile.saveFailed'))
     } finally {
       setBusy(false)
     }
@@ -227,10 +232,10 @@ export function ClientEditProfile() {
         blockCoachInquiries: value,
         city: city.trim() || null,
       })
-      showToast('Profile saved')
+      showToast(t('gym.profile.saved'))
       setBlockCoachInquiries(value)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not save this setting.')
+      setError(err instanceof ApiError ? err.message : t('gym.profile.settingFailed'))
     } finally {
       setSavingBlock(false)
     }
@@ -240,14 +245,14 @@ export function ClientEditProfile() {
   // shape loads, instead of blanking to a centred spinner.
   if (loading) return (
     <div>
-      <TopHeader title="My Profile" />
+      <TopHeader title={t('client.profile.myProfile.title')} />
       <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
     </div>
   )
 
   return (
     <div>
-      <TopHeader title="My Profile" />
+      <TopHeader title={t('client.profile.myProfile.title')} />
       <div className="px-5 space-y-4 pb-6">
         <Card className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-full bg-surface-tint-2 flex items-center justify-center text-xl font-bold text-brand flex-shrink-0">
@@ -262,28 +267,28 @@ export function ClientEditProfile() {
         {error && <ErrorBanner message={error} />}
 
         <Card>
-          <p className="font-semibold text-ink-900 mb-2">About</p>
-          <InfoRow label="Date of birth" value={dateOfBirth
-            ? new Date(dateOfBirth).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
+          <p className="font-semibold text-ink-900 mb-2">{t('coach.clientDetail.about')}</p>
+          <InfoRow label={t('auth.field.dateOfBirth')} value={dateOfBirth
+            ? fmt.date(dateOfBirth, { year: 'numeric', month: 'long', day: 'numeric' })
             : null} />
-          <InfoRow label="Gender" value={gender ? gender.charAt(0).toUpperCase() + gender.slice(1) : null} />
+          <InfoRow label={t('auth.field.gender')} value={gender ? t(`gender.${gender}`, { defaultValue: gender }) : null} />
           <div className="pt-3 mt-1 border-t border-ink-100">
-            <TextField label="City" value={city} onChange={e => setCity(e.target.value)}
-              placeholder="Alexandria" />
-            <p className="text-xs text-ink-400 mt-1 mb-2">Used to recommend coaches near you.</p>
+            <TextField label={t('auth.field.city')} value={city} onChange={e => setCity(e.target.value)}
+              placeholder={t('governorate.Alexandria')} />
+            <p className="text-xs text-ink-400 mt-1 mb-2">{t('client.editProfile.cityHint')}</p>
             <Button fullWidth className="h-11" loading={savingCity} onClick={handleSaveCity}>
               {savedCity
-                ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
-                : savingCity ? 'Saving…' : 'Save City'}
+                ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> {t('gym.profile.savedLabel')}</span>
+                : savingCity ? t('common.saving') : t('client.editProfile.saveCity')}
             </Button>
           </div>
         </Card>
 
         {/* Fitness goals */}
         <Card>
-          <p className="font-semibold text-ink-900 mb-1">Fitness Goals</p>
+          <p className="font-semibold text-ink-900 mb-1">{t('client.editProfile.fitnessGoals')}</p>
           <p className="text-xs text-ink-500 mb-3">
-            Used to recommend coaches who specialize in your areas of interest.
+            {t('client.editProfile.fitnessGoalsHint')}
           </p>
           <div className="flex flex-wrap gap-2 mb-3">
             {specialties.map(s => (
@@ -303,39 +308,39 @@ export function ClientEditProfile() {
           </div>
           <Button fullWidth loading={savingGoals} onClick={handleSaveFitnessGoals}>
             {savedGoals
-              ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
-              : savingGoals ? 'Saving…' : 'Save Fitness Goals'}
+              ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> {t('gym.profile.savedLabel')}</span>
+              : savingGoals ? t('common.saving') : t('client.editProfile.saveGoals')}
           </Button>
         </Card>
 
         {/* Block coach inquiries */}
         <Card>
-          <p className="font-semibold text-ink-900 mb-1">Coach Inquiries</p>
+          <p className="font-semibold text-ink-900 mb-1">{t('client.editProfile.coachInquiries')}</p>
           <p className="text-xs text-ink-500 mb-3">
-            Control whether coaches can reach out to you directly with an inquiry.
+            {t('client.editProfile.coachInquiriesHint')}
           </p>
           <div className="flex gap-3">
             <button onClick={() => handleSetBlockCoachInquiries(false)} disabled={savingBlock}
               className={`flex-1 py-3 rounded-card border-2 text-sm font-semibold transition-colors ${
                 !blockCoachInquiries ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
               }`}>
-              Open to inquiries
-              <span className="block text-xs font-normal text-ink-500 mt-0.5">Coaches can contact you</span>
+              {t('client.editProfile.openToInquiries')}
+              <span className="block text-xs font-normal text-ink-500 mt-0.5">{t('client.editProfile.openToInquiriesHint')}</span>
             </button>
             <button onClick={() => handleSetBlockCoachInquiries(true)} disabled={savingBlock}
               className={`flex-1 py-3 rounded-card border-2 text-sm font-semibold transition-colors ${
                 blockCoachInquiries ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
               }`}>
-              Blocked
-              <span className="block text-xs font-normal text-ink-500 mt-0.5">No new inquiries</span>
+              {t('coach.profile.blocked')}
+              <span className="block text-xs font-normal text-ink-500 mt-0.5">{t('client.editProfile.blockedHint')}</span>
             </button>
           </div>
         </Card>
 
         {/* Trained previously with */}
         <Card>
-          <p className="font-semibold text-ink-900 mb-1">Trained previously with</p>
-          <p className="text-xs text-ink-500 mb-3">Add as many as you like.</p>
+          <p className="font-semibold text-ink-900 mb-1">{t('client.editProfile.trainedWith')}</p>
+          <p className="text-xs text-ink-500 mb-3">{t('client.editProfile.addAsMany')}</p>
           {trainers.length > 0 && (
             <div className="flex flex-wrap gap-2 mb-3">
               {trainers.map((e, i) => (
@@ -344,7 +349,7 @@ export function ClientEditProfile() {
                              text-brand border border-border-brand-subtle rounded-pill px-3 py-1.5">
                   {e.name}
                   <button onClick={() => setTrainers(prev => prev.filter((_, j) => j !== i))}
-                    aria-label={`Remove ${e.name}`} className="text-teal-700/70">×</button>
+                    aria-label={t('client.editProfile.removeNamed', { name: e.name })} className="text-teal-700/70">×</button>
                 </span>
               ))}
             </div>
@@ -356,7 +361,7 @@ export function ClientEditProfile() {
                 className={`flex-1 h-11 rounded-pill text-xs font-medium border ${
                   coachMode === m ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
                 }`}>
-                {m === 'app' ? 'FitLink Coach' : 'Other'}
+                {t(m === 'app' ? 'client.editProfile.fitlinkCoach' : 'client.editProfile.other')}
               </button>
             ))}
           </div>
@@ -366,7 +371,7 @@ export function ClientEditProfile() {
               <div className="flex items-center justify-between p-3 rounded-xl border border-ink-100">
                 <span className="text-sm font-medium text-ink-900">{selectedCoach.name}</span>
                 <button onClick={() => setSelectedCoach(null)} className="text-xs text-red-600 font-semibold">
-                  Change
+                  {t('auth.register.coach.change')}
                 </button>
               </div>
             ) : (
@@ -374,14 +379,14 @@ export function ClientEditProfile() {
                 <input
                   value={coachSearch}
                   onChange={(e) => setCoachSearch(e.target.value)}
-                  placeholder="Search coach by name"
+                  placeholder={t('client.editProfile.searchCoach')}
                   className="w-full h-10 px-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-border-brand mb-2"
                 />
                 <div className="space-y-1">
                   {coachResults.map((c) => (
                     <button key={c.id}
                       onClick={() => setSelectedCoach({ id: c.id, name: c.fullName })}
-                      className="w-full text-left text-sm text-ink-900 p-2 rounded-xl hover:bg-ink-50">
+                      className="w-full text-start text-sm text-ink-900 p-2 rounded-xl hover:bg-ink-50">
                       {c.fullName} <span className="text-xs text-ink-500">· {c.city}</span>
                     </button>
                   ))}
@@ -389,29 +394,29 @@ export function ClientEditProfile() {
               </>
             )
           ) : (
-            <TextField label="Trainer name" value={previousTrainerOther}
+            <TextField label={t('client.editProfile.trainerName')} value={previousTrainerOther}
               onChange={(e) => setPreviousTrainerOther(e.target.value)}
-              placeholder="e.g. Ahmed Samir" />
+              placeholder={t('client.editProfile.trainerNamePlaceholder')} />
           )}
 
           <Button variant="outline" fullWidth className="mt-3"
             disabled={coachMode === 'app' ? !selectedCoach : !previousTrainerOther.trim()}
             onClick={addTrainer}>
-            + Add trainer
+            {t('client.editProfile.addTrainer')}
           </Button>
 
           <Button fullWidth className="mt-2" loading={savingCoach}
             onClick={() => saveProfile(setSavingCoach, setSavedCoach)}>
             {savedCoach
-              ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
-              : savingCoach ? 'Saving…' : 'Save'}
+              ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> {t('gym.profile.savedLabel')}</span>
+              : savingCoach ? t('common.saving') : t('common.save')}
           </Button>
         </Card>
 
         {/* Trains in */}
         <Card>
-          <p className="font-semibold text-ink-900 mb-1">Trains in</p>
-          <p className="text-xs text-ink-500 mb-3">Add as many as you like.</p>
+          <p className="font-semibold text-ink-900 mb-1">{t('client.editProfile.trainsIn')}</p>
+          <p className="text-xs text-ink-500 mb-3">{t('client.editProfile.addAsMany')}</p>
           {trainingGyms.length > 0 && (
             <div className="flex flex-wrap gap-2 mb-3">
               {trainingGyms.map((e, i) => (
@@ -420,7 +425,7 @@ export function ClientEditProfile() {
                              text-brand border border-border-brand-subtle rounded-pill px-3 py-1.5">
                   {e.name}
                   <button onClick={() => setTrainingGyms(prev => prev.filter((_, j) => j !== i))}
-                    aria-label={`Remove ${e.name}`} className="text-teal-700/70">×</button>
+                    aria-label={t('client.editProfile.removeNamed', { name: e.name })} className="text-teal-700/70">×</button>
                 </span>
               ))}
             </div>
@@ -432,7 +437,7 @@ export function ClientEditProfile() {
                 className={`flex-1 h-11 rounded-pill text-xs font-medium border ${
                   gymMode === m ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
                 }`}>
-                {m === 'app' ? 'FitLink Gym' : 'Other'}
+                {t(m === 'app' ? 'client.editProfile.fitlinkGym' : 'client.editProfile.other')}
               </button>
             ))}
           </div>
@@ -442,7 +447,7 @@ export function ClientEditProfile() {
               <div className="flex items-center justify-between p-3 rounded-xl border border-ink-100">
                 <span className="text-sm font-medium text-ink-900">{selectedGym.name}</span>
                 <button onClick={() => setSelectedGym(null)} className="text-xs text-red-600 font-semibold">
-                  Change
+                  {t('auth.register.coach.change')}
                 </button>
               </div>
             ) : (
@@ -450,14 +455,14 @@ export function ClientEditProfile() {
                 <input
                   value={gymSearch}
                   onChange={(e) => setGymSearch(e.target.value)}
-                  placeholder="Search gym by name"
+                  placeholder={t('client.editProfile.searchGym')}
                   className="w-full h-10 px-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-border-brand mb-2"
                 />
                 <div className="space-y-1">
                   {gymResults.map((g) => (
                     <button key={g.id}
                       onClick={() => setSelectedGym({ id: g.id, name: g.businessName })}
-                      className="w-full text-left text-sm text-ink-900 p-2 rounded-xl hover:bg-ink-50">
+                      className="w-full text-start text-sm text-ink-900 p-2 rounded-xl hover:bg-ink-50">
                       {g.businessName} <span className="text-xs text-ink-500">· {g.city}</span>
                     </button>
                   ))}
@@ -465,22 +470,22 @@ export function ClientEditProfile() {
               </>
             )
           ) : (
-            <TextField label="Gym name" value={trainsAtGymOther}
+            <TextField label={t('training.gymName')} value={trainsAtGymOther}
               onChange={(e) => setTrainsAtGymOther(e.target.value)}
-              placeholder="e.g. Downtown Fitness" />
+              placeholder={t('client.editProfile.gymNamePlaceholder')} />
           )}
 
           <Button variant="outline" fullWidth className="mt-3"
             disabled={gymMode === 'app' ? !selectedGym : !trainsAtGymOther.trim()}
             onClick={addGym}>
-            + Add gym
+            {t('client.editProfile.addGym')}
           </Button>
 
           <Button fullWidth className="mt-2" loading={savingGym}
             onClick={() => saveProfile(setSavingGym, setSavedGym)}>
             {savedGym
-              ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Saved</span>
-              : savingGym ? 'Saving…' : 'Save'}
+              ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> {t('gym.profile.savedLabel')}</span>
+              : savingGym ? t('common.saving') : t('common.save')}
           </Button>
         </Card>
       </div>

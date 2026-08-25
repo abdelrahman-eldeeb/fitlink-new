@@ -10,12 +10,12 @@ import { usePostSessionPrompt } from '../hooks/usePostSessionPrompt'
 import { bookingsApi } from '../api/bookings'
 
 const COACH_NAV = [
-  { to: '/coach/home',         label: 'Home',    icon: (a: boolean) => <HomeIcon active={a} /> },
-  { to: '/coach/availability', label: 'Slots',   icon: (a: boolean) => <ClockIcon active={a} /> },
-  { to: '/coach/bookings',     label: 'Bookings',icon: (a: boolean) => <CalendarIcon active={a} /> },
-  { to: '/coach/clients',      label: 'Clients', icon: (a: boolean) => <UsersIcon active={a} /> },
-  { to: '/coach/hiring',       label: 'Hiring',  icon: (a: boolean) => <BriefcaseIcon active={a} /> },
-  { to: '/coach/profile',      label: 'Profile', icon: (a: boolean) => <ProfileIcon active={a} /> },
+  { to: '/coach/home',         labelKey: 'nav.home',    icon: (a: boolean) => <HomeIcon active={a} /> },
+  { to: '/coach/availability', labelKey: 'nav.slots',   icon: (a: boolean) => <ClockIcon active={a} /> },
+  { to: '/coach/bookings',     labelKey: 'nav.bookings',icon: (a: boolean) => <CalendarIcon active={a} /> },
+  { to: '/coach/clients',      labelKey: 'nav.clients', icon: (a: boolean) => <UsersIcon active={a} /> },
+  { to: '/coach/hiring',       labelKey: 'nav.hiring',  icon: (a: boolean) => <BriefcaseIcon active={a} /> },
+  { to: '/coach/profile',      labelKey: 'nav.profile', icon: (a: boolean) => <ProfileIcon active={a} /> },
 ]
 
 export function CoachLayout() {

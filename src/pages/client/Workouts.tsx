@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Dumbbell, Plus, X, Lock } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -45,13 +47,13 @@ function blockedForMissingOnlinePlan(e: SessionEntry) {
   return e.plan == null && isOnline(e.booking)
 }
 
-function sessionLabel(b: BookingResponse) {
-  return new Date(b.scheduledStart).toLocaleDateString(undefined, {
-    weekday: 'short', month: 'short', day: 'numeric',
-  })
+function sessionLabel(fmt: ReturnType<typeof useFormat>, b: BookingResponse) {
+  return fmt.date(b.scheduledStart, { weekday: 'short', month: 'short', day: 'numeric' })
 }
 
 export function ClientWorkouts() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { profileId } = useAuth()
   const [entries, setEntries] = useState<SessionEntry[]>([])
   const [loading, setLoading] = useState(true)
@@ -85,7 +87,7 @@ export function ClientWorkouts() {
           new Date(b.booking.scheduledStart).getTime() - new Date(a.booking.scheduledStart).getTime())
         setEntries(loaded)
       })
-      .catch(err => setLoadError(err instanceof ApiError ? err.message : 'Could not load your workouts.'))
+      .catch(err => setLoadError(err instanceof ApiError ? err.message : t('client.workouts.loadFailed')))
       .finally(() => setLoading(false))
   }, [profileId, reloadKey])
 
@@ -132,7 +134,7 @@ export function ClientWorkouts() {
       .filter(ex => ex.name.trim())
       .map((ex, i) => ({ ...ex, name: ex.name.trim(), orderIndex: i }))
     if (cleaned.length === 0) {
-      setFormError('Add at least one exercise before saving.')
+      setFormError(t('client.workouts.needExercise'))
       return
     }
     setSubmitting(true); setFormError(null)
@@ -140,9 +142,9 @@ export function ClientWorkouts() {
       const saved = await workoutsApi.submitLog(profileId, loggingId, { exercises: cleaned })
       setEntries(prev => prev.map(e => (e.booking.id === loggingId ? { ...e, log: saved } : e)))
       setLoggingId(null)
-      showToast('Workout logged')
+      showToast(t('client.workouts.logged'))
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : 'Could not save your workout log.')
+      setFormError(err instanceof ApiError ? err.message : t('client.workouts.saveFailed'))
     } finally {
       setSubmitting(false)
     }
@@ -150,14 +152,14 @@ export function ClientWorkouts() {
 
   if (loading) return (
     <div>
-      <TopHeader title="Completed Workouts" />
+      <TopHeader title={t('client.profile.workouts.title')} />
       <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
     </div>
   )
 
   return (
     <div>
-      <TopHeader title="Completed Workouts" subtitle="Log what you actually did" />
+      <TopHeader title={t('client.profile.workouts.title')} subtitle={t('client.workouts.subtitle')} />
       {loadError && (
         <ErrorBanner message={loadError}
           onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />
@@ -165,9 +167,9 @@ export function ClientWorkouts() {
       <div className="px-5 pb-8">
         {entries.length === 0 ? (
           <EmptyState icon={<Dumbbell className="w-6 h-6 text-brand" />}
-            title="No sessions to log yet"
-            description="Once a session starts, it shows up here for you to log."
-            action={{ label: 'Find a coach', to: '/client/explore' }} />
+            title={t('client.workouts.empty')}
+            description={t('client.workouts.emptyHint')}
+            action={{ label: t('client.home.findCoach'), to: '/client/explore' }} />
         ) : (
           <div className="space-y-3">
             {entries.map(e => {
@@ -176,15 +178,15 @@ export function ClientWorkouts() {
               return (
                 <Card key={booking.id}>
                   <div className="flex justify-between items-start mb-1">
-                    <p className="font-semibold text-ink-900">{sessionLabel(booking)}</p>
+                    <p className="font-semibold text-ink-900">{sessionLabel(fmt, booking)}</p>
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-pill ${
                       log ? 'bg-surface-tint-2 text-brand' : 'bg-ink-100 text-ink-500'
                     }`}>
-                      {log ? 'Logged' : 'Not logged'}
+                      {t(log ? 'client.workouts.statusLogged' : 'client.workouts.statusNotLogged')}
                     </span>
                   </div>
                   <p className="text-sm text-ink-500">
-                    {isOnline(booking) ? 'Online' : 'In Person'}
+                    {t(isOnline(booking) ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
                     {plan ? ` · Coach's plan: ${plan.name}` : ' · No coach plan'}
                   </p>
 
@@ -214,7 +216,7 @@ export function ClientWorkouts() {
                   ) : (
                     <button onClick={() => openLog(e)}
                       className="text-xs text-brand font-semibold mt-2">
-                      {log ? 'Edit log' : plan ? "Log the coach's plan" : 'Log this workout'}
+                      {t(log ? 'client.workouts.editLog' : plan ? 'client.workouts.logCoachPlan' : 'client.workouts.logWorkout')}
                     </button>
                   )}
                 </Card>
@@ -227,21 +229,21 @@ export function ClientWorkouts() {
       {loggingId !== null && (
         <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-surface rounded-card w-full p-5 max-h-[85vh] overflow-y-auto">
-            <p className="font-semibold text-ink-900 mb-1">Log your workout</p>
+            <p className="font-semibold text-ink-900 mb-1">{t('client.workouts.logTitle')}</p>
             {prefilledFromPlan ? (
               <p className="text-xs text-ink-500 mb-3">
                 Filled in from your coach's plan. Change the sets, reps and weight to what you
                 actually did, and add or remove exercises.
               </p>
             ) : (
-              <p className="text-xs text-ink-500 mb-3">Record what you did in this session.</p>
+              <p className="text-xs text-ink-500 mb-3">{t('client.workouts.logHint')}</p>
             )}
             <div className="space-y-3">
               {logExercises.map((ex, i) => (
                 <div key={i} className="border border-ink-100 rounded-xl p-3 space-y-2">
                   <div className="flex items-center gap-2">
                     <div className="flex-1">
-                      <TextField label="Exercise" value={ex.name}
+                      <TextField label={t('client.workouts.exercise')} value={ex.name}
                         onChange={e => updateRow(i, { name: e.target.value })}
                         placeholder="e.g. Squats" />
                     </div>
@@ -251,23 +253,23 @@ export function ClientWorkouts() {
                     </button>
                   </div>
                   <div className="grid grid-cols-3 gap-2">
-                    <TextField label="Sets" type="number" min={0} value={ex.sets ?? ''}
+                    <TextField label={t('client.workouts.sets')} type="number" min={0} value={ex.sets ?? ''}
                       onChange={e => updateRow(i, { sets: e.target.value ? Number(e.target.value) : null })} />
-                    <TextField label="Reps" type="number" min={0} value={ex.reps ?? ''}
+                    <TextField label={t('client.workouts.reps')} type="number" min={0} value={ex.reps ?? ''}
                       onChange={e => updateRow(i, { reps: e.target.value ? Number(e.target.value) : null })} />
-                    <TextField label="Weight (kg)" type="number" min={0} step="0.5" value={ex.weight ?? ''}
+                    <TextField label={t('client.workouts.weightKg')} type="number" min={0} step="0.5" value={ex.weight ?? ''}
                       onChange={e => updateRow(i, { weight: e.target.value ? Number(e.target.value) : null })} />
                   </div>
-                  <TextField label="Notes (optional)" value={ex.notes ?? ''}
+                  <TextField label={t('client.workouts.notesOptional')} value={ex.notes ?? ''}
                     onChange={e => updateRow(i, { notes: e.target.value || null })}
-                    placeholder="How did it feel?" />
+                    placeholder={t('client.workouts.howDidItFeel')} />
                 </div>
               ))}
             </div>
             <button type="button" onClick={addRow}
               className="w-full h-10 mt-3 rounded-card border-2 border-dashed border-ink-200 text-sm
                          font-semibold text-brand flex items-center justify-center gap-1.5">
-              <Plus className="w-4 h-4" /> Add exercise
+              <Plus className="w-4 h-4" /> {t('client.workouts.addExercise')}
             </button>
             {formError && (
               <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mt-3">
@@ -277,10 +279,10 @@ export function ClientWorkouts() {
             <div className="flex gap-2 mt-4">
               <Button variant="ghost" className="flex-1 h-11"
                 onClick={() => { setLoggingId(null); setFormError(null) }}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button className="flex-1 h-11" loading={submitting} onClick={handleSubmit}>
-                {submitting ? 'Saving…' : 'Save Log'}
+                {submitting ? t('common.saving') : t('client.workouts.saveLog')}
               </Button>
             </div>
           </div>

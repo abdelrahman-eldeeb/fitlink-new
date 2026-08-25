@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useFormat } from '../../lib/format'
+import { useTranslation } from 'react-i18next'
 import { CreditCard, Banknote } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
@@ -13,6 +15,8 @@ import { ApiError } from '../../api/client'
 import type { CoachPackageResponse } from '../../types'
 
 export function ClientPackagePay() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { coachProfileId, coachPackageId } = useParams()
   const navigate = useNavigate()
   const { profileId } = useAuth()
@@ -46,18 +50,18 @@ export function ClientPackagePay() {
       })
       navigate('/client/packages', { replace: true })
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Payment failed — try again.')
+      setError(err instanceof ApiError ? err.message : t('payment.failed'))
     } finally {
       setPaying(false)
     }
   }
 
-  if (notFound) return <ErrorBanner message="Package not found." />
+  if (notFound) return <ErrorBanner message={t('client.packagePay.notFound')} />
   // Header stays put while the body loads — blanking it takes the back
   // button with it, which strands the user mid-flow.
   if (!pkg) return (
     <div>
-      <TopHeader title="Package Payment" />
+      <TopHeader title={t('client.packagePay.title')} />
       <div className="px-5 pt-1"><SkeletonList rows={2} /></div>
     </div>
   )
@@ -67,7 +71,7 @@ export function ClientPackagePay() {
 
   return (
     <div className="flex flex-col min-h-full">
-      <TopHeader title="Package Payment" />
+      <TopHeader title={t('client.packagePay.title')} />
       <div className="px-5 flex-1 space-y-4 pb-4">
         {error && <ErrorBanner message={error} />}
 
@@ -75,13 +79,13 @@ export function ClientPackagePay() {
           <p className="font-semibold text-ink-900">{pkg.name}</p>
           <p className="text-sm text-ink-500">
             {pkg.packageType === 'SESSION_COUNT'
-              ? `${pkg.sessionCount} sessions`
-              : `${pkg.durationDays} days access`}
-            {' · '}{pkg.isOnline ? 'Online' : 'In-person'}
+              ? t('client.packagePay.sessionCount', { count: pkg.sessionCount ?? 0 })
+              : t('client.packagePay.daysAccess', { count: pkg.durationDays ?? 0 })}
+            {' · '}{t(pkg.isOnline ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
           </p>
           <div className="flex justify-between items-center mt-3 pt-3 border-t border-ink-100">
-            <span className="text-sm text-ink-500">Total due</span>
-            <span className="text-2xl font-bold text-brand">EGP {finalPrice.toFixed(2)}</span>
+            <span className="text-sm text-ink-500">{t('payment.totalDue')}</span>
+            <span className="text-2xl font-bold text-brand">{fmt.egp(finalPrice)}</span>
           </div>
         </Card>
 
@@ -93,11 +97,11 @@ export function ClientPackagePay() {
         />
 
         <Card>
-          <p className="text-xs font-medium text-ink-600 mb-3">Payment method</p>
+          <p className="text-xs font-medium text-ink-600 mb-3">{t('payment.method')}</p>
           <div className="flex gap-2">
             {([
-              { value: 'VISA' as const, label: 'Visa', hint: 'Pay online now', icon: <CreditCard className="w-5 h-5 text-brand" /> },
-              { value: 'CASH' as const, label: 'Cash', hint: 'Pay at the gym', icon: <Banknote className="w-5 h-5 text-brand" /> },
+              { value: 'VISA' as const, label: t('payment.visa'), hint: t('payment.payOnlineNow'), icon: <CreditCard className="w-5 h-5 text-brand" /> },
+              { value: 'CASH' as const, label: t('payment.cash'), hint: t('payment.payAtGym'), icon: <Banknote className="w-5 h-5 text-brand" /> },
             ]).map(m => (
               <button key={m.value} onClick={() => setPayMethod(m.value)}
                 className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
@@ -113,18 +117,16 @@ export function ClientPackagePay() {
             ))}
           </div>
           <p className="text-xs text-ink-500 mt-3">
-            {payMethod === 'VISA'
-              ? 'Processed securely via Paymob.'
-              : 'Your package activates now — settle the amount with the coach or gym in person.'}
+            {t(payMethod === 'VISA' ? 'payment.viaPaymobDot' : 'client.packagePay.cashNote')}
           </p>
         </Card>
       </div>
 
       <div className="px-5 pb-6 pt-3 border-t border-ink-100">
         <Button fullWidth loading={paying} onClick={handlePay}>
-          {paying ? 'Processing…'
-            : payMethod === 'CASH' ? `Confirm — Pay EGP ${finalPrice.toFixed(2)} in cash`
-            : `Pay EGP ${finalPrice.toFixed(2)}`}
+          {paying ? t('payment.processing')
+            : payMethod === 'CASH' ? t('payment.payCash', { amount: fmt.egp(finalPrice) })
+            : t('payment.pay', { amount: fmt.egp(finalPrice) })}
         </Button>
       </div>
     </div>

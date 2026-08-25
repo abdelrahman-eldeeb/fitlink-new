@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
+import { Trans, useTranslation } from 'react-i18next'
 import { useAuth } from '../../context/AuthContext'
+import { directionOf } from '../../i18n'
 import { heroSlidesApi } from '../../api/heroSlides'
 import type { HeroSlot } from '../../api/heroSlides'
 import { Spinner } from '../../components/Spinner'
@@ -23,49 +25,102 @@ const ROLE_HOME: Record<UserRole, string> = {
  * Clients get two of the four because they arrive wanting one of two different
  * things, and a single slide can only sell one of them.
  *
- * The copy lives here; the artwork is uploaded by an admin (Admin → Sign-up
- * Slideshow) and fetched below. A slot with no photo yet falls back to its
- * gradient, so this screen is never broken by missing artwork.
+ * The copy lives in the translation files under `welcome.slide.*`; the artwork
+ * is uploaded by an admin (Admin → Sign-up Slideshow) and fetched below. A slot
+ * with no photo yet falls back to its gradient, so this screen is never broken
+ * by missing artwork.
+ *
+ * Each headline is one `<Trans>` string with the highlighted noun wrapped in
+ * <1>…</1> rather than a lead + word pair, because Arabic does not put the
+ * emphasised noun in the same position English does — the translator moves the
+ * tags, not the code.
  */
 const SLIDES = [
   {
     slot: 'CLIENT_COACH' as HeroSlot,
     gradient: 'linear-gradient(160deg, #0F172A 0%, #00575A 55%, #00ACB3 100%)',
-    lead: 'Discover a great new',
-    word: 'coach',
-    body: 'Book sessions with certified coaches, in person or online.',
+    id: 'coach',
   },
   {
     slot: 'CLIENT_GYM' as HeroSlot,
     gradient: 'linear-gradient(160deg, #0F172A 0%, #00696E 55%, #4DDFEA 100%)',
-    lead: 'Meet your new favorite',
-    word: 'gym',
-    body: 'Browse gyms, join a class, and walk through it before you go.',
+    id: 'gym',
   },
   {
     slot: 'COACH' as HeroSlot,
     gradient: 'linear-gradient(160deg, #0F172A 0%, #007378 60%, #26D5E4 100%)',
-    lead: 'Grow your',
-    word: 'client base',
-    body: 'Get discovered, manage your bookings, and build training plans in one place.',
+    id: 'clientBase',
   },
   {
     slot: 'GYM' as HeroSlot,
     gradient: 'linear-gradient(160deg, #0F172A 0%, #005558 50%, #00C4CC 100%)',
-    lead: 'Pack your classes, Grow your',
-    word: 'gym',
-    body: 'List your gym, hire coaches, and keep your schedule full.',
+    id: 'growGym',
   },
 ]
 
-const SLIDE_MS = 4500
+const SLIDE_MS = 5000
+
+/** Past this much horizontal travel the gesture is a swipe, not a tap. */
+const SWIPE_CLAIM_PX = 10
+/** Past this much, letting go advances instead of snapping back. */
+const SWIPE_COMMIT_PX = 56
 
 export function Welcome() {
+  const { t, i18n } = useTranslation()
   const { user, loading } = useAuth()
   const navigate = useNavigate()
   const [index, setIndex] = useState(0)
   const [rolesOpen, setRolesOpen] = useState(false)
   const [images, setImages] = useState<Partial<Record<HeroSlot, string>>>({})
+  // Live finger offset, in px, while a swipe is in progress.
+  const [dragDx, setDragDx] = useState(0)
+  const [dragging, setDragging] = useState(false)
+  const drag = useRef<{ id: number; x: number; y: number; claimed: boolean } | null>(null)
+
+  const rtl = directionOf(i18n.language) === 'rtl'
+
+  const step = useCallback(
+    (delta: number) => setIndex(i => (i + delta + SLIDES.length) % SLIDES.length),
+    [],
+  )
+
+  function onPointerDown(e: React.PointerEvent) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, claimed: false }
+  }
+
+  function onPointerMove(e: React.PointerEvent) {
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    const dx = e.clientX - d.x
+    if (!d.claimed) {
+      // Mostly-vertical or still-tiny movement stays a tap, so the buttons
+      // underneath keep working.
+      if (Math.abs(dx) < SWIPE_CLAIM_PX || Math.abs(dx) <= Math.abs(e.clientY - d.y)) return
+      d.claimed = true
+      // Capturing only once the swipe is claimed retargets the rest of the
+      // gesture to the shell — a swipe that started on the CTA doesn't end as
+      // a click on it.
+      e.currentTarget.setPointerCapture(e.pointerId)
+      setDragging(true)
+    }
+    setDragDx(dx)
+  }
+
+  function onPointerEnd(e: React.PointerEvent) {
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    drag.current = null
+    if (!d.claimed) return
+    const dx = e.clientX - d.x
+    if (Math.abs(dx) > SWIPE_COMMIT_PX) {
+      // Dragging the strip left reveals what sits to its right — which is the
+      // next slide in English and the previous one in Arabic.
+      step((rtl ? dx > 0 : dx < 0) ? 1 : -1)
+    }
+    setDragging(false)
+    setDragDx(0)
+  }
 
   useEffect(() => {
     // Quietly optional: no artwork just means the gradients show, which is a
@@ -84,38 +139,71 @@ export function Welcome() {
 
   useEffect(() => {
     // Auto-advance is decoration, so it's the first thing to go when the user
-    // has asked for less motion — the dots still allow browsing by hand.
+    // has asked for less motion — the dots and swiping still allow browsing by
+    // hand. Keying the timer on `index` restarts the full 10s after a manual
+    // move, so a slide the visitor just chose isn't yanked away mid-read.
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (reduced || rolesOpen) return
-    const timer = setInterval(() => setIndex(i => (i + 1) % SLIDES.length), SLIDE_MS)
-    return () => clearInterval(timer)
-  }, [rolesOpen])
+    if (reduced || rolesOpen || dragging) return
+    const timer = setTimeout(() => step(1), SLIDE_MS)
+    return () => clearTimeout(timer)
+  }, [rolesOpen, dragging, index, step])
 
   // Session restore hits the backend, so it can outrun a bare ring; the
   // 300ms delay keeps a fast restore from flashing one at all.
-  if (loading) return <Spinner delayMs={300} label="Checking your session…" />
+  if (loading) return <Spinner delayMs={300} label={t('common.checkingSession')} />
 
   const slide = SLIDES[index]
 
   return (
-    <div className="app-shell relative overflow-hidden">
-      {/* Stacked so slides cross-fade in place rather than pushing each other. */}
-      {SLIDES.map((s, i) => (
-        <div
-          key={s.word}
-          aria-hidden={i !== index}
-          className="absolute inset-0 transition-opacity duration-700 ease-out"
-          style={{ background: s.gradient, opacity: i === index ? 1 : 0 }}
-        >
-          {images[s.slot] && (
-            <img
-              src={images[s.slot]}
-              alt=""
-              className="w-full h-full object-cover"
-            />
-          )}
-        </div>
-      ))}
+    <div
+      className="app-shell relative overflow-hidden"
+      // pan-y keeps vertical browser gestures alive while we take the
+      // horizontal axis for the slideshow.
+      style={{ touchAction: 'pan-y' }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerEnd}
+      onPointerCancel={onPointerEnd}
+    >
+      {/* A strip laid out by transform rather than a stack of cross-fades: the
+          slides have to be able to follow a finger, which needs the neighbours
+          to already be sitting off-screen where the drag can pull them in.
+          Releasing a swipe just changes `index`, and the transform transition
+          carries each slide the rest of the way from wherever it was let go. */}
+      {SLIDES.map((s, i) => {
+        // Shortest way round the loop, so wrapping from the last slide to the
+        // first slides forwards instead of rewinding through the middle.
+        let offset = i - index
+        if (offset > SLIDES.length / 2) offset -= SLIDES.length
+        if (offset < -SLIDES.length / 2) offset += SLIDES.length
+        const adjacent = Math.abs(offset) <= 1
+        // translateX is physical, so Arabic has to be flipped by hand: later
+        // slides queue up on the left the way the dots do.
+        if (rtl) offset = -offset
+        return (
+          <div
+            key={s.id}
+            aria-hidden={i !== index}
+            className={dragging ? 'absolute inset-0' : 'absolute inset-0 transition-all duration-700 ease-out'}
+            style={{
+              background: s.gradient,
+              transform: `translateX(calc(${offset * 100}% + ${dragDx}px))`,
+              // Only the current slide and its two neighbours can be on screen;
+              // hiding the rest keeps the wrap-around repositioning invisible.
+              opacity: adjacent ? 1 : 0,
+            }}
+          >
+            {images[s.slot] && (
+              <img
+                src={images[s.slot]}
+                alt=""
+                draggable={false}
+                className="w-full h-full object-cover select-none"
+              />
+            )}
+          </div>
+        )
+      })}
 
       {/* Scrim: the headline sits top-left and the CTA bottom, so both ends are
           darkened rather than the middle where the subject usually is. */}
@@ -127,21 +215,23 @@ export function Welcome() {
 
         <div className="mt-7">
           <h1 className="text-[34px] leading-[1.12] font-extrabold text-white tracking-tight">
-            {slide.lead}{' '}
-            <span className="text-teal-300">{slide.word}</span>
+            <Trans
+              i18nKey={`welcome.slide.${slide.id}.headline`}
+              components={{ 1: <span className="text-teal-300" /> }}
+            />
           </h1>
           <p className="text-sm text-white/85 mt-3 max-w-[19rem] leading-relaxed">
-            {slide.body}
+            {t(`welcome.slide.${slide.id}.body`)}
           </p>
         </div>
 
-        <div className="mt-5 flex gap-1.5" role="tablist" aria-label="Choose a highlight">
+        <div className="mt-5 flex gap-1.5" role="tablist" aria-label={t('welcome.chooseHighlight')}>
           {SLIDES.map((s, i) => (
             <button
-              key={s.word}
+              key={s.id}
               role="tab"
               aria-selected={i === index}
-              aria-label={`${s.lead} ${s.word}`}
+              aria-label={t(`welcome.slide.${s.id}.tab`)}
               onClick={() => setIndex(i)}
               /* 44px tap target via padding, while the visible dot stays small. */
               className="py-3 -my-3 px-1"
@@ -162,25 +252,25 @@ export function Welcome() {
         {rolesOpen ? (
           <div className="space-y-2.5">
             <p className="text-xs font-semibold text-white/70 uppercase tracking-wider text-center mb-1">
-              Join as
+              {t('welcome.joinAs')}
             </p>
             <Link to="/register/client">
-              <RoleTile icon={<ProfileIcon size={20} active />} title="Client"
-                subtitle="Find coaches & gyms, book sessions" />
+              <RoleTile icon={<ProfileIcon size={20} active />} title={t('welcome.role.client.title')}
+                subtitle={t('welcome.role.client.subtitle')} />
             </Link>
             <Link to="/register/coach">
-              <RoleTile icon={<BriefcaseIcon size={20} active />} title="Coach"
-                subtitle="Get hired, manage clients & plans" />
+              <RoleTile icon={<BriefcaseIcon size={20} active />} title={t('welcome.role.coach.title')}
+                subtitle={t('welcome.role.coach.subtitle')} />
             </Link>
             <Link to="/register/gym">
-              <RoleTile icon={<BuildingIcon size={20} active />} title="Gym Manager"
-                subtitle="List your gym, hire coaches, run classes" />
+              <RoleTile icon={<BuildingIcon size={20} active />} title={t('welcome.role.gym.title')}
+                subtitle={t('welcome.role.gym.subtitle')} />
             </Link>
             <button
               onClick={() => setRolesOpen(false)}
               className="w-full h-11 text-sm font-semibold text-white/70"
             >
-              Back
+              {t('common.back')}
             </button>
           </div>
         ) : (
@@ -191,13 +281,17 @@ export function Welcome() {
                          shadow-card-md active:scale-[0.98] transition-transform
                          hover:bg-brand-fill"
             >
-              Get started
+              {t('welcome.getStarted')}
             </button>
+            {/* One Trans string rather than a sentence plus a link glued on:
+                Arabic puts the link at the other end of the clause. */}
             <p className="text-center text-sm text-white/75 mt-4">
-              Already have an account?{' '}
-              <Link to="/login" className="font-semibold text-white underline underline-offset-2">
-                Log in
-              </Link>
+              <Trans
+                i18nKey="welcome.haveAccount"
+                components={{
+                  1: <Link to="/login" className="font-semibold text-white underline underline-offset-2" />,
+                }}
+              />
             </p>
           </>
         )}
@@ -225,8 +319,8 @@ function RoleTile({
         <p className="font-semibold text-ink-900">{title}</p>
         <p className="text-xs text-ink-500 mt-0.5 truncate">{subtitle}</p>
       </div>
-      <div className="ml-auto">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#CBD5E1"
+      <div className="ms-auto">
+        <svg className="rtl-mirror" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#CBD5E1"
           strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M9 18l6-6-6-6" />
         </svg>
