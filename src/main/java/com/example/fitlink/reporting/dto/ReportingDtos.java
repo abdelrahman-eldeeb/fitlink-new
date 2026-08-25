@@ -15,9 +15,13 @@ public final class ReportingDtos {
     public record CoachEarningsResponse(
             BigDecimal sessionEarnings,
             BigDecimal packageEarnings,
+            /** The coach's agreed share of the gym classes they were staffed
+             *  onto. Zero for an independent coach, who runs none. */
+            BigDecimal classEarnings,
             BigDecimal totalEarnings,
             Integer sessionCount,
             Integer packageCount,
+            Integer classCount,
             List<TrendPoint> trend
     ) {}
 
@@ -38,7 +42,7 @@ public final class ReportingDtos {
             BigDecimal membershipRevenue,
             BigDecimal classRevenue,
             BigDecimal penaltyReceipts,
-            BigDecimal coachSessionRevenueShare,
+            BigDecimal coachRevenueShare,
             BigDecimal totalRevenue,
             List<TrendPoint> trend
     ) {}

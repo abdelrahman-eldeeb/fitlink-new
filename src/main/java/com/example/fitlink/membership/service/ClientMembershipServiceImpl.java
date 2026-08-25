@@ -13,6 +13,7 @@ import com.example.fitlink.membership.model.ClientMembership;
 import com.example.fitlink.membership.model.MembershipTier;
 import com.example.fitlink.membership.repository.ClientMembershipRepository;
 import com.example.fitlink.membership.repository.MembershipTierRepository;
+import com.example.fitlink.payment.service.EarningsCreditService;
 import com.example.fitlink.pkg.service.ClientPackageService;
 import com.example.fitlink.promo.model.PromoContextType;
 import com.example.fitlink.promo.service.PromoRedemptionService;
@@ -37,6 +38,11 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
     private final PromoRedemptionService     promoRedemptionService;
     private final NotificationService        notificationService;
     private final LoyaltyPointsService       loyaltyPointsService;
+    private final EarningsCreditService      earningsCreditService;
+
+    /** Completes CreditNotifier's "... was added to your My Credit balance
+     *  after <reason>". */
+    private static final String REASON_MEMBERSHIP = "a membership was bought";
 
     @Override
     @Transactional
@@ -91,11 +97,22 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
         }
 
         if (saved.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED) {
-            loyaltyPointsService.awardForMembershipPurchase(client.getId());
+            // Points are no longer earned here — they settle on the first entry
+            // scan, alongside the money. See LoyaltyPointsService.
+            //
+            // A membership is sold by the gym alone — no coach takes a share —
+            // so the whole fee is the gym's. But it is not the gym's YET: a
+            // membership nobody has walked in on is a promise, so the fee waits
+            // in the platform's holding account until the first entry scan
+            // turns it into a thing that happened.
+            saved.setSettlementStatus(com.example.fitlink.payment.model.SettlementStatus.HELD);
+            saved = clientMembershipRepository.save(saved);
+            earningsCreditService.creditPlatform(saved.getPricePaid(), REASON_MEMBERSHIP);
             notificationService.notify(client.getUser().getId(), "Membership added",
                     "\"" + tier.getName() + "\" at " + tier.getGym().getBusinessName()
                             + " is now in My Memberships, valid until "
-                            + saved.getExpiresAt().toLocalDate() + ".");
+                            + saved.getExpiresAt().toLocalDate() + ".",
+                "membership.added", java.util.Map.of("tier", String.valueOf(tier.getName()), "gym", String.valueOf(tier.getGym().getBusinessName())));
         }
 
         return toResponse(saved);
@@ -114,11 +131,16 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
         ClientMembership m = requirePendingPayment(clientMembershipId);
         m.setPaymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED);
         ClientMembership saved = clientMembershipRepository.save(m);
-        loyaltyPointsService.awardForMembershipPurchase(saved.getClient().getId());
+        // Points are no longer earned here — they settle on the QR scan,
+        // alongside the money. See LoyaltyPointsService.
+        // The notes are in hand, so the fee becomes the gym's now — the same
+        // full amount a card purchase credits at the point of sale.
+        earningsCreditService.creditGym(saved.getGym(), saved.getPricePaid(), REASON_MEMBERSHIP);
 
         notificationService.notify(saved.getClient().getUser().getId(), "Membership activated",
                 "Your cash payment for \"" + saved.getMembershipTier().getName()
-                        + "\" was confirmed. Your membership is now active.");
+                        + "\" was confirmed. Your membership is now active.",
+                "membership.activated", java.util.Map.of("tier", String.valueOf(saved.getMembershipTier().getName())));
         return toResponse(saved);
     }
 
@@ -132,7 +154,8 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
         notificationService.notify(saved.getClient().getUser().getId(), "Membership not activated",
                 "Your cash payment for \"" + saved.getMembershipTier().getName()
                         + "\" wasn't confirmed, so the purchase was cancelled. "
-                        + "You can buy it again once the payment is settled.");
+                        + "You can buy it again once the payment is settled.",
+                "membership.notActivated", java.util.Map.of("tier", String.valueOf(saved.getMembershipTier().getName())));
         return toResponse(saved);
     }
 
@@ -146,7 +169,8 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
             notificationService.notify(m.getClient().getUser().getId(), "Membership purchase expired",
                     "Your cash payment for \"" + m.getMembershipTier().getName() + "\" wasn't confirmed "
                             + "within " + afterDays + " days, so the purchase was cancelled. "
-                            + "You can buy it again whenever you're ready.");
+                            + "You can buy it again whenever you're ready.",
+                "membership.purchaseExpired", java.util.Map.of("tier", String.valueOf(m.getMembershipTier().getName())));
         }
         clientMembershipRepository.saveAll(stale);
         return stale.size();

@@ -44,13 +44,15 @@ public class BookingReminderScheduler {
         for (Booking b : due) {
             notificationService.notify(b.getClient().getUser().getId(), "Session reminder",
                     "Your session with " + b.getCoach().getUser().getFullName() + " starts at "
-                            + b.getScheduledStart().format(TIME) + " today.");
+                            + b.getScheduledStart().format(TIME) + " today.",
+                "booking.reminderClient", java.util.Map.of("coach", String.valueOf(b.getCoach().getUser().getFullName()), "time", b.getScheduledStart().format(TIME)));
 
             // The coach is the other half of the same appointment and was never
             // reminded of it — the one participant expected to be ready.
             notificationService.notify(b.getCoach().getUser().getId(), "Session reminder",
                     "Your session with " + b.getClient().getUser().getFullName() + " starts at "
-                            + b.getScheduledStart().format(TIME) + " today.");
+                            + b.getScheduledStart().format(TIME) + " today.",
+                "booking.reminderCoach", java.util.Map.of("client", String.valueOf(b.getClient().getUser().getFullName()), "time", b.getScheduledStart().format(TIME)));
             b.setReminderSentAt(now);
         }
         bookingRepository.saveAll(due);

@@ -58,8 +58,10 @@ public class BookingServiceImpl implements BookingService {
     private final ClassRegistrationRepository classRegistrationRepository;
     private final LoyaltyPointsService        loyaltyPointsService;
     private final CreditNotifier              creditNotifier;
+    private final com.example.fitlink.common.notification.NotificationService notificationService;
     private final SlotCapacityService         slotCapacityService;
     private final com.example.fitlink.payment.service.PaymentService paymentService;
+    private final com.example.fitlink.qr.service.QrCredentialService qrCredentialService;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @Override
@@ -258,12 +260,33 @@ public class BookingServiceImpl implements BookingService {
             booking = bookingRepository.save(booking);
         }
 
-        // Card and credit settle as the booking is made, so the coach has earned
-        // it now. Cash hasn't arrived yet — CashPaymentService records that one
-        // on confirmation instead. Recorded last, after any promo discount, so
-        // the payment matches what the client was actually charged.
+        // Card and credit are collected now but not EARNED now — the session
+        // hasn't happened. Recorded HELD, which parks the money in the
+        // platform's account until the session's QR is scanned. Cash isn't
+        // collected at all yet; its payment is written by the scan instead.
+        // Recorded last, after any promo discount, so the payment matches what
+        // the client was actually charged.
+        boolean cash = booking.getPaymentMethod() == BookingPaymentMethod.CASH;
         if (booking.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED) {
-            paymentService.recordSessionPayment(booking);
+            paymentService.recordSessionPayment(booking, com.example.fitlink.payment.model.SettlementStatus.HELD);
+        }
+
+        // Every booking gets a credential, including one funded by a package or
+        // membership that settles no money — attendance and loyalty points hang
+        // off the scan too, and those apply however the session was paid for.
+        qrCredentialService.issueForBooking(booking,
+                cash ? com.example.fitlink.qr.model.QrSettlementMode.CONFIRM_CASH : com.example.fitlink.qr.model.QrSettlementMode.RELEASE_HELD);
+
+        // The coach has just had a slot taken and, until now, was told nothing —
+        // their schedule simply changed under them. Skipped when the gym still
+        // has to assign someone: there is no coach yet to tell.
+        if (!Boolean.TRUE.equals(booking.getCoachAssignmentPending())) {
+            notificationService.notify(slot.getCoach().getUser().getId(),
+                    "New booking",
+                    client.getUser().getFullName() + " booked you for "
+                            + booking.getScheduledStart().toLocalDate() + " at "
+                            + booking.getScheduledStart().toLocalTime() + ".",
+                "booking.created", java.util.Map.of("client", String.valueOf(client.getUser().getFullName()), "date", String.valueOf(booking.getScheduledStart().toLocalDate()), "time", String.valueOf(booking.getScheduledStart().toLocalTime())));
         }
 
         return toResponse(booking);
@@ -365,6 +388,16 @@ public class BookingServiceImpl implements BookingService {
         availabilitySlotRepository.unBookByBookingId(bookingId);
         // US-43b — let anyone waiting for this exact slot know it's open again.
         eventPublisher.publishEvent(new com.example.fitlink.booking.event.SlotFreedEvent(freedSlotId));
+
+        // The counterpart to the booking notification: a coach who was told a
+        // slot was taken has to be told when it is given back, or they keep
+        // planning around a session that is no longer happening.
+        notificationService.notify(booking.getCoach().getUser().getId(),
+                "Booking cancelled",
+                booking.getClient().getUser().getFullName() + " cancelled their session on "
+                        + booking.getScheduledStart().toLocalDate() + ".",
+                "booking.cancelledByClient", java.util.Map.of("client", String.valueOf(booking.getClient().getUser().getFullName()), "date", String.valueOf(booking.getScheduledStart().toLocalDate())));
+
         return toResponse(booking);
     }
 
@@ -433,7 +466,7 @@ public class BookingServiceImpl implements BookingService {
         // penalised, not rewarded; a still-pending one hasn't been settled yet,
         // and the auto-confirm sweep will award it once the window closes.
         if (booking.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED) {
-            loyaltyPointsService.awardForCompletedBooking(booking.getClient().getId());
+            // Completing no longer pays out here — the session's QR scan does.
         }
 
         return toResponse(saved);

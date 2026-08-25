@@ -29,4 +29,16 @@ public interface DisputeRepository extends JpaRepository<Dispute, Long> {
     /** Gym membership disputes */
     @Query("SELECT d FROM Dispute d WHERE d.clientMembership.id = :clientMembershipId")
     Optional<Dispute> findByClientMembershipId(@Param("clientMembershipId") Long clientMembershipId);
+
+    /**
+     * Everything one user has reported, newest first — the client's own
+     * "Reported sessions" screen.
+     *
+     * <p>Keyed on raisedBy rather than on the client profile behind the target,
+     * because that is who is owed an answer. The four target types are all
+     * returned together: a client thinks in terms of "the things I reported",
+     * not in terms of which of four tables the subject happened to live in.
+     */
+    @Query("SELECT d FROM Dispute d WHERE d.raisedBy.id = :userId ORDER BY d.id DESC")
+    List<Dispute> findByRaisedByUserId(@Param("userId") Long userId);
 }

@@ -2,6 +2,7 @@ package com.example.fitlink.user.service;
 
 import com.example.fitlink.certification.model.CoachCertification;
 import com.example.fitlink.certification.repository.CoachCertificationRepository;
+import com.example.fitlink.certification.service.NutritionEligibility;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.model.ApprovalStatus;
@@ -14,6 +15,7 @@ import com.example.fitlink.user.dto.UserDtos;
 import com.example.fitlink.user.dto.UserDtos.*;
 import com.example.fitlink.user.model.*;
 import com.example.fitlink.user.repository.*;
+import com.example.fitlink.user.service.GoogleTokenVerifier.GoogleIdentity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -36,18 +38,24 @@ public class AuthServiceImpl implements AuthService {
     private final ReferralService                referralService;
     private final RegistrationValidator          registrationValidator;
     private final CoachTrainingHistoryWriter     trainingHistoryWriter;
+    private final GoogleAuthService              googleAuthService;
 
     // ── Client ─────────────────────────────────────────────────────────────────
 
     @Override
     @Transactional
     public UserResponse registerClient(RegisterClientRequest request) {
-        validateCommonRegistration(request.email(), request.password(),
-                request.phoneNumber(), request.dateOfBirth(), request.gender());
+        // Verified BEFORE anything is written, so a bad token fails the
+        // request outright instead of relying on the rollback.
+        GoogleIdentity google = verifyGoogleSignup(request.googleIdToken(), request.email());
+
+        registrationValidator.validate(request.email(), request.password(),
+                request.phoneNumber(), request.dateOfBirth(), request.gender(),
+                google == null);
 
         User user = userRepository.save(User.builder()
-                .googleId(request.googleId())
-                .passwordHash(passwordEncoder.encode(request.password()))
+                .googleId(google != null ? google.subject() : null)
+                .passwordHash(encodeOrNull(request.password()))
                 .email(request.email())
                 .fullName(request.fullName())
                 .phoneNumber(request.phoneNumber())
@@ -70,6 +78,7 @@ public class AuthServiceImpl implements AuthService {
 
         referralService.applyReferralOnRegistration(clientProfile, request.referralCode());
 
+        linkGoogleIfPresent(user, google);
         return toUserResponse(user);
     }
 
@@ -78,13 +87,16 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public UserResponse registerCoach(RegisterCoachRequest request) {
-        validateCommonRegistration(request.email(), request.password(),
-                request.phoneNumber(), request.dateOfBirth(), request.gender());
+        GoogleIdentity google = verifyGoogleSignup(request.googleIdToken(), request.email());
+
+        registrationValidator.validate(request.email(), request.password(),
+                request.phoneNumber(), request.dateOfBirth(), request.gender(),
+                google == null);
         validateCoachRegistration(request);
 
         User user = userRepository.save(User.builder()
-                .googleId(request.googleId())
-                .passwordHash(passwordEncoder.encode(request.password()))
+                .googleId(google != null ? google.subject() : null)
+                .passwordHash(encodeOrNull(request.password()))
                 .email(request.email())
                 .fullName(request.fullName())
                 .phoneNumber(request.phoneNumber())
@@ -136,23 +148,68 @@ public class AuthServiceImpl implements AuthService {
                 .coach(coach)
                 .title("Registration Certification")
                 .pdfData(request.certificationPdf())
+                .kind("TRAINING")
                 .status("PENDING")
                 .build());
 
+        // Optional at signup and reviewed on its own track: a coach who uploads
+        // one here is approved as a coach on the training certificate alone, and
+        // separately gains diet plans if and when admin clears this one too.
+        if (request.nutritionCertificationPdf() != null
+                && !request.nutritionCertificationPdf().isBlank()) {
+            coachCertificationRepository.save(CoachCertification.builder()
+                    .coach(coach)
+                    .title("Registration Nutrition Certification")
+                    .pdfData(request.nutritionCertificationPdf())
+                    .kind(NutritionEligibility.NUTRITION)
+                    .status("PENDING")
+                    .build());
+        }
+
+        linkGoogleIfPresent(user, google);
         return toUserResponse(user);
+    }
+
+    // ── Google signup hand-off ────────────────────────────────────────────────
+
+    /**
+     * Re-verifies the ID token the signup form carried over from a
+     * REGISTRATION_REQUIRED sign-in, and returns null when this is an
+     * ordinary password signup.
+     *
+     * The email check matters: without it a caller could present a valid
+     * Google token for their own address while registering the account
+     * under a different one, leaving oauth_accounts.email describing an
+     * address the account does not use. The signup form is prefilled from
+     * the verified profile, so agreeing is the normal case.
+     */
+    private GoogleIdentity verifyGoogleSignup(String googleIdToken, String email) {
+        if (googleIdToken == null || googleIdToken.isBlank()) return null;
+        GoogleIdentity identity = googleAuthService.verifyForRegistration(googleIdToken);
+        if (email == null || !identity.email().equalsIgnoreCase(email.trim())) {
+            throw new ConflictException(
+                    "Sign up with the same email address as the Google account you used.");
+        }
+        return identity;
+    }
+
+    /** Writes the oauth_accounts row inside the registration transaction,
+     *  so an account and its Google link are never half-created. */
+    private void linkGoogleIfPresent(User user, GoogleIdentity google) {
+        if (google != null) googleAuthService.linkVerifiedIdentity(user, google);
+    }
+
+    /** Null when the account is Google-only — users.password_hash is
+     *  nullable precisely so that account can exist without one. */
+    private String encodeOrNull(String rawPassword) {
+        return (rawPassword == null || rawPassword.isBlank())
+                ? null
+                : passwordEncoder.encode(rawPassword);
     }
 
     // ── Auth ───────────────────────────────────────────────────────────────────
 
-    @Override
-    @Transactional(readOnly = true)
-    public UserResponse login(String googleId) {
-        return toUserResponse(userRepository.findByGoogleId(googleId)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "No account found for this Google ID — register first.")));
-    }
-
-    @Override
+@Override
     @Transactional(readOnly = true)
     public UserResponse loginWithPassword(String email, String password) {
         User user = userRepository.findByEmail(email)
@@ -217,11 +274,10 @@ public class AuthServiceImpl implements AuthService {
             throw new ConflictException("Select your gym, or type its name if it isn't listed.");
     }
 
+    /** Delegates to the shared mapper so the Google sign-in path and this
+     *  one cannot drift apart. Kept as a private method rather than
+     *  replaced at every call site, to keep this change small. */
     private UserResponse toUserResponse(User user) {
-        return new UserResponse(user.getId(), user.getEmail(), user.getFullName(),
-                user.getRole().name(), user.getStatus().name(), user.getDateOfBirth(),
-                user.getSuspensionReason(),
-                user.getSuspendedUntil() == null ? null : user.getSuspendedUntil().toString(),
-                user.getAutoSuspended());
+        return UserResponseMapper.toUserResponse(user);
     }
 }

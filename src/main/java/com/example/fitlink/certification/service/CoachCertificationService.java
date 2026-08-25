@@ -30,7 +30,16 @@ class CoachCertificationServiceImpl {
     @Transactional
     CertificationResponse add(Long coachProfileId, CreateCertificationRequest req, CoachProfile coach) {
         return toResponse(repo.save(CoachCertification.builder()
-                .coach(coach).title(req.title()).pdfData(req.pdfData()).status("PENDING").build()));
+                .coach(coach).title(req.title()).pdfData(req.pdfData())
+                .kind(normalizeKind(req.kind())).status("PENDING").build()));
+    }
+
+    /** Anything unrecognised is a training certificate — the same default the
+     *  column carries, so an older client that sends no kind keeps working. */
+    static String normalizeKind(String kind) {
+        return NutritionEligibility.NUTRITION.equalsIgnoreCase(kind)
+                ? NutritionEligibility.NUTRITION
+                : "TRAINING";
     }
 
     @Transactional
@@ -43,18 +52,21 @@ class CoachCertificationServiceImpl {
     }
 
     CertificationResponse toResponse(CoachCertification c) {
-        return new CertificationResponse(c.getId(), c.getCoach().getId(), c.getTitle(),
+        return new CertificationResponse(c.getId(), c.getCoach().getId(), c.getTitle(), c.getKind(),
                 c.getStatus(), c.getRejectionReason(), c.getUploadedAt().toString(), c.getPdfData());
     }
 }
 
 record CertificationResponse(
-        Long id, Long coachProfileId, String title, String status,
+        Long id, Long coachProfileId, String title,
+        /** "TRAINING" | "NUTRITION" — nutrition unlocks diet plans once approved. */
+        String kind,
+        String status,
         String rejectionReason, String uploadedAt,
         String pdfData   // full data URL — PDF or image
 ) {}
 
-record CreateCertificationRequest(String title, String pdfData) {}
+record CreateCertificationRequest(String title, String pdfData, String kind) {}
 
 @RestController
 @RequestMapping("/api/coaches/{coachProfileId}/certifications")

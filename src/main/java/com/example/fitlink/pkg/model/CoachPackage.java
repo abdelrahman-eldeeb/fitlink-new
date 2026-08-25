@@ -51,6 +51,14 @@ public class CoachPackage {
     @Builder.Default
     private Boolean isOnline = false;
 
+    /** Buying this entitles the client to ask the coach for a diet plan for any
+     *  day the package is still alive. Settable only by a coach holding an
+     *  APPROVED nutrition certification, checked at creation — a certificate
+     *  revoked later stops new sales but leaves sold packages intact. */
+    @Column(name = "includes_diet_plan", nullable = false)
+    @Builder.Default
+    private Boolean includesDietPlan = false;
+
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private Boolean isActive = true;

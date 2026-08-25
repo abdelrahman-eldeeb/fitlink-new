@@ -1,0 +1,110 @@
+package com.example.fitlink.qr.dto;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+public final class QrDtos {
+    private QrDtos() {}
+
+    /**
+     * What a scanner sends: the token, and nothing else that matters.
+     *
+     * <p>The token comes in the body, never the query string — query strings end
+     * up in access logs, browser history and Referer headers, and a credential
+     * in any of those is a credential leaked.
+     *
+     * <p>{@code scannerUserId} is <b>ignored</b>. It is kept only so older
+     * clients still parse, and reading it would reintroduce exactly the flaw
+     * authentication was added to close: the scanner's identity now comes from
+     * their session, not from a number they chose. Delete it once no deployed
+     * client sends it.
+     */
+    public record VerifyRequest(String token, Long scannerUserId) {}
+
+    /**
+     * What a scanner is told.
+     *
+     * <p>Deliberately coarser than what the server knows. "This token never
+     * existed", "it was revoked" and "it is signed but unknown here" all come
+     * back as INVALID, because an attacker who can tell those apart has been
+     * given a way to test guesses. The reason lives in the audit log instead.
+     *
+     * <p>{@code status} is one of VALID, EXPIRED, ALREADY_USED, INVALID,
+     * NOT_AUTHORIZED, TOO_MANY_ATTEMPTS.
+     */
+    public record VerifyResponse(
+            String status,
+            /** Headline for the result screen. */
+            String message,
+            /** Only populated on VALID, and only with what the person holding
+             *  the scanner needs in order to act: who is in front of them and
+             *  what they are being let in for. */
+            String subjectName,
+            String purpose,
+            BigDecimal amountSettled,
+            String pointsAwarded
+    ) {
+        public static VerifyResponse refused(String status, String message) {
+            return new VerifyResponse(status, message, null, null, null, null);
+        }
+    }
+
+    /** The holder's view of their own credential. Carries no token — the image
+     *  endpoint is the only thing that ever renders one. */
+    public record MyQrResponse(
+            String publicId,
+            String purpose,
+            String settlementMode,
+            String status,
+            String expiresAt,
+            long secondsRemaining,
+            String imageUrl,
+            String subjectLabel
+    ) {}
+
+    /** The admin dashboard's row. */
+    public record AdminQrResponse(
+            String publicId,
+            String purpose,
+            String settlementMode,
+            /** ACTIVE / EXPIRED / USED / REVOKED — expired is derived from the
+             *  clock, not stored, so it can appear here without appearing in
+             *  the status column. */
+            String status,
+            String subjectName,
+            String subjectLabel,
+            String authorizedScannerName,
+            boolean singleUse,
+            String createdAt,
+            String expiresAt,
+            String usedAt,
+            String usedByName,
+            String revokedReason,
+            int scanCount,
+            int failedScanCount
+    ) {}
+
+    public record ScanEventResponse(
+            Long id,
+            String outcome,
+            String scannerName,
+            String clientIp,
+            String scannedAt,
+            boolean suspicious,
+            String suspicionReason
+    ) {}
+
+    public record QrDetailResponse(AdminQrResponse credential, List<ScanEventResponse> scans) {}
+
+    /** The dashboard header. */
+    public record QrStatsResponse(
+            long live,
+            long used,
+            long revoked,
+            long scansLast24h,
+            long suspiciousLast24h,
+            BigDecimal platformHeldBalance
+    ) {}
+
+    public record RevokeRequest(String reason) {}
+}

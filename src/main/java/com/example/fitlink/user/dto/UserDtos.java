@@ -8,15 +8,28 @@ import java.util.List;
 public final class UserDtos {
     private UserDtos() {}
 
+    /**
+     * `googleIdToken` is the Google ID token carried over from a
+     * REGISTRATION_REQUIRED sign-in. When present it is re-verified
+     * server-side and becomes the account's Google link, and `password`
+     * may then be omitted.
+     *
+     * The old unverified `googleId` field is gone: it was a value the
+     * client made up (`dev-<uuid>` from localStorage), and the account's
+     * Google id now only ever comes from a verified token.
+     */
     public record RegisterClientRequest(
-            String googleId, String password, String email, String fullName,
+            String googleIdToken,
+            String password, String email, String fullName,
             String phoneNumber, String profileImageUrl, LocalDate dateOfBirth, String gender,
             List<Long> fitnessGoalSpecialtyIds,
             String referralCode          // US-47a/US-47b — another client's shareable code, optional
     ) {}
 
+    /** See RegisterClientRequest for how googleIdToken is used. */
     public record RegisterCoachRequest(
-            String googleId, String password, String email, String fullName,
+            String googleIdToken,
+            String password, String email, String fullName,
             String phoneNumber, String profileImageUrl, LocalDate dateOfBirth, String gender,
             String bio,
             /**
@@ -28,6 +41,13 @@ public final class UserDtos {
             String experienceDescription,
             /** Required at signup — a coach is not reviewable without one. */
             String certificationPdf,
+            /**
+             * Optional second document, reviewed separately. Approved, it lets
+             * the coach sell packages that include a diet plan and write those
+             * plans; skipped here, it can be uploaded from the profile later.
+             * Either way it never blocks the coach's own approval.
+             */
+            String nutritionCertificationPdf,
             /**
              * Required (non-null): false means the coach declared independence,
              * which is a valid answer. Null means the question was never answered
@@ -44,7 +64,6 @@ public final class UserDtos {
             List<Long> specialtyIds
     ) {}
 
-    public record LoginRequest(String googleId) {}
     public record PasswordLoginRequest(String email, String password) {}
     public record CreateAdminRequest(String email, String password, String fullName) {}
 

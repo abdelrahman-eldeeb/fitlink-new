@@ -10,11 +10,13 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * A Paymob transaction for a booked session (US-06). The platform is funded
- * by coach/gym subscriptions, not per-transaction commission, so the client's
- * full amount is split only between coach and gym - never the platform.
- * Independent coaches keep 100% (coachPayoutAmount = amount, gymPayoutAmount
- * = null). Affiliated coaches split per their agreed gymRevenueSharePercentage.
+ * A Paymob transaction for a booked session or a package purchase (US-06).
+ * The platform is funded by coach/gym subscriptions, not per-transaction
+ * commission, so the client's full amount is split only between coach and gym
+ * - never the platform. Independent coaches keep 100% (coachPayoutAmount =
+ * amount, gymPayoutAmount = null). Affiliated coaches split per their agreed
+ * gymRevenueSharePercentage, and the same percentage applies whether the money
+ * arrived one session at a time or as a package bought up front.
  */
 @Entity
 @Table(name = "payments")
@@ -36,6 +38,21 @@ public class Payment {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "client_profile_id")
     private ClientProfile client;
+
+    /** Set for a PACKAGE payment instead of a booking — the purchase whose
+     *  price this row splits. Who receives each side of the split is read off
+     *  the package's coach, exactly as a booking payment reads it off the
+     *  booking's coach. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "client_package_id", unique = true)
+    private com.example.fitlink.pkg.model.ClientPackage clientPackage;
+
+    /** Set for a CLASS payment — the place whose price this row splits. The
+     *  gym and the coach who receives a share are both read off the class
+     *  schedule behind it. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "class_registration_id", unique = true)
+    private com.example.fitlink.schedule.model.ClassRegistration classRegistration;
 
     /** The full price the client pays - always 100% of the booking price,
      *  regardless of how it's subsequently split between coach and gym. */
@@ -83,6 +100,27 @@ public class Payment {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "gym_id")
     private com.example.fitlink.gym.model.Gym gym;
+
+    /**
+     * Whether the earner can actually spend this yet.
+     *
+     * <p>HELD means the client's card was charged and the split was worked out,
+     * but the money is in the platform's holding account waiting on the QR scan
+     * that says the service was delivered. RELEASED means it is in the coach's
+     * and gym's balances.
+     *
+     * <p>Cash is born RELEASED, because a cash payment is only ever recorded at
+     * the moment somebody confirms the notes are in their hand — there is
+     * nothing to hold. Defaulting to RELEASED also means every payment written
+     * before this column existed keeps meaning what it meant.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "settlement_status", nullable = false, length = 12)
+    @Builder.Default
+    private SettlementStatus settlementStatus = SettlementStatus.RELEASED;
+
+    @Column(name = "released_at")
+    private LocalDateTime releasedAt;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

@@ -57,7 +57,8 @@ class WaitlistOfferWriter {
         waiting.forEach(e -> notificationService.notify(e.getClient().getUser().getId(),
                 "A spot opened up",
                 "A place you were waiting for is now available. You have "
-                        + OFFER_WINDOW_MINUTES + " minutes to confirm it before the offer expires."));
+                        + OFFER_WINDOW_MINUTES + " minutes to confirm it before the offer expires.",
+                "waitlist.spotOpened", java.util.Map.of("minutes", String.valueOf(OFFER_WINDOW_MINUTES))));
     }
 }
 

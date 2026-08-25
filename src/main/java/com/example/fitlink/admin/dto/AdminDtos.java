@@ -21,9 +21,14 @@ public final class AdminDtos {
             String reason
     ) {}
 
+    /** {@code refundPercentage} is how much of what the client paid to give
+     *  back, 0 < p <= 100 — a partly-valid complaint can be settled at 40%
+     *  instead of all or nothing. Ignored when {@code refundIssued} is false,
+     *  and defaults to a full 100% when a refund is granted without one. */
     public record ResolveDisputeRequest(
-            String  resolutionNotes,
-            Boolean refundIssued
+            String     resolutionNotes,
+            Boolean    refundIssued,
+            BigDecimal refundPercentage
     ) {}
 
     public record DisputeResponse(
@@ -40,6 +45,15 @@ public final class AdminDtos {
             Boolean refundIssued,
             Boolean redeemed,
             String  resolvedAt,
+            // What the client actually handed over, so the admin queue can show
+            // "paid EGP 500" next to the percentage box rather than asking the
+            // admin to guess what they are taking a percentage of. Null on the
+            // routes that read disputes straight from the repository — only the
+            // client's own "my reports" list, which has no use for it.
+            BigDecimal amountPaid,
+            // Both null until an admin grants a refund.
+            BigDecimal refundPercentage,
+            BigDecimal refundAmount,
             // Denormalized so the admin UI can show who a dispute is between
             // instead of a raw id. coachName+clientName are set for a session
             // or package dispute; clientName+gymName for a class or membership

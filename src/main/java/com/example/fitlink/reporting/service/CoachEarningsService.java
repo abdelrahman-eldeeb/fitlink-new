@@ -1,10 +1,7 @@
 package com.example.fitlink.reporting.service;
 
-import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import com.example.fitlink.payment.model.Payment;
 import com.example.fitlink.payment.repository.PaymentRepository;
-import com.example.fitlink.pkg.model.ClientPackage;
-import com.example.fitlink.pkg.repository.ClientPackageRepository;
 import com.example.fitlink.reporting.dto.ReportingDtos.CoachEarningsResponse;
 import com.example.fitlink.reporting.dto.ReportingDtos.TrendPoint;
 import com.example.fitlink.reporting.model.ReportPeriod;
@@ -17,39 +14,49 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** US-29a — a coach's earnings, broken down by direct session payments vs.
- *  package sales, for a selectable time window. */
+ *  package sales, for a selectable time window. Both lines are the coach's
+ *  own share: an affiliated coach's figures are already net of their gym's
+ *  agreed cut, not the sticker price the client paid. */
 @Service
 @RequiredArgsConstructor
 public class CoachEarningsService {
 
     private final PaymentRepository paymentRepository;
-    private final ClientPackageRepository clientPackageRepository;
 
     @Transactional(readOnly = true)
     public CoachEarningsResponse getEarnings(Long coachProfileId, ReportPeriod period) {
         List<Payment> payments = paymentRepository.findCompletedByCoachIdSince(coachProfileId, period.since());
 
-        // A cash package is PENDING until the coach (or their gym) confirms they
-        // were paid, so it isn't earnings yet — and REJECTED means the money
-        // never came. Either way it can't be counted the moment it's bought.
-        List<ClientPackage> packages = clientPackageRepository
-                .findByCoachIdSince(coachProfileId, period.since()).stream()
-                .filter(p -> p.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED)
-                .toList();
+        // Read off the payment rather than the package's sticker price: an
+        // affiliated coach only keeps their agreed share of a package, the same
+        // way they only keep a share of a session. A payment row exists only
+        // once the money is real — a cash package is PENDING until the coach or
+        // their gym confirms it arrived, and REJECTED means it never did.
+        List<Payment> packagePayments = paymentRepository
+                .findCompletedPackagePaymentsByCoachIdSince(coachProfileId, period.since());
+
+        // Classes the gym staffed them onto. The share is the coach's cut of
+        // the ticket, not the whole of it — the class is the gym's.
+        List<Payment> classPayments = paymentRepository
+                .findCompletedClassPaymentsByCoachIdSince(coachProfileId, period.since());
 
         BigDecimal sessionEarnings = payments.stream()
                 .map(Payment::getCoachPayoutAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal packageEarnings = packages.stream()
-                .map(ClientPackage::getPricePaid).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal packageEarnings = packagePayments.stream()
+                .map(Payment::getCoachPayoutAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal classEarnings = classPayments.stream()
+                .map(Payment::getCoachPayoutAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
 
         List<TrendBucketUtil.Entry> entries = new ArrayList<>();
         payments.forEach(p -> entries.add(new TrendBucketUtil.Entry(p.getPaidAt(), p.getCoachPayoutAmount())));
-        packages.forEach(p -> entries.add(new TrendBucketUtil.Entry(p.getPurchasedAt(), p.getPricePaid())));
+        packagePayments.forEach(p -> entries.add(new TrendBucketUtil.Entry(p.getPaidAt(), p.getCoachPayoutAmount())));
+        classPayments.forEach(p -> entries.add(new TrendBucketUtil.Entry(p.getPaidAt(), p.getCoachPayoutAmount())));
         List<TrendPoint> trend = TrendBucketUtil.bucket(period, entries);
 
         return new CoachEarningsResponse(
-                sessionEarnings, packageEarnings, sessionEarnings.add(packageEarnings),
-                payments.size(), packages.size(), trend
+                sessionEarnings, packageEarnings, classEarnings,
+                sessionEarnings.add(packageEarnings).add(classEarnings),
+                payments.size(), packagePayments.size(), classPayments.size(), trend
         );
     }
 }

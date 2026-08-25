@@ -5,6 +5,7 @@ import com.example.fitlink.booking.model.BookingStatus;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.common.notification.NotificationService;
 import com.example.fitlink.workout.dto.WorkoutDtos.CreateWorkoutPlanRequest;
 import com.example.fitlink.workout.dto.WorkoutDtos.ExerciseItem;
 import com.example.fitlink.workout.dto.WorkoutDtos.WorkoutPlanResponse;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * A workout plan now belongs to exactly one booking (one session), not
@@ -30,6 +32,8 @@ public class WorkoutPlanServiceImpl implements WorkoutPlanService {
 
     private final WorkoutPlanRepository workoutPlanRepository;
     private final BookingRepository bookingRepository;
+    private final NotificationService notificationService;
+    private final WorkoutPlanRequestService workoutPlanRequestService;
 
     @Override
     @Transactional
@@ -65,7 +69,24 @@ public class WorkoutPlanServiceImpl implements WorkoutPlanService {
                     .build());
         }
 
-        return toResponse(workoutPlanRepository.save(plan));
+        WorkoutPlan saved = workoutPlanRepository.save(plan);
+
+        // If the client asked for this, the plan existing IS the answer — which
+        // is why the request has no separate "accept" step to forget.
+        workoutPlanRequestService.fulfilFor(bookingId);
+
+        // The client has no other signal that a plan exists — it appears inside
+        // a booking card they'd have to open on the off chance.
+        String coachName = booking.getCoach().getUser().getFullName();
+        notificationService.notify(booking.getClient().getUser().getId(),
+                "Workout plan ready",
+                coachName + " added a workout plan for your session on "
+                        + booking.getScheduledStart().toLocalDate() + ".",
+                "workout.planAssigned",
+                Map.of("coach", coachName,
+                       "date", booking.getScheduledStart().toLocalDate().toString()));
+
+        return toResponse(saved);
     }
 
     @Override

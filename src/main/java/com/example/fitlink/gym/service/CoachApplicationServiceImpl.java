@@ -122,7 +122,8 @@ public class CoachApplicationServiceImpl implements CoachApplicationService {
                         "Application update",
                         "The position '" + position.getTitle() + "' at "
                                 + position.getGym().getBusinessName() + " has been filled."
-                );
+                ,
+                "hiring.positionFilled", java.util.Map.of("position", String.valueOf(position.getTitle()), "gym", String.valueOf(position.getGym().getBusinessName())));
                 coachApplicationRepository.delete(other);
             }
         }
@@ -138,7 +139,8 @@ public class CoachApplicationServiceImpl implements CoachApplicationService {
                 "Application update",
                 "Your application for '" + application.getGymPosition().getTitle() + "' at "
                         + application.getGymPosition().getGym().getBusinessName() + " has been rejected."
-        );
+        ,
+                "hiring.applicationUpdated", java.util.Map.of("position", String.valueOf(application.getGymPosition().getTitle()), "gym", String.valueOf(application.getGymPosition().getGym().getBusinessName())));
 
         // Delete rather than mark REJECTED - per design, rejected
         // applications leave no trace, only a notification to the coach.

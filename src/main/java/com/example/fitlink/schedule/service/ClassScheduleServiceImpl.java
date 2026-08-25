@@ -94,7 +94,8 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
         if (coach != null) {
             notificationService.notify(coach.getUser().getId(), "New class assigned",
                     "Your gym assigned you \"" + schedule.getClassName() + "\" on "
-                            + schedule.getClassDate() + ". Accept or decline it in My Classes.");
+                            + schedule.getClassDate() + ". Accept or decline it in My Classes.",
+                "class.assignedNeedsResponse", java.util.Map.of("class", String.valueOf(schedule.getClassName()), "date", String.valueOf(schedule.getClassDate())));
         }
 
         return toResponse(schedule);
@@ -152,7 +153,8 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
 
         notificationService.notify(coach.getUser().getId(), "New class assigned",
                 "Your gym assigned you \"" + schedule.getClassName() + "\" on "
-                        + schedule.getClassDate() + ". It's in your upcoming classes.");
+                        + schedule.getClassDate() + ". It's in your upcoming classes.",
+                "class.assigned", java.util.Map.of("class", String.valueOf(schedule.getClassName()), "date", String.valueOf(schedule.getClassDate())));
         return saved;
     }
 
@@ -241,7 +243,8 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
             }
             notificationService.notify(reg.getClient().getUser().getId(), "Class cancelled",
                     "\"" + schedule.getClassName() + "\" was cancelled by the gym. "
-                            + "You've been refunded in full.");
+                            + "You've been refunded in full.",
+                "class.cancelledByGym", java.util.Map.of("class", String.valueOf(schedule.getClassName())));
         }
 
         schedule.setIsActive(false);

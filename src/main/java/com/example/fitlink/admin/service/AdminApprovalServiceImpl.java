@@ -23,6 +23,7 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
 
     private final CoachProfileRepository coachProfileRepository;
     private final GymRepository          gymRepository;
+    private final com.example.fitlink.common.notification.NotificationService notificationService;
 
     @Override @Transactional(readOnly = true)
     public List<CoachProfileResponse> listPendingCoaches() {
@@ -34,6 +35,12 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
     public CoachProfileResponse approveCoach(Long coachProfileId) {
         CoachProfile c = findCoach(coachProfileId);
         c.setApprovalStatus(ApprovalStatus.APPROVED); c.setRejectionReason(null);
+        // Approval is the moment a coach can finally publish availability and
+        // sell — and nothing on their own screens announces it, so until now
+        // they found out by checking back on the off chance.
+        notificationService.notify(c.getUser().getId(), "You're approved",
+                "An admin approved your coach account. You can now publish availability and sell packages.",
+                "account.coachApproved", java.util.Map.of());
         return toCoachResponse(coachProfileRepository.save(c));
     }
 
@@ -42,6 +49,9 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
         CoachProfile c = findCoach(coachProfileId);
         c.setApprovalStatus(ApprovalStatus.REJECTED);
         c.setRejectionReason(request.reason()); c.setRejectionSeen(false);
+        notificationService.notify(c.getUser().getId(), "Your account wasn't approved",
+                "An admin reviewed your coach account: " + request.reason(),
+                "account.coachRejected", java.util.Map.of("reason", String.valueOf(request.reason())));
         return toCoachResponse(coachProfileRepository.save(c));
     }
 
@@ -61,6 +71,9 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
     @Override @Transactional
     public GymResponse approveGym(Long gymId) {
         Gym g = findGym(gymId); g.setApprovalStatus(ApprovalStatus.APPROVED); g.setRejectionReason(null);
+        notifyGymManager(g, "You're approved",
+                "An admin approved your gym. You can now schedule classes and sell memberships.",
+                "account.gymApproved", java.util.Map.of());
         return toGymResponse(gymRepository.save(g));
     }
 
@@ -69,7 +82,21 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
         Gym g = findGym(gymId);
         g.setApprovalStatus(ApprovalStatus.REJECTED);
         g.setRejectionReason(request.reason()); g.setRejectionSeen(false);
+        notifyGymManager(g, "Your gym wasn't approved",
+                "An admin reviewed your gym: " + request.reason(),
+                "account.gymRejected",
+                java.util.Map.of("reason", String.valueOf(request.reason())));
         return toGymResponse(gymRepository.save(g));
+    }
+
+    /** A gym is notified through its manager's user account — the gym itself has
+     *  no user id, and the inbox is keyed by user. Silently skipped when a gym
+     *  has no manager attached, which is possible for seeded rows. */
+    private void notifyGymManager(Gym g, String subject, String message,
+                                  String messageKey, java.util.Map<String, String> params) {
+        if (g.getManager() != null && g.getManager().getId() != null) {
+            notificationService.notify(g.getManager().getId(), subject, message, messageKey, params);
+        }
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────

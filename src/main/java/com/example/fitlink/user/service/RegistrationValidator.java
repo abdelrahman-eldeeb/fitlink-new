@@ -29,14 +29,32 @@ public class RegistrationValidator {
     private static final Pattern PASSWORD_PATTERN =
             Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z\\d]).{9,}$");
 
+    /** Signup with a password — every pre-existing caller. */
     public void validate(String email, String password,
                          String phone, LocalDate dob, String gender) {
+        validate(email, password, phone, dob, gender, true);
+    }
+
+    /**
+     * @param passwordRequired false only when the account is being created
+     *        with a verified Google identity attached, which is then the
+     *        credential — see the nullable users.password_hash. A password
+     *        supplied anyway is still held to the full rule below, so
+     *        "sign up with Google AND set a password" cannot smuggle a
+     *        weak one past the policy.
+     */
+    public void validate(String email, String password,
+                         String phone, LocalDate dob, String gender,
+                         boolean passwordRequired) {
         if (userRepository.existsByEmail(email))
             throw new ConflictException("An account with this email already exists.");
-        if (password == null || !PASSWORD_PATTERN.matcher(password).matches())
-            throw new ConflictException(
-                    "Password must be at least 9 characters and include uppercase, " +
-                    "lowercase, a number, and a special character.");
+        boolean passwordOmitted = password == null || password.isBlank();
+        if (passwordRequired || !passwordOmitted) {
+            if (password == null || !PASSWORD_PATTERN.matcher(password).matches())
+                throw new ConflictException(
+                        "Password must be at least 9 characters and include uppercase, " +
+                        "lowercase, a number, and a special character.");
+        }
         if (phone == null || !PHONE_PATTERN.matcher(phone).matches())
             throw new ConflictException(
                     "Phone must be a valid Egyptian mobile number (e.g. 01012345678).");

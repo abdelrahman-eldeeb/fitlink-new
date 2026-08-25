@@ -3,7 +3,14 @@ package com.example.fitlink.common.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import com.example.fitlink.auth.web.TokenAuthenticationFilter;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -11,41 +18,131 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * TEMPORARY on the HttpSecurity authorization side - spring-boot-starter-
- * security is on the classpath, which auto-locks every endpoint behind a
- * generated login form unless something explicitly configures otherwise.
- * This opens everything up while real per-endpoint auth isn't built yet.
+ * Authentication and authorisation.
  *
- * The PasswordEncoder bean is NOT temporary - it's the real, permanent way
- * passwords get hashed before ever touching the database (see
- * AuthServiceImpl). BCrypt is the standard choice: slow by design
- * (resistant to brute-force) and self-salting, so two users with the same
- * password get completely different stored hashes.
+ * <p>Until this landed the whole application was {@code permitAll()} and the
+ * "session" was a value in localStorage — every endpoint took the caller's word
+ * for who they were. Requests are now authenticated by a bearer token backed by
+ * a row in {@code auth_sessions}, and identity comes from that row rather than
+ * from an id in the URL.
  *
- * The CORS config is also NOT temporary, in the sense that it's always
- * needed as long as frontend and backend run on different ports/origins -
- * .anyRequest().permitAll() above controls AUTHORIZATION (who's allowed to
- * call an endpoint), but CORS is a completely separate browser-enforced
- * rule about which origins are allowed to even receive a response at all.
- * Without this, every fetch() call from the Vite dev server
- * (http://localhost:5173) to the backend (http://localhost:8080) gets
- * silently blocked by the browser before your controller code ever runs -
- * which is exactly the "Registration failed, try again" symptom with no
- * useful detail, since the frontend never gets a real response to read an
- * error message from.
+ * <h2>Deny by default</h2>
+ * {@code anyRequest().authenticated()} is the last rule, so a new endpoint is
+ * protected the moment it is written. Everything public is listed explicitly
+ * above it, which is a short list that is easy to review — the opposite
+ * arrangement means every forgotten endpoint is an open one.
+ *
+ * <h2>CSRF stays disabled, and that is correct here</h2>
+ * CSRF exists because browsers attach cookies to cross-site requests
+ * automatically. This API authenticates from an {@code Authorization} header,
+ * which browsers never attach on their own, so a malicious page cannot ride an
+ * existing session. Enabling CSRF tokens would add ceremony against an attack
+ * the design already prevents. If authentication ever moves to cookies, this
+ * decision must be revisited in the same commit.
+ *
+ * <h2>Headers</h2>
+ * HSTS, frame-deny, and a restrictive referrer policy, so a token in a URL —
+ * which should never happen, but this is defence in depth — is not leaked
+ * onward by the browser.
+ *
+ * <p>The PasswordEncoder bean is unchanged: BCrypt, slow by design and
+ * self-salting, is still how passwords are hashed (see AuthServiceImpl).
+ *
+ * <p>The CORS config is unchanged and still required as long as the frontend
+ * and backend sit on different origins. It controls which origins may READ a
+ * response; the rules below control who may call anything at all.
  */
 @Configuration
+@RequiredArgsConstructor
 public class SecurityConfig {
+
+    /**
+     * Reachable without a session, and nothing else is.
+     *
+     * <p>Every entry is here for a reason that survives being asked "why can an
+     * anonymous stranger call this?":
+     * <ul>
+     *   <li>the sign-in and registration routes — you cannot have a session
+     *       before you have signed in;</li>
+     *   <li>password reset, for the same reason;</li>
+     *   <li>the OAuth provider callbacks, which are opened by Strava/Fitbit/
+     *       Garmin redirecting a browser and carry no header of ours. They are
+     *       protected instead by the single-use signed {@code state} parameter
+     *       that OAuthStateService issues.</li>
+     * </ul>
+     */
+    private static final String[] PUBLIC_ENDPOINTS = {
+            "/api/auth/register/**",
+            "/api/auth/login/**",
+            "/api/auth/google",
+            "/api/auth/forgot-password",
+            "/api/auth/reset-password",
+            // Gym sign-up. The only write outside /api/auth that an anonymous
+            // caller may make, and it creates an account awaiting admin
+            // approval rather than anything usable.
+            "/api/gyms/register",
+            "/api/fitness/*/callback",
+            "/error",
+    };
+
+    private final TokenAuthenticationFilter tokenAuthenticationFilter;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
+                // See the class comment: header auth, not cookies, so CSRF is
+                // structurally impossible rather than merely unguarded.
                 .csrf(AbstractHttpConfigurer::disable)
-                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
+                .cors(Customizer.withDefaults())
+                // No server-side HTTP session at all. The token is the session;
+                // a JSESSIONID alongside it would be a second, cookie-borne way
+                // in, and therefore a CSRF surface we just argued we do not have.
+                .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        // Preflight carries no Authorization header by
+                        // definition; refusing it breaks every browser write.
+                        .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
+                        // The administrative surface, including the QR admin
+                        // dashboard, is separated by prefix precisely so this
+                        // is one line rather than an audit of every handler.
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        // Creating admins lives under /api/auth, which does NOT
+                        // match the pattern above — without this line any
+                        // signed-in user could mint themselves an administrator.
+                        .requestMatchers("/api/auth/admin/**").hasRole("ADMIN")
+                        /*
+                         * Adjudicating a dispute is an administrator's job that
+                         * happens to live on a /api/disputes path, so neither
+                         * pattern above catches it and ownership is the wrong
+                         * question entirely — the person raising a dispute IS a
+                         * party to it, so a party check would happily let them
+                         * rule in their own favour. Resolving grants refunds and
+                         * moves money out of a coach's or gym's balance; the
+                         * queue of open disputes is equally an admin view.
+                         */
+                        .requestMatchers(org.springframework.http.HttpMethod.PATCH,
+                                "/api/disputes/*/resolve").hasRole("ADMIN")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET,
+                                "/api/disputes/open").hasRole("ADMIN")
+                        .anyRequest().authenticated())
+                // 401 with an empty body. The default is a redirect to a login
+                // form, which an API client can only interpret as a confusing
+                // 200 of HTML.
+                .exceptionHandling(e -> e.authenticationEntryPoint(
+                        new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .headers(h -> h
+                        .frameOptions(f -> f.deny())
+                        .httpStrictTransportSecurity(hsts -> hsts
+                                .includeSubDomains(true).maxAgeInSeconds(31_536_000))
+                        .referrerPolicy(r -> r.policy(
+                                org.springframework.security.web.header.writers
+                                        .ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
+                .addFilterBefore(tokenAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 
@@ -68,16 +165,35 @@ public class SecurityConfig {
          * Nothing here relies on cookies — the session lives in localStorage
          * — so allowCredentials stays off and these patterns are safe.
          */
-        config.setAllowedOriginPatterns(List.of(
+        List<String> allowedOrigins = new ArrayList<>(List.of(
                 "http://localhost:*",
                 "http://127.0.0.1:*",
                 "http://192.168.*:*",   // phone or laptop on the same Wi-Fi
                 "http://10.*:*",
+                "http://169.254.*:*"    // link-local, e.g. a direct cable link
+        ));
+        /*
+         * The third private range, 172.16.0.0/12, was the one still missing -
+         * and it is the range an iPhone Personal Hotspot hands out
+         * (172.20.10.x). Tethered to a phone, the dev server was reached at
+         * http://172.20.10.5:5173, that Origin matched nothing above, and
+         * every POST came back 403 "Invalid CORS request" - which the login
+         * screen could only render as "Could not log in."
+         *
+         * Enumerated rather than written as "http://172.*:*" so this stays
+         * limited to the private block and does not quietly allow the public
+         * 172.x internet.
+         */
+        for (int block = 16; block <= 31; block++) {
+            allowedOrigins.add("http://172." + block + ".*:*");
+        }
+        allowedOrigins.addAll(List.of(
                 "https://*.ngrok-free.dev",
                 "https://*.ngrok-free.app",
                 "https://*.ngrok.app",
                 "https://*.ngrok.io"
         ));
+        config.setAllowedOriginPatterns(allowedOrigins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
 

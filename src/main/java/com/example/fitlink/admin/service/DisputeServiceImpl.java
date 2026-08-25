@@ -8,10 +8,13 @@ import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.notification.CreditNotifier;
+import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import com.example.fitlink.common.notification.NotificationService;
 import com.example.fitlink.membership.model.ClientMembership;
 import com.example.fitlink.membership.repository.ClientMembershipRepository;
 import com.example.fitlink.pkg.model.ClientPackage;
+import com.example.fitlink.payment.service.EarningsCreditService;
+import com.example.fitlink.payment.service.PaymentService;
 import com.example.fitlink.pkg.repository.ClientPackageRepository;
 import com.example.fitlink.rating.model.RatingRules;
 import com.example.fitlink.rating.repository.CoachRatingRepository;
@@ -30,6 +33,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -53,6 +57,14 @@ public class DisputeServiceImpl implements DisputeService {
     private final SuspensionCascadeService     suspensionCascadeService;
     private final CreditNotifier              creditNotifier;
     private final NotificationService         notificationService;
+    private final PaymentService              paymentService;
+    private final EarningsCreditService       earningsCreditService;
+
+    /** Completes CreditNotifier's "... was taken from your My Credit balance
+     *  for <reason>" on the provider's side of a granted refund. */
+    private static final String REASON_DISPUTE_REFUND = "a dispute resolved in the client's favour";
+
+    private static final BigDecimal ONE_HUNDRED = BigDecimal.valueOf(100);
 
     @Override
     @Transactional
@@ -227,17 +239,40 @@ public class DisputeServiceImpl implements DisputeService {
     public DisputeResponse resolve(Long disputeId, ResolveDisputeRequest request) {
         Dispute d = disputeRepository.findById(disputeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Dispute not found: " + disputeId));
+        // One-shot, because resolving moves money. Without this an admin who
+        // double-submitted would claw the provider back twice for one ruling —
+        // and a resolved dispute has already left the queue this is called from.
+        if (d.getStatus() == DisputeStatus.RESOLVED) {
+            throw new ConflictException("This dispute has already been resolved.");
+        }
         d.setResolutionNotes(request.resolutionNotes());
-        d.setRefundIssued(request.refundIssued());
+        d.setRefundIssued(Boolean.TRUE.equals(request.refundIssued()));
         d.setStatus(DisputeStatus.RESOLVED);
         d.setResolvedAt(LocalDateTime.now());
+        // Read before anything is reversed: a fully refunded payment stops
+        // being countable, so this is the last moment the figure is legible.
+        d.setPaidAmount(amountClientPaid(d));
+
+        // The admin granting the refund is the moment the money stops being the
+        // provider's — not when the dispute was raised (nothing is decided yet)
+        // and not when the client gets round to claiming it (they might never,
+        // and the provider would keep earnings an admin already ruled against).
+        if (Boolean.TRUE.equals(d.getRefundIssued())) {
+            BigDecimal percentage = requireValidPercentage(request.refundPercentage());
+            d.setRefundPercentage(percentage);
+            // Whatever came back off the coach and gym is, to the piastre, what
+            // the client is owed — the reversal is what decides the figure, not
+            // a second sum computed alongside it.
+            d.setRefundAmount(reverseProviderEarning(d, percentage));
+        }
 
         notificationService.notify(disputeClientUserId(d), "Dispute resolved",
                 "An admin reviewed your report and resolved it."
                         + (Boolean.TRUE.equals(request.refundIssued())
                                 ? " A refund was approved — claim it from My Credit." : "")
                         + (request.resolutionNotes() != null && !request.resolutionNotes().isBlank()
-                                ? " Notes: " + request.resolutionNotes() : ""));
+                                ? " Notes: " + request.resolutionNotes() : ""),
+                Boolean.TRUE.equals(request.refundIssued()) ? "dispute.resolvedRefund" : "dispute.resolved", java.util.Map.of("notes", String.valueOf(request.resolutionNotes())));
 
         return toResponse(disputeRepository.save(d));
     }
@@ -271,26 +306,15 @@ public class DisputeServiceImpl implements DisputeService {
             throw new ConflictException("This refund has already been redeemed.");
         }
 
-        // The refund is whatever the client paid for the thing being disputed —
-        // the booking's price, the class's, or the price actually paid for the
-        // package or membership (which is the promo-adjusted figure, not the
-        // list price on the coach package or tier).
-        ClientProfile client;
-        BigDecimal amount;
-        if (d.getBooking() != null) {
-            client = d.getBooking().getClient();
-            amount = d.getBooking().getPrice();
-        } else if (d.getClassRegistration() != null) {
-            client = d.getClassRegistration().getClient();
-            amount = d.getClassRegistration().getClassSchedule().getPriceEgp();
-        } else if (d.getClientPackage() != null) {
-            client = d.getClientPackage().getClient();
-            amount = d.getClientPackage().getPricePaid();
-        } else {
-            client = d.getClientMembership().getClient();
-            amount = d.getClientMembership().getPricePaid();
-        }
-        if (amount == null) amount = BigDecimal.ZERO;
+        // The figure was settled when the admin granted the refund: it is the
+        // exact sum that came back off the coach and gym, so paying it out here
+        // closes the loop rather than opening a second one. Older disputes,
+        // resolved before refunds carried an amount, fall back to what the
+        // client paid — the whole of it, which is what those rulings meant.
+        ClientProfile client = disputeClient(d);
+        BigDecimal amount = d.getRefundAmount() != null
+                ? d.getRefundAmount()
+                : amountClientPaid(d);
 
         client.setCreditBalance(client.getCreditBalance().add(amount));
         clientProfileRepository.save(client);
@@ -301,19 +325,96 @@ public class DisputeServiceImpl implements DisputeService {
         return toResponse(disputeRepository.save(d));
     }
 
+    /**
+     * Claws the granted refund back out of whoever was paid for the thing being
+     * disputed, mirroring exactly how the money went in.
+     *
+     * Bookings, classes and packages each have a {@code payments} row carrying
+     * their coach/gym split, so the payment service reverses that row and the
+     * two balances together and stays idempotent on the row's COMPLETED status.
+     * A membership never writes a payment row — the gym was credited the whole
+     * fee directly — so it is reversed directly too, and only if that fee was
+     * ever confirmed in the first place.
+     */
+    private BigDecimal reverseProviderEarning(Dispute d, BigDecimal percentage) {
+        if (d.getBooking() != null) {
+            return paymentService.refundPortionOfSessionPayment(d.getBooking(), percentage);
+        }
+        if (d.getClassRegistration() != null) {
+            return paymentService.refundPortionOfClassPayment(
+                    d.getClassRegistration().getId(), percentage);
+        }
+        if (d.getClientPackage() != null) {
+            return paymentService.refundPortionOfPackagePayment(d.getClientPackage(), percentage);
+        }
+        // A membership has no payment row to reverse — the gym was credited the
+        // whole fee directly, so it is debited directly too, and only if that
+        // fee was ever confirmed.
+        BigDecimal paid = amountPaidForMembership(d.getClientMembership());
+        BigDecimal refund = paid.multiply(percentage).divide(ONE_HUNDRED, 2, RoundingMode.HALF_UP);
+        earningsCreditService.debitGym(d.getClientMembership().getGym(), refund, REASON_DISPUTE_REFUND);
+        return refund;
+    }
+
+    /**
+     * What the client actually handed over for the disputed thing — the figure
+     * every refund is a percentage of.
+     *
+     * Deliberately not the booking's price, the class's list price or the
+     * package's sticker price. Those diverge from reality the moment a promo
+     * code, a covering membership or unconfirmed cash is involved, and refunding
+     * against them hands back money that was never taken.
+     */
+    private BigDecimal amountClientPaid(Dispute d) {
+        if (d.getBooking() != null) {
+            return paymentService.amountPaidForBooking(d.getBooking().getId());
+        }
+        if (d.getClassRegistration() != null) {
+            return paymentService.amountPaidForClassRegistration(d.getClassRegistration().getId());
+        }
+        if (d.getClientPackage() != null) {
+            return paymentService.amountPaidForPackage(d.getClientPackage().getId());
+        }
+        return amountPaidForMembership(d.getClientMembership());
+    }
+
+    private BigDecimal amountPaidForMembership(ClientMembership m) {
+        return m.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED
+                && m.getPricePaid() != null
+                ? m.getPricePaid() : BigDecimal.ZERO;
+    }
+
+    /** Defaults to the whole thing, so an admin who just ticks "refund" still
+     *  gets the all-or-nothing behaviour they had before. */
+    private BigDecimal requireValidPercentage(BigDecimal percentage) {
+        if (percentage == null) return ONE_HUNDRED;
+        if (percentage.compareTo(BigDecimal.ZERO) <= 0
+                || percentage.compareTo(ONE_HUNDRED) > 0) {
+            throw new ConflictException(
+                    "A refund percentage must be greater than 0 and at most 100.");
+        }
+        return percentage;
+    }
+
     /** A dispute hangs off exactly one of the four sources. */
+    private ClientProfile disputeClient(Dispute d) {
+        return d.getBooking() != null           ? d.getBooking().getClient()
+             : d.getClassRegistration() != null ? d.getClassRegistration().getClient()
+             : d.getClientPackage() != null     ? d.getClientPackage().getClient()
+             :                                    d.getClientMembership().getClient();
+    }
+
     private Long disputeClientUserId(Dispute d) {
-        ClientProfile client =
-                d.getBooking() != null           ? d.getBooking().getClient()
-              : d.getClassRegistration() != null ? d.getClassRegistration().getClient()
-              : d.getClientPackage() != null     ? d.getClientPackage().getClient()
-              :                                    d.getClientMembership().getClient();
-        return client.getUser().getId();
+        return disputeClient(d).getUser().getId();
     }
 
     // ── helper ────────────────────────────────────────────────────────────────
 
     public DisputeResponse toResponse(Dispute d) {
-        return DisputeMapper.toResponse(d);
+        // The snapshot once a ruling exists, the live figure while the dispute
+        // is still open — which is exactly when the admin needs it, to pick a
+        // percentage of something rather than of a number they have to guess.
+        return DisputeMapper.toResponse(d,
+                d.getPaidAmount() != null ? d.getPaidAmount() : amountClientPaid(d));
     }
 }

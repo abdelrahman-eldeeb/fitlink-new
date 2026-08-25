@@ -1,6 +1,10 @@
 # FitLink — Handoff
 
-Written 2026-08-02. Purpose: let a fresh session get productive without re-deriving the codebase.
+Rewritten **2026-08-25**. Purpose: let a fresh session get productive without
+re-deriving the codebase. Supersedes the 2026-08-02 version.
+
+> **Read this first, then `graphify query "<your question>"`.** The knowledge
+> graph is faster than grep for "where does X live". See §9.
 
 ---
 
@@ -9,140 +13,244 @@ Written 2026-08-02. Purpose: let a fresh session get productive without re-deriv
 | | |
 |---|---|
 | **Backend** | `/Users/deeebb/IdeaProjects/fitlink`, branch `backend` — Spring Boot 3.4.1, Java 21, Maven |
-| **Frontend** | `/Users/deeebb/fitlink--frontend`, branch `frontend` — React 18 + TS + Vite (port 5173), Tailwind |
+| **Frontend** | `/Users/deeebb/fitlink--frontend`, branch `frontend` — React 18 + TS + Vite, Tailwind |
 | **DB** | Postgres on **port 5434**, db `deeebb`, user `postgres` |
-| **Schema** | `ddl-auto=validate` — **hand-run SQL only**, no Flyway/Liquibase. Files in `src/main/resources/db/`. Column-level reference: [SCHEMA.md](SCHEMA.md) |
+| **Schema** | `ddl-auto=validate` — **hand-run SQL only**, no Flyway/Liquibase. Files in `src/main/resources/db/`, named `phase_*.sql`. Column reference: [SCHEMA.md](SCHEMA.md) |
+| **Secrets** | `src/main/resources/application-local.properties`, gitignored, **required to boot**. Env vars override it. |
 | **Product** | Fitness marketplace (clients / coaches / gyms / admin), Alexandria-only, EGP |
 
-**Build the backend** — the default JDK on PATH is 24 and Lombok dies on it:
+**Build** — the default JDK on PATH is 24 and Lombok dies on it:
 ```bash
-JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw -o compile
+JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw -q compile
 ```
 A `TypeTag :: UNKNOWN` error means wrong JDK, not broken code.
 
-**Frontend**: `npx tsc --noEmit` to typecheck. Dev server usually already running on 5173.
+**Run a second instance to verify, rather than disturbing the user's:**
+```bash
+JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw -o spring-boot:run -Dspring-boot.run.arguments=--server.port=8081
+```
+A clean boot also proves every entity matches the applied schema. Drop `-o`
+(offline) if you have added a dependency.
+
+**Frontend**: `npx tsc --noEmit`. Dev server via the `frontend-verify` launch
+config (port 5175, points at backend 8081).
 
 ---
 
-## 2. Where things stand
+## 2. State of play
 
-**Backend** — phases G–M committed in `a93c07e` (2026-08-01). **18 modified + 8 new files uncommitted** (the 2026-08-02 batch, including this doc).
+**Nothing is committed.** ~113 changed/untracked files sit on top of `ebcabfa`.
+That includes several sessions of work, not just the most recent — if the user
+asks for a commit, expect to have to split it sensibly.
 
-**Frontend** — committed in `84d3801`. **9 files uncommitted** (same batch).
+### Migrations applied to the local DB
 
-### Migrations
+Everything through `phase_aj` has been run locally. **These are not applied
+anywhere else** — a fresh environment needs them in order:
 
-**All applied, G through O.** Backend boots clean — verified 2026-08-02:
-`Started FitlinkApplication in 5.8 seconds` under `ddl-auto=validate`, which also
-confirms every entity matches the live schema.
-
-Nothing is pending. If you add a new entity field, write the SQL by hand into
-`src/main/resources/db/` and apply it before restarting.
-
-| Phase | What it added |
+| File | What it adds |
 |---|---|
-| G | `coach_ratings.class_registration_id` — class ratings credit the coach |
-| H | `class_schedules.coach_assignment_status` — coach accept/reject |
-| I | `membership_tiers.coach_profile_id` — coach-specific tiers |
-| J | `payment_method` on packages + memberships |
-| K | `client_packages.payment_confirmation_status` — cash needs confirming |
-| L | same for `client_memberships` |
-| M | `notifications` table + `bookings.reminder_sent_at` |
-| N | `bookings.payment_method` — decides what a cancellation refunds |
-| O | `client_previous_trainers` + `client_training_gyms`; **dropped** the four singular training-background columns from `client_profiles` |
+| `phase_ah_dispute_partial_refund.sql` | `disputes.paid_amount / refund_percentage / refund_amount` |
+| `phase_ai_qr_credentials.sql` | `platform_account`, `qr_credentials`, `qr_scan_events`; settlement columns on `payments` and `client_memberships` |
+| `phase_aj_auth_sessions.sql` | `auth_sessions` |
 
-Also on disk: `backfill_late_cancellation_compensation.sql` — **already applied**, credited coaches EGP 350 + 175 for fees charged but never paid out.
+`phase_ai` also needs a new secret: `fitlink.qr.signing-key`
+(`openssl rand -base64 32`). One was generated locally; other environments need
+their own. **Rotating it invalidates every outstanding QR at once** — that is
+the intended emergency lever.
 
 ---
 
-## 3. Test coverage: effectively zero
+## 3. The three features built most recently
 
-- **Backend**: 1 file, `FitlinkApplicationTests.java`, containing a single empty `placeholder()` test that exists so Surefire doesn't fail the build. No Spring context, no DB, no assertions.
-- **Frontend**: no test files, no test script in `package.json`.
+Read [SECURITY-QR.md](SECURITY-QR.md) for the full threat model. Summary:
 
-**Everything has been verified by compiling, typechecking, booting the app against the real dev DB, and driving the UI in a browser — not by tests.** If you want a safety net, this is the single biggest gap. Highest-value first targets: `BookingServiceImpl.createBooking` (7+ interacting rules), `ClientPackageServiceImpl.purchase` (per-coach + per-gym + cash-confirmation), and the refund/penalty paths.
+### a. Credit is the payout rail
+
+Every completed payment lands in the earner's `credit_balance` at the moment the
+money is real. `EarningsCreditService` is the only writer.
+`PaymentServiceImpl.record*` calls it right after saving the `payments` row and
+`refund*` reverses it, so "paid" and "credited" cannot drift.
+
+Direction differs by stream and this trips people up:
+- **Sessions and packages are coach-led** — an independent coach takes 100%; an
+  affiliated one takes their share and `coach.affiliatedGym` takes the cut.
+- **Classes are gym-led** — the coach takes their agreed share and
+  `classSchedule.gym` (the schedule's gym, *not* the coach's affiliation) keeps
+  the rest.
+- **Memberships** write no `payments` row at all; the gym keeps the whole fee.
+
+`CoachProfile.gymRevenueSharePercentage` stores the **gym's** cut. The gym-facing
+UI edits the *coach's* share and `setSessionShare` inverts it.
+
+### b. QR settlement gates everything
+
+A scan is what makes money real. `QrSettlementMode` names the effect, not the
+payment method:
+- `RELEASE_HELD` — VISA **and CREDIT** behave identically: charged at booking,
+  the whole amount parked in `platform_account` (admin's My Credit), released to
+  coach/gym on scan.
+- `CONFIRM_CASH` — nothing recorded until the scan; the scan *is* the
+  confirmation, then the payment is recorded and credited straight to the earner
+  (no escrow — the notes are already in their hand).
+
+**Loyalty points are scan-gated for everything.** No points on purchase,
+completion or cash-confirm any more. Package sessions award 5; each scanned
+membership entry awards 10.
+
+**Membership passes rotate.** Not one reusable pass — the client's app mints a
+fresh 60-second credential each time and revokes the previous. A partial unique
+index keeps one ACTIVE credential per membership.
+
+The security model, stated the way it must keep being stated: **a QR can be
+photographed and nothing prevents that.** What is prevented is *reusing* the
+credential — single-use, short-lived, signed, bound to a holder and an authorised
+scanner, settled server-side.
+
+### c. Authentication
+
+Opaque 256-bit bearer tokens, stored only as SHA-256 in `auth_sessions`.
+Server-side sessions **not JWTs**, deliberately: this app suspends accounts, and
+a token that cannot be revoked makes suspension theatre.
+
+- Deny by default (`anyRequest().authenticated()`); `PUBLIC_ENDPOINTS` is the
+  short explicit allowlist.
+- `/api/admin/**` **and** `/api/auth/admin/**` require ADMIN. The second matters
+  — admin creation lives under `/api/auth`, so the first pattern misses it.
+- `PATCH /api/disputes/*/resolve` and `GET /api/disputes/open` are ADMIN by route
+  rule. Ownership is the *wrong question* there: the person who raised a dispute
+  is a party to it, so a party check would let them refund themselves.
+- **`OwnershipGuard`** (interceptor on `/api/**`) pins every owner id and record
+  id in a path to the session. Refuses with **404, not 403**, so ids cannot be
+  probed.
+- CSRF stays disabled and that is correct: header auth + `STATELESS`, no cookie
+  to ride. **Revisit in the same commit if auth ever moves to cookies.**
+- Frontend: token in `localStorage` (`fitlink_session_token`), attached by
+  `api/client.ts`; any 401 clears the session app-wide. Boot calls
+  `/api/auth/me`, not a cached id. Google sign-in needs the extra
+  `/api/auth/google/session` call to get a token.
 
 ---
 
-## 4. Known bugs and rough edges
+## 4. Gotchas that will cost you time
 
-**Housekeeping — do this first**
-1. **Delete the commented `DROP COLUMN` block at the top of `phase_o_training_background.sql`.** It is already applied, and leaving a destructive statement inside a runnable script is how it got executed ahead of the backfill in the first place (see §7).
-
-**Real defects**
-2. **Client-initiated cancellation ignores the payment-method refund rules.** Only `coachCancelBooking` honours VISA→credit / CASH→nothing / PACKAGE→auto-free. `cancelBooking` (client side) runs the older penalty + package-decision path and refunds nothing. If the rule is meant to apply both ways, that's a fix.
-3. **Bottom-nav overlap fixed for the client layout only.** Coach, gym and admin detail pages still render under a fixed `z-50` nav, and several suppress their back button — same trap the client layout had. Each layout needs its own `showBack` audit.
-4. **No notification inbox outside the client.** Coaches, gyms and admins receive notifications (class assignments, cash payments, penalties) with no bell to read them. Inbox is keyed by `userId`, so `NotificationBell` drops into their layouts unchanged.
-
-**Data / behaviour worth knowing**
-5. **Existing data violates one-purchase-per-gym** — client 3 holds two packages *and* a membership at Golds Gym. The rule guards new purchases only; it does not retroactively clean up.
-6. **Loyalty balances aren't rescaled.** Points were 20/session and 15/class, now 5/5/10. Anyone who trained earlier keeps the higher total.
-7. **`EXTRA_ACTIVE` is unselectable.** Still in the backend enum and accepted by the API, but absent from the BMR multiplier table, so it can't be picked. No rows use it.
-8. **7 of 8 classes have no coach assigned**, so the class→coach rating (phase G) is mostly dormant until gyms assign coaches.
-9. **Training background is now list-only.** The four singular columns (`previous_coach_profile_id`, `previous_trainer_other`, `trains_at_gym_id`, `trains_at_gym_other`) are **dropped**, and the entity/DTOs/frontend no longer reference them. `client_previous_trainers` and `client_training_gyms` are the sole source. Currently 2 rows each, manually restored — see §7.
-10. **A pending cash purchase blocks other purchases at that gym** until confirmed, rejected, or swept after 5 days. By design, but it surprises people.
-
-**Pre-existing, out of scope so far**
-11. **No auth middleware at all.** Every endpoint is open; the frontend just stores the user in localStorage and reads `user.id` / `user.role`. This is the biggest pre-launch gap.
-12. Paymob and Google Calendar are simulated — no real SDK calls.
-
----
-
-## 5. Gotchas that will cost you time
-
-- **Unmapped URLs return 500, not 404.** `GlobalExceptionHandler` has a catch-all `@ExceptionHandler(Exception.class)` that swallows Spring's no-handler exception. A 500 on a new endpoint usually just means the running app hasn't reloaded — confirm by curling a deliberately bogus path and seeing the same 500. There is **no devtools**, so the app does not hot-reload; restart it after backend changes.
-- **`Booking`'s slot field is `availabilitySlot`** — Lombok builder `.availabilitySlot(...)`, getter `getAvailabilitySlot()`. (Earlier revisions of this doc claimed it was `slot`; that was wrong. Verified 2026-08-03 against `Booking.java:37`.)
-- **Hibernate 6**: derived Spring Data methods that traverse a `@ManyToOne` fail. Use explicit `@Query` JPQL. Direct field comparisons work fine.
-- **`bookings.availability_slot_id` is uniquely indexed, but only *partially*** — `uq_bookings_slot … WHERE status <> 'CANCELLED'`. A slot holds at most one live booking; cancelling releases it for re-booking. (An earlier version of this doc said the constraint was permanent and that even a cancelled booking poisoned the slot forever — verified false on 2026-08-03.) The `unique = true` on the entity's `@JoinColumn` is only a mapping hint; the DB index is what applies.
-- **`coach_ratings` rows have two sources** since phase G: a `booking_id` or a `class_registration_id`, never both (`ck_coach_ratings_one_source`). **Always null-check `getBooking()`.**
-- **`CoachProfile.gymRevenueSharePercentage` stores the GYM's cut.** The gym-facing UI edits the *coach's* share and `setSessionShare` inverts it. Don't confuse the directions.
-- **Migration ordering matters.** Phases H, K, L and O all backfill *before* adding a NOT NULL / CHECK constraint. Reordering them breaks the migration.
-- **Verifying live**: boot a second instance rather than disturbing the user's — `./mvnw -o spring-boot:run -Dspring-boot.run.arguments=--server.port=8081`. A clean boot also proves every entity matches the applied schema.
-- The MCP Postgres tool is **read-only**; it cannot apply migrations or clean up test rows.
+- **Unmapped URLs return 500, not 404.** `GlobalExceptionHandler` has a catch-all
+  that swallows Spring's no-handler exception. A 500 on a new endpoint usually
+  means the running app has not reloaded — there is **no devtools**, so restart
+  after backend changes.
+- **`Booking`'s slot field is `availabilitySlot`**, not `slot`.
+- **Hibernate 6**: derived Spring Data methods that traverse a `@ManyToOne` fail.
+  Use explicit `@Query` JPQL. Direct field comparisons work fine.
+- **`@Transactional` on a self-invoked method is a no-op.** Spring applies it by
+  proxy, so a method calling its own annotated method runs with no transaction at
+  all. This silently broke QR consume+settle atomicity; it is now split across
+  two beans. Watch for it.
+- **Entities loaded in one transaction are detached in the next.** A
+  `@Transactional(readOnly = true)` verify step hands the next step an entity
+  whose lazy associations are dead proxies. Re-load by id inside the transaction
+  that mutates — this also closes the TOCTOU window.
+- **LEFT JOIN is load-bearing in the ownership queries.** An unassigned coach, an
+  independent coach with no gym, or a class with no named coach makes an inner
+  join drop the row and return 0 **even for the record's own client**.
+- **Path variables have aliases.** A class registration is
+  `classRegistrationId`, `registrationId` *and* `classRegId` in different
+  controllers; a membership is `clientMembershipId` and `membershipId`. Any
+  cross-cutting guard must match every spelling or it protects a third of the
+  endpoints while looking finished.
+- **`bookings.availability_slot_id` is uniquely indexed only *partially*** —
+  `WHERE status <> 'CANCELLED'`. Cancelling frees the slot.
+- **`coach_ratings` has two sources** — a `booking_id` or a
+  `class_registration_id`. **Always null-check `getBooking()`.**
+- **Postgres `char(n)` is `bpchar`** and fails Hibernate's `varchar` validation.
+  Use `varchar(n)`.
+- **Admin screens are English-only** and format money with a local `formatEGP`.
+  Client/coach/gym screens use `useFormat()` and i18n keys.
 
 ---
 
-## 6. What was built in this session
+## 5. Known debt I introduced — please fix or hand to me
 
-Backend + frontend, all compile-clean:
-
-- **Ratings** — class ratings credit the class's coach; one written review per client per coach and per gym (stars stay per-session); review-eligibility endpoint so the UI hides the box instead of silently dropping text.
-- **Coach ↔ class** — gyms assign coaches, coaches accept/decline from a new "My Classes" page; declining unassigns and returns the class to the gym.
-- **Money** — Visa/Cash on package and membership purchase; cash purchases sit PENDING until the coach/gym confirms, with a 5-day auto-reject sweep; one live purchase per gym; coach-specific membership tiers; per-coach revenue split UI; penalties exempted for prepaid sessions; late-cancellation fees now actually transfer to the coach/gym (and reverse correctly on appeal).
-- **Notifications** — real persisted domain replacing a log-only stub, with a bell + unread dot on client Home. Fires for waitlist offers, loyalty points, reschedule responses, 4-hour session reminders, package/membership added, dispute resolutions, and every credit movement.
-- **Loyalty** — 5/session, 5/class, 10/purchase, awarded when a purchase becomes usable.
-- **Client UX** — BMR reworked with activity multipliers (shared between client and coach views), workouts move from Upcoming to Completed on logging, collapsed-by-default sections app-wide, nav hidden on nested pages with back buttons restored.
-- **Coach UX** — slot cancellation (6h notice), sets/reps on templates, browse excludes committed clients, job board searches by specialty and filters by city + gym rating.
-- **Training background** — clients can now name multiple past trainers and multiple gyms; shown under About on the coach's view.
-
-Confirmed already supported, no work needed: **multiple certifications and multiple portfolio photos** per coach.
+1. **Duplicated rate limiters.** `common/util/RateLimiter` already existed, with
+   a *better* atomic `compute()` implementation, and is used by
+   `FitnessConnectionController`. I did not look first and wrote two more:
+   `qr/service/QrRateLimiter` and `auth/service/LoginRateLimiter`. They should
+   delegate to the shared one. `LoginRateLimiter`'s reset-on-success is the only
+   genuinely new behaviour and would need a small addition to the shared class.
+2. **Five dev password hashes destroyed.** My backup-then-overwrite ran in the
+   wrong order and the backup captured already-overwritten values. Users
+   **16, 17, 18, 28, 31** now have the password `TestPass!234`; their originals
+   are unrecoverable. User 27 was restored correctly. Local dev data only.
+3. **All rate limiting is in-memory and per-instance.** Two backend instances
+   each allow the full quota; a restart forgets everything. Redis is the fix.
 
 ---
 
-## 7. Incident: training-background data loss (2026-08-02)
+## 6. Genuinely open, by priority
 
-Recorded because the DB contains a **hand-restored** state that would otherwise look inexplicable.
+| | Item | Why it matters |
+|---|---|---|
+| 1 | **Ownership for the long tail** — ~25 path variables used by one or two endpoints each (session note, workout template, grocery list, notification) | Same shape as the closed gaps, much smaller blast radius. The mechanism exists; each is one query + one line in `OwnershipGuard`. |
+| 2 | **TLS is not enforced by the app** | Dev runs on plain HTTP. Tokens are kept out of URLs so logs stay clean, but transport must terminate TLS + HSTS in deployment. |
+| 3 | **Dispute refund amount for classes** | `redeem` credits `classSchedule.priceEgp` (list) while the reversal takes the promo-adjusted `amountDue`. The platform eats the difference. Fixing changes what clients receive — **user's call**. |
+| 4 | **No token rotation on privilege change; 30-day sessions, no refresh split** | |
+| 5 | **Paymob and Google Calendar are simulated** | No real SDK call anywhere. |
+| 6 | **Test coverage is effectively zero** | 5 test files exist. Everything in §3 was verified by driving a live instance, not by tests. |
 
-`phase_o_training_background.sql` shipped with a commented-out
-`ALTER TABLE client_profiles DROP COLUMN ...` block at the top, meant as a
-"do this later once you're happy" note. During application the **drop ran while
-the backfill INSERTs did not**. Net effect: the four singular columns were
-destroyed and the two new tables were left empty, so clients 1 and 3 lost their
-training background entirely.
+---
 
-The values had been read earlier that day and were restored by hand:
+## 7. How this work was verified
 
-```sql
-INSERT INTO client_previous_trainers (client_profile_id, coach_profile_id, other_name) VALUES
-  (1, 2, NULL), (3, NULL, 'Ali Kassem');
-INSERT INTO client_training_gyms (client_profile_id, gym_id, other_name) VALUES
-  (1, 1, NULL), (3, 1, NULL);
+No test suite, so: boot a second instance on 8081, drive it with `curl`/Python
+over the real HTTP API, and assert against the database. For the frontend, drive
+the real UI in the browser preview.
+
+**If you seed or mutate dev data, snapshot first and restore after** — and write
+the snapshot to a path you will not overwrite on the next round (see §5.2 for
+what happens otherwise). Check for residue at the end: `auth_sessions`,
+`qr_credentials`, `qr_scan_events`, unused `password_reset_tokens`, and any
+balances you moved.
+
+Decoding a QR in a test needs the real library:
+```bash
+java -cp "$(cat cp.txt)" DecodeQr.java pass.png   # ZXing, see the QR test notes
 ```
 
-Current state is correct: 2 rows in each table, old columns gone, backend boots,
-and the entity/DTO/frontend layers were updated to stop referencing the dropped
-columns. **If any client entered training background between the drop and the
-restore, it is unrecoverable** — only those two clients had any at the time.
+---
 
-Lesson for future migrations: never put a destructive statement inside a file
-that is meant to be executed as a script, even commented out. Ship it separately.
+## 8. Where the code lives
+
+| Concern | Package |
+|---|---|
+| Auth, sessions, ownership | `com.example.fitlink.auth` — `service/AuthSessionService`, `web/TokenAuthenticationFilter`, `web/OwnershipGuard`, `repository/AccessLinkRepository` |
+| QR credentials | `com.example.fitlink.qr` — `service/QrTokenService` (crypto), `QrCredentialService` (issue/verify), `QrSettlementService` (what a scan does), `QrVerificationService` (orchestration) |
+| Money | `com.example.fitlink.payment` — `PaymentServiceImpl`, `EarningsCreditService`, `CashPaymentService` |
+| Platform escrow | `com.example.fitlink.platform` |
+| Security config | `common/config/SecurityConfig`, `common/config/WebMvcConfig` |
+
+---
+
+## 9. Working with the knowledge graph
+
+Both repos have one; prefer the merged index:
+
+```bash
+graphify query "<question>" --graph /Users/deeebb/IdeaProjects/fitlink/graphify-out/merged-graph.json
+```
+
+The merge is a searchable index across both repos, **not** a connected call
+graph — no edges cross the HTTP boundary, so `path "<frontend>" "<backend>"`
+always fails. Grep the URL string to trace a call across it.
+
+Rebuild after changing code, then re-merge:
+```bash
+graphify update /Users/deeebb/IdeaProjects/fitlink
+graphify update /Users/deeebb/fitlink--frontend
+cd /Users/deeebb/IdeaProjects/fitlink && graphify merge-graphs \
+  graphify-out/graph.json /Users/deeebb/fitlink--frontend/graphify-out/graph.json
+```
+Never merge into `graphify-out/graph.json` — the next `update` overwrites it.
+
+There are also persistent memory notes at
+`~/.claude/projects/-Users-deeebb-IdeaProjects-fitlink/memory/`, indexed by
+`MEMORY.md`. They load automatically. If one contradicts this document, this
+document is newer — but verify against the code before trusting either.

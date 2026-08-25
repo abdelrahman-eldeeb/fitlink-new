@@ -23,6 +23,13 @@ public class CoachCertification {
     @Builder.Default
     private String title = "Certification";
 
+    /** "TRAINING" (the default, and the one signup requires) or "NUTRITION".
+     *  Nutrition is optional and unlocks diet plans once approved — see
+     *  {@link com.example.fitlink.certification.service.NutritionEligibility}. */
+    @Column(nullable = false, length = 20)
+    @Builder.Default
+    private String kind = "TRAINING";
+
     /** Base64-encoded PDF. */
     @Column(name = "pdf_data", nullable = false, columnDefinition = "TEXT")
     private String pdfData;

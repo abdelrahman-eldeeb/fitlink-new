@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** US-02 profile updates (split: dateOfBirth is generic to all roles via
@@ -46,6 +47,7 @@ public class UserServiceImpl implements UserService {
     private final GymRepository gymRepository;
     private final SpecialtyRepository specialtyRepository;
     private final SuspensionCascadeService suspensionCascadeService;
+    private final com.example.fitlink.common.notification.NotificationService notificationService;
     private final ClientPackageService clientPackageService;
     private final ClientPreviousTrainerRepository previousTrainerRepository;
     private final ClientTrainingGymRepository     trainingGymRepository;
@@ -219,6 +221,22 @@ public class UserServiceImpl implements UserService {
         user.setAutoSuspended(false);
         User saved = userRepository.save(user);
         suspensionCascadeService.cascadeForUser(saved);
+
+        // The cascade cancels their bookings and pulls their listings; without
+        // this the user watches all of that happen with no explanation. Written
+        // after the cascade so a failure there means no misleading message.
+        String until = saved.getSuspendedUntil() == null
+                ? "" : " until " + saved.getSuspendedUntil().toLocalDate();
+        notificationService.notify(saved.getId(),
+                "Your account is suspended",
+                "An admin suspended your account" + until + ": " + request.reason(),
+                saved.getSuspendedUntil() == null
+                        ? "account.suspendedIndefinite" : "account.suspendedUntil",
+                saved.getSuspendedUntil() == null
+                        ? Map.of("reason", String.valueOf(request.reason()))
+                        : Map.of("reason", String.valueOf(request.reason()),
+                                 "date", saved.getSuspendedUntil().toLocalDate().toString()));
+
         return toUserResponse(saved);
     }
 

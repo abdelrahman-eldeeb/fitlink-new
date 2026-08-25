@@ -3,6 +3,8 @@ package com.example.fitlink.admin.service;
 import com.example.fitlink.admin.dto.AdminDtos.DisputeResponse;
 import com.example.fitlink.admin.model.Dispute;
 
+import java.math.BigDecimal;
+
 /**
  * Dispute -> DisputeResponse, in one place.
  *
@@ -18,7 +20,14 @@ import com.example.fitlink.admin.model.Dispute;
 public final class DisputeMapper {
     private DisputeMapper() {}
 
+    /** For the routes that read disputes straight from the repository and have
+     *  no payment service to hand — the client's own "my reports" list, which
+     *  has no use for what the refund would be a percentage of. */
     public static DisputeResponse toResponse(Dispute d) {
+        return toResponse(d, d.getPaidAmount());
+    }
+
+    public static DisputeResponse toResponse(Dispute d, BigDecimal amountPaid) {
         String coachName = null, clientName = null, gymName = null;
         if (d.getBooking() != null) {
             coachName  = d.getBooking().getCoach().getUser().getFullName();
@@ -45,6 +54,9 @@ public final class DisputeMapper {
                 d.getRefundIssued(),
                 d.getRedeemed(),
                 d.getResolvedAt() != null ? d.getResolvedAt().toString() : null,
+                amountPaid,
+                d.getRefundPercentage(),
+                d.getRefundAmount(),
                 coachName,
                 clientName,
                 gymName

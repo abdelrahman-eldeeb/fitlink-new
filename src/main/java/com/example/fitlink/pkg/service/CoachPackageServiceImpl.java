@@ -23,6 +23,7 @@ public class CoachPackageServiceImpl implements CoachPackageService {
     private final CoachPackageRepository coachPackageRepository;
     private final com.example.fitlink.pkg.repository.ClientPackageRepository clientPackageRepository;
     private final CoachProfileRepository coachProfileRepository;
+    private final com.example.fitlink.certification.service.NutritionEligibility nutritionEligibility;
 
     @Override
     @Transactional
@@ -59,12 +60,19 @@ public class CoachPackageServiceImpl implements CoachPackageService {
         // Both entry points land here — the coach's own online packages and the
         // ones their gym places for them.
         ApprovalGate.requireApproved(coach, "sell packages");
-        PackageType type = PackageType.valueOf(request.packageType());
-        // Online coaching is sold as a period of access, never as a session
-        // tally — that holds for independent and gym-affiliated coaches alike.
-        if (isOnline && type != PackageType.TIME_BASED) {
-            throw new ConflictException("Online packages are time-based only — set a duration in days.");
+
+        // Checked on the coach, not on whoever is placing the package: a gym
+        // cannot grant its coach a qualification the coach does not hold.
+        boolean includesDietPlan = Boolean.TRUE.equals(request.includesDietPlan());
+        if (includesDietPlan) {
+            nutritionEligibility.requireApproved(coach.getId(),
+                    "sell packages that include a diet plan");
         }
+        PackageType type = PackageType.valueOf(request.packageType());
+        // Online coaching sells as either shape now: a period of access, or a
+        // bundle of sessions. The session tally is what makes an online package
+        // comparable to an in-person one on price, so refusing it was costing
+        // coaches the sale rather than protecting anything.
         if (type == PackageType.SESSION_COUNT && request.sessionCount() == null) {
             throw new ConflictException("Session count is required for a session-count package.");
         }
@@ -80,6 +88,7 @@ public class CoachPackageServiceImpl implements CoachPackageService {
                 .durationDays(type == PackageType.TIME_BASED ? request.durationDays() : null)
                 .price(request.price())
                 .isOnline(isOnline)
+                .includesDietPlan(includesDietPlan)
                 .build());
     }
 
@@ -149,7 +158,8 @@ public class CoachPackageServiceImpl implements CoachPackageService {
                 p.getDurationDays(),
                 p.getPrice(),
                 p.getIsOnline(),
-                p.getIsActive()
+                p.getIsActive(),
+                p.getIncludesDietPlan()
         );
     }
 }

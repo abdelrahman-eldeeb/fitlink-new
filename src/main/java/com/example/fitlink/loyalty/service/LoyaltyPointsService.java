@@ -1,17 +1,34 @@
 package com.example.fitlink.loyalty.service;
 
+/**
+ * Points are earned by <em>showing up</em>, not by paying.
+ *
+ * <p>Every award below is triggered by a QR scan and nothing else. Buying a
+ * package used to pay out at checkout, a session at completion, a cash class the
+ * moment the gym ticked "confirmed" — all of which paid a client for a
+ * transaction rather than for turning up, and none of which had anyone present
+ * to witness it. Moving them behind the scan means points and the money they
+ * shadow now settle at the same instant, on the same evidence.
+ */
 public interface LoyaltyPointsService {
 
-    /** US-48 — called when a coach session's booking flips to COMPLETED. */
+    /** US-48 — a session, awarded when its QR is scanned. Covers a package- or
+     *  membership-funded session too: attending is attending, however it was
+     *  paid for. */
     void awardForCompletedBooking(Long clientProfileId);
 
-    /** US-48 — called when a client is marked attended for a gym class. */
+    /** US-48 — a gym class, awarded when its QR is scanned. */
     void awardForAttendedClass(Long clientProfileId);
 
-    /** Awarded once the package is actually usable — on purchase for a card
-     *  payment, or on the coach/gym confirming a cash one. */
+    /** A package purchase, awarded on the scan that settles it. */
     void awardForPackagePurchase(Long clientProfileId);
 
-    /** Same, for a membership. */
+    /** A membership purchase, awarded on the first entry scan — the point at
+     *  which the membership has actually been used for something. */
     void awardForMembershipPurchase(Long clientProfileId);
+
+    /** One walk through the door on a membership, awarded per scanned entry.
+     *  The only award that can fire repeatedly for one purchase, because it is
+     *  the only one paying for a repeated act. */
+    void awardForGymEntry(Long clientProfileId);
 }

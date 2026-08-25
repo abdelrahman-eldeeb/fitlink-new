@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -50,7 +51,10 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
     private final PenaltyService penaltyService;
     private final PromoRedemptionService promoRedemptionService;
     private final LoyaltyPointsService loyaltyPointsService;
+    private final com.example.fitlink.payment.service.PaymentService paymentService;
+    private final com.example.fitlink.qr.service.QrCredentialService qrCredentialService;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private final com.example.fitlink.common.notification.NotificationService notificationService;
 
     @Override
     @Transactional
@@ -148,6 +152,39 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
             registration.setPriceEgp(discounted);
             classRegistrationRepository.save(registration);
         }
+
+        // Booked after the promo has been applied, so the split is taken on
+        // what the client actually paid rather than the list price. A cash
+        // place is still PENDING here and books when the gym confirms it.
+        boolean cashPlace = registration.getPaymentConfirmationStatus()
+                == PaymentConfirmationStatus.PENDING;
+        if (!cashPlace) {
+            // Held, not released: the place is paid for but not yet attended.
+            paymentService.recordClassPayment(registration, com.example.fitlink.payment.model.SettlementStatus.HELD);
+        }
+        qrCredentialService.issueForClass(registration,
+                cashPlace ? com.example.fitlink.qr.model.QrSettlementMode.CONFIRM_CASH : com.example.fitlink.qr.model.QrSettlementMode.RELEASE_HELD);
+
+        // The gym runs the class and staffs the room; a place being taken is
+        // theirs to know about. Addressed to the manager's user account, since
+        // the inbox is keyed by user and a gym has no user id of its own.
+        notifyGym(classSchedule, "New class registration",
+                client.getUser().getFullName() + " registered for \""
+                        + classSchedule.getClassName() + "\" on " + classSchedule.getClassDate() + ".",
+                "class.registered",
+                Map.of("client", client.getUser().getFullName(),
+                       "class", classSchedule.getClassName(),
+                       "date", String.valueOf(classSchedule.getClassDate())));
+    }
+
+    /** Silently skipped when a gym has no manager attached, which is possible
+     *  for seeded rows. */
+    private void notifyGym(ClassSchedule schedule, String subject, String message,
+                           String messageKey, Map<String, String> params) {
+        if (schedule.getGym() != null && schedule.getGym().getManager() != null) {
+            notificationService.notify(schedule.getGym().getManager().getId(),
+                    subject, message, messageKey, params);
+        }
     }
 
     /** What a place actually costs its holder: the amount recorded when they
@@ -215,6 +252,10 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         // no-show tracking later.
         registration.setStatus(RegistrationStatus.CANCELLED);
         classRegistrationRepository.save(registration);
+        // A cancelled place stops being revenue for both sides. Revenue
+        // queries only count COMPLETED, so flipping the row is what takes it
+        // back out of the gym's and the coach's figures.
+        paymentService.refundClassPayment(registration.getId());
 
         // Give the slot back so another client can take it.
         ClassSchedule classSchedule = registration.getClassSchedule();
@@ -223,6 +264,18 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
 
         // US-43b — let anyone waiting for this class know a spot opened up.
         eventPublisher.publishEvent(new com.example.fitlink.schedule.event.ClassSpotFreedEvent(classSchedule.getId()));
+
+        // The counterpart to the registration notice: a gym told a place was
+        // taken has to be told when it comes back, or they staff for a headcount
+        // that no longer holds.
+        String clientName = registration.getClient().getUser().getFullName();
+        notifyGym(classSchedule, "Class registration cancelled",
+                clientName + " cancelled their place in \"" + classSchedule.getClassName()
+                        + "\" on " + classSchedule.getClassDate() + ".",
+                "class.registrationCancelled",
+                Map.of("client", clientName,
+                       "class", classSchedule.getClassName(),
+                       "date", String.valueOf(classSchedule.getClassDate())));
     }
 
     @Override
@@ -241,7 +294,7 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         // US-48 — attending a class earns loyalty points, but only when the
         // place was actually paid for. Unpaid cash is penalised, not rewarded.
         if (registration.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED) {
-            loyaltyPointsService.awardForAttendedClass(registration.getClient().getId());
+            // Attendance no longer pays out here — the class's QR scan does.
         }
     }
 

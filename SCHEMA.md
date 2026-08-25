@@ -585,11 +585,13 @@ IN_PERSON/ONLINE/INDIVIDUAL/ASSESSMENT_IN_PERSON/ASSESSMENT_ONLINE · `payment_m
 NULL or ∈ VISA/CASH/CREDIT/PACKAGE/MEMBERSHIP.
 
 ### payments
+Regenerated from `pg_catalog` 2026-08-14 (phase_s and phase_y landed after the
+2026-08-03 pass over the rest of this file).
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
 | id | bigint | NO | serial | PK |
-| booking_id | bigint | NO | | FK -> bookings.id, UNIQUE |
-| client_profile_id | bigint | NO | | FK -> client_profiles.id |
+| booking_id | bigint | YES | | FK -> bookings.id, UNIQUE |
+| client_profile_id | bigint | YES | | FK -> client_profiles.id |
 | amount | numeric(10,2) | NO | | |
 | gym_payout_amount | numeric(10,2) | YES | | |
 | paymob_transaction_id | varchar(100) | YES | | |
@@ -597,8 +599,39 @@ NULL or ∈ VISA/CASH/CREDIT/PACKAGE/MEMBERSHIP.
 | paid_at | timestamp | YES | | |
 | created_at | timestamp | NO | now() | |
 | coach_payout_amount | numeric(10,2) | NO | | |
+| payer_type | varchar(10) | NO | 'CLIENT' | |
+| purpose | varchar(20) | NO | 'BOOKING' | |
+| coach_profile_id | bigint | YES | | FK -> coach_profiles.id |
+| gym_id | bigint | YES | | FK -> gyms.id |
+| client_package_id | bigint | YES | | FK -> client_packages.id, UNIQUE (partial) |
+| class_registration_id | bigint | YES | | FK -> class_registrations.id, UNIQUE (partial) |
 
-CHECK: all amounts `>= 0` · `status` ∈ PENDING/COMPLETED/FAILED/REFUNDED.
+CHECK: all amounts `>= 0` · `status` ∈ PENDING/COMPLETED/FAILED/REFUNDED ·
+`payer_type` ∈ CLIENT/COACH/GYM · `purpose` ∈ BOOKING/PENALTY/PACKAGE/CLASS.
+
+`chk_payments_shape` ties the four purposes to the columns each one needs: a
+BOOKING has its booking and client, a PACKAGE has its client_package and client,
+a CLASS has its class_registration and client, a PENALTY has whichever of
+client/coach/gym owed it. `booking_id` and `client_profile_id` are nullable only
+so the other shapes can exist — a booking payment still requires both.
+
+**Every stream splits on the same number**, `coach_profiles
+.gym_revenue_share_percentage` (stored as the GYM's cut), but not in the same
+direction:
+
+- BOOKING and PACKAGE are the coach's to sell. The gym takes its cut and the
+  coach keeps the remainder; an independent coach keeps 100% and
+  `gym_payout_amount` is null.
+- CLASS is the gym's — its room, its schedule, its client, with the coach
+  staffed on. The coach receives their agreed share and the **gym** keeps the
+  remainder; a class with no coach assigned is 100% the gym's and
+  `coach_payout_amount` is 0.
+
+`uq_payments_client_package_id` and `uq_payments_class_registration_id` are
+partial unique indexes (`WHERE … IS NOT NULL`), which is what makes recording a
+split idempotent across the coach, gym, and auto-confirm sweeper paths. A CLASS
+row is flipped to REFUNDED when the place is cancelled, since revenue queries
+only count COMPLETED.
 
 ### promo_codes
 | Column | Type | Null | Default | Key |
@@ -721,9 +754,27 @@ General account/decision appeals (broader than penalties).
 | resolved_at | timestamp | YES | | |
 | class_registration_id | bigint | YES | | FK -> class_registrations.id |
 | redeemed | boolean | NO | false | |
+| client_package_id | bigint | YES | | FK -> client_packages.id, UNIQUE (partial) |
+| client_membership_id | bigint | YES | | FK -> client_memberships.id, UNIQUE (partial) |
+| paid_amount | numeric(10,2) | YES | | |
+| refund_percentage | numeric(5,2) | YES | | |
+| refund_amount | numeric(10,2) | YES | | |
 
-CHECK: `status` ∈ OPEN/RESOLVED/REJECTED · at least one of `booking_id` /
-`class_registration_id` is set (`disputes_target_check`).
+CHECK: `status` ∈ OPEN/RESOLVED/REJECTED · exactly one of the four target ids is
+set (`ck_disputes_one_source`) · `ck_disputes_refund_percentage` keeps the
+percentage in (0, 100] · `ck_disputes_refund_amounts` keeps both money columns
+non-negative.
+
+The three refund columns are the record of an admin's ruling and are all null
+until one is made. `refund_percentage` is what the admin granted — partial
+refunds exist so a half-valid complaint can be settled at 40% rather than all or
+nothing. `paid_amount` is what the client had actually handed over, snapshotted
+because a fully refunded payment stops being countable afterwards.
+`refund_amount` is the EGP that resolved to, and is authoritative: it is both
+what the client is credited at redemption and what was taken back off the coach
+and gym, so the two sides are the same number rather than two roundings of one
+sum. Disputes resolved before these columns existed keep nulls and fall back to
+refunding the whole paid amount.
 
 ---
 
@@ -906,6 +957,135 @@ Coach's private notes on a booking.
 
 ---
 
+## Nutrition — grocery lists
+
+Transcribed from `src/main/resources/db/phase_ad_grocery_lists.sql` rather than
+pulled from `pg_catalog`: the migration has not been run against the live
+database yet, so there is nothing to query. Re-verify against the catalog after
+applying it. The diet-plan tables from phase_aa/phase_ab (`diet_plans`,
+`diet_food_items`, `diet_plan_requests`, `diet_templates`,
+`diet_template_items`) are also still missing from this dictionary.
+
+### grocery_lists
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| id | bigint | NO | serial | PK |
+| client_profile_id | bigint | NO | | FK -> client_profiles.id |
+| coach_profile_id | bigint | YES | | FK -> coach_profiles.id |
+| client_package_id | bigint | YES | | FK -> client_packages.id |
+| list_date | date | NO | | |
+| source | varchar(10) | NO | | |
+| title | varchar(150) | NO | | |
+| notes | varchar(2000) | YES | | |
+| completed_at | timestamp | YES | | |
+| created_at | timestamp | NO | now() | |
+| updated_at | timestamp | YES | | |
+
+CHECK: `source` ∈ COACH/CLIENT · `chk_grocery_lists_coach_shape` ties the two
+together — a COACH list has an author, a CLIENT list has none.
+
+UNIQUE: `uq_grocery_lists_client_date` on `(client_profile_id, list_date)` — one
+list per client per day, whoever wrote it. Separate from the diet plan's index on
+its own table, so a client can hold a plan **and** a list for the same day.
+
+### grocery_items
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| id | bigint | NO | serial | PK |
+| grocery_list_id | bigint | NO | | FK -> grocery_lists.id ON DELETE CASCADE |
+| category | varchar(16) | NO | | |
+| name | varchar(150) | NO | | |
+| brand | varchar(120) | YES | | |
+| quantity | numeric(8,2) | YES | | |
+| unit | varchar(10) | YES | | |
+| notes | varchar(500) | YES | | |
+| purchased | boolean | NO | false | |
+| order_index | integer | NO | 0 | |
+
+CHECK: `category` ∈ PRODUCE/DAIRY/PROTEIN/BAKERY/GRAINS/PANTRY/FROZEN/BEVERAGES/
+SUPPLEMENTS/OTHER · `unit` NULL or ∈ GRAM/ML/PIECE/SERVING/CUP/TBSP/TSP/OZ (the
+same set `diet_food_items.portion_unit` uses).
+
+`purchased` is the only column here with no diet-plan counterpart, and the only
+field a client may change on a list their coach wrote.
+
+### grocery_list_requests
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| id | bigint | NO | serial | PK |
+| client_profile_id | bigint | NO | | FK -> client_profiles.id |
+| coach_profile_id | bigint | NO | | FK -> coach_profiles.id |
+| client_package_id | bigint | NO | | FK -> client_packages.id |
+| list_date | date | NO | | |
+| status | varchar(10) | NO | 'PENDING' | |
+| note | varchar(500) | YES | | |
+| decline_reason | varchar(300) | YES | | |
+| created_at | timestamp | NO | now() | |
+| responded_at | timestamp | YES | | |
+
+CHECK: `status` ∈ PENDING/FULFILLED/DECLINED.
+
+UNIQUE (partial): `uq_grocery_list_requests_client_date` on
+`(client_profile_id, list_date) WHERE status <> 'DECLINED'` — one live request
+per day, and a declined day can be asked for again.
+
+### grocery_templates
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| id | bigint | NO | serial | PK |
+| coach_profile_id | bigint | NO | | FK -> coach_profiles.id ON DELETE CASCADE |
+| name | varchar(150) | NO | | |
+| notes | varchar(2000) | YES | | |
+| created_at | timestamp | NO | now() | |
+
+### grocery_template_items
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| id | bigint | NO | serial | PK |
+| grocery_template_id | bigint | NO | | FK -> grocery_templates.id ON DELETE CASCADE |
+| category | varchar(16) | NO | | |
+| name | varchar(150) | NO | | |
+| brand | varchar(120) | YES | | |
+| quantity | numeric(8,2) | YES | | |
+| unit | varchar(10) | YES | | |
+| notes | varchar(500) | YES | | |
+| order_index | integer | NO | 0 | |
+
+CHECK: same two closed sets `grocery_items` constrains. No `purchased` column — a
+template has never been shopped.
+
+### workout_plan_requests
+From `src/main/resources/db/phase_ae_workout_plan_requests.sql`, same caveat as
+the grocery tables above.
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| id | bigint | NO | serial | PK |
+| booking_id | bigint | NO | | FK -> bookings.id ON DELETE CASCADE, UNIQUE |
+| client_profile_id | bigint | NO | | FK -> client_profiles.id |
+| coach_profile_id | bigint | NO | | FK -> coach_profiles.id |
+| status | varchar(10) | NO | 'PENDING' | |
+| note | varchar(500) | YES | | |
+| created_at | timestamp | NO | now() | |
+| responded_at | timestamp | YES | | |
+
+CHECK: `status` ∈ PENDING/FULFILLED — two values, not the three the diet and
+grocery requests carry. There is no DECLINED because a coach who doesn't want
+to write a plan simply doesn't, and the session goes ahead regardless; nothing
+is held open that a refusal would need to release.
+
+UNIQUE: `uq_workout_plan_requests_booking` on `(booking_id)` — total, not
+partial, for the same reason.
+
+Unlike the other two request tables this one consults no package: the client
+already paid for the session, however they paid. What gates it is the session
+being **online**, checked in the service against the slot's `delivery_mode`
+(falling back to `bookings.session_type`) rather than by a constraint here —
+a booking can be moved between modes, and a CHECK on a column this table
+doesn't own could not follow it.
+
+---
+
 ## Relationship Summary
 
 - `users` is the root identity; `client_profiles` and `coach_profiles` each 1:1 extend a
@@ -931,6 +1111,16 @@ Coach's private notes on a booking.
   `client_profiles`, `coach_profiles` and `gyms`.
 - Ratings feed one aggregate per party: `coach_ratings` (from a booking **or** a class
   registration), `gym_ratings` (class only), `package_ratings` (per purchased package).
+- Nutrition: a client-day holds at most one `diet_plan` and at most one
+  `grocery_list`, each written by the client or by a coach they hold a
+  `coach_packages.includes_diet_plan` package with. Both are asked for through
+  their own request table (`diet_plan_requests`, `grocery_list_requests`) and
+  both can be seeded from a coach-owned template (`diet_templates`,
+  `grocery_templates`), which is copied rather than linked.
+- The third request completes the set: `workout_plan_requests` hangs off a
+  `booking` (one per session, UNIQUE) rather than off a package, because the
+  session is already paid for. Writing the `workout_plan` for that booking is
+  what fulfils it — there is no separate accept step.
 
 ## Regenerating this document
 

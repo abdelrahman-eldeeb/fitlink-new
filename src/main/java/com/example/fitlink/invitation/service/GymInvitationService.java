@@ -65,7 +65,8 @@ public class GymInvitationService {
         notificationService.notify(inv.getCoach().getUser().getId(),
                 "Gym invitation",
                 gym.getBusinessName() + " has invited you to join them. "
-                        + "Open Hiring to accept or decline.");
+                        + "Open Hiring to accept or decline.",
+                "invitation.received", java.util.Map.of("gym", String.valueOf(gym.getBusinessName())));
 
         return toResponse(inv);
     }

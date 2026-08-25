@@ -32,4 +32,11 @@ public interface ClientMembershipRepository extends JpaRepository<ClientMembersh
 
     @Query("SELECT m FROM ClientMembership m WHERE m.client.id = :clientId AND m.gym.id = :gymId")
     List<ClientMembership> findByClientIdAndGymId(@Param("clientId") Long clientId, @Param("gymId") Long gymId);
+
+    /** Memberships whose fee is still held pending a first entry scan. */
+    @org.springframework.data.jpa.repository.Query(
+            "SELECT COUNT(m) FROM ClientMembership m WHERE m.settlementStatus = :status")
+    long countBySettlementStatus(
+            @org.springframework.data.repository.query.Param("status")
+            com.example.fitlink.payment.model.SettlementStatus status);
 }

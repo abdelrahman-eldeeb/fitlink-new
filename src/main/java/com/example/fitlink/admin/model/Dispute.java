@@ -59,6 +59,28 @@ public class Dispute {
     @Builder.Default
     private Boolean refundIssued = false;
 
+    /** What the client actually handed over for the disputed thing, snapshotted
+     *  when the admin rules. Kept because the live figure stops being readable
+     *  afterwards — a fully refunded payment is no longer counted — and because
+     *  "paid 500, granted 40%, got 200" is the record of the decision. */
+    @Column(name = "paid_amount", precision = 10, scale = 2)
+    private java.math.BigDecimal paidAmount;
+
+    /** How much of what the client paid the admin decided to give back, 0 < p
+     *  <= 100. An admin who thinks the complaint is half-valid can grant 40%
+     *  rather than being forced to choose between all and nothing. Null until
+     *  a refund is granted. */
+    @Column(name = "refund_percentage", precision = 5, scale = 2)
+    private java.math.BigDecimal refundPercentage;
+
+    /** The EGP the client is owed — {@code refundPercentage} of what they
+     *  actually paid, resolved to an exact figure at the moment the admin
+     *  grants it. Stored rather than recomputed at redemption because it is
+     *  also the figure taken back off the coach and gym: the two sides have to
+     *  be the same number, not two roundings of the same sum. */
+    @Column(name = "refund_amount", precision = 10, scale = 2)
+    private java.math.BigDecimal refundAmount;
+
     /** True once the client has redeemed an issued refund to their credit balance. */
     @Column(nullable = false)
     @Builder.Default

@@ -35,6 +35,16 @@ public class Notification {
     @Column(nullable = false, length = 1000)
     private String body;
 
+    /** i18n key the client renders, e.g. "booking.created". Null on rows
+     *  written before translation existed — those fall back to title/body. */
+    @Column(name = "message_key", length = 100)
+    private String messageKey;
+
+    /** JSON object of interpolation values for {@link #messageKey}, never a
+     *  rendered sentence: {"coach":"Ahmed","time":"18:00"}. */
+    @Column(name = "params_json", columnDefinition = "TEXT")
+    private String paramsJson;
+
     @Column(name = "is_read", nullable = false)
     @Builder.Default
     private Boolean isRead = false;

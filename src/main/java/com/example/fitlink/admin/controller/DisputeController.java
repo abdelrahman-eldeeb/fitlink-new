@@ -37,6 +37,21 @@ public class DisputeController {
         return ResponseEntity.ok(disputeService.listOpen());
     }
 
+    /**
+     * Everything this user has reported — the client's "Reported sessions"
+     * screen, which is where a report lives while it waits on an admin.
+     *
+     * <p>Keyed by userId, matching how the dispute records who raised it, and
+     * matching the notifications endpoint next door.
+     */
+    @GetMapping("/api/users/{userId}/disputes")
+    @Transactional(readOnly = true)
+    public ResponseEntity<List<DisputeResponse>> listForUser(@PathVariable Long userId) {
+        return ResponseEntity.ok(disputeRepository.findByRaisedByUserId(userId).stream()
+                .map(DisputeMapper::toResponse)
+                .toList());
+    }
+
     @GetMapping("/api/disputes/booking/{bookingId}")
     @Transactional(readOnly = true)
     public ResponseEntity<DisputeResponse> getByBooking(@PathVariable Long bookingId) {

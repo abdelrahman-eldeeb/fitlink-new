@@ -87,6 +87,8 @@ record ResetPasswordRequest(String token, String newPassword) {}
 @RequiredArgsConstructor
 class PasswordResetService {
 
+    private final com.example.fitlink.auth.service.AuthSessionService authSessionService;
+
     private final PasswordResetTokenRepository tokenRepository;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -150,6 +152,12 @@ class PasswordResetService {
 
         prt.setUsed(true);
         tokenRepository.save(prt);
+
+        // Everyone signed in as this account is signed out, including whoever
+        // prompted the reset. A password change that leaves the thief's session
+        // working has locked nobody out of anything — which is the entire
+        // reason the user did this.
+        authSessionService.revokeAllForUser(user.getId(), "Password was changed");
     }
 }
 
@@ -161,10 +169,20 @@ class PasswordResetService {
 class PasswordResetController {
 
     private final PasswordResetService resetService;
+    private final com.example.fitlink.auth.service.LoginRateLimiter loginRateLimiter;
 
     @PostMapping("/forgot-password")
     public ResponseEntity<ForgotPasswordResponse> forgotPassword(
-            @RequestBody ForgotPasswordRequest request) {
+            @RequestBody ForgotPasswordRequest request,
+            jakarta.servlet.http.HttpServletRequest http) {
+        // Every call here mints a token and (in production) sends an email, so
+        // an unthrottled endpoint is both a way to mail-bomb somebody and a way
+        // to invalidate their outstanding reset link over and over. Counted as
+        // a failure unconditionally: unlike login there is no success to tell
+        // apart, since the response is deliberately identical either way.
+        String ip = com.example.fitlink.auth.web.SessionController.clientIp(http);
+        loginRateLimiter.check(request.email(), ip);
+        loginRateLimiter.recordFailure(request.email(), ip);
         return ResponseEntity.ok(resetService.requestReset(request.email()));
     }
 

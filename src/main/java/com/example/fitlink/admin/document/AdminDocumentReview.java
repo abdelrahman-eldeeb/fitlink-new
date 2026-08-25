@@ -2,6 +2,7 @@ package com.example.fitlink.admin.document;
 
 import com.example.fitlink.certification.model.CoachCertification;
 import com.example.fitlink.certification.repository.CoachCertificationRepository;
+import com.example.fitlink.certification.service.NutritionEligibility;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.health.model.HealthNote;
@@ -24,7 +25,15 @@ record PendingDocumentResponse(
         Long entityId,
         String entityName,
         String status,
-        String rejectionReason
+        String rejectionReason,
+        /**
+         * "TRAINING" | "NUTRITION" on a certification, null on a health note.
+         *
+         * Worth surfacing rather than leaving admin to infer it from the title:
+         * approving a NUTRITION certificate is not just filing a document, it
+         * hands the coach the ability to sell and write diet plans.
+         */
+        String kind
 ) {}
 
 record DocumentDetailResponse(
@@ -34,7 +43,8 @@ record DocumentDetailResponse(
         String entityName,
         String status,
         String rejectionReason,
-        String pdfBase64
+        String pdfBase64,
+        String kind
 ) {}
 
 record ReviewDocumentRequest(
@@ -50,6 +60,7 @@ class AdminDocumentService {
 
     private final CoachCertificationRepository certRepository;
     private final HealthNoteRepository noteRepository;
+    private final com.example.fitlink.common.notification.NotificationService notificationService;
 
     @Transactional(readOnly = true)
     List<PendingDocumentResponse> listAll(String statusFilter) {
@@ -63,7 +74,7 @@ class AdminDocumentService {
         certs.forEach(c -> result.add(new PendingDocumentResponse(
                 c.getId(), "COACH_CERTIFICATION", c.getId(),
                 c.getCoach().getUser().getFullName() + " — " + c.getTitle(),
-                c.getStatus(), c.getRejectionReason())));
+                c.getStatus(), c.getRejectionReason(), c.getKind())));
 
         // Health note PDFs
         noteRepository.findAll().stream()
@@ -73,7 +84,7 @@ class AdminDocumentService {
                         n.getId(), "HEALTH_NOTE_PDF", n.getId(),
                         n.getClient().getUser().getFullName()
                                 + " — " + n.getNoteType().name() + " note",
-                        n.getPdfStatus(), n.getPdfRejection())));
+                        n.getPdfStatus(), n.getPdfRejection(), null)));
 
         // Pending first, then newest first
         result.sort(Comparator
@@ -89,7 +100,7 @@ class AdminDocumentService {
         return new DocumentDetailResponse(
                 c.getId(), "COACH_CERTIFICATION", c.getId(),
                 c.getCoach().getUser().getFullName() + " — " + c.getTitle(),
-                c.getStatus(), c.getRejectionReason(), c.getPdfData());
+                c.getStatus(), c.getRejectionReason(), c.getPdfData(), c.getKind());
     }
 
     @Transactional(readOnly = true)
@@ -102,7 +113,7 @@ class AdminDocumentService {
                 n.getId(), "HEALTH_NOTE_PDF", n.getId(),
                 n.getClient().getUser().getFullName()
                         + " — " + n.getNoteType().name() + " note",
-                n.getPdfStatus(), n.getPdfRejection(), n.getPdfAttachment());
+                n.getPdfStatus(), n.getPdfRejection(), n.getPdfAttachment(), null);
     }
 
     @Transactional
@@ -113,9 +124,24 @@ class AdminDocumentService {
         c.setStatus(req.decision().toUpperCase());
         c.setRejectionReason("REJECTED".equalsIgnoreCase(req.decision()) ? req.reason() : null);
         certRepository.save(c);
+
+        // A nutrition certificate is called out by name because approving it
+        // grants a capability — the coach can suddenly sell diet-plan packages
+        // and write plans, which is worth more than "document approved".
+        boolean approved = "APPROVED".equals(c.getStatus());
+        boolean nutrition = NutritionEligibility.NUTRITION.equals(c.getKind());
+        notificationService.notify(c.getCoach().getUser().getId(),
+                approved ? "Certification approved" : "Certification rejected",
+                approved
+                        ? (nutrition
+                            ? "Your nutrition certification was approved. You can now sell packages"
+                              + " that include a diet plan and write those plans."
+                            : "Your certification \"" + c.getTitle() + "\" was approved.")
+                        : "Your certification \"" + c.getTitle() + "\" was rejected: " + c.getRejectionReason(),
+                approved ? (nutrition ? "cert.nutritionApproved" : "cert.approved") : "cert.rejected", java.util.Map.of("title", String.valueOf(c.getTitle()), "reason", String.valueOf(c.getRejectionReason())));
         return new PendingDocumentResponse(c.getId(), "COACH_CERTIFICATION", c.getId(),
                 c.getCoach().getUser().getFullName() + " — " + c.getTitle(),
-                c.getStatus(), c.getRejectionReason());
+                c.getStatus(), c.getRejectionReason(), c.getKind());
     }
 
     @Transactional
@@ -128,7 +154,7 @@ class AdminDocumentService {
         noteRepository.save(n);
         return new PendingDocumentResponse(n.getId(), "HEALTH_NOTE_PDF", n.getId(),
                 n.getNoteType().name() + " note #" + n.getId(),
-                n.getPdfStatus(), n.getPdfRejection());
+                n.getPdfStatus(), n.getPdfRejection(), null);
     }
 
     private void applyDecision(ReviewDocumentRequest req) {

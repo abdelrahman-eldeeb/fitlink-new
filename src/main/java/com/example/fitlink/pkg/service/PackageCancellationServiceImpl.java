@@ -42,7 +42,8 @@ public class PackageCancellationServiceImpl implements PackageCancellationServic
         notificationService.notify(booking.getCoach().getUser().getId(), "Package session cancelled late",
                 "A client cancelled a package-paid session within "
                         + CancellationWindow.PACKAGE_WINDOW_HOURS + " hours of the start time. "
-                        + "Decide whether to return the session credit or let it be consumed.");
+                        + "Decide whether to return the session credit or let it be consumed.",
+                "package.sessionCancelledLate", java.util.Map.of());
     }
 
     @Override

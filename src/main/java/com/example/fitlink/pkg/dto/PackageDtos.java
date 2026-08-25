@@ -12,7 +12,9 @@ public final class PackageDtos {
             Integer sessionCount,   // set for SESSION_COUNT
             Integer durationDays,   // set for TIME_BASED
             BigDecimal price,
-            Boolean isOnline
+            Boolean isOnline,
+            /** Requires an approved nutrition certification; defaults to false. */
+            Boolean includesDietPlan
     ) {}
 
     public record CoachPackageResponse(
@@ -24,7 +26,8 @@ public final class PackageDtos {
             Integer durationDays,
             BigDecimal price,
             Boolean isOnline,
-            Boolean isActive
+            Boolean isActive,
+            Boolean includesDietPlan
     ) {}
 
     /** randomCoach — client picked "Random" instead of this specific package's
@@ -54,7 +57,9 @@ public final class PackageDtos {
             String paymentConfirmationStatus,
             /** Who bought it — the coach/gym needs this to confirm a cash payment. */
             Long clientProfileId,
-            String clientName
+            String clientName,
+            /** Whether this purchase entitles the client to request diet plans. */
+            Boolean includesDietPlan
     ) {}
 
     public record AssignPackageCoachRequest(Long coachPackageId) {}
@@ -67,6 +72,10 @@ public final class PackageDtos {
             Long coachPackageId,
             String packageName,
             String packageType,
+            /** What the package started with, so "how much is left" can be read
+             *  as a fraction rather than a bare number. Null on a time-based
+             *  package, which has no session tally at all. */
+            Integer sessionCount,
             Integer sessionsRemaining,
             LocalDateTime expiresAt,
             LocalDateTime purchasedAt

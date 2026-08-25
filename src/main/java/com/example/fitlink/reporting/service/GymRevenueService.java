@@ -25,9 +25,10 @@ import java.util.List;
 import java.util.Objects;
 
 /** US-30a — a gym's revenue broken down by memberships, classes, and
- *  collected penalty receipts, plus its cut of affiliated coaches' direct
- *  session payments (not one of the three named categories in the story,
- *  but real money the gym receives, so it's surfaced as a fourth line). */
+ *  collected penalty receipts, plus its cut of what its affiliated coaches
+ *  sell, sessions and packages alike (not one of the three named categories
+ *  in the story, but real money the gym receives, so it's surfaced as a
+ *  fourth line). */
 @Service
 @RequiredArgsConstructor
 public class GymRevenueService {
@@ -57,41 +58,45 @@ public class GymRevenueService {
         BigDecimal membershipRevenue = memberships.stream()
                 .map(ClientMembership::getPricePaid).reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        List<ClassRegistration> registrations = classRegistrationRepository.findByGymId(gymId).stream()
-                .filter(r -> r.getStatus() != RegistrationStatus.CANCELLED && r.getStatus() != RegistrationStatus.FULL)
-                .filter(r -> r.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED)
-                // A place covered by a membership brought in no money of its own —
-                // it was paid for in membershipRevenue above. Adding the class
-                // price here would bill the gym's own report for it twice.
-                .filter(r -> r.getClientMembership() == null)
-                .filter(r -> !r.getRegisteredAt().isBefore(since))
-                .toList();
-        BigDecimal classRevenue = registrations.stream()
-                .map(ClassRegistrationServiceImpl::amountDue)
+        /*
+         * The gym's share of its classes, not the full ticket price: a class
+         * run by an assigned coach owes that coach their agreed percentage, so
+         * only the remainder is the gym's. Read off the payment rows rather
+         * than the registrations, which is also what keeps cancelled and
+         * membership-covered places out — neither produces one.
+         */
+        List<Payment> classPayments = paymentRepository.findCompletedClassPaymentsByGymIdSince(gymId, since);
+        BigDecimal classRevenue = classPayments.stream()
+                .map(Payment::getGymPayoutAmount).filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         List<PenaltyCharge> penalties = penaltyChargeRepository.findPaidByGymIdSince(gymId, since);
         BigDecimal penaltyReceipts = penalties.stream()
                 .map(PenaltyCharge::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        List<Payment> gymPayouts = paymentRepository.findCompletedByGymIdSince(gymId, since);
-        BigDecimal coachSessionRevenueShare = gymPayouts.stream()
+        // The gym's agreed percentage of what its affiliated coaches sell —
+        // whether the client paid per session or bought a package up front.
+        // A package sold by an independent coach has a payment row too, but
+        // with a null gym payout, so it contributes nothing here.
+        List<Payment> gymPayouts = new ArrayList<>(paymentRepository.findCompletedByGymIdSince(gymId, since));
+        gymPayouts.addAll(paymentRepository.findCompletedPackagePaymentsByGymIdSince(gymId, since));
+        BigDecimal coachRevenueShare = gymPayouts.stream()
                 .map(Payment::getGymPayoutAmount).filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        BigDecimal total = membershipRevenue.add(classRevenue).add(penaltyReceipts).add(coachSessionRevenueShare);
+        BigDecimal total = membershipRevenue.add(classRevenue).add(penaltyReceipts).add(coachRevenueShare);
 
         List<TrendBucketUtil.Entry> entries = new ArrayList<>();
         memberships.forEach(m -> entries.add(new TrendBucketUtil.Entry(m.getPurchasedAt(), m.getPricePaid())));
-        registrations.forEach(r ->
-                entries.add(new TrendBucketUtil.Entry(r.getRegisteredAt(),
-                        ClassRegistrationServiceImpl.amountDue(r))));
+        classPayments.forEach(p -> {
+            if (p.getGymPayoutAmount() != null) entries.add(new TrendBucketUtil.Entry(p.getPaidAt(), p.getGymPayoutAmount()));
+        });
         penalties.forEach(p -> entries.add(new TrendBucketUtil.Entry(p.getPaidAt(), p.getAmount())));
         gymPayouts.forEach(p -> {
             if (p.getGymPayoutAmount() != null) entries.add(new TrendBucketUtil.Entry(p.getPaidAt(), p.getGymPayoutAmount()));
         });
         List<TrendPoint> trend = TrendBucketUtil.bucket(period, entries);
 
-        return new GymRevenueResponse(membershipRevenue, classRevenue, penaltyReceipts, coachSessionRevenueShare, total, trend);
+        return new GymRevenueResponse(membershipRevenue, classRevenue, penaltyReceipts, coachRevenueShare, total, trend);
     }
 }

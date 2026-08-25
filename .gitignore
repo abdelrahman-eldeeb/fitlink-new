@@ -37,3 +37,11 @@ target/
 
 ### graphify ###
 graphify-out/
+
+### Local secrets — never commit ###
+# Real credentials for local dev: DB password, OAuth client secrets,
+# the AES key that encrypts provider tokens, email provider key.
+# application.properties imports this file and startup FAILS LOUDLY if
+# it is missing, which is the intended behaviour on a fresh clone.
+src/main/resources/application-local.properties
+application-local.properties

@@ -37,6 +37,20 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of(409, "CONFLICT", ex.getMessage()));
     }
 
+    /**
+     * Rate limit tripped -> HTTP 429.
+     *
+     * <p>Deliberately above the generic handlers so a limiter's refusal is
+     * never mistaken for the failure it was protecting against — a throttled
+     * login must not come back looking like a wrong password, or the caller
+     * simply retries forever.
+     */
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ErrorResponse> handleTooManyRequests(TooManyRequestsException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(ErrorResponse.of(429, "TOO_MANY_REQUESTS", ex.getMessage()));
+    }
+
     /** Malformed input (e.g. an enum string that doesn't match any value) -> HTTP 400. */
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleBadRequest(IllegalArgumentException ex) {

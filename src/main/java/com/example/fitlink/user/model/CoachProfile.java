@@ -109,8 +109,10 @@ public class CoachProfile {
     @Builder.Default
     private Boolean isVerifiedTopCoach = false;
 
-    /** US-58a — mirrors ClientProfile.creditBalance but only ever moves
-     *  negative: debited when the coach cancels a confirmed session. */
+    /** US-58a — mirrors ClientProfile.creditBalance: a signed ledger. Debited
+     *  when the coach cancels a confirmed session, credited with late-cancel
+     *  compensation and with the coach's side of every session and package
+     *  payment (and their share of a class) once the money is real. */
     @Column(name = "credit_balance", nullable = false, precision = 10, scale = 2)
     @Builder.Default
     private BigDecimal creditBalance = BigDecimal.ZERO;

@@ -43,9 +43,16 @@ public class SuspensionCascadeService {
     private final ClientProfileRepository clientProfileRepository;
     private final ClassScheduleRepository classScheduleRepository;
     private final ClassRegistrationRepository classRegistrationRepository;
+    private final com.example.fitlink.auth.service.AuthSessionService authSessionService;
 
     @Transactional
     public void cascadeForUser(User user) {
+        // First, and for everyone regardless of role. A suspension that leaves
+        // the account's sessions alive suspends nothing — the person keeps a
+        // working credential and carries on until it happens to expire. This is
+        // the line that makes the rest of the cascade mean something.
+        authSessionService.revokeAllForUser(user.getId(), "Account suspended");
+
         if (user.getRole() == UserRole.COACH) {
             coachProfileRepository.findByUserId(user.getId()).ifPresent(this::cascadeForCoach);
         } else if (user.getRole() == UserRole.GYM_MANAGER) {

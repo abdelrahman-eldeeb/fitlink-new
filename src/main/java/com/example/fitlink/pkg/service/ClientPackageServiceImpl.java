@@ -11,6 +11,11 @@ import com.example.fitlink.pkg.dto.PackageDtos.CoachPackageClientResponse;
 import com.example.fitlink.pkg.dto.PackageDtos.PurchasePackageRequest;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.membership.repository.ClientMembershipRepository;
+import com.example.fitlink.payment.service.PaymentService;
+import com.example.fitlink.payment.model.SettlementStatus;
+import com.example.fitlink.qr.model.QrSettlementMode;
+import com.example.fitlink.qr.service.QrCredentialService;
+
 import com.example.fitlink.pkg.model.ClientPackage;
 import com.example.fitlink.pkg.model.CoachPackage;
 import com.example.fitlink.pkg.model.PackageType;
@@ -41,6 +46,8 @@ public class ClientPackageServiceImpl implements ClientPackageService {
     private final PromoRedemptionService  promoRedemptionService;
     private final NotificationService     notificationService;
     private final LoyaltyPointsService    loyaltyPointsService;
+    private final PaymentService          paymentService;
+    private final QrCredentialService     qrCredentialService;
 
     @Override
     @Transactional
@@ -111,13 +118,22 @@ public class ClientPackageServiceImpl implements ClientPackageService {
 
         if (saved.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED) {
             // Points ride on the package being usable, not merely paid for — a
-            // pending cash purchase earns them when it's confirmed instead.
-            loyaltyPointsService.awardForPackagePurchase(client.getId());
+            // pending cash purchase earns them when it's confirmed instead. The
+            // coach/gym split is booked on exactly the same condition.
+            // Points are no longer earned here — they settle on the QR scan,
+            // alongside the money. See LoyaltyPointsService. The money is held
+            // rather than paid out for the same reason.
+            paymentService.recordPackagePayment(saved, SettlementStatus.HELD);
             notificationService.notify(client.getUser().getId(), "Package added",
                     "\"" + coachPackage.getName() + "\" with "
                             + coachPackage.getCoach().getUser().getFullName()
-                            + " is now in My Packages and ready to book with.");
+                            + " is now in My Packages and ready to book with.",
+                "package.added", java.util.Map.of("package", String.valueOf(coachPackage.getName()), "coach", String.valueOf(coachPackage.getCoach().getUser().getFullName())));
         }
+
+        qrCredentialService.issueForPackage(saved,
+                method == PaymentMethod.CASH
+                        ? QrSettlementMode.CONFIRM_CASH : QrSettlementMode.RELEASE_HELD);
 
         return toResponse(saved);
     }
@@ -207,6 +223,7 @@ public class ClientPackageServiceImpl implements ClientPackageService {
                 p.getCoachPackage().getId(),
                 p.getCoachPackage().getName(),
                 p.getCoachPackage().getPackageType().name(),
+                p.getCoachPackage().getSessionCount(),
                 p.getSessionsRemaining(),
                 p.getExpiresAt(),
                 p.getPurchasedAt()
@@ -233,11 +250,16 @@ public class ClientPackageServiceImpl implements ClientPackageService {
         ClientPackage cp = requirePendingPayment(clientPackageId);
         cp.setPaymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED);
         ClientPackage saved = clientPackageRepository.save(cp);
-        loyaltyPointsService.awardForPackagePurchase(saved.getClient().getId());
+        // Points are no longer earned here — they settle on the QR scan,
+        // alongside the money. See LoyaltyPointsService.
+        // The cash has now actually been handed over, so this is the moment the
+        // sale becomes revenue and the gym's share of it becomes real.
+        paymentService.recordPackagePayment(saved);
 
         notificationService.notify(saved.getClient().getUser().getId(), "Package activated",
                 "Your cash payment for \"" + saved.getCoachPackage().getName()
-                        + "\" was confirmed. The package is ready to use.");
+                        + "\" was confirmed. The package is ready to use.",
+                "package.activated", java.util.Map.of("package", String.valueOf(saved.getCoachPackage().getName())));
         return toResponse(saved);
     }
 
@@ -251,7 +273,8 @@ public class ClientPackageServiceImpl implements ClientPackageService {
         notificationService.notify(saved.getClient().getUser().getId(), "Package not activated",
                 "Your cash payment for \"" + saved.getCoachPackage().getName()
                         + "\" wasn't confirmed, so the purchase was cancelled. "
-                        + "You can buy it again once the payment is settled.");
+                        + "You can buy it again once the payment is settled.",
+                "package.notActivated", java.util.Map.of("package", String.valueOf(saved.getCoachPackage().getName())));
         return toResponse(saved);
     }
 
@@ -265,7 +288,8 @@ public class ClientPackageServiceImpl implements ClientPackageService {
             notificationService.notify(cp.getClient().getUser().getId(), "Package purchase expired",
                     "Your cash payment for \"" + cp.getCoachPackage().getName() + "\" wasn't confirmed "
                             + "within " + afterDays + " days, so the purchase was cancelled. "
-                            + "You can buy it again whenever you're ready.");
+                            + "You can buy it again whenever you're ready.",
+                "package.purchaseExpired", java.util.Map.of("package", String.valueOf(cp.getCoachPackage().getName())));
         }
         clientPackageRepository.saveAll(stale);
         return stale.size();
@@ -348,7 +372,8 @@ public class ClientPackageServiceImpl implements ClientPackageService {
                 p.getPaymentMethod() != null ? p.getPaymentMethod().name() : null,
                 p.getPaymentConfirmationStatus().name(),
                 p.getClient().getId(),
-                p.getClient().getUser().getFullName()
+                p.getClient().getUser().getFullName(),
+                p.getCoachPackage().getIncludesDietPlan()
         );
     }
 }

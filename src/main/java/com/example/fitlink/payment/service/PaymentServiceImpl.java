@@ -2,13 +2,20 @@ package com.example.fitlink.payment.service;
 
 import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.booking.repository.BookingRepository;
+import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.payment.dto.PaymentDtos.InitiatePaymentRequest;
 import com.example.fitlink.payment.dto.PaymentDtos.PaymentResponse;
 import com.example.fitlink.payment.model.Payment;
+import com.example.fitlink.payment.model.PaymentPurpose;
 import com.example.fitlink.payment.model.PaymentStatus;
+import com.example.fitlink.payment.model.SettlementStatus;
 import com.example.fitlink.payment.repository.PaymentRepository;
+import com.example.fitlink.pkg.model.ClientPackage;
+import com.example.fitlink.schedule.model.ClassRegistration;
+import com.example.fitlink.schedule.model.ClassSchedule;
+import com.example.fitlink.schedule.service.ClassRegistrationServiceImpl;
 import com.example.fitlink.promo.model.PromoContextType;
 import com.example.fitlink.promo.service.PromoRedemptionService;
 import com.example.fitlink.user.model.CoachProfile;
@@ -30,9 +37,23 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class PaymentServiceImpl implements PaymentService {
 
+    private static final BigDecimal ONE_HUNDRED = BigDecimal.valueOf(100);
+
+    // Completes CreditNotifier's "... was added to your My Credit balance
+    // after <reason>" / "... was taken ... for <reason>".
+    private static final String REASON_SESSION = "a session was paid for";
+    private static final String REASON_SESSION_REFUND = "a refunded session";
+    private static final String REASON_PACKAGE = "a package was bought";
+    private static final String REASON_CLASS = "a class place was paid for";
+    private static final String REASON_CLASS_REFUND = "a refunded class place";
+    private static final String REASON_PACKAGE_REFUND = "a refunded package";
+    private static final String REASON_HOLD = "a payment awaiting its QR scan";
+    private static final String REASON_RELEASE = "a QR-confirmed payment";
+
     private final PaymentRepository paymentRepository;
     private final BookingRepository bookingRepository;
     private final PromoRedemptionService promoRedemptionService;
+    private final EarningsCreditService earningsCreditService;
 
     @Override
     @Transactional
@@ -73,12 +94,22 @@ public class PaymentServiceImpl implements PaymentService {
                 .paidAt(LocalDateTime.now())
                 .build());
 
+        // The card has settled, so each side's cut lands in their My Credit
+        // balance now rather than waiting on a payout run.
+        creditCoachLedSplit(booking.getCoach(), payment, REASON_SESSION);
+
         return toResponse(payment);
     }
 
     @Override
     @Transactional
     public void recordSessionPayment(Booking booking) {
+        recordSessionPayment(booking, SettlementStatus.RELEASED);
+    }
+
+    @Override
+    @Transactional
+    public void recordSessionPayment(Booking booking, SettlementStatus settlement) {
         // Prepaid bookings carry a zero price: the money was taken when the
         // package or membership was bought and is already counted there.
         BigDecimal amount = booking.getPrice();
@@ -90,7 +121,7 @@ public class PaymentServiceImpl implements PaymentService {
         if (paymentRepository.findByBookingId(booking.getId()).isPresent()) return;
 
         BigDecimal gymPayoutAmount = computeGymPayout(booking.getCoach(), amount);
-        paymentRepository.save(Payment.builder()
+        Payment payment = paymentRepository.save(Payment.builder()
                 .booking(booking)
                 .client(booking.getClient())
                 .amount(amount)
@@ -98,18 +129,317 @@ public class PaymentServiceImpl implements PaymentService {
                 .coachPayoutAmount(gymPayoutAmount == null ? amount : amount.subtract(gymPayoutAmount))
                 .status(PaymentStatus.COMPLETED)
                 .paidAt(LocalDateTime.now())
+                .settlementStatus(settlement)
+                .releasedAt(settlement == SettlementStatus.RELEASED ? LocalDateTime.now() : null)
                 .build());
+
+        settleOrHold(payment, booking.getCoach(), null, REASON_SESSION);
     }
 
     @Override
     @Transactional
     public void refundSessionPayment(Booking booking) {
-        paymentRepository.findByBookingId(booking.getId())
+        refundPortionOfSessionPayment(booking, ONE_HUNDRED);
+    }
+
+    @Override
+    @Transactional
+    public BigDecimal refundPortionOfSessionPayment(Booking booking, BigDecimal percentage) {
+        return paymentRepository.findByBookingId(booking.getId())
                 .filter(p -> p.getStatus() == PaymentStatus.COMPLETED)
-                .ifPresent(p -> {
-                    p.setStatus(PaymentStatus.REFUNDED);
-                    paymentRepository.save(p);
-                });
+                // The client has their money back, so it stops being the
+                // coach's and the gym's — the same split, taken back out.
+                .map(p -> reverseCoachLedSplit(p, booking.getCoach(), percentage, REASON_SESSION_REFUND))
+                .orElse(BigDecimal.ZERO);
+    }
+
+    @Override
+    @Transactional
+    public void recordPackagePayment(ClientPackage clientPackage) {
+        recordPackagePayment(clientPackage, SettlementStatus.RELEASED);
+    }
+
+    @Override
+    @Transactional
+    public void recordPackagePayment(ClientPackage clientPackage, SettlementStatus settlement) {
+        BigDecimal amount = clientPackage.getPricePaid();
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) return;
+        // A cash package reaches confirmation from the coach, the gym, or the
+        // stale-purchase sweeper; only one of them can win the unique
+        // client_package_id, so check before writing rather than after.
+        if (paymentRepository.findByClientPackageId(clientPackage.getId()).isPresent()) return;
+
+        BigDecimal gymPayoutAmount = computeGymPayout(clientPackage.getCoach(), amount);
+        Payment payment = paymentRepository.save(Payment.builder()
+                .clientPackage(clientPackage)
+                .client(clientPackage.getClient())
+                .amount(amount)
+                .gymPayoutAmount(gymPayoutAmount)
+                .coachPayoutAmount(gymPayoutAmount == null ? amount : amount.subtract(gymPayoutAmount))
+                .purpose(PaymentPurpose.PACKAGE)
+                .status(PaymentStatus.COMPLETED)
+                .paidAt(LocalDateTime.now())
+                .settlementStatus(settlement)
+                .releasedAt(settlement == SettlementStatus.RELEASED ? LocalDateTime.now() : null)
+                .build());
+
+        // Whole price up front, split once — an independent coach's balance
+        // takes all of it, an affiliated one's takes their share while the
+        // gym's takes the cut. Unless it is held, in which case none of them
+        // see it until the QR is scanned.
+        settleOrHold(payment, clientPackage.getCoach(), null, REASON_PACKAGE);
+    }
+
+    @Override
+    @Transactional
+    public void recordClassPayment(ClassRegistration registration) {
+        recordClassPayment(registration, SettlementStatus.RELEASED);
+    }
+
+    @Override
+    @Transactional
+    public void recordClassPayment(ClassRegistration registration, SettlementStatus settlement) {
+        // A membership-covered place brought in no money of its own — it was
+        // paid for when the membership was bought, and counting it again would
+        // pay the gym twice for the same client.
+        if (registration.getClientMembership() != null) return;
+        BigDecimal amount = ClassRegistrationServiceImpl.amountDue(registration);
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) return;
+        // A cash place is confirmed by the gym or by the auto-confirm sweep,
+        // and only one of them can win the unique class_registration_id.
+        if (paymentRepository.findByClassRegistrationId(registration.getId()).isPresent()) return;
+
+        BigDecimal coachPayoutAmount = computeCoachShareOfClass(
+                registration.getClassSchedule().getCoachProfile(), amount);
+        Payment payment = paymentRepository.save(Payment.builder()
+                .classRegistration(registration)
+                .client(registration.getClient())
+                .amount(amount)
+                // The gym keeps everything the coach isn't owed — the mirror of
+                // how a booking leaves the coach whatever the gym didn't take.
+                .gymPayoutAmount(amount.subtract(coachPayoutAmount))
+                .coachPayoutAmount(coachPayoutAmount)
+                .purpose(PaymentPurpose.CLASS)
+                .status(PaymentStatus.COMPLETED)
+                .paidAt(LocalDateTime.now())
+                .settlementStatus(settlement)
+                .releasedAt(settlement == SettlementStatus.RELEASED ? LocalDateTime.now() : null)
+                .build());
+
+        // Both halves land, and the gym is the schedule's own gym rather than
+        // the coach's affiliation — a class is the gym's even when the coach
+        // staffed onto it belongs somewhere else.
+        settleOrHold(payment, registration.getClassSchedule().getCoachProfile(),
+                registration.getClassSchedule().getGym(), REASON_CLASS);
+    }
+
+    @Override
+    @Transactional
+    public void refundClassPayment(Long registrationId) {
+        refundPortionOfClassPayment(registrationId, ONE_HUNDRED);
+    }
+
+    @Override
+    @Transactional
+    public BigDecimal refundPortionOfClassPayment(Long registrationId, BigDecimal percentage) {
+        return paymentRepository.findByClassRegistrationId(registrationId)
+                .filter(p -> p.getStatus() == PaymentStatus.COMPLETED)
+                .map(p -> {
+                    // Gym-led, so the parties come off the schedule rather than
+                    // the coach's affiliation — the same asymmetry the credit
+                    // side has.
+                    ClassSchedule schedule = p.getClassRegistration().getClassSchedule();
+                    return reverseSplit(p, schedule.getCoachProfile(), schedule.getGym(),
+                            percentage, REASON_CLASS_REFUND);
+                })
+                .orElse(BigDecimal.ZERO);
+    }
+
+    @Override
+    @Transactional
+    public BigDecimal refundPortionOfPackagePayment(ClientPackage clientPackage, BigDecimal percentage) {
+        return paymentRepository.findByClientPackageId(clientPackage.getId())
+                .filter(p -> p.getStatus() == PaymentStatus.COMPLETED)
+                .map(p -> reverseCoachLedSplit(p, clientPackage.getCoach(), percentage, REASON_PACKAGE_REFUND))
+                .orElse(BigDecimal.ZERO);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal amountPaidForBooking(Long bookingId) {
+        return completedAmount(paymentRepository.findByBookingId(bookingId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal amountPaidForClassRegistration(Long registrationId) {
+        return completedAmount(paymentRepository.findByClassRegistrationId(registrationId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal amountPaidForPackage(Long clientPackageId) {
+        return completedAmount(paymentRepository.findByClientPackageId(clientPackageId));
+    }
+
+    private BigDecimal completedAmount(java.util.Optional<Payment> payment) {
+        return payment.filter(p -> p.getStatus() == PaymentStatus.COMPLETED)
+                .map(Payment::getAmount)
+                .orElse(BigDecimal.ZERO);
+    }
+
+    /**
+     * Where a freshly recorded payment's money goes.
+     *
+     * <p>RELEASED puts it straight in the earners' balances, which is what
+     * every payment did before QR settlement existed and what cash still does —
+     * a cash payment is only recorded at the moment somebody confirms the notes
+     * are in their hand, so there is nothing left to wait for.
+     *
+     * <p>HELD parks the whole amount in the platform's account instead. The
+     * split is still computed and still on the row, so reports and the eventual
+     * release both already know who is owed what; the only thing withheld is
+     * the ability to spend it. What frees it is a scan of the transaction's QR
+     * credential — the client and the provider jointly saying it happened.
+     *
+     * @param gym the gym for a gym-led (class) payment; null for a coach-led
+     *            one, where the gym is read off the coach's affiliation.
+     */
+    private void settleOrHold(Payment payment, CoachProfile coach, Gym gym, String reason) {
+        if (payment.getSettlementStatus() == SettlementStatus.HELD) {
+            // The full amount, not the split: escrow owes one number, and
+            // holding the parts separately would only invite them to drift.
+            earningsCreditService.creditPlatform(payment.getAmount(), REASON_HOLD);
+            return;
+        }
+        payOut(payment, coach, gym, reason);
+    }
+
+    /**
+     * Moves a held payment out of the platform's account and into the balances
+     * of whoever earned it, on the split the row has carried since it was
+     * written.
+     *
+     * <p>Idempotent on {@code settlementStatus}: a credential is single-use, but
+     * a retried request or a second code somehow reaching here must not pay the
+     * same money out twice, and the status flip is the guard that stops it.
+     *
+     * @return what was actually released — zero when there was nothing held.
+     */
+    @Override
+    @Transactional
+    public BigDecimal releaseHeldPayment(Payment payment, CoachProfile coach, Gym gym) {
+        if (payment == null || payment.getSettlementStatus() != SettlementStatus.HELD) {
+            return BigDecimal.ZERO;
+        }
+        if (payment.getStatus() != PaymentStatus.COMPLETED) {
+            // Refunded before it was ever released: the money went back to the
+            // client, so there is nothing to hand the provider.
+            return BigDecimal.ZERO;
+        }
+        payment.setSettlementStatus(SettlementStatus.RELEASED);
+        payment.setReleasedAt(LocalDateTime.now());
+        paymentRepository.save(payment);
+
+        earningsCreditService.debitPlatform(payment.getAmount(), REASON_RELEASE);
+        payOut(payment, coach, gym, REASON_RELEASE);
+        return payment.getAmount();
+    }
+
+    /** The credit half of a settlement, shared by "release now" and "release
+     *  later" so the two can never disagree about who gets what. */
+    private void payOut(Payment payment, CoachProfile coach, Gym gym, String reason) {
+        if (gym != null) {
+            // Gym-led: the coach takes their agreed share, the gym keeps the rest.
+            earningsCreditService.creditCoach(coach, payment.getCoachPayoutAmount(), reason);
+            earningsCreditService.creditGym(gym, payment.getGymPayoutAmount(), reason);
+            return;
+        }
+        creditCoachLedSplit(coach, payment, reason);
+    }
+
+    /**
+     * The coach-led split — sessions and packages. The coach's side is whatever
+     * the payment recorded (the full amount when independent), and the gym's
+     * side is its cut, which only exists when the coach is affiliated.
+     */
+    private void creditCoachLedSplit(CoachProfile coach, Payment payment, String reason) {
+        earningsCreditService.creditCoach(coach, payment.getCoachPayoutAmount(), reason);
+        earningsCreditService.creditGym(
+                coach == null ? null : coach.getAffiliatedGym(), payment.getGymPayoutAmount(), reason);
+    }
+
+    /** The coach-led reversal — the gym is the coach's own affiliation. */
+    private BigDecimal reverseCoachLedSplit(Payment payment, CoachProfile coach,
+                                            BigDecimal percentage, String reason) {
+        return reverseSplit(payment, coach, coach == null ? null : coach.getAffiliatedGym(),
+                percentage, reason);
+    }
+
+    /**
+     * Takes {@code percentage} of a payment back off the two parties and
+     * reports what the client is therefore owed.
+     *
+     * The client's figure is rounded first and the coach's share is rounded
+     * against it; the gym is then given **the remainder** rather than its own
+     * rounding. That is what guarantees coachShare + gymShare == clientRefund
+     * exactly — round the two sides independently and a 33.33% refund leaves a
+     * piastre unaccounted for, which over a few thousand disputes is a real
+     * hole in the ledger.
+     */
+    private BigDecimal reverseSplit(Payment payment, CoachProfile coach, Gym gym,
+                                    BigDecimal percentage, String reason) {
+        BigDecimal clientRefund = share(payment.getAmount(), percentage);
+        if (clientRefund.compareTo(BigDecimal.ZERO) <= 0) return BigDecimal.ZERO;
+
+        BigDecimal coachShare = share(payment.getCoachPayoutAmount(), percentage);
+        // Never promise back more than the coach was actually paid.
+        coachShare = coachShare.min(nullToZero(payment.getCoachPayoutAmount())).min(clientRefund);
+        BigDecimal gymShare = clientRefund.subtract(coachShare)
+                .min(nullToZero(payment.getGymPayoutAmount()));
+        // If either cap bit, the client is owed exactly what was actually taken
+        // back and not a piastre more — the invariant holds unconditionally.
+        clientRefund = coachShare.add(gymShare);
+
+        payment.setCoachPayoutAmount(nullToZero(payment.getCoachPayoutAmount()).subtract(coachShare));
+        if (payment.getGymPayoutAmount() != null) {
+            payment.setGymPayoutAmount(payment.getGymPayoutAmount().subtract(gymShare));
+        }
+        // A full refund leaves nothing behind, so the row stops being revenue
+        // outright; a partial one keeps counting, just for less. `amount` stays
+        // put either way — it records what the client was charged, which is
+        // still true however much of it came back.
+        if (percentage.compareTo(ONE_HUNDRED) >= 0) {
+            payment.setStatus(PaymentStatus.REFUNDED);
+        }
+        paymentRepository.save(payment);
+
+        earningsCreditService.debitCoach(coach, coachShare, reason);
+        earningsCreditService.debitGym(gym, gymShare, reason);
+        return clientRefund;
+    }
+
+    /** {@code percentage}% of an amount, to the piastre. */
+    private BigDecimal share(BigDecimal amount, BigDecimal percentage) {
+        if (amount == null || percentage == null) return BigDecimal.ZERO;
+        return amount.multiply(percentage).divide(ONE_HUNDRED, 2, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal nullToZero(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
+    /** Nothing when the class has no coach on it, or the coach has no agreed
+     *  share — either way the gym runs it alone and keeps all of it. */
+    private BigDecimal computeCoachShareOfClass(CoachProfile coach, BigDecimal amount) {
+        if (coach == null || coach.getGymRevenueSharePercentage() == null) {
+            return BigDecimal.ZERO;
+        }
+        // Stored as the GYM's cut, so the coach's share is the complement.
+        BigDecimal coachPercentage = ONE_HUNDRED.subtract(coach.getGymRevenueSharePercentage());
+        return amount
+                .multiply(coachPercentage)
+                .divide(ONE_HUNDRED, 2, RoundingMode.HALF_UP);
     }
 
     @Override

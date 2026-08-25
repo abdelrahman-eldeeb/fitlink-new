@@ -3,6 +3,14 @@ package com.example.fitlink.payment.service;
 import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.payment.dto.PaymentDtos.InitiatePaymentRequest;
 import com.example.fitlink.payment.dto.PaymentDtos.PaymentResponse;
+import com.example.fitlink.gym.model.Gym;
+import com.example.fitlink.payment.model.Payment;
+import com.example.fitlink.payment.model.SettlementStatus;
+import com.example.fitlink.pkg.model.ClientPackage;
+import com.example.fitlink.user.model.CoachProfile;
+import com.example.fitlink.schedule.model.ClassRegistration;
+
+import java.math.BigDecimal;
 
 public interface PaymentService {
 
@@ -24,7 +32,105 @@ public interface PaymentService {
      */
     void recordSessionPayment(Booking booking);
 
+    /**
+     * The same, but saying where the money lands.
+     *
+     * <p>RELEASED is the historical behaviour and what cash uses. HELD parks the
+     * amount in the platform's account until the transaction's QR credential is
+     * scanned — the split is still computed and recorded, only the spending of
+     * it waits.
+     */
+    void recordSessionPayment(Booking booking, SettlementStatus settlement);
+
     /** Takes a recorded session payment back out of the reports when the client
      *  is actually refunded. Revenue queries only count COMPLETED. */
     void refundSessionPayment(Booking booking);
+
+    /**
+     * Books a package purchase and splits it, at the moment the package
+     * becomes usable — on purchase for a card payment, on the coach or gym
+     * confirming receipt for a cash one. The same points that award loyalty
+     * points, for the same reason: money that may never arrive isn't revenue.
+     *
+     * An affiliated coach's package is split on the gym's agreed percentage,
+     * exactly as their sessions are; an independent coach keeps all of it.
+     * Idempotent — a cash package can be confirmed from more than one place.
+     */
+    void recordPackagePayment(ClientPackage clientPackage);
+
+    /** As above, choosing whether the money is spendable now or held for a scan. */
+    void recordPackagePayment(ClientPackage clientPackage, SettlementStatus settlement);
+
+    /**
+     * Books a class place and splits it, at the moment the money is real — on
+     * registration for a card payment, on the gym confirming receipt (or the
+     * sweeper auto-confirming) for a cash one.
+     *
+     * The split runs the opposite way to a session or a package. Those are the
+     * coach's to sell, so the coach keeps what's left after the gym's cut; a
+     * class is the gym's, and the coach is staffed onto it, so the coach
+     * receives their agreed share and the gym keeps the rest. A class with no
+     * coach assigned is entirely the gym's.
+     *
+     * Silent no-op when there's nothing to book — a membership already paid for
+     * the place, the class is free, or the place is already recorded.
+     */
+    void recordClassPayment(ClassRegistration registration);
+
+    /** As above, choosing whether the money is spendable now or held for a scan. */
+    void recordClassPayment(ClassRegistration registration, SettlementStatus settlement);
+
+    /** Takes a class payment back out of the reports when the place stops being
+     *  revenue — cancelled, or the cash never arrived. */
+    void refundClassPayment(Long registrationId);
+
+    /**
+     * What the client actually handed over for a booking, class place or
+     * package — the recorded payment's amount, or zero when no payment was ever
+     * completed (a prepaid booking, a free class, cash that never arrived).
+     *
+     * This is the only honest answer to "how much do we owe back": a booking's
+     * price, a class's list price and a package's sticker price all diverge
+     * from it once a promo code, a covering membership or an unconfirmed cash
+     * payment is involved.
+     */
+    BigDecimal amountPaidForBooking(Long bookingId);
+
+    BigDecimal amountPaidForClassRegistration(Long registrationId);
+
+    BigDecimal amountPaidForPackage(Long clientPackageId);
+
+    /**
+     * Reverses part of a recorded payment, returning the exact EGP the client
+     * is owed for it.
+     *
+     * {@code percentage} is 0 < p <= 100 — an admin settling a half-valid
+     * complaint at 40% takes 40% off the coach and 40% off the gym, and the two
+     * are made to add up to the client's figure to the piastre rather than
+     * being rounded independently. At 100% the payment is marked REFUNDED and
+     * both payout sides go to zero; below that the row stays COMPLETED with its
+     * payouts reduced, so every earnings report reads net without knowing this
+     * happened. The {@code amount} column is never touched — it is the gross
+     * the client was charged, and stays the record of that.
+     *
+     * Zero, and no reversal, when there is no completed payment to reverse.
+     */
+    BigDecimal refundPortionOfSessionPayment(Booking booking, BigDecimal percentage);
+
+    BigDecimal refundPortionOfClassPayment(Long registrationId, BigDecimal percentage);
+
+    BigDecimal refundPortionOfPackagePayment(ClientPackage clientPackage, BigDecimal percentage);
+
+    /**
+     * Moves a held payment out of the platform's holding account and into the
+     * balances of whoever earned it, on the split the row already carries.
+     *
+     * <p>Idempotent on the payment's settlement status, so a retried scan pays
+     * out once. Returns what was actually released — zero when the payment was
+     * not held, or was refunded before it ever got here.
+     *
+     * @param gym the gym for a gym-led (class) payment; null for a coach-led
+     *            one, where the gym comes off the coach's affiliation.
+     */
+    BigDecimal releaseHeldPayment(Payment payment, CoachProfile coach, Gym gym);
 }

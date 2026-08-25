@@ -122,11 +122,13 @@ class PenaltyAppealServiceImpl implements PenaltyAppealService {
 
             appeal.setReversedAmount(reversal);
             notificationService.notify(appeal.getSubmittedBy().getId(), "Penalty appeal approved",
-                    "Your appeal was approved. EGP " + reversal + " was credited back to your account.");
+                    "Your appeal was approved. EGP " + reversal + " was credited back to your account.",
+                "appeal.approved", java.util.Map.of("amount", String.valueOf(reversal)));
         } else {
             notificationService.notify(appeal.getSubmittedBy().getId(), "Penalty appeal rejected",
                     "Your penalty appeal was reviewed and rejected."
-                            + (request.adminNotes() != null ? " Reason: " + request.adminNotes() : ""));
+                            + (request.adminNotes() != null ? " Reason: " + request.adminNotes() : ""),
+                "appeal.rejected", java.util.Map.of("notes", String.valueOf(request.adminNotes())));
         }
 
         PenaltyAppeal saved = penaltyAppealRepository.save(appeal);
@@ -154,7 +156,8 @@ class PenaltyAppealServiceImpl implements PenaltyAppealService {
                             "Compensation reversed",
                             "A late-cancellation fee you were compensated for was appealed "
                                     + "successfully, so " + amount + " has been taken back out "
-                                    + "of your credit.");
+                                    + "of your credit.",
+                "appeal.compensationReversed", java.util.Map.of("amount", String.valueOf(amount)));
                 }
                 if (charge.getGym() != null) {
                     Gym beneficiary = charge.getGym();
@@ -164,7 +167,8 @@ class PenaltyAppealServiceImpl implements PenaltyAppealService {
                             "Compensation reversed",
                             "A late-cancellation fee you were compensated for was appealed "
                                     + "successfully, so " + amount + " has been taken back out "
-                                    + "of your credit.");
+                                    + "of your credit.",
+                "appeal.compensationReversed", java.util.Map.of("amount", String.valueOf(amount)));
                 }
             }
             case COACH -> {

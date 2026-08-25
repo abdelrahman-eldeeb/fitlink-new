@@ -17,7 +17,15 @@ public class LoyaltyPointsServiceImpl implements LoyaltyPointsService {
 
     private static final int POINTS_PER_COMPLETED_BOOKING = 5;
     private static final int POINTS_PER_ATTENDED_CLASS = 5;
-    private static final int POINTS_PER_PURCHASE = 10;
+    private static final int POINTS_PER_PACKAGE_PURCHASE = 10;
+    /** A membership is the bigger, longer commitment of the two, so it earns
+     *  more than a package rather than the same flat purchase award. */
+    private static final int POINTS_PER_MEMBERSHIP_PURCHASE = 25;
+
+    /** Per scanned gym entry. Deliberately double a session's five: a
+     *  membership's whole value is the habit of coming in, so the points follow
+     *  the visit rather than the purchase. */
+    private static final int POINTS_PER_GYM_ENTRY = 10;
 
     private final ClientProfileRepository clientProfileRepository;
     private final NotificationService notificationService;
@@ -37,13 +45,18 @@ public class LoyaltyPointsServiceImpl implements LoyaltyPointsService {
     @Override
     @Transactional
     public void awardForPackagePurchase(Long clientProfileId) {
-        award(clientProfileId, POINTS_PER_PURCHASE, "buying a package");
+        award(clientProfileId, POINTS_PER_PACKAGE_PURCHASE, "buying a package");
     }
 
     @Override
     @Transactional
     public void awardForMembershipPurchase(Long clientProfileId) {
-        award(clientProfileId, POINTS_PER_PURCHASE, "buying a membership");
+        award(clientProfileId, POINTS_PER_MEMBERSHIP_PURCHASE, "buying a membership");
+    }
+
+    @Override
+    public void awardForGymEntry(Long clientProfileId) {
+        award(clientProfileId, POINTS_PER_GYM_ENTRY, "visiting the gym");
     }
 
     private void award(Long clientProfileId, int points, String reason) {
@@ -54,6 +67,7 @@ public class LoyaltyPointsServiceImpl implements LoyaltyPointsService {
 
         notificationService.notify(client.getUser().getId(), "Loyalty points earned",
                 "You earned " + points + " loyalty points for " + reason + " — you now have "
-                        + client.getLoyaltyPoints() + ". Spend them under Referrals → Redeem Perks.");
+                        + client.getLoyaltyPoints() + ". Spend them under Referrals → Redeem Perks.",
+                "loyalty.earned", java.util.Map.of("points", String.valueOf(points), "reason", String.valueOf(reason), "total", String.valueOf(client.getLoyaltyPoints())));
     }
 }

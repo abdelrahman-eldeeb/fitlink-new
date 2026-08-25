@@ -5,8 +5,9 @@ import java.util.List;
 public final class GymDtos {
     private GymDtos() {}
 
+    /** See UserDtos.RegisterClientRequest for how googleIdToken is used. */
     public record RegisterGymRequest(
-            String googleId,
+            String googleIdToken,
             String password,
             String email,
             String fullName,

@@ -79,7 +79,8 @@ public class PenaltyServiceImpl implements PenaltyService {
 
         notificationService.notify(coach.getUser().getId(), "Late cancellation",
                 "A client cancelled a session with you within 2 hours of the start time. "
-                        + "EGP " + compensation + " has been credited to your account to compensate you.");
+                        + "EGP " + compensation + " has been credited to your account to compensate you.",
+                "penalty.lateCancellationCoach", java.util.Map.of("amount", String.valueOf(compensation)));
     }
 
     @Override
@@ -100,7 +101,8 @@ public class PenaltyServiceImpl implements PenaltyService {
 
         notificationService.notify(gym.getManager().getId(), "Late cancellation",
                 "A client cancelled a class registration within 2 hours of the start time. "
-                        + "EGP " + compensation + " has been credited to your gym to compensate you.");
+                        + "EGP " + compensation + " has been credited to your gym to compensate you.",
+                "penalty.lateCancellationGym", java.util.Map.of("amount", String.valueOf(compensation)));
     }
 
     /** Returns the fee charged (and credited to the counterparty), or null when
@@ -111,7 +113,9 @@ public class PenaltyServiceImpl implements PenaltyService {
         return applyCharge(client, price.multiply(PENALTY_RATE), booking, registration, coach, gym,
                 "Late cancellation fee",
                 "You cancelled within 2 hours of the start time, so a penalty fee of EGP "
-                        + price.multiply(PENALTY_RATE) + " was added to your account.");
+                        + price.multiply(PENALTY_RATE) + " was added to your account.",
+                "penalty.lateCancellationClient",
+                java.util.Map.of("amount", String.valueOf(price.multiply(PENALTY_RATE))));
     }
 
     /**
@@ -123,7 +127,8 @@ public class PenaltyServiceImpl implements PenaltyService {
      */
     private BigDecimal applyCharge(ClientProfile client, BigDecimal amount, Booking booking,
                                    ClassRegistration registration, CoachProfile coach, Gym gym,
-                                   String notificationTitle, String notificationBody) {
+                                   String notificationTitle, String notificationBody,
+                                   String messageKey, java.util.Map<String, String> params) {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) return null;
         client.setCreditBalance(client.getCreditBalance().subtract(amount));
         clientProfileRepository.save(client);
@@ -151,7 +156,8 @@ public class PenaltyServiceImpl implements PenaltyService {
                 .amount(amount)
                 .build());
 
-        notificationService.notify(client.getUser().getId(), notificationTitle, notificationBody);
+        notificationService.notify(client.getUser().getId(), notificationTitle, notificationBody,
+                messageKey, params);
         return amount;
     }
 
@@ -170,12 +176,16 @@ public class PenaltyServiceImpl implements PenaltyService {
                 "Unpaid cash fee",
                 "Your cash payment of EGP " + owed + " for the session on "
                         + booking.getScheduledStart().toLocalDate()
-                        + " was never received, so it has been charged to your account.");
+                        + " was never received, so it has been charged to your account.",
+                "penalty.unpaidCashSessionClient",
+                java.util.Map.of("amount", String.valueOf(owed),
+                        "date", String.valueOf(booking.getScheduledStart().toLocalDate())));
         if (amount == null || coach == null) return;
 
         notificationService.notify(coach.getUser().getId(), "Unpaid cash recovered",
                 "A client did not pay cash for their session. EGP " + amount
-                        + " has been credited to your account to cover it.");
+                        + " has been credited to your account to cover it.",
+                "penalty.unpaidCashCoach", java.util.Map.of("amount", String.valueOf(amount)));
     }
 
     /**
@@ -220,10 +230,12 @@ public class PenaltyServiceImpl implements PenaltyService {
 
             notificationService.notify(client.getUser().getId(), "Session credit returned",
                     "Your online session had no workout plan, so the session has been "
-                            + "returned to your package.");
+                            + "returned to your package.",
+                "penalty.sessionCreditReturnedClient", java.util.Map.of());
             notificationService.notify(coach.getUser().getId(), "Session returned to client",
                     "An online session you ran had no workout plan, so the client's session "
-                            + "credit was returned.");
+                            + "credit was returned.",
+                "penalty.sessionCreditReturnedCoach", java.util.Map.of());
             return;
         }
 
@@ -247,10 +259,12 @@ public class PenaltyServiceImpl implements PenaltyService {
 
         notificationService.notify(client.getUser().getId(), "Refund for missing workout plan",
                 "Your online session had no workout plan, so EGP " + amount
-                        + " has been added to your credit.");
+                        + " has been added to your credit.",
+                "penalty.missingPlanRefundClient", java.util.Map.of("amount", String.valueOf(amount)));
         notificationService.notify(coach.getUser().getId(), "Missing workout plan fee",
                 "An online session you ran had no workout plan, so EGP " + amount
-                        + " was charged to your account and refunded to the client.");
+                        + " was charged to your account and refunded to the client.",
+                "penalty.missingPlanFeeCoach", java.util.Map.of("amount", String.valueOf(amount)));
     }
 
     /** Same, for a class place. The gym is the one left out of pocket. */
@@ -265,12 +279,16 @@ public class PenaltyServiceImpl implements PenaltyService {
         BigDecimal amount = applyCharge(registration.getClient(), owed, null, registration, null, gym,
                 "Unpaid cash fee",
                 "Your cash payment of EGP " + owed + " for \"" + schedule.getClassName()
-                        + "\" was never received, so it has been charged to your account.");
+                        + "\" was never received, so it has been charged to your account.",
+                "penalty.unpaidCashClassClient",
+                java.util.Map.of("amount", String.valueOf(owed),
+                        "class", String.valueOf(schedule.getClassName())));
         if (amount == null || gym == null) return;
 
         notificationService.notify(gym.getManager().getId(), "Unpaid cash recovered",
                 "A client did not pay cash for their class place. EGP " + amount
-                        + " has been credited to your gym to cover it.");
+                        + " has been credited to your gym to cover it.",
+                "penalty.unpaidCashGym", java.util.Map.of("amount", String.valueOf(amount)));
     }
 
     @Override
@@ -290,7 +308,8 @@ public class PenaltyServiceImpl implements PenaltyService {
 
         notificationService.notify(coach.getUser().getId(), "Session cancellation fee",
                 "You cancelled a confirmed session, so a penalty fee of EGP "
-                        + COACH_CANCELLATION_PENALTY + " was added to your account.");
+                        + COACH_CANCELLATION_PENALTY + " was added to your account.",
+                "penalty.coachCancellationFee", java.util.Map.of("amount", String.valueOf(COACH_CANCELLATION_PENALTY)));
     }
 
     @Override
@@ -312,7 +331,8 @@ public class PenaltyServiceImpl implements PenaltyService {
 
         notificationService.notify(gym.getManager().getId(), "Class deactivation fee",
                 "You deactivated \"" + schedule.getClassName() + "\" within 2 hours of its start time, "
-                        + "so a penalty fee of EGP " + GYM_CLASS_DEACTIVATION_PENALTY + " was added to your account.");
+                        + "so a penalty fee of EGP " + GYM_CLASS_DEACTIVATION_PENALTY + " was added to your account.",
+                "penalty.classDeactivationFee", java.util.Map.of("class", String.valueOf(schedule.getClassName())));
     }
 
     @Override
@@ -481,7 +501,8 @@ public class PenaltyServiceImpl implements PenaltyService {
         coachProfileRepository.save(coach);
 
         notificationService.notify(coach.getUser().getId(), "Credit redeemed",
-                "EGP " + redeemed + " has been paid out from your FitLink credit balance.");
+                "EGP " + redeemed + " has been paid out from your FitLink credit balance.",
+                "credit.redeemed", java.util.Map.of("amount", String.valueOf(redeemed)));
         return new PenaltyBalanceResponse(coach.getCreditBalance());
     }
 
@@ -496,7 +517,8 @@ public class PenaltyServiceImpl implements PenaltyService {
         gymRepository.save(gym);
 
         notificationService.notify(gym.getManager().getId(), "Credit redeemed",
-                "EGP " + redeemed + " has been paid out from your FitLink credit balance.");
+                "EGP " + redeemed + " has been paid out from your FitLink credit balance.",
+                "credit.redeemed", java.util.Map.of("amount", String.valueOf(redeemed)));
         return new PenaltyBalanceResponse(gym.getCreditBalance());
     }
 
@@ -521,7 +543,8 @@ public class PenaltyServiceImpl implements PenaltyService {
         clientProfileRepository.save(client);
 
         notificationService.notify(client.getUser().getId(), "Credit redeemed",
-                "EGP " + redeemed + " has been paid out from your FitLink credit balance.");
+                "EGP " + redeemed + " has been paid out from your FitLink credit balance.",
+                "credit.redeemed", java.util.Map.of("amount", String.valueOf(redeemed)));
         return new PenaltyBalanceResponse(client.getCreditBalance());
     }
 

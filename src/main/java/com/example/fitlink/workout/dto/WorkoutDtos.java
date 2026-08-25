@@ -88,4 +88,53 @@ public final class WorkoutDtos {
             LocalDateTime updatedAt
     ) {
     }
+
+    // ── Workout plan requests ────────────────────────────────────────────
+    // The client's side of "write me a plan for this session". Only offered on
+    // online sessions — see phase_ae_workout_plan_requests.sql.
+
+    /** Client asks their coach to write the plan for one booked session. The
+     *  booking is in the path, so all that travels in the body is the note. */
+    public record CreateWorkoutPlanRequestRequest(String note) {
+    }
+
+    public record WorkoutPlanRequestResponse(
+            Long id,
+            Long bookingId,
+            Long clientProfileId,
+            String clientName,
+            Long coachProfileId,
+            String coachName,
+            String status,          // PENDING | FULFILLED
+            String note,
+            LocalDateTime scheduledStart,
+            LocalDateTime createdAt,
+            LocalDateTime respondedAt
+    ) {
+    }
+
+    /**
+     * One of the client's sessions as the "which session?" picker sees it,
+     * plus why it can't be picked when it can't.
+     *
+     * <p>The server decides eligibility rather than the screen re-deriving it:
+     * online-ness, whether the session is still upcoming, whether a plan is
+     * already written and whether one has already been asked for are four rules
+     * the write path enforces anyway, and a picker that disagreed with it would
+     * offer a session that then bounced.
+     */
+    public record RequestableSessionResponse(
+            Long bookingId,
+            Long coachProfileId,
+            String coachName,
+            LocalDateTime scheduledStart,
+            String sessionType,
+            /** Null when the session can be asked about. */
+            String blockedReason,
+            /** True once a plan exists — the client wants to read it, not ask
+             *  for it. */
+            Boolean hasPlan,
+            Boolean hasPendingRequest
+    ) {
+    }
 }

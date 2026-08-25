@@ -19,4 +19,22 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Modifying(clearAutomatically = true)
     @Query("UPDATE Notification n SET n.isRead = true WHERE n.userId = :userId AND n.isRead = false")
     int markAllRead(@Param("userId") Long userId);
+
+    /**
+     * Clear the whole inbox in one statement.
+     *
+     * <p>Scoped by userId rather than taking ids from the caller: the delete is
+     * then incapable of touching another user's row even if the endpoint were
+     * called with someone else's id in the body.
+     */
+    @Modifying(clearAutomatically = true)
+    @Query("DELETE FROM Notification n WHERE n.userId = :userId")
+    int deleteAllForUser(@Param("userId") Long userId);
+
+    /** Same ownership guarantee for a single row: the userId is part of the
+     *  predicate, so a mismatched pair deletes nothing rather than someone
+     *  else's notification. */
+    @Modifying(clearAutomatically = true)
+    @Query("DELETE FROM Notification n WHERE n.id = :id AND n.userId = :userId")
+    int deleteOneForUser(@Param("id") Long id, @Param("userId") Long userId);
 }

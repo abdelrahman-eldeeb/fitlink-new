@@ -29,6 +29,22 @@
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
+        <!-- QR rendering. Server-side on purpose: the raw credential is minted
+             once, stored only hashed (for lookup) and AES-GCM encrypted (for
+             re-rendering), and drawn straight into the PNG. It never appears in
+             a JSON response, so there is no copy of it sitting in browser
+             memory for an XSS payload to read. -->
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.3</version>
+        </dependency>
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>javase</artifactId>
+            <version>3.5.3</version>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
@@ -60,6 +76,19 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
+        </dependency>
+
+        <!-- Google Sign-In (Batch 1). Used ONLY for GoogleIdTokenVerifier,
+             which checks an ID token's signature against Google's rotating
+             JWKS and validates its audience, issuer and expiry. That is
+             deliberately not hand-rolled: verifying a JWT correctly means
+             tracking key rotation and rejecting alg=none and audience
+             confusion, and getting any of it subtly wrong turns "sign in
+             with Google" into "sign in as anyone". -->
+        <dependency>
+            <groupId>com.google.api-client</groupId>
+            <artifactId>google-api-client</artifactId>
+            <version>2.7.0</version>
         </dependency>
 
         <!-- US-31 — earnings/revenue PDF export. OpenPDF (LGPL/MPL) chosen

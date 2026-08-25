@@ -43,6 +43,8 @@ public class PdfExportService {
                     format(earnings.sessionEarnings()), CELL_FONT);
             addRow(table, "Package sales (" + earnings.packageCount() + " packages)",
                     format(earnings.packageEarnings()), CELL_FONT);
+            addRow(table, "Class share (" + earnings.classCount() + " places)",
+                    format(earnings.classEarnings()), CELL_FONT);
             addRow(table, "Total", format(earnings.totalEarnings()), TOTAL_FONT);
             doc.add(table);
 
@@ -67,7 +69,7 @@ public class PdfExportService {
             addRow(table, "Membership revenue", format(revenue.membershipRevenue()), CELL_FONT);
             addRow(table, "Class revenue", format(revenue.classRevenue()), CELL_FONT);
             addRow(table, "Penalty receipts", format(revenue.penaltyReceipts()), CELL_FONT);
-            addRow(table, "Coach session revenue share", format(revenue.coachSessionRevenueShare()), CELL_FONT);
+            addRow(table, "Coach revenue share", format(revenue.coachRevenueShare()), CELL_FONT);
             addRow(table, "Total", format(revenue.totalRevenue()), TOTAL_FONT);
             doc.add(table);
 

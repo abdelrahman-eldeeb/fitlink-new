@@ -62,7 +62,8 @@ public class CoachInquiryService {
         notificationService.notify(client.getUser().getId(),
                 "New coach inquiry",
                 coach.getUser().getFullName() + " would like to work with you. "
-                        + "Open Inquiries from your profile to reply.");
+                        + "Open Inquiries from your profile to reply.",
+                "inquiry.received", java.util.Map.of("coach", String.valueOf(coach.getUser().getFullName())));
 
         return toResponse(inquiry);
     }

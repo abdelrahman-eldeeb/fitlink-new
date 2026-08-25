@@ -47,6 +47,24 @@ public class ClientMembership {
     @Column(name = "price_paid", nullable = false, precision = 10, scale = 2)
     private BigDecimal pricePaid;
 
+    /**
+     * Whether the gym can spend this fee yet.
+     *
+     * <p>A membership writes no {@code payments} row — the gym keeps all of it,
+     * so there is no split to record — which is why it carries its own copy of
+     * the flag rather than borrowing one. A card fee sits in the platform's
+     * holding account until the first entry scan; cash is not collected at all
+     * until a scan confirms it, so it is born RELEASED.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "settlement_status", nullable = false, length = 12)
+    @Builder.Default
+    private com.example.fitlink.payment.model.SettlementStatus settlementStatus =
+            com.example.fitlink.payment.model.SettlementStatus.RELEASED;
+
+    @Column(name = "released_at")
+    private LocalDateTime releasedAt;
+
     @CreationTimestamp
     @Column(name = "purchased_at", updatable = false)
     private LocalDateTime purchasedAt;

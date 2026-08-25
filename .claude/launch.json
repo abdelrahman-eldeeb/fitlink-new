@@ -35,6 +35,15 @@
       "port": 8081
     },
     {
+      "name": "graphify-viewer",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd /Users/deeebb/IdeaProjects/fitlink/graphify-out && python3 -m http.server 8909"
+      ],
+      "port": 8909
+    },
+    {
       "name": "frontend-verify",
       "runtimeExecutable": "bash",
       "runtimeArgs": [

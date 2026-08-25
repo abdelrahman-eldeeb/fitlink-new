@@ -1,5 +1,6 @@
 package com.example.fitlink.gym.service;
 
+import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.model.ApprovalStatus;
 import com.example.fitlink.gym.dto.GymDtos.*;
@@ -8,6 +9,8 @@ import com.example.fitlink.gym.repository.GymRepository;
 import com.example.fitlink.user.model.User;
 import com.example.fitlink.user.model.UserRole;
 import com.example.fitlink.user.repository.UserRepository;
+import com.example.fitlink.user.service.GoogleAuthService;
+import com.example.fitlink.user.service.GoogleTokenVerifier.GoogleIdentity;
 import com.example.fitlink.user.service.RegistrationValidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -26,16 +29,32 @@ public class GymServiceImpl implements GymService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final RegistrationValidator registrationValidator;
+    private final GoogleAuthService googleAuthService;
 
     @Override
     @Transactional
     public GymResponse registerGym(RegisterGymRequest request) {
+        // Same Google hand-off the client and coach signups use — see
+        // AuthServiceImpl.verifyGoogleSignup for why the token is
+        // re-verified here rather than trusted from the sign-in call.
+        GoogleIdentity google = null;
+        if (request.googleIdToken() != null && !request.googleIdToken().isBlank()) {
+            google = googleAuthService.verifyForRegistration(request.googleIdToken());
+            if (request.email() == null
+                    || !google.email().equalsIgnoreCase(request.email().trim())) {
+                throw new ConflictException(
+                        "Sign up with the same email address as the Google account you used.");
+            }
+        }
+
         registrationValidator.validate(request.email(), request.password(),
-                request.phoneNumber(), request.dateOfBirth(), request.gender());
+                request.phoneNumber(), request.dateOfBirth(), request.gender(),
+                google == null);
 
         User manager = userRepository.save(User.builder()
-                .googleId(request.googleId())
-                .passwordHash(passwordEncoder.encode(request.password()))
+                .googleId(google != null ? google.subject() : null)
+                .passwordHash((request.password() == null || request.password().isBlank())
+                        ? null : passwordEncoder.encode(request.password()))
                 .email(request.email())
                 .fullName(request.fullName())
                 .phoneNumber(request.phoneNumber())
@@ -60,6 +79,7 @@ public class GymServiceImpl implements GymService {
                 .approvalStatus(ApprovalStatus.PENDING)
                 .build());
 
+        if (google != null) googleAuthService.linkVerifiedIdentity(manager, google);
         return toResponse(gym);
     }
 

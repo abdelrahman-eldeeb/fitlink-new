@@ -113,7 +113,8 @@ class RescheduleServiceImpl {
                 : booking.getClient().getUser().getId();
         notificationService.notify(notifyUserId, "Reschedule requested",
                 "A new time has been proposed for your session on "
-                        + booking.getScheduledStart().toLocalDate() + ". Review and respond.");
+                        + booking.getScheduledStart().toLocalDate() + ". Review and respond.",
+                "reschedule.requested", java.util.Map.of("date", String.valueOf(booking.getScheduledStart().toLocalDate())));
 
         return toResponse(saved);
     }
@@ -162,7 +163,9 @@ class RescheduleServiceImpl {
         freeSlot(newSlot);
 
         notifyOriginator(req, "Reschedule approved",
-                "Your proposed new time for the session on " + newSlot.getSlotDate() + " was approved.");
+                "Your proposed new time for the session on " + newSlot.getSlotDate() + " was approved.",
+                "reschedule.approved",
+                java.util.Map.of("date", String.valueOf(newSlot.getSlotDate())));
 
         // A changed format is worth saying out loud to both of them: whoever
         // proposed it only sees "approved", and the other side only agreed to a
@@ -172,9 +175,11 @@ class RescheduleServiceImpl {
             String message = "Your session on " + newSlot.getSlotDate() + " is now "
                     + label(newSlot) + ".";
             notificationService.notify(booking.getClient().getUser().getId(),
-                    "Session type changed", message);
+                    "Session type changed", message,
+                "reschedule.sessionTypeChanged", java.util.Map.of());
             notificationService.notify(booking.getCoach().getUser().getId(),
-                    "Session type changed", message);
+                    "Session type changed", message,
+                "reschedule.sessionTypeChanged", java.util.Map.of());
         }
 
         return toResponse(req);
@@ -234,7 +239,8 @@ class RescheduleServiceImpl {
             booking.setPrice(booking.getPrice() == null ? diff : booking.getPrice().add(diff));
             notificationService.notify(client.getUser().getId(), "Reschedule payment taken",
                     "EGP " + diff + " was charged for moving your session to "
-                            + label(newSlot) + ".");
+                            + label(newSlot) + ".",
+                "reschedule.paymentTaken", java.util.Map.of("amount", String.valueOf(diff), "slot", String.valueOf(label(newSlot))));
         } else {
             BigDecimal refund = diff.negate();
             client.setCreditBalance(client.getCreditBalance().add(refund));
@@ -246,7 +252,8 @@ class RescheduleServiceImpl {
                     : booking.getPrice().subtract(refund).max(BigDecimal.ZERO));
             notificationService.notify(client.getUser().getId(), "Reschedule refund",
                     "EGP " + refund + " was returned to your credit for moving your session to "
-                            + label(newSlot) + ".");
+                            + label(newSlot) + ".",
+                "reschedule.refund", java.util.Map.of("amount", String.valueOf(refund), "slot", String.valueOf(label(newSlot))));
         }
     }
 
@@ -294,7 +301,8 @@ class RescheduleServiceImpl {
         freeSlot(req.getProposedSlot());
 
         notifyOriginator(req, "Reschedule rejected",
-                "Your proposed new time was rejected. The original session time stays as booked.");
+                "Your proposed new time was rejected. The original session time stays as booked.",
+                "reschedule.rejected", java.util.Map.of());
 
         return toResponse(req);
     }
@@ -319,11 +327,12 @@ class RescheduleServiceImpl {
         slotCapacityService.refreshFullFlag(slot);
     }
 
-    private void notifyOriginator(RescheduleRequest req, String subject, String message) {
+    private void notifyOriginator(RescheduleRequest req, String subject, String message,
+                                  String messageKey, java.util.Map<String, String> params) {
         Long userId = req.getRequestedBy() == RescheduleRequester.CLIENT
                 ? req.getBooking().getClient().getUser().getId()
                 : req.getBooking().getCoach().getUser().getId();
-        notificationService.notify(userId, subject, message);
+        notificationService.notify(userId, subject, message, messageKey, params);
     }
 
     private void requireParty(Booking booking, RescheduleRequester role, Long profileId) {

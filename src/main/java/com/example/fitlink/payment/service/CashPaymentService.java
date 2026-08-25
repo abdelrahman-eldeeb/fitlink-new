@@ -98,7 +98,8 @@ public class CashPaymentService {
         awardPointsIfEarned(b);
         notificationService.notify(b.getClient().getUser().getId(), "Payment confirmed",
                 "Your cash payment for the session on "
-                        + b.getAvailabilitySlot().getSlotDate() + " was confirmed.");
+                        + b.getAvailabilitySlot().getSlotDate() + " was confirmed.",
+                "cash.sessionConfirmed", java.util.Map.of("date", String.valueOf(b.getAvailabilitySlot().getSlotDate())));
         return toSessionResponse(b);
     }
 
@@ -120,7 +121,8 @@ public class CashPaymentService {
 
         notificationService.notify(b.getClient().getUser().getId(), "Session cancelled",
                 "Your cash payment for the session on " + b.getAvailabilitySlot().getSlotDate()
-                        + " wasn't confirmed, so the booking was cancelled.");
+                        + " wasn't confirmed, so the booking was cancelled.",
+                "cash.sessionCancelled", java.util.Map.of("date", String.valueOf(b.getAvailabilitySlot().getSlotDate())));
         return toSessionResponse(b);
     }
 
@@ -131,10 +133,14 @@ public class CashPaymentService {
         ClassRegistration r = requirePendingRegistration(registrationId);
         r.setPaymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED);
         classRegistrationRepository.save(r);
+        // The cash is in hand, so this is the moment the place becomes revenue
+        // and the coach's share of it becomes real.
+        paymentService.recordClassPayment(r);
         awardPointsIfEarned(r);
         notificationService.notify(r.getClient().getUser().getId(), "Payment confirmed",
                 "Your cash payment for \"" + r.getClassSchedule().getClassName()
-                        + "\" was confirmed.");
+                        + "\" was confirmed.",
+                "cash.classConfirmed", java.util.Map.of("class", String.valueOf(r.getClassSchedule().getClassName())));
         return toClassResponse(r);
     }
 
@@ -158,7 +164,8 @@ public class CashPaymentService {
 
         notificationService.notify(r.getClient().getUser().getId(), "Registration cancelled",
                 "Your cash payment for \"" + schedule.getClassName()
-                        + "\" wasn't confirmed, so your place was released.");
+                        + "\" wasn't confirmed, so your place was released.",
+                "cash.classCancelled", java.util.Map.of("class", String.valueOf(schedule.getClassName())));
         return toClassResponse(r);
     }
 
@@ -182,21 +189,22 @@ public class CashPaymentService {
     }
 
     /**
-     * Loyalty points are awarded on completion, but a cash session is still
-     * PENDING at that moment, so completion skips it. Confirming afterwards is
-     * when the client has actually earned them — guarded on the session already
-     * being done, so confirming early doesn't pay out for something unattended.
+     * Points used to be reconciled here, because a cash session was still
+     * PENDING when it completed and so missed the award. Nothing needs
+     * reconciling now: points settle on the QR scan, and for cash the QR scan
+     * IS this confirmation — one event, one payout, no catching up afterwards.
+     *
+     * <p>Kept as no-ops rather than deleted at the call sites so the manual
+     * confirm/reject buttons, the auto-confirm sweep and the scan path all still
+     * read the same, and so there is one place to look when asking why
+     * confirming cash does not award anything by itself.
      */
     private void awardPointsIfEarned(Booking b) {
-        if (b.getStatus() == BookingStatus.COMPLETED) {
-            loyaltyPointsService.awardForCompletedBooking(b.getClient().getId());
-        }
+        // Intentionally empty — see the note above. QrSettlementService awards.
     }
 
     private void awardPointsIfEarned(ClassRegistration r) {
-        if (r.getStatus() == RegistrationStatus.ATTENDED) {
-            loyaltyPointsService.awardForAttendedClass(r.getClient().getId());
-        }
+        // Intentionally empty — see the note above. QrSettlementService awards.
     }
 
     static LocalDateTime classEnd(ClassSchedule s) {
@@ -230,6 +238,9 @@ public class CashPaymentService {
             if (now.isAfter(classEnd(r.getClassSchedule()).plusHours(UNPAID_WINDOW_HOURS))) {
                 r.setPaymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED);
                 classRegistrationRepository.save(r);
+                // Silence meant the money turned up, so it counts and splits
+                // exactly as a hand-confirmed place does.
+                paymentService.recordClassPayment(r);
                 awardPointsIfEarned(r);
                 confirmed++;
             }
