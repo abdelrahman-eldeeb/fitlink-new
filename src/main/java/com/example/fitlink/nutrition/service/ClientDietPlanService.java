@@ -20,17 +20,8 @@ public interface ClientDietPlanService {
      *  for on it. The date-first flow's single read. */
     DietDayResponse getDay(Long clientProfileId, LocalDate planDate);
 
-    /** Create or replace the client's own food log for one day. */
-    DietPlanResponse saveOwnPlan(Long clientProfileId, LocalDate planDate, SaveOwnDietPlanRequest request);
-
     /** Mark a day followed. Only from UPCOMING, and only once the day has come. */
     DietPlanResponse markCompleted(Long clientProfileId, Long planId);
-
-    /** Drop the client's own plan for a day, freeing the day up again. */
-    void deleteOwnPlan(Long clientProfileId, Long planId);
-
-    /** Copy an unused day's food onto a free future day. */
-    DietPlanResponse reuse(Long clientProfileId, Long planId, ReuseDietPlanRequest request);
 
     List<DietPlanRequestResponse> listRequests(Long clientProfileId);
 

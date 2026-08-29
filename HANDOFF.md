@@ -1,7 +1,8 @@
 # FitLink — Handoff
 
-Rewritten **2026-08-25**. Purpose: let a fresh session get productive without
-re-deriving the codebase. Supersedes the 2026-08-02 version.
+Rewritten **2026-08-25**, updated **2026-08-29**. Purpose: let a fresh session
+get productive without re-deriving the codebase. Supersedes the 2026-08-02
+version.
 
 > **Read this first, then `graphify query "<your question>"`.** The knowledge
 > graph is faster than grep for "where does X live". See §9.
@@ -39,13 +40,18 @@ config (port 5175, points at backend 8081).
 
 ## 2. State of play
 
-**Nothing is committed.** ~113 changed/untracked files sit on top of `ebcabfa`.
-That includes several sessions of work, not just the most recent — if the user
-asks for a commit, expect to have to split it sensibly.
+The large batch this document used to warn about **has been committed**, as
+`a5f5e25` on `backend`. Sitting uncommitted on top of it now is the whole of
+§6a — roughly 35 backend files and 14 frontend files, plus two migrations. It
+is coherent and green (43 backend tests, frontend `tsc` and `vite build` clean)
+but **nothing in §6a is committed yet**, in either repo.
+
+Both repos have uncommitted work. Check `git status` in each before assuming
+the tree is clean.
 
 ### Migrations applied to the local DB
 
-Everything through `phase_aj` has been run locally. **These are not applied
+Everything through `phase_al` has been run locally. **These are not applied
 anywhere else** — a fresh environment needs them in order:
 
 | File | What it adds |
@@ -53,6 +59,8 @@ anywhere else** — a fresh environment needs them in order:
 | `phase_ah_dispute_partial_refund.sql` | `disputes.paid_amount / refund_percentage / refund_amount` |
 | `phase_ai_qr_credentials.sql` | `platform_account`, `qr_credentials`, `qr_scan_events`; settlement columns on `payments` and `client_memberships` |
 | `phase_aj_auth_sessions.sql` | `auth_sessions` |
+| `phase_ak_email_normalization.sql` | canonicalises stored emails; replaces `uq_users_email` with a unique index on `lower(email)`. Aborts rather than guessing if two accounts already differ only by case. |
+| `phase_al_drop_wearable_providers.sql` | narrows the provider CHECK on `oauth_states` and `fitness_connections` to `'STRAVA'` only, and deletes any Garmin/Fitbit rows. |
 
 `phase_ai` also needs a new secret: `fitlink.qr.signing-key`
 (`openssl rand -base64 32`). One was generated locally; other environments need
@@ -134,10 +142,11 @@ a token that cannot be revoked makes suspension theatre.
 
 ## 4. Gotchas that will cost you time
 
-- **Unmapped URLs return 500, not 404.** `GlobalExceptionHandler` has a catch-all
-  that swallows Spring's no-handler exception. A 500 on a new endpoint usually
-  means the running app has not reloaded — there is **no devtools**, so restart
-  after backend changes.
+- **There is no devtools — restart the backend after every change.** A 404 on an
+  endpoint you just wrote almost always means the running app has not reloaded.
+  (Unmapped URLs used to return *500*; `GlobalExceptionHandler` now handles
+  `NoResourceFoundException` and returns 404, so a 500 no longer means "route
+  missing".)
 - **`Booking`'s slot field is `availabilitySlot`**, not `slot`.
 - **Hibernate 6**: derived Spring Data methods that traverse a `@ManyToOne` fail.
   Use explicit `@Query` JPQL. Direct field comparisons work fine.
@@ -180,6 +189,23 @@ a token that cannot be revoked makes suspension theatre.
    wrong order and the backup captured already-overwritten values. Users
    **16, 17, 18, 28, 31** now have the password `TestPass!234`; their originals
    are unrecoverable. User 27 was restored correctly. Local dev data only.
+
+   **This is why signing in "with the correct credentials" fails.** Those five
+   include `abdelrahmaneldeeb10@gmail.com` (31) and the admin
+   `abdelrahmaneldeeb19@gmail.com` (16), so the everyday accounts are exactly
+   the ones whose password silently changed. All five carry the identical hash
+   `$2a$10$Yl48k664/…OLkzC` — same salt and digest, which is the fingerprint of
+   one batch write. Confirmed against `BCrypt.checkpw` and by logging in over
+   the real API. If someone reports this again, the answer is the password, not
+   the login code.
+
+   Separately — and now **fixed**, 2026-08-29 — email was never normalised.
+   `findByEmail` was exact-match while nothing trimmed or lower-cased on the way
+   in, so a capitalised first letter (which a phone keyboard supplies by itself)
+   produced that same "Incorrect email or password" with a correct password.
+   Both lookups now match on `LOWER(TRIM(...))` and `phase_ak` makes the
+   database agree. **If someone reports a failed login now, it is the password
+   above, not the lookup.**
 3. **All rate limiting is in-memory and per-instance.** Two backend instances
    each allow the full quota; a restart forgets everything. Redis is the fix.
 
@@ -189,20 +215,198 @@ a token that cannot be revoked makes suspension theatre.
 
 | | Item | Why it matters |
 |---|---|---|
-| 1 | **Ownership for the long tail** — ~25 path variables used by one or two endpoints each (session note, workout template, grocery list, notification) | Same shape as the closed gaps, much smaller blast radius. The mechanism exists; each is one query + one line in `OwnershipGuard`. |
-| 2 | **TLS is not enforced by the app** | Dev runs on plain HTTP. Tokens are kept out of URLs so logs stay clean, but transport must terminate TLS + HSTS in deployment. |
-| 3 | **Dispute refund amount for classes** | `redeem` credits `classSchedule.priceEgp` (list) while the reversal takes the promo-adjusted `amountDue`. The platform eats the difference. Fixing changes what clients receive — **user's call**. |
-| 4 | **No token rotation on privilege change; 30-day sessions, no refresh split** | |
-| 5 | **Paymob and Google Calendar are simulated** | No real SDK call anywhere. |
-| 6 | **Test coverage is effectively zero** | 5 test files exist. Everything in §3 was verified by driving a live instance, not by tests. |
+| 1 | **Paymob and Google Calendar are simulated** | No real SDK call anywhere. Blocked on credentials and a merchant account, not on code — nothing in this repo can close it. |
+| 2 | **TLS termination itself** | The application half is done: `fitlink.security.require-https` makes the app refuse plain HTTP, and HSTS/frame-deny/referrer headers were already set. Holding a certificate and terminating TLS is deployment's, and no setting here can do it. Turn the flag on together with `server.forward-headers-strategy=framework` — see the SecurityConfig class comment on why neither is a safe default locally. |
+| 3 | **No refresh-token split; 30-day sessions** | Deliberately left. Sessions are DB rows, `authenticate()` re-reads status and role on *every* request, and revocation is wired into suspension, password change and sign-out-all — so a refresh split would buy little that live revocation does not already give. Revisit if sessions ever move to a stateless token. |
+| 4 | **Test coverage is thin, not zero** | 5 backend test files, 43 tests, **0 frontend tests**. `SessionOwnershipTest` covers the identity rules directly; everything else in §3 and §6a was verified by driving a live instance rather than by tests. The money paths — escrow, penalties, refunds, the credit ledger — have no tests at all and are the most intricate logic in the app. |
+| 5 | **Notifications never leave the database** | `NotificationServiceImpl` writes a row and logs a line. No push, email or SMS, so a client only learns a booking was cancelled if they open the app. Waitlist offers suffer most — they expire on a timer nobody is told about. Delivery is a swap inside one class; the translatable key/params shape is already right. |
+| 6 | **Password reset returns the token in the HTTP response** | No SMTP, so `forgot-password` hands the reset token back to whoever called it. There is a TODO on it. The endpoint is **public**, so shipping as-is is account takeover by asking. Disable it or wire mail before any deploy. |
+| 7 | **No file upload exists** | Profile photos, gym images, coach certificates and ID documents are all client-supplied URL strings. Nothing is uploaded, stored or validated — admin document review approves a link, not a file. |
+
+### 6a. Closed since the last rewrite
+
+> Everything under this heading is **uncommitted** in both repos.
+
+#### The 2026-08-29 batch
+
+**Product changes, all client- or coach-facing.**
+
+- *My Progress* (`/client/health`) is now the one place a client looks at
+  themselves. It had **two** workout collapsibles stacked ("Upcoming Workouts",
+  "Completed Workouts"); they are one **Workouts** section with an
+  Upcoming | Completed toggle, reusing the pill control from My Bookings. Its
+  two health-note sections ("Add a Health Note" above "Health Notes") are
+  likewise one — the add form sits inline above the list behind an Add/Cancel
+  toggle.
+- **`/client/workouts` is deleted**, page and route. It duplicated the merged
+  section exactly — same endpoints, same seeding rule, same form. Its one extra
+  touch (a hint saying the form was pre-filled from the coach's plan, which was
+  *hardcoded English*) was ported into My Progress as a proper
+  `client.workouts.logPrefilledHint` key. The Profile row that linked to it is
+  gone too.
+- **Clients can no longer author nutrition.** `saveOwnPlan`, `deleteOwnPlan`,
+  `reuse` and their grocery twins are removed from controllers *and* services,
+  so nothing can re-expose them by adding a mapping. What remains for a client
+  is following a plan (`markCompleted`), ticking off shopping
+  (`setItemPurchased`) and asking a coach (`/requests`). `DietPlanSource.CLIENT`
+  is kept for historical rows; there were none, so nothing was orphaned.
+- **A coach may write one diet plan and one grocery list per client per calendar
+  day.** Counted separately, so both are possible on one day but not two of
+  either. The cap counts **creations, not saves** — editing the plan already
+  written stays free, because blocking that makes a typo uncorrectable until
+  tomorrow. Bounded by `createdAt >= LocalDate.now().atStartOfDay()`, so it
+  resets at local midnight rather than rolling 24 hours.
+  Note this is *not* redundant with `uq_diet_plans_client_date`: that constraint
+  allows one plan per **plan_date**, so a coach could otherwise write plans for
+  the 30th and 31st both today.
+- **Coach → My Clients** rows for *active* packages now carry "Diet plan" and
+  "Grocery list" buttons that deep-link into the existing coach pages with the
+  client preselected (`?clientProfileId=&clientName=`) and a blank draft open.
+- **Wearables are gone.** `GARMIN` and `FITBIT` removed from the enum,
+  `FitnessProviderKind` and `WearableFitnessProvider` deleted, `kind` dropped
+  from the connection response, `phase_al` narrows the DB CHECKs. Strava is the
+  only provider. The intended replacement — pushing FitLink workout plans *to* a
+  band — was dropped after checking: Garmin can do it only behind
+  developer-program approval, Fitbit's public API has no structured-workout
+  push, and Whoop's is read-only.
+- **A real 404 and a real error page.** `pages/RouteFallback.tsx` exports
+  `NotFound` (wired as `path: '*'` inside all four role layouts plus a global
+  one) and `RouteError` (wired as `errorElement` on every top-level branch).
+  React Router's "Unexpected Application Error! 💿 Hey developer" panel is no
+  longer reachable. The action is role-aware — client/coach/gym to their own
+  home, admin to the dashboard, no session to sign-in.
+
+**Security: caller-declared identity is gone from every endpoint that had it.**
+
+`OwnershipGuard` reads **path variables only** — never a query parameter, never
+a body — and an endpoint with *no* path variables is not checked at all. Any
+endpoint taking its owner as `?userId=` or a body field was therefore
+unguarded unless someone remembered. New `auth/service/SessionOwnership`
+resolves the caller's own profile from the security context and refuses any
+other, with **404 rather than 403** for the guard's own probe-resistance
+reason. It offers `requireOwnClientProfile`, `requireOwnCoachProfile` and
+`requireOwnParty` (role *and* id, for either side of a booking).
+
+Wired into: class registration, both waitlist joins, the coach position
+application, loyalty-perk redeem, and all three reschedule endpoints.
+
+Two of these were live exploits, and both are regression-tested by name in
+`SessionOwnershipTest`:
+
+- `POST /api/classes/{id}/registrations` took `clientProfileId` from the body.
+  Any signed-in client could register a stranger for a class and, on a card or
+  credit method, **charge them**. Verified live: 404 for another client, 201 for
+  your own.
+- The reschedule endpoints took `approverProfileId` **and** `approverRole`, and
+  checked only that the pair was consistent with the booking. Both halves came
+  from the caller, so the requester could approve their own request wearing the
+  other side's identity — a coach proposes, then approves as `CLIENT` with the
+  client's real id, and reschedules (and charges) a client who never agreed.
+  The role now comes from the session. The guard already gated `requestId`, so
+  this was never open to an outsider — only to the other party, which is the
+  population that matters.
+- `POST /api/loyalty-perks/{perkId}/redeem?clientProfileId=` let any account
+  **burn another client's points**. Verified live: attack 404s, victim's balance
+  unmoved at 125, and the caller's own redemption still works.
+
+**Also fixed.**
+
+- `ClassAttendanceAutoCompletionScheduler` threw `LazyInitializationException`
+  on **every run** since it was written — it read registrations outside a
+  transaction, then touched `classSchedule.classDate` on a detached LAZY proxy.
+  The query now `JOIN FETCH`es both associations, and `markAttended` is wrapped
+  per registration so one bad row no longer aborts the run and strands every
+  candidate behind it. Verified on a live boot: all five overdue registrations
+  marked attended.
+- **Login rejected correct credentials.** See §5.2 — `findByEmail` was
+  exact-match. Fixed in code and in `phase_ak`.
+- `setUserStatus(id, "SUSPENDED")` did not cascade while `suspendUser()` did, so
+  the same admin action left sessions alive depending on the endpoint. Never
+  exploitable (`authenticate()` re-checks status every request) but "suspended"
+  meant two things in the database.
+- `GlobalExceptionHandler` now returns **404** for `NoResourceFoundException`
+  instead of 500-with-a-stack-trace-per-hit.
+- `fitlink.security.require-https` added, default off. See §6 item 2.
+
+**Known cost.** Dropping the second fitness provider made
+`OAuthStateServiceTest`'s cross-provider replay test unwritable — it needs two
+providers to exist. The guard is still in `OAuthStateService` and still
+correct; the assertion is preserved as a comment at the exact spot, to restore
+in the same commit that adds a provider. That is why the count went 44 → 43.
 
 ---
 
+#### Earlier, still uncommitted
+
+**The ownership long tail is done.** `OwnershipGuard` now covers 23 further path
+variables through a route-scoped dispatcher, backed by 24 new queries on
+`AccessLinkRepository`.
+
+Two things about it are worth knowing before editing it:
+
+- **Rules match on the route, not the variable name.** They have to.
+  `requestId` is a diet, grocery, workout *and* reschedule request; `slotId` is
+  a coach's own calendar entry on one route and a queue anyone may join on
+  another. A name-keyed rule locks legitimate callers out of half of them —
+  which is exactly what an earlier draft of this did to the waitlist and
+  reschedule endpoints before a live test caught it.
+- **Every branch fails closed.** An id on a route not listed in
+  `longTailAllowed` is refused. A new endpoint reusing one of these spellings
+  gets a 404 until somebody adds it, which surfaces on first call, rather than
+  inheriting a rule written for a different resource, which surfaces never.
+
+Note the split between *seeing* a record and *acting* on it: endpoints like
+`/api/invitations/{id}/respond` carry no owner id at all, so the guard is their
+only authorisation and admits one party. Those queries are named `…By`;
+visibility ones are `…VisibleTo`. Being registered for a class passes
+`classScheduleVisibleTo` — you cancel your own place through it — but capacity
+and the roster go through `classScheduleStaffedBy` instead.
+
+**Class refunds now return what was actually paid** (§6 item 3 in the old list,
+decided by the user). `ClassScheduleServiceImpl.deactivate` and
+`SuspensionCascadeService.cancelAndRefundRegistrations` both credited the
+client `classSchedule.priceEgp` and never reversed the gym's earning, so the
+platform funded every gym-cancelled class out of nothing — and clients who paid
+nothing (membership-covered, or unconfirmed cash) were credited full list price
+anyway. Both now call `refundPortionOfClassPayment` and credit the figure it
+returns, which is capped at what each party was actually paid.
+
+Verified live: a class with two registrants, one who had paid 150 and one with
+no payment row at all. The payer was credited 150, the non-payer nothing, and
+the gym was debited exactly 150. Under the old code both would have received
+150 and the gym would have kept its share.
+
 ## 7. How this work was verified
 
-No test suite, so: boot a second instance on 8081, drive it with `curl`/Python
-over the real HTTP API, and assert against the database. For the frontend, drive
-the real UI in the browser preview.
+43 backend tests cover a narrow slice (identity rules, Google linking, token
+crypto, OAuth state) and there are **no frontend tests**, so most verification
+is still: boot a second instance on 8081, drive it with `curl`/Python over the
+real HTTP API, and assert against the database. For the frontend, drive the
+real UI in the browser preview.
+
+**Ports — this will cost you ten minutes otherwise.** The FitLink frontend dev
+server is **5173**. Port **5174 is a different project of the user's entirely**
+("Tabeeby", a doctor-booking app); opening it and wondering why FitLink looks
+wrong is a trap. The user usually has the backend already running on **8080**
+with older code — leave it alone and use 8081.
+
+**Signing in as a test user in the preview browser.** Clicking the login button
+frequently times out against a hidden pane. Faster and more reliable: create
+the user over the API, then inject the session and navigate, via
+`javascript_tool`:
+
+```js
+localStorage.setItem('fitlink_session_token', '<token from /api/auth/login/password>')
+localStorage.setItem('fitlink_session_user', JSON.stringify(userFromLoginResponse))
+localStorage.setItem('fitlink_session_pid', '<client_profiles.id>')
+localStorage.setItem('fitlink_auth_purged_v1', '1')   // skips the legacy purge
+location.href = '/client/health'
+```
+
+`fitlink_session_pid` is the **profile** id, not the user id, and the login
+response does not contain it — read it from `client_profiles`/`coach_profiles`.
+When pane clicks time out, drive the page with `javascript_tool` instead
+(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'X').click()`).
 
 **If you seed or mutate dev data, snapshot first and restore after** — and write
 the snapshot to a path you will not overwrite on the next round (see §5.2 for
@@ -221,11 +425,14 @@ java -cp "$(cat cp.txt)" DecodeQr.java pass.png   # ZXing, see the QR test notes
 
 | Concern | Package |
 |---|---|
-| Auth, sessions, ownership | `com.example.fitlink.auth` — `service/AuthSessionService`, `web/TokenAuthenticationFilter`, `web/OwnershipGuard`, `repository/AccessLinkRepository` |
+| Auth, sessions, ownership | `com.example.fitlink.auth` — `service/AuthSessionService`, `service/SessionOwnership` (**owner ids outside the path**), `web/TokenAuthenticationFilter`, `web/OwnershipGuard` (**path variables only**), `repository/AccessLinkRepository` |
 | QR credentials | `com.example.fitlink.qr` — `service/QrTokenService` (crypto), `QrCredentialService` (issue/verify), `QrSettlementService` (what a scan does), `QrVerificationService` (orchestration) |
 | Money | `com.example.fitlink.payment` — `PaymentServiceImpl`, `EarningsCreditService`, `CashPaymentService` |
 | Platform escrow | `com.example.fitlink.platform` |
+| Nutrition (coach-authored only) | `com.example.fitlink.nutrition` — `CoachDietPlanServiceImpl` / `CoachGroceryListServiceImpl` hold the once-per-client-per-day cap |
 | Security config | `common/config/SecurityConfig`, `common/config/WebMvcConfig` |
+| Frontend: client self-view | `src/pages/client/Health.tsx` is **"My Progress"** — metrics, weight, health notes *and* workouts. Not `Reports.tsx`, which is dispute reports. |
+| Frontend: 404 / errors | `src/pages/RouteFallback.tsx` — `NotFound` and `RouteError`, wired in `src/router/index.tsx` |
 
 ---
 

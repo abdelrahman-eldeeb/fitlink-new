@@ -53,11 +53,26 @@ import java.util.function.LongPredicate;
  * class registrations, packages, memberships and disputes, under every spelling
  * each of those ids appears as.
  *
+ * <h2>Two kinds of check, and why they are not the same</h2>
+ * Most of these ask whether the caller may <em>see</em> the record. A handful
+ * ask something stricter, because their endpoint carries no owner id at all:
+ * {@code /api/invitations/{id}/respond} names nobody, so this guard is the only
+ * authorisation it will ever get, and letting through everyone who can see the
+ * invitation would let the gym answer on the coach's behalf. Those checks are
+ * named {@code …By} in {@link AccessLinkRepository} and admit one party.
+ *
+ * <h2>An owner id in the path is not the same as the record being theirs</h2>
+ * {@code /api/clients/{clientProfileId}/diet/plans/{planId}} pins the client to
+ * the session — and then happily accepts any {@code planId} in the world beside
+ * it. The nested ids are therefore checked on their own account, not inherited
+ * from the segment above them.
+ *
  * <h2>What it still does not do</h2>
- * The long tail of single-endpoint ids — a note, a template, a grocery list —
- * is not covered here, and neither is any rule that depends on more than
- * identity (an admin-only action still needs a route rule; resolving a dispute
- * is one). This is a floor, not a ceiling.
+ * Nothing here reads a request body, so an endpoint that takes the owner as a
+ * field rather than a path segment is outside this guard entirely. Neither is
+ * any rule that depends on more than identity — an admin-only action still
+ * needs a route rule; resolving a dispute is one. This is a floor, not a
+ * ceiling.
  */
 @Component
 @RequiredArgsConstructor
@@ -87,6 +102,28 @@ public class OwnershipGuard implements HandlerInterceptor {
     private static final Set<String> PACKAGE_IDS = Set.of("clientPackageId");
     private static final Set<String> MEMBERSHIP_IDS = Set.of("clientMembershipId", "membershipId");
     private static final Set<String> DISPUTE_IDS = Set.of("disputeId");
+
+    /**
+     * The single-endpoint ids, checked by route rather than by name.
+     *
+     * <p>By name alone these are not decidable. {@code requestId} is a diet
+     * request, a grocery request, a workout request <em>and</em> a reschedule
+     * request; {@code slotId} is a coach's own calendar entry on one route and
+     * a queue anyone may join on another. A rule keyed on the variable would
+     * either lock legitimate callers out of half of them or wave the other half
+     * through, and both failures look identical from here.
+     *
+     * <p>Admin-only ids are deliberately absent: {@code issueId},
+     * {@code appealId}, {@code noteId} and the rest live under
+     * {@code /api/admin/**}, which the route rules already close, and an admin
+     * has returned from this method long before reaching them.
+     */
+    private static final Set<String> LONG_TAIL_IDS = Set.of(
+            "classScheduleId", "positionId", "packageId", "membershipTierId",
+            "applicationId", "invitationId", "inquiryId", "decisionId",
+            "slotId", "notificationId", "planId", "listId", "itemId",
+            "requestId", "templateId", "areaId", "linkId", "certId",
+            "photoId", "chargeId", "healthMetricId", "entryId", "perkId");
 
     private final ClientProfileRepository clientProfileRepository;
     private final CoachProfileRepository coachProfileRepository;
@@ -129,7 +166,9 @@ public class OwnershipGuard implements HandlerInterceptor {
                 && checkAny(vars, MEMBERSHIP_IDS, id ->
                         accessLinkRepository.clientMembershipVisibleTo(id, me.userId()) > 0)
                 && checkAny(vars, DISPUTE_IDS, id ->
-                        accessLinkRepository.disputeVisibleTo(id, me.userId()) > 0);
+                        accessLinkRepository.disputeVisibleTo(id, me.userId()) > 0)
+
+                && checkLongTail(vars, path, request.getMethod(), me);
 
         if (!allowed) {
             // 404, not 403. "That exists but is not yours" confirms the id is
@@ -142,6 +181,190 @@ public class OwnershipGuard implements HandlerInterceptor {
     }
 
     /**
+     * Runs whichever long-tail ids this request actually carries.
+     *
+     * <p>Separate from the chain above because these are matched on the route,
+     * not the variable, and threading a path through fourteen lambdas would
+     * bury the one thing worth reading: which route each rule belongs to.
+     */
+    private boolean checkLongTail(Map<String, String> vars, String path,
+                                  String method, AuthenticatedUser me) {
+        for (String name : LONG_TAIL_IDS) {
+            String raw = vars.get(name);
+            if (raw == null) continue;
+            long id;
+            try {
+                id = Long.parseLong(raw);
+            } catch (NumberFormatException e) {
+                return false;
+            }
+            if (!longTailAllowed(name, id, path, method, me)) return false;
+        }
+        return true;
+    }
+
+    /**
+     * One id, on one route.
+     *
+     * <p>Every branch ends in {@code false}: an id on a route not listed here
+     * is refused rather than allowed. That is the whole point of matching by
+     * route — a new endpoint that reuses one of these spellings is closed until
+     * somebody adds it, instead of inheriting a rule written for a different
+     * resource. The cost is a 404 on a forgotten route, which shows up the
+     * first time it is called; the alternative costs a silent hole that shows
+     * up never.
+     */
+    private boolean longTailAllowed(String name, long id, String path,
+                                    String method, AuthenticatedUser me) {
+        Long userId = me.userId();
+        boolean post = "POST".equalsIgnoreCase(method);
+        boolean get  = "GET".equalsIgnoreCase(method);
+        switch (name) {
+            case "classScheduleId": {
+                // Joining a class's waiting list, like taking a place in it,
+                // has to work before any relationship to the class exists.
+                if (post && path.startsWith("/api/waitlist/classes/")) return true;
+                String segment = segmentAfterId(path, "classes");
+                if (segment != null) {
+                    // Browsing a class, and taking a place in one, are open.
+                    if (get && segment.isEmpty()) return true;
+                    if (post && "registrations".equals(segment)) return true;
+                    // Capacity and the roster are the gym's, not a registrant's:
+                    // being in a class does not entitle you to resize it or to
+                    // read everyone else's name off it.
+                    if ("slots".equals(segment) || (get && "registrations".equals(segment)))
+                        return accessLinkRepository.classScheduleStaffedBy(id, userId) > 0;
+                    // Cancelling a place and confirming attendance: the client
+                    // does both, and the clientProfileId beside them is already
+                    // pinned to the session by the rule above.
+                    return accessLinkRepository.classScheduleVisibleTo(id, userId) > 0;
+                }
+                // /api/gyms/{gymId}/classes/{id}/… — reached only with a gym id
+                // that has already been pinned, so visibility is enough here.
+                return under(path, "/classes/")
+                    && accessLinkRepository.classScheduleVisibleTo(id, userId) > 0;
+            }
+
+            case "slotId":
+                if (post && path.startsWith("/api/waitlist/slots/")) return true;
+                return path.contains("/availability/")
+                    && accessLinkRepository.availabilitySlotOwnedBy(id, userId) > 0;
+
+            case "positionId":
+                // Applying to a vacancy is open to any coach, for the same
+                // reason: the applicant has no tie to the position until then.
+                if (post && "applications".equals(segmentAfterId(path, "positions"))) return true;
+                return under(path, "/api/positions/")
+                    && accessLinkRepository.gymPositionOwnedBy(id, userId) > 0;
+
+            case "packageId":
+                return under(path, "/api/packages/")
+                    && accessLinkRepository.coachPackageOwnedBy(id, userId) > 0;
+            case "membershipTierId":
+                return under(path, "/api/membership-tiers/")
+                    && accessLinkRepository.membershipTierOwnedBy(id, userId) > 0;
+            case "applicationId":
+                return under(path, "/api/applications/")
+                    && accessLinkRepository.applicationReviewableBy(id, userId) > 0;
+            case "invitationId":
+                return under(path, "/api/invitations/")
+                    && accessLinkRepository.invitationAnswerableBy(id, userId) > 0;
+            case "inquiryId":
+                return under(path, "/api/inquiries/")
+                    && accessLinkRepository.inquiryAnswerableBy(id, userId) > 0;
+            case "decisionId":
+                return under(path, "/api/package-cancellations/")
+                    && accessLinkRepository.packageCancellationDecidableBy(id, userId) > 0;
+            case "notificationId":
+                return path.contains("/notifications/")
+                    && accessLinkRepository.notificationOwnedBy(id, userId) > 0;
+            case "planId":
+                return path.contains("/diet/plans/")
+                    && accessLinkRepository.dietPlanVisibleTo(id, userId) > 0;
+            case "listId":
+                return path.contains("/grocery/lists/")
+                    && accessLinkRepository.groceryListVisibleTo(id, userId) > 0;
+            case "itemId":
+                return path.contains("/items/")
+                    && accessLinkRepository.groceryItemVisibleTo(id, userId) > 0;
+            case "areaId":
+                return path.contains("/areas/")
+                    && accessLinkRepository.gymAreaOwnedBy(id, userId) > 0;
+            case "linkId":
+                return path.contains("/links/")
+                    && accessLinkRepository.areaLinkOwnedBy(id, userId) > 0;
+            case "certId":
+                return path.contains("/certifications/")
+                    && accessLinkRepository.certificationOwnedBy(id, userId) > 0;
+            case "photoId":
+                return path.contains("/portfolio/")
+                    && accessLinkRepository.portfolioPhotoOwnedBy(id, userId) > 0;
+            case "chargeId":
+                return under(path, "/api/penalty-charges/")
+                    && accessLinkRepository.penaltyChargeVisibleTo(id, userId) > 0;
+            case "entryId":
+                return under(path, "/api/waitlist/")
+                    && accessLinkRepository.waitlistEntryOwnedBy(id, userId) > 0;
+
+            case "perkId":
+                // Redeeming a perk is any client's to do; editing the catalogue
+                // is under /api/admin and never reaches this method.
+                return under(path, "/api/loyalty-perks/");
+
+            case "healthMetricId": {
+                // Annotating a client's reading is client data reached by
+                // relationship, so it goes through that rule rather than a
+                // second copy of it.
+                if (!under(path, "/api/health-metrics/")) return false;
+                Long clientProfileId = accessLinkRepository.healthMetricClientId(id);
+                return clientProfileId != null && mayReachClient(me, clientProfileId);
+            }
+
+            case "requestId":
+                if (path.contains("/diet/requests/"))
+                    return accessLinkRepository.dietPlanRequestVisibleTo(id, userId) > 0;
+                if (path.contains("/grocery/requests/"))
+                    return accessLinkRepository.groceryListRequestVisibleTo(id, userId) > 0;
+                if (path.contains("/workout-plan-requests/"))
+                    return accessLinkRepository.workoutPlanRequestVisibleTo(id, userId) > 0;
+                if (path.contains("/reschedule-requests/"))
+                    return accessLinkRepository.rescheduleRequestVisibleTo(id, userId) > 0;
+                return false;
+
+            case "templateId":
+                if (path.contains("/diet-templates/"))
+                    return accessLinkRepository.dietTemplateOwnedBy(id, userId) > 0;
+                if (path.contains("/grocery-templates/"))
+                    return accessLinkRepository.groceryTemplateOwnedBy(id, userId) > 0;
+                return false;
+
+            default:
+                return false;
+        }
+    }
+
+    /** Whether the route is one this rule was written for. */
+    private boolean under(String path, String marker) {
+        return path.contains(marker);
+    }
+
+    /**
+     * The one segment following {@code /api/{collection}/{id}}, or the empty
+     * string when the id ends the path. Null when the collection is absent.
+     */
+    private String segmentAfterId(String path, String collection) {
+        String marker = "/api/" + collection + "/";
+        int start = path.indexOf(marker);
+        if (start < 0) return null;
+        String tail = path.substring(start + marker.length());
+        int idEnd = tail.indexOf('/');
+        if (idEnd < 0) return "";
+        String next = tail.substring(idEnd + 1);
+        int segEnd = next.indexOf('/');
+        return segEnd < 0 ? next : next.substring(0, segEnd);
+    }
+
+    /**
      * Whether the segment straight after {@code /api/{collection}/{id}} is on
      * the allowlist.
      *
@@ -151,15 +374,8 @@ public class OwnershipGuard implements HandlerInterceptor {
      * {@code /api/coaches/7/packages/clients} that happens to share a prefix.
      */
     private boolean isPublicRead(String path, String collection, Set<String> allowed) {
-        String marker = "/api/" + collection + "/";
-        int start = path.indexOf(marker);
-        if (start < 0) return false;
-        String tail = path.substring(start + marker.length());
-        int idEnd = tail.indexOf('/');
-        if (idEnd < 0) return allowed.contains("");
-        String next = tail.substring(idEnd + 1);
-        int segEnd = next.indexOf('/');
-        return allowed.contains(segEnd < 0 ? next : next.substring(0, segEnd));
+        String segment = segmentAfterId(path, collection);
+        return segment != null && allowed.contains(segment);
     }
 
     /**

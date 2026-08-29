@@ -1,7 +1,6 @@
 package com.example.fitlink.fitness.provider;
 
 import com.example.fitlink.common.exception.ConflictException;
-import com.example.fitlink.fitness.model.FitnessProviderKind;
 import com.example.fitlink.fitness.model.FitnessProviderType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,10 +29,9 @@ class StravaProviderTest {
     }
 
     @Test
-    @DisplayName("is an ACTIVITY provider — feeds My Runs, not My Health")
+    @DisplayName("is an activity provider — feeds My Runs")
     void isActivityKind() {
         assertThat(configured().getType()).isEqualTo(FitnessProviderType.STRAVA);
-        assertThat(FitnessProviderType.STRAVA.getKind()).isEqualTo(FitnessProviderKind.ACTIVITY);
         assertThat(configured()).isInstanceOf(ActivityFitnessProvider.class);
     }
 

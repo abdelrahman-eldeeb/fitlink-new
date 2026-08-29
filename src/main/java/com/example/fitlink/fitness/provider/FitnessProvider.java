@@ -17,7 +17,7 @@ import com.example.fitlink.fitness.model.FitnessProviderType;
  * So the split is: this interface owns the OAuth half, which genuinely
  * IS identical everywhere (authorize, exchange, refresh), and the data
  * half lives on {@link ActivityFitnessProvider} /
- * {@link WearableFitnessProvider}. Adding Whoop later means implementing
+ * {@link ActivityFitnessProvider}. Adding a provider later means implementing
  * the wearable pair — no existing provider is touched, which was the
  * actual requirement behind "don't copy-paste OAuth boilerplate three
  * times".

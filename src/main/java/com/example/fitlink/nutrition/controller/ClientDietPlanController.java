@@ -38,36 +38,22 @@ public class ClientDietPlanController {
         return ResponseEntity.ok(dietPlanService.getDay(clientProfileId, planDate));
     }
 
-    /** Client's own food log for that day, created or replaced. */
-    @PutMapping("/days/{planDate}/log")
-    public ResponseEntity<DietPlanResponse> saveOwnPlan(
-            @PathVariable Long clientProfileId,
-            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate planDate,
-            @RequestBody SaveOwnDietPlanRequest request) {
-        return ResponseEntity.ok(dietPlanService.saveOwnPlan(clientProfileId, planDate, request));
-    }
+    /* Clients no longer author their own nutrition.
+     *
+     * saveOwnPlan / deleteOwnPlan / reuse used to let a client write a food
+     * log for any day their coach hadn't claimed, producing DietPlanSource
+     * .CLIENT rows. That is gone by product decision: a diet plan is now
+     * something a packaged, nutrition-approved coach prescribes, and the
+     * client's side of it is following the plan (markCompleted) and asking for
+     * one (the /requests endpoints below).
+     *
+     * Reading, completing and requesting all remain. Only authoring left.
+     */
 
     @PatchMapping("/plans/{planId}/complete")
     public ResponseEntity<DietPlanResponse> markCompleted(
             @PathVariable Long clientProfileId, @PathVariable Long planId) {
         return ResponseEntity.ok(dietPlanService.markCompleted(clientProfileId, planId));
-    }
-
-    @DeleteMapping("/plans/{planId}")
-    public ResponseEntity<Void> deleteOwnPlan(
-            @PathVariable Long clientProfileId, @PathVariable Long planId) {
-        dietPlanService.deleteOwnPlan(clientProfileId, planId);
-        return ResponseEntity.noContent().build();
-    }
-
-    /** Copy an unused day onto a free future one — what keeps UNUSED from
-     *  meaning the plan is lost. */
-    @PostMapping("/plans/{planId}/reuse")
-    public ResponseEntity<DietPlanResponse> reuse(
-            @PathVariable Long clientProfileId, @PathVariable Long planId,
-            @RequestBody ReuseDietPlanRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(dietPlanService.reuse(clientProfileId, planId, request));
     }
 
     @GetMapping("/requests")

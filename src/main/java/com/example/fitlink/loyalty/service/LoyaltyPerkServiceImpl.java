@@ -216,16 +216,33 @@ class LoyaltyPerkAdminController {
 class LoyaltyPerkClientController {
 
     private final LoyaltyPerkServiceImpl service;
+    private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
 
     @GetMapping("/api/loyalty-perks")
     public ResponseEntity<List<LoyaltyPerkResponse>> listActive() {
         return ResponseEntity.ok(service.listActive());
     }
 
+    /**
+     * Redeeming spends points, so whose points they are is the whole question.
+     *
+     * <p>{@code perkId} is a path variable and guarded; the client was not.
+     * OwnershipGuard reads path variables only — never a query parameter — so
+     * this endpoint had no ownership check at all, and any signed-in account
+     * could burn a stranger's balance by putting their id in the URL. The app
+     * itself always sent the signed-in client's own id (Perks.tsx reads it from
+     * the auth context), which is exactly why nothing looked wrong.
+     *
+     * <p>The parameter is still accepted so the existing client keeps working;
+     * it is now a claim verified against the session rather than an
+     * instruction. A request that omits it redeems for the caller.
+     */
     @PostMapping("/api/loyalty-perks/{perkId}/redeem")
     public ResponseEntity<LoyaltyPerkRedemptionResponse> redeem(
-            @PathVariable Long perkId, @RequestParam Long clientProfileId) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.redeem(perkId, clientProfileId));
+            @PathVariable Long perkId,
+            @RequestParam(required = false) Long clientProfileId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                service.redeem(perkId, sessionOwnership.requireOwnClientProfile(clientProfileId)));
     }
 
     @GetMapping("/api/clients/{clientProfileId}/loyalty-redemptions")

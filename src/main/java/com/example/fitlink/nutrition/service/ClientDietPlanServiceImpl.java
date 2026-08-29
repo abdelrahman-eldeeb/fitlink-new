@@ -94,56 +94,6 @@ public class ClientDietPlanServiceImpl implements ClientDietPlanService {
 
     @Override
     @Transactional
-    public DietPlanResponse saveOwnPlan(Long clientProfileId, LocalDate planDate,
-                                        SaveOwnDietPlanRequest request) {
-        ClientProfile client = findClient(clientProfileId);
-        Optional<DietPlan> existing = dietPlanRepository.findByClientIdAndPlanDate(clientProfileId, planDate);
-
-        DietPlan plan;
-        if (existing.isPresent()) {
-            plan = existing.get();
-            if (plan.getSource() == DietPlanSource.COACH) {
-                throw new ConflictException("Your coach wrote the plan for this day. Mark it complete"
-                        + " when you've followed it — you can log your own food on a day they haven't"
-                        + " written for.");
-            }
-            if (plan.bucket() == DietPlanBucket.UNUSED) {
-                throw new ConflictException("This day has passed without being marked complete, so it"
-                        + " can't be changed. You can still copy it onto another day.");
-            }
-        } else {
-            // A day the coach is already working on isn't free to fill in — the
-            // plan they send back would have nowhere to land.
-            requestRepository.findLiveByClientIdAndPlanDate(clientProfileId, planDate)
-                    .filter(r -> r.getStatus() == DietPlanRequestStatus.PENDING)
-                    .ifPresent(r -> {
-                        throw new ConflictException("You've asked your coach for a plan for this day."
-                                + " Cancel that request first if you'd rather log your own food.");
-                    });
-            plan = DietPlan.builder()
-                    .client(client)
-                    .planDate(planDate)
-                    .source(DietPlanSource.CLIENT)
-                    .build();
-        }
-
-        plan.setTitle(defaultTitle(request.title(), planDate));
-        plan.setNotes(request.notes());
-        mapper.replaceItems(plan, request.foodItems());
-        plan.setUpdatedAt(LocalDateTime.now());
-
-        // Logging a day that has already gone is recording what was eaten, not
-        // planning what will be — so it lands complete rather than arriving
-        // pre-expired in the unused pile the moment it is saved.
-        if (plan.getCompletedAt() == null && planDate.isBefore(LocalDate.now())) {
-            plan.setCompletedAt(LocalDateTime.now());
-        }
-
-        return mapper.toResponse(dietPlanRepository.save(plan));
-    }
-
-    @Override
-    @Transactional
     public DietPlanResponse markCompleted(Long clientProfileId, Long planId) {
         DietPlan plan = findOwnedPlan(clientProfileId, planId);
         DietPlanBucket bucket = plan.bucket();
@@ -163,55 +113,6 @@ public class ClientDietPlanServiceImpl implements ClientDietPlanService {
         plan.setCompletedAt(LocalDateTime.now());
         plan.setUpdatedAt(LocalDateTime.now());
         return mapper.toResponse(dietPlanRepository.save(plan));
-    }
-
-    @Override
-    @Transactional
-    public void deleteOwnPlan(Long clientProfileId, Long planId) {
-        DietPlan plan = findOwnedPlan(clientProfileId, planId);
-        if (plan.getSource() == DietPlanSource.COACH) {
-            throw new ConflictException("Your coach wrote this plan, so it isn't yours to remove.");
-        }
-        if (plan.bucket() == DietPlanBucket.UNUSED) {
-            throw new ConflictException("A day that has already passed stays on your record.");
-        }
-        dietPlanRepository.delete(plan);
-    }
-
-    @Override
-    @Transactional
-    public DietPlanResponse reuse(Long clientProfileId, Long planId, ReuseDietPlanRequest request) {
-        DietPlan source = findOwnedPlan(clientProfileId, planId);
-        LocalDate target = request.targetDate();
-        if (target == null) throw new ConflictException("Pick a day to copy this plan onto.");
-        if (target.isBefore(LocalDate.now())) {
-            throw new ConflictException("Pick today or a day still to come.");
-        }
-        if (dietPlanRepository.findByClientIdAndPlanDate(clientProfileId, target).isPresent()) {
-            throw new ConflictException("You already have a plan for that day.");
-        }
-        requestRepository.findLiveByClientIdAndPlanDate(clientProfileId, target)
-                .filter(r -> r.getStatus() == DietPlanRequestStatus.PENDING)
-                .ifPresent(r -> {
-                    throw new ConflictException("You've asked your coach for a plan for that day.");
-                });
-
-        // The copy is the client's own, even when the original came from a
-        // coach: nobody prescribed it for the new day, the client chose to
-        // follow it again. That also keeps it editable, which a coach plan
-        // wouldn't be.
-        DietPlan copy = DietPlan.builder()
-                .client(source.getClient())
-                .planDate(target)
-                .source(DietPlanSource.CLIENT)
-                .title(source.getTitle())
-                .notes(source.getNotes())
-                .build();
-        mapper.replaceItems(copy, source.getFoodItems().stream().map(mapper::toItem).toList());
-        copy.setUpdatedAt(LocalDateTime.now());
-        if (target.isBefore(LocalDate.now())) copy.setCompletedAt(LocalDateTime.now());
-
-        return mapper.toResponse(dietPlanRepository.save(copy));
     }
 
     @Override

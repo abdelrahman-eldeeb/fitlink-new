@@ -270,17 +270,25 @@ record ConfirmClassOfferRequest(String promoCode, String paymentMethod,
 class WaitlistController {
 
     private final WaitlistServiceImpl service;
+    private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
 
+    // Same shape as class registration: the path names the slot or class, which
+    // has to stay open to a client with no relationship to it yet, so the
+    // caller-supplied clientProfileId was the only say in whose name the entry
+    // went under. Joining costs nothing, but an entry can turn into an offer,
+    // and confirming an offer does charge — so it is pinned to the session too.
     @PostMapping("/slots/{slotId}")
     public ResponseEntity<WaitlistEntryResponse> joinSlotWaitlist(
-            @PathVariable Long slotId, @RequestParam Long clientProfileId) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.joinSlotWaitlist(slotId, clientProfileId));
+            @PathVariable Long slotId, @RequestParam(required = false) Long clientProfileId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                service.joinSlotWaitlist(slotId, sessionOwnership.requireOwnClientProfile(clientProfileId)));
     }
 
     @PostMapping("/classes/{classScheduleId}")
     public ResponseEntity<WaitlistEntryResponse> joinClassWaitlist(
-            @PathVariable Long classScheduleId, @RequestParam Long clientProfileId) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.joinClassWaitlist(classScheduleId, clientProfileId));
+            @PathVariable Long classScheduleId, @RequestParam(required = false) Long clientProfileId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                service.joinClassWaitlist(classScheduleId, sessionOwnership.requireOwnClientProfile(clientProfileId)));
     }
 
     @DeleteMapping("/{entryId}")

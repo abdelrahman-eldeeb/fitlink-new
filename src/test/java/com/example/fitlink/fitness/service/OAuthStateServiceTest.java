@@ -123,18 +123,16 @@ class OAuthStateServiceTest {
                 .hasMessageContaining("expired");
     }
 
-    @Test
-    @DisplayName("a state minted for one provider cannot be redeemed at another")
-    void crossProviderRefused() throws Exception {
-        String state = "strava-state";
-        when(stateRepository.findByStateHash(sha256Hex(state)))
-                .thenReturn(Optional.of(row(LocalDateTime.now().plusMinutes(5), null,
-                        FitnessProviderType.STRAVA)));
+    /* The cross-provider case — a state issued for one provider being
+       replayed at another — cannot be written while FitnessProviderType has a
+       single constant. The guard it covered is still in OAuthStateService and
+       still correct; it is simply unreachable with one provider. Restore this
+       test in the same commit that adds a second provider:
 
-        assertThatThrownBy(() -> service.consume(state, FitnessProviderType.FITBIT))
-                .isInstanceOf(ConflictException.class)
-                .hasMessageContaining("does not match this provider");
-    }
+           assertThatThrownBy(() -> service.consume(stravaState, THE_NEW_ONE))
+                   .isInstanceOf(ConflictException.class)
+                   .hasMessageContaining("does not match this provider");
+    */
 
     @Test
     @DisplayName("a fabricated or blank state is refused")

@@ -1,5 +1,6 @@
 package com.example.fitlink.schedule.controller;
 
+import com.example.fitlink.auth.service.SessionOwnership;
 import com.example.fitlink.schedule.dto.ScheduleDtos.*;
 import com.example.fitlink.schedule.repository.ClassRegistrationRepository;
 import com.example.fitlink.schedule.service.ClassRegistrationService;
@@ -21,6 +22,7 @@ public class ClassScheduleController {
     private final ClassScheduleService classScheduleService;
     private final ClassRegistrationService classRegistrationService;
     private final ClassRegistrationRepository classRegistrationRepository;
+    private final SessionOwnership sessionOwnership;
 
     @PostMapping("/api/gyms/{gymId}/classes")
     public ResponseEntity<ClassScheduleResponse> createClass(
@@ -60,11 +62,21 @@ public class ClassScheduleController {
         return ResponseEntity.ok(classScheduleService.getById(classScheduleId));
     }
 
+    /**
+     * The class in the path is deliberately unguarded — a client who has never
+     * touched it is exactly who registers, so there is no relationship for
+     * OwnershipGuard to check. That left the body's {@code clientProfileId}
+     * as the only say in who gets registered, and the guard never reads a
+     * body: any signed-in client could register a stranger for a class and,
+     * on a card or credit method, charge them for it. The id is now verified
+     * against the session before it reaches the service.
+     */
     @PostMapping("/api/classes/{classScheduleId}/registrations")
     public ResponseEntity<Void> register(
             @PathVariable Long classScheduleId,
             @RequestBody RegisterForClassRequest request) {
-        classRegistrationService.register(classScheduleId, request.clientProfileId(),
+        Long clientProfileId = sessionOwnership.requireOwnClientProfile(request.clientProfileId());
+        classRegistrationService.register(classScheduleId, clientProfileId,
                 request.promoCode(), request.paymentMethod(), request.clientMembershipId());
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }

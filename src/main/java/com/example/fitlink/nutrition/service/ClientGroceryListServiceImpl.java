@@ -99,56 +99,6 @@ public class ClientGroceryListServiceImpl implements ClientGroceryListService {
 
     @Override
     @Transactional
-    public GroceryListResponse saveOwnList(Long clientProfileId, LocalDate listDate,
-                                           SaveOwnGroceryListRequest request) {
-        ClientProfile client = findClient(clientProfileId);
-        Optional<GroceryList> existing = listRepository.findByClientIdAndListDate(clientProfileId, listDate);
-
-        GroceryList list;
-        if (existing.isPresent()) {
-            list = existing.get();
-            if (list.getSource() == DietPlanSource.COACH) {
-                throw new ConflictException("Your coach wrote the list for this day. You can tick"
-                        + " items off as you buy them — write your own list on a day they haven't"
-                        + " written for.");
-            }
-            if (list.bucket() == DietPlanBucket.UNUSED) {
-                throw new ConflictException("This day has passed without being marked shopped, so"
-                        + " it can't be changed. You can still copy it onto another day.");
-            }
-        } else {
-            // A day the coach is already working on isn't free to fill in — the
-            // list they send back would have nowhere to land.
-            requestRepository.findLiveByClientIdAndListDate(clientProfileId, listDate)
-                    .filter(r -> r.getStatus() == DietPlanRequestStatus.PENDING)
-                    .ifPresent(r -> {
-                        throw new ConflictException("You've asked your coach for a list for this day."
-                                + " Cancel that request first if you'd rather write your own.");
-                    });
-            list = GroceryList.builder()
-                    .client(client)
-                    .listDate(listDate)
-                    .source(DietPlanSource.CLIENT)
-                    .build();
-        }
-
-        list.setTitle(defaultTitle(request.title(), listDate));
-        list.setNotes(request.notes());
-        mapper.replaceItems(list, request.items());
-        list.setUpdatedAt(LocalDateTime.now());
-
-        // Writing up a day that has already gone is recording a shop that
-        // happened, not planning one — so it lands complete rather than
-        // arriving pre-expired in the unused pile the moment it is saved.
-        if (list.getCompletedAt() == null && listDate.isBefore(LocalDate.now())) {
-            list.setCompletedAt(LocalDateTime.now());
-        }
-
-        return mapper.toResponse(listRepository.save(list));
-    }
-
-    @Override
-    @Transactional
     public GroceryListResponse setItemPurchased(Long clientProfileId, Long listId, Long itemId,
                                                 boolean purchased) {
         GroceryList list = findOwnedList(clientProfileId, listId);
@@ -191,54 +141,6 @@ public class ClientGroceryListServiceImpl implements ClientGroceryListService {
         list.setCompletedAt(LocalDateTime.now());
         list.setUpdatedAt(LocalDateTime.now());
         return mapper.toResponse(listRepository.save(list));
-    }
-
-    @Override
-    @Transactional
-    public void deleteOwnList(Long clientProfileId, Long listId) {
-        GroceryList list = findOwnedList(clientProfileId, listId);
-        if (list.getSource() == DietPlanSource.COACH) {
-            throw new ConflictException("Your coach wrote this list, so it isn't yours to remove.");
-        }
-        if (list.bucket() == DietPlanBucket.UNUSED) {
-            throw new ConflictException("A day that has already passed stays on your record.");
-        }
-        listRepository.delete(list);
-    }
-
-    @Override
-    @Transactional
-    public GroceryListResponse reuse(Long clientProfileId, Long listId,
-                                     ReuseGroceryListRequest request) {
-        GroceryList source = findOwnedList(clientProfileId, listId);
-        LocalDate target = request.targetDate();
-        if (target == null) throw new ConflictException("Pick a day to copy this list onto.");
-        if (target.isBefore(LocalDate.now())) {
-            throw new ConflictException("Pick today or a day still to come.");
-        }
-        if (listRepository.findByClientIdAndListDate(clientProfileId, target).isPresent()) {
-            throw new ConflictException("You already have a grocery list for that day.");
-        }
-        requestRepository.findLiveByClientIdAndListDate(clientProfileId, target)
-                .filter(r -> r.getStatus() == DietPlanRequestStatus.PENDING)
-                .ifPresent(r -> {
-                    throw new ConflictException("You've asked your coach for a list for that day.");
-                });
-
-        // The copy is the client's own, even when the original came from a
-        // coach: nobody prescribed it for the new day, the client chose to shop
-        // it again. That also keeps it editable, which a coach list wouldn't be.
-        GroceryList copy = GroceryList.builder()
-                .client(source.getClient())
-                .listDate(target)
-                .source(DietPlanSource.CLIENT)
-                .title(source.getTitle())
-                .notes(source.getNotes())
-                .build();
-        mapper.replaceItems(copy, mapper.toFreshItems(source));
-        copy.setUpdatedAt(LocalDateTime.now());
-
-        return mapper.toResponse(listRepository.save(copy));
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.example.fitlink.gym.controller;
 
+import com.example.fitlink.auth.service.SessionOwnership;
 import com.example.fitlink.gym.dto.GymDtos.CoachApplicationResponse;
 import com.example.fitlink.gym.dto.GymDtos.ReviewApplicationRequest;
 import com.example.fitlink.gym.service.CoachApplicationService;
@@ -15,14 +16,23 @@ import java.util.List;
 public class CoachApplicationController {
 
     private final CoachApplicationService coachApplicationService;
+    private final SessionOwnership sessionOwnership;
 
-    /** US-03b — coach applies to a gym's open position. */
+    /** US-03b — coach applies to a gym's open position.
+     *
+     *  <p>The position in the path is open to any coach — applying is how the
+     *  relationship starts, so there is nothing for OwnershipGuard to check —
+     *  and the guard reads no query parameters anyway. That left
+     *  {@code coachProfileId} deciding whose name went on the application, so
+     *  any signed-in coach could apply to a gym as a rival. Pinned to the
+     *  session, same as class registration. */
     @PostMapping("/api/positions/{positionId}/applications")
     public ResponseEntity<CoachApplicationResponse> apply(
             @PathVariable Long positionId,
-            @RequestParam Long coachProfileId) {
+            @RequestParam(required = false) Long coachProfileId) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(coachApplicationService.apply(positionId, coachProfileId));
+                .body(coachApplicationService.apply(
+                        positionId, sessionOwnership.requireOwnCoachProfile(coachProfileId)));
     }
 
     /** US-03c — gym accepts or rejects an application. */

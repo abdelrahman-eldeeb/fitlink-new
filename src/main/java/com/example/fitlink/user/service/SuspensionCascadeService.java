@@ -6,6 +6,7 @@ import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.gym.repository.GymRepository;
+import com.example.fitlink.payment.service.PaymentService;
 import com.example.fitlink.schedule.model.ClassRegistration;
 import com.example.fitlink.schedule.model.ClassSchedule;
 import com.example.fitlink.schedule.model.RegistrationStatus;
@@ -36,6 +37,9 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class SuspensionCascadeService {
 
+    /** A full refund; see ClassScheduleServiceImpl for the same constant. */
+    private static final BigDecimal FULL_REFUND = new BigDecimal("100");
+
     private final CoachProfileRepository coachProfileRepository;
     private final GymRepository gymRepository;
     private final BookingRepository bookingRepository;
@@ -43,6 +47,7 @@ public class SuspensionCascadeService {
     private final ClientProfileRepository clientProfileRepository;
     private final ClassScheduleRepository classScheduleRepository;
     private final ClassRegistrationRepository classRegistrationRepository;
+    private final PaymentService paymentService;
     private final com.example.fitlink.auth.service.AuthSessionService authSessionService;
 
     @Transactional
@@ -102,9 +107,15 @@ public class SuspensionCascadeService {
             reg.setStatus(RegistrationStatus.CANCELLED);
             classRegistrationRepository.save(reg);
 
-            if (schedule.getPriceEgp() != null && schedule.getPriceEgp().compareTo(BigDecimal.ZERO) > 0) {
+            // Same rule as a gym deactivating a class by hand: reverse the
+            // payment, then credit the client the sum that actually came back.
+            // The class's list price is not that sum whenever a promo code or a
+            // covering membership was involved, and crediting it would mint
+            // money the gym never received.
+            BigDecimal refund = paymentService.refundPortionOfClassPayment(reg.getId(), FULL_REFUND);
+            if (refund.compareTo(BigDecimal.ZERO) > 0) {
                 ClientProfile client = reg.getClient();
-                client.setCreditBalance(client.getCreditBalance().add(schedule.getPriceEgp()));
+                client.setCreditBalance(client.getCreditBalance().add(refund));
                 clientProfileRepository.save(client);
             }
         }

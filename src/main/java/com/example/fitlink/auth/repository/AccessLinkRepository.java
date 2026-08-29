@@ -165,4 +165,290 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
                                OR membershipGymManager.id = :userId)
             """)
     long disputeVisibleTo(@Param("id") Long id, @Param("userId") Long userId);
+
+    // ── the long tail: records named without an owner in the path ───────────
+    //
+    // Everything above answers "may this person see this record". The block
+    // below is a mix of that and something stricter. Endpoints like
+    // /api/invitations/{id}/respond carry no owner id at all, so this guard is
+    // the only authorisation they will ever get — a "can see" test there would
+    // let the gym answer its own invitation. Those are named *By rather than
+    // *VisibleTo, and they name the single party entitled to act.
+
+    /**
+     * The gym running the class, the coach assigned to it, or a client with a
+     * place in it.
+     *
+     * <p>Browsing a class is open to anyone signed in and is allowlisted in the
+     * guard, not here — this is the test for its roster and its writes.
+     * {@code coachProfile} is nullable while a class waits for an assignment,
+     * which is why its join cannot be an inner one.
+     */
+    @Query("""
+            SELECT COUNT(s) FROM ClassSchedule s
+            LEFT JOIN s.gym gym                   LEFT JOIN gym.manager manager
+            LEFT JOIN s.coachProfile coach        LEFT JOIN coach.user coachUser
+            WHERE s.id = :id AND (manager.id = :userId
+                               OR coachUser.id = :userId
+                               OR EXISTS (SELECT 1 FROM ClassRegistration r
+                                          WHERE r.classSchedule = s
+                                            AND r.client.user.id = :userId))
+            """)
+    long classScheduleVisibleTo(@Param("id") Long id, @Param("userId") Long userId);
+
+    /**
+     * The gym running the class, or the coach assigned to it — the staff, and
+     * not the people registered.
+     *
+     * <p>Separate from {@link #classScheduleVisibleTo} because being in a class
+     * is not the same as running one. A registrant passes the visibility test,
+     * and must: they cancel their own place and confirm their own attendance
+     * through it. They have no business setting the class's capacity or reading
+     * the roster, which is every other attendee's name and id.
+     */
+    @Query("""
+            SELECT COUNT(s) FROM ClassSchedule s
+            LEFT JOIN s.gym gym            LEFT JOIN gym.manager manager
+            LEFT JOIN s.coachProfile coach LEFT JOIN coach.user coachUser
+            WHERE s.id = :id AND (manager.id = :userId OR coachUser.id = :userId)
+            """)
+    long classScheduleStaffedBy(@Param("id") Long id, @Param("userId") Long userId);
+
+    /** The coach who sells it. A package is the coach's own product — the gym
+     *  takes a cut of it but does not edit it. */
+    @Query("""
+            SELECT COUNT(p) FROM CoachPackage p
+            LEFT JOIN p.coach coach LEFT JOIN coach.user coachUser
+            WHERE p.id = :id AND coachUser.id = :userId
+            """)
+    long coachPackageOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
+
+    /** The gym that offers the tier. */
+    @Query("""
+            SELECT COUNT(t) FROM MembershipTier t
+            LEFT JOIN t.gym gym LEFT JOIN gym.manager manager
+            WHERE t.id = :id AND manager.id = :userId
+            """)
+    long membershipTierOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
+
+    /** The gym that posted the vacancy. Applying to one is open to any coach
+     *  and is allowlisted in the guard. */
+    @Query("""
+            SELECT COUNT(p) FROM GymPosition p
+            LEFT JOIN p.gym gym LEFT JOIN gym.manager manager
+            WHERE p.id = :id AND manager.id = :userId
+            """)
+    long gymPositionOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
+
+    /** The gym whose position was applied to — deliberately not the applicant.
+     *  This backs {@code /api/applications/{id}/review}, and a coach who could
+     *  reach it would be accepting themselves. */
+    @Query("""
+            SELECT COUNT(a) FROM CoachApplication a
+            LEFT JOIN a.gymPosition position LEFT JOIN position.gym gym
+            LEFT JOIN gym.manager manager
+            WHERE a.id = :id AND manager.id = :userId
+            """)
+    long applicationReviewableBy(@Param("id") Long id, @Param("userId") Long userId);
+
+    /** The invited coach. The gym sent it; answering it is the coach's. */
+    @Query("""
+            SELECT COUNT(i) FROM GymInvitation i
+            LEFT JOIN i.coach coach LEFT JOIN coach.user coachUser
+            WHERE i.id = :id AND coachUser.id = :userId
+            """)
+    long invitationAnswerableBy(@Param("id") Long id, @Param("userId") Long userId);
+
+    /** The coach asked. The client wrote it; replying to it is the coach's. */
+    @Query("""
+            SELECT COUNT(i) FROM CoachInquiry i
+            LEFT JOIN i.coach coach LEFT JOIN coach.user coachUser
+            WHERE i.id = :id AND coachUser.id = :userId
+            """)
+    long inquiryAnswerableBy(@Param("id") Long id, @Param("userId") Long userId);
+
+    /** The coach. The client requests the cancellation; the coach decides it,
+     *  so the client must not reach the deciding endpoint. */
+    @Query("""
+            SELECT COUNT(d) FROM PackageCancellationDecision d
+            LEFT JOIN d.coach coach LEFT JOIN coach.user coachUser
+            WHERE d.id = :id AND coachUser.id = :userId
+            """)
+    long packageCancellationDecidableBy(@Param("id") Long id, @Param("userId") Long userId);
+
+    /** The coach whose calendar it is. */
+    @Query("""
+            SELECT COUNT(s) FROM AvailabilitySlot s
+            LEFT JOIN s.coach coach LEFT JOIN coach.user coachUser
+            WHERE s.id = :id AND coachUser.id = :userId
+            """)
+    long availabilitySlotOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
+
+    /** The addressee. {@code userId} is a plain column here, not a relation,
+     *  so there is nothing to join. */
+    @Query("SELECT COUNT(n) FROM Notification n WHERE n.id = :id AND n.userId = :userId")
+    long notificationOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
+
+    // ── nutrition and workout: client's record, coach's work ────────────────
+    //
+    // These all sit under an owner that the guard already pins
+    // (/api/clients/{id}/… or /api/coaches/{id}/…), which is exactly why they
+    // still need a check: the owner id being mine says nothing about the plan
+    // id next to it being mine too. Both parties are allowed, because the coach
+    // wrote the plan and the client lives by it.
+
+    @Query("""
+            SELECT COUNT(p) FROM DietPlan p
+            LEFT JOIN p.client client LEFT JOIN client.user clientUser
+            LEFT JOIN p.coach coach   LEFT JOIN coach.user coachUser
+            WHERE p.id = :id AND (clientUser.id = :userId OR coachUser.id = :userId)
+            """)
+    long dietPlanVisibleTo(@Param("id") Long id, @Param("userId") Long userId);
+
+    @Query("""
+            SELECT COUNT(r) FROM DietPlanRequest r
+            LEFT JOIN r.client client LEFT JOIN client.user clientUser
+            LEFT JOIN r.coach coach   LEFT JOIN coach.user coachUser
+            WHERE r.id = :id AND (clientUser.id = :userId OR coachUser.id = :userId)
+            """)
+    long dietPlanRequestVisibleTo(@Param("id") Long id, @Param("userId") Long userId);
+
+    @Query("""
+            SELECT COUNT(l) FROM GroceryList l
+            LEFT JOIN l.client client LEFT JOIN client.user clientUser
+            LEFT JOIN l.coach coach   LEFT JOIN coach.user coachUser
+            WHERE l.id = :id AND (clientUser.id = :userId OR coachUser.id = :userId)
+            """)
+    long groceryListVisibleTo(@Param("id") Long id, @Param("userId") Long userId);
+
+    /** Reached through its list, so ticking an item off requires the list to be
+     *  yours — not merely some list of yours to be named alongside it. */
+    @Query("""
+            SELECT COUNT(i) FROM GroceryItem i
+            LEFT JOIN i.groceryList list
+            LEFT JOIN list.client client LEFT JOIN client.user clientUser
+            LEFT JOIN list.coach coach   LEFT JOIN coach.user coachUser
+            WHERE i.id = :id AND (clientUser.id = :userId OR coachUser.id = :userId)
+            """)
+    long groceryItemVisibleTo(@Param("id") Long id, @Param("userId") Long userId);
+
+    @Query("""
+            SELECT COUNT(r) FROM GroceryListRequest r
+            LEFT JOIN r.client client LEFT JOIN client.user clientUser
+            LEFT JOIN r.coach coach   LEFT JOIN coach.user coachUser
+            WHERE r.id = :id AND (clientUser.id = :userId OR coachUser.id = :userId)
+            """)
+    long groceryListRequestVisibleTo(@Param("id") Long id, @Param("userId") Long userId);
+
+    @Query("""
+            SELECT COUNT(r) FROM WorkoutPlanRequest r
+            LEFT JOIN r.client client LEFT JOIN client.user clientUser
+            LEFT JOIN r.coach coach   LEFT JOIN coach.user coachUser
+            WHERE r.id = :id AND (clientUser.id = :userId OR coachUser.id = :userId)
+            """)
+    long workoutPlanRequestVisibleTo(@Param("id") Long id, @Param("userId") Long userId);
+
+    /** A coach's private reusable template. Not the client's — a template is
+     *  the coach's working material, not anything a client was given. */
+    @Query("""
+            SELECT COUNT(t) FROM DietTemplate t
+            LEFT JOIN t.coach coach LEFT JOIN coach.user coachUser
+            WHERE t.id = :id AND coachUser.id = :userId
+            """)
+    long dietTemplateOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
+
+    @Query("""
+            SELECT COUNT(t) FROM GroceryTemplate t
+            LEFT JOIN t.coach coach LEFT JOIN coach.user coachUser
+            WHERE t.id = :id AND coachUser.id = :userId
+            """)
+    long groceryTemplateOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
+
+    // ── the rest of the long tail ───────────────────────────────────────────
+
+    /** The gym whose virtual tour it is. */
+    @Query("""
+            SELECT COUNT(a) FROM GymArea a
+            LEFT JOIN a.gym gym LEFT JOIN gym.manager manager
+            WHERE a.id = :id AND manager.id = :userId
+            """)
+    long gymAreaOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
+
+    /** Reached through the area it leaves from, so a link can only be deleted
+     *  by the gym that drew it. */
+    @Query("""
+            SELECT COUNT(l) FROM GymAreaLink l
+            LEFT JOIN l.fromArea area LEFT JOIN area.gym gym
+            LEFT JOIN gym.manager manager
+            WHERE l.id = :id AND manager.id = :userId
+            """)
+    long areaLinkOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
+
+    /** The coach who uploaded it. Admins review certifications and reach them
+     *  by the route rule, not through here. */
+    @Query("""
+            SELECT COUNT(c) FROM CoachCertification c
+            LEFT JOIN c.coach coach LEFT JOIN coach.user coachUser
+            WHERE c.id = :id AND coachUser.id = :userId
+            """)
+    long certificationOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
+
+    /** The coach whose portfolio it is. */
+    @Query("""
+            SELECT COUNT(p) FROM CoachPortfolioPhoto p
+            LEFT JOIN p.coach coach LEFT JOIN coach.user coachUser
+            WHERE p.id = :id AND coachUser.id = :userId
+            """)
+    long portfolioPhotoOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
+
+    /** Whoever was charged. A penalty can fall on a client, a coach or a gym —
+     *  which of the three is null on any given row is exactly why the payer is
+     *  matched against all of them rather than assumed. */
+    @Query("""
+            SELECT COUNT(c) FROM PenaltyCharge c
+            LEFT JOIN c.client client LEFT JOIN client.user clientUser
+            LEFT JOIN c.coach coach   LEFT JOIN coach.user coachUser
+            LEFT JOIN c.gym gym       LEFT JOIN gym.manager manager
+            WHERE c.id = :id AND (clientUser.id = :userId
+                               OR coachUser.id = :userId
+                               OR manager.id = :userId)
+            """)
+    long penaltyChargeVisibleTo(@Param("id") Long id, @Param("userId") Long userId);
+
+    /**
+     * Whose reading this is, so the caller can be run through the same
+     * relationship test as any other client data.
+     *
+     * <p>Returns the client rather than a yes/no because a coach annotating a
+     * client's weight is reaching client data by relationship, and that rule
+     * already exists — duplicating it here would be a second copy to keep in
+     * step. Null when there is no such metric.
+     */
+    @Query("SELECT m.client.id FROM HealthMetric m WHERE m.id = :id")
+    Long healthMetricClientId(@Param("id") Long id);
+
+    /** The client waiting. Leaving a queue and taking an offered place are both
+     *  theirs alone. */
+    @Query("""
+            SELECT COUNT(e) FROM WaitlistEntry e
+            LEFT JOIN e.client client LEFT JOIN client.user clientUser
+            WHERE e.id = :id AND clientUser.id = :userId
+            """)
+    long waitlistEntryOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
+
+    /** Either party to the booking, or the gym behind an affiliated coach.
+     *  Both sides answer these — a reschedule can be proposed by either and is
+     *  approved by the other — so this is visibility, and which of them may
+     *  approve a given request stays with the service. */
+    @Query("""
+            SELECT COUNT(r) FROM RescheduleRequest r
+            LEFT JOIN r.booking booking
+            LEFT JOIN booking.client client    LEFT JOIN client.user clientUser
+            LEFT JOIN booking.coach coach      LEFT JOIN coach.user coachUser
+            LEFT JOIN coach.affiliatedGym gym  LEFT JOIN gym.manager manager
+            WHERE r.id = :id AND (clientUser.id = :userId
+                               OR coachUser.id = :userId
+                               OR manager.id = :userId)
+            """)
+    long rescheduleRequestVisibleTo(@Param("id") Long id, @Param("userId") Long userId);
 }

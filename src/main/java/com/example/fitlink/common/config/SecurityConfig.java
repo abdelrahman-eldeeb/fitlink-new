@@ -49,6 +49,23 @@ import java.util.List;
  * which should never happen, but this is defence in depth — is not leaked
  * onward by the browser.
  *
+ * <h2>HTTPS</h2>
+ * {@code fitlink.security.require-https} makes the application refuse plain
+ * HTTP itself rather than trusting that something in front of it did. It is
+ * off by default because dev runs on plain HTTP over a LAN address, and a
+ * default that breaks every phone on the Wi-Fi would just be turned off again.
+ *
+ * <p>Turn it on in any deployed environment, together with
+ * {@code server.forward-headers-strategy=framework} — behind a load balancer
+ * the connection to the app is plain HTTP by design, and without that setting
+ * Spring sees only that hop and redirects forever. The two belong together:
+ * enabling forwarded headers where nothing strips them lets a caller claim
+ * {@code X-Forwarded-Proto: https} for itself, so neither is a safe default
+ * here.
+ *
+ * <p>This is the application's half. Terminating TLS and holding the
+ * certificate remains deployment's, and no setting here can do it.
+ *
  * <p>The PasswordEncoder bean is unchanged: BCrypt, slow by design and
  * self-salting, is still how passwords are hashed (see AuthServiceImpl).
  *
@@ -90,6 +107,11 @@ public class SecurityConfig {
     };
 
     private final TokenAuthenticationFilter tokenAuthenticationFilter;
+
+    /** See the class comment — off by default so local HTTP dev keeps working. */
+    @org.springframework.beans.factory.annotation.Value(
+            "${fitlink.security.require-https:false}")
+    private boolean requireHttps;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -143,6 +165,10 @@ public class SecurityConfig {
                                 org.springframework.security.web.header.writers
                                         .ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
                 .addFilterBefore(tokenAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+
+        if (requireHttps) {
+            http.requiresChannel(c -> c.anyRequest().requiresSecure());
+        }
         return http.build();
     }
 

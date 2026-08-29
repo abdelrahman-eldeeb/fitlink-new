@@ -20,10 +20,6 @@ public interface ClientGroceryListService {
      *  for on it. The date-first flow's single read. */
     GroceryDayResponse getDay(Long clientProfileId, LocalDate listDate);
 
-    /** Create or replace the client's own list for one day. */
-    GroceryListResponse saveOwnList(Long clientProfileId, LocalDate listDate,
-                                    SaveOwnGroceryListRequest request);
-
     /** Tick one item off, or untick it — the one write that also works on a
      *  list the client's coach wrote. */
     GroceryListResponse setItemPurchased(Long clientProfileId, Long listId, Long itemId,
@@ -32,12 +28,6 @@ public interface ClientGroceryListService {
     /** Mark the shopping done. Unlike a diet plan this may be done ahead of the
      *  day, because shopping early is shopping. */
     GroceryListResponse markCompleted(Long clientProfileId, Long listId);
-
-    /** Drop the client's own list for a day, freeing the day up again. */
-    void deleteOwnList(Long clientProfileId, Long listId);
-
-    /** Copy a list onto a free day — the weekly shop, without the retyping. */
-    GroceryListResponse reuse(Long clientProfileId, Long listId, ReuseGroceryListRequest request);
 
     List<GroceryListRequestResponse> listRequests(Long clientProfileId);
 

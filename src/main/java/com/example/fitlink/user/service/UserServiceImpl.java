@@ -207,7 +207,17 @@ public class UserServiceImpl implements UserService {
             user.setAutoSuspended(false);
             user.setReportCount(0);
         }
-        return toUserResponse(userRepository.save(user));
+        User saved = userRepository.save(user);
+        // suspendUser() cascades but this route did not, so the same admin
+        // action left every session row alive depending on which endpoint was
+        // used. Not exploitable — authenticate() re-checks status on every
+        // request, so the suspended person is refused either way — but the
+        // rows lingered in liveSessionsFor() and "suspended" meant two
+        // different things in the database. One suspension, one behaviour.
+        if (newStatus == UserStatus.SUSPENDED) {
+            suspensionCascadeService.cascadeForUser(saved);
+        }
+        return toUserResponse(saved);
     }
 
     @Override

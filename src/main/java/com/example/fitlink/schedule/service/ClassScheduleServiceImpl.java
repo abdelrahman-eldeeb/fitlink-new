@@ -8,6 +8,7 @@ import com.example.fitlink.common.util.ApprovalGate;
 import com.example.fitlink.common.notification.NotificationService;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.gym.repository.GymRepository;
+import com.example.fitlink.payment.service.PaymentService;
 import com.example.fitlink.penalty.service.PenaltyService;
 import com.example.fitlink.schedule.dto.ScheduleDtos.*;
 import com.example.fitlink.schedule.model.ClassRegistration;
@@ -35,10 +36,15 @@ import java.util.concurrent.ThreadLocalRandom;
 @RequiredArgsConstructor
 public class ClassScheduleServiceImpl implements ClassScheduleService {
 
+    /** A full refund. Local because the payment service's own copy is private
+     *  and this is the only percentage this class ever asks for. */
+    private static final BigDecimal FULL_REFUND = new BigDecimal("100");
+
     private final ClassScheduleRepository classScheduleRepository;
     private final GymRepository gymRepository;
     private final CoachProfileRepository coachProfileRepository;
     private final ClassRegistrationRepository classRegistrationRepository;
+    private final PaymentService paymentService;
     private final ClientProfileRepository clientProfileRepository;
     private final PenaltyService penaltyService;
     private final NotificationService notificationService;
@@ -234,16 +240,27 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
             reg.setStatus(RegistrationStatus.CANCELLED);
             classRegistrationRepository.save(reg);
 
-            if (schedule.getPriceEgp() != null && schedule.getPriceEgp().compareTo(BigDecimal.ZERO) > 0) {
+            // Refund what this place actually cost its holder, not the class's
+            // list price. The two part company the moment a promo code, a
+            // covering membership or unconfirmed cash is involved, and the list
+            // price is the wrong one every time: it credits a client who paid
+            // nothing, and it credits more than was ever taken off the gym.
+            //
+            // Reversing first and crediting the figure it returns is what keeps
+            // the two sides equal. The payment service caps the reversal at what
+            // each party was actually paid and hands back exactly that sum, so
+            // the platform is never left funding the difference.
+            BigDecimal refund = paymentService.refundPortionOfClassPayment(reg.getId(), FULL_REFUND);
+            if (refund.compareTo(BigDecimal.ZERO) > 0) {
                 ClientProfile client = reg.getClient();
-                client.setCreditBalance(client.getCreditBalance().add(schedule.getPriceEgp()));
-                creditNotifier.credited(client.getUser().getId(), schedule.getPriceEgp(),
+                client.setCreditBalance(client.getCreditBalance().add(refund));
+                creditNotifier.credited(client.getUser().getId(), refund,
                         "\"" + schedule.getClassName() + "\" was cancelled");
                 clientProfileRepository.save(client);
             }
             notificationService.notify(reg.getClient().getUser().getId(), "Class cancelled",
                     "\"" + schedule.getClassName() + "\" was cancelled by the gym. "
-                            + "You've been refunded in full.",
+                            + "Anything you paid for it has been refunded.",
                 "class.cancelledByGym", java.util.Map.of("class", String.valueOf(schedule.getClassName())));
         }
 

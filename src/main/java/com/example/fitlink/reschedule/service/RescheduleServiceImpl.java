@@ -402,11 +402,18 @@ class RescheduleServiceImpl {
 class RescheduleController {
 
     private final RescheduleServiceImpl service;
+    private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
 
     @PostMapping("/api/bookings/{bookingId}/reschedule-requests")
     public ResponseEntity<RescheduleRequestResponse> propose(
             @PathVariable Long bookingId, @RequestBody ProposeRescheduleRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.propose(bookingId, request));
+        // requestedBy and requesterProfileId both came from the body — see
+        // SessionOwnership.requireOwnParty on why a caller-declared role is the
+        // dangerous half. Rebuilt from the session before the service sees it.
+        var party = sessionOwnership.requireOwnParty(request.requesterProfileId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.propose(bookingId,
+                party.role() == null ? request : new ProposeRescheduleRequest(
+                        request.proposedSlotId(), party.role().name(), party.profileId())));
     }
 
     @GetMapping("/api/bookings/{bookingId}/reschedule-requests")
@@ -416,16 +423,23 @@ class RescheduleController {
 
     @PatchMapping("/api/reschedule-requests/{requestId}/approve")
     public ResponseEntity<RescheduleRequestResponse> approve(
-            @PathVariable Long requestId, @RequestParam Long approverProfileId,
-            @RequestParam String approverRole,
+            @PathVariable Long requestId,
+            @RequestParam(required = false) Long approverProfileId,
+            @RequestParam(required = false) String approverRole,
             @RequestBody(required = false) ApproveRescheduleRequest body) {
-        return ResponseEntity.ok(service.approve(requestId, approverProfileId, approverRole,
+        var party = sessionOwnership.requireOwnParty(approverProfileId);
+        return ResponseEntity.ok(service.approve(requestId, party.profileId(),
+                party.role() == null ? approverRole : party.role().name(),
                 body == null ? null : body.paymentMethod()));
     }
 
     @PatchMapping("/api/reschedule-requests/{requestId}/reject")
     public ResponseEntity<RescheduleRequestResponse> reject(
-            @PathVariable Long requestId, @RequestParam Long approverProfileId, @RequestParam String approverRole) {
-        return ResponseEntity.ok(service.reject(requestId, approverProfileId, approverRole));
+            @PathVariable Long requestId,
+            @RequestParam(required = false) Long approverProfileId,
+            @RequestParam(required = false) String approverRole) {
+        var party = sessionOwnership.requireOwnParty(approverProfileId);
+        return ResponseEntity.ok(service.reject(requestId, party.profileId(),
+                party.role() == null ? approverRole : party.role().name()));
     }
 }

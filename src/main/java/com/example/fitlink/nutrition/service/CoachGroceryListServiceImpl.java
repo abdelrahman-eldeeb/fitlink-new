@@ -102,8 +102,19 @@ public class CoachGroceryListServiceImpl implements CoachGroceryListService {
                 .orElseGet(() -> eligibility.require(client.getId(), listDate, coachProfileId,
                         DietPackageEligibility.Ask.GROCERY_LIST));
 
-        GroceryList list = listRepository.findByClientIdAndListDate(client.getId(), listDate)
-                .map(existing -> requireRewritable(existing, coachProfileId))
+        Optional<GroceryList> existingList = listRepository
+                .findByClientIdAndListDate(client.getId(), listDate)
+                .map(existing -> requireRewritable(existing, coachProfileId));
+
+        // One new list per client per calendar day, counted separately from
+        // the diet-plan allowance — a coach may write both for the same client
+        // on the same day, but not two of either. See the note on
+        // requireDailyAllowance in CoachDietPlanServiceImpl.
+        if (existingList.isEmpty()) {
+            requireDailyAllowance(coachProfileId, client.getId());
+        }
+
+        GroceryList list = existingList
                 .orElseGet(() -> GroceryList.builder()
                         .client(client)
                         .coach(coach)
@@ -209,5 +220,16 @@ public class CoachGroceryListServiceImpl implements CoachGroceryListService {
 
     private String defaultTitle(String title, LocalDate listDate) {
         return (title == null || title.isBlank()) ? "Grocery list — " + listDate : title.trim();
+    }
+
+    /** The grocery half of the daily cap — see CoachDietPlanServiceImpl. */
+    private void requireDailyAllowance(Long coachProfileId, Long clientProfileId) {
+        LocalDateTime midnight = LocalDate.now().atStartOfDay();
+        if (listRepository.countCreatedByCoachForClientSince(
+                coachProfileId, clientProfileId, midnight) > 0) {
+            throw new ConflictException(
+                    "You've already written a grocery list for this client today."
+                    + " You can write the next one after midnight.");
+        }
     }
 }

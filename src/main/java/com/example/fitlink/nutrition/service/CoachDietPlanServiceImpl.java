@@ -99,8 +99,20 @@ public class CoachDietPlanServiceImpl implements CoachDietPlanService {
         ClientPackage pkg = open.map(DietPlanRequest::getClientPackage)
                 .orElseGet(() -> eligibility.require(client.getId(), planDate, coachProfileId));
 
-        DietPlan plan = dietPlanRepository.findByClientIdAndPlanDate(client.getId(), planDate)
-                .map(existing -> requireRewritable(existing, coachProfileId))
+        Optional<DietPlan> existingPlan = dietPlanRepository
+                .findByClientIdAndPlanDate(client.getId(), planDate)
+                .map(existing -> requireRewritable(existing, coachProfileId));
+
+        // One new plan per client per calendar day. Rewriting the plan already
+        // written is free — the cap is on how often a coach may start a new
+        // one, not on getting it right. Resets at local midnight rather than
+        // 24 hours after the last write, so "today's plan" means the same
+        // thing to the coach as it does to the calendar.
+        if (existingPlan.isEmpty()) {
+            requireDailyAllowance(coachProfileId, client.getId());
+        }
+
+        DietPlan plan = existingPlan
                 .orElseGet(() -> DietPlan.builder()
                         .client(client)
                         .coach(coach)
@@ -198,5 +210,24 @@ public class CoachDietPlanServiceImpl implements CoachDietPlanService {
 
     private String defaultTitle(String title, LocalDate planDate) {
         return (title == null || title.isBlank()) ? "Diet plan — " + planDate : title.trim();
+    }
+
+    /**
+     * Refuses a second new plan for the same client on the same calendar day.
+     *
+     * <p>Counted from midnight rather than as a rolling 24 hours: a plan
+     * written at 11:59pm frees the allowance one minute later, which is what
+     * "once a day" means to the person reading it. The message says when
+     * rather than only no, because a coach hitting this has not done anything
+     * wrong — they have finished for today.
+     */
+    private void requireDailyAllowance(Long coachProfileId, Long clientProfileId) {
+        LocalDateTime midnight = LocalDate.now().atStartOfDay();
+        if (dietPlanRepository.countCreatedByCoachForClientSince(
+                coachProfileId, clientProfileId, midnight) > 0) {
+            throw new ConflictException(
+                    "You've already written a diet plan for this client today."
+                    + " You can write the next one after midnight.");
+        }
     }
 }

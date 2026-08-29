@@ -35,10 +35,20 @@ public class ClassAttendanceAutoCompletionScheduler {
             LocalDateTime classEnd = registration.getClassSchedule().getClassDate()
                     .atTime(registration.getClassSchedule().getEndTime());
             if (classEnd.isBefore(cutoff)) {
-                classRegistrationService.markAttended(
-                        registration.getClassSchedule().getId(), registration.getClient().getId());
-                log.info("Auto-marked class registration {} attended (class ended {})",
-                        registration.getId(), classEnd);
+                // Per registration, so one that can't be completed — a class
+                // cancelled out from under it, a status changed by a concurrent
+                // request — doesn't abort the run and strand every candidate
+                // behind it until someone notices. Each markAttended opens its
+                // own transaction, so a failure rolls back only that row.
+                try {
+                    classRegistrationService.markAttended(
+                            registration.getClassSchedule().getId(), registration.getClient().getId());
+                    log.info("Auto-marked class registration {} attended (class ended {})",
+                            registration.getId(), classEnd);
+                } catch (RuntimeException ex) {
+                    log.warn("Could not auto-mark class registration {} attended: {}",
+                            registration.getId(), ex.getMessage());
+                }
             }
         }
     }

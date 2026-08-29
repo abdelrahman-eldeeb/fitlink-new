@@ -39,14 +39,11 @@ public class ClientGroceryListController {
         return ResponseEntity.ok(groceryService.getDay(clientProfileId, listDate));
     }
 
-    /** Client's own list for that day, created or replaced. */
-    @PutMapping("/days/{listDate}/list")
-    public ResponseEntity<GroceryListResponse> saveOwnList(
-            @PathVariable Long clientProfileId,
-            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate listDate,
-            @RequestBody SaveOwnGroceryListRequest request) {
-        return ResponseEntity.ok(groceryService.saveOwnList(clientProfileId, listDate, request));
-    }
+    /* Clients no longer write their own shopping lists — see the matching
+     * note in ClientDietPlanController. Ticking items off and marking a list
+     * complete stay: reporting what you bought from your coach's list is not
+     * the same as writing one.
+     */
 
     /** Tick one item off in the shop. The only write that also lands on a list
      *  the client's coach wrote — what they bought is theirs to report. */
@@ -62,23 +59,6 @@ public class ClientGroceryListController {
     public ResponseEntity<GroceryListResponse> markCompleted(
             @PathVariable Long clientProfileId, @PathVariable Long listId) {
         return ResponseEntity.ok(groceryService.markCompleted(clientProfileId, listId));
-    }
-
-    @DeleteMapping("/lists/{listId}")
-    public ResponseEntity<Void> deleteOwnList(
-            @PathVariable Long clientProfileId, @PathVariable Long listId) {
-        groceryService.deleteOwnList(clientProfileId, listId);
-        return ResponseEntity.noContent().build();
-    }
-
-    /** Copy a list onto a free day — the weekly shop, and what keeps an unused
-     *  day from meaning the list is lost. */
-    @PostMapping("/lists/{listId}/reuse")
-    public ResponseEntity<GroceryListResponse> reuse(
-            @PathVariable Long clientProfileId, @PathVariable Long listId,
-            @RequestBody ReuseGroceryListRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(groceryService.reuse(clientProfileId, listId, request));
     }
 
     @GetMapping("/requests")

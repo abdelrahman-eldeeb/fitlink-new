@@ -45,6 +45,23 @@ public class GlobalExceptionHandler {
      * login must not come back looking like a wrong password, or the caller
      * simply retries forever.
      */
+    /**
+     * A path no controller maps, answered as 404 rather than 500.
+     *
+     * <p>Spring falls through an unmatched request to static-resource handling,
+     * which raises NoResourceFoundException. Without this it landed on the
+     * catch-all below and every request to a URL that simply does not exist —
+     * a typo, an old client calling a removed endpoint — was reported as a
+     * server fault. It also logged a stack trace per hit, so a stale app
+     * build could fill the log with errors that were never this server's.
+     */
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoRoute(
+            org.springframework.web.servlet.resource.NoResourceFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ErrorResponse.of(404, "NOT_FOUND", "Not found."));
+    }
+
     @ExceptionHandler(TooManyRequestsException.class)
     public ResponseEntity<ErrorResponse> handleTooManyRequests(TooManyRequestsException ex) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)

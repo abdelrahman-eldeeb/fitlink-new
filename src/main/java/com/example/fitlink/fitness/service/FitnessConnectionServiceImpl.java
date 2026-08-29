@@ -149,11 +149,11 @@ public class FitnessConnectionServiceImpl implements FitnessConnectionService {
                     boolean available = provider != null && provider.isConfigured();
                     return existing
                             .map(c -> new ConnectionResponse(
-                                    type.name(), type.getKind().name(), true,
+                                    type.name(), true,
                                     Boolean.TRUE.equals(c.getNeedsReauth()),
                                     available, c.getConnectedAt(), c.getScopes()))
                             .orElseGet(() -> new ConnectionResponse(
-                                    type.name(), type.getKind().name(), false,
+                                    type.name(), false,
                                     false, available, null, null));
                 })
                 .toList();

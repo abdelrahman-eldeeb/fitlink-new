@@ -16,17 +16,13 @@ public final class FitnessDtos {
 
     public record ConnectionResponse(
             String provider,
-            /** ACTIVITY or WEARABLE — tells the app whether this feeds
-             *  "My Runs" or "My Health". */
-            String kind,
             boolean connected,
             /** True when a refresh was rejected: the user revoked access
              *  at the provider, or the refresh token expired. The app
              *  shows "reconnect" rather than failing silently later. */
             boolean needsReauth,
             /** False when this server has no credentials for the
-             *  provider at all (Garmin, until its developer-program
-             *  application is approved). */
+             *  provider at all. */
             boolean available,
             LocalDateTime connectedAt,
             String scopes

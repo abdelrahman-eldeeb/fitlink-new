@@ -62,8 +62,18 @@ public interface ClassRegistrationRepository extends JpaRepository<ClassRegistra
     /** Candidates for auto-attendance: still REGISTERED for a class that's
      *  already over (today or earlier). classDate+endTime aren't a single
      *  comparable timestamp column, so the precise "30 minutes past end"
-     *  cutoff is applied in Java against this bounded set, not in JPQL. */
-    @Query("SELECT r FROM ClassRegistration r WHERE r.status = 'REGISTERED' AND r.classSchedule.classDate <= :today")
+     *  cutoff is applied in Java against this bounded set, not in JPQL.
+     *
+     *  <p>The JOIN FETCHes are what make that Java step possible. The scheduler
+     *  reads this outside a transaction, so the rows come back detached; both
+     *  associations are LAZY, and touching classSchedule.classDate on a
+     *  detached proxy threw LazyInitializationException on every run. Fetching
+     *  them here means the cutoff comparison works on loaded data instead of a
+     *  dead proxy. Inner joins are correct — both FKs are NOT NULL. */
+    @Query("SELECT r FROM ClassRegistration r "
+            + "JOIN FETCH r.classSchedule schedule "
+            + "JOIN FETCH r.client "
+            + "WHERE r.status = 'REGISTERED' AND schedule.classDate <= :today")
     List<ClassRegistration> findRegisteredForClassesOnOrBefore(@Param("today") LocalDate today);
 
     /** Cash class registrations awaiting the gym's confirmation of receipt. */
