@@ -442,6 +442,20 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     @Transactional
+    public BookingResponse completeBookingAsCoach(Long bookingId, Long coachProfileId) {
+        Booking booking = findBooking(bookingId);
+        if (!booking.getCoach().getId().equals(coachProfileId)) {
+            throw new ConflictException("This booking doesn't belong to this coach.");
+        }
+        // Self-invocation, so the @Transactional on completeBooking is ignored —
+        // deliberately harmless here, because this method's own annotation is
+        // applied through the proxy and the delegate runs inside that same
+        // transaction. Splitting it across beans would buy nothing.
+        return completeBooking(bookingId, "COACH");
+    }
+
+    @Override
+    @Transactional
     public BookingResponse completeBooking(Long bookingId, String completedBy) {
         Booking booking = findBooking(bookingId);
         if (booking.getStatus() != BookingStatus.CONFIRMED)

@@ -7,6 +7,7 @@ import com.example.fitlink.booking.dto.BookingDtos.CreateBookingRequest;
 import com.example.fitlink.booking.dto.BookingDtos.ReassignCoachRequest;
 import com.example.fitlink.booking.dto.BookingDtos.SaveSessionNoteRequest;
 import com.example.fitlink.booking.dto.BookingDtos.SessionNoteResponse;
+import com.example.fitlink.auth.service.SessionOwnership;
 import com.example.fitlink.booking.service.BookingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,6 +22,7 @@ import java.util.List;
 public class BookingController {
 
     private final BookingService bookingService;
+    private final SessionOwnership sessionOwnership;
 
     /** US-05a */
     @PostMapping
@@ -56,36 +58,69 @@ public class BookingController {
         return ResponseEntity.ok(bookingService.cancelBooking(bookingId));
     }
 
-    /** US-58a — coach cancels a confirmed session they're booked for. */
+    /**
+     * US-58a — coach cancels a confirmed session they're booked for.
+     *
+     * <p>The service checks that {@code coachProfileId} is the booking's coach,
+     * but both halves used to come from the caller, so the booking's
+     * <em>client</em> satisfied it by passing the coach id they can already see
+     * on the booking. That bought them a coach-cancellation instead of their
+     * own: a full refund regardless of notice, a flat fee charged to the coach,
+     * and a strike toward the coach's admin-review flag. Pinned to the session.
+     */
     @PatchMapping("/{bookingId}/coach-cancel")
     public ResponseEntity<BookingResponse> coachCancel(
-            @PathVariable Long bookingId, @RequestParam Long coachProfileId) {
-        return ResponseEntity.ok(bookingService.coachCancelBooking(bookingId, coachProfileId));
+            @PathVariable Long bookingId,
+            @RequestParam(required = false) Long coachProfileId) {
+        return ResponseEntity.ok(bookingService.coachCancelBooking(
+                bookingId, sessionOwnership.requireOwnCoachProfile(coachProfileId)));
     }
 
-    /** completedBy is "COACH" (manual) or "SYSTEM" (auto-completion timeout); clients no longer self-complete. */
+    /**
+     * Marks a session done. Coach-only — clients no longer self-complete.
+     *
+     * <p>This had no ownership check at all, and completion is not a neutral
+     * act: it consumes a package credit and can charge the coach for a missing
+     * online plan. {@code completedBy} was a free string from the body, so a
+     * caller could also stamp "SYSTEM" on a manual completion and make it read
+     * as the auto-completion sweep. Nothing legitimate does that over HTTP —
+     * {@code BookingAutoCompletionScheduler} calls the service directly — so
+     * the value is pinned here rather than accepted.
+     */
     @PatchMapping("/{bookingId}/complete")
     public ResponseEntity<BookingResponse> complete(
             @PathVariable Long bookingId,
             @RequestBody(required = false) CompleteBookingRequest request) {
-        String completedBy = request != null && request.completedBy() != null ? request.completedBy() : "COACH";
-        return ResponseEntity.ok(bookingService.completeBooking(bookingId, completedBy));
+        Long actingCoach = sessionOwnership.requireOwnCoachProfile(null);
+        // null only for an admin, who has no coach profile to act as and keeps
+        // the explicit-addressing bypass they have everywhere else.
+        return ResponseEntity.ok(actingCoach == null
+                ? bookingService.completeBooking(bookingId, "COACH")
+                : bookingService.completeBookingAsCoach(bookingId, actingCoach));
     }
 
-    /** US-20 — coach-only private note, one per booking. */
+    /**
+     * US-20 — coach-only private note, one per booking.
+     *
+     * <p>Same claimed-id weakness as coach-cancel, and the note is private to
+     * the coach: the booking's client could pass the coach's id to read what
+     * was written about them, and to overwrite it.
+     */
     @PutMapping("/{bookingId}/session-note")
     public ResponseEntity<SessionNoteResponse> saveSessionNote(
             @PathVariable Long bookingId,
-            @RequestParam Long coachProfileId,
+            @RequestParam(required = false) Long coachProfileId,
             @RequestBody SaveSessionNoteRequest request) {
-        return ResponseEntity.ok(bookingService.saveSessionNote(bookingId, coachProfileId, request));
+        return ResponseEntity.ok(bookingService.saveSessionNote(
+                bookingId, sessionOwnership.requireOwnCoachProfile(coachProfileId), request));
     }
 
     @GetMapping("/{bookingId}/session-note")
     public ResponseEntity<SessionNoteResponse> getSessionNote(
             @PathVariable Long bookingId,
-            @RequestParam Long coachProfileId) {
-        return ResponseEntity.ok(bookingService.getSessionNote(bookingId, coachProfileId));
+            @RequestParam(required = false) Long coachProfileId) {
+        return ResponseEntity.ok(bookingService.getSessionNote(
+                bookingId, sessionOwnership.requireOwnCoachProfile(coachProfileId)));
     }
 
     /** "Random coach" gym-generated bookings awaiting the gym's confirmation. */

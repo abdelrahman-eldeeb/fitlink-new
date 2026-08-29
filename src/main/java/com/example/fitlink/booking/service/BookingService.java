@@ -29,8 +29,15 @@ public interface BookingService {
      *  client-initiated path which only penalizes lateness. */
     BookingResponse coachCancelBooking(Long bookingId, Long coachProfileId);
 
-    /** completedBy is "COACH" (manual) or "SYSTEM" (auto-completion timeout). */
+    /** completedBy is "COACH" (manual) or "SYSTEM" (auto-completion timeout).
+     *  Internal callers only — the scheduler and admin. Anything reachable by a
+     *  signed-in coach goes through {@link #completeBookingAsCoach} so the
+     *  booking is checked against whoever is actually asking. */
     BookingResponse completeBooking(Long bookingId, String completedBy);
+
+    /** The same, for a named coach completing their own session. Refuses a
+     *  booking that isn't theirs; completedBy is always "COACH". */
+    BookingResponse completeBookingAsCoach(Long bookingId, Long coachProfileId);
 
     /** US-20 — upsert-by-booking, coach-only. */
     SessionNoteResponse saveSessionNote(Long bookingId, Long coachProfileId, SaveSessionNoteRequest request);

@@ -1,6 +1,6 @@
 # FitLink — Handoff
 
-Rewritten **2026-08-25**, updated **2026-08-29**. Purpose: let a fresh session
+Rewritten **2026-08-25**, updated **2026-08-29** (§6a batch committed). Purpose: let a fresh session
 get productive without re-deriving the codebase. Supersedes the 2026-08-02
 version.
 
@@ -40,14 +40,25 @@ config (port 5175, points at backend 8081).
 
 ## 2. State of play
 
-The large batch this document used to warn about **has been committed**, as
-`a5f5e25` on `backend`. Sitting uncommitted on top of it now is the whole of
-§6a — roughly 35 backend files and 14 frontend files, plus two migrations. It
-is coherent and green (43 backend tests, frontend `tsc` and `vite build` clean)
-but **nothing in §6a is committed yet**, in either repo.
+**Both repos are committed and clean as of 2026-08-29.** Everything §6a
+describes now lives in two commits, verified green before each was made:
 
-Both repos have uncommitted work. Check `git status` in each before assuming
-the tree is clean.
+| Repo | Commit | Contents |
+|---|---|---|
+| backend | `861ff8f` | 38 files — session-derived identity, coach-only nutrition, the wearable removal, and the fixes listed in §6a |
+| frontend | `9edcc26` | 14 files — merged My Progress sections, `/client/workouts` deleted, coach deep-links, `RouteFallback` |
+
+Verified at commit time: 43 backend tests (0 failures), frontend `tsc --noEmit`
+and `vite build` clean, `check-i18n` at full en/ar parity.
+
+**The migrations are still the loose end.** `phase_ak` and `phase_al` are
+applied to the local DB only; committing the SQL did not run it anywhere else.
+Anything under §5 (the destroyed dev password hashes, the duplicated rate
+limiters, in-memory rate limiting) is also still live — being committed did not
+make it fixed.
+
+Still check `git status` in both before assuming the tree is clean; this line
+ages fast.
 
 ### Migrations applied to the local DB
 
@@ -225,7 +236,8 @@ a token that cannot be revoked makes suspension theatre.
 
 ### 6a. Closed since the last rewrite
 
-> Everything under this heading is **uncommitted** in both repos.
+> Everything under this heading is **committed** — backend `861ff8f`,
+> frontend `9edcc26`. See §2.
 
 #### The 2026-08-29 batch
 
@@ -336,7 +348,7 @@ in the same commit that adds a provider. That is why the count went 44 → 43.
 
 ---
 
-#### Earlier, still uncommitted
+#### Earlier in the same batch
 
 **The ownership long tail is done.** `OwnershipGuard` now covers 23 further path
 variables through a route-scoped dispatcher, backed by 24 new queries on
