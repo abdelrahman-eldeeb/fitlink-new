@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Apple, CalendarPlus, CheckCircle2, Copy, Trash2, UtensilsCrossed } from 'lucide-react'
+import { Apple, CalendarPlus, CheckCircle2 } from 'lucide-react'
 import { useFormat } from '../../lib/format'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -11,7 +11,7 @@ import { EmptyState } from '../../components/EmptyState'
 import { ErrorBanner } from '../../components/Spinner'
 import { SkeletonList } from '../../components/Skeleton'
 import { useToast } from '../../components/Toast'
-import { DietFoodEditor, DietFoodList, emptyFoodItem } from '../../components/DietFoodEditor'
+import { DietFoodList } from '../../components/DietFoodEditor'
 import { useAuth } from '../../context/AuthContext'
 import { nutritionApi } from '../../api/nutrition'
 import { GroceryPanel } from './Grocery'
@@ -64,7 +64,6 @@ function MealsPanel() {
   const [busy, setBusy] = useState(false)
 
   // Log-your-own editor
-  const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState('')
   const [notes, setNotes] = useState('')
   const [items, setItems] = useState<DietFoodItem[]>([])
@@ -75,8 +74,6 @@ function MealsPanel() {
   const [requestNote, setRequestNote] = useState('')
 
   // Copy-an-unused-day sheet
-  const [reusingPlan, setReusingPlan] = useState<DietPlanResponse | null>(null)
-  const [reuseDate, setReuseDate] = useState('')
 
   const reload = useCallback(() => setReloadKey(k => k + 1), [])
 
@@ -100,45 +97,6 @@ function MealsPanel() {
 
   const dayLabel = (iso: string) =>
     fmt.date(`${iso}T12:00:00`, { weekday: 'short', month: 'short', day: 'numeric' })
-
-  /** Seeds the editor from whatever is already on the day, so editing a log
-   *  starts from what was saved rather than from an empty form. */
-  function openEditor() {
-    const plan = day?.plan
-    setFormError(null)
-    setTitle(plan?.title ?? '')
-    setNotes(plan?.notes ?? '')
-    setItems(plan && plan.foodItems.length > 0
-      ? plan.foodItems.map(i => ({ ...i }))
-      : [emptyFoodItem(0)])
-    setEditing(true)
-  }
-
-  async function handleSaveLog() {
-    if (!profileId) return
-    const cleaned = items
-      .filter(i => i.name.trim())
-      .map((i, idx) => ({ ...i, name: i.name.trim(), orderIndex: idx }))
-    if (cleaned.length === 0) {
-      setFormError(t('client.diet.needFood'))
-      return
-    }
-    setBusy(true); setFormError(null)
-    try {
-      await nutritionApi.saveOwnPlan(profileId, selectedDate, {
-        title: title.trim() || null,
-        notes: notes.trim() || null,
-        foodItems: cleaned,
-      })
-      setEditing(false)
-      showToast(t('client.diet.logSaved'))
-      reload()
-    } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : t('client.diet.saveFailed'))
-    } finally {
-      setBusy(false)
-    }
-  }
 
   async function handleRequest() {
     if (!profileId) return
@@ -170,15 +128,6 @@ function MealsPanel() {
     } finally {
       setBusy(false)
     }
-  }
-
-  async function handleReuse() {
-    if (!profileId || !reusingPlan) return
-    const plan = reusingPlan
-    const target = reuseDate
-    setReusingPlan(null)
-    await run(() => nutritionApi.reuse(profileId, plan.id, target), 'client.diet.copied')
-    setSelectedDate(target)
   }
 
   const visible = plans.filter(p => p.bucket === tab)
@@ -225,27 +174,6 @@ function MealsPanel() {
                     <CheckCircle2 className="w-4 h-4 me-1.5" /> {t('client.diet.markComplete')}
                   </Button>
                 )}
-                {day.plan.editable && (
-                  <Button variant="ghost" className="h-10 px-4" onClick={openEditor}>
-                    {t('client.diet.editLog')}
-                  </Button>
-                )}
-                {day.plan.editable && (
-                  <Button variant="ghost" className="h-10 px-4" loading={busy}
-                    onClick={() => run(
-                      () => nutritionApi.deleteOwnPlan(profileId!, day.plan!.id),
-                      'client.diet.deleted')}>
-                    <Trash2 className="w-4 h-4 me-1.5" /> {t('common.delete')}
-                  </Button>
-                )}
-                {/* An unused day is frozen, but its food isn't lost — it can be
-                    put to work on a day that hasn't happened yet. */}
-                {day.plan.bucket === 'UNUSED' && (
-                  <Button variant="ghost" className="h-10 px-4"
-                    onClick={() => { setReusingPlan(day.plan!); setReuseDate(today) }}>
-                    <Copy className="w-4 h-4 me-1.5" /> {t('client.diet.copyToDay')}
-                  </Button>
-                )}
               </div>
               {day.plan.bucket === 'UNUSED' && (
                 <p className="text-xs text-ink-500 mt-2">{t('client.diet.unusedHint')}</p>
@@ -267,14 +195,12 @@ function MealsPanel() {
               </Button>
             </div>
           ) : (
-            /* An empty day is the fork the whole screen is built around:
-               the coach's plan, or your own food. */
+            /* An empty day now has one route out: ask the coach. Logging your
+               own food was removed — a diet plan is something a packaged,
+               nutrition-approved coach prescribes. */
             <div className="mt-3">
               <p className="text-sm text-ink-500">{t('client.diet.emptyDay')}</p>
               <div className="flex flex-wrap gap-2 mt-3">
-                <Button className="h-10 px-4" onClick={openEditor}>
-                  <UtensilsCrossed className="w-4 h-4 me-1.5" /> {t('client.diet.logMyOwn')}
-                </Button>
                 {day?.eligibleClientPackageId ? (
                   <Button variant="ghost" className="h-10 px-4" onClick={() => setRequesting(true)}>
                     <CalendarPlus className="w-4 h-4 me-1.5" />
@@ -336,47 +262,6 @@ function MealsPanel() {
         )}
       </div>
 
-      {/* ── Log-your-own sheet ───────────────────────────────────────────── */}
-      {editing && (
-        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <div className="bg-surface rounded-card w-full p-5 max-h-[85vh] overflow-y-auto">
-            <p className="font-semibold text-ink-900 mb-1">
-              {t('client.diet.logTitle', { date: dayLabel(selectedDate) })}
-            </p>
-            <p className="text-xs text-ink-500 mb-3">
-              {selectedDate < today ? t('client.diet.logPastHint') : t('client.diet.logHint')}
-            </p>
-
-            <TextField label={t('client.diet.dayTitle')} value={title}
-              onChange={e => setTitle(e.target.value)}
-              placeholder={t('client.diet.dayTitlePlaceholder')} />
-            <div className="mt-3">
-              <TextArea label={t('client.diet.dayNotes')} value={notes}
-                onChange={e => setNotes(e.target.value)} />
-            </div>
-
-            <div className="mt-3">
-              <DietFoodEditor items={items} onChange={setItems} />
-            </div>
-
-            {formError && (
-              <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mt-3">
-                {formError}
-              </div>
-            )}
-            <div className="flex gap-2 mt-4">
-              <Button variant="ghost" className="flex-1 h-11"
-                onClick={() => { setEditing(false); setFormError(null) }}>
-                {t('common.cancel')}
-              </Button>
-              <Button className="flex-1 h-11" loading={busy} onClick={handleSaveLog}>
-                {busy ? t('common.saving') : t('client.diet.saveLog')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* ── Ask-my-coach sheet ───────────────────────────────────────────── */}
       {requesting && (
         <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
@@ -394,27 +279,6 @@ function MealsPanel() {
               </Button>
               <Button className="flex-1 h-11" loading={busy} onClick={handleRequest}>
                 {t('client.diet.sendRequest')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Copy-an-unused-day sheet ─────────────────────────────────────── */}
-      {reusingPlan && (
-        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <div className="bg-surface rounded-card w-full p-5">
-            <p className="font-semibold text-ink-900 mb-1">{t('client.diet.copyTitle')}</p>
-            <p className="text-xs text-ink-500 mb-3">{t('client.diet.copyHint')}</p>
-            <TextField label={t('client.diet.copyTo')} type="date" min={today} value={reuseDate}
-              onChange={e => setReuseDate(e.target.value)} />
-            <div className="flex gap-2 mt-4">
-              <Button variant="ghost" className="flex-1 h-11" onClick={() => setReusingPlan(null)}>
-                {t('common.cancel')}
-              </Button>
-              <Button className="flex-1 h-11" loading={busy} disabled={!reuseDate}
-                onClick={handleReuse}>
-                {t('client.diet.copyConfirm')}
               </Button>
             </div>
           </div>

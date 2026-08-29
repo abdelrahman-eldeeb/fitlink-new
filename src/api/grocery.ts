@@ -23,12 +23,6 @@ export const groceryApi = {
   getDay: (clientProfileId: number, listDate: string) =>
     api.get<GroceryDayResponse>(`/api/clients/${clientProfileId}/grocery/days/${listDate}`),
 
-  saveOwnList: (clientProfileId: number, listDate: string, req: SaveOwnGroceryListRequest) =>
-    api.put<GroceryListResponse>(
-      `/api/clients/${clientProfileId}/grocery/days/${listDate}/list`, req),
-
-  /** Tick one item off in the shop. Works on a coach's list too — the whole
-   *  list comes back, so the progress count never has to be guessed at. */
   setItemPurchased: (clientProfileId: number, listId: number, itemId: number, purchased: boolean) =>
     api.patch<GroceryListResponse>(
       `/api/clients/${clientProfileId}/grocery/lists/${listId}/items/${itemId}/purchased`,
@@ -37,14 +31,6 @@ export const groceryApi = {
   markCompleted: (clientProfileId: number, listId: number) =>
     api.patch<GroceryListResponse>(
       `/api/clients/${clientProfileId}/grocery/lists/${listId}/complete`, {}),
-
-  deleteOwnList: (clientProfileId: number, listId: number) =>
-    api.delete<void>(`/api/clients/${clientProfileId}/grocery/lists/${listId}`),
-
-  /** Copy a list onto a free day — the weekly shop, without the retyping. */
-  reuse: (clientProfileId: number, listId: number, targetDate: string) =>
-    api.post<GroceryListResponse>(
-      `/api/clients/${clientProfileId}/grocery/lists/${listId}/reuse`, { targetDate }),
 
   listRequests: (clientProfileId: number) =>
     api.get<GroceryListRequestResponse[]>(`/api/clients/${clientProfileId}/grocery/requests`),

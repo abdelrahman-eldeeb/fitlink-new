@@ -1,4 +1,5 @@
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom'
+import { NotFound, RouteError } from '../pages/RouteFallback'
 import { ProtectedRoute } from '../components/ProtectedRoute'
 import { useAuth } from '../context/AuthContext'
 
@@ -26,7 +27,6 @@ import { ClientMyBookings } from '../pages/client/MyBookings'
 import { ClientGymDetail } from '../pages/client/GymDetail'
 import { ClientGymTour } from '../pages/client/GymTour'
 import { ClientHealth } from '../pages/client/Health'
-import { ClientWorkouts } from '../pages/client/Workouts'
 import { ClientDiet } from '../pages/client/Diet'
 import { ClientReports } from '../pages/client/Reports'
 import { MyPasses } from '../pages/client/MyPasses'
@@ -99,15 +99,20 @@ import { AdminTopPerformers } from '../pages/admin/TopPerformers'
 import { AdminHeroSlides } from '../pages/admin/HeroSlides'
 import { AdminGymTours } from '../pages/admin/GymTours'
 
+/* Every top-level branch gets the same errorElement, so a throw anywhere
+   renders a page a person can read instead of React Router's developer panel.
+   Attached per branch rather than once at the root because an error inside a
+   role area should still be caught when that area's own element is what
+   failed. */
 const router = createBrowserRouter([
-  { path: '/', element: <Welcome /> },
-  { path: '/welcome', element: <Welcome /> },
-  { path: '/login', element: <Login /> },
-  { path: '/forgot-password', element: <ForgotPassword /> },
-  { path: '/reset-password', element: <ResetPassword /> },
-  { path: '/register/client', element: <RegisterClient /> },
-  { path: '/register/coach', element: <RegisterCoach /> },
-  { path: '/register/gym', element: <RegisterGym /> },
+  { path: '/', element: <Welcome />, errorElement: <RouteError /> },
+  { path: '/welcome', element: <Welcome />, errorElement: <RouteError /> },
+  { path: '/login', element: <Login />, errorElement: <RouteError /> },
+  { path: '/forgot-password', element: <ForgotPassword />, errorElement: <RouteError /> },
+  { path: '/reset-password', element: <ResetPassword />, errorElement: <RouteError /> },
+  { path: '/register/client', element: <RegisterClient />, errorElement: <RouteError /> },
+  { path: '/register/coach', element: <RegisterCoach />, errorElement: <RouteError /> },
+  { path: '/register/gym', element: <RegisterGym />, errorElement: <RouteError /> },
 
   /*
    * Where a scanned QR lands. Top-level and outside every role layout on
@@ -119,11 +124,12 @@ const router = createBrowserRouter([
    * stripped from the address bar before the request goes out, so it never
    * reaches an access log or browser history.
    */
-  { path: '/qr/:token', element: <VerifyScan /> },
-  { path: '/qr', element: <VerifyScan /> },
+  { path: '/qr/:token', element: <VerifyScan />, errorElement: <RouteError /> },
+  { path: '/qr', element: <VerifyScan />, errorElement: <RouteError /> },
 
   {
     path: '/client',
+    errorElement: <RouteError />,
     element: (
       <ProtectedRoute role="CLIENT">
         <ClientLayout />
@@ -145,7 +151,6 @@ const router = createBrowserRouter([
       { path: 'gym/:gymId',                    element: <ClientGymDetail /> },
       { path: 'gym/:gymId/tour',               element: <ClientGymTour /> },
       { path: 'health',                        element: <ClientHealth /> },
-      { path: 'workouts',                      element: <ClientWorkouts /> },
       { path: 'diet',                          element: <ClientDiet /> },
       /* Not a second screen — the diet screen opened on its groceries tab,
          so old links and notifications still land somewhere real. */
@@ -161,11 +166,16 @@ const router = createBrowserRouter([
       { path: 'perks',                         element: <ClientPerks /> },
       { path: 'profile',                       element: <ClientProfile /> },
       { path: 'edit-profile',                  element: <ClientEditProfile /> },
+
+      // Unknown path inside this area — rendered in the layout so the
+      // person keeps their nav and is one tap from somewhere real.
+      { path: '*', element: <NotFound /> },
     ],
   },
 
   {
     path: '/coach',
+    errorElement: <RouteError />,
     element: (
       <ProtectedRoute role="COACH">
         <CoachLayout />
@@ -194,11 +204,16 @@ const router = createBrowserRouter([
       { path: 'earnings',                        element: <CoachEarnings /> },
       { path: 'penalty-pay',                     element: <PenaltyPay payer="COACH" /> },
       { path: 'profile',                         element: <CoachProfile /> },
+
+      // Unknown path inside this area — rendered in the layout so the
+      // person keeps their nav and is one tap from somewhere real.
+      { path: '*', element: <NotFound /> },
     ],
   },
 
   {
     path: '/gym',
+    errorElement: <RouteError />,
     element: (
       <ProtectedRoute role="GYM_MANAGER">
         <GymLayout />
@@ -222,11 +237,16 @@ const router = createBrowserRouter([
       { path: 'tour',           element: <GymTour /> },
       { path: 'penalty-pay',    element: <PenaltyPay payer="GYM" /> },
       { path: 'profile',        element: <GymProfile /> },
+
+      // Unknown path inside this area — rendered in the layout so the
+      // person keeps their nav and is one tap from somewhere real.
+      { path: '*', element: <NotFound /> },
     ],
   },
 
   {
     path: '/admin',
+    errorElement: <RouteError />,
     element: (
       <ProtectedRoute role="ADMIN">
         <AdminLayout />
@@ -253,8 +273,16 @@ const router = createBrowserRouter([
       { path: 'hero-slides',  element: <AdminHeroSlides /> },
       { path: 'gym-tours',    element: <AdminGymTours /> },
       { path: 'create-admin', element: <AdminCreateAdmin /> },
+
+      // Unknown path inside this area — rendered in the layout so the
+      // person keeps their nav and is one tap from somewhere real.
+      { path: '*', element: <NotFound /> },
     ],
   },
+
+  // Anything that matched no branch above — a bad URL outside every role area,
+  // or one belonging to a role this person isn't signed in as.
+  { path: '*', element: <NotFound />, errorElement: <RouteError /> },
 ])
 
 export function AppRouter() {

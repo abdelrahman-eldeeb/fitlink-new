@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CalendarPlus, CheckCircle2, Copy, ShoppingBasket, ShoppingCart, Trash2 } from 'lucide-react'
+import { CalendarPlus, CheckCircle2, ShoppingBasket } from 'lucide-react'
 import { useFormat } from '../../lib/format'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -61,7 +61,6 @@ export function GroceryPanel() {
   const [busy, setBusy] = useState(false)
 
   // Write-your-own editor
-  const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState('')
   const [notes, setNotes] = useState('')
   const [items, setItems] = useState<ShoppingItem[]>([])
@@ -72,7 +71,6 @@ export function GroceryPanel() {
   const [requestNote, setRequestNote] = useState('')
 
   // Copy-onto-another-day sheet
-  const [reusingList, setReusingList] = useState<GroceryListResponse | null>(null)
   const [reuseDate, setReuseDate] = useState('')
 
   const reload = useCallback(() => setReloadKey(k => k + 1), [])
@@ -98,44 +96,6 @@ export function GroceryPanel() {
   const dayLabel = (iso: string) =>
     fmt.date(`${iso}T12:00:00`, { weekday: 'short', month: 'short', day: 'numeric' })
 
-  /** Seeds the editor from whatever is already on the day, so editing starts
-   *  from what was saved rather than from an empty form. */
-  function openEditor() {
-    const list = day?.list
-    setFormError(null)
-    setTitle(list?.title ?? '')
-    setNotes(list?.notes ?? '')
-    setItems(list && list.items.length > 0
-      ? list.items.map(i => ({ ...i }))
-      : [emptyShoppingItem(0)])
-    setEditing(true)
-  }
-
-  async function handleSaveList() {
-    if (!profileId) return
-    const cleaned = items
-      .filter(i => i.name.trim())
-      .map((i, idx) => ({ ...i, name: i.name.trim(), orderIndex: idx }))
-    if (cleaned.length === 0) {
-      setFormError(t('grocery.needItem'))
-      return
-    }
-    setBusy(true); setFormError(null)
-    try {
-      await groceryApi.saveOwnList(profileId, selectedDate, {
-        title: title.trim() || null,
-        notes: notes.trim() || null,
-        items: cleaned,
-      })
-      setEditing(false)
-      showToast(t('grocery.listSaved'))
-      reload()
-    } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : t('grocery.saveFailed'))
-    } finally {
-      setBusy(false)
-    }
-  }
 
   /**
    * Ticking an item swaps in the whole list the server sends back rather than
@@ -190,14 +150,6 @@ export function GroceryPanel() {
     }
   }
 
-  async function handleReuse() {
-    if (!profileId || !reusingList) return
-    const list = reusingList
-    const target = reuseDate
-    setReusingList(null)
-    await run(() => groceryApi.reuse(profileId, list.id, target), 'grocery.copied')
-    setSelectedDate(target)
-  }
 
   const visible = lists.filter(l => l.bucket === tab)
   const today = isoDate(new Date())
@@ -251,25 +203,6 @@ export function GroceryPanel() {
                     <CheckCircle2 className="w-4 h-4 me-1.5" /> {t('grocery.markShopped')}
                   </Button>
                 )}
-                {day.list.editable && (
-                  <Button variant="ghost" className="h-10 px-4" onClick={openEditor}>
-                    {t('grocery.editList')}
-                  </Button>
-                )}
-                {day.list.editable && (
-                  <Button variant="ghost" className="h-10 px-4" loading={busy}
-                    onClick={() => run(
-                      () => groceryApi.deleteOwnList(profileId!, day.list!.id),
-                      'grocery.deleted')}>
-                    <Trash2 className="w-4 h-4 me-1.5" /> {t('common.delete')}
-                  </Button>
-                )}
-                {/* Copying is offered on any list, not only an unused one — a
-                    weekly shop is the same list again next Saturday. */}
-                <Button variant="ghost" className="h-10 px-4"
-                  onClick={() => { setReusingList(day.list!); setReuseDate(today) }}>
-                  <Copy className="w-4 h-4 me-1.5" /> {t('grocery.copyToDay')}
-                </Button>
               </div>
               {day.list.bucket === 'UNUSED' && (
                 <p className="text-xs text-ink-500 mt-2">{t('grocery.unusedHint')}</p>
@@ -291,14 +224,11 @@ export function GroceryPanel() {
               </Button>
             </div>
           ) : (
-            /* An empty day is the fork the whole screen is built around: the
-               coach's list, or your own. */
+            /* An empty day now has one route out: ask the coach. Writing your
+               own list was removed alongside the client's own diet log. */
             <div className="mt-3">
               <p className="text-sm text-ink-500">{t('grocery.emptyDay')}</p>
               <div className="flex flex-wrap gap-2 mt-3">
-                <Button className="h-10 px-4" onClick={openEditor}>
-                  <ShoppingCart className="w-4 h-4 me-1.5" /> {t('grocery.writeMyOwn')}
-                </Button>
                 {day?.eligibleClientPackageId ? (
                   <Button variant="ghost" className="h-10 px-4" onClick={() => setRequesting(true)}>
                     <CalendarPlus className="w-4 h-4 me-1.5" />
@@ -366,46 +296,6 @@ export function GroceryPanel() {
       </div>
 
       {/* ── Write-your-own sheet ─────────────────────────────────────────── */}
-      {editing && (
-        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <div className="bg-surface rounded-card w-full p-5 max-h-[85vh] overflow-y-auto">
-            <p className="font-semibold text-ink-900 mb-1">
-              {t('grocery.listTitle', { date: dayLabel(selectedDate) })}
-            </p>
-            <p className="text-xs text-ink-500 mb-3">
-              {selectedDate < today ? t('grocery.listPastHint') : t('grocery.listHint')}
-            </p>
-
-            <TextField label={t('grocery.dayTitle')} value={title}
-              onChange={e => setTitle(e.target.value)}
-              placeholder={t('grocery.dayTitlePlaceholder')} />
-            <div className="mt-3">
-              <TextArea label={t('grocery.dayNotes')} value={notes}
-                onChange={e => setNotes(e.target.value)} />
-            </div>
-
-            <div className="mt-3">
-              <GroceryItemEditor items={items} onChange={setItems} />
-            </div>
-
-            {formError && (
-              <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mt-3">
-                {formError}
-              </div>
-            )}
-            <div className="flex gap-2 mt-4">
-              <Button variant="ghost" className="flex-1 h-11"
-                onClick={() => { setEditing(false); setFormError(null) }}>
-                {t('common.cancel')}
-              </Button>
-              <Button className="flex-1 h-11" loading={busy} onClick={handleSaveList}>
-                {busy ? t('common.saving') : t('grocery.saveList')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* ── Ask-my-coach sheet ───────────────────────────────────────────── */}
       {requesting && (
         <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
@@ -430,25 +320,6 @@ export function GroceryPanel() {
       )}
 
       {/* ── Copy-onto-another-day sheet ──────────────────────────────────── */}
-      {reusingList && (
-        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <div className="bg-surface rounded-card w-full p-5">
-            <p className="font-semibold text-ink-900 mb-1">{t('grocery.copyTitle')}</p>
-            <p className="text-xs text-ink-500 mb-3">{t('grocery.copyHint')}</p>
-            <TextField label={t('grocery.copyTo')} type="date" min={today} value={reuseDate}
-              onChange={e => setReuseDate(e.target.value)} />
-            <div className="flex gap-2 mt-4">
-              <Button variant="ghost" className="flex-1 h-11" onClick={() => setReusingList(null)}>
-                {t('common.cancel')}
-              </Button>
-              <Button className="flex-1 h-11" loading={busy} disabled={!reuseDate}
-                onClick={handleReuse}>
-                {t('grocery.copyConfirm')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

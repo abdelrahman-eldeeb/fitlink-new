@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Apple, Clock, Files, Lock, Plus } from 'lucide-react'
 import { useFormat } from '../../lib/format'
 import { TopHeader } from '../../components/TopHeader'
@@ -44,6 +44,11 @@ interface TemplateDraft {
   items: DietFoodItem[]
 }
 
+function isoToday() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 export function CoachDietPlans() {
   const { t } = useTranslation()
   const fmt = useFormat()
@@ -62,6 +67,26 @@ export function CoachDietPlans() {
 
   const [draft, setDraft] = useState<Draft | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+
+  /* Deep link from My Clients: ?clientProfileId=&clientName= opens a blank
+     draft for that client straight away. The coach picks the client on the
+     screen they were already looking at, rather than arriving here and
+     hunting for the same name in a list. Consumed once — the params are
+     cleared so a refresh doesn't reopen a draft the coach dismissed. */
+  const [searchParams, setSearchParams] = useSearchParams()
+  useEffect(() => {
+    const id = Number(searchParams.get('clientProfileId'))
+    if (!id) return
+    setDraft({
+      clientProfileId: id,
+      clientName: searchParams.get('clientName') ?? '',
+      planDate: isoToday(),
+      title: '',
+      notes: '',
+      items: [emptyFoodItem(0)],
+    })
+    setSearchParams({}, { replace: true })
+  }, [searchParams, setSearchParams])
 
   const [templateDraft, setTemplateDraft] = useState<TemplateDraft | null>(null)
   const [templateError, setTemplateError] = useState<string | null>(null)

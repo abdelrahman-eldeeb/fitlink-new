@@ -23,21 +23,9 @@ export const nutritionApi = {
   getDay: (clientProfileId: number, planDate: string) =>
     api.get<DietDayResponse>(`/api/clients/${clientProfileId}/diet/days/${planDate}`),
 
-  saveOwnPlan: (clientProfileId: number, planDate: string, req: SaveOwnDietPlanRequest) =>
-    api.put<DietPlanResponse>(
-      `/api/clients/${clientProfileId}/diet/days/${planDate}/log`, req),
-
   markCompleted: (clientProfileId: number, planId: number) =>
     api.patch<DietPlanResponse>(
       `/api/clients/${clientProfileId}/diet/plans/${planId}/complete`, {}),
-
-  deleteOwnPlan: (clientProfileId: number, planId: number) =>
-    api.delete<void>(`/api/clients/${clientProfileId}/diet/plans/${planId}`),
-
-  /** Copy an unused day's food onto a free future day. */
-  reuse: (clientProfileId: number, planId: number, targetDate: string) =>
-    api.post<DietPlanResponse>(
-      `/api/clients/${clientProfileId}/diet/plans/${planId}/reuse`, { targetDate }),
 
   listRequests: (clientProfileId: number) =>
     api.get<DietPlanRequestResponse[]>(`/api/clients/${clientProfileId}/diet/requests`),

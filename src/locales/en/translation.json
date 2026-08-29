@@ -298,7 +298,7 @@
       },
       "diet": {
         "title": "My diet",
-        "subtitle": "Coach plans and your own food log"
+        "subtitle": "Plans your coach has written for you"
       },
       "grocery": {
         "title": "My groceries",
@@ -554,7 +554,8 @@
       "notesOptional": "Notes (optional)",
       "howDidItFeel": "How did it feel?",
       "addExercise": "Add exercise",
-      "saveLog": "Save Log"
+      "saveLog": "Save Log",
+      "logPrefilledHint": "Filled in from your coach's plan. Change the sets, reps and weight to what you actually did, and add or remove exercises."
     },
     "explore": {
       "tab": {
@@ -714,8 +715,11 @@
       "noNotesHint": "Jot down how you're feeling, injuries, or anything your coach should know.",
       "addANote": "Add a note",
       "upcomingWorkouts": "Upcoming Workouts",
+      "workoutsSection": "Workouts",
       "noPlans": "No plans yet",
       "noPlansHint": "Your coach hasn't assigned one for any of your sessions yet.",
+      "noCompletedWorkouts": "No completed workouts yet",
+      "noCompletedWorkoutsHint": "Once you log a session, it shows up here.",
       "inProgress": "In progress",
       "loggedOn": "Logged {{date}}",
       "downloadAttachment": "Download attachment"
@@ -759,7 +763,6 @@
       "subtitle": "One plan a day — your coach’s, or your own",
       "pickDay": "Choose a day",
       "emptyDay": "Nothing planned for this day yet.",
-      "logMyOwn": "Log my own food",
       "askCoach": "Ask {{name}}",
       "fromCoach": "From {{name}}",
       "ownLog": "Your own log",
@@ -1243,7 +1246,9 @@
       "purchasedOption": "{{name}} — purchased {{date}}",
       "viewProfile": "View profile →",
       "noActivePackage": "No active packages",
-      "noCompletedPackage": "No completed packages"
+      "noCompletedPackage": "No completed packages",
+      "writeDietPlan": "Diet plan",
+      "writeGroceryList": "Grocery list"
     },
     "templates": {
       "title": "Workout Templates",
@@ -1997,7 +2002,6 @@
     "subtitle": "One list a day — your coach's, or your own",
     "pickDay": "Choose a day",
     "emptyDay": "Nothing to buy on this day yet.",
-    "writeMyOwn": "Write my own list",
     "askCoach": "Ask {{name}}",
     "fromCoach": "From {{name}}",
     "ownList": "Your own list",
@@ -2403,5 +2407,15 @@
         "body": "{{client}} asked you for a workout plan for their online session on {{date}}."
       }
     }
+  },
+  "notFound": {
+    "title": "This page doesn’t exist",
+    "body": "The link may be out of date, or the address may have a typo in it.",
+    "goHome": "Go to home",
+    "goSignIn": "Sign in"
+  },
+  "routeError": {
+    "title": "Something went wrong",
+    "body": "This screen couldn’t load. Try again, and if it keeps happening let us know."
   }
 }

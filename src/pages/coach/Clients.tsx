@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { Users } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Apple, ShoppingCart, Users } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
+import { Button } from '../../components/Button'
 import { EmptyState } from '../../components/EmptyState'
 import { SectionBody } from '../../components/SectionBody'
 import { ClientSearchField, LifecycleFilter } from '../../components/ListFilters'
@@ -49,6 +50,7 @@ export function CoachClients() {
   const { t } = useTranslation()
   const fmt = useFormat()
   const { profileId } = useAuth()
+  const navigate = useNavigate()
   const [selectedPackageByClient, setSelectedPackageByClient] = useState<Record<number, number>>({})
   const [query, setQuery] = useState('')
   const [lifecycle, setLifecycle] = useState<Lifecycle>('active')
@@ -128,6 +130,30 @@ export function CoachClients() {
                           {t('filters.expiringSoon')}
                         </span>
                       )}
+                    </div>
+
+                    {/* Writing nutrition starts from the client, not from a
+                        list of names on another screen. Only on active
+                        packages — a finished package buys nothing more.
+                        preventDefault stops the surrounding card Link from
+                        also firing and sending the coach to the profile. */}
+                    <div className="flex gap-2 mt-3">
+                      <Button variant="ghost" className="h-9 px-3 flex-1"
+                        onClick={e => {
+                          e.preventDefault(); e.stopPropagation()
+                          navigate(`/coach/diet-plans?clientProfileId=${p.clientProfileId}`
+                            + `&clientName=${encodeURIComponent(p.clientFullName)}`)
+                        }}>
+                        <Apple className="w-4 h-4 me-1.5" /> {t('coach.clients.writeDietPlan')}
+                      </Button>
+                      <Button variant="ghost" className="h-9 px-3 flex-1"
+                        onClick={e => {
+                          e.preventDefault(); e.stopPropagation()
+                          navigate(`/coach/grocery-lists?clientProfileId=${p.clientProfileId}`
+                            + `&clientName=${encodeURIComponent(p.clientFullName)}`)
+                        }}>
+                        <ShoppingCart className="w-4 h-4 me-1.5" /> {t('coach.clients.writeGroceryList')}
+                      </Button>
                     </div>
                   </Card>
                 </Link>
