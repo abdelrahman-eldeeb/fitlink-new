@@ -68,6 +68,13 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of(429, "TOO_MANY_REQUESTS", ex.getMessage()));
     }
 
+    /** A feature is off or unconfigured in this deployment -> HTTP 503. */
+    @ExceptionHandler(ServiceUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleServiceUnavailable(ServiceUnavailableException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(ErrorResponse.of(503, "SERVICE_UNAVAILABLE", ex.getMessage()));
+    }
+
     /** Malformed input (e.g. an enum string that doesn't match any value) -> HTTP 400. */
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleBadRequest(IllegalArgumentException ex) {

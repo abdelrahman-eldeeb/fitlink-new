@@ -66,20 +66,77 @@ interface PasswordResetTokenRepository extends JpaRepository<PasswordResetToken,
 
 record ForgotPasswordRequest(String email) {}
 
+/**
+ * @param message   deliberately identical for every outcome — see
+ *                  {@link PasswordResetService#requestReset}
+ * @param resetToken <b>null in any real deployment.</b> Populated only when
+ *                  {@code fitlink.security.password-reset-expose-token} is
+ *                  explicitly switched on, which is a local-development
+ *                  affordance and nothing else: an endpoint that hands the
+ *                  reset token to whoever asks is account takeover by request.
+ *                  The field is kept rather than deleted so the dev path has
+ *                  somewhere to put the token, and so its absence in a
+ *                  production response is visible rather than implicit.
+ */
 record ForgotPasswordResponse(
         String message,
-        /**
-         * The reset token is returned here so the app can be tested without
-         * an SMTP server. In production, remove this field and email the link
-         * instead (see PasswordResetService.sendEmail placeholder below).
-         *
-         * The reset URL the client should navigate to:
-         *   /reset-password?token=<this value>
-         */
         String resetToken
 ) {}
 
 record ResetPasswordRequest(String token, String newPassword) {}
+
+// ─── Delivery ─────────────────────────────────────────────────────────────────
+
+/**
+ * How a reset token reaches the person who asked for it.
+ *
+ * <p>Split out as a seam because it is the one piece that is genuinely
+ * missing: there is no SMTP anywhere in this application (see HANDOFF §6).
+ * Wiring real mail means providing another implementation of this interface
+ * whose {@link #isConfigured()} returns true — no change to the service, the
+ * controller, or the enumeration-safe response shape.
+ */
+interface PasswordResetDelivery {
+
+    /**
+     * Whether this deployment can actually get a token to a user.
+     *
+     * <p>The service refuses to mint a token when nothing can deliver it.
+     * Minting one anyway would invalidate the user's previous link, write a
+     * row nobody can use, and let the app claim it sent an email it cannot
+     * send.
+     */
+    boolean isConfigured();
+
+    void deliver(User user, String token, String resetUrl);
+}
+
+/**
+ * The no-mail default: reports itself unconfigured, so password reset is
+ * inert until somebody wires a real channel.
+ *
+ * <p>It deliberately does <em>not</em> log the token. A token in a log file is
+ * a smaller leak than a token in an HTTP response, but it is still a
+ * credential sitting in plain text wherever logs are shipped, and "we only
+ * logged it" is how that ends up somewhere it should not be.
+ */
+@org.springframework.stereotype.Component
+class UnconfiguredPasswordResetDelivery implements PasswordResetDelivery {
+
+    private static final org.slf4j.Logger log =
+            org.slf4j.LoggerFactory.getLogger(UnconfiguredPasswordResetDelivery.class);
+
+    @Override
+    public boolean isConfigured() {
+        return false;
+    }
+
+    @Override
+    public void deliver(User user, String token, String resetUrl) {
+        log.warn("Password reset requested for user {} but no delivery channel is configured; "
+                + "nothing was sent and no token was issued.", user.getId());
+    }
+}
 
 // ─── Service ──────────────────────────────────────────────────────────────────
 
@@ -92,40 +149,107 @@ class PasswordResetService {
     private final PasswordResetTokenRepository tokenRepository;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final PasswordResetDelivery delivery;
+
+    /**
+     * Off by default, and the default is the only safe one — see
+     * {@link #requestReset}. Switch it on for local development, where there
+     * is no mail server and the alternative is being unable to test the flow
+     * at all. Anything reachable from outside localhost must leave it off.
+     */
+    @org.springframework.beans.factory.annotation.Value(
+            "${fitlink.security.password-reset-expose-token:false}")
+    private boolean exposeTokenInResponse;
+
+    @org.springframework.beans.factory.annotation.Value(
+            "${fitlink.frontend.base-url:http://localhost:5173}")
+    private String frontendBaseUrl;
+
+    /** One message for every outcome. See {@link #requestReset}. */
+    private static final String GENERIC_MESSAGE =
+            "If an account with that email exists, a password reset link has been sent.";
 
     private static final Pattern PASSWORD_PATTERN =
             Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z\\d]).{9,}$");
 
+    private static final org.slf4j.Logger log =
+            org.slf4j.LoggerFactory.getLogger(PasswordResetService.class);
+
+    /**
+     * Says so loudly at boot, because the whole risk of this flag is somebody
+     * setting it once for local testing and never noticing it followed them
+     * into a deployed environment.
+     */
+    @jakarta.annotation.PostConstruct
+    void warnIfTokenExposureEnabled() {
+        if (exposeTokenInResponse) {
+            log.warn("SECURITY: fitlink.security.password-reset-expose-token is ON — "
+                    + "/api/auth/forgot-password returns reset tokens in its response. "
+                    + "This is for local development only; anyone who can name an email "
+                    + "address can take that account. Turn it off before deploying.");
+        }
+    }
+
+    /**
+     * The response is byte-for-byte identical whatever happens: account found,
+     * account absent, token issued, token not issued.
+     *
+     * <h2>What was wrong before</h2>
+     * The two branches claimed to be enumeration-safe and were not. A missing
+     * account returned "If an account with that email exists…" with a null
+     * token; a real one returned "Reset token issued. Navigate to…" with the
+     * token in the body. Either half of that pair — the message or the
+     * presence of the field — tells an unauthenticated caller whether an
+     * address is registered, which is the exact thing the comment said it
+     * prevented.
+     *
+     * <p>And the token itself was handed back over HTTP on a <b>public</b>
+     * endpoint, so anyone who could name an email address could take the
+     * account: ask for the token, then post it to /reset-password. That is not
+     * a shortcut around missing SMTP, it is a credential vending machine, and
+     * it is the reason nothing here mints a token unless something can
+     * actually deliver it.
+     */
     @Transactional
     public ForgotPasswordResponse requestReset(String email) {
-        // Same vague message whether or not the email exists — prevents
-        // using this endpoint to enumerate registered addresses.
-        Optional<User> userOpt = userRepository.findByEmail(email);
-        if (userOpt.isEmpty()) {
-            // Still return a success-looking response to avoid enumeration.
-            return new ForgotPasswordResponse(
-                    "If an account with that email exists, a reset token has been issued.",
-                    null   // no token — nothing to send
-            );
+        if (!delivery.isConfigured() && !exposeTokenInResponse) {
+            // Nothing can reach the user, so there is nothing honest to do.
+            // 503 rather than a cheerful lie: the frontend already shows its
+            // own "check your email" screen, and letting it say that when no
+            // mail exists trains people to wait for something never coming.
+            // Uniform for every caller, so it leaks nothing either.
+            throw new com.example.fitlink.common.exception.ServiceUnavailableException(
+                    "Password reset is unavailable. Please contact support.");
         }
-        User user = userOpt.get();
 
-        // Invalidate any open tokens for this user before issuing a new one.
-        tokenRepository.invalidateAllForUser(user.getId());
+        Optional<User> userOpt = userRepository.findByEmail(email);
+        if (userOpt.isPresent()) {
+            User user = userOpt.get();
 
-        String token = UUID.randomUUID().toString().replace("-", "");
-        tokenRepository.save(PasswordResetToken.builder()
-                .user(user)
-                .token(token)
-                .expiresAt(LocalDateTime.now().plusHours(1))
-                .build());
+            // Invalidate any open tokens for this user before issuing a new one.
+            tokenRepository.invalidateAllForUser(user.getId());
 
-        // TODO (production): send `token` via email instead of returning it.
-        // For now it is returned in the response so dev/test works without SMTP.
-        return new ForgotPasswordResponse(
-                "Reset token issued. Navigate to /reset-password?token=<resetToken>.",
-                token
-        );
+            String token = UUID.randomUUID().toString().replace("-", "");
+            tokenRepository.save(PasswordResetToken.builder()
+                    .user(user)
+                    .token(token)
+                    .expiresAt(LocalDateTime.now().plusHours(1))
+                    .build());
+
+            String resetUrl = frontendBaseUrl + "/reset-password?token=" + token;
+            if (delivery.isConfigured()) {
+                delivery.deliver(user, token, resetUrl);
+            }
+            if (exposeTokenInResponse) {
+                // The local-dev path, and the only one that ever returns a
+                // token. Note it still returns the same message as every other
+                // outcome, so turning the flag on cannot accidentally become
+                // the shape production relies on.
+                return new ForgotPasswordResponse(GENERIC_MESSAGE, token);
+            }
+        }
+
+        return new ForgotPasswordResponse(GENERIC_MESSAGE, null);
     }
 
     @Transactional
