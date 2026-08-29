@@ -1,6 +1,6 @@
 # FitLink — Handoff
 
-Rewritten **2026-08-25**, updated **2026-08-29** (§6a batch committed). Purpose: let a fresh session
+Rewritten **2026-08-25**, updated **2026-08-29** (§6a and §6b committed; one open money bug in §6 item 0). Purpose: let a fresh session
 get productive without re-deriving the codebase. Supersedes the 2026-08-02
 version.
 
@@ -47,9 +47,12 @@ describes now lives in two commits, verified green before each was made:
 |---|---|---|
 | backend | `861ff8f` | 38 files — session-derived identity, coach-only nutrition, the wearable removal, and the fixes listed in §6a |
 | frontend | `9edcc26` | 14 files — merged My Progress sections, `/client/workouts` deleted, coach deep-links, `RouteFallback` |
+| backend | `40bb770` | the booking actions pinned to the session — §6b |
+| frontend | `1e911fe` | `completedBy` dropped from `bookingsApi.complete()` |
 
-Verified at commit time: 43 backend tests (0 failures), frontend `tsc --noEmit`
-and `vite build` clean, `check-i18n` at full en/ar parity.
+Verified at commit time: backend tests green (43 at `861ff8f`, **54** at
+`40bb770`), frontend `tsc --noEmit` and `vite build` clean, `check-i18n` at
+full en/ar parity.
 
 **The migrations are still the loose end.** `phase_ak` and `phase_al` are
 applied to the local DB only; committing the SQL did not run it anywhere else.
@@ -229,9 +232,10 @@ a token that cannot be revoked makes suspension theatre.
 | 1 | **Paymob and Google Calendar are simulated** | No real SDK call anywhere. Blocked on credentials and a merchant account, not on code — nothing in this repo can close it. |
 | 2 | **TLS termination itself** | The application half is done: `fitlink.security.require-https` makes the app refuse plain HTTP, and HSTS/frame-deny/referrer headers were already set. Holding a certificate and terminating TLS is deployment's, and no setting here can do it. Turn the flag on together with `server.forward-headers-strategy=framework` — see the SecurityConfig class comment on why neither is a safe default locally. |
 | 3 | **No refresh-token split; 30-day sessions** | Deliberately left. Sessions are DB rows, `authenticate()` re-reads status and role on *every* request, and revocation is wired into suspension, password change and sign-out-all — so a refresh split would buy little that live revocation does not already give. Revisit if sessions ever move to a stateless token. |
-| 4 | **Test coverage is thin, not zero** | 5 backend test files, 43 tests, **0 frontend tests**. `SessionOwnershipTest` covers the identity rules directly; everything else in §3 and §6a was verified by driving a live instance rather than by tests. The money paths — escrow, penalties, refunds, the credit ledger — have no tests at all and are the most intricate logic in the app. |
+| 4 | **Test coverage is thin, not zero** | 6 backend test files, 54 tests, **0 frontend tests**. `SessionOwnershipTest` covers the identity rules directly; everything else in §3 and §6a was verified by driving a live instance rather than by tests. The money paths — escrow, penalties, refunds, the credit ledger — have no tests at all and are the most intricate logic in the app. |
 | 5 | **Notifications never leave the database** | `NotificationServiceImpl` writes a row and logs a line. No push, email or SMS, so a client only learns a booking was cancelled if they open the app. Waitlist offers suffer most — they expire on a timer nobody is told about. Delivery is a swap inside one class; the translatable key/params shape is already right. |
 | 6 | **Password reset returns the token in the HTTP response** | No SMTP, so `forgot-password` hands the reset token back to whoever called it. There is a TODO on it. The endpoint is **public**, so shipping as-is is account takeover by asking. Disable it or wire mail before any deploy. |
+| 0 | **A refund of a HELD payment is funded twice** | **Confirmed live, 2026-08-29, and being fixed in a parallel session** (branch `claude/unruffled-aryabhata-24aee1`). `reverseSplit` debits the coach/gym for `coach_payout_amount`, which is set when the payment is *recorded*, not when escrow is *released* — so it takes back money the earner never received, and nothing in that path calls `debitPlatform` to return the escrow. Evidence: a 200 EGP VISA booking left `platform_account` at 300.00 → 700.00 for two bookings, and the coach-cancel never touched the row (`updated_at` stayed at the seeding moment). Net: platform kept 200, client credited 200, coach debited −200 having never been credited. **Blast radius is every refund of a HELD payment, not just coach-cancel** — `reverseSplit` is shared by `refundPortionOfSessionPayment`, `…PackagePayment` and `…ClassPayment`, and is reached from `DisputeServiceImpl`, `SuspensionCascadeService` and `ClassScheduleServiceImpl`. Note the §6a class-refund fix does **not** already cover this: it capped what the *client* is credited, not whether escrow comes back. |
 | 7 | **No file upload exists** | Profile photos, gym images, coach certificates and ID documents are all client-supplied URL strings. Nothing is uploaded, stored or validated — admin document review approves a link, not a file. |
 
 ### 6a. Closed since the last rewrite
@@ -388,9 +392,49 @@ no payment row at all. The payer was credited 150, the non-payer nothing, and
 the gym was debited exactly 150. Under the old code both would have received
 150 and the gym would have kept its share.
 
+### 6b. The booking actions now read the party from the session
+
+Committed as `40bb770` (backend) and `1e911fe` (frontend).
+
+`coach-cancel`, `complete` and both session-note endpoints carried the same
+weakness the reschedule endpoints did: the service checked the passed
+`coachProfileId` against the booking, but **both halves came from the caller**,
+so the booking's *client* satisfied it by passing the coach id printed on the
+booking they were already looking at. `OwnershipGuard` does not help — it pins
+`bookingId`, which the client legitimately owns. The population this excludes
+is the other party, which is the population that matters.
+
+- **coach-cancel was worth more to the client than their own cancel path.** A
+  coach cancellation refunds in full regardless of notice, where cancelling
+  normally runs `chargeForLateBookingCancellation`; it also charges the coach a
+  flat fee and records a strike, and `STRIKE_THRESHOLD` strikes flags the coach
+  for admin review.
+- **`complete` had no ownership check at all**, and completion is not neutral —
+  it consumes a package credit and can charge the coach for a missing online
+  plan. `completedBy` was a free string from the body, so a caller could stamp
+  `"SYSTEM"` on a manual completion and make it read as the auto sweep. Nothing
+  legitimate does that over HTTP (`BookingAutoCompletionScheduler` calls the
+  service directly), so it is pinned rather than accepted, and the endpoint
+  routes through a new `completeBookingAsCoach` that checks the booking against
+  whoever is asking.
+- **Session notes are private to the coach**, and the client could pass the
+  coach's id to read what was written about them and to overwrite it.
+
+All four resolve the coach from the session via `SessionOwnership`, exactly as
+reschedule does. Admins keep the explicit-addressing bypass.
+
+Verified live on seeded bookings, both parties signed in: the client is stopped
+at the identity gate with 404 `"Not found."` on every endpoint, while the coach
+passes it and is stopped only by business rules — and completing with
+`{"completedBy":"SYSTEM"}` in the body stored `COACH`. 11 new tests in
+`BookingActionOwnershipTest`, each refusal also asserting the service was never
+reached. 43 → 54.
+
+---
+
 ## 7. How this work was verified
 
-43 backend tests cover a narrow slice (identity rules, Google linking, token
+54 backend tests cover a narrow slice (identity rules, Google linking, token
 crypto, OAuth state) and there are **no frontend tests**, so most verification
 is still: boot a second instance on 8081, drive it with `curl`/Python over the
 real HTTP API, and assert against the database. For the frontend, drive the
@@ -425,6 +469,33 @@ the snapshot to a path you will not overwrite on the next round (see §5.2 for
 what happens otherwise). Check for residue at the end: `auth_sessions`,
 `qr_credentials`, `qr_scan_events`, unused `password_reset_tokens`, and any
 balances you moved.
+
+**Seeding a bookable session, since this cost real time.** The local DB has
+almost no live bookings — as of 2026-08-29, two, both `COMPLETED`. To exercise
+anything needing a `CONFIRMED` booking you have to make one:
+
+- `availability_slots.start_time` is a **`time`**, not a timestamp; the date is
+  a separate `slot_date` column. `WHERE start_time > now()` fails with a type
+  error rather than returning nothing.
+- A client may hold **one booking per coach per calendar day**. Seeding two
+  bookings against the same coach needs two different `slot_date`s, and coach 1
+  only has slots on a handful of Mondays.
+- Users **18** (`tamerah@gmail.com`, COACH, coach profile 1) and **31**
+  (`abdelrahmaneldeeb10@gmail.com`, CLIENT, client profile 2) are both in the
+  known-password set from §5.2, so you can drive **both sides** of a booking
+  between them — which is what the party-vs-party ownership rules need.
+
+**`platform_account` is the table you will forget to snapshot.** Booking with
+VISA credits the *whole* amount into it as escrow (`settleOrHold`), so seeding
+moves money there even though nothing in `bookings`/`payments`/`coach_profiles`
+points at it. A restore that covers the obvious tables still leaves it inflated
+— this happened, and it silently becomes the next session's baseline. Snapshot
+it explicitly, or take a full `pg_dump` (the whole DB is ~6.5 MB, so there is
+no reason not to) and **verify the dump reads back before mutating anything**.
+
+Sequences are not rolled back by `DELETE`, so a clean restore still leaves
+gaps between `max(id)` and the sequence. That is normal Postgres; do not
+`setval` a database the user's own instance is running against.
 
 Decoding a QR in a test needs the real library:
 ```bash
