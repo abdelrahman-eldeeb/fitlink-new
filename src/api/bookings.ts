@@ -53,8 +53,11 @@ export const bookingsApi = {
   coachCancel: (bookingId: number, coachProfileId: number) =>
     api.patch<BookingResponse>(`/api/bookings/${bookingId}/coach-cancel?coachProfileId=${coachProfileId}`),
 
-  complete: (bookingId: number, completedBy: 'COACH' | 'SYSTEM' = 'COACH') =>
-    api.patch<BookingResponse>(`/api/bookings/${bookingId}/complete`, { completedBy }),
+  // No completedBy: the server stamps "COACH" and ignores anything sent, so
+  // that "SYSTEM" was a lie in the type — only the auto-completion scheduler
+  // marks a session SYSTEM, and it never goes through HTTP.
+  complete: (bookingId: number) =>
+    api.patch<BookingResponse>(`/api/bookings/${bookingId}/complete`),
 
   saveSessionNote: (bookingId: number, coachProfileId: number, noteText: string) =>
     api.put<SessionNoteResponse>(
