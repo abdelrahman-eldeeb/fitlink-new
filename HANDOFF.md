@@ -18,7 +18,7 @@ version.
 | **Frontend** | `/Users/deeebb/fitlink--frontend`, branch `frontend` — React 18 + TS + Vite, Tailwind |
 | **DB** | Postgres on **port 5434**, db `deeebb`, user `postgres` |
 | **Schema** | `ddl-auto=validate` — **hand-run SQL only**, no Flyway/Liquibase. Files in `src/main/resources/db/`. A **fresh** database gets `baseline_2026_08_30.sql` alone (§2); the `phase_*.sql` increments are history, not a runbook. Column reference: [SCHEMA.md](SCHEMA.md) |
-| **Secrets** | `src/main/resources/application-local.properties`, gitignored, **required to boot**. Env vars override it. |
+| **Secrets** | `src/main/resources/application-local.properties`, gitignored. The import is `optional:` since 2026-08-30 — it had to be, see §6h — but `ConfigPresenceCheck` still fails startup outside production if a required key is missing, so the effect locally is unchanged. Env vars override it. |
 | **Product** | Fitness marketplace (clients / coaches / gyms / admin), Alexandria-only, EGP |
 
 **Build** — the default JDK on PATH is 24 and Lombok dies on it:
@@ -57,8 +57,9 @@ green before it was made:
 | backend | `0c54ac3` | the schema baseline a fresh database needs — see below |
 | backend | `98259ba` | the waitlist offer actions pinned to the session — §6f |
 | backend | `84e901f` | role authorisation, and the two authorisation documents — §6g |
+| backend | `890771e` | the production profile, the boot gate and `SECURITY_ARCHITECTURE.md` — §6h |
 
-**Current baseline, checked on the merged tree 2026-08-30: 111 backend tests,
+**Current baseline, checked on the merged tree 2026-08-30: 126 backend tests,
 0 failures, clean boot with no schema-validation errors.** Frontend `tsc
 --noEmit` and `vite build` clean, `check-i18n` at full en/ar parity.
 
@@ -66,8 +67,8 @@ Sanity check on arrival: `git status` should be clean in both repos, and
 `git log --oneline -1` on `frontend` should read `1e911fe`. On `backend` the
 head is whichever handoff commit came last — naming it here can only ever be
 one commit stale, so check the *shape* instead: the newest commits should be
-the handoff, role authorisation (`84e901f`), the waitlist fix (`98259ba`) and
-the schema baseline (`0c54ac3`). Anything newer than those is somebody else's
+the handoff, the production profile (`890771e`), role authorisation
+(`84e901f`), the waitlist fix (`98259ba`) and the schema baseline (`0c54ac3`). Anything newer than those is somebody else's
 work, not described here.
 
 `backend` was pushed to `origin/backend` on 2026-08-30 — 13 commits that had
@@ -316,9 +317,9 @@ a token that cannot be revoked makes suspension theatre.
 | | Item | Why it matters |
 |---|---|---|
 | 1 | **Paymob and Google Calendar are simulated** | No real SDK call anywhere. Blocked on credentials and a merchant account, not on code — nothing in this repo can close it. |
-| 2 | **TLS termination itself** | The application half is done: `fitlink.security.require-https` makes the app refuse plain HTTP, and HSTS/frame-deny/referrer headers were already set. Holding a certificate and terminating TLS is deployment's, and no setting here can do it. Turn the flag on together with `server.forward-headers-strategy=framework` — see the SecurityConfig class comment on why neither is a safe default locally. |
+| 2 | **TLS termination itself** | The application half is now **done and rehearsed** (§6h): `application-prod.properties` sets `require-https` and `forward-headers-strategy` together, and `ProductionSafetyCheck` refuses to boot with only one. Verified under the prod profile — plain HTTP gets 302, `X-Forwarded-Proto: https` gets 401. Holding a certificate and terminating TLS remains deployment's, and no setting here can do it. |
 | 3 | **No refresh-token split; 30-day sessions** | Deliberately left. Sessions are DB rows, `authenticate()` re-reads status and role on *every* request, and revocation is wired into suspension, password change and sign-out-all — so a refresh split would buy little that live revocation does not already give. Revisit if sessions ever move to a stateless token. |
-| 4 | **Test coverage is thin, not zero** | 12 backend test files, 111 tests, **0 frontend tests**. Identity, booking-party, waitlist-offer and role authorisation are covered directly; everything else in §3 and §6a was verified by driving a live instance rather than by tests. The money paths — escrow, penalties, refunds, the credit ledger — still have **almost no tests** and are the most intricate logic in the app. That gap is the reason to be careful before Paymob. |
+| 4 | **Test coverage is thin, not zero** | 13 backend test files, 126 tests, **0 frontend tests**. Identity, booking-party, waitlist-offer and role authorisation are covered directly; everything else in §3 and §6a was verified by driving a live instance rather than by tests. The money paths — escrow, penalties, refunds, the credit ledger — still have **almost no tests** and are the most intricate logic in the app. That gap is the reason to be careful before Paymob. |
 | 5 | **Notifications never leave the database** | `NotificationServiceImpl` writes a row and logs a line. No push, email or SMS, so a client only learns a booking was cancelled if they open the app. Waitlist offers suffer most — they expire on a timer nobody is told about. Delivery is a swap inside one class; the translatable key/params shape is already right. |
 | 6 | **No file upload exists** | Profile photos, gym images, coach certificates and ID documents are all client-supplied URL strings. Nothing is uploaded, stored or validated — admin document review approves a link, not a file. |
 
@@ -428,7 +429,8 @@ Two of these were live exploits, and both are regression-tested by name in
   meant two things in the database.
 - `GlobalExceptionHandler` now returns **404** for `NoResourceFoundException`
   instead of 500-with-a-stack-trace-per-hit.
-- `fitlink.security.require-https` added, default off. See §6 item 2.
+- `fitlink.security.require-https` added, default off locally; **on and paired
+  with `server.forward-headers-strategy` under the `prod` profile** (§6h).
 
 **Known cost.** Dropping the second fitness provider made
 `OAuthStateServiceTest`'s cross-provider replay test unwritable — it needs two
@@ -671,19 +673,72 @@ Verified both ways against a live instance: in `report` mode (the old behaviour
 exactly) a CLIENT session gets 200 and another client's details; in `enforce`
 it gets 403.
 
-**Still open from the brief's own Phase 2 list:** nothing. **Phases 4–8 are
-untouched** — no money or concurrency tests, no idempotency, no provider
-abstractions, no Sentry, no correlation IDs, no audit log, no file/R2 work.
+**Still open from the brief's own Phase 2 list:** nothing.
+
+### 6h. Production configuration (`890771e`, 2026-08-30) — Phase 3 of the brief
+
+**There was no production profile at all**, so deploying safely meant
+remembering a list of settings. There is now
+`src/main/resources/application-prod.properties`, active with
+`SPRING_PROFILES_ACTIVE=prod`, and a gate that refuses to start without it.
+
+> **A hard production blocker, found while writing that profile.**
+> `spring.config.import` named `application-local.properties` **without**
+> `optional:`. That file is gitignored, so it is not in a built image, and a
+> mandatory import of a missing resource stops the context before anything else
+> runs. **A deployed instance could never have started**, whatever environment
+> variables were set — and the first deploy would have failed looking like a
+> build problem. The import is optional now; `ConfigPresenceCheck` keeps the
+> fail-fast local behaviour, scoped to non-production.
+
+Also closed:
+
+- **CORS could not express a production origin.** The list was hard-coded to
+  localhost, private ranges and ngrok. A Cloudflare Pages deploy would have had
+  reads work and every write refused as an invalid CORS request. Now
+  `fitlink.security.cors.allowed-origins` (exact, https, required in prod) and
+  `fitlink.security.cors.allow-dev-origins` (the patterns, off in prod).
+- **CSP and Permissions-Policy** added — the two headers the brief asks for that
+  were missing. HSTS, frame-deny, referrer-policy and nosniff were already there.
+- **`ProductionSafetyCheck`** refuses to boot the prod profile with any
+  development bypass on, listing every problem at once. It is an
+  `EnvironmentPostProcessor`, not a bean: as a `@PostConstruct` it lost its
+  message to whichever bean failed first.
+
+**If a deploy fails with "Refusing to start", read the list it prints** — it
+names each setting and what it would have caused. Fix the configuration; do not
+remove the check.
+
+Rehearsed both ways under the prod profile: a bad config refuses with its
+checklist, a correct one boots, plain HTTP gets 302 and `X-Forwarded-Proto:
+https` gets 401.
+
+**One caveat worth carrying:** `forward-headers-strategy=framework` trusts
+`X-Forwarded-*` from whatever connects to the app. That is safe only while
+Railway's edge is the sole ingress. If the app ever becomes directly reachable,
+a client can forge `X-Forwarded-Proto: https` to defeat the HTTPS requirement,
+and `X-Forwarded-For` — which the login rate limiter keys on — becomes
+spoofable.
+
+New reference: **[SECURITY_ARCHITECTURE.md](SECURITY_ARCHITECTURE.md)** —
+authentication, the three authorisation layers, transport, CORS, the
+Railway/Neon/Pages requirements, and a closing table of what is **not** built.
+
+**Phases 4–8 remain untouched** — no money or concurrency tests, no
+idempotency, no provider abstractions, no Sentry, no correlation IDs, no audit
+log, no file/R2 work. Four of the brief's six documents now exist;
+`SECURITY_REVIEW.md` and `PAYMENT_INTEGRATION_READINESS.md` belong to those
+phases.
 
 
 ---
 
 ## 7. How this work was verified
 
-111 backend tests cover a narrow slice (identity rules, Google linking, token
+126 backend tests cover a narrow slice (identity rules, Google linking, token
 crypto, OAuth state, escrow refunds, password-reset exposure, the ownership
-rules, the waitlist offer actions, and role authorisation) and there are **no
-frontend tests**, so most verification
+rules, the waitlist offer actions, role authorisation, and the production
+configuration gate) and there are **no frontend tests**, so most verification
 is still: boot a second instance on 8081, drive it with `curl`/Python over the
 real HTTP API, and assert against the database. For the frontend, drive the
 real UI in the browser preview.
