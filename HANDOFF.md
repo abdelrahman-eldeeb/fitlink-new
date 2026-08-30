@@ -58,8 +58,9 @@ green before it was made:
 | backend | `98259ba` | the waitlist offer actions pinned to the session — §6f |
 | backend | `84e901f` | role authorisation, and the two authorisation documents — §6g |
 | backend | `890771e` | the production profile, the boot gate and `SECURITY_ARCHITECTURE.md` — §6h |
+| backend | `a36b325` | the money-path tests, and the two concurrency fixes they found — §6i |
 
-**Current baseline, checked on the merged tree 2026-08-30: 126 backend tests,
+**Current baseline, checked on the merged tree 2026-08-30: 171 backend tests,
 0 failures, clean boot with no schema-validation errors.** Frontend `tsc
 --noEmit` and `vite build` clean, `check-i18n` at full en/ar parity.
 
@@ -67,8 +68,9 @@ Sanity check on arrival: `git status` should be clean in both repos, and
 `git log --oneline -1` on `frontend` should read `1e911fe`. On `backend` the
 head is whichever handoff commit came last — naming it here can only ever be
 one commit stale, so check the *shape* instead: the newest commits should be
-the handoff, the production profile (`890771e`), role authorisation
-(`84e901f`), the waitlist fix (`98259ba`) and the schema baseline (`0c54ac3`). Anything newer than those is somebody else's
+the handoff, the money-path work (`a36b325`), the production profile
+(`890771e`), role authorisation (`84e901f`), the waitlist fix (`98259ba`) and
+the schema baseline (`0c54ac3`). Anything newer than those is somebody else's
 work, not described here.
 
 `backend` was pushed to `origin/backend` on 2026-08-30 — 13 commits that had
@@ -319,7 +321,7 @@ a token that cannot be revoked makes suspension theatre.
 | 1 | **Paymob and Google Calendar are simulated** | No real SDK call anywhere. Blocked on credentials and a merchant account, not on code — nothing in this repo can close it. |
 | 2 | **TLS termination itself** | The application half is now **done and rehearsed** (§6h): `application-prod.properties` sets `require-https` and `forward-headers-strategy` together, and `ProductionSafetyCheck` refuses to boot with only one. Verified under the prod profile — plain HTTP gets 302, `X-Forwarded-Proto: https` gets 401. Holding a certificate and terminating TLS remains deployment's, and no setting here can do it. |
 | 3 | **No refresh-token split; 30-day sessions** | Deliberately left. Sessions are DB rows, `authenticate()` re-reads status and role on *every* request, and revocation is wired into suspension, password change and sign-out-all — so a refresh split would buy little that live revocation does not already give. Revisit if sessions ever move to a stateless token. |
-| 4 | **Test coverage is thin, not zero** | 13 backend test files, 126 tests, **0 frontend tests**. Identity, booking-party, waitlist-offer and role authorisation are covered directly; everything else in §3 and §6a was verified by driving a live instance rather than by tests. The money paths — escrow, penalties, refunds, the credit ledger — still have **almost no tests** and are the most intricate logic in the app. That gap is the reason to be careful before Paymob. |
+| 4 | **Test coverage is thin, not zero** | 17 backend test files, 171 tests, **0 frontend tests**. Identity, booking-party, waitlist-offer, role authorisation, the production gate and — since §6i — the money paths are covered directly; everything else in §3 and §6a was verified by driving a live instance rather than by tests. **The remaining hole is integration:** every test is a unit test over mocks, so nothing exercises a real Postgres. The database-level guarantees the money model leans on — the unique booking-slot constraint, `lockSingleton()`, the new `claimForRelease` and the refund row locks — are unverified by anything that runs. |
 | 5 | **Notifications never leave the database** | `NotificationServiceImpl` writes a row and logs a line. No push, email or SMS, so a client only learns a booking was cancelled if they open the app. Waitlist offers suffer most — they expire on a timer nobody is told about. Delivery is a swap inside one class; the translatable key/params shape is already right. |
 | 6 | **No file upload exists** | Profile photos, gym images, coach certificates and ID documents are all client-supplied URL strings. Nothing is uploaded, stored or validated — admin document review approves a link, not a file. |
 
@@ -724,21 +726,70 @@ New reference: **[SECURITY_ARCHITECTURE.md](SECURITY_ARCHITECTURE.md)** —
 authentication, the three authorisation layers, transport, CORS, the
 Railway/Neon/Pages requirements, and a closing table of what is **not** built.
 
-**Phases 4–8 remain untouched** — no money or concurrency tests, no
-idempotency, no provider abstractions, no Sentry, no correlation IDs, no audit
-log, no file/R2 work. Four of the brief's six documents now exist;
-`SECURITY_REVIEW.md` and `PAYMENT_INTEGRATION_READINESS.md` belong to those
-phases.
+**Phases 5–8 remain untouched** — no provider abstractions, no Sentry, no
+correlation IDs, no audit log, no file/R2 work. Four of the brief's six
+documents exist; `SECURITY_REVIEW.md` and `PAYMENT_INTEGRATION_READINESS.md`
+belong to those phases.
+
+### 6i. The money paths (`a36b325`, 2026-08-30) — Phase 4 of the brief
+
+**The concurrency tests found two real bugs.** Both were written first and both
+failed against the code as it stood:
+
+- **A held payment could be released twice.** 3 of 200 rounds, worst case
+  paying out 400.00 against a 200.00 payment. `releaseHeldPayment` read
+  `settlementStatus`, decided, then wrote — so two threads both saw HELD and
+  both credited the coach.
+- **Two concurrent 50% refunds returned 410.00 against a 200.00 charge.** A
+  refund is a read-modify-write over the payout columns and each reader saw the
+  same stale remainder.
+
+Neither was hypothetical: each request is its own transaction, `Payment` has no
+`@Version`, nothing locked the row, and a QR scan can be retried or duplicated.
+
+Fixed at the database. `PaymentRepository.claimForRelease` is a **conditional
+UPDATE** — the "is it still HELD?" predicate runs in the same statement that
+changes it, so exactly one caller gets a 1 back. The three refund paths read
+through **`PESSIMISTIC_WRITE`** finders (`findBy…ForUpdate`), because a refund's
+new values depend on the old ones and a percentage, which a conditional UPDATE
+cannot express. No schema change for either.
+
+> **If you touch `releaseHeldPayment`, the guard is `claimForRelease`, not the
+> `settlementStatus` check above it.** That check is a cheap early-out for the
+> ordinary case. Deciding on it is exactly the bug that was fixed.
+
+**What the tests prove, and what they do not.** The suite has no database, so
+both primitives are *modelled* — the conditional UPDATE as a compare-and-set,
+the row lock as mutual exclusion — and what is established is that the service
+is correct **given** them. That the primitives hold is Postgres's job and
+nothing here checks it. The same is true of the unique booking-slot constraint
+and `lockSingleton()`. **A green suite is not evidence the money paths are
+concurrency-safe end to end.**
+
+The other three files passed first time, which is worth recording as a result:
+`MoneyConservationTest` (the client is owed exactly what was taken back, swept
+across the amounts and percentages where rounding bites), `EscrowReleaseTest`
+(duplicate release, release after refund, partial-refund-then-release) and
+`PenaltyLedgerTest` (a penalty is a transfer — the client loses exactly what
+the coach gains).
+
+**Not done in Phase 4: §19 idempotency.** Release is now idempotent via the
+claim, penalty payoff is idempotent and tested, and refunds are capped — but
+there is **no idempotency-key mechanism** for purchase, booking creation, class
+registration, or a payment webhook. It needs a key table, a migration and
+wiring into four purchase paths, and it belongs with the `PaymentProvider`
+abstraction in Phase 8, whose webhook handler is its main consumer.
 
 
 ---
 
 ## 7. How this work was verified
 
-126 backend tests cover a narrow slice (identity rules, Google linking, token
-crypto, OAuth state, escrow refunds, password-reset exposure, the ownership
-rules, the waitlist offer actions, role authorisation, and the production
-configuration gate) and there are **no frontend tests**, so most verification
+171 backend tests cover identity rules, Google linking, token crypto, OAuth
+state, password-reset exposure, the ownership rules, the waitlist offer
+actions, role authorisation, the production configuration gate, and the money
+paths (conservation, escrow release, penalties, concurrency). There are **no
+frontend tests and no integration tests**, so most verification
 is still: boot a second instance on 8081, drive it with `curl`/Python over the
 real HTTP API, and assert against the database. For the frontend, drive the
 real UI in the browser preview.
