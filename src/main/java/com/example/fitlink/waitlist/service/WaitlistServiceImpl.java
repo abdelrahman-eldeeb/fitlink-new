@@ -291,9 +291,16 @@ class WaitlistController {
                 service.joinClassWaitlist(classScheduleId, sessionOwnership.requireOwnClientProfile(clientProfileId)));
     }
 
+    // findOwnedEntry checks the entry against the clientProfileId it is handed,
+    // but both halves came from the caller — that is self-consistency, not
+    // authorization. A victim's entryId paired with the victim's own
+    // clientProfileId satisfied it exactly, so these three are pinned to the
+    // session like the joins above. The parameter stays accepted so the
+    // existing client keeps working; it is a claim now, not an instruction.
     @DeleteMapping("/{entryId}")
-    public ResponseEntity<Void> leave(@PathVariable Long entryId, @RequestParam Long clientProfileId) {
-        service.leave(entryId, clientProfileId);
+    public ResponseEntity<Void> leave(@PathVariable Long entryId,
+                                      @RequestParam(required = false) Long clientProfileId) {
+        service.leave(entryId, sessionOwnership.requireOwnClientProfile(clientProfileId));
         return ResponseEntity.noContent().build();
     }
 
@@ -302,19 +309,22 @@ class WaitlistController {
         return ResponseEntity.ok(service.listForClient(clientProfileId));
     }
 
+    // The expensive one: this reaches createBooking with a payment method, so
+    // an unpinned id created a real charged booking in someone else's name.
     @PostMapping("/{entryId}/confirm-slot")
     public ResponseEntity<Object> confirmSlotOffer(
-            @PathVariable Long entryId, @RequestParam Long clientProfileId,
+            @PathVariable Long entryId, @RequestParam(required = false) Long clientProfileId,
             @RequestBody ConfirmSlotOfferRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.confirmSlotOffer(entryId, clientProfileId, request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.confirmSlotOffer(
+                entryId, sessionOwnership.requireOwnClientProfile(clientProfileId), request));
     }
 
     @PostMapping("/{entryId}/confirm-class")
     public ResponseEntity<Void> confirmClassOffer(
-            @PathVariable Long entryId, @RequestParam Long clientProfileId,
+            @PathVariable Long entryId, @RequestParam(required = false) Long clientProfileId,
             @RequestBody ConfirmClassOfferRequest request) {
-        service.confirmClassOffer(entryId, clientProfileId, request.promoCode(),
-                request.paymentMethod(), request.clientMembershipId());
+        service.confirmClassOffer(entryId, sessionOwnership.requireOwnClientProfile(clientProfileId),
+                request.promoCode(), request.paymentMethod(), request.clientMembershipId());
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 }
