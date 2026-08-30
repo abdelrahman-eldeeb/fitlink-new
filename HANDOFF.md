@@ -59,7 +59,7 @@ green before it was made:
 0 failures, clean boot with no schema-validation errors.** Frontend `tsc
 --noEmit` and `vite build` clean, `check-i18n` at full en/ar parity.
 
-`git log --oneline -1` should read `9bd1e63` on `backend` and `1e911fe` on
+`git log --oneline -1` should read `553941f` on `backend` and `1e911fe` on
 `frontend`. If it does not, someone has worked since this was written.
 
 **The migrations are still the loose end.** `phase_ak` and `phase_al` are
