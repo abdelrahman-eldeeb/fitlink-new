@@ -59,8 +59,12 @@ green before it was made:
 0 failures, clean boot with no schema-validation errors.** Frontend `tsc
 --noEmit` and `vite build` clean, `check-i18n` at full en/ar parity.
 
-`git log --oneline -1` should read `553941f` on `backend` and `1e911fe` on
-`frontend`. If it does not, someone has worked since this was written.
+Sanity check on arrival: `git status` should be clean in both repos, and
+`git log --oneline -1` on `frontend` should read `1e911fe`. On `backend` the
+head is whichever handoff commit came last — naming it here can only ever be
+one commit stale, so check the *shape* instead: the newest commits should be
+the handoff, the owner-id sweep (`410e5fe`) and the escrow merge (`9bd1e63`).
+Anything newer than those is somebody else's work, not described here.
 
 **The migrations are still the loose end.** `phase_ak` and `phase_al` are
 applied to the local DB only; committing the SQL did not run it anywhere else.
