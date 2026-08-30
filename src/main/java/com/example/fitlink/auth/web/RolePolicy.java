@@ -1,0 +1,289 @@
+package com.example.fitlink.auth.web;
+
+import com.example.fitlink.user.model.UserRole;
+import org.springframework.util.AntPathMatcher;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Which <em>kinds</em> of account may call each endpoint.
+ *
+ * <h2>Why this exists next to OwnershipGuard rather than inside it</h2>
+ * {@link OwnershipGuard} answers "is this record yours?". It says so itself:
+ * <em>an admin-only action still needs a route rule; this is a floor, not a
+ * ceiling.</em> That floor is load-bearing and stays exactly as it is. What it
+ * cannot answer is "should an account of your kind ever be able to call this at
+ * all?", because a great many endpoints name no owner for it to pin.
+ *
+ * <p>{@code GET /api/clients/search} is the cleanest example. It browses every
+ * client in the system by name and gender, it has no id in the path, and so
+ * OwnershipGuard has nothing to check — every signed-in account could read the
+ * client directory, including other clients. No ownership rule fixes that; only
+ * a statement that this endpoint is for coaches and gyms does.
+ *
+ * <h2>The two layers compose, and neither subsumes the other</h2>
+ * Role says which kinds of actor may ever reach an endpoint; ownership says
+ * which records they then get. Client data stays reachable by the providers who
+ * serve that client — the rules below admit COACH and GYM_MANAGER to client
+ * reads on purpose, and OwnershipGuard still requires the booking or package
+ * that makes the relationship real. Tightening role here would break coaches;
+ * loosening ownership there would expose strangers. Both, or neither.
+ *
+ * <h2>Failing closed</h2>
+ * {@link #rolesFor} returns empty when nothing matches, and {@link RoleGuard}
+ * treats that as a refusal. A new endpoint on a path family below inherits that
+ * family's conservative default — a new {@code /api/coaches/…} write is
+ * coach-only until someone says otherwise — and a new endpoint outside every
+ * family is denied to everybody until a rule is written for it. Forgetting to
+ * think about authorisation therefore produces a 403 in development, not a hole
+ * in production.
+ *
+ * <h2>Order matters</h2>
+ * First match wins, so specific patterns precede the family defaults they sit
+ * inside. ADMIN is absent throughout: administrators short-circuit in
+ * {@link RoleGuard} exactly as they do in OwnershipGuard, and repeating them on
+ * every line would only be a chance to omit one.
+ */
+public final class RolePolicy {
+
+    private RolePolicy() {}
+
+    private static final AntPathMatcher MATCHER = new AntPathMatcher();
+
+    private static final Set<UserRole> CLIENT = Set.of(UserRole.CLIENT);
+    private static final Set<UserRole> COACH = Set.of(UserRole.COACH);
+    private static final Set<UserRole> GYM = Set.of(UserRole.GYM_MANAGER);
+    private static final Set<UserRole> COACH_OR_GYM = Set.of(UserRole.COACH, UserRole.GYM_MANAGER);
+    private static final Set<UserRole> CLIENT_OR_COACH = Set.of(UserRole.CLIENT, UserRole.COACH);
+    /** Any signed-in account. Spelled out so "everyone" is a decision, not a gap. */
+    private static final Set<UserRole> ANY =
+            Set.of(UserRole.CLIENT, UserRole.COACH, UserRole.GYM_MANAGER);
+
+    /** {@code methods} empty means every verb. */
+    public record Rule(Set<String> methods, String pattern, Set<UserRole> roles) {}
+
+    private static Rule rule(String spec, Set<UserRole> roles) {
+        String[] parts = spec.split(" ", 2);
+        if (parts.length == 1) return new Rule(Set.of(), parts[0], roles);
+        Set<String> verbs = Set.of(parts[0].split(","));
+        return new Rule(verbs, parts[1], roles);
+    }
+
+    /**
+     * Administrators only. Empty means no non-admin role qualifies — an
+     * explicit "nobody here" rather than a gap, since RoleGuard treats a
+     * missing rule and a rule admitting nobody very differently in its log.
+     */
+    private static final Set<UserRole> ADMIN_ONLY = Set.of();
+
+    private static final List<Rule> RULES = List.of(
+
+            // ── the administrative surface ─────────────────────────────────
+            // SecurityConfig already pins these by route and an admin has
+            // short-circuited out of RoleGuard long before here. Stated anyway
+            // so the table describes the whole surface and the coverage test
+            // can prove it does.
+            rule("/api/admin/**", ADMIN_ONLY),
+            rule("/api/auth/admin/**", ADMIN_ONLY),
+            rule("PATCH /api/disputes/*/resolve", ADMIN_ONLY),
+            rule("GET /api/disputes/open", ADMIN_ONLY),
+
+            // ── account and session ────────────────────────────────────────
+            // Everything here is about the caller's own account, and every
+            // role has one. OwnershipGuard pins userId to the session.
+            rule("PUT /api/users/*/client-profile/fitness-goals", CLIENT),
+            rule("POST /api/users/*/memberships/*/entry-pass", CLIENT),
+            rule("GET /api/users/*/qr", CLIENT),
+            rule("GET /api/users/*/qr/*/image", CLIENT),
+            rule("/api/users/**", ANY),
+            rule("/api/auth/**", ANY),
+
+            // ── client-owned data ──────────────────────────────────────────
+            // The directory search: no owner in the path, so ownership cannot
+            // help. Coach-facing by design — see the class comment.
+            rule("GET /api/clients/search", COACH_OR_GYM),
+            // Writes belong to the client whose data it is. A coach writes
+            // plans through /api/coaches/**, never through here.
+            rule("POST /api/clients/*/diet/requests", CLIENT),
+            rule("POST /api/clients/*/grocery/requests", CLIENT),
+            rule("POST /api/clients/*/workout-plan-requests/**", CLIENT),
+            rule("DELETE /api/clients/*/diet/requests/*", CLIENT),
+            rule("DELETE /api/clients/*/grocery/requests/*", CLIENT),
+            rule("DELETE /api/clients/*/workout-plan-requests/*", CLIENT),
+            rule("PATCH /api/clients/*/diet/plans/*/complete", CLIENT),
+            rule("PATCH /api/clients/*/grocery/lists/**", CLIENT),
+            rule("POST /api/clients/*/health/**", CLIENT),
+            rule("POST /api/clients/*/penalty/**", CLIENT),
+            rule("PUT /api/clients/*/bookings/*/workout-log", CLIENT),
+            // Reads stay open to the providers who serve this client;
+            // OwnershipGuard requires the relationship that makes it theirs.
+            rule("GET /api/clients/**", ANY),
+            rule("/api/clients/**", CLIENT),
+
+            // ── coach-owned data ───────────────────────────────────────────
+            // A client sends the first inquiry, so this one write is theirs.
+            rule("POST /api/coaches/*/inquiries", CLIENT),
+            // Browsing coaches is how a client picks one.
+            rule("GET /api/coaches/search", ANY),
+            rule("GET /api/coaches/recommended", CLIENT),
+            rule("GET /api/coaches/user/*", ANY),
+            // The browsable subset, mirroring OwnershipGuard.PUBLIC_COACH_READS.
+            rule("GET /api/coaches/*", ANY),
+            rule("GET /api/coaches/*/packages", ANY),
+            rule("GET /api/coaches/*/ratings", ANY),
+            rule("GET /api/coaches/*/package-ratings", ANY),
+            rule("GET /api/coaches/*/pricing", ANY),
+            rule("GET /api/coaches/*/classes", ANY),
+            rule("GET /api/coaches/*/working-hours", ANY),
+            rule("GET /api/coaches/*/availability", ANY),
+            rule("GET /api/coaches/*/session-types", ANY),
+            rule("GET /api/coaches/*/certifications", ANY),
+            // Everything else under a coach — earnings, pending payments,
+            // templates, every write — is that coach's own.
+            rule("/api/coaches/**", COACH),
+
+            // ── gym-owned data ─────────────────────────────────────────────
+            rule("GET /api/gyms/search", ANY),
+            rule("GET /api/gyms/manager/*", GYM),
+            rule("GET /api/gyms/*", ANY),
+            rule("GET /api/gyms/*/classes", ANY),
+            rule("GET /api/gyms/*/classes/completed", GYM),
+            rule("GET /api/gyms/*/coaches", ANY),
+            rule("GET /api/gyms/*/membership-tiers", ANY),
+            rule("GET /api/gyms/*/ratings", ANY),
+            rule("GET /api/gyms/*/pricing", ANY),
+            rule("GET /api/gyms/*/positions", ANY),
+            rule("GET /api/gyms/*/coach-packages", ANY),
+            rule("GET /api/gyms/*/areas", ANY),
+            rule("/api/gyms/**", GYM),
+
+            // ── bookings ───────────────────────────────────────────────────
+            // Booking is a client action; the coach side is coach-cancel,
+            // complete and the session note.
+            rule("POST /api/bookings", CLIENT),
+            rule("GET /api/bookings/client/*", CLIENT_OR_COACH),
+            rule("GET /api/bookings/coach/*", COACH),
+            rule("GET /api/bookings/gym/*/pending-assignments", GYM),
+            rule("PATCH /api/bookings/*/coach-cancel", COACH),
+            rule("PATCH /api/bookings/*/complete", COACH),
+            rule("PUT /api/bookings/*/session-note", COACH),
+            rule("GET /api/bookings/*/session-note", COACH),
+            rule("GET /api/bookings/*/workout-plan", CLIENT_OR_COACH),
+            rule("GET /api/bookings/*/workout-log", CLIENT_OR_COACH),
+            rule("PATCH /api/bookings/*/cancel", CLIENT),
+            rule("POST /api/bookings/*/rating", CLIENT),
+            rule("POST /api/bookings/*/reschedule-requests", CLIENT),
+            rule("GET /api/bookings/*/reschedule-requests", CLIENT_OR_COACH),
+            rule("PATCH /api/bookings/*/calendar-event", CLIENT_OR_COACH),
+            rule("PATCH /api/bookings/*/confirm-assignment", COACH),
+            rule("PATCH /api/bookings/*/reassign-coach", GYM),
+            // Cash was handed to whoever ran the session.
+            rule("PATCH /api/bookings/*/payment/**", COACH_OR_GYM),
+            rule("GET /api/bookings/*", ANY),
+            rule("/api/bookings/**", CLIENT),
+
+            // ── classes and registrations ──────────────────────────────────
+            rule("GET /api/classes", ANY),
+            rule("GET /api/classes/*", ANY),
+            rule("POST /api/classes/*/registrations", CLIENT),
+            rule("GET /api/classes/*/registrations", COACH_OR_GYM),
+            rule("DELETE /api/classes/*/registrations/*", CLIENT),
+            rule("PATCH /api/classes/*/registrations/*/attend", COACH_OR_GYM),
+            rule("PATCH /api/classes/*/slots", COACH_OR_GYM),
+            rule("POST /api/class-registrations/*/rating", CLIENT),
+            rule("POST /api/class-registrations/*/dispute", CLIENT),
+            rule("GET /api/class-registrations/*/dispute", CLIENT),
+            rule("PATCH /api/class-registrations/*/payment/**", COACH_OR_GYM),
+            rule("/api/classes/**", COACH_OR_GYM),
+            rule("/api/class-registrations/**", CLIENT),
+
+            // ── packages and memberships ───────────────────────────────────
+            rule("POST /api/client-packages/purchase", CLIENT),
+            rule("POST /api/client-packages/*/rating", CLIENT),
+            rule("POST /api/client-packages/*/dispute", CLIENT),
+            rule("GET /api/client-packages/*/dispute", CLIENT),
+            rule("PATCH /api/client-packages/*/payment/**", COACH_OR_GYM),
+            rule("PATCH /api/client-packages/*/assign-coach", GYM),
+            rule("POST /api/client-memberships/purchase", CLIENT),
+            rule("POST /api/client-memberships/*/rating", CLIENT),
+            rule("POST /api/client-memberships/*/dispute", CLIENT),
+            rule("GET /api/client-memberships/*/dispute", CLIENT),
+            rule("PATCH /api/client-memberships/*/payment/**", COACH_OR_GYM),
+            rule("PATCH /api/package-cancellations/*/decide", COACH_OR_GYM),
+            // A coach's own package catalogue; membership tiers are the gym's.
+            rule("/api/packages/**", COACH),
+            rule("/api/membership-tiers/**", GYM),
+            rule("/api/client-packages/**", CLIENT),
+            rule("/api/client-memberships/**", CLIENT),
+
+            // ── hiring ─────────────────────────────────────────────────────
+            rule("GET /api/positions/open", COACH),
+            rule("POST /api/positions/*/applications", COACH),
+            rule("GET /api/positions/*/applications", GYM),
+            rule("PATCH /api/positions/*/close", GYM),
+            rule("PATCH /api/applications/*/review", GYM),
+            rule("PATCH /api/invitations/*/respond", COACH),
+            rule("PATCH /api/inquiries/*/respond", COACH),
+            rule("/api/positions/**", GYM),
+            rule("/api/applications/**", GYM),
+            rule("/api/invitations/**", COACH_OR_GYM),
+            rule("/api/inquiries/**", CLIENT_OR_COACH),
+
+            // ── money ──────────────────────────────────────────────────────
+            // Raising a dispute is the buyer's; resolving is ADMIN and is
+            // pinned in SecurityConfig, which runs before this.
+            rule("POST /api/disputes", CLIENT),
+            rule("GET /api/disputes/booking/*", ANY),
+            rule("PATCH /api/disputes/*/redeem", CLIENT),
+            rule("POST /api/payments", CLIENT),
+            rule("GET /api/payments/booking/*", ANY),
+            rule("POST /api/penalty-charges/*/appeals", ANY),
+            rule("GET /api/penalty-charges/*/appeals", ANY),
+            rule("POST /api/promo-codes/validate", CLIENT),
+            rule("/api/disputes/**", ANY),
+            rule("/api/penalty-charges/**", ANY),
+            rule("/api/payments/**", ANY),
+
+            // ── waitlist ───────────────────────────────────────────────────
+            rule("/api/waitlist/**", CLIENT),
+
+            // ── QR ─────────────────────────────────────────────────────────
+            // The holder is a client; the scanner is the staff side.
+            rule("POST /api/qr/verify", COACH_OR_GYM),
+            rule("/api/qr/**", COACH_OR_GYM),
+
+            // ── the client's own integrations ──────────────────────────────
+            rule("/api/fitness/**", CLIENT),
+            rule("/api/loyalty-perks/**", CLIENT),
+            rule("/api/health-metrics/**", CLIENT),
+            rule("/api/reschedule-requests/**", COACH),
+            rule("/api/package-cancellations/**", COACH_OR_GYM),
+
+            // ── catalogue reads ────────────────────────────────────────────
+            rule("GET /api/specialties", ANY),
+            rule("GET /api/session-types", ANY),
+            rule("GET /api/session-count-options", ANY),
+            rule("GET /api/hero-slides", ANY),
+            rule("PUT /api/hero-slides/*", GYM)
+    );
+
+    /**
+     * The roles allowed to call this endpoint, or empty when no rule covers it.
+     *
+     * <p>Empty is a refusal, not a shrug — see the class comment.
+     */
+    public static Optional<Set<UserRole>> rolesFor(String method, String path) {
+        for (Rule r : RULES) {
+            if (!r.methods().isEmpty() && !r.methods().contains(method)) continue;
+            if (MATCHER.match(r.pattern(), path)) return Optional.of(r.roles());
+        }
+        return Optional.empty();
+    }
+
+    /** For the audit document and the coverage test. */
+    public static List<Rule> rules() {
+        return RULES;
+    }
+}
