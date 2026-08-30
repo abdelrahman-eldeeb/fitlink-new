@@ -59,8 +59,9 @@ green before it was made:
 | backend | `84e901f` | role authorisation, and the two authorisation documents — §6g |
 | backend | `890771e` | the production profile, the boot gate and `SECURITY_ARCHITECTURE.md` — §6h |
 | backend | `a36b325` | the money-path tests, and the two concurrency fixes they found — §6i |
+| backend | `7d857a6` | the QR credential tests; no defects found — §6j |
 
-**Current baseline, checked on the merged tree 2026-08-30: 171 backend tests,
+**Current baseline, checked on the merged tree 2026-08-30: 220 backend tests,
 0 failures, clean boot with no schema-validation errors.** Frontend `tsc
 --noEmit` and `vite build` clean, `check-i18n` at full en/ar parity.
 
@@ -68,7 +69,8 @@ Sanity check on arrival: `git status` should be clean in both repos, and
 `git log --oneline -1` on `frontend` should read `1e911fe`. On `backend` the
 head is whichever handoff commit came last — naming it here can only ever be
 one commit stale, so check the *shape* instead: the newest commits should be
-the handoff, the money-path work (`a36b325`), the production profile
+the handoff, the QR tests (`7d857a6`), the money-path work (`a36b325`), the
+production profile
 (`890771e`), role authorisation (`84e901f`), the waitlist fix (`98259ba`) and
 the schema baseline (`0c54ac3`). Anything newer than those is somebody else's
 work, not described here.
@@ -321,7 +323,7 @@ a token that cannot be revoked makes suspension theatre.
 | 1 | **Paymob and Google Calendar are simulated** | No real SDK call anywhere. Blocked on credentials and a merchant account, not on code — nothing in this repo can close it. |
 | 2 | **TLS termination itself** | The application half is now **done and rehearsed** (§6h): `application-prod.properties` sets `require-https` and `forward-headers-strategy` together, and `ProductionSafetyCheck` refuses to boot with only one. Verified under the prod profile — plain HTTP gets 302, `X-Forwarded-Proto: https` gets 401. Holding a certificate and terminating TLS remains deployment's, and no setting here can do it. |
 | 3 | **No refresh-token split; 30-day sessions** | Deliberately left. Sessions are DB rows, `authenticate()` re-reads status and role on *every* request, and revocation is wired into suspension, password change and sign-out-all — so a refresh split would buy little that live revocation does not already give. Revisit if sessions ever move to a stateless token. |
-| 4 | **Test coverage is thin, not zero** | 17 backend test files, 171 tests, **0 frontend tests**. Identity, booking-party, waitlist-offer, role authorisation, the production gate and — since §6i — the money paths are covered directly; everything else in §3 and §6a was verified by driving a live instance rather than by tests. **The remaining hole is integration:** every test is a unit test over mocks, so nothing exercises a real Postgres. The database-level guarantees the money model leans on — the unique booking-slot constraint, `lockSingleton()`, the new `claimForRelease` and the refund row locks — are unverified by anything that runs. |
+| 4 | **Integration coverage is the hole now, not unit coverage** | 20 backend test files, 220 tests, **0 frontend tests**. Identity, booking-party, waitlist-offer, role authorisation, the production gate, the money paths (§6i) and the QR credential path (§6j) are all covered directly. **What nothing exercises is a real Postgres.** Three phases of concurrency correctness now rest on database primitives no test touches — the unique booking-slot constraint, `lockSingleton()`, `claimForRelease`, the refund row locks and `QrCredential.@Version`. Each is *modelled* in its test (a compare-and-set, a mutex), which proves the service is correct **given** the primitive and nothing about the primitive. That is the single most valuable thing left to build. |
 | 5 | **Notifications never leave the database** | `NotificationServiceImpl` writes a row and logs a line. No push, email or SMS, so a client only learns a booking was cancelled if they open the app. Waitlist offers suffer most — they expire on a timer nobody is told about. Delivery is a swap inside one class; the translatable key/params shape is already right. |
 | 6 | **No file upload exists** | Profile photos, gym images, coach certificates and ID documents are all client-supplied URL strings. Nothing is uploaded, stored or validated — admin document review approves a link, not a file. |
 
@@ -726,8 +728,10 @@ New reference: **[SECURITY_ARCHITECTURE.md](SECURITY_ARCHITECTURE.md)** —
 authentication, the three authorisation layers, transport, CORS, the
 Railway/Neon/Pages requirements, and a closing table of what is **not** built.
 
-**Phases 5–8 remain untouched** — no provider abstractions, no Sentry, no
-correlation IDs, no audit log, no file/R2 work. Four of the brief's six
+**Phases 6–8 remain untouched** — no provider abstractions, no Sentry, no
+correlation IDs, no audit log, no file/R2 work. Phase 6 is different in kind
+from what came before: file upload and R2 do not exist at all, so it is
+building rather than hardening. Four of the brief's six
 documents exist; `SECURITY_REVIEW.md` and `PAYMENT_INTEGRATION_READINESS.md`
 belong to those phases.
 
@@ -780,16 +784,51 @@ registration, or a payment webhook. It needs a key table, a migration and
 wiring into four purchase paths, and it belongs with the `PaymentProvider`
 abstraction in Phase 8, whose webhook handler is its main consumer.
 
+### 6j. The QR credential path (`7d857a6`, 2026-08-30) — Phase 5 of the brief
+
+**No defects found.** The design in [SECURITY-QR.md](SECURITY-QR.md) held
+everywhere it was pushed on; 49 cases across three files all passed first time.
+The value here is coverage, not a fix — worth saying, because a phase that
+changes no production code can otherwise look like it did nothing.
+
+What is now pinned: 1000 mints all distinct; a token signed with a **different
+key** refused (which is what makes key rotation a real emergency lever); an
+edit at **every character position** refused; spliced MACs, truncation and
+version downgrade all returning the same uniform `false`, so no rejection is an
+oracle. The state machine (revoked / used / expired). The holder can **never**
+redeem their own credential, and an independent coach's session admits no gym.
+Eight threads racing one credential over 200 rounds, exactly one winner.
+
+> **One test is subtler than it looks.** The *order* of the checks is pinned —
+> revoked and expired are both reported ahead of not-authorised, so a refusal
+> never reveals whether the scanner would otherwise have been allowed. A later
+> tidy-up that reorders them turns every refusal into an information probe, and
+> without that test nothing would catch it.
+
+**A documentation correction.** The threat table's concurrency row already read
+"Verified under test" when no QR test existed anywhere in the repo. It is true
+now, and SECURITY-QR.md has a new section separating what actually runs from
+what is still only asserted — **rate limiting, the audit trail,
+impossible-travel detection and the TTL values have no tests at all.**
+
+**The two halves of settlement.** A scan that loses the redemption race must
+also not release escrow. `QrCredential.@Version` guards the credential;
+`claimForRelease` (§6i) guards the payment. Consuming the credential once does
+not by itself stop a second settlement attempt arriving by another route, so
+both are needed — if you change one, look at the other.
+
 
 ---
 
 ## 7. How this work was verified
 
-171 backend tests cover identity rules, Google linking, token crypto, OAuth
+220 backend tests cover identity rules, Google linking, token crypto, OAuth
 state, password-reset exposure, the ownership rules, the waitlist offer
-actions, role authorisation, the production configuration gate, and the money
-paths (conservation, escrow release, penalties, concurrency). There are **no
-frontend tests and no integration tests**, so most verification
+actions, role authorisation, the production configuration gate, the money
+paths (conservation, escrow release, penalties, concurrency) and the QR
+credential path (forgery, tampering, the verification state machine,
+concurrent redemption). There are **no frontend tests and no integration
+tests**, so most verification
 is still: boot a second instance on 8081, drive it with `curl`/Python over the
 real HTTP API, and assert against the database. For the frontend, drive the
 real UI in the browser preview.
