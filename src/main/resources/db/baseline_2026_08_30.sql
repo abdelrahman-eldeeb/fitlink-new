@@ -1,0 +1,6084 @@
+-- ═══════════════════════════════════════════════════════════════════════════
+-- FitLink — complete baseline schema.
+--
+-- Snapshot of the local database (localhost:5434/deeebb) taken 2026-08-30,
+-- at which point every migration through phase_al had been applied. 78 tables,
+-- structure only — no rows.
+--
+-- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
+--
+-- A fresh environment runs this one file and nothing else. Do not follow it
+-- with phase_g … phase_al: those files are not idempotent and replaying them
+-- on top of this schema fails immediately. Concretely, they contain
+--   * 9 unguarded ADD COLUMN  (phase_g, h, i, j, k, l, m, n)
+--   * 3 bare CREATE TABLE     (notifications, client_previous_trainers,
+--                              client_training_gyms)
+--   * 8 bare CREATE INDEX
+--   * 39 ADD CONSTRAINT       (Postgres has no IF NOT EXISTS for these)
+-- The first unguarded ADD COLUMN errors with "column already exists" and the
+-- transaction rolls back.
+--
+-- ── Why this file had to exist ────────────────────────────────────────────
+--
+-- The phase_* files begin at phase_g and are increments only. Nothing in this
+-- directory ever creates users, bookings, payments, disputes,
+-- availability_slots, client_packages or client_memberships — phase_ah, for
+-- instance, is pure ALTER TABLE disputes. There is no phase_a … phase_f and
+-- ddl-auto=validate means Hibernate will not fill the gap, so an empty
+-- Postgres could not be brought to a bootable state from this repository at
+-- all. The running local database was the only complete copy of the schema.
+--
+-- The phase_* files are kept as history: they record why each change was made,
+-- which this mechanical dump cannot. Read them, do not run them.
+--
+-- ── Applying it ───────────────────────────────────────────────────────────
+--
+--   createdb -h <host> -p <port> -U <user> <dbname>
+--   psql -h <host> -p <port> -U <user> -d <dbname> -v ON_ERROR_STOP=1 \
+--        -f baseline_2026_08_30.sql
+--
+-- Then, before the application will boot, set the secrets that live outside
+-- the schema — at minimum fitlink.qr.signing-key (openssl rand -base64 32).
+-- Every environment needs its OWN key; rotating it invalidates every
+-- outstanding QR at once, which is the intended emergency lever.
+--
+-- Verify by booting against the new database: ddl-auto=validate means a clean
+-- start is itself the proof that every entity matches this schema.
+--
+-- ── Maintaining it ────────────────────────────────────────────────────────
+--
+-- New schema changes still go in a new phase_* file, applied to existing
+-- databases in order. Re-dump this baseline when the tail of phase files gets
+-- long enough to be tedious, and note the new cut-off date here:
+--
+--   pg_dump -h localhost -p 5434 -U postgres -d deeebb \
+--           --schema-only --no-owner --no-privileges
+--
+-- The \restrict / \unrestrict lines pg_dump 18 emits were removed: they are
+-- psql meta-commands unknown to clients older than 18 and would abort the
+-- restore there.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+--
+-- PostgreSQL database dump
+--
+
+
+-- Dumped from database version 18.4 (Postgres.app)
+-- Dumped by pg_dump version 18.4 (Postgres.app)
+
+SET statement_timeout = 0;
+SET lock_timeout = 0;
+SET idle_in_transaction_session_timeout = 0;
+SET transaction_timeout = 0;
+SET client_encoding = 'UTF8';
+SET standard_conforming_strings = on;
+SELECT pg_catalog.set_config('search_path', '', false);
+SET check_function_bodies = false;
+SET xmloption = content;
+SET client_min_messages = warning;
+SET row_security = off;
+
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- Name: appeals; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.appeals (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    reason character varying(1000) NOT NULL,
+    status character varying(10) DEFAULT 'PENDING'::character varying NOT NULL,
+    admin_notes character varying(500),
+    submitted_at timestamp without time zone DEFAULT now() NOT NULL,
+    responded_at timestamp without time zone
+);
+
+
+--
+-- Name: appeals_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.appeals_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: appeals_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.appeals_id_seq OWNED BY public.appeals.id;
+
+
+--
+-- Name: auth_sessions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_sessions (
+    id bigint NOT NULL,
+    token_hash character varying(64) NOT NULL,
+    user_id bigint NOT NULL,
+    issued_at timestamp without time zone DEFAULT now() NOT NULL,
+    expires_at timestamp without time zone NOT NULL,
+    last_used_at timestamp without time zone,
+    revoked_at timestamp without time zone,
+    revoked_reason character varying(200),
+    user_agent character varying(300),
+    client_ip character varying(64)
+);
+
+
+--
+-- Name: auth_sessions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.auth_sessions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: auth_sessions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.auth_sessions_id_seq OWNED BY public.auth_sessions.id;
+
+
+--
+-- Name: availability_slots; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.availability_slots (
+    id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    slot_date date NOT NULL,
+    start_time time without time zone NOT NULL,
+    end_time time without time zone NOT NULL,
+    is_booked boolean DEFAULT false NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    max_clients integer DEFAULT 1 NOT NULL,
+    delivery_mode character varying(20) DEFAULT 'IN_PERSON'::character varying NOT NULL,
+    CONSTRAINT chk_availability_slots_delivery_mode CHECK (((delivery_mode)::text = ANY ((ARRAY['ONLINE'::character varying, 'IN_PERSON'::character varying])::text[]))),
+    CONSTRAINT chk_availability_slots_time CHECK ((end_time > start_time))
+);
+
+
+--
+-- Name: availability_slots_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.availability_slots_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: availability_slots_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.availability_slots_id_seq OWNED BY public.availability_slots.id;
+
+
+--
+-- Name: bookings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.bookings (
+    id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    availability_slot_id bigint NOT NULL,
+    session_type character varying(20) NOT NULL,
+    status character varying(20) DEFAULT 'CONFIRMED'::character varying NOT NULL,
+    scheduled_start timestamp without time zone NOT NULL,
+    scheduled_end timestamp without time zone NOT NULL,
+    price numeric(10,2) NOT NULL,
+    google_calendar_event_id character varying(255),
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    session_type_id bigint,
+    completed_by character varying(10),
+    client_package_id bigint,
+    coach_assignment_pending boolean DEFAULT false NOT NULL,
+    client_membership_id bigint,
+    reminder_sent_at timestamp without time zone,
+    payment_method character varying(12),
+    payment_confirmation_status character varying(10) DEFAULT 'CONFIRMED'::character varying NOT NULL,
+    CONSTRAINT bookings_completed_by_check CHECK (((completed_by)::text = ANY ((ARRAY['COACH'::character varying, 'CLIENT'::character varying, 'SYSTEM'::character varying])::text[]))),
+    CONSTRAINT bookings_price_check CHECK ((price >= (0)::numeric)),
+    CONSTRAINT bookings_session_type_check CHECK (((session_type)::text = ANY ((ARRAY['IN_PERSON'::character varying, 'ONLINE'::character varying, 'INDIVIDUAL'::character varying, 'ASSESSMENT_IN_PERSON'::character varying, 'ASSESSMENT_ONLINE'::character varying])::text[]))),
+    CONSTRAINT bookings_status_check CHECK (((status)::text = ANY ((ARRAY['CONFIRMED'::character varying, 'CANCELLED'::character varying, 'COMPLETED'::character varying])::text[]))),
+    CONSTRAINT chk_bookings_payment_confirmation CHECK (((payment_confirmation_status)::text = ANY ((ARRAY['PENDING'::character varying, 'CONFIRMED'::character varying, 'REJECTED'::character varying])::text[]))),
+    CONSTRAINT chk_bookings_time CHECK ((scheduled_end > scheduled_start)),
+    CONSTRAINT ck_bookings_payment_method CHECK (((payment_method IS NULL) OR ((payment_method)::text = ANY ((ARRAY['VISA'::character varying, 'CASH'::character varying, 'CREDIT'::character varying, 'PACKAGE'::character varying, 'MEMBERSHIP'::character varying])::text[]))))
+);
+
+
+--
+-- Name: bookings_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.bookings_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: bookings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.bookings_id_seq OWNED BY public.bookings.id;
+
+
+--
+-- Name: class_issue_reports; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.class_issue_reports (
+    id bigint NOT NULL,
+    class_schedule_id bigint NOT NULL,
+    gym_id bigint NOT NULL,
+    reason character varying(1000) NOT NULL,
+    status character varying(20) DEFAULT 'OPEN'::character varying NOT NULL,
+    resolution_notes character varying(1000),
+    created_at timestamp without time zone DEFAULT now(),
+    resolved_at timestamp without time zone,
+    CONSTRAINT class_issue_reports_status_check CHECK (((status)::text = ANY ((ARRAY['OPEN'::character varying, 'RESOLVED'::character varying])::text[])))
+);
+
+
+--
+-- Name: class_issue_reports_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.class_issue_reports_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: class_issue_reports_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.class_issue_reports_id_seq OWNED BY public.class_issue_reports.id;
+
+
+--
+-- Name: class_registrations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.class_registrations (
+    id bigint NOT NULL,
+    class_schedule_id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    status character varying(20) DEFAULT 'REGISTERED'::character varying NOT NULL,
+    registered_at timestamp without time zone DEFAULT now() NOT NULL,
+    payment_method character varying(10) DEFAULT 'VISA'::character varying NOT NULL,
+    payment_confirmation_status character varying(10) DEFAULT 'CONFIRMED'::character varying NOT NULL,
+    client_membership_id bigint,
+    price_egp numeric(10,2),
+    CONSTRAINT chk_class_reg_membership_shape CHECK ((((payment_method)::text = 'MEMBERSHIP'::text) = (client_membership_id IS NOT NULL))),
+    CONSTRAINT chk_class_reg_payment_confirmation CHECK (((payment_confirmation_status)::text = ANY ((ARRAY['PENDING'::character varying, 'CONFIRMED'::character varying, 'REJECTED'::character varying])::text[]))),
+    CONSTRAINT chk_class_reg_payment_method CHECK (((payment_method)::text = ANY ((ARRAY['VISA'::character varying, 'CASH'::character varying, 'MEMBERSHIP'::character varying])::text[]))),
+    CONSTRAINT chk_class_reg_price_non_negative CHECK (((price_egp IS NULL) OR (price_egp >= (0)::numeric))),
+    CONSTRAINT class_registrations_status_check CHECK (((status)::text = ANY ((ARRAY['REGISTERED'::character varying, 'CANCELLED'::character varying, 'ATTENDED'::character varying, 'FULL'::character varying])::text[])))
+);
+
+
+--
+-- Name: class_registrations_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.class_registrations_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: class_registrations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.class_registrations_id_seq OWNED BY public.class_registrations.id;
+
+
+--
+-- Name: class_schedules; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.class_schedules (
+    id bigint NOT NULL,
+    gym_id bigint NOT NULL,
+    coach_profile_id bigint,
+    class_name character varying(150) NOT NULL,
+    class_date date NOT NULL,
+    start_time time without time zone NOT NULL,
+    end_time time without time zone NOT NULL,
+    total_slots integer NOT NULL,
+    available_slots integer NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    session_type_id bigint,
+    price_egp numeric(10,2) DEFAULT 0 NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    coach_assignment_status character varying(10),
+    CONSTRAINT chk_class_schedules_slots CHECK ((available_slots <= total_slots)),
+    CONSTRAINT chk_class_schedules_time CHECK ((end_time > start_time)),
+    CONSTRAINT ck_class_schedules_assignment_pairing CHECK ((((coach_profile_id IS NULL) AND (coach_assignment_status IS NULL)) OR ((coach_profile_id IS NOT NULL) AND (coach_assignment_status IS NOT NULL)))),
+    CONSTRAINT ck_class_schedules_assignment_status CHECK (((coach_assignment_status IS NULL) OR ((coach_assignment_status)::text = ANY ((ARRAY['PENDING'::character varying, 'ACCEPTED'::character varying])::text[])))),
+    CONSTRAINT class_schedules_available_slots_check CHECK ((available_slots >= 0)),
+    CONSTRAINT class_schedules_total_slots_check CHECK ((total_slots > 0))
+);
+
+
+--
+-- Name: class_schedules_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.class_schedules_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: class_schedules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.class_schedules_id_seq OWNED BY public.class_schedules.id;
+
+
+--
+-- Name: client_fitness_goals; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.client_fitness_goals (
+    client_profile_id bigint NOT NULL,
+    specialty_id bigint NOT NULL
+);
+
+
+--
+-- Name: client_memberships; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.client_memberships (
+    id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    membership_tier_id bigint NOT NULL,
+    gym_id bigint NOT NULL,
+    starts_at timestamp without time zone NOT NULL,
+    expires_at timestamp without time zone NOT NULL,
+    price_paid numeric(10,2) NOT NULL,
+    purchased_at timestamp without time zone NOT NULL,
+    payment_method character varying(10),
+    payment_confirmation_status character varying(10) NOT NULL,
+    settlement_status character varying(12) DEFAULT 'RELEASED'::character varying NOT NULL,
+    released_at timestamp without time zone,
+    CONSTRAINT ck_client_memberships_payment_confirmation CHECK (((payment_confirmation_status)::text = ANY ((ARRAY['PENDING'::character varying, 'CONFIRMED'::character varying, 'REJECTED'::character varying])::text[]))),
+    CONSTRAINT ck_client_memberships_payment_method CHECK (((payment_method IS NULL) OR ((payment_method)::text = ANY ((ARRAY['VISA'::character varying, 'CASH'::character varying])::text[])))),
+    CONSTRAINT ck_memberships_settlement_status CHECK (((settlement_status)::text = ANY ((ARRAY['HELD'::character varying, 'RELEASED'::character varying])::text[])))
+);
+
+
+--
+-- Name: client_memberships_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.client_memberships_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: client_memberships_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.client_memberships_id_seq OWNED BY public.client_memberships.id;
+
+
+--
+-- Name: client_packages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.client_packages (
+    id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    coach_package_id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    sessions_remaining integer,
+    expires_at timestamp without time zone,
+    purchased_at timestamp without time zone NOT NULL,
+    price_paid numeric(10,2) NOT NULL,
+    coach_assignment_pending boolean DEFAULT false NOT NULL,
+    payment_method character varying(10),
+    payment_confirmation_status character varying(10) NOT NULL,
+    CONSTRAINT ck_client_packages_payment_confirmation CHECK (((payment_confirmation_status)::text = ANY ((ARRAY['PENDING'::character varying, 'CONFIRMED'::character varying, 'REJECTED'::character varying])::text[]))),
+    CONSTRAINT ck_client_packages_payment_method CHECK (((payment_method IS NULL) OR ((payment_method)::text = ANY ((ARRAY['VISA'::character varying, 'CASH'::character varying])::text[]))))
+);
+
+
+--
+-- Name: client_packages_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.client_packages_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: client_packages_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.client_packages_id_seq OWNED BY public.client_packages.id;
+
+
+--
+-- Name: client_previous_trainers; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.client_previous_trainers (
+    id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    coach_profile_id bigint,
+    other_name character varying(150),
+    CONSTRAINT ck_client_previous_trainers_one_source CHECK ((((coach_profile_id IS NOT NULL) AND (other_name IS NULL)) OR ((coach_profile_id IS NULL) AND (other_name IS NOT NULL))))
+);
+
+
+--
+-- Name: client_previous_trainers_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.client_previous_trainers_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: client_previous_trainers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.client_previous_trainers_id_seq OWNED BY public.client_previous_trainers.id;
+
+
+--
+-- Name: client_profiles; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.client_profiles (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    gender character varying(10),
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    credit_balance numeric(10,2) DEFAULT 0 NOT NULL,
+    block_coach_inquiries boolean DEFAULT false NOT NULL,
+    city character varying(100),
+    referral_code character varying(20),
+    loyalty_points integer DEFAULT 0 NOT NULL
+);
+
+
+--
+-- Name: client_profiles_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.client_profiles_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: client_profiles_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.client_profiles_id_seq OWNED BY public.client_profiles.id;
+
+
+--
+-- Name: client_training_gyms; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.client_training_gyms (
+    id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    gym_id bigint,
+    other_name character varying(150),
+    CONSTRAINT ck_client_training_gyms_one_source CHECK ((((gym_id IS NOT NULL) AND (other_name IS NULL)) OR ((gym_id IS NULL) AND (other_name IS NOT NULL))))
+);
+
+
+--
+-- Name: client_training_gyms_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.client_training_gyms_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: client_training_gyms_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.client_training_gyms_id_seq OWNED BY public.client_training_gyms.id;
+
+
+--
+-- Name: coach_applications; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.coach_applications (
+    id bigint NOT NULL,
+    gym_position_id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    status character varying(20) DEFAULT 'PENDING'::character varying NOT NULL,
+    applied_at timestamp without time zone DEFAULT now() NOT NULL,
+    responded_at timestamp without time zone,
+    CONSTRAINT coach_applications_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'ACCEPTED'::character varying, 'REJECTED'::character varying])::text[])))
+);
+
+
+--
+-- Name: coach_applications_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.coach_applications_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: coach_applications_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.coach_applications_id_seq OWNED BY public.coach_applications.id;
+
+
+--
+-- Name: coach_certifications; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.coach_certifications (
+    id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    title character varying(200) DEFAULT 'Certification'::character varying NOT NULL,
+    pdf_data text NOT NULL,
+    status character varying(10) DEFAULT 'PENDING'::character varying NOT NULL,
+    rejection_reason character varying(300),
+    uploaded_at timestamp without time zone DEFAULT now() NOT NULL,
+    kind character varying(20) DEFAULT 'TRAINING'::character varying NOT NULL,
+    CONSTRAINT chk_coach_certifications_kind CHECK (((kind)::text = ANY ((ARRAY['TRAINING'::character varying, 'NUTRITION'::character varying])::text[]))),
+    CONSTRAINT coach_certifications_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying])::text[])))
+);
+
+
+--
+-- Name: coach_certifications_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.coach_certifications_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: coach_certifications_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.coach_certifications_id_seq OWNED BY public.coach_certifications.id;
+
+
+--
+-- Name: coach_inquiries; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.coach_inquiries (
+    id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    message character varying(500),
+    status character varying(10) DEFAULT 'PENDING'::character varying NOT NULL,
+    sent_at timestamp without time zone DEFAULT now() NOT NULL,
+    responded_at timestamp without time zone
+);
+
+
+--
+-- Name: coach_inquiries_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.coach_inquiries_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: coach_inquiries_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.coach_inquiries_id_seq OWNED BY public.coach_inquiries.id;
+
+
+--
+-- Name: coach_packages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.coach_packages (
+    id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    name character varying(150) NOT NULL,
+    package_type character varying(20) NOT NULL,
+    session_count integer,
+    duration_days integer,
+    price numeric(10,2) NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    created_at timestamp without time zone NOT NULL,
+    is_online boolean DEFAULT false NOT NULL,
+    includes_diet_plan boolean DEFAULT false NOT NULL,
+    CONSTRAINT chk_coach_packages_type_fields CHECK (((((package_type)::text = 'SESSION_COUNT'::text) AND (session_count IS NOT NULL) AND (duration_days IS NULL)) OR (((package_type)::text = 'TIME_BASED'::text) AND (duration_days IS NOT NULL) AND (session_count IS NULL)))),
+    CONSTRAINT coach_packages_package_type_check CHECK (((package_type)::text = ANY ((ARRAY['SESSION_COUNT'::character varying, 'TIME_BASED'::character varying])::text[])))
+);
+
+
+--
+-- Name: coach_packages_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.coach_packages_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: coach_packages_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.coach_packages_id_seq OWNED BY public.coach_packages.id;
+
+
+--
+-- Name: coach_portfolio_photos; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.coach_portfolio_photos (
+    id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    image_data text NOT NULL,
+    caption character varying(300),
+    consent_confirmed boolean NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: coach_portfolio_photos_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.coach_portfolio_photos_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: coach_portfolio_photos_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.coach_portfolio_photos_id_seq OWNED BY public.coach_portfolio_photos.id;
+
+
+--
+-- Name: coach_profiles; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.coach_profiles (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    bio character varying(2000),
+    is_independent boolean DEFAULT true NOT NULL,
+    offers_online boolean DEFAULT false NOT NULL,
+    city character varying(100),
+    affiliated_gym_id bigint,
+    gym_revenue_share_percentage numeric(5,2),
+    approval_status character varying(20) DEFAULT 'PENDING'::character varying NOT NULL,
+    rejection_reason character varying(500),
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    experience_years integer,
+    experience_description character varying(500),
+    rejection_seen boolean DEFAULT false NOT NULL,
+    affiliated_gym_name character varying(200),
+    average_rating numeric(3,2),
+    rating_count integer DEFAULT 0 NOT NULL,
+    is_verified_top_coach boolean DEFAULT false NOT NULL,
+    block_job_offers boolean DEFAULT false NOT NULL,
+    min_notice_hours integer,
+    credit_balance numeric(10,2) DEFAULT 0 NOT NULL,
+    cancellation_strikes integer DEFAULT 0 NOT NULL,
+    flagged_for_review boolean DEFAULT false NOT NULL,
+    allow_client_workout_logging boolean DEFAULT false NOT NULL,
+    photo_image text,
+    CONSTRAINT coach_profiles_approval_status_check CHECK (((approval_status)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying])::text[]))),
+    CONSTRAINT coach_profiles_experience_years_check CHECK ((experience_years >= 0)),
+    CONSTRAINT coach_profiles_gym_revenue_share_percentage_check CHECK (((gym_revenue_share_percentage >= (0)::numeric) AND (gym_revenue_share_percentage <= (100)::numeric)))
+);
+
+
+--
+-- Name: coach_profiles_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.coach_profiles_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: coach_profiles_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.coach_profiles_id_seq OWNED BY public.coach_profiles.id;
+
+
+--
+-- Name: coach_ratings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.coach_ratings (
+    id bigint NOT NULL,
+    booking_id bigint,
+    client_profile_id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    stars smallint NOT NULL,
+    review_text character varying(1000),
+    created_at timestamp without time zone NOT NULL,
+    moderation_status character varying(10) DEFAULT 'VISIBLE'::character varying NOT NULL,
+    class_registration_id bigint,
+    CONSTRAINT ck_coach_ratings_one_source CHECK ((((booking_id IS NOT NULL) AND (class_registration_id IS NULL)) OR ((booking_id IS NULL) AND (class_registration_id IS NOT NULL)))),
+    CONSTRAINT coach_ratings_stars_check CHECK (((stars >= 1) AND (stars <= 5)))
+);
+
+
+--
+-- Name: coach_ratings_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.coach_ratings_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: coach_ratings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.coach_ratings_id_seq OWNED BY public.coach_ratings.id;
+
+
+--
+-- Name: coach_session_pricing; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.coach_session_pricing (
+    coach_profile_id bigint NOT NULL,
+    session_type_id bigint NOT NULL,
+    price_egp numeric(10,2) NOT NULL,
+    CONSTRAINT coach_session_pricing_price_egp_check CHECK ((price_egp >= (0)::numeric))
+);
+
+
+--
+-- Name: coach_specialties; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.coach_specialties (
+    coach_profile_id bigint NOT NULL,
+    specialty_id bigint NOT NULL
+);
+
+
+--
+-- Name: coach_training_history; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.coach_training_history (
+    id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    gym_id bigint,
+    gym_name character varying(200),
+    start_year integer NOT NULL,
+    end_year integer NOT NULL
+);
+
+
+--
+-- Name: coach_training_history_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.coach_training_history_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: coach_training_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.coach_training_history_id_seq OWNED BY public.coach_training_history.id;
+
+
+--
+-- Name: diet_food_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.diet_food_items (
+    id bigint NOT NULL,
+    diet_plan_id bigint NOT NULL,
+    meal_type character varying(12) NOT NULL,
+    name character varying(150) NOT NULL,
+    brand character varying(120),
+    portion_amount numeric(8,2),
+    portion_unit character varying(10),
+    calories integer,
+    protein_grams numeric(6,2),
+    carbs_grams numeric(6,2),
+    fat_grams numeric(6,2),
+    notes character varying(500),
+    order_index integer DEFAULT 0 NOT NULL,
+    CONSTRAINT chk_diet_food_items_meal CHECK (((meal_type)::text = ANY ((ARRAY['BREAKFAST'::character varying, 'LUNCH'::character varying, 'DINNER'::character varying, 'SNACK'::character varying])::text[]))),
+    CONSTRAINT chk_diet_food_items_unit CHECK (((portion_unit IS NULL) OR ((portion_unit)::text = ANY ((ARRAY['GRAM'::character varying, 'ML'::character varying, 'PIECE'::character varying, 'SERVING'::character varying, 'CUP'::character varying, 'TBSP'::character varying, 'TSP'::character varying, 'OZ'::character varying])::text[]))))
+);
+
+
+--
+-- Name: diet_food_items_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.diet_food_items_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: diet_food_items_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.diet_food_items_id_seq OWNED BY public.diet_food_items.id;
+
+
+--
+-- Name: diet_plan_requests; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.diet_plan_requests (
+    id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    client_package_id bigint NOT NULL,
+    plan_date date NOT NULL,
+    status character varying(10) DEFAULT 'PENDING'::character varying NOT NULL,
+    note character varying(500),
+    decline_reason character varying(300),
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    responded_at timestamp without time zone,
+    CONSTRAINT chk_diet_plan_requests_status CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'FULFILLED'::character varying, 'DECLINED'::character varying])::text[])))
+);
+
+
+--
+-- Name: diet_plan_requests_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.diet_plan_requests_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: diet_plan_requests_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.diet_plan_requests_id_seq OWNED BY public.diet_plan_requests.id;
+
+
+--
+-- Name: diet_plans; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.diet_plans (
+    id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    coach_profile_id bigint,
+    client_package_id bigint,
+    plan_date date NOT NULL,
+    source character varying(10) NOT NULL,
+    title character varying(150) NOT NULL,
+    notes character varying(2000),
+    completed_at timestamp without time zone,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    updated_at timestamp without time zone,
+    CONSTRAINT chk_diet_plans_coach_shape CHECK (((((source)::text = 'COACH'::text) AND (coach_profile_id IS NOT NULL)) OR (((source)::text = 'CLIENT'::text) AND (coach_profile_id IS NULL)))),
+    CONSTRAINT chk_diet_plans_source CHECK (((source)::text = ANY ((ARRAY['COACH'::character varying, 'CLIENT'::character varying])::text[])))
+);
+
+
+--
+-- Name: diet_plans_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.diet_plans_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: diet_plans_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.diet_plans_id_seq OWNED BY public.diet_plans.id;
+
+
+--
+-- Name: diet_template_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.diet_template_items (
+    id bigint NOT NULL,
+    diet_template_id bigint NOT NULL,
+    meal_type character varying(12) NOT NULL,
+    name character varying(150) NOT NULL,
+    brand character varying(120),
+    portion_amount numeric(8,2),
+    portion_unit character varying(10),
+    calories integer,
+    protein_grams numeric(6,2),
+    carbs_grams numeric(6,2),
+    fat_grams numeric(6,2),
+    notes character varying(500),
+    order_index integer DEFAULT 0 NOT NULL,
+    CONSTRAINT chk_diet_template_items_meal CHECK (((meal_type)::text = ANY ((ARRAY['BREAKFAST'::character varying, 'LUNCH'::character varying, 'DINNER'::character varying, 'SNACK'::character varying])::text[]))),
+    CONSTRAINT chk_diet_template_items_unit CHECK (((portion_unit IS NULL) OR ((portion_unit)::text = ANY ((ARRAY['GRAM'::character varying, 'ML'::character varying, 'PIECE'::character varying, 'SERVING'::character varying, 'CUP'::character varying, 'TBSP'::character varying, 'TSP'::character varying, 'OZ'::character varying])::text[]))))
+);
+
+
+--
+-- Name: diet_template_items_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.diet_template_items_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: diet_template_items_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.diet_template_items_id_seq OWNED BY public.diet_template_items.id;
+
+
+--
+-- Name: diet_templates; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.diet_templates (
+    id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    name character varying(150) NOT NULL,
+    notes character varying(2000),
+    created_at timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: diet_templates_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.diet_templates_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: diet_templates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.diet_templates_id_seq OWNED BY public.diet_templates.id;
+
+
+--
+-- Name: disputes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.disputes (
+    id bigint NOT NULL,
+    booking_id bigint,
+    raised_by_user_id bigint NOT NULL,
+    reason character varying(1000) NOT NULL,
+    status character varying(20) DEFAULT 'OPEN'::character varying NOT NULL,
+    resolution_notes character varying(1000),
+    refund_issued boolean DEFAULT false NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    resolved_at timestamp without time zone,
+    class_registration_id bigint,
+    redeemed boolean DEFAULT false NOT NULL,
+    client_package_id bigint,
+    client_membership_id bigint,
+    paid_amount numeric(10,2),
+    refund_percentage numeric(5,2),
+    refund_amount numeric(10,2),
+    CONSTRAINT ck_disputes_one_source CHECK (((((
+CASE
+    WHEN (booking_id IS NOT NULL) THEN 1
+    ELSE 0
+END +
+CASE
+    WHEN (class_registration_id IS NOT NULL) THEN 1
+    ELSE 0
+END) +
+CASE
+    WHEN (client_package_id IS NOT NULL) THEN 1
+    ELSE 0
+END) +
+CASE
+    WHEN (client_membership_id IS NOT NULL) THEN 1
+    ELSE 0
+END) = 1)),
+    CONSTRAINT ck_disputes_refund_amounts CHECK ((((refund_amount IS NULL) OR (refund_amount >= (0)::numeric)) AND ((paid_amount IS NULL) OR (paid_amount >= (0)::numeric)))),
+    CONSTRAINT ck_disputes_refund_percentage CHECK (((refund_percentage IS NULL) OR ((refund_percentage > (0)::numeric) AND (refund_percentage <= (100)::numeric)))),
+    CONSTRAINT disputes_status_check CHECK (((status)::text = ANY ((ARRAY['OPEN'::character varying, 'RESOLVED'::character varying, 'REJECTED'::character varying])::text[])))
+);
+
+
+--
+-- Name: disputes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.disputes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: disputes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.disputes_id_seq OWNED BY public.disputes.id;
+
+
+--
+-- Name: exercises; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.exercises (
+    id bigint NOT NULL,
+    workout_plan_id bigint NOT NULL,
+    name character varying(150) NOT NULL,
+    sets integer,
+    reps integer,
+    rest_seconds integer,
+    notes character varying(500),
+    order_index integer NOT NULL
+);
+
+
+--
+-- Name: exercises_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.exercises_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: exercises_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.exercises_id_seq OWNED BY public.exercises.id;
+
+
+--
+-- Name: fitness_connections; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.fitness_connections (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    provider character varying(20) NOT NULL,
+    provider_user_id character varying(128) NOT NULL,
+    access_token_encrypted text NOT NULL,
+    refresh_token_encrypted text NOT NULL,
+    token_expires_at timestamp without time zone NOT NULL,
+    scopes character varying(500),
+    connected_at timestamp without time zone DEFAULT now() NOT NULL,
+    needs_reauth boolean DEFAULT false NOT NULL,
+    last_refresh_error_at timestamp without time zone,
+    CONSTRAINT chk_fitness_connections_provider CHECK (((provider)::text = 'STRAVA'::text))
+);
+
+
+--
+-- Name: fitness_connections_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.fitness_connections_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: fitness_connections_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.fitness_connections_id_seq OWNED BY public.fitness_connections.id;
+
+
+--
+-- Name: grocery_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.grocery_items (
+    id bigint NOT NULL,
+    grocery_list_id bigint NOT NULL,
+    category character varying(16) NOT NULL,
+    name character varying(150) NOT NULL,
+    brand character varying(120),
+    quantity numeric(8,2),
+    unit character varying(10),
+    notes character varying(500),
+    purchased boolean DEFAULT false NOT NULL,
+    order_index integer DEFAULT 0 NOT NULL,
+    CONSTRAINT chk_grocery_items_category CHECK (((category)::text = ANY ((ARRAY['PRODUCE'::character varying, 'DAIRY'::character varying, 'PROTEIN'::character varying, 'BAKERY'::character varying, 'GRAINS'::character varying, 'PANTRY'::character varying, 'FROZEN'::character varying, 'BEVERAGES'::character varying, 'SUPPLEMENTS'::character varying, 'OTHER'::character varying])::text[]))),
+    CONSTRAINT chk_grocery_items_unit CHECK (((unit IS NULL) OR ((unit)::text = ANY ((ARRAY['GRAM'::character varying, 'ML'::character varying, 'PIECE'::character varying, 'SERVING'::character varying, 'CUP'::character varying, 'TBSP'::character varying, 'TSP'::character varying, 'OZ'::character varying])::text[]))))
+);
+
+
+--
+-- Name: grocery_items_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.grocery_items_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: grocery_items_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.grocery_items_id_seq OWNED BY public.grocery_items.id;
+
+
+--
+-- Name: grocery_list_requests; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.grocery_list_requests (
+    id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    client_package_id bigint NOT NULL,
+    list_date date NOT NULL,
+    status character varying(10) DEFAULT 'PENDING'::character varying NOT NULL,
+    note character varying(500),
+    decline_reason character varying(300),
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    responded_at timestamp without time zone,
+    CONSTRAINT chk_grocery_list_requests_status CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'FULFILLED'::character varying, 'DECLINED'::character varying])::text[])))
+);
+
+
+--
+-- Name: grocery_list_requests_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.grocery_list_requests_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: grocery_list_requests_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.grocery_list_requests_id_seq OWNED BY public.grocery_list_requests.id;
+
+
+--
+-- Name: grocery_lists; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.grocery_lists (
+    id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    coach_profile_id bigint,
+    client_package_id bigint,
+    list_date date NOT NULL,
+    source character varying(10) NOT NULL,
+    title character varying(150) NOT NULL,
+    notes character varying(2000),
+    completed_at timestamp without time zone,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    updated_at timestamp without time zone,
+    CONSTRAINT chk_grocery_lists_coach_shape CHECK (((((source)::text = 'COACH'::text) AND (coach_profile_id IS NOT NULL)) OR (((source)::text = 'CLIENT'::text) AND (coach_profile_id IS NULL)))),
+    CONSTRAINT chk_grocery_lists_source CHECK (((source)::text = ANY ((ARRAY['COACH'::character varying, 'CLIENT'::character varying])::text[])))
+);
+
+
+--
+-- Name: grocery_lists_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.grocery_lists_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: grocery_lists_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.grocery_lists_id_seq OWNED BY public.grocery_lists.id;
+
+
+--
+-- Name: grocery_template_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.grocery_template_items (
+    id bigint NOT NULL,
+    grocery_template_id bigint NOT NULL,
+    category character varying(16) NOT NULL,
+    name character varying(150) NOT NULL,
+    brand character varying(120),
+    quantity numeric(8,2),
+    unit character varying(10),
+    notes character varying(500),
+    order_index integer DEFAULT 0 NOT NULL,
+    CONSTRAINT chk_grocery_template_items_category CHECK (((category)::text = ANY ((ARRAY['PRODUCE'::character varying, 'DAIRY'::character varying, 'PROTEIN'::character varying, 'BAKERY'::character varying, 'GRAINS'::character varying, 'PANTRY'::character varying, 'FROZEN'::character varying, 'BEVERAGES'::character varying, 'SUPPLEMENTS'::character varying, 'OTHER'::character varying])::text[]))),
+    CONSTRAINT chk_grocery_template_items_unit CHECK (((unit IS NULL) OR ((unit)::text = ANY ((ARRAY['GRAM'::character varying, 'ML'::character varying, 'PIECE'::character varying, 'SERVING'::character varying, 'CUP'::character varying, 'TBSP'::character varying, 'TSP'::character varying, 'OZ'::character varying])::text[]))))
+);
+
+
+--
+-- Name: grocery_template_items_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.grocery_template_items_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: grocery_template_items_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.grocery_template_items_id_seq OWNED BY public.grocery_template_items.id;
+
+
+--
+-- Name: grocery_templates; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.grocery_templates (
+    id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    name character varying(150) NOT NULL,
+    notes character varying(2000),
+    created_at timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: grocery_templates_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.grocery_templates_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: grocery_templates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.grocery_templates_id_seq OWNED BY public.grocery_templates.id;
+
+
+--
+-- Name: gym_area_links; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.gym_area_links (
+    id bigint NOT NULL,
+    from_area_id bigint NOT NULL,
+    to_area_id bigint NOT NULL,
+    direction character varying(20) NOT NULL,
+    created_at timestamp without time zone DEFAULT now(),
+    CONSTRAINT gym_area_links_direction_check CHECK (((direction)::text = ANY ((ARRAY['FORWARD'::character varying, 'RIGHT'::character varying, 'BACK'::character varying, 'LEFT'::character varying])::text[]))),
+    CONSTRAINT gym_area_links_no_self_link CHECK ((from_area_id <> to_area_id))
+);
+
+
+--
+-- Name: gym_area_links_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.gym_area_links_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: gym_area_links_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.gym_area_links_id_seq OWNED BY public.gym_area_links.id;
+
+
+--
+-- Name: gym_areas; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.gym_areas (
+    id bigint NOT NULL,
+    gym_id bigint NOT NULL,
+    area_name character varying(200) NOT NULL,
+    panorama_image text NOT NULL,
+    order_index integer DEFAULT 0 NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: gym_areas_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.gym_areas_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: gym_areas_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.gym_areas_id_seq OWNED BY public.gym_areas.id;
+
+
+--
+-- Name: gym_invitations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.gym_invitations (
+    id bigint NOT NULL,
+    gym_id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    position_id bigint,
+    message character varying(500),
+    contact_email character varying(255),
+    contact_phone character varying(20),
+    status character varying(10) DEFAULT 'PENDING'::character varying NOT NULL,
+    sent_at timestamp without time zone DEFAULT now() NOT NULL,
+    responded_at timestamp without time zone,
+    CONSTRAINT gym_invitations_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'ACCEPTED'::character varying, 'DECLINED'::character varying])::text[])))
+);
+
+
+--
+-- Name: gym_invitations_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.gym_invitations_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: gym_invitations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.gym_invitations_id_seq OWNED BY public.gym_invitations.id;
+
+
+--
+-- Name: gym_positions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.gym_positions (
+    id bigint NOT NULL,
+    gym_id bigint NOT NULL,
+    title character varying(150) NOT NULL,
+    specialty_id bigint,
+    description character varying(1000),
+    status character varying(20) DEFAULT 'OPEN'::character varying NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    required_count integer DEFAULT 1 NOT NULL,
+    CONSTRAINT gym_positions_required_count_check CHECK ((required_count >= 1)),
+    CONSTRAINT gym_positions_status_check CHECK (((status)::text = ANY ((ARRAY['OPEN'::character varying, 'CLOSED'::character varying])::text[])))
+);
+
+
+--
+-- Name: gym_positions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.gym_positions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: gym_positions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.gym_positions_id_seq OWNED BY public.gym_positions.id;
+
+
+--
+-- Name: gym_ratings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.gym_ratings (
+    id bigint NOT NULL,
+    class_registration_id bigint,
+    client_profile_id bigint NOT NULL,
+    gym_id bigint NOT NULL,
+    stars smallint NOT NULL,
+    review_text character varying(1000),
+    created_at timestamp without time zone NOT NULL,
+    moderation_status character varying(10) DEFAULT 'VISIBLE'::character varying NOT NULL,
+    client_membership_id bigint,
+    CONSTRAINT ck_gym_ratings_one_source CHECK (((class_registration_id IS NOT NULL) <> (client_membership_id IS NOT NULL))),
+    CONSTRAINT gym_ratings_stars_check CHECK (((stars >= 1) AND (stars <= 5)))
+);
+
+
+--
+-- Name: gym_ratings_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.gym_ratings_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: gym_ratings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.gym_ratings_id_seq OWNED BY public.gym_ratings.id;
+
+
+--
+-- Name: gym_session_pricing; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.gym_session_pricing (
+    gym_id bigint NOT NULL,
+    session_type_id bigint NOT NULL,
+    price_egp numeric(10,2) NOT NULL,
+    CONSTRAINT gym_session_pricing_price_egp_check CHECK ((price_egp >= (0)::numeric))
+);
+
+
+--
+-- Name: gyms; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.gyms (
+    id bigint NOT NULL,
+    manager_user_id bigint NOT NULL,
+    business_name character varying(200) NOT NULL,
+    registration_number character varying(100) NOT NULL,
+    address character varying(255) NOT NULL,
+    city character varying(100) NOT NULL,
+    latitude double precision,
+    longitude double precision,
+    approval_status character varying(20) DEFAULT 'PENDING'::character varying NOT NULL,
+    rejection_reason character varying(500),
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    building_number character varying(50),
+    street_name character varying(200),
+    area character varying(200),
+    governorate character varying(100),
+    google_maps_url character varying(500),
+    rejection_seen boolean DEFAULT false NOT NULL,
+    average_rating numeric(3,2),
+    rating_count integer DEFAULT 0 NOT NULL,
+    bio character varying(2000),
+    auto_assign_coaches boolean DEFAULT true NOT NULL,
+    credit_balance numeric(10,2) DEFAULT 0 NOT NULL,
+    cover_image text,
+    CONSTRAINT gyms_approval_status_check CHECK (((approval_status)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying])::text[])))
+);
+
+
+--
+-- Name: gyms_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.gyms_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: gyms_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.gyms_id_seq OWNED BY public.gyms.id;
+
+
+--
+-- Name: health_metric_annotations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.health_metric_annotations (
+    id bigint NOT NULL,
+    health_metric_id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    text character varying(1000) NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: health_metric_annotations_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.health_metric_annotations_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: health_metric_annotations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.health_metric_annotations_id_seq OWNED BY public.health_metric_annotations.id;
+
+
+--
+-- Name: health_metrics; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.health_metrics (
+    id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    weight_kg double precision NOT NULL,
+    bmr integer CONSTRAINT health_metrics_bmi_not_null NOT NULL,
+    recorded_at timestamp without time zone DEFAULT now() NOT NULL,
+    height_cm double precision NOT NULL,
+    fitness_goal character varying(200),
+    activity_level character varying(30),
+    medical_info character varying(1000),
+    CONSTRAINT health_metrics_activity_level_check CHECK (((activity_level)::text = ANY ((ARRAY['SEDENTARY'::character varying, 'LIGHTLY_ACTIVE'::character varying, 'MODERATELY_ACTIVE'::character varying, 'VERY_ACTIVE'::character varying, 'EXTRA_ACTIVE'::character varying])::text[])))
+);
+
+
+--
+-- Name: health_metrics_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.health_metrics_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: health_metrics_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.health_metrics_id_seq OWNED BY public.health_metrics.id;
+
+
+--
+-- Name: health_notes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.health_notes (
+    id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    note_type character varying(20) NOT NULL,
+    description character varying(1000) NOT NULL,
+    recorded_at timestamp without time zone DEFAULT now() NOT NULL,
+    pdf_attachment text,
+    pdf_status character varying(10) DEFAULT 'PENDING'::character varying NOT NULL,
+    pdf_rejection character varying(300),
+    CONSTRAINT health_notes_note_type_check CHECK (((note_type)::text = ANY ((ARRAY['INJURY'::character varying, 'MEDICAL'::character varying])::text[]))),
+    CONSTRAINT health_notes_pdf_status_check CHECK (((pdf_status)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying])::text[])))
+);
+
+
+--
+-- Name: health_notes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.health_notes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: health_notes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.health_notes_id_seq OWNED BY public.health_notes.id;
+
+
+--
+-- Name: hero_slides; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.hero_slides (
+    slot character varying(20) NOT NULL,
+    image text
+);
+
+
+--
+-- Name: logged_exercises; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.logged_exercises (
+    id bigint NOT NULL,
+    workout_log_id bigint NOT NULL,
+    name character varying(150) NOT NULL,
+    sets integer,
+    reps integer,
+    weight numeric(6,2),
+    notes character varying(500),
+    order_index integer NOT NULL
+);
+
+
+--
+-- Name: logged_exercises_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.logged_exercises_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: logged_exercises_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.logged_exercises_id_seq OWNED BY public.logged_exercises.id;
+
+
+--
+-- Name: loyalty_perk_redemptions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.loyalty_perk_redemptions (
+    id bigint NOT NULL,
+    loyalty_perk_id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    points_spent integer NOT NULL,
+    redeemed_at timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: loyalty_perk_redemptions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.loyalty_perk_redemptions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: loyalty_perk_redemptions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.loyalty_perk_redemptions_id_seq OWNED BY public.loyalty_perk_redemptions.id;
+
+
+--
+-- Name: loyalty_perks; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.loyalty_perks (
+    id bigint NOT NULL,
+    name character varying(150) NOT NULL,
+    description character varying(500),
+    point_cost integer NOT NULL,
+    redemption_limit integer,
+    scope character varying(15) NOT NULL,
+    coach_profile_id bigint,
+    gym_id bigint,
+    is_active boolean DEFAULT true NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT loyalty_perks_check CHECK (((((scope)::text = 'PLATFORM'::text) AND (coach_profile_id IS NULL) AND (gym_id IS NULL)) OR (((scope)::text = 'COACH'::text) AND (coach_profile_id IS NOT NULL) AND (gym_id IS NULL)) OR (((scope)::text = 'GYM'::text) AND (gym_id IS NOT NULL) AND (coach_profile_id IS NULL)))),
+    CONSTRAINT loyalty_perks_scope_check CHECK (((scope)::text = ANY ((ARRAY['PLATFORM'::character varying, 'COACH'::character varying, 'GYM'::character varying])::text[])))
+);
+
+
+--
+-- Name: loyalty_perks_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.loyalty_perks_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: loyalty_perks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.loyalty_perks_id_seq OWNED BY public.loyalty_perks.id;
+
+
+--
+-- Name: membership_tiers; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.membership_tiers (
+    id bigint NOT NULL,
+    gym_id bigint NOT NULL,
+    name character varying(150) NOT NULL,
+    price numeric(10,2) NOT NULL,
+    duration_days integer NOT NULL,
+    description character varying(1000),
+    is_active boolean DEFAULT true NOT NULL,
+    created_at timestamp without time zone NOT NULL,
+    coach_profile_id bigint,
+    includes_classes boolean DEFAULT false NOT NULL
+);
+
+
+--
+-- Name: membership_tiers_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.membership_tiers_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: membership_tiers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.membership_tiers_id_seq OWNED BY public.membership_tiers.id;
+
+
+--
+-- Name: notifications; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.notifications (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    title character varying(150) NOT NULL,
+    body character varying(1000) NOT NULL,
+    is_read boolean DEFAULT false NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    message_key character varying(100),
+    params_json text
+);
+
+
+--
+-- Name: notifications_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.notifications_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: notifications_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.notifications_id_seq OWNED BY public.notifications.id;
+
+
+--
+-- Name: oauth_accounts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.oauth_accounts (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    provider character varying(20) NOT NULL,
+    provider_user_id character varying(128) NOT NULL,
+    email character varying(255),
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT chk_oauth_accounts_provider CHECK (((provider)::text = 'GOOGLE'::text))
+);
+
+
+--
+-- Name: oauth_accounts_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.oauth_accounts_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: oauth_accounts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.oauth_accounts_id_seq OWNED BY public.oauth_accounts.id;
+
+
+--
+-- Name: oauth_states; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.oauth_states (
+    id bigint NOT NULL,
+    state_hash character varying(64) NOT NULL,
+    user_id bigint NOT NULL,
+    provider character varying(20) NOT NULL,
+    expires_at timestamp without time zone NOT NULL,
+    used_at timestamp without time zone,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT chk_oauth_states_provider CHECK (((provider)::text = 'STRAVA'::text))
+);
+
+
+--
+-- Name: oauth_states_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.oauth_states_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: oauth_states_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.oauth_states_id_seq OWNED BY public.oauth_states.id;
+
+
+--
+-- Name: package_cancellation_decisions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.package_cancellation_decisions (
+    id bigint NOT NULL,
+    booking_id bigint NOT NULL,
+    client_package_id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    decision character varying(10),
+    decided_at timestamp without time zone,
+    created_at timestamp without time zone NOT NULL,
+    CONSTRAINT package_cancellation_decisions_decision_check CHECK (((decision)::text = ANY ((ARRAY['RETURN'::character varying, 'CONSUME'::character varying])::text[])))
+);
+
+
+--
+-- Name: package_cancellation_decisions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.package_cancellation_decisions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: package_cancellation_decisions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.package_cancellation_decisions_id_seq OWNED BY public.package_cancellation_decisions.id;
+
+
+--
+-- Name: package_ratings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.package_ratings (
+    id bigint NOT NULL,
+    client_package_id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    stars smallint NOT NULL,
+    review_text character varying(1000),
+    created_at timestamp without time zone NOT NULL,
+    moderation_status character varying(10) DEFAULT 'VISIBLE'::character varying NOT NULL,
+    CONSTRAINT package_ratings_stars_check CHECK (((stars >= 1) AND (stars <= 5)))
+);
+
+
+--
+-- Name: package_ratings_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.package_ratings_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: package_ratings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.package_ratings_id_seq OWNED BY public.package_ratings.id;
+
+
+--
+-- Name: password_reset_tokens; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.password_reset_tokens (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    token character varying(64) NOT NULL,
+    expires_at timestamp without time zone NOT NULL,
+    used boolean DEFAULT false NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: password_reset_tokens_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.password_reset_tokens_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: password_reset_tokens_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.password_reset_tokens_id_seq OWNED BY public.password_reset_tokens.id;
+
+
+--
+-- Name: payments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.payments (
+    id bigint NOT NULL,
+    booking_id bigint,
+    client_profile_id bigint,
+    amount numeric(10,2) NOT NULL,
+    gym_payout_amount numeric(10,2),
+    paymob_transaction_id character varying(100),
+    status character varying(20) DEFAULT 'PENDING'::character varying NOT NULL,
+    paid_at timestamp without time zone,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    coach_payout_amount numeric(10,2) NOT NULL,
+    payer_type character varying(10) DEFAULT 'CLIENT'::character varying NOT NULL,
+    purpose character varying(20) DEFAULT 'BOOKING'::character varying NOT NULL,
+    coach_profile_id bigint,
+    gym_id bigint,
+    client_package_id bigint,
+    class_registration_id bigint,
+    settlement_status character varying(12) DEFAULT 'RELEASED'::character varying NOT NULL,
+    released_at timestamp without time zone,
+    CONSTRAINT chk_payments_coach_payout_amount CHECK ((coach_payout_amount >= (0)::numeric)),
+    CONSTRAINT chk_payments_payer_type CHECK (((payer_type)::text = ANY ((ARRAY['CLIENT'::character varying, 'COACH'::character varying, 'GYM'::character varying])::text[]))),
+    CONSTRAINT chk_payments_purpose CHECK (((purpose)::text = ANY ((ARRAY['BOOKING'::character varying, 'PENALTY'::character varying, 'PACKAGE'::character varying, 'CLASS'::character varying])::text[]))),
+    CONSTRAINT chk_payments_shape CHECK (((((purpose)::text = 'BOOKING'::text) AND (booking_id IS NOT NULL) AND (client_profile_id IS NOT NULL)) OR (((purpose)::text = 'PACKAGE'::text) AND (client_package_id IS NOT NULL) AND (client_profile_id IS NOT NULL)) OR (((purpose)::text = 'CLASS'::text) AND (class_registration_id IS NOT NULL) AND (client_profile_id IS NOT NULL)) OR (((purpose)::text = 'PENALTY'::text) AND ((((payer_type)::text = 'CLIENT'::text) AND (client_profile_id IS NOT NULL)) OR (((payer_type)::text = 'COACH'::text) AND (coach_profile_id IS NOT NULL)) OR (((payer_type)::text = 'GYM'::text) AND (gym_id IS NOT NULL)))))),
+    CONSTRAINT ck_payments_settlement_status CHECK (((settlement_status)::text = ANY ((ARRAY['HELD'::character varying, 'RELEASED'::character varying])::text[]))),
+    CONSTRAINT payments_amount_check CHECK ((amount >= (0)::numeric)),
+    CONSTRAINT payments_gym_payout_amount_check CHECK ((gym_payout_amount >= (0)::numeric)),
+    CONSTRAINT payments_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'COMPLETED'::character varying, 'FAILED'::character varying, 'REFUNDED'::character varying])::text[])))
+);
+
+
+--
+-- Name: payments_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.payments_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: payments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.payments_id_seq OWNED BY public.payments.id;
+
+
+--
+-- Name: penalty_appeals; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.penalty_appeals (
+    id bigint NOT NULL,
+    penalty_charge_id bigint NOT NULL,
+    submitted_by_user_id bigint NOT NULL,
+    reason character varying(1000) NOT NULL,
+    evidence text,
+    status character varying(10) DEFAULT 'PENDING'::character varying NOT NULL,
+    admin_notes character varying(500),
+    reversed_amount numeric(10,2),
+    submitted_at timestamp without time zone DEFAULT now() NOT NULL,
+    responded_at timestamp without time zone,
+    CONSTRAINT penalty_appeals_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying])::text[])))
+);
+
+
+--
+-- Name: penalty_appeals_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.penalty_appeals_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: penalty_appeals_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.penalty_appeals_id_seq OWNED BY public.penalty_appeals.id;
+
+
+--
+-- Name: penalty_charges; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.penalty_charges (
+    id bigint NOT NULL,
+    client_profile_id bigint,
+    booking_id bigint,
+    class_registration_id bigint,
+    coach_profile_id bigint,
+    gym_id bigint,
+    amount numeric(10,2) NOT NULL,
+    paid boolean DEFAULT false NOT NULL,
+    created_at timestamp without time zone NOT NULL,
+    paid_at timestamp without time zone,
+    payer_type character varying(10) DEFAULT 'CLIENT'::character varying NOT NULL,
+    class_schedule_id bigint,
+    reversed_amount numeric(10,2) DEFAULT 0 NOT NULL,
+    CONSTRAINT chk_penalty_charges_one_source CHECK ((((booking_id IS NOT NULL) AND (class_registration_id IS NULL) AND (class_schedule_id IS NULL)) OR ((booking_id IS NULL) AND (class_registration_id IS NOT NULL) AND (class_schedule_id IS NULL)) OR ((booking_id IS NULL) AND (class_registration_id IS NULL) AND (class_schedule_id IS NOT NULL))))
+);
+
+
+--
+-- Name: penalty_charges_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.penalty_charges_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: penalty_charges_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.penalty_charges_id_seq OWNED BY public.penalty_charges.id;
+
+
+--
+-- Name: platform_account; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.platform_account (
+    id smallint DEFAULT 1 NOT NULL,
+    credit_balance numeric(12,2) DEFAULT 0 NOT NULL,
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT platform_account_id_check CHECK ((id = 1))
+);
+
+
+--
+-- Name: promo_code_redemptions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.promo_code_redemptions (
+    id bigint NOT NULL,
+    promo_code_id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    context_type character varying(20) NOT NULL,
+    context_id bigint NOT NULL,
+    discount_amount numeric(10,2) NOT NULL,
+    redeemed_at timestamp without time zone NOT NULL,
+    CONSTRAINT promo_code_redemptions_context_type_check CHECK (((context_type)::text = ANY ((ARRAY['BOOKING'::character varying, 'CLASS'::character varying, 'MEMBERSHIP'::character varying, 'PACKAGE'::character varying])::text[])))
+);
+
+
+--
+-- Name: promo_code_redemptions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.promo_code_redemptions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: promo_code_redemptions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.promo_code_redemptions_id_seq OWNED BY public.promo_code_redemptions.id;
+
+
+--
+-- Name: promo_codes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.promo_codes (
+    id bigint NOT NULL,
+    code character varying(50) NOT NULL,
+    discount_type character varying(15) NOT NULL,
+    discount_value numeric(10,2) NOT NULL,
+    scope character varying(15) NOT NULL,
+    coach_profile_id bigint,
+    gym_id bigint,
+    expires_at timestamp without time zone,
+    is_active boolean DEFAULT true NOT NULL,
+    created_at timestamp without time zone NOT NULL,
+    owner_client_profile_id bigint,
+    single_use boolean DEFAULT false NOT NULL,
+    CONSTRAINT chk_promo_codes_scope_fields CHECK (((((scope)::text = 'PLATFORM'::text) AND (coach_profile_id IS NULL) AND (gym_id IS NULL) AND (owner_client_profile_id IS NULL)) OR (((scope)::text = 'COACH'::text) AND (coach_profile_id IS NOT NULL) AND (gym_id IS NULL) AND (owner_client_profile_id IS NULL)) OR (((scope)::text = 'GYM'::text) AND (gym_id IS NOT NULL) AND (coach_profile_id IS NULL) AND (owner_client_profile_id IS NULL)) OR (((scope)::text = 'CLIENT'::text) AND (owner_client_profile_id IS NOT NULL) AND (coach_profile_id IS NULL) AND (gym_id IS NULL)))),
+    CONSTRAINT promo_codes_discount_type_check CHECK (((discount_type)::text = ANY ((ARRAY['PERCENTAGE'::character varying, 'FIXED_AMOUNT'::character varying])::text[]))),
+    CONSTRAINT promo_codes_scope_check CHECK (((scope)::text = ANY (ARRAY['PLATFORM'::text, 'COACH'::text, 'GYM'::text, 'CLIENT'::text])))
+);
+
+
+--
+-- Name: promo_codes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.promo_codes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: promo_codes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.promo_codes_id_seq OWNED BY public.promo_codes.id;
+
+
+--
+-- Name: qr_credentials; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.qr_credentials (
+    id bigint NOT NULL,
+    public_id uuid NOT NULL,
+    token_hash character varying(64) NOT NULL,
+    token_encrypted text NOT NULL,
+    purpose character varying(24) NOT NULL,
+    settlement_mode character varying(16) NOT NULL,
+    booking_id bigint,
+    class_registration_id bigint,
+    client_package_id bigint,
+    client_membership_id bigint,
+    subject_user_id bigint NOT NULL,
+    authorized_scanner_user_id bigint,
+    single_use boolean DEFAULT true NOT NULL,
+    expires_at timestamp without time zone NOT NULL,
+    status character varying(12) DEFAULT 'ACTIVE'::character varying NOT NULL,
+    used_at timestamp without time zone,
+    used_by_user_id bigint,
+    use_count integer DEFAULT 0 NOT NULL,
+    revoked_at timestamp without time zone,
+    revoked_reason character varying(200),
+    rotated_from_id bigint,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    version integer DEFAULT 0 NOT NULL,
+    CONSTRAINT ck_qr_mode CHECK (((settlement_mode)::text = ANY ((ARRAY['RELEASE_HELD'::character varying, 'CONFIRM_CASH'::character varying])::text[]))),
+    CONSTRAINT ck_qr_one_subject CHECK (((((
+CASE
+    WHEN (booking_id IS NOT NULL) THEN 1
+    ELSE 0
+END +
+CASE
+    WHEN (class_registration_id IS NOT NULL) THEN 1
+    ELSE 0
+END) +
+CASE
+    WHEN (client_package_id IS NOT NULL) THEN 1
+    ELSE 0
+END) +
+CASE
+    WHEN (client_membership_id IS NOT NULL) THEN 1
+    ELSE 0
+END) = 1)),
+    CONSTRAINT ck_qr_purpose CHECK (((purpose)::text = ANY ((ARRAY['SESSION'::character varying, 'CLASS'::character varying, 'PACKAGE'::character varying, 'MEMBERSHIP'::character varying])::text[]))),
+    CONSTRAINT ck_qr_status CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'USED'::character varying, 'REVOKED'::character varying])::text[])))
+);
+
+
+--
+-- Name: qr_credentials_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.qr_credentials_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: qr_credentials_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.qr_credentials_id_seq OWNED BY public.qr_credentials.id;
+
+
+--
+-- Name: qr_scan_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.qr_scan_events (
+    id bigint NOT NULL,
+    qr_credential_id bigint,
+    public_id uuid,
+    outcome character varying(24) NOT NULL,
+    scanner_user_id bigint,
+    client_ip character varying(64),
+    user_agent character varying(300),
+    detail character varying(300),
+    suspicious boolean DEFAULT false NOT NULL,
+    suspicion_reason character varying(200),
+    scanned_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_qr_scan_outcome CHECK (((outcome)::text = ANY ((ARRAY['VALID'::character varying, 'EXPIRED'::character varying, 'ALREADY_USED'::character varying, 'REVOKED'::character varying, 'INVALID'::character varying, 'NOT_AUTHORIZED'::character varying, 'RATE_LIMITED'::character varying])::text[])))
+);
+
+
+--
+-- Name: qr_scan_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.qr_scan_events_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: qr_scan_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.qr_scan_events_id_seq OWNED BY public.qr_scan_events.id;
+
+
+--
+-- Name: reschedule_requests; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.reschedule_requests (
+    id bigint NOT NULL,
+    booking_id bigint NOT NULL,
+    proposed_slot_id bigint NOT NULL,
+    requested_by character varying(10) NOT NULL,
+    status character varying(10) DEFAULT 'PENDING'::character varying NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    responded_at timestamp without time zone,
+    CONSTRAINT reschedule_requests_requested_by_check CHECK (((requested_by)::text = ANY ((ARRAY['CLIENT'::character varying, 'COACH'::character varying])::text[]))),
+    CONSTRAINT reschedule_requests_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying])::text[])))
+);
+
+
+--
+-- Name: reschedule_requests_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.reschedule_requests_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: reschedule_requests_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.reschedule_requests_id_seq OWNED BY public.reschedule_requests.id;
+
+
+--
+-- Name: session_count_options; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.session_count_options (
+    id bigint NOT NULL,
+    session_count integer NOT NULL,
+    is_active boolean DEFAULT true NOT NULL
+);
+
+
+--
+-- Name: session_count_options_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.session_count_options_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: session_count_options_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.session_count_options_id_seq OWNED BY public.session_count_options.id;
+
+
+--
+-- Name: session_notes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.session_notes (
+    id bigint NOT NULL,
+    booking_id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    note_text character varying(2000) NOT NULL,
+    created_at timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone
+);
+
+
+--
+-- Name: session_notes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.session_notes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: session_notes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.session_notes_id_seq OWNED BY public.session_notes.id;
+
+
+--
+-- Name: session_types; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.session_types (
+    id bigint NOT NULL,
+    name character varying(100) NOT NULL,
+    category character varying(10) NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    CONSTRAINT session_types_category_check CHECK (((category)::text = ANY ((ARRAY['COACH'::character varying, 'GYM'::character varying])::text[])))
+);
+
+
+--
+-- Name: session_types_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.session_types_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: session_types_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.session_types_id_seq OWNED BY public.session_types.id;
+
+
+--
+-- Name: specialties; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.specialties (
+    id bigint NOT NULL,
+    name character varying(100) NOT NULL,
+    is_active boolean DEFAULT true NOT NULL
+);
+
+
+--
+-- Name: specialties_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.specialties_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: specialties_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.specialties_id_seq OWNED BY public.specialties.id;
+
+
+--
+-- Name: template_exercises; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.template_exercises (
+    id bigint NOT NULL,
+    workout_template_id bigint NOT NULL,
+    name character varying(150) NOT NULL,
+    sets integer,
+    reps integer,
+    rest_seconds integer,
+    notes character varying(500),
+    order_index integer NOT NULL
+);
+
+
+--
+-- Name: template_exercises_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.template_exercises_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: template_exercises_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.template_exercises_id_seq OWNED BY public.template_exercises.id;
+
+
+--
+-- Name: users; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.users (
+    id bigint NOT NULL,
+    google_id character varying(128),
+    email character varying(255) NOT NULL,
+    full_name character varying(150) NOT NULL,
+    phone_number character varying(20),
+    profile_image_url character varying(500),
+    date_of_birth date,
+    role character varying(20) NOT NULL,
+    status character varying(20) DEFAULT 'ACTIVE'::character varying NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    password_hash character varying(255),
+    gender character varying(10),
+    suspension_reason character varying(500),
+    suspended_until timestamp without time zone,
+    auto_suspended boolean DEFAULT false NOT NULL,
+    report_count integer DEFAULT 0 NOT NULL,
+    CONSTRAINT users_gender_check CHECK (((gender)::text = ANY ((ARRAY['male'::character varying, 'female'::character varying])::text[]))),
+    CONSTRAINT users_role_check CHECK (((role)::text = ANY ((ARRAY['CLIENT'::character varying, 'COACH'::character varying, 'GYM_MANAGER'::character varying, 'ADMIN'::character varying])::text[]))),
+    CONSTRAINT users_status_check CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'SUSPENDED'::character varying])::text[])))
+);
+
+
+--
+-- Name: users_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.users_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: users_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.users_id_seq OWNED BY public.users.id;
+
+
+--
+-- Name: waitlist_entries; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.waitlist_entries (
+    id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    target_type character varying(20) NOT NULL,
+    availability_slot_id bigint,
+    class_schedule_id bigint,
+    status character varying(10) DEFAULT 'WAITING'::character varying NOT NULL,
+    offer_expires_at timestamp without time zone,
+    created_at timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: waitlist_entries_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.waitlist_entries_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: waitlist_entries_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.waitlist_entries_id_seq OWNED BY public.waitlist_entries.id;
+
+
+--
+-- Name: working_hours; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.working_hours (
+    id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    day_of_week character varying(10) NOT NULL,
+    start_time time without time zone NOT NULL,
+    end_time time without time zone NOT NULL,
+    max_clients_per_slot integer DEFAULT 1 NOT NULL,
+    slot_duration_minutes integer DEFAULT 60 NOT NULL,
+    delivery_mode character varying(20) DEFAULT 'IN_PERSON'::character varying NOT NULL,
+    CONSTRAINT chk_working_hours_delivery_mode CHECK (((delivery_mode)::text = ANY ((ARRAY['ONLINE'::character varying, 'IN_PERSON'::character varying])::text[]))),
+    CONSTRAINT chk_working_hours_range CHECK ((end_time > start_time)),
+    CONSTRAINT chk_working_hours_slot_duration CHECK (((slot_duration_minutes >= 5) AND (slot_duration_minutes <= 480))),
+    CONSTRAINT working_hours_day_of_week_check CHECK (((day_of_week)::text = ANY ((ARRAY['MONDAY'::character varying, 'TUESDAY'::character varying, 'WEDNESDAY'::character varying, 'THURSDAY'::character varying, 'FRIDAY'::character varying, 'SATURDAY'::character varying, 'SUNDAY'::character varying])::text[]))),
+    CONSTRAINT working_hours_max_clients_per_slot_check CHECK ((max_clients_per_slot >= 1))
+);
+
+
+--
+-- Name: working_hours_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.working_hours_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: working_hours_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.working_hours_id_seq OWNED BY public.working_hours.id;
+
+
+--
+-- Name: workout_logs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.workout_logs (
+    id bigint NOT NULL,
+    booking_id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    updated_at timestamp without time zone
+);
+
+
+--
+-- Name: workout_logs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.workout_logs_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: workout_logs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.workout_logs_id_seq OWNED BY public.workout_logs.id;
+
+
+--
+-- Name: workout_plan_requests; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.workout_plan_requests (
+    id bigint NOT NULL,
+    booking_id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    status character varying(10) DEFAULT 'PENDING'::character varying NOT NULL,
+    note character varying(500),
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    responded_at timestamp without time zone,
+    CONSTRAINT chk_workout_plan_requests_status CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'FULFILLED'::character varying])::text[])))
+);
+
+
+--
+-- Name: workout_plan_requests_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.workout_plan_requests_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: workout_plan_requests_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.workout_plan_requests_id_seq OWNED BY public.workout_plan_requests.id;
+
+
+--
+-- Name: workout_plans; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.workout_plans (
+    id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    name character varying(150) NOT NULL,
+    notes character varying(2000),
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    booking_id bigint NOT NULL
+);
+
+
+--
+-- Name: workout_plans_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.workout_plans_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: workout_plans_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.workout_plans_id_seq OWNED BY public.workout_plans.id;
+
+
+--
+-- Name: workout_templates; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.workout_templates (
+    id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    name character varying(150) NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: workout_templates_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.workout_templates_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: workout_templates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.workout_templates_id_seq OWNED BY public.workout_templates.id;
+
+
+--
+-- Name: appeals id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.appeals ALTER COLUMN id SET DEFAULT nextval('public.appeals_id_seq'::regclass);
+
+
+--
+-- Name: auth_sessions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_sessions ALTER COLUMN id SET DEFAULT nextval('public.auth_sessions_id_seq'::regclass);
+
+
+--
+-- Name: availability_slots id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.availability_slots ALTER COLUMN id SET DEFAULT nextval('public.availability_slots_id_seq'::regclass);
+
+
+--
+-- Name: bookings id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bookings ALTER COLUMN id SET DEFAULT nextval('public.bookings_id_seq'::regclass);
+
+
+--
+-- Name: class_issue_reports id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.class_issue_reports ALTER COLUMN id SET DEFAULT nextval('public.class_issue_reports_id_seq'::regclass);
+
+
+--
+-- Name: class_registrations id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.class_registrations ALTER COLUMN id SET DEFAULT nextval('public.class_registrations_id_seq'::regclass);
+
+
+--
+-- Name: class_schedules id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.class_schedules ALTER COLUMN id SET DEFAULT nextval('public.class_schedules_id_seq'::regclass);
+
+
+--
+-- Name: client_memberships id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_memberships ALTER COLUMN id SET DEFAULT nextval('public.client_memberships_id_seq'::regclass);
+
+
+--
+-- Name: client_packages id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_packages ALTER COLUMN id SET DEFAULT nextval('public.client_packages_id_seq'::regclass);
+
+
+--
+-- Name: client_previous_trainers id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_previous_trainers ALTER COLUMN id SET DEFAULT nextval('public.client_previous_trainers_id_seq'::regclass);
+
+
+--
+-- Name: client_profiles id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_profiles ALTER COLUMN id SET DEFAULT nextval('public.client_profiles_id_seq'::regclass);
+
+
+--
+-- Name: client_training_gyms id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_training_gyms ALTER COLUMN id SET DEFAULT nextval('public.client_training_gyms_id_seq'::regclass);
+
+
+--
+-- Name: coach_applications id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_applications ALTER COLUMN id SET DEFAULT nextval('public.coach_applications_id_seq'::regclass);
+
+
+--
+-- Name: coach_certifications id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_certifications ALTER COLUMN id SET DEFAULT nextval('public.coach_certifications_id_seq'::regclass);
+
+
+--
+-- Name: coach_inquiries id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_inquiries ALTER COLUMN id SET DEFAULT nextval('public.coach_inquiries_id_seq'::regclass);
+
+
+--
+-- Name: coach_packages id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_packages ALTER COLUMN id SET DEFAULT nextval('public.coach_packages_id_seq'::regclass);
+
+
+--
+-- Name: coach_portfolio_photos id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_portfolio_photos ALTER COLUMN id SET DEFAULT nextval('public.coach_portfolio_photos_id_seq'::regclass);
+
+
+--
+-- Name: coach_profiles id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_profiles ALTER COLUMN id SET DEFAULT nextval('public.coach_profiles_id_seq'::regclass);
+
+
+--
+-- Name: coach_ratings id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_ratings ALTER COLUMN id SET DEFAULT nextval('public.coach_ratings_id_seq'::regclass);
+
+
+--
+-- Name: coach_training_history id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_training_history ALTER COLUMN id SET DEFAULT nextval('public.coach_training_history_id_seq'::regclass);
+
+
+--
+-- Name: diet_food_items id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diet_food_items ALTER COLUMN id SET DEFAULT nextval('public.diet_food_items_id_seq'::regclass);
+
+
+--
+-- Name: diet_plan_requests id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diet_plan_requests ALTER COLUMN id SET DEFAULT nextval('public.diet_plan_requests_id_seq'::regclass);
+
+
+--
+-- Name: diet_plans id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diet_plans ALTER COLUMN id SET DEFAULT nextval('public.diet_plans_id_seq'::regclass);
+
+
+--
+-- Name: diet_template_items id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diet_template_items ALTER COLUMN id SET DEFAULT nextval('public.diet_template_items_id_seq'::regclass);
+
+
+--
+-- Name: diet_templates id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diet_templates ALTER COLUMN id SET DEFAULT nextval('public.diet_templates_id_seq'::regclass);
+
+
+--
+-- Name: disputes id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.disputes ALTER COLUMN id SET DEFAULT nextval('public.disputes_id_seq'::regclass);
+
+
+--
+-- Name: exercises id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exercises ALTER COLUMN id SET DEFAULT nextval('public.exercises_id_seq'::regclass);
+
+
+--
+-- Name: fitness_connections id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fitness_connections ALTER COLUMN id SET DEFAULT nextval('public.fitness_connections_id_seq'::regclass);
+
+
+--
+-- Name: grocery_items id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grocery_items ALTER COLUMN id SET DEFAULT nextval('public.grocery_items_id_seq'::regclass);
+
+
+--
+-- Name: grocery_list_requests id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grocery_list_requests ALTER COLUMN id SET DEFAULT nextval('public.grocery_list_requests_id_seq'::regclass);
+
+
+--
+-- Name: grocery_lists id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grocery_lists ALTER COLUMN id SET DEFAULT nextval('public.grocery_lists_id_seq'::regclass);
+
+
+--
+-- Name: grocery_template_items id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grocery_template_items ALTER COLUMN id SET DEFAULT nextval('public.grocery_template_items_id_seq'::regclass);
+
+
+--
+-- Name: grocery_templates id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grocery_templates ALTER COLUMN id SET DEFAULT nextval('public.grocery_templates_id_seq'::regclass);
+
+
+--
+-- Name: gym_area_links id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_area_links ALTER COLUMN id SET DEFAULT nextval('public.gym_area_links_id_seq'::regclass);
+
+
+--
+-- Name: gym_areas id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_areas ALTER COLUMN id SET DEFAULT nextval('public.gym_areas_id_seq'::regclass);
+
+
+--
+-- Name: gym_invitations id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_invitations ALTER COLUMN id SET DEFAULT nextval('public.gym_invitations_id_seq'::regclass);
+
+
+--
+-- Name: gym_positions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_positions ALTER COLUMN id SET DEFAULT nextval('public.gym_positions_id_seq'::regclass);
+
+
+--
+-- Name: gym_ratings id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_ratings ALTER COLUMN id SET DEFAULT nextval('public.gym_ratings_id_seq'::regclass);
+
+
+--
+-- Name: gyms id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gyms ALTER COLUMN id SET DEFAULT nextval('public.gyms_id_seq'::regclass);
+
+
+--
+-- Name: health_metric_annotations id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.health_metric_annotations ALTER COLUMN id SET DEFAULT nextval('public.health_metric_annotations_id_seq'::regclass);
+
+
+--
+-- Name: health_metrics id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.health_metrics ALTER COLUMN id SET DEFAULT nextval('public.health_metrics_id_seq'::regclass);
+
+
+--
+-- Name: health_notes id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.health_notes ALTER COLUMN id SET DEFAULT nextval('public.health_notes_id_seq'::regclass);
+
+
+--
+-- Name: logged_exercises id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.logged_exercises ALTER COLUMN id SET DEFAULT nextval('public.logged_exercises_id_seq'::regclass);
+
+
+--
+-- Name: loyalty_perk_redemptions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.loyalty_perk_redemptions ALTER COLUMN id SET DEFAULT nextval('public.loyalty_perk_redemptions_id_seq'::regclass);
+
+
+--
+-- Name: loyalty_perks id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.loyalty_perks ALTER COLUMN id SET DEFAULT nextval('public.loyalty_perks_id_seq'::regclass);
+
+
+--
+-- Name: membership_tiers id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.membership_tiers ALTER COLUMN id SET DEFAULT nextval('public.membership_tiers_id_seq'::regclass);
+
+
+--
+-- Name: notifications id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notifications ALTER COLUMN id SET DEFAULT nextval('public.notifications_id_seq'::regclass);
+
+
+--
+-- Name: oauth_accounts id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.oauth_accounts ALTER COLUMN id SET DEFAULT nextval('public.oauth_accounts_id_seq'::regclass);
+
+
+--
+-- Name: oauth_states id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.oauth_states ALTER COLUMN id SET DEFAULT nextval('public.oauth_states_id_seq'::regclass);
+
+
+--
+-- Name: package_cancellation_decisions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_cancellation_decisions ALTER COLUMN id SET DEFAULT nextval('public.package_cancellation_decisions_id_seq'::regclass);
+
+
+--
+-- Name: package_ratings id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_ratings ALTER COLUMN id SET DEFAULT nextval('public.package_ratings_id_seq'::regclass);
+
+
+--
+-- Name: password_reset_tokens id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_reset_tokens ALTER COLUMN id SET DEFAULT nextval('public.password_reset_tokens_id_seq'::regclass);
+
+
+--
+-- Name: payments id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments ALTER COLUMN id SET DEFAULT nextval('public.payments_id_seq'::regclass);
+
+
+--
+-- Name: penalty_appeals id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.penalty_appeals ALTER COLUMN id SET DEFAULT nextval('public.penalty_appeals_id_seq'::regclass);
+
+
+--
+-- Name: penalty_charges id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.penalty_charges ALTER COLUMN id SET DEFAULT nextval('public.penalty_charges_id_seq'::regclass);
+
+
+--
+-- Name: promo_code_redemptions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.promo_code_redemptions ALTER COLUMN id SET DEFAULT nextval('public.promo_code_redemptions_id_seq'::regclass);
+
+
+--
+-- Name: promo_codes id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.promo_codes ALTER COLUMN id SET DEFAULT nextval('public.promo_codes_id_seq'::regclass);
+
+
+--
+-- Name: qr_credentials id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.qr_credentials ALTER COLUMN id SET DEFAULT nextval('public.qr_credentials_id_seq'::regclass);
+
+
+--
+-- Name: qr_scan_events id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.qr_scan_events ALTER COLUMN id SET DEFAULT nextval('public.qr_scan_events_id_seq'::regclass);
+
+
+--
+-- Name: reschedule_requests id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reschedule_requests ALTER COLUMN id SET DEFAULT nextval('public.reschedule_requests_id_seq'::regclass);
+
+
+--
+-- Name: session_count_options id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.session_count_options ALTER COLUMN id SET DEFAULT nextval('public.session_count_options_id_seq'::regclass);
+
+
+--
+-- Name: session_notes id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.session_notes ALTER COLUMN id SET DEFAULT nextval('public.session_notes_id_seq'::regclass);
+
+
+--
+-- Name: session_types id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.session_types ALTER COLUMN id SET DEFAULT nextval('public.session_types_id_seq'::regclass);
+
+
+--
+-- Name: specialties id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.specialties ALTER COLUMN id SET DEFAULT nextval('public.specialties_id_seq'::regclass);
+
+
+--
+-- Name: template_exercises id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.template_exercises ALTER COLUMN id SET DEFAULT nextval('public.template_exercises_id_seq'::regclass);
+
+
+--
+-- Name: users id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.users ALTER COLUMN id SET DEFAULT nextval('public.users_id_seq'::regclass);
+
+
+--
+-- Name: waitlist_entries id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.waitlist_entries ALTER COLUMN id SET DEFAULT nextval('public.waitlist_entries_id_seq'::regclass);
+
+
+--
+-- Name: working_hours id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.working_hours ALTER COLUMN id SET DEFAULT nextval('public.working_hours_id_seq'::regclass);
+
+
+--
+-- Name: workout_logs id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workout_logs ALTER COLUMN id SET DEFAULT nextval('public.workout_logs_id_seq'::regclass);
+
+
+--
+-- Name: workout_plan_requests id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workout_plan_requests ALTER COLUMN id SET DEFAULT nextval('public.workout_plan_requests_id_seq'::regclass);
+
+
+--
+-- Name: workout_plans id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workout_plans ALTER COLUMN id SET DEFAULT nextval('public.workout_plans_id_seq'::regclass);
+
+
+--
+-- Name: workout_templates id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workout_templates ALTER COLUMN id SET DEFAULT nextval('public.workout_templates_id_seq'::regclass);
+
+
+--
+-- Name: appeals appeals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.appeals
+    ADD CONSTRAINT appeals_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: auth_sessions auth_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_sessions
+    ADD CONSTRAINT auth_sessions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: auth_sessions auth_sessions_token_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_sessions
+    ADD CONSTRAINT auth_sessions_token_hash_key UNIQUE (token_hash);
+
+
+--
+-- Name: availability_slots availability_slots_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.availability_slots
+    ADD CONSTRAINT availability_slots_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: bookings bookings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bookings
+    ADD CONSTRAINT bookings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: class_issue_reports class_issue_reports_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.class_issue_reports
+    ADD CONSTRAINT class_issue_reports_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: class_registrations class_registrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.class_registrations
+    ADD CONSTRAINT class_registrations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: class_schedules class_schedules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.class_schedules
+    ADD CONSTRAINT class_schedules_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: client_fitness_goals client_fitness_goals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_fitness_goals
+    ADD CONSTRAINT client_fitness_goals_pkey PRIMARY KEY (client_profile_id, specialty_id);
+
+
+--
+-- Name: client_memberships client_memberships_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_memberships
+    ADD CONSTRAINT client_memberships_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: client_packages client_packages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_packages
+    ADD CONSTRAINT client_packages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: client_previous_trainers client_previous_trainers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_previous_trainers
+    ADD CONSTRAINT client_previous_trainers_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: client_profiles client_profiles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_profiles
+    ADD CONSTRAINT client_profiles_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: client_training_gyms client_training_gyms_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_training_gyms
+    ADD CONSTRAINT client_training_gyms_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: coach_applications coach_applications_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_applications
+    ADD CONSTRAINT coach_applications_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: coach_certifications coach_certifications_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_certifications
+    ADD CONSTRAINT coach_certifications_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: coach_inquiries coach_inquiries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_inquiries
+    ADD CONSTRAINT coach_inquiries_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: coach_packages coach_packages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_packages
+    ADD CONSTRAINT coach_packages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: coach_portfolio_photos coach_portfolio_photos_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_portfolio_photos
+    ADD CONSTRAINT coach_portfolio_photos_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: coach_profiles coach_profiles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_profiles
+    ADD CONSTRAINT coach_profiles_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: coach_ratings coach_ratings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_ratings
+    ADD CONSTRAINT coach_ratings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: coach_session_pricing coach_session_pricing_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_session_pricing
+    ADD CONSTRAINT coach_session_pricing_pkey PRIMARY KEY (coach_profile_id, session_type_id);
+
+
+--
+-- Name: coach_specialties coach_specialties_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_specialties
+    ADD CONSTRAINT coach_specialties_pkey PRIMARY KEY (coach_profile_id, specialty_id);
+
+
+--
+-- Name: coach_training_history coach_training_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_training_history
+    ADD CONSTRAINT coach_training_history_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: diet_food_items diet_food_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diet_food_items
+    ADD CONSTRAINT diet_food_items_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: diet_plan_requests diet_plan_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diet_plan_requests
+    ADD CONSTRAINT diet_plan_requests_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: diet_plans diet_plans_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diet_plans
+    ADD CONSTRAINT diet_plans_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: diet_template_items diet_template_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diet_template_items
+    ADD CONSTRAINT diet_template_items_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: diet_templates diet_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diet_templates
+    ADD CONSTRAINT diet_templates_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: disputes disputes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.disputes
+    ADD CONSTRAINT disputes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: exercises exercises_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exercises
+    ADD CONSTRAINT exercises_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: fitness_connections fitness_connections_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fitness_connections
+    ADD CONSTRAINT fitness_connections_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: grocery_items grocery_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grocery_items
+    ADD CONSTRAINT grocery_items_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: grocery_list_requests grocery_list_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grocery_list_requests
+    ADD CONSTRAINT grocery_list_requests_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: grocery_lists grocery_lists_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grocery_lists
+    ADD CONSTRAINT grocery_lists_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: grocery_template_items grocery_template_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grocery_template_items
+    ADD CONSTRAINT grocery_template_items_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: grocery_templates grocery_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grocery_templates
+    ADD CONSTRAINT grocery_templates_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: gym_area_links gym_area_links_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_area_links
+    ADD CONSTRAINT gym_area_links_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: gym_area_links gym_area_links_unique_direction; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_area_links
+    ADD CONSTRAINT gym_area_links_unique_direction UNIQUE (from_area_id, direction);
+
+
+--
+-- Name: gym_areas gym_areas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_areas
+    ADD CONSTRAINT gym_areas_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: gym_invitations gym_invitations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_invitations
+    ADD CONSTRAINT gym_invitations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: gym_positions gym_positions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_positions
+    ADD CONSTRAINT gym_positions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: gym_ratings gym_ratings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_ratings
+    ADD CONSTRAINT gym_ratings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: gym_session_pricing gym_session_pricing_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_session_pricing
+    ADD CONSTRAINT gym_session_pricing_pkey PRIMARY KEY (gym_id, session_type_id);
+
+
+--
+-- Name: gyms gyms_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gyms
+    ADD CONSTRAINT gyms_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: health_metric_annotations health_metric_annotations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.health_metric_annotations
+    ADD CONSTRAINT health_metric_annotations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: health_metrics health_metrics_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.health_metrics
+    ADD CONSTRAINT health_metrics_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: health_notes health_notes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.health_notes
+    ADD CONSTRAINT health_notes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: hero_slides hero_slides_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hero_slides
+    ADD CONSTRAINT hero_slides_pkey PRIMARY KEY (slot);
+
+
+--
+-- Name: logged_exercises logged_exercises_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.logged_exercises
+    ADD CONSTRAINT logged_exercises_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: loyalty_perk_redemptions loyalty_perk_redemptions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.loyalty_perk_redemptions
+    ADD CONSTRAINT loyalty_perk_redemptions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: loyalty_perks loyalty_perks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.loyalty_perks
+    ADD CONSTRAINT loyalty_perks_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: membership_tiers membership_tiers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.membership_tiers
+    ADD CONSTRAINT membership_tiers_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: notifications notifications_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT notifications_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: oauth_accounts oauth_accounts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.oauth_accounts
+    ADD CONSTRAINT oauth_accounts_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: oauth_states oauth_states_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.oauth_states
+    ADD CONSTRAINT oauth_states_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: package_cancellation_decisions package_cancellation_decisions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_cancellation_decisions
+    ADD CONSTRAINT package_cancellation_decisions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: package_ratings package_ratings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_ratings
+    ADD CONSTRAINT package_ratings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: password_reset_tokens password_reset_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_reset_tokens
+    ADD CONSTRAINT password_reset_tokens_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: password_reset_tokens password_reset_tokens_token_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_reset_tokens
+    ADD CONSTRAINT password_reset_tokens_token_key UNIQUE (token);
+
+
+--
+-- Name: payments payments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: penalty_appeals penalty_appeals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.penalty_appeals
+    ADD CONSTRAINT penalty_appeals_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: penalty_charges penalty_charges_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.penalty_charges
+    ADD CONSTRAINT penalty_charges_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: platform_account platform_account_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_account
+    ADD CONSTRAINT platform_account_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: promo_code_redemptions promo_code_redemptions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.promo_code_redemptions
+    ADD CONSTRAINT promo_code_redemptions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: promo_codes promo_codes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.promo_codes
+    ADD CONSTRAINT promo_codes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: qr_credentials qr_credentials_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.qr_credentials
+    ADD CONSTRAINT qr_credentials_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: qr_credentials qr_credentials_public_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.qr_credentials
+    ADD CONSTRAINT qr_credentials_public_id_key UNIQUE (public_id);
+
+
+--
+-- Name: qr_credentials qr_credentials_token_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.qr_credentials
+    ADD CONSTRAINT qr_credentials_token_hash_key UNIQUE (token_hash);
+
+
+--
+-- Name: qr_scan_events qr_scan_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.qr_scan_events
+    ADD CONSTRAINT qr_scan_events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: reschedule_requests reschedule_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reschedule_requests
+    ADD CONSTRAINT reschedule_requests_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: session_count_options session_count_options_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.session_count_options
+    ADD CONSTRAINT session_count_options_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: session_count_options session_count_options_session_count_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.session_count_options
+    ADD CONSTRAINT session_count_options_session_count_key UNIQUE (session_count);
+
+
+--
+-- Name: session_notes session_notes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.session_notes
+    ADD CONSTRAINT session_notes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: session_types session_types_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.session_types
+    ADD CONSTRAINT session_types_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: specialties specialties_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.specialties
+    ADD CONSTRAINT specialties_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: template_exercises template_exercises_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.template_exercises
+    ADD CONSTRAINT template_exercises_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: class_registrations uq_class_registrations_schedule_client; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.class_registrations
+    ADD CONSTRAINT uq_class_registrations_schedule_client UNIQUE (class_schedule_id, client_profile_id);
+
+
+--
+-- Name: client_profiles uq_client_profiles_referral_code; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_profiles
+    ADD CONSTRAINT uq_client_profiles_referral_code UNIQUE (referral_code);
+
+
+--
+-- Name: client_profiles uq_client_profiles_user; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_profiles
+    ADD CONSTRAINT uq_client_profiles_user UNIQUE (user_id);
+
+
+--
+-- Name: coach_profiles uq_coach_profiles_user; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_profiles
+    ADD CONSTRAINT uq_coach_profiles_user UNIQUE (user_id);
+
+
+--
+-- Name: coach_ratings uq_coach_ratings_booking; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_ratings
+    ADD CONSTRAINT uq_coach_ratings_booking UNIQUE (booking_id);
+
+
+--
+-- Name: coach_ratings uq_coach_ratings_class_registration; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_ratings
+    ADD CONSTRAINT uq_coach_ratings_class_registration UNIQUE (class_registration_id);
+
+
+--
+-- Name: gym_invitations uq_gym_invitation; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_invitations
+    ADD CONSTRAINT uq_gym_invitation UNIQUE (gym_id, coach_profile_id, position_id);
+
+
+--
+-- Name: gym_ratings uq_gym_ratings_class_reg; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_ratings
+    ADD CONSTRAINT uq_gym_ratings_class_reg UNIQUE (class_registration_id);
+
+
+--
+-- Name: package_ratings uq_package_ratings_client_package; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_ratings
+    ADD CONSTRAINT uq_package_ratings_client_package UNIQUE (client_package_id);
+
+
+--
+-- Name: payments uq_payments_booking; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT uq_payments_booking UNIQUE (booking_id);
+
+
+--
+-- Name: package_cancellation_decisions uq_pkg_cancel_decision_booking; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_cancellation_decisions
+    ADD CONSTRAINT uq_pkg_cancel_decision_booking UNIQUE (booking_id);
+
+
+--
+-- Name: promo_codes uq_promo_codes_code; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.promo_codes
+    ADD CONSTRAINT uq_promo_codes_code UNIQUE (code);
+
+
+--
+-- Name: session_notes uq_session_notes_booking; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.session_notes
+    ADD CONSTRAINT uq_session_notes_booking UNIQUE (booking_id);
+
+
+--
+-- Name: session_types uq_session_type_name_category; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.session_types
+    ADD CONSTRAINT uq_session_type_name_category UNIQUE (name, category);
+
+
+--
+-- Name: specialties uq_specialties_name; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.specialties
+    ADD CONSTRAINT uq_specialties_name UNIQUE (name);
+
+
+--
+-- Name: users uq_users_google_id; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT uq_users_google_id UNIQUE (google_id);
+
+
+--
+-- Name: working_hours uq_working_hours_day_mode; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.working_hours
+    ADD CONSTRAINT uq_working_hours_day_mode UNIQUE (coach_profile_id, day_of_week, delivery_mode);
+
+
+--
+-- Name: workout_plans uq_workout_plans_booking; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workout_plans
+    ADD CONSTRAINT uq_workout_plans_booking UNIQUE (booking_id);
+
+
+--
+-- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: waitlist_entries waitlist_entries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.waitlist_entries
+    ADD CONSTRAINT waitlist_entries_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: working_hours working_hours_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.working_hours
+    ADD CONSTRAINT working_hours_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: workout_logs workout_logs_booking_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workout_logs
+    ADD CONSTRAINT workout_logs_booking_id_key UNIQUE (booking_id);
+
+
+--
+-- Name: workout_logs workout_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workout_logs
+    ADD CONSTRAINT workout_logs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: workout_plan_requests workout_plan_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workout_plan_requests
+    ADD CONSTRAINT workout_plan_requests_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: workout_plans workout_plans_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workout_plans
+    ADD CONSTRAINT workout_plans_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: workout_templates workout_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workout_templates
+    ADD CONSTRAINT workout_templates_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: idx_auth_sessions_live; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_auth_sessions_live ON public.auth_sessions USING btree (expires_at) WHERE (revoked_at IS NULL);
+
+
+--
+-- Name: idx_auth_sessions_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_auth_sessions_user ON public.auth_sessions USING btree (user_id);
+
+
+--
+-- Name: idx_availability_slots_coach_date; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_availability_slots_coach_date ON public.availability_slots USING btree (coach_profile_id, slot_date);
+
+
+--
+-- Name: idx_availability_slots_is_booked; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_availability_slots_is_booked ON public.availability_slots USING btree (is_booked);
+
+
+--
+-- Name: idx_bookings_client; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_bookings_client ON public.bookings USING btree (client_profile_id);
+
+
+--
+-- Name: idx_bookings_coach; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_bookings_coach ON public.bookings USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_bookings_slot; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_bookings_slot ON public.bookings USING btree (availability_slot_id);
+
+
+--
+-- Name: idx_bookings_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_bookings_status ON public.bookings USING btree (status);
+
+
+--
+-- Name: idx_class_registrations_client; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_class_registrations_client ON public.class_registrations USING btree (client_profile_id);
+
+
+--
+-- Name: idx_class_registrations_membership; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_class_registrations_membership ON public.class_registrations USING btree (client_membership_id);
+
+
+--
+-- Name: idx_class_registrations_schedule; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_class_registrations_schedule ON public.class_registrations USING btree (class_schedule_id);
+
+
+--
+-- Name: idx_class_schedules_coach; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_class_schedules_coach ON public.class_schedules USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_class_schedules_gym_date; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_class_schedules_gym_date ON public.class_schedules USING btree (gym_id, class_date);
+
+
+--
+-- Name: idx_coach_applications_coach; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_coach_applications_coach ON public.coach_applications USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_coach_applications_position; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_coach_applications_position ON public.coach_applications USING btree (gym_position_id);
+
+
+--
+-- Name: idx_coach_certifications_coach_kind_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_coach_certifications_coach_kind_status ON public.coach_certifications USING btree (coach_profile_id, kind, status);
+
+
+--
+-- Name: idx_coach_certs_coach; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_coach_certs_coach ON public.coach_certifications USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_coach_profiles_approval_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_coach_profiles_approval_status ON public.coach_profiles USING btree (approval_status);
+
+
+--
+-- Name: idx_coach_profiles_city; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_coach_profiles_city ON public.coach_profiles USING btree (city);
+
+
+--
+-- Name: idx_coach_profiles_gym; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_coach_profiles_gym ON public.coach_profiles USING btree (affiliated_gym_id);
+
+
+--
+-- Name: idx_coach_training_history_coach; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_coach_training_history_coach ON public.coach_training_history USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_diet_food_items_plan; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_diet_food_items_plan ON public.diet_food_items USING btree (diet_plan_id, order_index);
+
+
+--
+-- Name: idx_diet_plan_requests_coach_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_diet_plan_requests_coach_status ON public.diet_plan_requests USING btree (coach_profile_id, status, plan_date);
+
+
+--
+-- Name: idx_diet_plans_coach_date; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_diet_plans_coach_date ON public.diet_plans USING btree (coach_profile_id, plan_date DESC) WHERE (coach_profile_id IS NOT NULL);
+
+
+--
+-- Name: idx_diet_template_items_template; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_diet_template_items_template ON public.diet_template_items USING btree (diet_template_id, order_index);
+
+
+--
+-- Name: idx_diet_templates_coach; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_diet_templates_coach ON public.diet_templates USING btree (coach_profile_id, created_at DESC);
+
+
+--
+-- Name: idx_disputes_booking; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_disputes_booking ON public.disputes USING btree (booking_id);
+
+
+--
+-- Name: idx_disputes_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_disputes_status ON public.disputes USING btree (status);
+
+
+--
+-- Name: idx_exercises_plan; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_exercises_plan ON public.exercises USING btree (workout_plan_id, order_index);
+
+
+--
+-- Name: idx_fitness_connections_expiry; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_fitness_connections_expiry ON public.fitness_connections USING btree (token_expires_at) WHERE (needs_reauth = false);
+
+
+--
+-- Name: idx_fitness_connections_provider_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_fitness_connections_provider_user ON public.fitness_connections USING btree (provider, provider_user_id);
+
+
+--
+-- Name: idx_grocery_items_list; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_grocery_items_list ON public.grocery_items USING btree (grocery_list_id, order_index);
+
+
+--
+-- Name: idx_grocery_list_requests_coach_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_grocery_list_requests_coach_status ON public.grocery_list_requests USING btree (coach_profile_id, status, list_date);
+
+
+--
+-- Name: idx_grocery_lists_coach_date; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_grocery_lists_coach_date ON public.grocery_lists USING btree (coach_profile_id, list_date DESC) WHERE (coach_profile_id IS NOT NULL);
+
+
+--
+-- Name: idx_grocery_template_items_template; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_grocery_template_items_template ON public.grocery_template_items USING btree (grocery_template_id, order_index);
+
+
+--
+-- Name: idx_grocery_templates_coach; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_grocery_templates_coach ON public.grocery_templates USING btree (coach_profile_id, created_at DESC);
+
+
+--
+-- Name: idx_gym_positions_gym; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_gym_positions_gym ON public.gym_positions USING btree (gym_id);
+
+
+--
+-- Name: idx_gym_positions_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_gym_positions_status ON public.gym_positions USING btree (status);
+
+
+--
+-- Name: idx_gyms_approval_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_gyms_approval_status ON public.gyms USING btree (approval_status);
+
+
+--
+-- Name: idx_gyms_city; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_gyms_city ON public.gyms USING btree (city);
+
+
+--
+-- Name: idx_gyms_manager; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_gyms_manager ON public.gyms USING btree (manager_user_id);
+
+
+--
+-- Name: idx_health_metrics_client_recorded; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_health_metrics_client_recorded ON public.health_metrics USING btree (client_profile_id, recorded_at);
+
+
+--
+-- Name: idx_health_notes_client; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_health_notes_client ON public.health_notes USING btree (client_profile_id);
+
+
+--
+-- Name: idx_health_notes_type; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_health_notes_type ON public.health_notes USING btree (note_type);
+
+
+--
+-- Name: idx_notifications_user_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_notifications_user_created ON public.notifications USING btree (user_id, created_at);
+
+
+--
+-- Name: idx_oauth_states_expires; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_oauth_states_expires ON public.oauth_states USING btree (expires_at) WHERE (used_at IS NULL);
+
+
+--
+-- Name: idx_payments_client; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_payments_client ON public.payments USING btree (client_profile_id);
+
+
+--
+-- Name: idx_payments_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_payments_status ON public.payments USING btree (status);
+
+
+--
+-- Name: idx_prt_token; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_prt_token ON public.password_reset_tokens USING btree (token);
+
+
+--
+-- Name: idx_prt_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_prt_user ON public.password_reset_tokens USING btree (user_id);
+
+
+--
+-- Name: idx_qr_scan_credential; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_qr_scan_credential ON public.qr_scan_events USING btree (qr_credential_id, scanned_at DESC);
+
+
+--
+-- Name: idx_qr_scan_suspicious; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_qr_scan_suspicious ON public.qr_scan_events USING btree (scanned_at DESC) WHERE suspicious;
+
+
+--
+-- Name: idx_qr_scan_time; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_qr_scan_time ON public.qr_scan_events USING btree (scanned_at DESC);
+
+
+--
+-- Name: idx_qr_status_expires; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_qr_status_expires ON public.qr_credentials USING btree (status, expires_at);
+
+
+--
+-- Name: idx_qr_subject; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_qr_subject ON public.qr_credentials USING btree (subject_user_id);
+
+
+--
+-- Name: idx_template_exercises_template; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_template_exercises_template ON public.template_exercises USING btree (workout_template_id, order_index);
+
+
+--
+-- Name: idx_users_role; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_users_role ON public.users USING btree (role);
+
+
+--
+-- Name: idx_workout_plan_requests_client; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_workout_plan_requests_client ON public.workout_plan_requests USING btree (client_profile_id, status);
+
+
+--
+-- Name: idx_workout_plan_requests_coach_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_workout_plan_requests_coach_status ON public.workout_plan_requests USING btree (coach_profile_id, status);
+
+
+--
+-- Name: idx_workout_plans_coach; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_workout_plans_coach ON public.workout_plans USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_workout_templates_coach; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_workout_templates_coach ON public.workout_templates USING btree (coach_profile_id);
+
+
+--
+-- Name: uq_bookings_slot_client; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_bookings_slot_client ON public.bookings USING btree (availability_slot_id, client_profile_id) WHERE ((status)::text <> 'CANCELLED'::text);
+
+
+--
+-- Name: uq_diet_plan_requests_client_date; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_diet_plan_requests_client_date ON public.diet_plan_requests USING btree (client_profile_id, plan_date) WHERE ((status)::text <> 'DECLINED'::text);
+
+
+--
+-- Name: uq_diet_plans_client_date; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_diet_plans_client_date ON public.diet_plans USING btree (client_profile_id, plan_date);
+
+
+--
+-- Name: uq_disputes_client_membership; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_disputes_client_membership ON public.disputes USING btree (client_membership_id) WHERE (client_membership_id IS NOT NULL);
+
+
+--
+-- Name: uq_disputes_client_package; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_disputes_client_package ON public.disputes USING btree (client_package_id) WHERE (client_package_id IS NOT NULL);
+
+
+--
+-- Name: uq_fitness_connections_user_provider; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_fitness_connections_user_provider ON public.fitness_connections USING btree (user_id, provider);
+
+
+--
+-- Name: uq_grocery_list_requests_client_date; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_grocery_list_requests_client_date ON public.grocery_list_requests USING btree (client_profile_id, list_date) WHERE ((status)::text <> 'DECLINED'::text);
+
+
+--
+-- Name: uq_grocery_lists_client_date; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_grocery_lists_client_date ON public.grocery_lists USING btree (client_profile_id, list_date);
+
+
+--
+-- Name: uq_gym_ratings_membership; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_gym_ratings_membership ON public.gym_ratings USING btree (client_membership_id) WHERE (client_membership_id IS NOT NULL);
+
+
+--
+-- Name: uq_gyms_registration_number; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_gyms_registration_number ON public.gyms USING btree (registration_number);
+
+
+--
+-- Name: uq_health_metrics_per_day; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_health_metrics_per_day ON public.health_metrics USING btree (client_profile_id, ((recorded_at)::date));
+
+
+--
+-- Name: uq_oauth_accounts_provider_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_oauth_accounts_provider_user ON public.oauth_accounts USING btree (provider, provider_user_id);
+
+
+--
+-- Name: uq_oauth_accounts_user_provider; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_oauth_accounts_user_provider ON public.oauth_accounts USING btree (user_id, provider);
+
+
+--
+-- Name: uq_oauth_states_hash; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_oauth_states_hash ON public.oauth_states USING btree (state_hash);
+
+
+--
+-- Name: uq_payments_class_registration_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_payments_class_registration_id ON public.payments USING btree (class_registration_id) WHERE (class_registration_id IS NOT NULL);
+
+
+--
+-- Name: uq_payments_client_package_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_payments_client_package_id ON public.payments USING btree (client_package_id) WHERE (client_package_id IS NOT NULL);
+
+
+--
+-- Name: uq_qr_active_booking; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_qr_active_booking ON public.qr_credentials USING btree (booking_id) WHERE (((status)::text = 'ACTIVE'::text) AND (booking_id IS NOT NULL));
+
+
+--
+-- Name: uq_qr_active_class; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_qr_active_class ON public.qr_credentials USING btree (class_registration_id) WHERE (((status)::text = 'ACTIVE'::text) AND (class_registration_id IS NOT NULL));
+
+
+--
+-- Name: uq_qr_active_membership; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_qr_active_membership ON public.qr_credentials USING btree (client_membership_id) WHERE (((status)::text = 'ACTIVE'::text) AND (client_membership_id IS NOT NULL));
+
+
+--
+-- Name: uq_qr_active_package; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_qr_active_package ON public.qr_credentials USING btree (client_package_id) WHERE (((status)::text = 'ACTIVE'::text) AND (client_package_id IS NOT NULL));
+
+
+--
+-- Name: uq_users_email_lower; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_users_email_lower ON public.users USING btree (lower((email)::text));
+
+
+--
+-- Name: uq_users_phone; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_users_phone ON public.users USING btree (phone_number) WHERE (phone_number IS NOT NULL);
+
+
+--
+-- Name: uq_workout_plan_requests_booking; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_workout_plan_requests_booking ON public.workout_plan_requests USING btree (booking_id);
+
+
+--
+-- Name: appeals appeals_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.appeals
+    ADD CONSTRAINT appeals_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: auth_sessions auth_sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_sessions
+    ADD CONSTRAINT auth_sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: bookings bookings_client_membership_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bookings
+    ADD CONSTRAINT bookings_client_membership_id_fkey FOREIGN KEY (client_membership_id) REFERENCES public.client_memberships(id);
+
+
+--
+-- Name: bookings bookings_client_package_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bookings
+    ADD CONSTRAINT bookings_client_package_id_fkey FOREIGN KEY (client_package_id) REFERENCES public.client_packages(id);
+
+
+--
+-- Name: bookings bookings_session_type_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bookings
+    ADD CONSTRAINT bookings_session_type_id_fkey FOREIGN KEY (session_type_id) REFERENCES public.session_types(id) ON DELETE SET NULL;
+
+
+--
+-- Name: class_issue_reports class_issue_reports_class_schedule_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.class_issue_reports
+    ADD CONSTRAINT class_issue_reports_class_schedule_id_fkey FOREIGN KEY (class_schedule_id) REFERENCES public.class_schedules(id) ON DELETE CASCADE;
+
+
+--
+-- Name: class_issue_reports class_issue_reports_gym_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.class_issue_reports
+    ADD CONSTRAINT class_issue_reports_gym_id_fkey FOREIGN KEY (gym_id) REFERENCES public.gyms(id) ON DELETE CASCADE;
+
+
+--
+-- Name: class_schedules class_schedules_session_type_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.class_schedules
+    ADD CONSTRAINT class_schedules_session_type_id_fkey FOREIGN KEY (session_type_id) REFERENCES public.session_types(id) ON DELETE SET NULL;
+
+
+--
+-- Name: client_fitness_goals client_fitness_goals_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_fitness_goals
+    ADD CONSTRAINT client_fitness_goals_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: client_fitness_goals client_fitness_goals_specialty_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_fitness_goals
+    ADD CONSTRAINT client_fitness_goals_specialty_id_fkey FOREIGN KEY (specialty_id) REFERENCES public.specialties(id);
+
+
+--
+-- Name: client_memberships client_memberships_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_memberships
+    ADD CONSTRAINT client_memberships_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: client_memberships client_memberships_gym_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_memberships
+    ADD CONSTRAINT client_memberships_gym_id_fkey FOREIGN KEY (gym_id) REFERENCES public.gyms(id);
+
+
+--
+-- Name: client_memberships client_memberships_membership_tier_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_memberships
+    ADD CONSTRAINT client_memberships_membership_tier_id_fkey FOREIGN KEY (membership_tier_id) REFERENCES public.membership_tiers(id);
+
+
+--
+-- Name: client_packages client_packages_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_packages
+    ADD CONSTRAINT client_packages_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: client_packages client_packages_coach_package_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_packages
+    ADD CONSTRAINT client_packages_coach_package_id_fkey FOREIGN KEY (coach_package_id) REFERENCES public.coach_packages(id);
+
+
+--
+-- Name: client_packages client_packages_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_packages
+    ADD CONSTRAINT client_packages_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: client_previous_trainers client_previous_trainers_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_previous_trainers
+    ADD CONSTRAINT client_previous_trainers_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: client_previous_trainers client_previous_trainers_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_previous_trainers
+    ADD CONSTRAINT client_previous_trainers_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: client_training_gyms client_training_gyms_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_training_gyms
+    ADD CONSTRAINT client_training_gyms_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: client_training_gyms client_training_gyms_gym_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_training_gyms
+    ADD CONSTRAINT client_training_gyms_gym_id_fkey FOREIGN KEY (gym_id) REFERENCES public.gyms(id);
+
+
+--
+-- Name: coach_certifications coach_certifications_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_certifications
+    ADD CONSTRAINT coach_certifications_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: coach_inquiries coach_inquiries_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_inquiries
+    ADD CONSTRAINT coach_inquiries_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: coach_inquiries coach_inquiries_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_inquiries
+    ADD CONSTRAINT coach_inquiries_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: coach_packages coach_packages_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_packages
+    ADD CONSTRAINT coach_packages_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: coach_portfolio_photos coach_portfolio_photos_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_portfolio_photos
+    ADD CONSTRAINT coach_portfolio_photos_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: coach_ratings coach_ratings_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_ratings
+    ADD CONSTRAINT coach_ratings_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id);
+
+
+--
+-- Name: coach_ratings coach_ratings_class_registration_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_ratings
+    ADD CONSTRAINT coach_ratings_class_registration_id_fkey FOREIGN KEY (class_registration_id) REFERENCES public.class_registrations(id);
+
+
+--
+-- Name: coach_ratings coach_ratings_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_ratings
+    ADD CONSTRAINT coach_ratings_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: coach_ratings coach_ratings_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_ratings
+    ADD CONSTRAINT coach_ratings_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: coach_training_history coach_training_history_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_training_history
+    ADD CONSTRAINT coach_training_history_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: coach_training_history coach_training_history_gym_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_training_history
+    ADD CONSTRAINT coach_training_history_gym_id_fkey FOREIGN KEY (gym_id) REFERENCES public.gyms(id);
+
+
+--
+-- Name: diet_food_items diet_food_items_diet_plan_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diet_food_items
+    ADD CONSTRAINT diet_food_items_diet_plan_id_fkey FOREIGN KEY (diet_plan_id) REFERENCES public.diet_plans(id) ON DELETE CASCADE;
+
+
+--
+-- Name: diet_plan_requests diet_plan_requests_client_package_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diet_plan_requests
+    ADD CONSTRAINT diet_plan_requests_client_package_id_fkey FOREIGN KEY (client_package_id) REFERENCES public.client_packages(id);
+
+
+--
+-- Name: diet_plan_requests diet_plan_requests_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diet_plan_requests
+    ADD CONSTRAINT diet_plan_requests_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: diet_plan_requests diet_plan_requests_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diet_plan_requests
+    ADD CONSTRAINT diet_plan_requests_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: diet_plans diet_plans_client_package_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diet_plans
+    ADD CONSTRAINT diet_plans_client_package_id_fkey FOREIGN KEY (client_package_id) REFERENCES public.client_packages(id);
+
+
+--
+-- Name: diet_plans diet_plans_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diet_plans
+    ADD CONSTRAINT diet_plans_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: diet_plans diet_plans_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diet_plans
+    ADD CONSTRAINT diet_plans_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: diet_template_items diet_template_items_diet_template_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diet_template_items
+    ADD CONSTRAINT diet_template_items_diet_template_id_fkey FOREIGN KEY (diet_template_id) REFERENCES public.diet_templates(id) ON DELETE CASCADE;
+
+
+--
+-- Name: diet_templates diet_templates_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diet_templates
+    ADD CONSTRAINT diet_templates_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: disputes disputes_class_registration_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.disputes
+    ADD CONSTRAINT disputes_class_registration_id_fkey FOREIGN KEY (class_registration_id) REFERENCES public.class_registrations(id) ON DELETE CASCADE;
+
+
+--
+-- Name: fitness_connections fitness_connections_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fitness_connections
+    ADD CONSTRAINT fitness_connections_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: availability_slots fk_availability_slots_coach; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.availability_slots
+    ADD CONSTRAINT fk_availability_slots_coach FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: bookings fk_bookings_client; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bookings
+    ADD CONSTRAINT fk_bookings_client FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: bookings fk_bookings_coach; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bookings
+    ADD CONSTRAINT fk_bookings_coach FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: bookings fk_bookings_slot; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bookings
+    ADD CONSTRAINT fk_bookings_slot FOREIGN KEY (availability_slot_id) REFERENCES public.availability_slots(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: class_registrations fk_class_registrations_client; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.class_registrations
+    ADD CONSTRAINT fk_class_registrations_client FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: class_registrations fk_class_registrations_membership; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.class_registrations
+    ADD CONSTRAINT fk_class_registrations_membership FOREIGN KEY (client_membership_id) REFERENCES public.client_memberships(id);
+
+
+--
+-- Name: class_registrations fk_class_registrations_schedule; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.class_registrations
+    ADD CONSTRAINT fk_class_registrations_schedule FOREIGN KEY (class_schedule_id) REFERENCES public.class_schedules(id) ON DELETE CASCADE;
+
+
+--
+-- Name: class_schedules fk_class_schedules_coach; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.class_schedules
+    ADD CONSTRAINT fk_class_schedules_coach FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: class_schedules fk_class_schedules_gym; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.class_schedules
+    ADD CONSTRAINT fk_class_schedules_gym FOREIGN KEY (gym_id) REFERENCES public.gyms(id) ON DELETE CASCADE;
+
+
+--
+-- Name: client_profiles fk_client_profiles_user; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_profiles
+    ADD CONSTRAINT fk_client_profiles_user FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: coach_applications fk_coach_applications_coach; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_applications
+    ADD CONSTRAINT fk_coach_applications_coach FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: coach_applications fk_coach_applications_position; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_applications
+    ADD CONSTRAINT fk_coach_applications_position FOREIGN KEY (gym_position_id) REFERENCES public.gym_positions(id) ON DELETE CASCADE;
+
+
+--
+-- Name: coach_profiles fk_coach_profiles_gym; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_profiles
+    ADD CONSTRAINT fk_coach_profiles_gym FOREIGN KEY (affiliated_gym_id) REFERENCES public.gyms(id) ON DELETE SET NULL;
+
+
+--
+-- Name: coach_profiles fk_coach_profiles_user; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_profiles
+    ADD CONSTRAINT fk_coach_profiles_user FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: coach_specialties fk_coach_specialties_coach; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_specialties
+    ADD CONSTRAINT fk_coach_specialties_coach FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: coach_specialties fk_coach_specialties_specialty; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_specialties
+    ADD CONSTRAINT fk_coach_specialties_specialty FOREIGN KEY (specialty_id) REFERENCES public.specialties(id) ON DELETE CASCADE;
+
+
+--
+-- Name: coach_session_pricing fk_csp_coach; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_session_pricing
+    ADD CONSTRAINT fk_csp_coach FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: coach_session_pricing fk_csp_session_type; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_session_pricing
+    ADD CONSTRAINT fk_csp_session_type FOREIGN KEY (session_type_id) REFERENCES public.session_types(id) ON DELETE CASCADE;
+
+
+--
+-- Name: disputes fk_disputes_booking; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.disputes
+    ADD CONSTRAINT fk_disputes_booking FOREIGN KEY (booking_id) REFERENCES public.bookings(id) ON DELETE CASCADE;
+
+
+--
+-- Name: disputes fk_disputes_client_membership; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.disputes
+    ADD CONSTRAINT fk_disputes_client_membership FOREIGN KEY (client_membership_id) REFERENCES public.client_memberships(id) ON DELETE CASCADE;
+
+
+--
+-- Name: disputes fk_disputes_client_package; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.disputes
+    ADD CONSTRAINT fk_disputes_client_package FOREIGN KEY (client_package_id) REFERENCES public.client_packages(id) ON DELETE CASCADE;
+
+
+--
+-- Name: disputes fk_disputes_raised_by; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.disputes
+    ADD CONSTRAINT fk_disputes_raised_by FOREIGN KEY (raised_by_user_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: exercises fk_exercises_plan; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exercises
+    ADD CONSTRAINT fk_exercises_plan FOREIGN KEY (workout_plan_id) REFERENCES public.workout_plans(id) ON DELETE CASCADE;
+
+
+--
+-- Name: gym_invitations fk_gi_coach; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_invitations
+    ADD CONSTRAINT fk_gi_coach FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: gym_invitations fk_gi_gym; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_invitations
+    ADD CONSTRAINT fk_gi_gym FOREIGN KEY (gym_id) REFERENCES public.gyms(id) ON DELETE CASCADE;
+
+
+--
+-- Name: gym_invitations fk_gi_position; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_invitations
+    ADD CONSTRAINT fk_gi_position FOREIGN KEY (position_id) REFERENCES public.gym_positions(id) ON DELETE SET NULL;
+
+
+--
+-- Name: gym_session_pricing fk_gsp_gym; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_session_pricing
+    ADD CONSTRAINT fk_gsp_gym FOREIGN KEY (gym_id) REFERENCES public.gyms(id) ON DELETE CASCADE;
+
+
+--
+-- Name: gym_session_pricing fk_gsp_session_type; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_session_pricing
+    ADD CONSTRAINT fk_gsp_session_type FOREIGN KEY (session_type_id) REFERENCES public.session_types(id) ON DELETE CASCADE;
+
+
+--
+-- Name: gym_positions fk_gym_positions_gym; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_positions
+    ADD CONSTRAINT fk_gym_positions_gym FOREIGN KEY (gym_id) REFERENCES public.gyms(id) ON DELETE CASCADE;
+
+
+--
+-- Name: gym_positions fk_gym_positions_specialty; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_positions
+    ADD CONSTRAINT fk_gym_positions_specialty FOREIGN KEY (specialty_id) REFERENCES public.specialties(id) ON DELETE SET NULL;
+
+
+--
+-- Name: gym_ratings fk_gym_ratings_membership; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_ratings
+    ADD CONSTRAINT fk_gym_ratings_membership FOREIGN KEY (client_membership_id) REFERENCES public.client_memberships(id);
+
+
+--
+-- Name: gyms fk_gyms_manager; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gyms
+    ADD CONSTRAINT fk_gyms_manager FOREIGN KEY (manager_user_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: health_metrics fk_health_metrics_client; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.health_metrics
+    ADD CONSTRAINT fk_health_metrics_client FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: health_notes fk_health_notes_client; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.health_notes
+    ADD CONSTRAINT fk_health_notes_client FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: payments fk_payments_booking; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT fk_payments_booking FOREIGN KEY (booking_id) REFERENCES public.bookings(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: payments fk_payments_client; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT fk_payments_client FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: template_exercises fk_template_exercises_template; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.template_exercises
+    ADD CONSTRAINT fk_template_exercises_template FOREIGN KEY (workout_template_id) REFERENCES public.workout_templates(id) ON DELETE CASCADE;
+
+
+--
+-- Name: working_hours fk_wh_coach; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.working_hours
+    ADD CONSTRAINT fk_wh_coach FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: workout_plans fk_workout_plans_booking; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workout_plans
+    ADD CONSTRAINT fk_workout_plans_booking FOREIGN KEY (booking_id) REFERENCES public.bookings(id);
+
+
+--
+-- Name: workout_plans fk_workout_plans_client; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workout_plans
+    ADD CONSTRAINT fk_workout_plans_client FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: workout_plans fk_workout_plans_coach; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workout_plans
+    ADD CONSTRAINT fk_workout_plans_coach FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: workout_templates fk_workout_templates_coach; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workout_templates
+    ADD CONSTRAINT fk_workout_templates_coach FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: grocery_items grocery_items_grocery_list_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grocery_items
+    ADD CONSTRAINT grocery_items_grocery_list_id_fkey FOREIGN KEY (grocery_list_id) REFERENCES public.grocery_lists(id) ON DELETE CASCADE;
+
+
+--
+-- Name: grocery_list_requests grocery_list_requests_client_package_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grocery_list_requests
+    ADD CONSTRAINT grocery_list_requests_client_package_id_fkey FOREIGN KEY (client_package_id) REFERENCES public.client_packages(id);
+
+
+--
+-- Name: grocery_list_requests grocery_list_requests_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grocery_list_requests
+    ADD CONSTRAINT grocery_list_requests_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: grocery_list_requests grocery_list_requests_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grocery_list_requests
+    ADD CONSTRAINT grocery_list_requests_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: grocery_lists grocery_lists_client_package_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grocery_lists
+    ADD CONSTRAINT grocery_lists_client_package_id_fkey FOREIGN KEY (client_package_id) REFERENCES public.client_packages(id);
+
+
+--
+-- Name: grocery_lists grocery_lists_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grocery_lists
+    ADD CONSTRAINT grocery_lists_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: grocery_lists grocery_lists_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grocery_lists
+    ADD CONSTRAINT grocery_lists_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: grocery_template_items grocery_template_items_grocery_template_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grocery_template_items
+    ADD CONSTRAINT grocery_template_items_grocery_template_id_fkey FOREIGN KEY (grocery_template_id) REFERENCES public.grocery_templates(id) ON DELETE CASCADE;
+
+
+--
+-- Name: grocery_templates grocery_templates_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grocery_templates
+    ADD CONSTRAINT grocery_templates_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: gym_area_links gym_area_links_from_area_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_area_links
+    ADD CONSTRAINT gym_area_links_from_area_id_fkey FOREIGN KEY (from_area_id) REFERENCES public.gym_areas(id) ON DELETE CASCADE;
+
+
+--
+-- Name: gym_area_links gym_area_links_to_area_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_area_links
+    ADD CONSTRAINT gym_area_links_to_area_id_fkey FOREIGN KEY (to_area_id) REFERENCES public.gym_areas(id) ON DELETE CASCADE;
+
+
+--
+-- Name: gym_areas gym_areas_gym_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_areas
+    ADD CONSTRAINT gym_areas_gym_id_fkey FOREIGN KEY (gym_id) REFERENCES public.gyms(id);
+
+
+--
+-- Name: gym_ratings gym_ratings_class_registration_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_ratings
+    ADD CONSTRAINT gym_ratings_class_registration_id_fkey FOREIGN KEY (class_registration_id) REFERENCES public.class_registrations(id);
+
+
+--
+-- Name: gym_ratings gym_ratings_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_ratings
+    ADD CONSTRAINT gym_ratings_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: gym_ratings gym_ratings_gym_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_ratings
+    ADD CONSTRAINT gym_ratings_gym_id_fkey FOREIGN KEY (gym_id) REFERENCES public.gyms(id);
+
+
+--
+-- Name: health_metric_annotations health_metric_annotations_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.health_metric_annotations
+    ADD CONSTRAINT health_metric_annotations_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: health_metric_annotations health_metric_annotations_health_metric_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.health_metric_annotations
+    ADD CONSTRAINT health_metric_annotations_health_metric_id_fkey FOREIGN KEY (health_metric_id) REFERENCES public.health_metrics(id);
+
+
+--
+-- Name: logged_exercises logged_exercises_workout_log_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.logged_exercises
+    ADD CONSTRAINT logged_exercises_workout_log_id_fkey FOREIGN KEY (workout_log_id) REFERENCES public.workout_logs(id);
+
+
+--
+-- Name: loyalty_perk_redemptions loyalty_perk_redemptions_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.loyalty_perk_redemptions
+    ADD CONSTRAINT loyalty_perk_redemptions_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: loyalty_perk_redemptions loyalty_perk_redemptions_loyalty_perk_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.loyalty_perk_redemptions
+    ADD CONSTRAINT loyalty_perk_redemptions_loyalty_perk_id_fkey FOREIGN KEY (loyalty_perk_id) REFERENCES public.loyalty_perks(id);
+
+
+--
+-- Name: loyalty_perks loyalty_perks_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.loyalty_perks
+    ADD CONSTRAINT loyalty_perks_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: loyalty_perks loyalty_perks_gym_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.loyalty_perks
+    ADD CONSTRAINT loyalty_perks_gym_id_fkey FOREIGN KEY (gym_id) REFERENCES public.gyms(id);
+
+
+--
+-- Name: membership_tiers membership_tiers_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.membership_tiers
+    ADD CONSTRAINT membership_tiers_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: membership_tiers membership_tiers_gym_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.membership_tiers
+    ADD CONSTRAINT membership_tiers_gym_id_fkey FOREIGN KEY (gym_id) REFERENCES public.gyms(id);
+
+
+--
+-- Name: notifications notifications_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT notifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: oauth_accounts oauth_accounts_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.oauth_accounts
+    ADD CONSTRAINT oauth_accounts_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: oauth_states oauth_states_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.oauth_states
+    ADD CONSTRAINT oauth_states_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: package_cancellation_decisions package_cancellation_decisions_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_cancellation_decisions
+    ADD CONSTRAINT package_cancellation_decisions_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id);
+
+
+--
+-- Name: package_cancellation_decisions package_cancellation_decisions_client_package_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_cancellation_decisions
+    ADD CONSTRAINT package_cancellation_decisions_client_package_id_fkey FOREIGN KEY (client_package_id) REFERENCES public.client_packages(id);
+
+
+--
+-- Name: package_cancellation_decisions package_cancellation_decisions_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_cancellation_decisions
+    ADD CONSTRAINT package_cancellation_decisions_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: package_ratings package_ratings_client_package_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_ratings
+    ADD CONSTRAINT package_ratings_client_package_id_fkey FOREIGN KEY (client_package_id) REFERENCES public.client_packages(id);
+
+
+--
+-- Name: package_ratings package_ratings_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_ratings
+    ADD CONSTRAINT package_ratings_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: package_ratings package_ratings_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_ratings
+    ADD CONSTRAINT package_ratings_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: password_reset_tokens password_reset_tokens_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_reset_tokens
+    ADD CONSTRAINT password_reset_tokens_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: payments payments_class_registration_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_class_registration_id_fkey FOREIGN KEY (class_registration_id) REFERENCES public.class_registrations(id);
+
+
+--
+-- Name: payments payments_client_package_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_client_package_id_fkey FOREIGN KEY (client_package_id) REFERENCES public.client_packages(id);
+
+
+--
+-- Name: payments payments_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: payments payments_gym_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_gym_id_fkey FOREIGN KEY (gym_id) REFERENCES public.gyms(id);
+
+
+--
+-- Name: penalty_appeals penalty_appeals_penalty_charge_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.penalty_appeals
+    ADD CONSTRAINT penalty_appeals_penalty_charge_id_fkey FOREIGN KEY (penalty_charge_id) REFERENCES public.penalty_charges(id);
+
+
+--
+-- Name: penalty_appeals penalty_appeals_submitted_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.penalty_appeals
+    ADD CONSTRAINT penalty_appeals_submitted_by_user_id_fkey FOREIGN KEY (submitted_by_user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: penalty_charges penalty_charges_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.penalty_charges
+    ADD CONSTRAINT penalty_charges_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id);
+
+
+--
+-- Name: penalty_charges penalty_charges_class_registration_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.penalty_charges
+    ADD CONSTRAINT penalty_charges_class_registration_id_fkey FOREIGN KEY (class_registration_id) REFERENCES public.class_registrations(id);
+
+
+--
+-- Name: penalty_charges penalty_charges_class_schedule_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.penalty_charges
+    ADD CONSTRAINT penalty_charges_class_schedule_id_fkey FOREIGN KEY (class_schedule_id) REFERENCES public.class_schedules(id);
+
+
+--
+-- Name: penalty_charges penalty_charges_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.penalty_charges
+    ADD CONSTRAINT penalty_charges_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: penalty_charges penalty_charges_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.penalty_charges
+    ADD CONSTRAINT penalty_charges_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: penalty_charges penalty_charges_gym_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.penalty_charges
+    ADD CONSTRAINT penalty_charges_gym_id_fkey FOREIGN KEY (gym_id) REFERENCES public.gyms(id);
+
+
+--
+-- Name: promo_code_redemptions promo_code_redemptions_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.promo_code_redemptions
+    ADD CONSTRAINT promo_code_redemptions_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: promo_code_redemptions promo_code_redemptions_promo_code_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.promo_code_redemptions
+    ADD CONSTRAINT promo_code_redemptions_promo_code_id_fkey FOREIGN KEY (promo_code_id) REFERENCES public.promo_codes(id);
+
+
+--
+-- Name: promo_codes promo_codes_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.promo_codes
+    ADD CONSTRAINT promo_codes_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: promo_codes promo_codes_gym_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.promo_codes
+    ADD CONSTRAINT promo_codes_gym_id_fkey FOREIGN KEY (gym_id) REFERENCES public.gyms(id);
+
+
+--
+-- Name: promo_codes promo_codes_owner_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.promo_codes
+    ADD CONSTRAINT promo_codes_owner_client_profile_id_fkey FOREIGN KEY (owner_client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: qr_credentials qr_credentials_authorized_scanner_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.qr_credentials
+    ADD CONSTRAINT qr_credentials_authorized_scanner_user_id_fkey FOREIGN KEY (authorized_scanner_user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: qr_credentials qr_credentials_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.qr_credentials
+    ADD CONSTRAINT qr_credentials_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id);
+
+
+--
+-- Name: qr_credentials qr_credentials_class_registration_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.qr_credentials
+    ADD CONSTRAINT qr_credentials_class_registration_id_fkey FOREIGN KEY (class_registration_id) REFERENCES public.class_registrations(id);
+
+
+--
+-- Name: qr_credentials qr_credentials_client_membership_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.qr_credentials
+    ADD CONSTRAINT qr_credentials_client_membership_id_fkey FOREIGN KEY (client_membership_id) REFERENCES public.client_memberships(id);
+
+
+--
+-- Name: qr_credentials qr_credentials_client_package_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.qr_credentials
+    ADD CONSTRAINT qr_credentials_client_package_id_fkey FOREIGN KEY (client_package_id) REFERENCES public.client_packages(id);
+
+
+--
+-- Name: qr_credentials qr_credentials_rotated_from_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.qr_credentials
+    ADD CONSTRAINT qr_credentials_rotated_from_id_fkey FOREIGN KEY (rotated_from_id) REFERENCES public.qr_credentials(id);
+
+
+--
+-- Name: qr_credentials qr_credentials_subject_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.qr_credentials
+    ADD CONSTRAINT qr_credentials_subject_user_id_fkey FOREIGN KEY (subject_user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: qr_credentials qr_credentials_used_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.qr_credentials
+    ADD CONSTRAINT qr_credentials_used_by_user_id_fkey FOREIGN KEY (used_by_user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: qr_scan_events qr_scan_events_qr_credential_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.qr_scan_events
+    ADD CONSTRAINT qr_scan_events_qr_credential_id_fkey FOREIGN KEY (qr_credential_id) REFERENCES public.qr_credentials(id);
+
+
+--
+-- Name: qr_scan_events qr_scan_events_scanner_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.qr_scan_events
+    ADD CONSTRAINT qr_scan_events_scanner_user_id_fkey FOREIGN KEY (scanner_user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: reschedule_requests reschedule_requests_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reschedule_requests
+    ADD CONSTRAINT reschedule_requests_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id);
+
+
+--
+-- Name: reschedule_requests reschedule_requests_proposed_slot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reschedule_requests
+    ADD CONSTRAINT reschedule_requests_proposed_slot_id_fkey FOREIGN KEY (proposed_slot_id) REFERENCES public.availability_slots(id);
+
+
+--
+-- Name: session_notes session_notes_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.session_notes
+    ADD CONSTRAINT session_notes_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id);
+
+
+--
+-- Name: session_notes session_notes_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.session_notes
+    ADD CONSTRAINT session_notes_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: session_notes session_notes_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.session_notes
+    ADD CONSTRAINT session_notes_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: waitlist_entries waitlist_entries_availability_slot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.waitlist_entries
+    ADD CONSTRAINT waitlist_entries_availability_slot_id_fkey FOREIGN KEY (availability_slot_id) REFERENCES public.availability_slots(id);
+
+
+--
+-- Name: waitlist_entries waitlist_entries_class_schedule_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.waitlist_entries
+    ADD CONSTRAINT waitlist_entries_class_schedule_id_fkey FOREIGN KEY (class_schedule_id) REFERENCES public.class_schedules(id);
+
+
+--
+-- Name: waitlist_entries waitlist_entries_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.waitlist_entries
+    ADD CONSTRAINT waitlist_entries_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: workout_logs workout_logs_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workout_logs
+    ADD CONSTRAINT workout_logs_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id);
+
+
+--
+-- Name: workout_logs workout_logs_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workout_logs
+    ADD CONSTRAINT workout_logs_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: workout_plan_requests workout_plan_requests_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workout_plan_requests
+    ADD CONSTRAINT workout_plan_requests_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id) ON DELETE CASCADE;
+
+
+--
+-- Name: workout_plan_requests workout_plan_requests_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workout_plan_requests
+    ADD CONSTRAINT workout_plan_requests_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: workout_plan_requests workout_plan_requests_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workout_plan_requests
+    ADD CONSTRAINT workout_plan_requests_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- PostgreSQL database dump complete
+--
+
+

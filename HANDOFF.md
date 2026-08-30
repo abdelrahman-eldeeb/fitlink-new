@@ -17,7 +17,7 @@ version.
 | **Backend** | `/Users/deeebb/IdeaProjects/fitlink`, branch `backend` — Spring Boot 3.4.1, Java 21, Maven |
 | **Frontend** | `/Users/deeebb/fitlink--frontend`, branch `frontend` — React 18 + TS + Vite, Tailwind |
 | **DB** | Postgres on **port 5434**, db `deeebb`, user `postgres` |
-| **Schema** | `ddl-auto=validate` — **hand-run SQL only**, no Flyway/Liquibase. Files in `src/main/resources/db/`, named `phase_*.sql`. Column reference: [SCHEMA.md](SCHEMA.md) |
+| **Schema** | `ddl-auto=validate` — **hand-run SQL only**, no Flyway/Liquibase. Files in `src/main/resources/db/`. A **fresh** database gets `baseline_2026_08_30.sql` alone (§2); the `phase_*.sql` increments are history, not a runbook. Column reference: [SCHEMA.md](SCHEMA.md) |
 | **Secrets** | `src/main/resources/application-local.properties`, gitignored, **required to boot**. Env vars override it. |
 | **Product** | Fitness marketplace (clients / coaches / gyms / admin), Alexandria-only, EGP |
 
@@ -66,11 +66,16 @@ one commit stale, so check the *shape* instead: the newest commits should be
 the handoff, the owner-id sweep (`410e5fe`) and the escrow merge (`9bd1e63`).
 Anything newer than those is somebody else's work, not described here.
 
-**The migrations are still the loose end.** `phase_ak` and `phase_al` are
-applied to the local DB only; committing the SQL did not run it anywhere else.
-Anything under §5 (the destroyed dev password hashes, the duplicated rate
-limiters, in-memory rate limiting) is also still live — being committed did not
-make it fixed.
+**Provisioning a fresh environment is now one file, not a chain.**
+`baseline_2026_08_30.sql` is a complete schema snapshot of the local DB — 78
+tables, structure only, taken at phase_al. A new environment runs that and
+nothing else. See "Provisioning a fresh database" below for why the phase files
+cannot do this job.
+
+Still true: no environment other than the local DB exists, so nothing is
+deployed anywhere. Anything under §5 (the destroyed dev password hashes, the
+duplicated rate limiters, in-memory rate limiting) is also still live — being
+committed did not make it fixed.
 
 **Two stale worktrees** sit under `.claude/worktrees/`. The
 `unruffled-aryabhata-24aee1` one holds the branch merged as `9bd1e63` and can
@@ -80,10 +85,46 @@ it. Nothing depends on either.
 Still check `git status` in both before assuming the tree is clean; this line
 ages fast.
 
-### Migrations applied to the local DB
+### Provisioning a fresh database
 
-Everything through `phase_al` has been run locally. **These are not applied
-anywhere else** — a fresh environment needs them in order:
+**Run `db/baseline_2026_08_30.sql` and stop.** Do not follow it with the
+`phase_*` files.
+
+```bash
+createdb -h <host> -p <port> -U <user> <dbname>
+psql -h <host> -p <port> -U <user> -d <dbname> -v ON_ERROR_STOP=1 \
+     -f src/main/resources/db/baseline_2026_08_30.sql
+```
+
+An earlier version of this section said a fresh environment needed
+`phase_ah` … `phase_al` in order. That was wrong and would fail on the first
+statement. Those files are increments, and **nothing in `db/` ever creates
+`users`, `bookings`, `payments`, `disputes`, `availability_slots`,
+`client_packages` or `client_memberships`** — `phase_ah` is pure
+`ALTER TABLE disputes`. There is no `phase_a` … `phase_f`, and
+`ddl-auto=validate` means Hibernate will not fill the gap. The running local
+database was the only complete copy of the schema, which is what the baseline
+captures.
+
+Replaying the chain on top of the baseline does not work either: the phase
+files are not idempotent — 9 unguarded `ADD COLUMN` (`phase_g,h,i,j,k,l,m,n`),
+3 bare `CREATE TABLE`, 8 bare `CREATE INDEX`, 39 `ADD CONSTRAINT` (which
+Postgres cannot guard at all). The first duplicate column aborts the
+transaction.
+
+Verified 2026-08-30: restores clean into an empty DB, matches `deeebb` exactly
+on tables/columns/indexes/constraints (78/682/187/829), and the app boots
+against it with no schema-validation error.
+
+New schema changes still go in a **new** `phase_*` file, applied in order to
+databases that already exist. Re-cut the baseline when that tail gets long.
+If you ever do replay history by hand, note that alphabetical sort puts
+`phase_aa` *before* `phase_g` — the real order is single-letter `g`→`z`, then
+double-letter `aa`→`al`.
+
+The phase files are kept as history — they record *why* each change was made,
+which the mechanical dump cannot. Read them, do not run them. Everything
+through `phase_al` is in the baseline; the most recent five were:
 
 | File | What it adds |
 |---|---|
@@ -93,7 +134,8 @@ anywhere else** — a fresh environment needs them in order:
 | `phase_ak_email_normalization.sql` | canonicalises stored emails; replaces `uq_users_email` with a unique index on `lower(email)`. Aborts rather than guessing if two accounts already differ only by case. |
 | `phase_al_drop_wearable_providers.sql` | narrows the provider CHECK on `oauth_states` and `fitness_connections` to `'STRAVA'` only, and deletes any Garmin/Fitbit rows. |
 
-`phase_ai` also needs a new secret: `fitlink.qr.signing-key`
+The schema is not the whole story: `phase_ai`'s work also needs a secret that
+lives outside it — `fitlink.qr.signing-key`
 (`openssl rand -base64 32`). One was generated locally; other environments need
 their own. **Rotating it invalidates every outstanding QR at once** — that is
 the intended emergency lever.
