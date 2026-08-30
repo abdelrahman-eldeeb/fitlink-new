@@ -145,7 +145,7 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     @Transactional
     public BigDecimal refundPortionOfSessionPayment(Booking booking, BigDecimal percentage) {
-        return paymentRepository.findByBookingId(booking.getId())
+        return paymentRepository.findByBookingIdForUpdate(booking.getId())
                 .filter(p -> p.getStatus() == PaymentStatus.COMPLETED)
                 // The client has their money back, so it stops being the
                 // coach's and the gym's — the same split, taken back out.
@@ -242,7 +242,7 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     @Transactional
     public BigDecimal refundPortionOfClassPayment(Long registrationId, BigDecimal percentage) {
-        return paymentRepository.findByClassRegistrationId(registrationId)
+        return paymentRepository.findByClassRegistrationIdForUpdate(registrationId)
                 .filter(p -> p.getStatus() == PaymentStatus.COMPLETED)
                 .map(p -> {
                     // Gym-led, so the parties come off the schedule rather than
@@ -258,7 +258,7 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     @Transactional
     public BigDecimal refundPortionOfPackagePayment(ClientPackage clientPackage, BigDecimal percentage) {
-        return paymentRepository.findByClientPackageId(clientPackage.getId())
+        return paymentRepository.findByClientPackageIdForUpdate(clientPackage.getId())
                 .filter(p -> p.getStatus() == PaymentStatus.COMPLETED)
                 .map(p -> reverseCoachLedSplit(p, clientPackage.getCoach(), percentage, REASON_PACKAGE_REFUND))
                 .orElse(BigDecimal.ZERO);
@@ -337,9 +337,26 @@ public class PaymentServiceImpl implements PaymentService {
             // client, so there is nothing to hand the provider.
             return BigDecimal.ZERO;
         }
+
+        // The two checks above are a courtesy — they answer cheaply and give a
+        // clear result for the ordinary "already released" case. They are NOT
+        // the guard. Read-then-write is a race: two requests arriving together
+        // both saw HELD here, both fell through, and both credited the coach. A
+        // concurrency test caught exactly that, paying out 400.00 against a
+        // 200.00 payment, because nothing locks this row and it carries no
+        // @Version.
+        //
+        // The guard is the conditional UPDATE below, where the database
+        // evaluates "is it still HELD?" in the same statement that changes it.
+        // Exactly one caller gets a 1 back; everyone else gets 0 and leaves
+        // without paying anything out.
+        LocalDateTime now = LocalDateTime.now();
+        if (paymentRepository.claimForRelease(payment.getId(), now) == 0) {
+            return BigDecimal.ZERO;
+        }
+        // Keep the in-memory copy consistent with the row we just won.
         payment.setSettlementStatus(SettlementStatus.RELEASED);
-        payment.setReleasedAt(LocalDateTime.now());
-        paymentRepository.save(payment);
+        payment.setReleasedAt(now);
 
         // What is still held is the two payout columns, not `amount`. They are
         // equal when nothing has been refunded (the split is written to sum to

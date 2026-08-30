@@ -110,8 +110,16 @@ class EscrowRefundTest {
     }
 
     private void stubSessionPayment(Payment payment) {
-        when(paymentRepository.findByBookingId(11L)).thenReturn(Optional.of(payment));
+        when(paymentRepository.findByBookingIdForUpdate(11L)).thenReturn(Optional.of(payment));
         when(paymentRepository.save(any(Payment.class))).thenAnswer(i -> i.getArgument(0));
+        // The database's conditional UPDATE: succeeds once, and only while the
+        // payment is still releasable.
+        java.util.concurrent.atomic.AtomicBoolean claimed =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
+        when(paymentRepository.claimForRelease(any(), any())).thenAnswer(i ->
+                payment.getSettlementStatus() == SettlementStatus.HELD
+                        && payment.getStatus() == PaymentStatus.COMPLETED
+                        && claimed.compareAndSet(false, true) ? 1 : 0);
     }
 
     private void verifyNobodyWasDebitedDirectly() {
@@ -229,7 +237,7 @@ class EscrowRefundTest {
                     .status(PaymentStatus.COMPLETED)
                     .settlementStatus(SettlementStatus.HELD)
                     .build();
-            when(paymentRepository.findByClassRegistrationId(41L)).thenReturn(Optional.of(payment));
+            when(paymentRepository.findByClassRegistrationIdForUpdate(41L)).thenReturn(Optional.of(payment));
             when(paymentRepository.save(any(Payment.class))).thenAnswer(i -> i.getArgument(0));
 
             BigDecimal refund = paymentService.refundPortionOfClassPayment(41L, FULL);
