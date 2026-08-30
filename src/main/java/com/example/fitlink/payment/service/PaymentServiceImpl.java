@@ -341,9 +341,22 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setReleasedAt(LocalDateTime.now());
         paymentRepository.save(payment);
 
-        earningsCreditService.debitPlatform(payment.getAmount(), REASON_RELEASE);
+        // What is still held is the two payout columns, not `amount`. They are
+        // equal when nothing has been refunded (the split is written to sum to
+        // the amount), but a partial refund before the scan takes its share out
+        // of the columns and out of escrow, and `amount` deliberately does not
+        // move. Debiting `amount` here would then take out more than is left.
+        BigDecimal stillHeld = heldRemainder(payment);
+        earningsCreditService.debitPlatform(stillHeld, REASON_RELEASE);
         payOut(payment, coach, gym, REASON_RELEASE);
-        return payment.getAmount();
+        return stillHeld;
+    }
+
+    /** What escrow is still holding for a payment: the un-refunded part of the
+     *  split. Equal to {@code amount} until something is refunded. */
+    private BigDecimal heldRemainder(Payment payment) {
+        return nullToZero(payment.getCoachPayoutAmount())
+                .add(nullToZero(payment.getGymPayoutAmount()));
     }
 
     /** The credit half of a settlement, shared by "release now" and "release
@@ -414,8 +427,20 @@ public class PaymentServiceImpl implements PaymentService {
         }
         paymentRepository.save(payment);
 
-        earningsCreditService.debitCoach(coach, coachShare, reason);
-        earningsCreditService.debitGym(gym, gymShare, reason);
+        // Who the money comes back off depends on whether it ever reached them.
+        // A RELEASED payment is in the coach's and the gym's balances, so that
+        // is where the reversal lands. A HELD one is still in the platform's
+        // holding account — settleOrHold put the whole amount there and payOut
+        // never ran — so debiting the parties would take back earnings they
+        // were never credited, push them negative, and leave the escrow sitting
+        // there funding nothing. The client's refund has to come out of the
+        // escrow that is actually holding it.
+        if (payment.getSettlementStatus() == SettlementStatus.HELD) {
+            earningsCreditService.debitPlatform(clientRefund, reason);
+        } else {
+            earningsCreditService.debitCoach(coach, coachShare, reason);
+            earningsCreditService.debitGym(gym, gymShare, reason);
+        }
         return clientRefund;
     }
 

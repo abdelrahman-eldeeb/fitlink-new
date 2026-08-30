@@ -81,8 +81,12 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     List<Payment> findCompletedSince(@Param("since") LocalDateTime since);
 
     /** How many payments are still waiting on a scan. The escrow balance is one
-     *  number; this is what it is made of. */
-    @Query("SELECT COUNT(p) FROM Payment p WHERE p.settlementStatus = :status")
+     *  number; this is what it is made of — so the two have to be made of the
+     *  same rows. A refunded payment contributes nothing to the balance (the
+     *  refund returned it) and can never be scanned either, because
+     *  releaseHeldPayment refuses a non-COMPLETED row. Counting it anyway is
+     *  what makes the dashboard report a stuck payment that does not exist. */
+    @Query("SELECT COUNT(p) FROM Payment p WHERE p.settlementStatus = :status AND p.status = 'COMPLETED'")
     long countBySettlementStatus(
             @Param("status") com.example.fitlink.payment.model.SettlementStatus status);
 }
