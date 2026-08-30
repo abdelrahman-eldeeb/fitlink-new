@@ -24,10 +24,23 @@ public class BookingController {
     private final BookingService bookingService;
     private final SessionOwnership sessionOwnership;
 
-    /** US-05a */
+    /**
+     * US-05a.
+     *
+     * <p>The client came from the body and there is no path variable here at
+     * all, so `OwnershipGuard` never had anything to pin: any signed-in client
+     * could book in a stranger's name, and with {@code useCredit} the service
+     * subtracts the price from <em>that</em> client's balance. Same shape as
+     * the class-registration hole, and the same fix.
+     */
     @PostMapping
     public ResponseEntity<BookingResponse> createBooking(@RequestBody CreateBookingRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(bookingService.createBooking(request));
+        Long client = sessionOwnership.requireOwnClientProfile(request.clientProfileId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(bookingService.createBooking(
+                new CreateBookingRequest(client, request.availabilitySlotId(), request.sessionType(),
+                        request.price(), request.clientPackageId(), request.clientMembershipId(),
+                        request.promoCode(), request.useCredit(), request.randomCoach(),
+                        request.paymentMethod())));
     }
 
     /** US-05b — backend calls this once the Google Calendar event exists. */

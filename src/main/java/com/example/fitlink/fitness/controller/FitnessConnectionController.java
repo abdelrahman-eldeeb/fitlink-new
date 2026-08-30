@@ -39,6 +39,7 @@ import java.util.List;
 public class FitnessConnectionController {
 
     private final FitnessConnectionService connectionService;
+    private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
     private final RateLimiter rateLimiter;
 
     /** Where to send the browser after a callback. Non-secret, so it
@@ -53,8 +54,11 @@ public class FitnessConnectionController {
     @PostMapping("/{provider}/connect")
     public ResponseEntity<ConnectStartResponse> startConnect(
             @PathVariable String provider,
-            @RequestParam Long userId,
+            @RequestParam(required = false) Long userId,
             HttpServletRequest request) {
+        // Binds an OAuth state to an account, so an unpinned userId let a
+        // caller start a connect against somebody else's account entirely.
+        userId = sessionOwnership.requireOwnUserId(userId);
 
         // Cheap for us, but each call writes an oauth_states row and
         // invites a provider round trip — so it is worth a ceiling.
@@ -104,15 +108,23 @@ public class FitnessConnectionController {
         }
     }
 
+    /** The account came from a query parameter, so the guard — which reads
+     *  path variables only — never saw it, and anyone signed in could list
+     *  another account's linked providers. */
     @GetMapping("/connections")
-    public ResponseEntity<List<ConnectionResponse>> listConnections(@RequestParam Long userId) {
-        return ResponseEntity.ok(connectionService.listConnections(userId));
+    public ResponseEntity<List<ConnectionResponse>> listConnections(
+            @RequestParam(required = false) Long userId) {
+        return ResponseEntity.ok(connectionService.listConnections(
+                sessionOwnership.requireOwnUserId(userId)));
     }
 
+    /** Worse than listing: this severed somebody else's connection. The
+     *  {provider} path variable names a provider, not an owner, so there was
+     *  nothing for the guard to pin. */
     @DeleteMapping("/{provider}")
     public ResponseEntity<Void> disconnect(@PathVariable String provider,
-                                           @RequestParam Long userId) {
-        connectionService.disconnect(userId, parseProvider(provider));
+                                           @RequestParam(required = false) Long userId) {
+        connectionService.disconnect(sessionOwnership.requireOwnUserId(userId), parseProvider(provider));
         return ResponseEntity.noContent().build();
     }
 

@@ -16,13 +16,24 @@ import java.util.List;
 public class CoachRatingController {
 
     private final CoachRatingService coachRatingService;
+    private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
 
     /** US-13a */
+    /**
+     * The service checks the body's client against the rated record, but the
+     * guard admits every party to that record — a booking is visible to the
+     * client, the coach <em>and</em> the coach's gym manager. So the counterparty
+     * could submit the client's rating of them by passing the client's real id,
+     * which is the coach-cancel shape applied to reputation. The rater is now
+     * the session; a coach or gym calling this is refused outright.
+     */
     @PostMapping("/api/bookings/{bookingId}/rating")
     public ResponseEntity<CoachRatingResponse> submit(
             @PathVariable Long bookingId,
             @RequestBody SubmitCoachRatingRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(coachRatingService.submit(bookingId, request));
+        Long client = sessionOwnership.requireOwnClientProfile(request.clientProfileId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(coachRatingService.submit(bookingId,
+                new SubmitCoachRatingRequest(client, request.stars(), request.reviewText())));
     }
 
     @GetMapping("/api/coaches/{coachProfileId}/ratings")

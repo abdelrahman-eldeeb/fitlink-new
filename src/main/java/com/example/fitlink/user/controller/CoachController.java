@@ -17,6 +17,7 @@ import java.util.List;
 public class CoachController {
 
     private final CoachService coachService;
+    private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
 
     @GetMapping("/{coachProfileId}")
     public ResponseEntity<CoachProfileResponse> getById(@PathVariable Long coachProfileId) {
@@ -52,7 +53,9 @@ public class CoachController {
      *  closest-to-farthest match rather than hard-filtered. */
     @GetMapping("/recommended")
     public ResponseEntity<List<CoachProfileResponse>> recommend(
-            @RequestParam Long clientProfileId,
+            // Read-only, but the list is shaped by this client's city, history
+            // and preferences, so another id returned a profile of them.
+            @RequestParam(required = false) Long clientProfileId,
             @RequestParam(required = false) BigDecimal minRating,
             @RequestParam(required = false) Boolean availableOnly,
             @RequestParam(required = false, defaultValue = "") String search,
@@ -63,7 +66,8 @@ public class CoachController {
             @RequestParam(required = false) Integer packageValue,
             @RequestParam(required = false) BigDecimal packageMinPrice,
             @RequestParam(required = false) BigDecimal packageMaxPrice) {
-        return ResponseEntity.ok(coachService.recommend(clientProfileId, minRating, availableOnly,
+        return ResponseEntity.ok(coachService.recommend(
+                sessionOwnership.requireOwnClientProfile(clientProfileId), minRating, availableOnly,
                 search, city, specialtyId, onlineOnly, packageType, packageValue, packageMinPrice, packageMaxPrice));
     }
 

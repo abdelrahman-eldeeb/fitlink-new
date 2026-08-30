@@ -17,11 +17,17 @@ import java.util.List;
 public class ClientPackageController {
 
     private final ClientPackageService clientPackageService;
+    private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
 
     /** US-16a — simulated payment. */
+    /** Same as the membership purchase: no path variable, so the buyer was
+     *  whoever the body claimed until this pinned it to the session. */
     @PostMapping("/api/client-packages/purchase")
     public ResponseEntity<ClientPackageResponse> purchase(@RequestBody PurchasePackageRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(clientPackageService.purchase(request));
+        Long client = sessionOwnership.requireOwnClientProfile(request.clientProfileId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(clientPackageService.purchase(
+                new PurchasePackageRequest(client, request.coachPackageId(), request.promoCode(),
+                        request.randomCoach(), request.paymentMethod())));
     }
 
     @GetMapping("/api/clients/{clientProfileId}/packages")

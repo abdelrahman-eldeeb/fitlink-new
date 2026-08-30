@@ -68,6 +68,18 @@ public class SessionOwnership {
         return verify(claimed, mine);
     }
 
+    /**
+     * The caller's own <em>user</em> id, for the handful of endpoints that key
+     * on the account rather than on a client or coach profile — the fitness
+     * connections are the ones that matter, since a connection belongs to the
+     * account and not to either profile.
+     */
+    public Long requireOwnUserId(Long claimed) {
+        AuthenticatedUser me = current();
+        if (me.isAdmin()) return claimed;
+        return verify(claimed, me.userId());
+    }
+
     /** The same for a coach acting on their own behalf. */
     public Long requireOwnCoachProfile(Long claimed) {
         AuthenticatedUser me = current();

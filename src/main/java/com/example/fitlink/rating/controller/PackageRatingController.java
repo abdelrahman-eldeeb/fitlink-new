@@ -15,12 +15,17 @@ import java.util.List;
 public class PackageRatingController {
 
     private final PackageRatingService packageRatingService;
+    private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
 
+    /** The rater comes from the session — see CoachRatingController.submit for
+     *  why the service's own check was not enough on its own. */
     @PostMapping("/api/client-packages/{clientPackageId}/rating")
     public ResponseEntity<PackageRatingResponse> submit(
             @PathVariable Long clientPackageId,
             @RequestBody SubmitPackageRatingRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(packageRatingService.submit(clientPackageId, request));
+        Long client = sessionOwnership.requireOwnClientProfile(request.clientProfileId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(packageRatingService.submit(clientPackageId,
+                new SubmitPackageRatingRequest(client, request.stars(), request.reviewText())));
     }
 
     @GetMapping("/api/coaches/{coachProfileId}/package-ratings")

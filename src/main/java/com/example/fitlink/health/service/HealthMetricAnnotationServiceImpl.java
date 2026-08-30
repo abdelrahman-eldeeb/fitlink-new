@@ -79,12 +79,22 @@ class HealthMetricAnnotationServiceImpl implements HealthMetricAnnotationService
 class HealthMetricAnnotationController {
 
     private final HealthMetricAnnotationService healthMetricAnnotationService;
+    private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
 
+    /**
+     * The service checks only that the named coach holds an active package with
+     * the metric's client — a relationship, not an identity. The metric is
+     * visible to that client as well, so a client could write an annotation
+     * attributed to their own coach, on their own health record. The author now
+     * comes from the session.
+     */
     @PostMapping("/api/health-metrics/{healthMetricId}/annotations")
     public ResponseEntity<HealthMetricAnnotationResponse> addAnnotation(
             @PathVariable Long healthMetricId, @RequestBody AddHealthMetricAnnotationRequest request) {
+        Long coach = sessionOwnership.requireOwnCoachProfile(request.coachProfileId());
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(healthMetricAnnotationService.addAnnotation(healthMetricId, request));
+                .body(healthMetricAnnotationService.addAnnotation(healthMetricId,
+                        new AddHealthMetricAnnotationRequest(coach, request.text())));
     }
 
     @GetMapping("/api/health-metrics/{healthMetricId}/annotations")

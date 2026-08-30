@@ -16,10 +16,19 @@ import java.util.List;
 public class ClientMembershipController {
 
     private final ClientMembershipService clientMembershipService;
+    private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
 
+    /**
+     * No path variable, so the guard had nothing to pin and the buyer was
+     * whoever the body said — a way to saddle a stranger with a membership
+     * purchase in their name. Pinned to the session.
+     */
     @PostMapping("/api/client-memberships/purchase")
     public ResponseEntity<ClientMembershipResponse> purchase(@RequestBody PurchaseMembershipRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(clientMembershipService.purchase(request));
+        Long client = sessionOwnership.requireOwnClientProfile(request.clientProfileId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(clientMembershipService.purchase(
+                new PurchaseMembershipRequest(client, request.membershipTierId(),
+                        request.promoCode(), request.paymentMethod())));
     }
 
     /** Cash memberships awaiting this gym's confirmation that they were paid. */
