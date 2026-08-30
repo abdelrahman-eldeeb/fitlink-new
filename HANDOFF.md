@@ -1,6 +1,7 @@
 # FitLink — Handoff
 
-Rewritten **2026-08-25**, updated **2026-08-29** (§6a/§6b/§6d committed; **§6c is written but uncommitted — see §2**). Purpose: let a fresh session
+Rewritten **2026-08-25**, updated **2026-08-30**. Everything described here is
+committed; both repos are clean. Purpose: let a fresh session
 get productive without re-deriving the codebase. Supersedes the 2026-08-02
 version.
 
@@ -40,8 +41,9 @@ config (port 5175, points at backend 8081).
 
 ## 2. State of play
 
-**Both repos are committed and clean as of 2026-08-29.** Everything §6a
-describes now lives in two commits, verified green before each was made:
+**Both repos are committed and clean as of 2026-08-30**, with nothing in
+flight. Every change described in §6a–§6e is in one of these, each verified
+green before it was made:
 
 | Repo | Commit | Contents |
 |---|---|---|
@@ -50,17 +52,26 @@ describes now lives in two commits, verified green before each was made:
 | backend | `40bb770` | the booking actions pinned to the session — §6b |
 | backend | `b1a500a` | password reset stops vending tokens — §6d |
 | backend | `410e5fe` | the query-parameter / body owner-id sweep — §6e |
+| backend | `c98db36` | held payments refund out of escrow — §6c (merged as `9bd1e63`) |
 | frontend | `1e911fe` | `completedBy` dropped from `bookingsApi.complete()` |
 
-Verified at commit time: backend tests green (43 at `861ff8f`, 54 at
-`40bb770`, 62 at `b1a500a`, **70** at `410e5fe`), frontend `tsc --noEmit` and `vite build` clean, `check-i18n` at
-full en/ar parity.
+**Current baseline, checked on the merged tree 2026-08-30: 77 backend tests,
+0 failures, clean boot with no schema-validation errors.** Frontend `tsc
+--noEmit` and `vite build` clean, `check-i18n` at full en/ar parity.
+
+`git log --oneline -1` should read `9bd1e63` on `backend` and `1e911fe` on
+`frontend`. If it does not, someone has worked since this was written.
 
 **The migrations are still the loose end.** `phase_ak` and `phase_al` are
 applied to the local DB only; committing the SQL did not run it anywhere else.
 Anything under §5 (the destroyed dev password hashes, the duplicated rate
 limiters, in-memory rate limiting) is also still live — being committed did not
 make it fixed.
+
+**Two stale worktrees** sit under `.claude/worktrees/`. The
+`unruffled-aryabhata-24aee1` one holds the branch merged as `9bd1e63` and can
+be removed with `git worktree remove` once you are sure no session is using
+it. Nothing depends on either.
 
 Still check `git status` in both before assuming the tree is clean; this line
 ages fast.
@@ -234,12 +245,12 @@ a token that cannot be revoked makes suspension theatre.
 | 1 | **Paymob and Google Calendar are simulated** | No real SDK call anywhere. Blocked on credentials and a merchant account, not on code — nothing in this repo can close it. |
 | 2 | **TLS termination itself** | The application half is done: `fitlink.security.require-https` makes the app refuse plain HTTP, and HSTS/frame-deny/referrer headers were already set. Holding a certificate and terminating TLS is deployment's, and no setting here can do it. Turn the flag on together with `server.forward-headers-strategy=framework` — see the SecurityConfig class comment on why neither is a safe default locally. |
 | 3 | **No refresh-token split; 30-day sessions** | Deliberately left. Sessions are DB rows, `authenticate()` re-reads status and role on *every* request, and revocation is wired into suspension, password change and sign-out-all — so a refresh split would buy little that live revocation does not already give. Revisit if sessions ever move to a stateless token. |
-| 4 | **Test coverage is thin, not zero** | 8 backend test files, 70 tests, **0 frontend tests**. `SessionOwnershipTest` covers the identity rules directly; everything else in §3 and §6a was verified by driving a live instance rather than by tests. The money paths — escrow, penalties, refunds, the credit ledger — have no tests at all and are the most intricate logic in the app. |
+| 4 | **Test coverage is thin, not zero** | 9 backend test files, 77 tests, **0 frontend tests**. `SessionOwnershipTest` covers the identity rules directly; everything else in §3 and §6a was verified by driving a live instance rather than by tests. The money paths — escrow, penalties, refunds, the credit ledger — have no tests at all and are the most intricate logic in the app. |
 | 5 | **Notifications never leave the database** | `NotificationServiceImpl` writes a row and logs a line. No push, email or SMS, so a client only learns a booking was cancelled if they open the app. Waitlist offers suffer most — they expire on a timer nobody is told about. Delivery is a swap inside one class; the translatable key/params shape is already right. |
-| 6 | ~~Password reset returns the token in the HTTP response~~ **Closed, `b1a500a`** | The token no longer leaves the server. What remains open is the *feature*, not the hole: there is still no SMTP, so with the default config the endpoint answers **503** and password reset does not work for real users. Implement `PasswordResetDelivery` to change that — see §6d. |
-| 0 | **A refund of a HELD payment is funded twice** | **Fix written and verified, NOT COMMITTED** — it sits uncommitted in the worktree `.claude/worktrees/unruffled-aryabhata-24aee1` on branch `claude/unruffled-aryabhata-24aee1`, which was branched from `40bb770`. Commit it or it is lost. Details in §6c. `reverseSplit` debits the coach/gym for `coach_payout_amount`, which is set when the payment is *recorded*, not when escrow is *released* — so it takes back money the earner never received, and nothing in that path calls `debitPlatform` to return the escrow. Evidence: a 200 EGP VISA booking left `platform_account` at 300.00 → 700.00 for two bookings, and the coach-cancel never touched the row (`updated_at` stayed at the seeding moment). Net: platform kept 200, client credited 200, coach debited −200 having never been credited. **Blast radius is every refund of a HELD payment, not just coach-cancel** — `reverseSplit` is shared by `refundPortionOfSessionPayment`, `…PackagePayment` and `…ClassPayment`, and is reached from `DisputeServiceImpl`, `SuspensionCascadeService` and `ClassScheduleServiceImpl`. Note the §6a class-refund fix does **not** already cover this: it capped what the *client* is credited, not whether escrow comes back. |
-| 7 | **No file upload exists** | Profile photos, gym images, coach certificates and ID documents are all client-supplied URL strings. Nothing is uploaded, stored or validated — admin document review approves a link, not a file. |
+| 6 | **No file upload exists** | Profile photos, gym images, coach certificates and ID documents are all client-supplied URL strings. Nothing is uploaded, stored or validated — admin document review approves a link, not a file. |
 
+
+**Closed recently, kept here so nobody re-opens them:** password reset no longer returns the token (§6d, `b1a500a`) — though the *feature* is still unavailable until somebody implements `PasswordResetDelivery`, which is why item 5 below still matters — and the held-payment refund double-funding (§6c, `c98db36`).
 ### 6a. Closed since the last rewrite
 
 > Everything under this heading is **committed** — backend `861ff8f`,
@@ -432,12 +443,11 @@ passes it and is stopped only by business rules — and completing with
 `BookingActionOwnershipTest`, each refusal also asserting the service was never
 reached. 43 → 54.
 
-### 6c. The escrow refund fix — WRITTEN BUT UNCOMMITTED
+### 6c. Held payments refund out of escrow, not off the coach
 
-Lives in the worktree `.claude/worktrees/unruffled-aryabhata-24aee1`, branch
-`claude/unruffled-aryabhata-24aee1`, branched from `40bb770`. Three files
-changed, one added, **none of it committed**. Written and verified by a
-parallel session; the summary below is theirs, checked against the tree.
+Committed as `c98db36`, merged to `backend` as `9bd1e63`. Written in a
+parallel session, then reviewed, re-tested (61 green on its own branch, 77 on
+the merged tree) and committed here.
 
 - **`PaymentServiceImpl.reverseSplit`** now branches on `settlementStatus`.
   HELD returns the money via `debitPlatform(clientRefund)`; RELEASED debits
@@ -499,7 +509,8 @@ for the token, post it to `/reset-password`.
 
 Note the practical consequence: **password reset does not work for end users
 right now**, by design, and that is the honest state rather than a regression.
-It is item 6 in §6 until somebody implements the delivery interface.
+It stays that way until somebody implements the delivery interface; see the
+closed-items note under §6's table.
 
 
 ### 6e. The owner-id sweep — everything outside the path is now pinned
@@ -542,8 +553,9 @@ visible to a second party, it inherits the rating bug automatically.
 
 ## 7. How this work was verified
 
-70 backend tests cover a narrow slice (identity rules, Google linking, token
-crypto, OAuth state, escrow refunds, password-reset exposure) and there are **no frontend tests**, so most verification
+77 backend tests cover a narrow slice (identity rules, Google linking, token
+crypto, OAuth state, escrow refunds, password-reset exposure, the ownership
+rules) and there are **no frontend tests**, so most verification
 is still: boot a second instance on 8081, drive it with `curl`/Python over the
 real HTTP API, and assert against the database. For the frontend, drive the
 real UI in the browser preview.
