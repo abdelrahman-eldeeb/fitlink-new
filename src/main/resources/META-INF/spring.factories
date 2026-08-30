@@ -1,0 +1,6 @@
+# ProductionSafetyCheck must run before any bean exists, so that a misconfigured
+# production instance reports its own checklist rather than whichever bean
+# happened to fail first. Component scanning has not run at this point, so it is
+# registered here rather than annotated.
+org.springframework.boot.env.EnvironmentPostProcessor=\
+com.example.fitlink.common.config.ProductionSafetyCheck

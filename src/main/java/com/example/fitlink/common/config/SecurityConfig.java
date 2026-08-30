@@ -113,6 +113,62 @@ public class SecurityConfig {
             "${fitlink.security.require-https:false}")
     private boolean requireHttps;
 
+    /**
+     * The deployed frontend's origin(s), exact and comma-separated.
+     *
+     * <p>Empty in development, where the patterns below cover everything. A
+     * deployment must set it: Cloudflare Pages serves the app from a fixed
+     * https origin that matches none of the development patterns, so without
+     * this every browser write from the real frontend is refused as an invalid
+     * CORS request — reads would work and writes would not, which is the same
+     * confusing half-failure the pattern list was written to end.
+     */
+    @org.springframework.beans.factory.annotation.Value(
+            "${fitlink.security.cors.allowed-origins:}")
+    private List<String> configuredOrigins;
+
+    /**
+     * The localhost / private-range / ngrok patterns.
+     *
+     * <p>On by default because that is what makes local work painless, and
+     * turned off in production by {@code application-prod.properties}. They are
+     * not catastrophic in production — no endpoint trusts an Origin, and
+     * {@code allowCredentials} is off — but a private-range or ngrok origin
+     * being accepted by a production API is a needless widening, and
+     * ProductionSafetyCheck refuses to boot with them on.
+     */
+    @org.springframework.beans.factory.annotation.Value(
+            "${fitlink.security.cors.allow-dev-origins:true}")
+    private boolean allowDevOrigins;
+
+    /**
+     * Content-Security-Policy.
+     *
+     * <p>This API serves JSON, not documents, so a policy here is not defending
+     * its own pages — the frontend is on Cloudflare Pages and carries its own.
+     * What it does defend is everything the browser might be talked into doing
+     * with a response from this origin: an error page, a redirect landing, or
+     * anything an attacker gets reflected. {@code default-src 'none'} plus
+     * {@code frame-ancestors 'none'} says this origin renders nothing and
+     * frames into nothing, which is exactly true of an API and costs it
+     * nothing.
+     */
+    @org.springframework.beans.factory.annotation.Value(
+            "${fitlink.security.content-security-policy:"
+            + "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'}")
+    private String contentSecurityPolicy;
+
+    /**
+     * Permissions-Policy. Same reasoning: an API needs no camera, microphone,
+     * geolocation or payment API, so it declines all of them rather than
+     * inheriting whatever the browser default becomes.
+     */
+    @org.springframework.beans.factory.annotation.Value(
+            "${fitlink.security.permissions-policy:"
+            + "accelerometer=(), camera=(), geolocation=(), gyroscope=(), "
+            + "magnetometer=(), microphone=(), payment=(), usb=()}")
+    private String permissionsPolicy;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -163,7 +219,11 @@ public class SecurityConfig {
                                 .includeSubDomains(true).maxAgeInSeconds(31_536_000))
                         .referrerPolicy(r -> r.policy(
                                 org.springframework.security.web.header.writers
-                                        .ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
+                                        .ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
+                        // X-Content-Type-Options: nosniff is on by Spring's
+                        // default and is left alone; these two are not.
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(contentSecurityPolicy))
+                        .permissionsPolicyHeader(pp -> pp.policy(permissionsPolicy)))
                 .addFilterBefore(tokenAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         if (requireHttps) {
@@ -191,7 +251,25 @@ public class SecurityConfig {
          * Nothing here relies on cookies — the session lives in localStorage
          * — so allowCredentials stays off and these patterns are safe.
          */
-        List<String> allowedOrigins = new ArrayList<>(List.of(
+        List<String> allowedOrigins = new ArrayList<>();
+
+        // A deployment's real origin(s). First, and independent of everything
+        // below, so production works with the development patterns switched off.
+        configuredOrigins.stream()
+                .map(String::trim)
+                .filter(o -> !o.isEmpty())
+                .forEach(allowedOrigins::add);
+
+        if (!allowDevOrigins) {
+            config.setAllowedOriginPatterns(allowedOrigins);
+            config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+            config.setAllowedHeaders(List.of("*"));
+            UrlBasedCorsConfigurationSource restricted = new UrlBasedCorsConfigurationSource();
+            restricted.registerCorsConfiguration("/**", config);
+            return restricted;
+        }
+
+        allowedOrigins.addAll(List.of(
                 "http://localhost:*",
                 "http://127.0.0.1:*",
                 "http://192.168.*:*",   // phone or laptop on the same Wi-Fi
