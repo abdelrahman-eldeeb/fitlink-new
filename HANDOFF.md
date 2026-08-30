@@ -49,10 +49,11 @@ describes now lives in two commits, verified green before each was made:
 | frontend | `9edcc26` | 14 files — merged My Progress sections, `/client/workouts` deleted, coach deep-links, `RouteFallback` |
 | backend | `40bb770` | the booking actions pinned to the session — §6b |
 | backend | `b1a500a` | password reset stops vending tokens — §6d |
+| backend | `410e5fe` | the query-parameter / body owner-id sweep — §6e |
 | frontend | `1e911fe` | `completedBy` dropped from `bookingsApi.complete()` |
 
 Verified at commit time: backend tests green (43 at `861ff8f`, 54 at
-`40bb770`, **62** at `b1a500a`), frontend `tsc --noEmit` and `vite build` clean, `check-i18n` at
+`40bb770`, 62 at `b1a500a`, **70** at `410e5fe`), frontend `tsc --noEmit` and `vite build` clean, `check-i18n` at
 full en/ar parity.
 
 **The migrations are still the loose end.** `phase_ak` and `phase_al` are
@@ -233,7 +234,7 @@ a token that cannot be revoked makes suspension theatre.
 | 1 | **Paymob and Google Calendar are simulated** | No real SDK call anywhere. Blocked on credentials and a merchant account, not on code — nothing in this repo can close it. |
 | 2 | **TLS termination itself** | The application half is done: `fitlink.security.require-https` makes the app refuse plain HTTP, and HSTS/frame-deny/referrer headers were already set. Holding a certificate and terminating TLS is deployment's, and no setting here can do it. Turn the flag on together with `server.forward-headers-strategy=framework` — see the SecurityConfig class comment on why neither is a safe default locally. |
 | 3 | **No refresh-token split; 30-day sessions** | Deliberately left. Sessions are DB rows, `authenticate()` re-reads status and role on *every* request, and revocation is wired into suspension, password change and sign-out-all — so a refresh split would buy little that live revocation does not already give. Revisit if sessions ever move to a stateless token. |
-| 4 | **Test coverage is thin, not zero** | 7 backend test files, 62 tests, **0 frontend tests**. `SessionOwnershipTest` covers the identity rules directly; everything else in §3 and §6a was verified by driving a live instance rather than by tests. The money paths — escrow, penalties, refunds, the credit ledger — have no tests at all and are the most intricate logic in the app. |
+| 4 | **Test coverage is thin, not zero** | 8 backend test files, 70 tests, **0 frontend tests**. `SessionOwnershipTest` covers the identity rules directly; everything else in §3 and §6a was verified by driving a live instance rather than by tests. The money paths — escrow, penalties, refunds, the credit ledger — have no tests at all and are the most intricate logic in the app. |
 | 5 | **Notifications never leave the database** | `NotificationServiceImpl` writes a row and logs a line. No push, email or SMS, so a client only learns a booking was cancelled if they open the app. Waitlist offers suffer most — they expire on a timer nobody is told about. Delivery is a swap inside one class; the translatable key/params shape is already right. |
 | 6 | ~~Password reset returns the token in the HTTP response~~ **Closed, `b1a500a`** | The token no longer leaves the server. What remains open is the *feature*, not the hole: there is still no SMTP, so with the default config the endpoint answers **503** and password reset does not work for real users. Implement `PasswordResetDelivery` to change that — see §6d. |
 | 0 | **A refund of a HELD payment is funded twice** | **Fix written and verified, NOT COMMITTED** — it sits uncommitted in the worktree `.claude/worktrees/unruffled-aryabhata-24aee1` on branch `claude/unruffled-aryabhata-24aee1`, which was branched from `40bb770`. Commit it or it is lost. Details in §6c. `reverseSplit` debits the coach/gym for `coach_payout_amount`, which is set when the payment is *recorded*, not when escrow is *released* — so it takes back money the earner never received, and nothing in that path calls `debitPlatform` to return the escrow. Evidence: a 200 EGP VISA booking left `platform_account` at 300.00 → 700.00 for two bookings, and the coach-cancel never touched the row (`updated_at` stayed at the seeding moment). Net: platform kept 200, client credited 200, coach debited −200 having never been credited. **Blast radius is every refund of a HELD payment, not just coach-cancel** — `reverseSplit` is shared by `refundPortionOfSessionPayment`, `…PackagePayment` and `…ClassPayment`, and is reached from `DisputeServiceImpl`, `SuspensionCascadeService` and `ClassScheduleServiceImpl`. Note the §6a class-refund fix does **not** already cover this: it capped what the *client* is credited, not whether escrow comes back. |
@@ -501,11 +502,47 @@ right now**, by design, and that is the honest state rather than a regression.
 It is item 6 in §6 until somebody implements the delivery interface.
 
 
+### 6e. The owner-id sweep — everything outside the path is now pinned
+
+Committed as `410e5fe`. All **27** endpoints taking an owner id as a query
+parameter or a body field were checked once each: **13 were open, 14 were
+already safe.** This is the surface `OwnershipGuard` structurally cannot see,
+because it reads path variables and nothing else.
+
+**The lesson worth carrying:** "the service checks the id against the record"
+is *not* sufficient on its own. It is only as strong as the set of people the
+guard admits to that record. `bookingVisibleTo` resolves to the client, the
+coach **and** the coach's gym manager, so on the rating endpoints the
+counterparty could pass the client's real id — printed on the record they are
+both looking at — and submit the client's rating of themselves. Identical in
+shape to the coach-cancel bug in §6b. When auditing one of these, always ask
+who else the path record admits.
+
+Fixed: booking creation and both purchases (no path variable at all, and
+`useCredit` spends the named client's balance); all four rating endpoints; the
+three fitness-connection endpoints (new `SessionOwnership.requireOwnUserId`,
+since a connection belongs to the account rather than to a profile); coach
+inquiries; health-metric annotations (the check there was a *relationship*, not
+an identity); and promo validation plus coach recommendations, both read-only
+leaks.
+
+Confirmed already safe, and deliberately unchanged: the four gym-led endpoints
+whose body names a counterparty rather than the caller — reassign-coach,
+invitations, class creation, assign-coach — are pinned by their gym path
+variable; loyalty-perk and promo-code creation sit under `/api/admin/**` and
+are ADMIN by route rule; the penalty appeal already checks the claimed user is
+the charged party; and the three waitlist endpoints were done in `861ff8f`.
+
+The residual risk on the penalty appeal is worth naming: it is safe *because*
+a charge is reachable only by the party charged. If a charge ever becomes
+visible to a second party, it inherits the rating bug automatically.
+
+
 ---
 
 ## 7. How this work was verified
 
-62 backend tests cover a narrow slice (identity rules, Google linking, token
+70 backend tests cover a narrow slice (identity rules, Google linking, token
 crypto, OAuth state, escrow refunds, password-reset exposure) and there are **no frontend tests**, so most verification
 is still: boot a second instance on 8081, drive it with `curl`/Python over the
 real HTTP API, and assert against the database. For the frontend, drive the
