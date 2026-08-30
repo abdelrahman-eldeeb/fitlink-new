@@ -63,8 +63,14 @@ Sanity check on arrival: `git status` should be clean in both repos, and
 `git log --oneline -1` on `frontend` should read `1e911fe`. On `backend` the
 head is whichever handoff commit came last — naming it here can only ever be
 one commit stale, so check the *shape* instead: the newest commits should be
-the handoff, the owner-id sweep (`410e5fe`) and the escrow merge (`9bd1e63`).
-Anything newer than those is somebody else's work, not described here.
+the handoff, the schema baseline (`0c54ac3`), the owner-id sweep (`410e5fe`)
+and the escrow merge (`9bd1e63`). Anything newer than those is somebody else's
+work, not described here.
+
+`backend` was pushed to `origin/backend` on 2026-08-30 — 13 commits that had
+been sitting local, everything from `861ff8f` through the baseline. Local and
+remote are level; the old "nothing is deployed anywhere" line refers to running
+environments, not to the remote.
 
 **Provisioning a fresh environment is now one file, not a chain.**
 `baseline_2026_08_30.sql` is a complete schema snapshot of the local DB — 78
@@ -77,10 +83,14 @@ deployed anywhere. Anything under §5 (the destroyed dev password hashes, the
 duplicated rate limiters, in-memory rate limiting) is also still live — being
 committed did not make it fixed.
 
-**Two stale worktrees** sit under `.claude/worktrees/`. The
-`unruffled-aryabhata-24aee1` one holds the branch merged as `9bd1e63` and can
-be removed with `git worktree remove` once you are sure no session is using
-it. Nothing depends on either.
+**The two stale worktrees are gone** (2026-08-30). Both
+`.claude/worktrees/` entries were removed and their `claude/*` branches
+deleted; `git branch -d` accepted both without `--force`, which is git
+confirming neither held a commit missing from `backend`. Only the main
+checkout and `main` remain. `funny-noether-82e3b7` carried two uncommitted
+files, both superseded — an earlier draft of the `JOIN FETCH` already in
+`ClassRegistrationRepository`, and a `launch.json` entry pointing into its own
+directory.
 
 Still check `git status` in both before assuming the tree is clean; this line
 ages fast.
