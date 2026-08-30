@@ -88,7 +88,50 @@ codes. The real reason is written to the audit log and never returned.
 | 21 | **XSS** | No credential is ever placed in the DOM — the image is a server-rendered PNG. The admin screen renders no `detail` field (the one place internal reasons appear) | Inherited app-wide risk |
 | 22 | **CSRF** | Authentication is a bearer header, which browsers never attach to cross-site requests on their own. Sessions are STATELESS with no cookie to ride | None while auth stays header-based |
 | 23 | **SSRF** | The feature makes no outbound requests | — |
-| 24 | **Authorization bypass** | Deny-by-default (`anyRequest().authenticated()`); `/api/admin/**` and `/api/auth/admin/**` require ADMIN; `OwnershipGuard` pins every `{userId}`/`{clientProfileId}`/`{coachProfileId}`/`{gymId}` in a path to the session | Ownership not expressed in a path (e.g. a bare booking id) still needs service-level checks |
+| 24 | **Authorization bypass** | Deny-by-default (`anyRequest().authenticated()`); `/api/admin/**` and `/api/auth/admin/**` require ADMIN; `OwnershipGuard` pins every `{userId}`/`{clientProfileId}`/`{coachProfileId}`/`{gymId}` in a path to the session; since 2026-08-30 `RoleGuard` also refuses `POST /api/qr/verify` to a CLIENT outright, so a client cannot reach the scan endpoint at all | Ownership not expressed in a path (e.g. a bare booking id) still needs service-level checks |
+
+---
+
+## What is actually verified, and what is asserted
+
+Added 2026-08-30. Until then this document described a design; nothing in it was
+covered by a test, and the concurrency row above already said "verified under
+test" when no QR test existed. That claim is now true, and the rest of this
+section is precise about which rows are backed by something that runs.
+
+**Backed by tests** (`QrTokenServiceTest`, `QrVerificationRulesTest`,
+`QrConcurrentRedemptionTest` — 49 cases):
+
+| Rows | What the tests do |
+|---|---|
+| 5, 7, 8, 12 | Mint 1000 tokens and assert all distinct; reject a token signed with a different key; reject an edit at **every** character position; reject spliced MACs, truncation, version downgrade, and a sweep of malformed shapes — each returning the same uniform `false` |
+| 2, 13 | Assert a forged token never reaches the database, so the MAC really is the gate in front of the lookup rather than a formality |
+| 1, 5 | `ALREADY_USED` for a consumed credential; `EXPIRED` past its TTL; `REVOKED` after revocation |
+| 6 | Eight threads racing one credential over 200 rounds: exactly one winner every round, and the loser gets `false` rather than an exception |
+| 14, 15 | The holder cannot redeem their own credential; a stranger cannot; an unauthenticated scan cannot; the coach and their affiliated gym can; an **independent** coach's session admits no gym |
+| 13 | The check order is pinned — revoked and expired are both reported ahead of not-authorised, so a refusal never tells an attacker whether they would otherwise have been allowed |
+
+**Asserted but not tested.** Everything else in the table above is a design
+claim supported by reading the code, not by anything that runs. In particular:
+
+- **Row 6's guarantee lives in the database.** The suite has no Postgres, so the
+  `@Version` conflict is *modelled* as a compare-and-set. What the test proves
+  is that `consume()` is correct **given** optimistic locking — it treats the
+  conflict as a lost race rather than an error, and does not decide on its own
+  read of the status. That the version column behaves that way is Hibernate's
+  and Postgres's job and nothing here checks it.
+- **Rows 11, 18, 19** (rate limiting, audit trail, impossible-travel) have no
+  tests at all.
+- The TTLs in rows 1 and 3 are asserted; no test pins the actual 60 s / 15 min
+  values.
+
+**The payment half.** A scan that loses the redemption race must also not
+release escrow. That is a separate guard —
+`PaymentRepository.claimForRelease`, a conditional UPDATE added 2026-08-30
+after a concurrency test caught the escrow release paying out 400.00 against a
+200.00 payment. The two are the same problem on either side of the settlement,
+and both are needed: consuming the credential once does not by itself stop a
+second settlement attempt from a different route.
 
 ---
 
