@@ -54,8 +54,11 @@ green before it was made:
 | backend | `410e5fe` | the query-parameter / body owner-id sweep — §6e |
 | backend | `c98db36` | held payments refund out of escrow — §6c (merged as `9bd1e63`) |
 | frontend | `1e911fe` | `completedBy` dropped from `bookingsApi.complete()` |
+| backend | `0c54ac3` | the schema baseline a fresh database needs — see below |
+| backend | `98259ba` | the waitlist offer actions pinned to the session — §6f |
+| backend | `84e901f` | role authorisation, and the two authorisation documents — §6g |
 
-**Current baseline, checked on the merged tree 2026-08-30: 77 backend tests,
+**Current baseline, checked on the merged tree 2026-08-30: 111 backend tests,
 0 failures, clean boot with no schema-validation errors.** Frontend `tsc
 --noEmit` and `vite build` clean, `check-i18n` at full en/ar parity.
 
@@ -63,8 +66,8 @@ Sanity check on arrival: `git status` should be clean in both repos, and
 `git log --oneline -1` on `frontend` should read `1e911fe`. On `backend` the
 head is whichever handoff commit came last — naming it here can only ever be
 one commit stale, so check the *shape* instead: the newest commits should be
-the handoff, the schema baseline (`0c54ac3`), the owner-id sweep (`410e5fe`)
-and the escrow merge (`9bd1e63`). Anything newer than those is somebody else's
+the handoff, role authorisation (`84e901f`), the waitlist fix (`98259ba`) and
+the schema baseline (`0c54ac3`). Anything newer than those is somebody else's
 work, not described here.
 
 `backend` was pushed to `origin/backend` on 2026-08-30 — 13 commits that had
@@ -214,6 +217,20 @@ a token that cannot be revoked makes suspension theatre.
 - **`OwnershipGuard`** (interceptor on `/api/**`) pins every owner id and record
   id in a path to the session. Refuses with **404, not 403**, so ids cannot be
   probed.
+- **`RoleGuard` + `RolePolicy`** (2026-08-30, `84e901f`) run *before* it and
+  answer the other question: may an account of this *kind* call this endpoint at
+  all. One ordered table covers all 319 endpoints. Refuses with **403** — the
+  opposite choice to OwnershipGuard, and deliberately so: a role refusal is
+  identical for every id, so it confirms nothing.
+  **It fails closed.** An endpoint no rule matches is refused, so a new endpoint
+  written without an authorisation decision 403s in development rather than
+  shipping open. `RolePolicyCoverageTest` enumerates the real controller surface
+  by reflection and fails the build if any endpoint loses its rule — if you add
+  an endpoint and it 403s for everyone, that is this, and the fix is a rule in
+  `RolePolicy`, not a bypass.
+  `fitlink.security.role-guard=report` logs refusals without applying them, for
+  proving the table against real traffic. It warns at boot; **it is a bypass and
+  must not be what production runs.**
 - CSRF stays disabled and that is correct: header auth + `STATELESS`, no cookie
   to ride. **Revisit in the same commit if auth ever moves to cookies.**
 - Frontend: token in `localStorage` (`fitlink_session_token`), attached by
@@ -301,7 +318,7 @@ a token that cannot be revoked makes suspension theatre.
 | 1 | **Paymob and Google Calendar are simulated** | No real SDK call anywhere. Blocked on credentials and a merchant account, not on code — nothing in this repo can close it. |
 | 2 | **TLS termination itself** | The application half is done: `fitlink.security.require-https` makes the app refuse plain HTTP, and HSTS/frame-deny/referrer headers were already set. Holding a certificate and terminating TLS is deployment's, and no setting here can do it. Turn the flag on together with `server.forward-headers-strategy=framework` — see the SecurityConfig class comment on why neither is a safe default locally. |
 | 3 | **No refresh-token split; 30-day sessions** | Deliberately left. Sessions are DB rows, `authenticate()` re-reads status and role on *every* request, and revocation is wired into suspension, password change and sign-out-all — so a refresh split would buy little that live revocation does not already give. Revisit if sessions ever move to a stateless token. |
-| 4 | **Test coverage is thin, not zero** | 9 backend test files, 77 tests, **0 frontend tests**. `SessionOwnershipTest` covers the identity rules directly; everything else in §3 and §6a was verified by driving a live instance rather than by tests. The money paths — escrow, penalties, refunds, the credit ledger — have no tests at all and are the most intricate logic in the app. |
+| 4 | **Test coverage is thin, not zero** | 12 backend test files, 111 tests, **0 frontend tests**. Identity, booking-party, waitlist-offer and role authorisation are covered directly; everything else in §3 and §6a was verified by driving a live instance rather than by tests. The money paths — escrow, penalties, refunds, the credit ledger — still have **almost no tests** and are the most intricate logic in the app. That gap is the reason to be careful before Paymob. |
 | 5 | **Notifications never leave the database** | `NotificationServiceImpl` writes a row and logs a line. No push, email or SMS, so a client only learns a booking was cancelled if they open the app. Waitlist offers suffer most — they expire on a timer nobody is told about. Delivery is a swap inside one class; the translatable key/params shape is already right. |
 | 6 | **No file upload exists** | Profile photos, gym images, coach certificates and ID documents are all client-supplied URL strings. Nothing is uploaded, stored or validated — admin document review approves a link, not a file. |
 
@@ -598,20 +615,75 @@ whose body names a counterparty rather than the caller — reassign-coach,
 invitations, class creation, assign-coach — are pinned by their gym path
 variable; loyalty-perk and promo-code creation sit under `/api/admin/**` and
 are ADMIN by route rule; the penalty appeal already checks the claimed user is
-the charged party; and the three waitlist endpoints were done in `861ff8f`.
+the charged party; and the waitlist endpoints were done in `861ff8f`.
+
+> **That last clause was wrong, and cost a vulnerability.** `861ff8f` pinned
+> the two *join* endpoints. `leave`, `confirm-slot` and `confirm-class` were
+> not pinned, and the comment above them in the source claimed they were —
+> which is why re-reading the file did not catch it. Closed 2026-08-30 in
+> `98259ba`; see §6f.
 
 The residual risk on the penalty appeal is worth naming: it is safe *because*
 a charge is reachable only by the party charged. If a charge ever becomes
 visible to a second party, it inherits the rating bug automatically.
+
+### 6f. The waitlist offer actions (`98259ba`, 2026-08-30)
+
+`leave`, `confirm-slot` and `confirm-class` took `clientProfileId` as a
+required query parameter and handed it straight to the service.
+
+`findOwnedEntry` *does* check ownership, which is why the file read as covered:
+it refuses an entry that does not belong to the `clientProfileId` it was given.
+But both halves came from the caller. That is self-consistency, not
+authorisation — a victim's `entryId` together with the victim's own
+`clientProfileId`, a matched pair readable by anyone who can see their waitlist
+position, satisfied it exactly.
+
+`confirm-slot` is the one that hurt: it reaches `createBooking` with a payment
+method, so the request created a real, charged booking in the victim's name.
+
+All three now resolve through `sessionOwnership.requireOwnClientProfile`. The
+parameter is still accepted and is now optional — omitting it acts as the
+caller. `WaitlistOfferOwnershipTest` drives the controller with a real
+`SessionOwnership`; 6 of its 9 cases failed against the old code, and every
+refusal asserts the service was never reached, so it proves nothing was booked
+rather than only that an error came back.
+
+### 6g. Role authorisation (`84e901f`, 2026-08-30) — Phase 2 of the security brief
+
+Beyond four `hasRole("ADMIN")` matchers there was no role enforcement at all:
+CLIENT, COACH and GYM_MANAGER were interchangeable everywhere ownership did not
+happen to intervene. `RolePolicy` + `RoleGuard` close that; see the summary in
+§4 and the two new documents:
+
+- **[AUTHORIZATION_MATRIX.md](AUTHORIZATION_MATRIX.md)** — intent per resource
+  and role, *including where the model is weak*. Read the closing section
+  before trusting it: ADMIN is unconditional, coach relationships never expire,
+  and role is bound to the account rather than the context.
+- **[SECURITY_ENDPOINT_AUDIT.md](SECURITY_ENDPOINT_AUDIT.md)** — all 319
+  endpoints with their role rule, ownership mechanism and source line.
+  Generated from the compiled surface, so regenerate it rather than hand-editing.
+
+`GET /api/clients/search` is what the gap cost: it browses every client by name
+and gender, has no id in the path, and so no ownership rule applied — any
+signed-in account could read the client directory, other clients included.
+Verified both ways against a live instance: in `report` mode (the old behaviour
+exactly) a CLIENT session gets 200 and another client's details; in `enforce`
+it gets 403.
+
+**Still open from the brief's own Phase 2 list:** nothing. **Phases 4–8 are
+untouched** — no money or concurrency tests, no idempotency, no provider
+abstractions, no Sentry, no correlation IDs, no audit log, no file/R2 work.
 
 
 ---
 
 ## 7. How this work was verified
 
-77 backend tests cover a narrow slice (identity rules, Google linking, token
+111 backend tests cover a narrow slice (identity rules, Google linking, token
 crypto, OAuth state, escrow refunds, password-reset exposure, the ownership
-rules) and there are **no frontend tests**, so most verification
+rules, the waitlist offer actions, and role authorisation) and there are **no
+frontend tests**, so most verification
 is still: boot a second instance on 8081, drive it with `curl`/Python over the
 real HTTP API, and assert against the database. For the frontend, drive the
 real UI in the browser preview.
@@ -691,7 +763,7 @@ java -cp "$(cat cp.txt)" DecodeQr.java pass.png   # ZXing, see the QR test notes
 
 | Concern | Package |
 |---|---|
-| Auth, sessions, ownership | `com.example.fitlink.auth` — `service/AuthSessionService`, `service/SessionOwnership` (**owner ids outside the path**), `web/TokenAuthenticationFilter`, `web/OwnershipGuard` (**path variables only**), `repository/AccessLinkRepository` |
+| Auth, sessions, ownership | `com.example.fitlink.auth` — `service/AuthSessionService`, `service/SessionOwnership` (**owner ids outside the path**), `web/TokenAuthenticationFilter`, `web/OwnershipGuard` (**path variables only**), `web/RolePolicy` + `web/RoleGuard` (**which role may call what; fails closed**), `repository/AccessLinkRepository` |
 | QR credentials | `com.example.fitlink.qr` — `service/QrTokenService` (crypto), `QrCredentialService` (issue/verify), `QrSettlementService` (what a scan does), `QrVerificationService` (orchestration) |
 | Money | `com.example.fitlink.payment` — `PaymentServiceImpl`, `EarningsCreditService`, `CashPaymentService` |
 | Platform escrow | `com.example.fitlink.platform` |
