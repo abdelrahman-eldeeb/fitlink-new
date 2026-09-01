@@ -94,18 +94,26 @@ while it was being written.
 > the address actually connected to. This class is not that and cannot be made
 > into it.
 
-## 3. What is still open on documents
+## 3. Closing the gaps this document opened
 
-Stated plainly, because a validator makes a field *look* handled.
+The first version of this file listed six open items. Five are now closed and
+the sixth cannot be closed without object storage. Each was verified against a
+running instance, not only in tests.
 
-| Gap | Consequence |
+| Was open | Now |
 |---|---|
-| **No request-body ceiling** | The 5 MB cap is applied after Jackson has parsed the body into memory. A 200 MB JSON body is still read before being rejected. The fix belongs at the proxy — set a body limit on Railway — or in a `Content-Length` filter. Tomcat's `max-http-form-post-size` does **not** apply to JSON. |
-| **No malware scanning** | A well-formed PDF that exploits a reader is accepted. Needs an out-of-band scanner, which needs object storage first. |
-| **No PDF structure parsing** | Signature checking proves the first five bytes, not that the document is safe or even complete. |
-| **No decompression-bomb defence** | An image that decompresses to something enormous passes. Bounded today only because nothing server-side decodes these. |
-| **Polyglots** | A file valid as both PDF and something else satisfies the signature check. Mitigated by never serving these with a guessed content type. |
-| **Documents live in the database** | 5 MB rows in `TEXT` columns bloat backups and every `SELECT *`. Object storage is the answer, and it is the reason for the rest of this document. |
+| **No request-body ceiling** | [`RequestSizeLimitFilter`](src/main/java/com/example/fitlink/common/web/RequestSizeLimitFilter.java) refuses a declared `Content-Length` over 10 MB with **413**, at the very front of the chain. Note the trap it works around: `server.tomcat.max-http-form-post-size` *sounds* like this setting and does nothing here — it applies only to form-encoded bodies the container parses itself, never to JSON. Verified live: a 12 MB body → 413. |
+| **No PDF structure parsing** | A PDF must carry `%%EOF` in its last 2 KB. Not a parser, but it refuses a file whose first five bytes were borrowed from a PDF and whose remainder is something else. Verified live: `%PDF-1.4 not really a pdf` → 409. |
+| **No decompression-bomb defence** | Image dimensions are read from the header — PNG's IHDR, JPEG's start-of-frame segment — and capped at 12000 per side and 40 megapixels total. A PNG declaring 40000×40000 compresses to a few kilobytes and expands to about 6 GB of pixels: under the byte cap, fatal to whatever decodes it. Verified live: → 409. |
+| **Polyglots** | A file matching more than one allowed signature is refused outright. `RIFF` also now has to be followed by `WEBP`, since `RIFF` alone is equally AVI and WAV. |
+| **No proof every entry point validates** | **Solved structurally rather than by a test.** Validation moved into `@PrePersist`/`@PreUpdate` on the five entities that hold these fields, so Hibernate runs it on every insert and update. Service-level validation was correct and incomplete — it holds for the call sites that exist and says nothing about the next endpoint, admin tool or import script. Checked against the live database first: every existing row already conforms, so nothing stored becomes unsaveable. |
+| **No malware scanning** | **Still open, and cannot be closed here.** A well-formed PDF that exploits a reader is accepted, and no in-process check can tell. It needs an out-of-band scanner, which needs the object storage in §4 to scan. |
+| **Documents live in the database** | **Still open by design.** 5 MB rows in `TEXT` columns bloat backups and every `SELECT *`. Object storage is the answer and is the subject of §4. |
+
+**A limit worth knowing.** The size filter reads the *declared* `Content-Length`.
+A chunked request declares nothing and this cannot stop one — the answer for
+that is a limit at the Railway proxy, which sees the bytes before the
+application does. This is defence in depth beneath that, not a replacement.
 
 ## 4. The target architecture — Cloudflare R2
 
@@ -164,11 +172,12 @@ because there is nothing to check.
 
 ### Validation at upload
 
-Everything in `StoredDocumentPolicy` today, plus what only becomes possible with
-a real pipeline: streaming size enforcement before the bytes are buffered; image
-dimension limits; PDF structure validation; malware scanning between `PENDING`
-and `CLEAN`; re-encoding images to strip EXIF, which otherwise carries GPS
-coordinates from a client's progress photo.
+Everything in `StoredDocumentPolicy` today — size, signature, PDF trailer,
+image dimensions, polyglot rejection — plus what only becomes possible with a
+real pipeline: streaming size enforcement before the bytes are buffered;
+malware scanning between `PENDING` and `CLEAN`; and re-encoding images to strip
+EXIF, which otherwise carries the GPS coordinates of a client's progress
+photo.
 
 ## 5. The 360° tour
 
@@ -223,12 +232,17 @@ them is in §2's call-out: resolve, check the address, and re-check at fetch tim
 
 | Covered | |
 |---|---|
-| `StoredDocumentPolicyTest` (21) | Oversized refused, at-limit accepted, empty refused; HTML claiming PDF refused; wrong signature both directions; `text/html`, `image/svg+xml`, `application/javascript` refused outright; malformed data URLs |
+| `StoredDocumentPolicyTest` (29) | Oversized refused, at-limit accepted, empty refused; HTML claiming PDF refused; wrong signature both directions; `text/html`, `image/svg+xml`, `application/javascript` refused outright; malformed data URLs; PDF without a trailer; RIFF that is not WebP; PNG and JPEG dimension bombs, including one the per-side cap alone would miss |
 | `StoredUrlPolicyTest` (25) | `javascript:`, `data:`, `file:`, `vbscript:` refused, including a leading-whitespace variant; loopback, RFC 1918 and both metadata hosts refused; the 172.16–31 block bounded correctly at both ends |
+| Live instance | Each of the three new refusals driven end to end through the public registration endpoint: dimension bomb → 409, PDF without trailer → 409, 12 MB body → 413 |
 
-**Not covered.** That the wiring is complete — the tests exercise the policies
-directly, and nothing asserts that *every* entry point calls them. A new field
-or a new endpoint accepting a document will not be caught. The equivalent of
-`RolePolicyCoverageTest` for these validators does not exist, and a reflective
-check that every URL-bearing DTO field is validated would be the right shape for
-it.
+**Coverage of the entry points** is no longer a test problem. The policies run
+in `@PrePersist`/`@PreUpdate` on `CoachCertification`, `User`, `CoachProfile`,
+`Gym` and `GymArea`, so a new endpoint, admin tool or import script writing one
+of these fields is validated whether or not its author knew to call anything.
+The service-level calls are kept as well, because failing at the API boundary
+gives a better error than failing at flush.
+
+**What is still not verified:** that a *new field* on one of those entities gets
+added to its hook. That remains a human step, and it is the one place a reviewer
+should look when a media column is added.

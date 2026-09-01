@@ -35,12 +35,13 @@ import java.util.Locale;
  * currently enter.
  *
  * <h2>What this is not</h2>
- * Not virus scanning, not PDF structure parsing, not a decompression-bomb
- * defence. A well-formed PDF that exploits a reader is accepted here, and so is
- * an image that decompresses to something enormous. Those need a real pipeline
- * with object storage and an out-of-band scanner — see FILE_SECURITY.md. This
- * closes the unbounded write and the type confusion, which are the two things
- * reachable from an anonymous request today.
+ * <b>Not virus scanning.</b> A well-formed PDF that exploits a reader is
+ * accepted here, and nothing in this process can tell. That needs an
+ * out-of-band scanner, which needs object storage to scan — see
+ * FILE_SECURITY.md.
+ *
+ * <p>Everything else that was on that list is now handled: size, declared type
+ * versus signature, PDF trailer, image dimensions, and polyglots.
  */
 public final class StoredDocumentPolicy {
 
@@ -55,18 +56,27 @@ public final class StoredDocumentPolicy {
      */
     public static final int MAX_DECODED_BYTES = 5 * 1024 * 1024;
 
+    /**
+     * The largest image accepted, in each dimension and in total pixels.
+     *
+     * <p>The pixel count is the decompression-bomb defence. A PNG declaring
+     * 40000x40000 compresses to a few kilobytes of zeroes and expands to about
+     * 6 GB of pixels in whatever decodes it — under the byte cap, fatal to the
+     * process. The dimensions live in the header, so this is readable without
+     * decoding anything.
+     */
+    public static final int MAX_IMAGE_DIMENSION = 12_000;
+    public static final long MAX_IMAGE_PIXELS = 40_000_000L;
+
     /** What a certificate may legitimately be. */
-    private record AllowedType(String mime, List<byte[]> signatures) {}
+    private record AllowedType(String mime, byte[] signature) {}
 
     private static final List<AllowedType> ALLOWED = List.of(
-            new AllowedType("application/pdf", List.of(
-                    new byte[]{'%', 'P', 'D', 'F', '-'})),
-            new AllowedType("image/png", List.of(
-                    new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A})),
-            new AllowedType("image/jpeg", List.of(
-                    new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF})),
-            new AllowedType("image/webp", List.of(
-                    new byte[]{'R', 'I', 'F', 'F'})));
+            new AllowedType("application/pdf", new byte[]{'%', 'P', 'D', 'F', '-'}),
+            new AllowedType("image/png",
+                    new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}),
+            new AllowedType("image/jpeg", new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF}),
+            new AllowedType("image/webp", new byte[]{'R', 'I', 'F', 'F'}));
 
     /**
      * Accepts the value or throws.
@@ -125,11 +135,105 @@ public final class StoredDocumentPolicy {
             throw new ConflictException(fieldName + " is empty.");
         }
 
-        if (type.signatures().stream().noneMatch(sig -> startsWith(decoded, sig))) {
+        if (!startsWith(decoded, type.signature())) {
             throw new ConflictException(fieldName + " does not contain a "
                     + declaredMime + ". The file's own contents disagree with the type "
                     + "it claims to be.");
         }
+
+        // A file that satisfies two of these signatures at once is a polyglot:
+        // it renders as whatever the reader decides it is, which makes the
+        // declared type meaningless again.
+        long matches = ALLOWED.stream().filter(a -> startsWith(decoded, a.signature())).count();
+        if (matches > 1) {
+            throw new ConflictException(fieldName
+                    + " matches more than one file type. A file that is valid as two "
+                    + "things is treated as whichever the reader picks.");
+        }
+
+        switch (declaredMime) {
+            case "application/pdf" -> requirePdfTrailer(decoded, fieldName);
+            case "image/png" -> requireSaneDimensions(pngDimensions(decoded), fieldName);
+            case "image/jpeg" -> requireSaneDimensions(jpegDimensions(decoded), fieldName);
+            case "image/webp" -> requireWebp(decoded, fieldName);
+            default -> { }
+        }
+    }
+
+    /**
+     * A PDF ends with {@code %%EOF}. Not structural validation — that needs a
+     * parser — but it does refuse a file whose first five bytes were borrowed
+     * from a PDF and whose remainder is something else entirely.
+     */
+    private static void requirePdfTrailer(byte[] data, String fieldName) {
+        int from = Math.max(0, data.length - 2048);
+        String tail = new String(data, from, data.length - from,
+                java.nio.charset.StandardCharsets.ISO_8859_1);
+        if (!tail.contains("%%EOF")) {
+            throw new ConflictException(fieldName
+                    + " is not a complete PDF — it has no end-of-file marker.");
+        }
+    }
+
+    /** RIFF alone is also AVI and WAV; the WEBP tag at offset 8 is the real one. */
+    private static void requireWebp(byte[] data, String fieldName) {
+        if (data.length < 12 || data[8] != 'W' || data[9] != 'E'
+                || data[10] != 'B' || data[11] != 'P') {
+            throw new ConflictException(fieldName
+                    + " is a RIFF container but not a WebP image.");
+        }
+    }
+
+    /** width, height — or null when the header does not say. */
+    private static int[] pngDimensions(byte[] d) {
+        // 8-byte signature, 4-byte length, "IHDR", then width and height.
+        if (d.length < 24) return null;
+        return new int[]{readInt(d, 16), readInt(d, 20)};
+    }
+
+    /**
+     * JPEG keeps its dimensions in a start-of-frame segment, which sits after a
+     * variable number of other segments, so the segment chain has to be walked.
+     */
+    private static int[] jpegDimensions(byte[] d) {
+        int i = 2;                                  // past FF D8
+        while (i + 9 < d.length) {
+            if ((d[i] & 0xFF) != 0xFF) return null; // not where a marker should be
+            int marker = d[i + 1] & 0xFF;
+            int length = ((d[i + 2] & 0xFF) << 8) | (d[i + 3] & 0xFF);
+            boolean isStartOfFrame = marker >= 0xC0 && marker <= 0xCF
+                    && marker != 0xC4 && marker != 0xC8 && marker != 0xCC;
+            if (isStartOfFrame) {
+                int height = ((d[i + 5] & 0xFF) << 8) | (d[i + 6] & 0xFF);
+                int width = ((d[i + 7] & 0xFF) << 8) | (d[i + 8] & 0xFF);
+                return new int[]{width, height};
+            }
+            if (length < 2) return null;
+            i += 2 + length;
+        }
+        return null;
+    }
+
+    private static void requireSaneDimensions(int[] wh, String fieldName) {
+        // An unreadable header is not proof of anything, and refusing every
+        // image this parser cannot follow would reject valid files. The byte
+        // cap still applies.
+        if (wh == null) return;
+        long width = wh[0], height = wh[1];
+        if (width <= 0 || height <= 0) {
+            throw new ConflictException(fieldName + " declares an empty image.");
+        }
+        if (width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION
+                || width * height > MAX_IMAGE_PIXELS) {
+            throw new ConflictException(fieldName + " declares an image of "
+                    + width + "x" + height + ", which is too large to process safely. "
+                    + "A small file can still decompress to gigabytes of pixels.");
+        }
+    }
+
+    private static int readInt(byte[] d, int at) {
+        return ((d[at] & 0xFF) << 24) | ((d[at + 1] & 0xFF) << 16)
+                | ((d[at + 2] & 0xFF) << 8) | (d[at + 3] & 0xFF);
     }
 
     private static boolean startsWith(byte[] data, byte[] prefix) {

@@ -1,5 +1,6 @@
 package com.example.fitlink.certification.model;
 
+import com.example.fitlink.common.validation.StoredDocumentPolicy;
 import com.example.fitlink.user.model.CoachProfile;
 import jakarta.persistence.*;
 import lombok.*;
@@ -47,4 +48,23 @@ public class CoachCertification {
     @CreationTimestamp
     @Column(name = "uploaded_at", updatable = false)
     private LocalDateTime uploadedAt;
+
+    /**
+     * The last line of defence, and the only one that cannot be walked past.
+     *
+     * <p>Validating at the service was correct and incomplete: it holds for the
+     * call sites that exist, and says nothing about the next endpoint, the next
+     * admin tool or the next import script. Hibernate runs this on every insert
+     * and update, so the rule belongs to the data rather than to whoever
+     * remembered to call it.
+     *
+     * <p>Verified against the live database before this was added — every
+     * existing row already conforms, so no stored record becomes unsaveable.
+     */
+    @jakarta.persistence.PrePersist
+    @jakarta.persistence.PreUpdate
+    void validateStoredMedia() {
+        StoredDocumentPolicy.validate(pdfData, "Certification");
+    }
+
 }

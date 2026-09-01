@@ -32,11 +32,34 @@ class StoredDocumentPolicyTest {
     }
 
     private static byte[] pdf() {
-        return "%PDF-1.4\nreal enough".getBytes();
+        return "%PDF-1.4\nreal enough\n%%EOF".getBytes();
+    }
+
+    /** A PNG whose IHDR declares the given dimensions. */
+    private static byte[] png(int width, int height) {
+        byte[] d = new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A,
+                0, 0, 0, 13, 'I', 'H', 'D', 'R', 0, 0, 0, 0, 0, 0, 0, 0};
+        writeInt(d, 16, width);
+        writeInt(d, 20, height);
+        return d;
+    }
+
+    private static void writeInt(byte[] d, int at, int v) {
+        d[at] = (byte) (v >>> 24); d[at + 1] = (byte) (v >>> 16);
+        d[at + 2] = (byte) (v >>> 8); d[at + 3] = (byte) v;
+    }
+
+    /** A JPEG with an SOF0 segment declaring the given dimensions. */
+    private static byte[] jpeg(int width, int height) {
+        return new byte[]{
+                (byte) 0xFF, (byte) 0xD8,                       // SOI
+                (byte) 0xFF, (byte) 0xC0, 0, 17, 8,             // SOF0, length, precision
+                (byte) (height >>> 8), (byte) height,
+                (byte) (width >>> 8), (byte) width, 3};
     }
 
     private static byte[] png() {
-        return new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0};
+        return png(800, 600);
     }
 
     @Nested
@@ -63,8 +86,7 @@ class StoredDocumentPolicyTest {
         @DisplayName("a real JPEG is accepted")
         void realJpeg() {
             assertThatCode(() -> StoredDocumentPolicy.validate(
-                    dataUrl("image/jpeg", new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0}),
-                    "Certification"))
+                    dataUrl("image/jpeg", jpeg(1024, 768)), "Certification"))
                     .doesNotThrowAnyException();
         }
 
@@ -99,6 +121,8 @@ class StoredDocumentPolicyTest {
         void atLimitAccepted() {
             byte[] big = new byte[StoredDocumentPolicy.MAX_DECODED_BYTES - 1024];
             big[0] = '%'; big[1] = 'P'; big[2] = 'D'; big[3] = 'F'; big[4] = '-';
+            byte[] eof = "%%EOF".getBytes();
+            System.arraycopy(eof, 0, big, big.length - eof.length, eof.length);
 
             assertThatCode(() -> StoredDocumentPolicy.validate(
                     dataUrl("application/pdf", big), "Certification"))
@@ -208,6 +232,96 @@ class StoredDocumentPolicyTest {
             assertThatThrownBy(() -> StoredDocumentPolicy.validate(
                     "nonsense", "Nutrition certification"))
                     .hasMessageContaining("Nutrition certification");
+        }
+    }
+
+    @Nested
+    @DisplayName("structure, beyond the first few bytes")
+    class Structure {
+
+        @Test
+        @DisplayName("a PDF header on something that is not a PDF is refused")
+        void truncatedPdfRefused() {
+            byte[] borrowed = "%PDF-1.4 and then entirely something else".getBytes();
+
+            assertThatThrownBy(() -> StoredDocumentPolicy.validate(
+                    dataUrl("application/pdf", borrowed), "Certification"))
+                    .isInstanceOf(ConflictException.class)
+                    .hasMessageContaining("no end-of-file marker");
+        }
+
+        @Test
+        @DisplayName("RIFF alone is not WebP — it is also AVI and WAV")
+        void riffThatIsNotWebpRefused() {
+            byte[] avi = new byte[]{'R', 'I', 'F', 'F', 0, 0, 0, 0, 'A', 'V', 'I', ' '};
+
+            assertThatThrownBy(() -> StoredDocumentPolicy.validate(
+                    dataUrl("image/webp", avi), "Certification"))
+                    .isInstanceOf(ConflictException.class)
+                    .hasMessageContaining("not a WebP");
+        }
+
+        @Test
+        @DisplayName("a real WebP is accepted")
+        void realWebpAccepted() {
+            byte[] webp = new byte[]{'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P'};
+
+            assertThatCode(() -> StoredDocumentPolicy.validate(
+                    dataUrl("image/webp", webp), "Certification"))
+                    .doesNotThrowAnyException();
+        }
+    }
+
+    @Nested
+    @DisplayName("decompression bombs")
+    class Dimensions {
+
+        @Test
+        @DisplayName("THE ONE THAT MATTERS: a tiny PNG declaring 40000x40000 is refused")
+        void pngBombRefused() {
+            // Well under the byte cap; about 6 GB of pixels once decoded.
+            assertThatThrownBy(() -> StoredDocumentPolicy.validate(
+                    dataUrl("image/png", png(40_000, 40_000)), "Certification"))
+                    .isInstanceOf(ConflictException.class)
+                    .hasMessageContaining("too large to process safely");
+        }
+
+        @Test
+        @DisplayName("a JPEG declaring absurd dimensions is refused too")
+        void jpegBombRefused() {
+            assertThatThrownBy(() -> StoredDocumentPolicy.validate(
+                    dataUrl("image/jpeg", jpeg(30_000, 30_000)), "Certification"))
+                    .isInstanceOf(ConflictException.class)
+                    .hasMessageContaining("too large to process safely");
+        }
+
+        @Test
+        @DisplayName("the total pixel count catches a long thin image the per-side cap misses")
+        void pixelCountCatchesThinImage() {
+            assertThatThrownBy(() -> StoredDocumentPolicy.validate(
+                    dataUrl("image/png", png(11_000, 11_000)), "Certification"))
+                    .isInstanceOf(ConflictException.class)
+                    .hasMessageContaining("too large to process safely");
+        }
+
+        @Test
+        @DisplayName("an ordinary photograph is accepted")
+        void ordinaryImageAccepted() {
+            assertThatCode(() -> StoredDocumentPolicy.validate(
+                    dataUrl("image/png", png(4032, 3024)), "Certification"))
+                    .doesNotThrowAnyException();
+            assertThatCode(() -> StoredDocumentPolicy.validate(
+                    dataUrl("image/jpeg", jpeg(4032, 3024)), "Certification"))
+                    .doesNotThrowAnyException();
+        }
+
+        @Test
+        @DisplayName("a zero-dimension image is refused")
+        void zeroDimensionRefused() {
+            assertThatThrownBy(() -> StoredDocumentPolicy.validate(
+                    dataUrl("image/png", png(0, 100)), "Certification"))
+                    .isInstanceOf(ConflictException.class)
+                    .hasMessageContaining("empty image");
         }
     }
 }
