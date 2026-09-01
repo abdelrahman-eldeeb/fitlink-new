@@ -34,7 +34,7 @@ class RoleGuardTest {
 
     @BeforeEach
     void setUp() {
-        guard = new RoleGuard();
+        guard = new RoleGuard(new com.example.fitlink.common.audit.AuditLog());
         ReflectionTestUtils.setField(guard, "mode", "enforce");
     }
 

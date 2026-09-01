@@ -1,5 +1,6 @@
 package com.example.fitlink.user.controller;
 
+import com.example.fitlink.common.audit.AuditLog;
 import com.example.fitlink.user.dto.GoogleAuthDtos.GoogleSignInRequest;
 import com.example.fitlink.user.dto.GoogleAuthDtos.GoogleSignInResponse;
 import com.example.fitlink.user.dto.GoogleAuthDtos.LinkGoogleRequest;
@@ -35,6 +36,7 @@ public class AuthController {
     private final GoogleAuthService googleAuthService;
     private final SessionIssuer sessionIssuer;
     private final LoginRateLimiter loginRateLimiter;
+    private final AuditLog auditLog;
 
     /** US-01a. @RequestBody deserializes the incoming JSON into a
      *  RegisterClientRequest record automatically (Jackson, pulled in by
@@ -144,9 +146,16 @@ public class AuthController {
         try {
             UserResponse user = attempt.get();
             loginRateLimiter.recordSuccess(email);
+            // Both sign-in paths funnel through here, so this is the one place
+            // that sees every outcome of an authentication attempt.
+            auditLog.record("auth.login.succeeded", "userId", user.id(), "ip", ip);
             return user;
         } catch (com.example.fitlink.common.exception.ConflictException e) {
             loginRateLimiter.recordFailure(email, ip);
+            // The address is recorded on failure and the user id is not — there
+            // is no confirmed user yet, and a run of failures against one
+            // account or from one address is the thing worth being able to see.
+            auditLog.record("auth.login.failed", "email", email, "ip", ip);
             throw e;
         }
     }

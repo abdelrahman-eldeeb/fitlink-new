@@ -1,5 +1,6 @@
 package com.example.fitlink.auth.web;
 
+import com.example.fitlink.common.audit.AuditLog;
 import com.example.fitlink.auth.model.AuthenticatedUser;
 import com.example.fitlink.user.model.UserRole;
 import jakarta.servlet.http.HttpServletRequest;
@@ -50,6 +51,12 @@ import java.util.Set;
 public class RoleGuard implements HandlerInterceptor {
 
     private static final Logger log = LoggerFactory.getLogger(RoleGuard.class);
+
+    private final AuditLog auditLog;
+
+    public RoleGuard(AuditLog auditLog) {
+        this.auditLog = auditLog;
+    }
 
     @Value("${fitlink.security.role-guard:enforce}")
     private String mode;
@@ -106,6 +113,11 @@ public class RoleGuard implements HandlerInterceptor {
         }
         log.info("RoleGuard refused {} {} for {} ({}) — {}",
                 method, path, me.userId(), me.role(), why);
+        // An authorisation failure is a security event, not a 4xx to shrug at:
+        // one is a misconfigured client, a run of them is someone probing.
+        auditLog.record("authorization.denied",
+                "userId", me.userId(), "role", me.role(),
+                "method", method, "path", path, "reason", why);
         response.setStatus(HttpStatus.FORBIDDEN.value());
         return false;
     }

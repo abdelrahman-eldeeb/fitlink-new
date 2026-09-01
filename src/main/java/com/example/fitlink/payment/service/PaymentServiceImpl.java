@@ -1,5 +1,6 @@
 package com.example.fitlink.payment.service;
 
+import com.example.fitlink.common.audit.AuditLog;
 import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.gym.model.Gym;
@@ -54,6 +55,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final BookingRepository bookingRepository;
     private final PromoRedemptionService promoRedemptionService;
     private final EarningsCreditService earningsCreditService;
+    private final AuditLog auditLog;
 
     @Override
     @Transactional
@@ -366,6 +368,9 @@ public class PaymentServiceImpl implements PaymentService {
         BigDecimal stillHeld = heldRemainder(payment);
         earningsCreditService.debitPlatform(stillHeld, REASON_RELEASE);
         payOut(payment, coach, gym, REASON_RELEASE);
+        auditLog.record("payment.escrow.released",
+                "paymentId", payment.getId(), "amount", stillHeld,
+                "coachProfileId", coach == null ? null : coach.getId());
         return stillHeld;
     }
 
@@ -458,6 +463,10 @@ public class PaymentServiceImpl implements PaymentService {
             earningsCreditService.debitCoach(coach, coachShare, reason);
             earningsCreditService.debitGym(gym, gymShare, reason);
         }
+        auditLog.record("payment.refunded",
+                "paymentId", payment.getId(), "clientRefund", clientRefund,
+                "percentage", percentage, "reason", reason,
+                "settlement", payment.getSettlementStatus());
         return clientRefund;
     }
 
