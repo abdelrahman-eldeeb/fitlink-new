@@ -1,5 +1,6 @@
 package com.example.fitlink.gym.service;
 
+import com.example.fitlink.common.validation.StoredUrlPolicy;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.model.ApprovalStatus;
@@ -125,7 +126,10 @@ public class GymServiceImpl implements GymService {
         if (request.governorate() != null)    gym.setGovernorate(request.governorate());
         if (request.googleMapsUrl() != null)  gym.setGoogleMapsUrl(request.googleMapsUrl());
         if (request.bio() != null)            gym.setBio(request.bio());
-        if (request.coverImage() != null)     gym.setCoverImage(request.coverImage());
+        if (request.coverImage() != null) {
+            StoredUrlPolicy.validate(request.coverImage(), "Cover image URL");
+            gym.setCoverImage(request.coverImage());
+        }
         if (request.autoAssignCoaches() != null) gym.setAutoAssignCoaches(request.autoAssignCoaches());
         // Keep the legacy display string in step with the structured parts it
         // is derived from, otherwise an address edit leaves `address` stale.

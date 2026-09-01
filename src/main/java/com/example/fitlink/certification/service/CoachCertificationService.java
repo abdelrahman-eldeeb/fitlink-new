@@ -1,5 +1,6 @@
 package com.example.fitlink.certification.service;
 
+import com.example.fitlink.common.validation.StoredDocumentPolicy;
 import com.example.fitlink.certification.model.CoachCertification;
 import com.example.fitlink.certification.repository.CoachCertificationRepository;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
@@ -30,7 +31,7 @@ class CoachCertificationServiceImpl {
     @Transactional
     CertificationResponse add(Long coachProfileId, CreateCertificationRequest req, CoachProfile coach) {
         return toResponse(repo.save(CoachCertification.builder()
-                .coach(coach).title(req.title()).pdfData(req.pdfData())
+                .coach(coach).title(req.title()).pdfData(CertificationDocuments.validated(req.pdfData()))
                 .kind(normalizeKind(req.kind())).status("PENDING").build()));
     }
 
@@ -67,6 +68,15 @@ record CertificationResponse(
 ) {}
 
 record CreateCertificationRequest(String title, String pdfData, String kind) {}
+
+/** Size, declared type, and the file's own signature — see StoredDocumentPolicy. */
+final class CertificationDocuments {
+    private CertificationDocuments() {}
+    static String validated(String pdfData) {
+        StoredDocumentPolicy.validate(pdfData, "Certification");
+        return pdfData;
+    }
+}
 
 @RestController
 @RequestMapping("/api/coaches/{coachProfileId}/certifications")

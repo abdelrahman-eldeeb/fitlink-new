@@ -1,5 +1,6 @@
 package com.example.fitlink.gym.service;
 
+import com.example.fitlink.common.validation.StoredUrlPolicy;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.gym.model.Gym;
@@ -38,7 +39,7 @@ class GymAreaServiceImpl {
                 .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + gymId));
         int nextIndex = repo.countByGymId(gymId);
         return toResponse(repo.save(GymArea.builder()
-                .gym(gym).areaName(req.areaName()).panoramaImage(req.panoramaImage())
+                .gym(gym).areaName(req.areaName()).panoramaImage(validatedPanorama(req.panoramaImage()))
                 .orderIndex(nextIndex).build()));
     }
 
@@ -89,6 +90,15 @@ class GymAreaServiceImpl {
 
     private GymAreaLinkResponse toLinkResponse(GymAreaLink l) {
         return new GymAreaLinkResponse(l.getId(), l.getDirection(), l.getToArea().getId(), l.getToArea().getAreaName());
+    }
+
+    /**
+     * A 360 panorama is rendered inside the tour viewer, which is the most
+     * script-adjacent place a stored URL ends up. See FILE_SECURITY.md.
+     */
+    private static String validatedPanorama(String url) {
+        StoredUrlPolicy.validate(url, "Panorama image URL");
+        return url;
     }
 }
 

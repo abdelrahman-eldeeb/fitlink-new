@@ -1,5 +1,7 @@
 package com.example.fitlink.user.service;
 
+import com.example.fitlink.common.validation.StoredUrlPolicy;
+import com.example.fitlink.common.validation.StoredDocumentPolicy;
 import com.example.fitlink.certification.model.CoachCertification;
 import com.example.fitlink.certification.repository.CoachCertificationRepository;
 import com.example.fitlink.certification.service.NutritionEligibility;
@@ -59,7 +61,7 @@ public class AuthServiceImpl implements AuthService {
                 .email(request.email())
                 .fullName(request.fullName())
                 .phoneNumber(request.phoneNumber())
-                .profileImageUrl(request.profileImageUrl())
+                .profileImageUrl(validatedProfileImage(request.profileImageUrl()))
                 .dateOfBirth(request.dateOfBirth())
                 .gender(request.gender())
                 .role(UserRole.CLIENT)
@@ -100,7 +102,7 @@ public class AuthServiceImpl implements AuthService {
                 .email(request.email())
                 .fullName(request.fullName())
                 .phoneNumber(request.phoneNumber())
-                .profileImageUrl(request.profileImageUrl())
+                .profileImageUrl(validatedProfileImage(request.profileImageUrl()))
                 .dateOfBirth(request.dateOfBirth())
                 .gender(request.gender())
                 .role(UserRole.COACH)
@@ -143,6 +145,12 @@ public class AuthServiceImpl implements AuthService {
         trainingHistoryWriter.replace(coach, request.trainingHistory());
         coach.setExperienceYears(trainingHistoryWriter.recomputeExperienceYears(coach.getId()));
         coachProfileRepository.save(coach);
+
+        // Public endpoint. Before this, an anonymous caller could write an
+        // unbounded blob of anything into pdf_data, as many times as they liked.
+        StoredDocumentPolicy.validate(request.certificationPdf(), "Certification");
+        StoredDocumentPolicy.validate(
+                request.nutritionCertificationPdf(), "Nutrition certification");
 
         coachCertificationRepository.save(CoachCertification.builder()
                 .coach(coach)
@@ -279,5 +287,11 @@ public class AuthServiceImpl implements AuthService {
      *  replaced at every call site, to keep this change small. */
     private UserResponse toUserResponse(User user) {
         return UserResponseMapper.toUserResponse(user);
+    }
+
+    /** Both registration paths take an image URL from an anonymous caller. */
+    private static String validatedProfileImage(String url) {
+        StoredUrlPolicy.validate(url, "Profile image URL");
+        return url;
     }
 }

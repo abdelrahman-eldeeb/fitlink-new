@@ -111,6 +111,18 @@ section is precise about which rows are backed by something that runs.
 | 14, 15 | The holder cannot redeem their own credential; a stranger cannot; an unauthenticated scan cannot; the coach and their affiliated gym can; an **independent** coach's session admits no gym |
 | 13 | The check order is pinned — revoked and expired are both reported ahead of not-authorised, so a refusal never tells an attacker whether they would otherwise have been allowed |
 
+**One quirk the sweep turned up.** The MAC is 16 bytes, base64-encoded as 22
+characters — 132 bits of alphabet carrying 128 bits of value. The final
+character's low 4 bits are unused, so a few different last characters decode to
+the identical MAC and `isAuthentic` accepts all of them. That is base64's
+property, not a weakness in the signature: it does not help anyone produce a MAC
+they do not already hold. It is also harmless here, because lookup is by exact
+SHA-256 — a variant hashes to a row the database does not have and is refused
+one step later, as `INVALID`. Recorded because it means **the token string is
+not canonical**, and anyone hardening this further (rate-limiting per token, say,
+or deduplicating scan events by token string) should canonicalise the encoding
+rather than assume one credential is one string.
+
 **Asserted but not tested.** Everything else in the table above is a design
 claim supported by reading the code, not by anything that runs. In particular:
 

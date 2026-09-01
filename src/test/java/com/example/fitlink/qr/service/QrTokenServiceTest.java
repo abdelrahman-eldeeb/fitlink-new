@@ -224,11 +224,29 @@ class QrTokenServiceTest {
             assertThat(service.isAuthentic(service.mint() + "AA")).isFalse();
         }
 
+        /**
+         * Every position except the last, and the exception is base64's, not
+         * ours.
+         *
+         * <p>The MAC is 16 bytes, which base64 encodes as 22 characters — 132
+         * bits of alphabet carrying 128 bits of value. The final character's
+         * low 4 bits are unused, so several different last characters decode to
+         * the identical MAC. Editing it therefore produces a token the
+         * signature check accepts, and a sweep that included it failed
+         * intermittently depending on which character was minted.
+         *
+         * <p>That is not a hole, and {@link #lastCharacterVariantStillFailsTheLookup}
+         * is the reason why: the token is looked up by exact SHA-256, so a
+         * variant hashes to something the database does not hold and is
+         * refused one step later. Worth knowing rather than papering over —
+         * anyone hardening this further should canonicalise the encoding
+         * rather than assume the string is unique.
+         */
         @Test
         @DisplayName("a token edited anywhere fails — swept across every position")
         void everyPositionMatters() {
             String token = service.mint();
-            for (int i = 3; i < token.length(); i++) {   // skip the "v1." prefix
+            for (int i = 3; i < token.length() - 1; i++) {   // skip "v1." and the final char
                 char original = token.charAt(i);
                 char replacement = original == 'A' ? 'B' : 'A';
                 String edited = token.substring(0, i) + replacement + token.substring(i + 1);
@@ -237,6 +255,22 @@ class QrTokenServiceTest {
                                 i, original, replacement)
                         .isFalse();
             }
+        }
+
+        @Test
+        @DisplayName("a last-character variant is caught by the hash lookup instead")
+        void lastCharacterVariantStillFailsTheLookup() {
+            String token = service.mint();
+            int last = token.length() - 1;
+            char replacement = token.charAt(last) == 'A' ? 'B' : 'A';
+            String variant = token.substring(0, last) + replacement;
+
+            // It may or may not satisfy the MAC — that depends on the unused
+            // bits. What must hold either way is that it is not the same
+            // credential, because the lookup is on an exact hash.
+            assertThat(service.hash(variant))
+                    .as("a variant must not hash to the same row, whatever the MAC says")
+                    .isNotEqualTo(service.hash(token));
         }
     }
 }

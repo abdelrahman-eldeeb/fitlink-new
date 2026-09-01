@@ -1,5 +1,6 @@
 package com.example.fitlink.user.service;
 
+import com.example.fitlink.common.validation.StoredUrlPolicy;
 import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
@@ -123,7 +124,10 @@ public class CoachServiceImpl implements CoachService {
         // Null-guarded unlike the fields above: the photo is uploaded from its
         // own control, so the profile form's save must not wipe it by omitting
         // it from the payload.
-        if (request.photoImage() != null) coach.setPhotoImage(request.photoImage());
+        if (request.photoImage() != null) {
+            StoredUrlPolicy.validate(request.photoImage(), "Photo URL");
+            coach.setPhotoImage(request.photoImage());
+        }
 
         // Replace-all, and only when the caller sent a list — the photo-upload
         // path posts the rest of the form without one and must not wipe it.
