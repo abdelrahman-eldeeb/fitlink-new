@@ -1,12 +1,144 @@
 # FitLink — Handoff
 
 Rewritten **2026-08-25**, updated **2026-08-30**. Everything described here is
-committed; both repos are clean. Purpose: let a fresh session
-get productive without re-deriving the codebase. Supersedes the 2026-08-02
-version.
+committed and pushed; both repos are clean. Purpose: let a fresh session get
+productive without re-deriving the codebase. Supersedes the 2026-08-02 version.
+
+**If you have been asked to finish the security brief, read §0 first** — it is
+the remaining work with the reasoning behind it, and it is the only section
+written for that job.
 
 > **Read this first, then `graphify query "<your question>"`.** The knowledge
 > graph is faster than grep for "where does X live". See §9.
+
+---
+
+## 0. If you are here to finish the security brief — start here
+
+A 54-section security-hardening brief was worked through in order. **Phases 1
+through 7 are done, committed and pushed.** This section is the remaining work,
+written so you do not have to re-derive the decisions behind it. Everything
+below §1 is background; you need §1 (build/run) and §4 (gotchas) and can read
+the rest as required.
+
+### Where it stands
+
+| Phase | State |
+|---|---|
+| 1 — critical vulnerabilities | Done (§6b–§6f), including one not on the brief's list |
+| 2 — authorization architecture | Done (§6g) |
+| 3 — production blockers | Done (§6h) |
+| 4 — money | Done (§6i) **except §19 idempotency** |
+| 5 — QR | Done (§6j) |
+| 6 — files, tour, SSRF | Done (§6k) except malware scanning, which needs R2 |
+| 7 — observability | Done (§6l) |
+| **8 — provider abstractions** | **Not started** |
+
+309 backend tests, 0 failures. Five of the brief's six documents exist:
+`SECURITY_ARCHITECTURE.md`, `SECURITY_ENDPOINT_AUDIT.md`,
+`AUTHORIZATION_MATRIX.md`, `FILE_SECURITY.md`, plus `SECURITY-QR.md`.
+`SECURITY_REVIEW.md` and `PAYMENT_INTEGRATION_READINESS.md` belong to Phase 8.
+
+### The three things left, in the order they should be done
+
+**A. An integration test suite — do this first, and here is why.**
+
+Every one of the 309 tests is a unit test over mocks. Three phases of
+concurrency correctness now rest on database primitives that **nothing which
+runs ever touches**:
+
+| Primitive | Protects | Added in |
+|---|---|---|
+| `PaymentRepository.claimForRelease` (conditional UPDATE) | Escrow released once | §6i |
+| `findBy…ForUpdate` (`PESSIMISTIC_WRITE`) | Concurrent refunds | §6i |
+| `QrCredential.@Version` | One scan settles | §6j |
+| `lockSingleton()` | Platform balance | pre-existing |
+| Unique booking-slot constraint | Double-booking | pre-existing |
+
+Each is *modelled* in its test — a compare-and-set, a mutex — which proves the
+service is correct **given** the primitive and nothing about the primitive.
+Phase 4 found two real double-payment bugs; the fixes are unverified end to
+end. Adding Phase 8 on top of that widens the same gap.
+
+The suite deliberately has no database (`FitlinkApplicationTests` is a
+placeholder, and CI has no Postgres). Use **Testcontainers** in a separate
+Maven profile or a `*IT.java` naming convention so `./mvnw test` stays fast and
+DB-free. First tests to write, in order of value: two threads releasing one
+escrowed payment; two concurrent refunds of one payment; two scans of one QR
+credential; two bookings for the last slot.
+
+**B. §19 idempotency — deferred from Phase 4 on purpose.**
+
+Release is already idempotent (`claimForRelease`), penalty payoff is idempotent
+and tested, and refunds are capped. **What does not exist** is a key mechanism
+for purchase, booking creation, class registration, membership/package purchase
+and — the one that matters — the payment webhook.
+
+It was deferred because the webhook handler is its main consumer and building
+the key store before the interface it serves risks the wrong shape. Do it
+*with* C, not before.
+
+Shape: an `idempotency_keys` table (key, endpoint, request hash, response body,
+status, created_at), a new `phase_am_*.sql` migration, and a wrapper that
+returns the stored response on a repeat. **Note the schema convention** —
+migrations are hand-run SQL, and a *fresh* database now takes
+`db/baseline_2026_08_30.sql` alone rather than replaying the `phase_*` chain
+(§2). Add a new `phase_am` file for existing databases and re-cut the baseline.
+
+**C. Phase 8 — provider abstractions.**
+
+Four interfaces so business logic never imports a vendor SDK:
+
+| Interface | For | Notes |
+|---|---|---|
+| `PaymentProvider` | Paymob | `createPayment`, `verifyPayment`, `refundPayment`, `processWebhook`. **Do not touch the internal money model** — it is the domain layer and Phase 4 verified its invariants. Paymob sits underneath it as an adapter. |
+| `StorageProvider` | Cloudflare R2 | Target architecture already designed in [FILE_SECURITY.md](FILE_SECURITY.md) §4 — read it rather than redesigning. |
+| `EmailProvider` | unchosen | Its first consumer is `PasswordResetDelivery`, which is why password reset is still unavailable in production (§6d). |
+| `SmsProvider` | unchosen | No consumer yet. |
+
+**Do not implement Paymob, email or SMS.** The brief is explicit: build the
+seam and a mock implementation, so the real one drops in later without
+rewriting booking, class, package, membership, penalty, escrow or ledger logic.
+
+Webhook security requirements are listed in the brief §21 and summarised in
+`SECURITY_ARCHITECTURE.md`: signature verification, amount and currency
+verification, idempotent handling, replay protection. **Never trust
+`payment_success=true` from a browser.**
+
+### Verification debt you are inheriting
+
+**The frontend has not been driven against `RoleGuard`.** Phase 2 added
+deny-by-default role authorisation across all 319 endpoints, verified by
+`RolePolicyCoverageTest` and by unit tests — but nobody has opened the 91
+screens and confirmed every call still succeeds for the role that makes it. A
+policy entry that is wrong in the strict direction produces a **403 on a
+working feature**.
+
+Spot-checked three of the most-restricted endpoints and each is called from a
+screen matching its role (`clients/search` from `pages/coach/BrowseClients.tsx`,
+`qr/verify` from `pages/qr/VerifyScan.tsx`, `applications/*/review` from the gym
+API). That is three of 319.
+
+> **Before the first deployment, run with
+> `fitlink.security.role-guard=report`.** It logs every refusal without
+> applying it, so real traffic reveals a wrong policy entry without breaking
+> anyone. Then switch to `enforce`. `ProductionSafetyCheck` refuses to boot in
+> `report` mode, so this is a staging exercise, not a production one.
+
+### Traps specific to this work
+
+- **A deploy failing with "Refusing to start" is `ProductionSafetyCheck`
+  working.** Read the list it prints; fix the configuration rather than
+  deleting the check (§6h).
+- **A new endpoint that 403s for everyone is `RoleGuard` failing closed.** Add
+  a rule to `RolePolicy`; do not add a bypass (§6g).
+- **The release guard is `claimForRelease`, not the `settlementStatus` check
+  above it.** Deciding on that check is exactly the bug that was fixed (§6i).
+- **`StoredUrlPolicy` matches literal hosts and does not resolve them.**
+  Whoever adds the first server-side fetch of a stored URL must
+  resolve-and-check at the point of fetch (§6k).
+- **Media validation now runs in `@PrePersist`/`@PreUpdate`** on five entities.
+  A *new* media column has to be added to its entity's hook by hand (§6k).
 
 ---
 
