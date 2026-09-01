@@ -60,8 +60,9 @@ green before it was made:
 | backend | `890771e` | the production profile, the boot gate and `SECURITY_ARCHITECTURE.md` — §6h |
 | backend | `a36b325` | the money-path tests, and the two concurrency fixes they found — §6i |
 | backend | `7d857a6` | the QR credential tests; no defects found — §6j |
+| backend | `e432f94` | document and URL validation, and the SSRF audit — §6k |
 
-**Current baseline, checked on the merged tree 2026-08-30: 220 backend tests,
+**Current baseline, checked on the merged tree 2026-08-30: 267 backend tests,
 0 failures, clean boot with no schema-validation errors.** Frontend `tsc
 --noEmit` and `vite build` clean, `check-i18n` at full en/ar parity.
 
@@ -69,8 +70,8 @@ Sanity check on arrival: `git status` should be clean in both repos, and
 `git log --oneline -1` on `frontend` should read `1e911fe`. On `backend` the
 head is whichever handoff commit came last — naming it here can only ever be
 one commit stale, so check the *shape* instead: the newest commits should be
-the handoff, the QR tests (`7d857a6`), the money-path work (`a36b325`), the
-production profile
+the handoff, the document/URL validation (`e432f94`), the QR tests
+(`7d857a6`), the money-path work (`a36b325`), the production profile
 (`890771e`), role authorisation (`84e901f`), the waitlist fix (`98259ba`) and
 the schema baseline (`0c54ac3`). Anything newer than those is somebody else's
 work, not described here.
@@ -323,9 +324,9 @@ a token that cannot be revoked makes suspension theatre.
 | 1 | **Paymob and Google Calendar are simulated** | No real SDK call anywhere. Blocked on credentials and a merchant account, not on code — nothing in this repo can close it. |
 | 2 | **TLS termination itself** | The application half is now **done and rehearsed** (§6h): `application-prod.properties` sets `require-https` and `forward-headers-strategy` together, and `ProductionSafetyCheck` refuses to boot with only one. Verified under the prod profile — plain HTTP gets 302, `X-Forwarded-Proto: https` gets 401. Holding a certificate and terminating TLS remains deployment's, and no setting here can do it. |
 | 3 | **No refresh-token split; 30-day sessions** | Deliberately left. Sessions are DB rows, `authenticate()` re-reads status and role on *every* request, and revocation is wired into suspension, password change and sign-out-all — so a refresh split would buy little that live revocation does not already give. Revisit if sessions ever move to a stateless token. |
-| 4 | **Integration coverage is the hole now, not unit coverage** | 20 backend test files, 220 tests, **0 frontend tests**. Identity, booking-party, waitlist-offer, role authorisation, the production gate, the money paths (§6i) and the QR credential path (§6j) are all covered directly. **What nothing exercises is a real Postgres.** Three phases of concurrency correctness now rest on database primitives no test touches — the unique booking-slot constraint, `lockSingleton()`, `claimForRelease`, the refund row locks and `QrCredential.@Version`. Each is *modelled* in its test (a compare-and-set, a mutex), which proves the service is correct **given** the primitive and nothing about the primitive. That is the single most valuable thing left to build. |
+| 4 | **Integration coverage is the hole now, not unit coverage** | 22 backend test files, 267 tests, **0 frontend tests**. Identity, booking-party, waitlist-offer, role authorisation, the production gate, the money paths (§6i) and the QR credential path (§6j) are all covered directly. **What nothing exercises is a real Postgres.** Three phases of concurrency correctness now rest on database primitives no test touches — the unique booking-slot constraint, `lockSingleton()`, `claimForRelease`, the refund row locks and `QrCredential.@Version`. Each is *modelled* in its test (a compare-and-set, a mutex), which proves the service is correct **given** the primitive and nothing about the primitive. That is the single most valuable thing left to build. |
 | 5 | **Notifications never leave the database** | `NotificationServiceImpl` writes a row and logs a line. No push, email or SMS, so a client only learns a booking was cancelled if they open the app. Waitlist offers suffer most — they expire on a timer nobody is told about. Delivery is a swap inside one class; the translatable key/params shape is already right. |
-| 6 | **No file upload exists** | Profile photos, gym images, coach certificates and ID documents are all client-supplied URL strings. Nothing is uploaded, stored or validated — admin document review approves a link, not a file. |
+| 6 | **No file *storage* exists — but documents are already being uploaded** | This row used to read "no file upload exists". That was true of the architecture and **false of the data**, which is how it went unnoticed: a coach's certification arrives as a base64 `data:` URL and is written to an unbounded `TEXT` column, from a **public** endpoint. Bounded and type-checked since §6k, but the documents still live in the database rather than object storage, there is no malware scanning, and profile/gym/panorama images remain client-supplied URL strings. See [FILE_SECURITY.md](FILE_SECURITY.md). |
 
 
 **Closed recently, kept here so nobody re-opens them:** password reset no longer returns the token (§6d, `b1a500a`) — though the *feature* is still unavailable until somebody implements `PasswordResetDelivery`, which is why item 5 below still matters — and the held-payment refund double-funding (§6c, `c98db36`).
@@ -728,10 +729,8 @@ New reference: **[SECURITY_ARCHITECTURE.md](SECURITY_ARCHITECTURE.md)** —
 authentication, the three authorisation layers, transport, CORS, the
 Railway/Neon/Pages requirements, and a closing table of what is **not** built.
 
-**Phases 6–8 remain untouched** — no provider abstractions, no Sentry, no
-correlation IDs, no audit log, no file/R2 work. Phase 6 is different in kind
-from what came before: file upload and R2 do not exist at all, so it is
-building rather than hardening. Four of the brief's six
+**Phases 7–8 remain untouched** — no provider abstractions, no Sentry, no
+correlation IDs, no audit log. Four of the brief's six
 documents exist; `SECURITY_REVIEW.md` and `PAYMENT_INTEGRATION_READINESS.md`
 belong to those phases.
 
@@ -816,6 +815,54 @@ also not release escrow. `QrCredential.@Version` guards the credential;
 `claimForRelease` (§6i) guards the payment. Consuming the credential once does
 not by itself stop a second settlement attempt arriving by another route, so
 both are needed — if you change one, look at the other.
+
+### 6k. Documents and URLs (`e432f94`, 2026-08-30) — Phase 6 of the brief
+
+> **"FitLink has no file upload" was true of the architecture and false of the
+> data**, which is exactly why it survived several audits. A coach's
+> certification arrives as a base64 `data:` URL in a JSON field and is written
+> to an unbounded `TEXT` column. That is an upload; travelling as JSON rather
+> than multipart changes nothing about what it is.
+
+And `POST /api/auth/register/coach` is **public** by necessity, so an anonymous
+caller could write an arbitrarily large blob of anything into the database,
+repeatedly, with no account. Spring Boot puts no ceiling on a JSON body by
+default and none was configured.
+
+- **`StoredDocumentPolicy`** — 5 MB cap, checked against the *encoded* length
+  before decoding so an enormous string never gets a decoded copy allocated;
+  and the file's own **magic bytes** must match its declared type. A `data:`
+  URL states its own MIME and the sender writes it, so a file claiming
+  `application/pdf` whose bytes begin `<script>` is stored XSS waiting for a
+  renderer — and the renderer will be an admin's browser during document
+  review. `text/html`, `image/svg+xml` and `application/javascript` are refused
+  outright; SVG is a script container, not an image.
+- **`StoredUrlPolicy`** — the five pointer fields (`profile_image_url`,
+  `photo_image`, `cover_image`, `panorama_image`, `google_maps_url`) restricted
+  to http/https, plus loopback, RFC 1918 and the cloud metadata endpoints.
+
+> **The address half guards a fetch that does not happen yet, on purpose.** A
+> thumbnailer, link preview or PDF export embedding a coach photo would each
+> turn a stored `169.254.169.254` into credential theft, and none would look
+> like a security change while being written. It matches literal hosts and does
+> **not** resolve them — whoever adds the first server-side fetch of one of
+> these fields must resolve-and-check *at the point of fetch*.
+
+**SSRF audit: no risk in the current code.** One outbound client, destinations
+are compile-time Strava constants, and nothing fetches any stored URL.
+
+Also corrected a test from §6j. Its every-position tamper sweep was
+intermittently wrong: a 16-byte MAC is 22 base64 characters carrying 128 bits,
+so the final character's low 4 bits are unused and several values decode to the
+identical MAC. Base64's property, not a weakness, and harmless because lookup
+is by exact SHA-256. Recorded in SECURITY-QR.md because it means **the token
+string is not canonical** — which matters to anyone rate-limiting or
+deduplicating scan events by it.
+
+New reference: **[FILE_SECURITY.md](FILE_SECURITY.md)** — the R2 target
+architecture, public/private split, file authorisation model, upload
+validation, the 360-tour isolation rule, the SSRF audit, and what is still
+open.
 
 
 ---
