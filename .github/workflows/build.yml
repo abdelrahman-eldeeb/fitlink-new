@@ -1,0 +1,106 @@
+# The backend's tests, on every push.
+#
+# Two jobs rather than one, because they cost very different things and answer
+# different questions. `unit` needs nothing but a JDK and is done in seconds;
+# `integration` needs a Postgres with the schema loaded, and is the only place
+# the JPQL in AccessLinkRepository and the concurrency primitives are ever put
+# in front of a real database. Splitting them means a broken query is not
+# hidden behind a slow job, and a failure names which kind it was.
+name: build
+
+on:
+  push:
+    branches: [backend]
+  pull_request:
+    branches: [backend]
+  workflow_dispatch:
+
+jobs:
+  unit:
+    name: unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: maven
+
+      # No database, and no application-local.properties either: that import is
+      # `optional:` precisely so a checkout without the gitignored secrets file
+      # still boots. Nothing under src/test loads a Spring context — Surefire
+      # does not match *IT.java, which is what keeps this job to seconds.
+      - run: ./mvnw --batch-mode test
+
+  integration:
+    name: integration tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        # Matches the local Postgres these tests were written against; the
+        # baseline is a structure-only dump with no extensions, no OWNER TO and
+        # no \connect, so it is portable, but the server version is not worth
+        # discovering a difference in.
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+          # IntegrationTestBase refuses to run against any catalog not called
+          # this. Naming it here rather than creating it later keeps that guard
+          # satisfied by construction.
+          POSTGRES_DB: fitlink_it
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: maven
+
+      - name: Load the schema baseline
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -p 5432 -U postgres -d fitlink_it \
+               -v ON_ERROR_STOP=1 -q \
+               -f src/main/resources/db/baseline_2026_08_30.sql
+          tables=$(psql -h localhost -p 5432 -U postgres -d fitlink_it -tAc \
+            "select count(*) from information_schema.tables where table_schema='public';")
+          echo "Loaded $tables tables."
+          # ddl-auto=validate would report a missing table as an entity mapping
+          # error halfway through the suite. Failing here says what went wrong.
+          if [ "$tables" -lt 70 ]; then
+            echo "::error::Baseline loaded only $tables tables; expected the full schema."
+            exit 1
+          fi
+
+      # The URL in application-it.properties points at the local Postgres on
+      # 5434. An environment variable outranks a classpath properties file, so
+      # this redirects the suite at the service container without the committed
+      # config having to know CI exists. The catalog name stays fitlink_it.
+      - name: Run the integration suite
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/fitlink_it
+          SPRING_DATASOURCE_PASSWORD: postgres
+        run: ./mvnw --batch-mode -Pit verify
+
+      - name: Surefire and Failsafe reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            target/surefire-reports/
+            target/failsafe-reports/
+          retention-days: 7

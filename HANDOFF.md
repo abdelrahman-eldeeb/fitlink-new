@@ -74,11 +74,22 @@ every time.
 
 ```bash
 JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw test          # ~10s, no database
-JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw -Pit verify   # adds the 26 ITs
+JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw -Pit verify   # adds the 32 ITs
 ```
 
+**Both run in CI** on every push to `backend`
+(`.github/workflows/build.yml`), as two jobs: `unit` needs only a JDK, and
+`integration` brings up a Postgres 18 service, loads the baseline into it and
+points the suite there with `SPRING_DATASOURCE_URL`. An environment variable
+outranks a classpath properties file, which is why `application-it.properties`
+can keep naming the local port 5434 without knowing CI exists. The catalog is
+still called `fitlink_it`, because `IntegrationTestBase` refuses anything else.
+
 `./mvnw test` needs no database and that property is worth protecting: Surefire
-does not match `*IT.java`, and Failsafe exists only inside the `it` profile.
+does not match `*IT.java`, and Failsafe exists only inside the `it` profile. It
+also needs no `application-local.properties` — that import is `optional:`, and
+the CI unit job is the standing proof, since a fresh checkout never has the
+file.
 
 **Two databases on the local Postgres (port 5434, user `postgres`):**
 
@@ -1841,6 +1852,11 @@ right party. It is a snapshot, so it goes stale silently — `npm run
 call-surface` in the frontend repo rewrites it, and the test's floors catch a
 file that has fallen badly behind rather than one that is a screen or two out
 of date.
+
+**CI runs both suites** on every push to `backend`, and a third workflow on
+`frontend` fails when the call-surface snapshot drifts (§6s). There is no
+frontend test job because there are no frontend tests; `npm run build` is the
+only check that side has, and it is not wired up.
 
 There are still **no frontend tests**, so most verification beyond those is:
 boot a second instance on 8081, drive it with `curl`/Python over the real HTTP
