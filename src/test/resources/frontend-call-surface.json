@@ -1,21 +1,21 @@
 [
  {
   "role": "ADMIN",
-  "method": "PATCH",
-  "path": "/api/admin/appeals/1/respond",
-  "href": false,
-  "screen": "pages/admin/Appeals.tsx",
-  "definedIn": "pages/admin/Appeals.tsx",
-  "via": "appealsApi.respond"
- },
- {
-  "role": "ADMIN",
   "method": "GET",
   "path": "/api/admin/appeals",
   "href": false,
   "screen": "pages/admin/Appeals.tsx",
   "definedIn": "pages/admin/Appeals.tsx",
   "via": "appealsApi.listPending"
+ },
+ {
+  "role": "ADMIN",
+  "method": "PATCH",
+  "path": "/api/admin/appeals/1/respond",
+  "href": false,
+  "screen": "pages/admin/Appeals.tsx",
+  "definedIn": "pages/admin/Appeals.tsx",
+  "via": "appealsApi.respond"
  },
  {
   "role": "ADMIN",
@@ -82,12 +82,12 @@
  },
  {
   "role": "ADMIN",
-  "method": "PATCH",
-  "path": "/api/admin/documents/certification/1/review",
+  "method": "GET",
+  "path": "/api/admin/documents",
   "href": false,
   "screen": "pages/admin/Documents.tsx",
   "definedIn": "pages/admin/Documents.tsx",
-  "via": "docApi.review"
+  "via": "docApi.list"
  },
  {
   "role": "ADMIN",
@@ -101,7 +101,7 @@
  {
   "role": "ADMIN",
   "method": "PATCH",
-  "path": "/api/admin/documents/health-note/1/review",
+  "path": "/api/admin/documents/certification/1/review",
   "href": false,
   "screen": "pages/admin/Documents.tsx",
   "definedIn": "pages/admin/Documents.tsx",
@@ -118,12 +118,12 @@
  },
  {
   "role": "ADMIN",
-  "method": "GET",
-  "path": "/api/admin/documents",
+  "method": "PATCH",
+  "path": "/api/admin/documents/health-note/1/review",
   "href": false,
   "screen": "pages/admin/Documents.tsx",
   "definedIn": "pages/admin/Documents.tsx",
-  "via": "docApi.list"
+  "via": "docApi.review"
  },
  {
   "role": "ADMIN",
@@ -154,15 +154,6 @@
  },
  {
   "role": "ADMIN",
-  "method": "PATCH",
-  "path": "/api/admin/loyalty-perks/1/toggle",
-  "href": false,
-  "screen": "pages/admin/LoyaltyPerks.tsx",
-  "definedIn": "pages/admin/LoyaltyPerks.tsx",
-  "via": "loyaltyApi.toggleActive"
- },
- {
-  "role": "ADMIN",
   "method": "GET",
   "path": "/api/admin/loyalty-perks",
   "href": false,
@@ -181,12 +172,30 @@
  },
  {
   "role": "ADMIN",
+  "method": "PATCH",
+  "path": "/api/admin/loyalty-perks/1/toggle",
+  "href": false,
+  "screen": "pages/admin/LoyaltyPerks.tsx",
+  "definedIn": "pages/admin/LoyaltyPerks.tsx",
+  "via": "loyaltyApi.toggleActive"
+ },
+ {
+  "role": "ADMIN",
   "method": "GET",
   "path": "/api/admin/metrics",
   "href": false,
   "screen": "pages/admin/Dashboard.tsx",
   "definedIn": "pages/admin/Dashboard.tsx",
   "via": "adminReportingApi.getMetrics"
+ },
+ {
+  "role": "ADMIN",
+  "method": "GET",
+  "path": "/api/admin/penalty-appeals",
+  "href": false,
+  "screen": "pages/admin/PenaltyAppeals.tsx",
+  "definedIn": "pages/admin/PenaltyAppeals.tsx",
+  "via": "penaltyAppealsApi.listPending"
  },
  {
   "role": "ADMIN",
@@ -200,11 +209,20 @@
  {
   "role": "ADMIN",
   "method": "GET",
-  "path": "/api/admin/penalty-appeals",
+  "path": "/api/admin/promo-codes",
   "href": false,
-  "screen": "pages/admin/PenaltyAppeals.tsx",
-  "definedIn": "pages/admin/PenaltyAppeals.tsx",
-  "via": "penaltyAppealsApi.listPending"
+  "screen": "pages/admin/PromoCodes.tsx",
+  "definedIn": "pages/admin/PromoCodes.tsx",
+  "via": "promoCodesApi.listAll"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/promo-codes",
+  "href": false,
+  "screen": "pages/admin/PromoCodes.tsx",
+  "definedIn": "pages/admin/PromoCodes.tsx",
+  "via": "promoCodesApi.create"
  },
  {
   "role": "ADMIN",
@@ -227,20 +245,20 @@
  {
   "role": "ADMIN",
   "method": "GET",
-  "path": "/api/admin/promo-codes",
+  "path": "/api/admin/qr",
   "href": false,
-  "screen": "pages/admin/PromoCodes.tsx",
-  "definedIn": "pages/admin/PromoCodes.tsx",
-  "via": "promoCodesApi.listAll"
+  "screen": "pages/admin/QrCodes.tsx",
+  "definedIn": "pages/admin/QrCodes.tsx",
+  "via": "qrAdminApi.list"
  },
  {
   "role": "ADMIN",
-  "method": "POST",
-  "path": "/api/admin/promo-codes",
+  "method": "GET",
+  "path": "/api/admin/qr/1",
   "href": false,
-  "screen": "pages/admin/PromoCodes.tsx",
-  "definedIn": "pages/admin/PromoCodes.tsx",
-  "via": "promoCodesApi.create"
+  "screen": "pages/admin/QrCodes.tsx",
+  "definedIn": "pages/admin/QrCodes.tsx",
+  "via": "qrAdminApi.detail"
  },
  {
   "role": "ADMIN",
@@ -263,15 +281,6 @@
  {
   "role": "ADMIN",
   "method": "GET",
-  "path": "/api/admin/qr/1",
-  "href": false,
-  "screen": "pages/admin/QrCodes.tsx",
-  "definedIn": "pages/admin/QrCodes.tsx",
-  "via": "qrAdminApi.detail"
- },
- {
-  "role": "ADMIN",
-  "method": "GET",
   "path": "/api/admin/qr/alerts",
   "href": false,
   "screen": "pages/admin/QrCodes.tsx",
@@ -286,15 +295,6 @@
   "screen": "pages/admin/QrCodes.tsx",
   "definedIn": "pages/admin/QrCodes.tsx",
   "via": "qrAdminApi.stats"
- },
- {
-  "role": "ADMIN",
-  "method": "GET",
-  "path": "/api/admin/qr",
-  "href": false,
-  "screen": "pages/admin/QrCodes.tsx",
-  "definedIn": "pages/admin/QrCodes.tsx",
-  "via": "qrAdminApi.list"
  },
  {
   "role": "ADMIN",
@@ -325,15 +325,6 @@
  },
  {
   "role": "ADMIN",
-  "method": "PATCH",
-  "path": "/api/admin/session-count-options/1",
-  "href": false,
-  "screen": "pages/admin/SessionCountOptions.tsx",
-  "definedIn": "pages/admin/SessionCountOptions.tsx",
-  "via": "sessionCountOptionsApi.update"
- },
- {
-  "role": "ADMIN",
   "method": "GET",
   "path": "/api/admin/session-count-options",
   "href": false,
@@ -353,11 +344,11 @@
  {
   "role": "ADMIN",
   "method": "PATCH",
-  "path": "/api/admin/specialties/1",
+  "path": "/api/admin/session-count-options/1",
   "href": false,
-  "screen": "pages/admin/Specialties.tsx",
-  "definedIn": "pages/admin/Specialties.tsx",
-  "via": "specialtiesApi.update"
+  "screen": "pages/admin/SessionCountOptions.tsx",
+  "definedIn": "pages/admin/SessionCountOptions.tsx",
+  "via": "sessionCountOptionsApi.update"
  },
  {
   "role": "ADMIN",
@@ -379,12 +370,30 @@
  },
  {
   "role": "ADMIN",
+  "method": "PATCH",
+  "path": "/api/admin/specialties/1",
+  "href": false,
+  "screen": "pages/admin/Specialties.tsx",
+  "definedIn": "pages/admin/Specialties.tsx",
+  "via": "specialtiesApi.update"
+ },
+ {
+  "role": "ADMIN",
   "method": "GET",
   "path": "/api/admin/top-performers",
   "href": false,
   "screen": "pages/admin/TopPerformers.tsx",
   "definedIn": "pages/admin/TopPerformers.tsx",
   "via": "adminReportingApi.getTopPerformers"
+ },
+ {
+  "role": "ADMIN",
+  "method": "GET",
+  "path": "/api/admin/users",
+  "href": false,
+  "screen": "pages/admin/Dashboard.tsx",
+  "definedIn": "pages/admin/Dashboard.tsx",
+  "via": "adminApi.listAllUsers"
  },
  {
   "role": "ADMIN",
@@ -403,15 +412,6 @@
   "screen": "pages/admin/Users.tsx",
   "definedIn": "pages/admin/Users.tsx",
   "via": "adminApi.suspendUser"
- },
- {
-  "role": "ADMIN",
-  "method": "GET",
-  "path": "/api/admin/users",
-  "href": false,
-  "screen": "pages/admin/Dashboard.tsx",
-  "definedIn": "pages/admin/Dashboard.tsx",
-  "via": "adminApi.listAllUsers"
  },
  {
   "role": "ADMIN",
@@ -478,33 +478,6 @@
  },
  {
   "role": "ADMIN",
-  "method": "DELETE",
-  "path": "/api/gyms/1/areas/1/links/1",
-  "href": false,
-  "screen": "pages/admin/GymTours.tsx",
-  "definedIn": "pages/admin/GymTours.tsx",
-  "via": "gymsApi.deleteAreaLink"
- },
- {
-  "role": "ADMIN",
-  "method": "POST",
-  "path": "/api/gyms/1/areas/1/links",
-  "href": false,
-  "screen": "pages/admin/GymTours.tsx",
-  "definedIn": "pages/admin/GymTours.tsx",
-  "via": "gymsApi.addAreaLink"
- },
- {
-  "role": "ADMIN",
-  "method": "DELETE",
-  "path": "/api/gyms/1/areas/1",
-  "href": false,
-  "screen": "pages/admin/GymTours.tsx",
-  "definedIn": "pages/admin/GymTours.tsx",
-  "via": "gymsApi.deleteArea"
- },
- {
-  "role": "ADMIN",
   "method": "GET",
   "path": "/api/gyms/1/areas",
   "href": false,
@@ -520,6 +493,33 @@
   "screen": "pages/admin/GymTours.tsx",
   "definedIn": "pages/admin/GymTours.tsx",
   "via": "gymsApi.addArea"
+ },
+ {
+  "role": "ADMIN",
+  "method": "DELETE",
+  "path": "/api/gyms/1/areas/1",
+  "href": false,
+  "screen": "pages/admin/GymTours.tsx",
+  "definedIn": "pages/admin/GymTours.tsx",
+  "via": "gymsApi.deleteArea"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/gyms/1/areas/1/links",
+  "href": false,
+  "screen": "pages/admin/GymTours.tsx",
+  "definedIn": "pages/admin/GymTours.tsx",
+  "via": "gymsApi.addAreaLink"
+ },
+ {
+  "role": "ADMIN",
+  "method": "DELETE",
+  "path": "/api/gyms/1/areas/1/links/1",
+  "href": false,
+  "screen": "pages/admin/GymTours.tsx",
+  "definedIn": "pages/admin/GymTours.tsx",
+  "via": "gymsApi.deleteAreaLink"
  },
  {
   "role": "ADMIN",
@@ -541,6 +541,15 @@
  },
  {
   "role": "ADMIN",
+  "method": "GET",
+  "path": "/api/hero-slides",
+  "href": false,
+  "screen": "pages/admin/HeroSlides.tsx",
+  "definedIn": "pages/admin/HeroSlides.tsx",
+  "via": "heroSlidesApi.list"
+ },
+ {
+  "role": "ADMIN",
   "method": "PUT",
   "path": "/api/hero-slides/1",
   "href": false,
@@ -551,11 +560,11 @@
  {
   "role": "ADMIN",
   "method": "GET",
-  "path": "/api/hero-slides",
+  "path": "/api/users/1",
   "href": false,
-  "screen": "pages/admin/HeroSlides.tsx",
-  "definedIn": "pages/admin/HeroSlides.tsx",
-  "via": "heroSlidesApi.list"
+  "screen": "pages/admin/Coaches.tsx",
+  "definedIn": "pages/admin/Coaches.tsx",
+  "via": "usersApi.getById"
  },
  {
   "role": "ADMIN",
@@ -565,15 +574,6 @@
   "screen": "pages/RouteFallback.tsx",
   "definedIn": "context/AuthContext.tsx",
   "via": "usersApi.getClientProfile"
- },
- {
-  "role": "ADMIN",
-  "method": "GET",
-  "path": "/api/users/1",
-  "href": false,
-  "screen": "pages/admin/Coaches.tsx",
-  "definedIn": "pages/admin/Coaches.tsx",
-  "via": "usersApi.getById"
  },
  {
   "role": "CLIENT",
@@ -592,6 +592,24 @@
   "screen": "pages/client/Home.tsx",
   "definedIn": "context/AuthContext.tsx",
   "via": "authApi.me"
+ },
+ {
+  "role": "CLIENT",
+  "method": "POST",
+  "path": "/api/bookings",
+  "href": false,
+  "screen": "pages/client/ConfirmBooking.tsx",
+  "definedIn": "pages/client/ConfirmBooking.tsx",
+  "via": "bookingsApi.createBooking"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/bookings/1",
+  "href": false,
+  "screen": "pages/client/Pay.tsx",
+  "definedIn": "pages/client/Pay.tsx",
+  "via": "bookingsApi.getById"
  },
  {
   "role": "CLIENT",
@@ -650,29 +668,11 @@
  {
   "role": "CLIENT",
   "method": "GET",
-  "path": "/api/bookings/1",
-  "href": false,
-  "screen": "pages/client/Pay.tsx",
-  "definedIn": "pages/client/Pay.tsx",
-  "via": "bookingsApi.getById"
- },
- {
-  "role": "CLIENT",
-  "method": "GET",
   "path": "/api/bookings/client/1",
   "href": false,
   "screen": "pages/client/Home.tsx",
   "definedIn": "pages/client/Home.tsx",
   "via": "bookingsApi.listForClient"
- },
- {
-  "role": "CLIENT",
-  "method": "POST",
-  "path": "/api/bookings",
-  "href": false,
-  "screen": "pages/client/ConfirmBooking.tsx",
-  "definedIn": "pages/client/ConfirmBooking.tsx",
-  "via": "bookingsApi.createBooking"
  },
  {
   "role": "CLIENT",
@@ -703,30 +703,12 @@
  },
  {
   "role": "CLIENT",
-  "method": "PATCH",
-  "path": "/api/classes/1/registrations/1/attend",
+  "method": "GET",
+  "path": "/api/classes",
   "href": false,
-  "screen": "pages/client/MyBookings.tsx",
-  "definedIn": "hooks/useMyRatings.ts",
-  "via": "ratingsApi.markClassAttended"
- },
- {
-  "role": "CLIENT",
-  "method": "DELETE",
-  "path": "/api/classes/1/registrations/1",
-  "href": false,
-  "screen": "pages/client/MyBookings.tsx",
-  "definedIn": "pages/client/MyBookings.tsx",
-  "via": "schedulesApi.cancelRegistration"
- },
- {
-  "role": "CLIENT",
-  "method": "POST",
-  "path": "/api/classes/1/registrations",
-  "href": false,
-  "screen": "pages/client/Pay.tsx",
-  "definedIn": "pages/client/Pay.tsx",
-  "via": "schedulesApi.register"
+  "screen": "pages/client/Home.tsx",
+  "definedIn": "pages/client/Home.tsx",
+  "via": "schedulesApi.listUpcomingAcrossGyms"
  },
  {
   "role": "CLIENT",
@@ -739,12 +721,30 @@
  },
  {
   "role": "CLIENT",
-  "method": "GET",
-  "path": "/api/classes",
+  "method": "POST",
+  "path": "/api/classes/1/registrations",
   "href": false,
-  "screen": "pages/client/Home.tsx",
-  "definedIn": "pages/client/Home.tsx",
-  "via": "schedulesApi.listUpcomingAcrossGyms"
+  "screen": "pages/client/Pay.tsx",
+  "definedIn": "pages/client/Pay.tsx",
+  "via": "schedulesApi.register"
+ },
+ {
+  "role": "CLIENT",
+  "method": "DELETE",
+  "path": "/api/classes/1/registrations/1",
+  "href": false,
+  "screen": "pages/client/MyBookings.tsx",
+  "definedIn": "pages/client/MyBookings.tsx",
+  "via": "schedulesApi.cancelRegistration"
+ },
+ {
+  "role": "CLIENT",
+  "method": "PATCH",
+  "path": "/api/classes/1/registrations/1/attend",
+  "href": false,
+  "screen": "pages/client/MyBookings.tsx",
+  "definedIn": "hooks/useMyRatings.ts",
+  "via": "ratingsApi.markClassAttended"
  },
  {
   "role": "CLIENT",
@@ -847,15 +847,6 @@
  },
  {
   "role": "CLIENT",
-  "method": "PATCH",
-  "path": "/api/clients/1/diet/plans/1/complete",
-  "href": false,
-  "screen": "pages/client/Diet.tsx",
-  "definedIn": "pages/client/Diet.tsx",
-  "via": "nutritionApi.markCompleted"
- },
- {
-  "role": "CLIENT",
   "method": "GET",
   "path": "/api/clients/1/diet/plans",
   "href": false,
@@ -865,12 +856,12 @@
  },
  {
   "role": "CLIENT",
-  "method": "DELETE",
-  "path": "/api/clients/1/diet/requests/1",
+  "method": "PATCH",
+  "path": "/api/clients/1/diet/plans/1/complete",
   "href": false,
   "screen": "pages/client/Diet.tsx",
   "definedIn": "pages/client/Diet.tsx",
-  "via": "nutritionApi.cancelRequest"
+  "via": "nutritionApi.markCompleted"
  },
  {
   "role": "CLIENT",
@@ -883,12 +874,30 @@
  },
  {
   "role": "CLIENT",
+  "method": "DELETE",
+  "path": "/api/clients/1/diet/requests/1",
+  "href": false,
+  "screen": "pages/client/Diet.tsx",
+  "definedIn": "pages/client/Diet.tsx",
+  "via": "nutritionApi.cancelRequest"
+ },
+ {
+  "role": "CLIENT",
   "method": "GET",
   "path": "/api/clients/1/grocery/days/1",
   "href": false,
   "screen": "pages/client/Diet.tsx",
   "definedIn": "pages/client/Grocery.tsx",
   "via": "groceryApi.getDay"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/clients/1/grocery/lists",
+  "href": false,
+  "screen": "pages/client/Diet.tsx",
+  "definedIn": "pages/client/Grocery.tsx",
+  "via": "groceryApi.listLists"
  },
  {
   "role": "CLIENT",
@@ -910,12 +919,12 @@
  },
  {
   "role": "CLIENT",
-  "method": "GET",
-  "path": "/api/clients/1/grocery/lists",
+  "method": "POST",
+  "path": "/api/clients/1/grocery/requests",
   "href": false,
   "screen": "pages/client/Diet.tsx",
   "definedIn": "pages/client/Grocery.tsx",
-  "via": "groceryApi.listLists"
+  "via": "groceryApi.requestCoachList"
  },
  {
   "role": "CLIENT",
@@ -925,15 +934,6 @@
   "screen": "pages/client/Diet.tsx",
   "definedIn": "pages/client/Grocery.tsx",
   "via": "groceryApi.cancelRequest"
- },
- {
-  "role": "CLIENT",
-  "method": "POST",
-  "path": "/api/clients/1/grocery/requests",
-  "href": false,
-  "screen": "pages/client/Diet.tsx",
-  "definedIn": "pages/client/Grocery.tsx",
-  "via": "groceryApi.requestCoachList"
  },
  {
   "role": "CLIENT",
@@ -1073,11 +1073,11 @@
  {
   "role": "CLIENT",
   "method": "GET",
-  "path": "/api/coaches/1/availability/all",
+  "path": "/api/coaches/1",
   "href": false,
-  "screen": "pages/client/CoachDetail.tsx",
-  "definedIn": "pages/client/CoachDetail.tsx",
-  "via": "bookingsApi.listUpcomingSlots"
+  "screen": "pages/client/Home.tsx",
+  "definedIn": "pages/client/Home.tsx",
+  "via": "coachesApi.getById"
  },
  {
   "role": "CLIENT",
@@ -1087,6 +1087,15 @@
   "screen": "pages/client/GymDetail.tsx",
   "definedIn": "pages/client/GymDetail.tsx",
   "via": "bookingsApi.listOpenSlots"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/coaches/1/availability/all",
+  "href": false,
+  "screen": "pages/client/CoachDetail.tsx",
+  "definedIn": "pages/client/CoachDetail.tsx",
+  "via": "bookingsApi.listUpcomingSlots"
  },
  {
   "role": "CLIENT",
@@ -1145,15 +1154,6 @@
  {
   "role": "CLIENT",
   "method": "GET",
-  "path": "/api/coaches/1",
-  "href": false,
-  "screen": "pages/client/Home.tsx",
-  "definedIn": "pages/client/Home.tsx",
-  "via": "coachesApi.getById"
- },
- {
-  "role": "CLIENT",
-  "method": "GET",
   "path": "/api/coaches/recommended",
   "href": false,
   "screen": "pages/client/Home.tsx",
@@ -1181,6 +1181,15 @@
  },
  {
   "role": "CLIENT",
+  "method": "POST",
+  "path": "/api/disputes",
+  "href": false,
+  "screen": "pages/client/MyBookings.tsx",
+  "definedIn": "pages/client/MyBookings.tsx",
+  "via": "disputesApi.raise"
+ },
+ {
+  "role": "CLIENT",
   "method": "PATCH",
   "path": "/api/disputes/1/redeem",
   "href": false,
@@ -1199,12 +1208,12 @@
  },
  {
   "role": "CLIENT",
-  "method": "POST",
-  "path": "/api/disputes",
+  "method": "GET",
+  "path": "/api/gyms/1",
   "href": false,
-  "screen": "pages/client/MyBookings.tsx",
-  "definedIn": "pages/client/MyBookings.tsx",
-  "via": "disputesApi.raise"
+  "screen": "pages/client/ClassPay.tsx",
+  "definedIn": "pages/client/ClassPay.tsx",
+  "via": "gymsApi.getById"
  },
  {
   "role": "CLIENT",
@@ -1263,15 +1272,6 @@
  {
   "role": "CLIENT",
   "method": "GET",
-  "path": "/api/gyms/1",
-  "href": false,
-  "screen": "pages/client/ClassPay.tsx",
-  "definedIn": "pages/client/ClassPay.tsx",
-  "via": "gymsApi.getById"
- },
- {
-  "role": "CLIENT",
-  "method": "GET",
   "path": "/api/gyms/manager/1",
   "href": false,
   "screen": "pages/client/Home.tsx",
@@ -1317,21 +1317,21 @@
  },
  {
   "role": "CLIENT",
-  "method": "POST",
-  "path": "/api/loyalty-perks/1/redeem",
-  "href": false,
-  "screen": "pages/client/Perks.tsx",
-  "definedIn": "pages/client/Perks.tsx",
-  "via": "loyaltyApi.redeem"
- },
- {
-  "role": "CLIENT",
   "method": "GET",
   "path": "/api/loyalty-perks",
   "href": false,
   "screen": "pages/client/Perks.tsx",
   "definedIn": "pages/client/Perks.tsx",
   "via": "loyaltyApi.listActivePerks"
+ },
+ {
+  "role": "CLIENT",
+  "method": "POST",
+  "path": "/api/loyalty-perks/1/redeem",
+  "href": false,
+  "screen": "pages/client/Perks.tsx",
+  "definedIn": "pages/client/Perks.tsx",
+  "via": "loyaltyApi.redeem"
  },
  {
   "role": "CLIENT",
@@ -1407,15 +1407,6 @@
  },
  {
   "role": "CLIENT",
-  "method": "PUT",
-  "path": "/api/users/1/client-profile/fitness-goals",
-  "href": false,
-  "screen": "pages/client/EditProfile.tsx",
-  "definedIn": "pages/client/EditProfile.tsx",
-  "via": "usersApi.updateClientFitnessGoals"
- },
- {
-  "role": "CLIENT",
   "method": "GET",
   "path": "/api/users/1/client-profile",
   "href": false,
@@ -1434,6 +1425,15 @@
  },
  {
   "role": "CLIENT",
+  "method": "PUT",
+  "path": "/api/users/1/client-profile/fitness-goals",
+  "href": false,
+  "screen": "pages/client/EditProfile.tsx",
+  "definedIn": "pages/client/EditProfile.tsx",
+  "via": "usersApi.updateClientFitnessGoals"
+ },
+ {
+  "role": "CLIENT",
   "method": "GET",
   "path": "/api/users/1/disputes",
   "href": false,
@@ -1449,6 +1449,24 @@
   "screen": "pages/client/MyPasses.tsx",
   "definedIn": "pages/client/MyPasses.tsx",
   "via": "qrApi.entryPass"
+ },
+ {
+  "role": "CLIENT",
+  "method": "DELETE",
+  "path": "/api/users/1/notifications",
+  "href": false,
+  "screen": "pages/client/Home.tsx",
+  "definedIn": "context/NotificationsContext.tsx",
+  "via": "notificationsApi.clearAll"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/users/1/notifications",
+  "href": false,
+  "screen": "pages/client/Home.tsx",
+  "definedIn": "context/NotificationsContext.tsx",
+  "via": "notificationsApi.list"
  },
  {
   "role": "CLIENT",
@@ -1479,30 +1497,21 @@
  },
  {
   "role": "CLIENT",
-  "method": "DELETE",
-  "path": "/api/users/1/notifications",
-  "href": false,
-  "screen": "pages/client/Home.tsx",
-  "definedIn": "context/NotificationsContext.tsx",
-  "via": "notificationsApi.clearAll"
- },
- {
-  "role": "CLIENT",
-  "method": "GET",
-  "path": "/api/users/1/notifications",
-  "href": false,
-  "screen": "pages/client/Home.tsx",
-  "definedIn": "context/NotificationsContext.tsx",
-  "via": "notificationsApi.list"
- },
- {
-  "role": "CLIENT",
   "method": "GET",
   "path": "/api/users/1/qr",
   "href": false,
   "screen": "pages/client/MyPasses.tsx",
   "definedIn": "pages/client/MyPasses.tsx",
   "via": "qrApi.mine"
+ },
+ {
+  "role": "CLIENT",
+  "method": "DELETE",
+  "path": "/api/waitlist/1",
+  "href": false,
+  "screen": "pages/client/Waitlist.tsx",
+  "definedIn": "pages/client/Waitlist.tsx",
+  "via": "waitlistApi.leave"
  },
  {
   "role": "CLIENT",
@@ -1521,15 +1530,6 @@
   "screen": "pages/client/Waitlist.tsx",
   "definedIn": "pages/client/Waitlist.tsx",
   "via": "waitlistApi.confirmSlotOffer"
- },
- {
-  "role": "CLIENT",
-  "method": "DELETE",
-  "path": "/api/waitlist/1",
-  "href": false,
-  "screen": "pages/client/Waitlist.tsx",
-  "definedIn": "pages/client/Waitlist.tsx",
-  "via": "waitlistApi.leave"
  },
  {
   "role": "CLIENT",
@@ -1575,6 +1575,15 @@
   "screen": "pages/RouteFallback.tsx",
   "definedIn": "context/AuthContext.tsx",
   "via": "authApi.me"
+ },
+ {
+  "role": "COACH",
+  "method": "GET",
+  "path": "/api/bookings/1",
+  "href": false,
+  "screen": "pages/coach/BookingWorkoutPlan.tsx",
+  "definedIn": "pages/coach/BookingWorkoutPlan.tsx",
+  "via": "bookingsApi.getById"
  },
  {
   "role": "COACH",
@@ -1660,15 +1669,6 @@
  {
   "role": "COACH",
   "method": "GET",
-  "path": "/api/bookings/1",
-  "href": false,
-  "screen": "pages/coach/BookingWorkoutPlan.tsx",
-  "definedIn": "pages/coach/BookingWorkoutPlan.tsx",
-  "via": "bookingsApi.getById"
- },
- {
-  "role": "COACH",
-  "method": "GET",
   "path": "/api/bookings/coach/1",
   "href": false,
   "screen": "pages/coach/Home.tsx",
@@ -1723,6 +1723,15 @@
  {
   "role": "COACH",
   "method": "GET",
+  "path": "/api/clients/1",
+  "href": false,
+  "screen": "pages/coach/ClientDetail.tsx",
+  "definedIn": "pages/coach/ClientDetail.tsx",
+  "via": "clientsApi.getById"
+ },
+ {
+  "role": "COACH",
+  "method": "GET",
   "path": "/api/clients/1/health/metrics",
   "href": false,
   "screen": "pages/coach/ClientDetail.tsx",
@@ -1741,20 +1750,20 @@
  {
   "role": "COACH",
   "method": "GET",
-  "path": "/api/clients/1",
-  "href": false,
-  "screen": "pages/coach/ClientDetail.tsx",
-  "definedIn": "pages/coach/ClientDetail.tsx",
-  "via": "clientsApi.getById"
- },
- {
-  "role": "COACH",
-  "method": "GET",
   "path": "/api/clients/search",
   "href": false,
   "screen": "pages/coach/BrowseClients.tsx",
   "definedIn": "pages/coach/BrowseClients.tsx",
   "via": "clientsApi.search"
+ },
+ {
+  "role": "COACH",
+  "method": "GET",
+  "path": "/api/coaches/1",
+  "href": false,
+  "screen": "pages/coach/Home.tsx",
+  "definedIn": "pages/coach/Home.tsx",
+  "via": "coachesApi.getById"
  },
  {
   "role": "COACH",
@@ -1776,24 +1785,6 @@
  },
  {
   "role": "COACH",
-  "method": "DELETE",
-  "path": "/api/coaches/1/availability/1",
-  "href": false,
-  "screen": "pages/coach/Availability.tsx",
-  "definedIn": "pages/coach/Availability.tsx",
-  "via": "bookingsApi.cancelSlot"
- },
- {
-  "role": "COACH",
-  "method": "GET",
-  "path": "/api/coaches/1/availability/all",
-  "href": false,
-  "screen": "pages/coach/MyBookings.tsx",
-  "definedIn": "components/RescheduleWidget.tsx",
-  "via": "bookingsApi.listUpcomingSlots"
- },
- {
-  "role": "COACH",
   "method": "GET",
   "path": "/api/coaches/1/availability",
   "href": false,
@@ -1812,12 +1803,21 @@
  },
  {
   "role": "COACH",
-  "method": "POST",
-  "path": "/api/coaches/1/bookings/1/workout-plan/apply-template",
+  "method": "DELETE",
+  "path": "/api/coaches/1/availability/1",
   "href": false,
-  "screen": "pages/coach/BookingWorkoutPlan.tsx",
-  "definedIn": "pages/coach/BookingWorkoutPlan.tsx",
-  "via": "workoutsApi.applyTemplate"
+  "screen": "pages/coach/Availability.tsx",
+  "definedIn": "pages/coach/Availability.tsx",
+  "via": "bookingsApi.cancelSlot"
+ },
+ {
+  "role": "COACH",
+  "method": "GET",
+  "path": "/api/coaches/1/availability/all",
+  "href": false,
+  "screen": "pages/coach/MyBookings.tsx",
+  "definedIn": "components/RescheduleWidget.tsx",
+  "via": "bookingsApi.listUpcomingSlots"
  },
  {
   "role": "COACH",
@@ -1830,21 +1830,21 @@
  },
  {
   "role": "COACH",
+  "method": "POST",
+  "path": "/api/coaches/1/bookings/1/workout-plan/apply-template",
+  "href": false,
+  "screen": "pages/coach/BookingWorkoutPlan.tsx",
+  "definedIn": "pages/coach/BookingWorkoutPlan.tsx",
+  "via": "workoutsApi.applyTemplate"
+ },
+ {
+  "role": "COACH",
   "method": "GET",
   "path": "/api/coaches/1/cancellation-status",
   "href": false,
   "screen": "pages/coach/Profile.tsx",
   "definedIn": "pages/coach/Profile.tsx",
   "via": "coachesApi.getCancellationStatus"
- },
- {
-  "role": "COACH",
-  "method": "DELETE",
-  "path": "/api/coaches/1/certifications/1",
-  "href": false,
-  "screen": "pages/coach/Profile.tsx",
-  "definedIn": "pages/coach/Profile.tsx",
-  "via": "certificationsApi.delete"
  },
  {
   "role": "COACH",
@@ -1866,12 +1866,39 @@
  },
  {
   "role": "COACH",
+  "method": "DELETE",
+  "path": "/api/coaches/1/certifications/1",
+  "href": false,
+  "screen": "pages/coach/Profile.tsx",
+  "definedIn": "pages/coach/Profile.tsx",
+  "via": "certificationsApi.delete"
+ },
+ {
+  "role": "COACH",
   "method": "GET",
   "path": "/api/coaches/1/classes",
   "href": false,
   "screen": "pages/coach/Home.tsx",
   "definedIn": "pages/coach/Home.tsx",
   "via": "schedulesApi.listForCoach"
+ },
+ {
+  "role": "COACH",
+  "method": "GET",
+  "path": "/api/coaches/1/diet-templates",
+  "href": false,
+  "screen": "pages/coach/DietPlans.tsx",
+  "definedIn": "pages/coach/DietPlans.tsx",
+  "via": "nutritionApi.listTemplates"
+ },
+ {
+  "role": "COACH",
+  "method": "POST",
+  "path": "/api/coaches/1/diet-templates",
+  "href": false,
+  "screen": "pages/coach/DietPlans.tsx",
+  "definedIn": "pages/coach/DietPlans.tsx",
+  "via": "nutritionApi.createTemplate"
  },
  {
   "role": "COACH",
@@ -1894,24 +1921,6 @@
  {
   "role": "COACH",
   "method": "GET",
-  "path": "/api/coaches/1/diet-templates",
-  "href": false,
-  "screen": "pages/coach/DietPlans.tsx",
-  "definedIn": "pages/coach/DietPlans.tsx",
-  "via": "nutritionApi.listTemplates"
- },
- {
-  "role": "COACH",
-  "method": "POST",
-  "path": "/api/coaches/1/diet-templates",
-  "href": false,
-  "screen": "pages/coach/DietPlans.tsx",
-  "definedIn": "pages/coach/DietPlans.tsx",
-  "via": "nutritionApi.createTemplate"
- },
- {
-  "role": "COACH",
-  "method": "GET",
   "path": "/api/coaches/1/diet/plans",
   "href": false,
   "screen": "pages/coach/DietPlans.tsx",
@@ -1929,6 +1938,15 @@
  },
  {
   "role": "COACH",
+  "method": "GET",
+  "path": "/api/coaches/1/diet/requests",
+  "href": false,
+  "screen": "pages/coach/DietPlans.tsx",
+  "definedIn": "pages/coach/DietPlans.tsx",
+  "via": "nutritionApi.listCoachRequests"
+ },
+ {
+  "role": "COACH",
   "method": "PATCH",
   "path": "/api/coaches/1/diet/requests/1/decline",
   "href": false,
@@ -1939,11 +1957,11 @@
  {
   "role": "COACH",
   "method": "GET",
-  "path": "/api/coaches/1/diet/requests",
+  "path": "/api/coaches/1/earnings",
   "href": false,
-  "screen": "pages/coach/DietPlans.tsx",
-  "definedIn": "pages/coach/DietPlans.tsx",
-  "via": "nutritionApi.listCoachRequests"
+  "screen": "pages/coach/Home.tsx",
+  "definedIn": "pages/coach/Home.tsx",
+  "via": "coachesApi.getEarnings"
  },
  {
   "role": "COACH",
@@ -1957,11 +1975,20 @@
  {
   "role": "COACH",
   "method": "GET",
-  "path": "/api/coaches/1/earnings",
+  "path": "/api/coaches/1/grocery-templates",
   "href": false,
-  "screen": "pages/coach/Home.tsx",
-  "definedIn": "pages/coach/Home.tsx",
-  "via": "coachesApi.getEarnings"
+  "screen": "pages/coach/GroceryLists.tsx",
+  "definedIn": "pages/coach/GroceryLists.tsx",
+  "via": "groceryApi.listTemplates"
+ },
+ {
+  "role": "COACH",
+  "method": "POST",
+  "path": "/api/coaches/1/grocery-templates",
+  "href": false,
+  "screen": "pages/coach/GroceryLists.tsx",
+  "definedIn": "pages/coach/GroceryLists.tsx",
+  "via": "groceryApi.createTemplate"
  },
  {
   "role": "COACH",
@@ -1984,24 +2011,6 @@
  {
   "role": "COACH",
   "method": "GET",
-  "path": "/api/coaches/1/grocery-templates",
-  "href": false,
-  "screen": "pages/coach/GroceryLists.tsx",
-  "definedIn": "pages/coach/GroceryLists.tsx",
-  "via": "groceryApi.listTemplates"
- },
- {
-  "role": "COACH",
-  "method": "POST",
-  "path": "/api/coaches/1/grocery-templates",
-  "href": false,
-  "screen": "pages/coach/GroceryLists.tsx",
-  "definedIn": "pages/coach/GroceryLists.tsx",
-  "via": "groceryApi.createTemplate"
- },
- {
-  "role": "COACH",
-  "method": "GET",
   "path": "/api/coaches/1/grocery/lists",
   "href": false,
   "screen": "pages/coach/GroceryLists.tsx",
@@ -2019,21 +2028,21 @@
  },
  {
   "role": "COACH",
-  "method": "PATCH",
-  "path": "/api/coaches/1/grocery/requests/1/decline",
-  "href": false,
-  "screen": "pages/coach/GroceryLists.tsx",
-  "definedIn": "pages/coach/GroceryLists.tsx",
-  "via": "groceryApi.declineRequest"
- },
- {
-  "role": "COACH",
   "method": "GET",
   "path": "/api/coaches/1/grocery/requests",
   "href": false,
   "screen": "pages/coach/GroceryLists.tsx",
   "definedIn": "pages/coach/GroceryLists.tsx",
   "via": "groceryApi.listCoachRequests"
+ },
+ {
+  "role": "COACH",
+  "method": "PATCH",
+  "path": "/api/coaches/1/grocery/requests/1/decline",
+  "href": false,
+  "screen": "pages/coach/GroceryLists.tsx",
+  "definedIn": "pages/coach/GroceryLists.tsx",
+  "via": "groceryApi.declineRequest"
  },
  {
   "role": "COACH",
@@ -2172,15 +2181,6 @@
  },
  {
   "role": "COACH",
-  "method": "DELETE",
-  "path": "/api/coaches/1/portfolio/1",
-  "href": false,
-  "screen": "pages/coach/Profile.tsx",
-  "definedIn": "pages/coach/Profile.tsx",
-  "via": "portfolioApi.delete"
- },
- {
-  "role": "COACH",
   "method": "GET",
   "path": "/api/coaches/1/portfolio",
   "href": false,
@@ -2196,6 +2196,15 @@
   "screen": "pages/coach/Profile.tsx",
   "definedIn": "pages/coach/Profile.tsx",
   "via": "portfolioApi.add"
+ },
+ {
+  "role": "COACH",
+  "method": "DELETE",
+  "path": "/api/coaches/1/portfolio/1",
+  "href": false,
+  "screen": "pages/coach/Profile.tsx",
+  "definedIn": "pages/coach/Profile.tsx",
+  "via": "portfolioApi.delete"
  },
  {
   "role": "COACH",
@@ -2290,15 +2299,6 @@
  {
   "role": "COACH",
   "method": "GET",
-  "path": "/api/coaches/1",
-  "href": false,
-  "screen": "pages/coach/Home.tsx",
-  "definedIn": "pages/coach/Home.tsx",
-  "via": "coachesApi.getById"
- },
- {
-  "role": "COACH",
-  "method": "GET",
   "path": "/api/coaches/user/1",
   "href": false,
   "screen": "pages/RouteFallback.tsx",
@@ -2313,6 +2313,15 @@
   "screen": "pages/coach/MyBookings.tsx",
   "definedIn": "pages/coach/MyBookings.tsx",
   "via": "disputesApi.getByBookingId"
+ },
+ {
+  "role": "COACH",
+  "method": "GET",
+  "path": "/api/gyms/1",
+  "href": false,
+  "screen": "pages/client/GymTour.tsx",
+  "definedIn": "pages/client/GymTour.tsx",
+  "via": "gymsApi.getById"
  },
  {
   "role": "COACH",
@@ -2332,15 +2341,6 @@
   "definedIn": "pages/PenaltyPay.tsx",
   "via": "penaltyApi.payOffGym",
   "conditional": "chosen by the payer prop; the router passes payer=\"COACH\" under /coach"
- },
- {
-  "role": "COACH",
-  "method": "GET",
-  "path": "/api/gyms/1",
-  "href": false,
-  "screen": "pages/client/GymTour.tsx",
-  "definedIn": "pages/client/GymTour.tsx",
-  "via": "gymsApi.getById"
  },
  {
   "role": "COACH",
@@ -2408,6 +2408,15 @@
  },
  {
   "role": "COACH",
+  "method": "DELETE",
+  "path": "/api/packages/1",
+  "href": false,
+  "screen": "pages/coach/Packages.tsx",
+  "definedIn": "pages/coach/Packages.tsx",
+  "via": "packagesApi.delete"
+ },
+ {
+  "role": "COACH",
   "method": "PATCH",
   "path": "/api/packages/1/deactivate",
   "href": false,
@@ -2423,15 +2432,6 @@
   "screen": "pages/coach/Packages.tsx",
   "definedIn": "pages/coach/Packages.tsx",
   "via": "packagesApi.reactivate"
- },
- {
-  "role": "COACH",
-  "method": "DELETE",
-  "path": "/api/packages/1",
-  "href": false,
-  "screen": "pages/coach/Packages.tsx",
-  "definedIn": "pages/coach/Packages.tsx",
-  "via": "packagesApi.delete"
  },
  {
   "role": "COACH",
@@ -2527,6 +2527,24 @@
  {
   "role": "COACH",
   "method": "DELETE",
+  "path": "/api/users/1/notifications",
+  "href": false,
+  "screen": "pages/coach/Home.tsx",
+  "definedIn": "context/NotificationsContext.tsx",
+  "via": "notificationsApi.clearAll"
+ },
+ {
+  "role": "COACH",
+  "method": "GET",
+  "path": "/api/users/1/notifications",
+  "href": false,
+  "screen": "pages/coach/Home.tsx",
+  "definedIn": "context/NotificationsContext.tsx",
+  "via": "notificationsApi.list"
+ },
+ {
+  "role": "COACH",
+  "method": "DELETE",
   "path": "/api/users/1/notifications/1",
   "href": false,
   "screen": "pages/coach/Home.tsx",
@@ -2550,24 +2568,6 @@
   "screen": "pages/coach/Home.tsx",
   "definedIn": "context/NotificationsContext.tsx",
   "via": "notificationsApi.unreadCount"
- },
- {
-  "role": "COACH",
-  "method": "DELETE",
-  "path": "/api/users/1/notifications",
-  "href": false,
-  "screen": "pages/coach/Home.tsx",
-  "definedIn": "context/NotificationsContext.tsx",
-  "via": "notificationsApi.clearAll"
- },
- {
-  "role": "COACH",
-  "method": "GET",
-  "path": "/api/users/1/notifications",
-  "href": false,
-  "screen": "pages/coach/Home.tsx",
-  "definedIn": "context/NotificationsContext.tsx",
-  "via": "notificationsApi.list"
  },
  {
   "role": "GYM_MANAGER",
@@ -2742,6 +2742,15 @@
  },
  {
   "role": "GYM_MANAGER",
+  "method": "GET",
+  "path": "/api/coaches/1",
+  "href": false,
+  "screen": "pages/gym/CoachDetail.tsx",
+  "definedIn": "pages/gym/CoachDetail.tsx",
+  "via": "coachesApi.getById"
+ },
+ {
+  "role": "GYM_MANAGER",
   "method": "DELETE",
   "path": "/api/coaches/1/availability/1",
   "href": false,
@@ -2861,15 +2870,6 @@
  {
   "role": "GYM_MANAGER",
   "method": "GET",
-  "path": "/api/coaches/1",
-  "href": false,
-  "screen": "pages/gym/CoachDetail.tsx",
-  "definedIn": "pages/gym/CoachDetail.tsx",
-  "via": "coachesApi.getById"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "GET",
   "path": "/api/coaches/search",
   "href": false,
   "screen": "pages/gym/BrowseCoaches.tsx",
@@ -2885,6 +2885,24 @@
   "definedIn": "context/AuthContext.tsx",
   "via": "coachesApi.getByUserId",
   "conditional": "inside switch (user.role); only the COACH branch calls it"
+ },
+ {
+  "role": "GYM_MANAGER",
+  "method": "GET",
+  "path": "/api/gyms/1",
+  "href": false,
+  "screen": "pages/gym/Home.tsx",
+  "definedIn": "pages/gym/Home.tsx",
+  "via": "gymsApi.getById"
+ },
+ {
+  "role": "GYM_MANAGER",
+  "method": "PATCH",
+  "path": "/api/gyms/1",
+  "href": false,
+  "screen": "pages/gym/Profile.tsx",
+  "definedIn": "pages/gym/Profile.tsx",
+  "via": "gymsApi.updateGym"
  },
  {
   "role": "GYM_MANAGER",
@@ -2924,6 +2942,24 @@
  },
  {
   "role": "GYM_MANAGER",
+  "method": "GET",
+  "path": "/api/gyms/1/classes",
+  "href": false,
+  "screen": "pages/gym/Home.tsx",
+  "definedIn": "pages/gym/Home.tsx",
+  "via": "schedulesApi.listUpcoming"
+ },
+ {
+  "role": "GYM_MANAGER",
+  "method": "POST",
+  "path": "/api/gyms/1/classes",
+  "href": false,
+  "screen": "pages/gym/Classes.tsx",
+  "definedIn": "pages/gym/Classes.tsx",
+  "via": "schedulesApi.createClass"
+ },
+ {
+  "role": "GYM_MANAGER",
   "method": "PATCH",
   "path": "/api/gyms/1/classes/1/assign-coach",
   "href": false,
@@ -2952,29 +2988,20 @@
  {
   "role": "GYM_MANAGER",
   "method": "GET",
-  "path": "/api/gyms/1/classes",
-  "href": false,
-  "screen": "pages/gym/Home.tsx",
-  "definedIn": "pages/gym/Home.tsx",
-  "via": "schedulesApi.listUpcoming"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "POST",
-  "path": "/api/gyms/1/classes",
-  "href": false,
-  "screen": "pages/gym/Classes.tsx",
-  "definedIn": "pages/gym/Classes.tsx",
-  "via": "schedulesApi.createClass"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "GET",
   "path": "/api/gyms/1/coach-packages",
   "href": false,
   "screen": "pages/gym/PendingAssignments.tsx",
   "definedIn": "pages/gym/PendingAssignments.tsx",
   "via": "packagesApi.listGymUsePackages"
+ },
+ {
+  "role": "GYM_MANAGER",
+  "method": "GET",
+  "path": "/api/gyms/1/coaches",
+  "href": false,
+  "screen": "pages/gym/Classes.tsx",
+  "definedIn": "pages/gym/Classes.tsx",
+  "via": "gymsApi.listAffiliatedCoaches"
  },
  {
   "role": "GYM_MANAGER",
@@ -3002,15 +3029,6 @@
   "screen": "pages/gym/Profile.tsx",
   "definedIn": "pages/gym/Profile.tsx",
   "via": "gymsApi.setCoachSessionShare"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "GET",
-  "path": "/api/gyms/1/coaches",
-  "href": false,
-  "screen": "pages/gym/Classes.tsx",
-  "definedIn": "pages/gym/Classes.tsx",
-  "via": "gymsApi.listAffiliatedCoaches"
  },
  {
   "role": "GYM_MANAGER",
@@ -3177,15 +3195,6 @@
  {
   "role": "GYM_MANAGER",
   "method": "GET",
-  "path": "/api/gyms/1/revenue/export",
-  "href": true,
-  "screen": "pages/gym/Revenue.tsx",
-  "definedIn": "pages/gym/Revenue.tsx",
-  "via": "gymsApi.revenueExportUrl"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "GET",
   "path": "/api/gyms/1/revenue",
   "href": false,
   "screen": "pages/gym/Home.tsx",
@@ -3195,29 +3204,20 @@
  {
   "role": "GYM_MANAGER",
   "method": "GET",
+  "path": "/api/gyms/1/revenue/export",
+  "href": true,
+  "screen": "pages/gym/Revenue.tsx",
+  "definedIn": "pages/gym/Revenue.tsx",
+  "via": "gymsApi.revenueExportUrl"
+ },
+ {
+  "role": "GYM_MANAGER",
+  "method": "GET",
   "path": "/api/gyms/1/session-payments/pending",
   "href": false,
   "screen": "pages/gym/Home.tsx",
   "definedIn": "pages/gym/Home.tsx",
   "via": "cashPaymentsApi.pendingSessionsForGym"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "GET",
-  "path": "/api/gyms/1",
-  "href": false,
-  "screen": "pages/gym/Home.tsx",
-  "definedIn": "pages/gym/Home.tsx",
-  "via": "gymsApi.getById"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "PATCH",
-  "path": "/api/gyms/1",
-  "href": false,
-  "screen": "pages/gym/Profile.tsx",
-  "definedIn": "pages/gym/Profile.tsx",
-  "via": "gymsApi.updateGym"
  },
  {
   "role": "GYM_MANAGER",
@@ -3239,6 +3239,15 @@
  },
  {
   "role": "GYM_MANAGER",
+  "method": "DELETE",
+  "path": "/api/membership-tiers/1",
+  "href": false,
+  "screen": "pages/gym/Memberships.tsx",
+  "definedIn": "pages/gym/Memberships.tsx",
+  "via": "membershipsApi.delete"
+ },
+ {
+  "role": "GYM_MANAGER",
   "method": "PATCH",
   "path": "/api/membership-tiers/1/activate",
   "href": false,
@@ -3254,15 +3263,6 @@
   "screen": "pages/gym/Memberships.tsx",
   "definedIn": "pages/gym/Memberships.tsx",
   "via": "membershipsApi.deactivate"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "DELETE",
-  "path": "/api/membership-tiers/1",
-  "href": false,
-  "screen": "pages/gym/Memberships.tsx",
-  "definedIn": "pages/gym/Memberships.tsx",
-  "via": "membershipsApi.delete"
  },
  {
   "role": "GYM_MANAGER",
@@ -3349,6 +3349,24 @@
  {
   "role": "GYM_MANAGER",
   "method": "DELETE",
+  "path": "/api/users/1/notifications",
+  "href": false,
+  "screen": "pages/gym/Home.tsx",
+  "definedIn": "context/NotificationsContext.tsx",
+  "via": "notificationsApi.clearAll"
+ },
+ {
+  "role": "GYM_MANAGER",
+  "method": "GET",
+  "path": "/api/users/1/notifications",
+  "href": false,
+  "screen": "pages/gym/Home.tsx",
+  "definedIn": "context/NotificationsContext.tsx",
+  "via": "notificationsApi.list"
+ },
+ {
+  "role": "GYM_MANAGER",
+  "method": "DELETE",
   "path": "/api/users/1/notifications/1",
   "href": false,
   "screen": "pages/gym/Home.tsx",
@@ -3374,22 +3392,13 @@
   "via": "notificationsApi.unreadCount"
  },
  {
-  "role": "GYM_MANAGER",
-  "method": "DELETE",
-  "path": "/api/users/1/notifications",
+  "role": "PUBLIC",
+  "method": "POST",
+  "path": "/api/auth/google",
   "href": false,
-  "screen": "pages/gym/Home.tsx",
-  "definedIn": "context/NotificationsContext.tsx",
-  "via": "notificationsApi.clearAll"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "GET",
-  "path": "/api/users/1/notifications",
-  "href": false,
-  "screen": "pages/gym/Home.tsx",
-  "definedIn": "context/NotificationsContext.tsx",
-  "via": "notificationsApi.list"
+  "screen": "pages/auth/Login.tsx",
+  "definedIn": "pages/auth/Login.tsx",
+  "via": "authApi.googleSignIn"
  },
  {
   "role": "PUBLIC",
@@ -3408,15 +3417,6 @@
   "screen": "pages/auth/Login.tsx",
   "definedIn": "pages/auth/Login.tsx",
   "via": "authApi.googleSession"
- },
- {
-  "role": "PUBLIC",
-  "method": "POST",
-  "path": "/api/auth/google",
-  "href": false,
-  "screen": "pages/auth/Login.tsx",
-  "definedIn": "pages/auth/Login.tsx",
-  "via": "authApi.googleSignIn"
  },
  {
   "role": "PUBLIC",

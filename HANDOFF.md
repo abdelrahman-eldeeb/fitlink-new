@@ -1650,6 +1650,19 @@ on any call `RoleGuard` would refuse. It runs in about a second, every build.
 npm run call-surface     # in the frontend repo; rewrites the snapshot here
 ```
 
+**Forgetting to run it is caught by CI.** `.github/workflows/call-surface.yml`
+on the `frontend` branch regenerates the surface and diffs it against the copy
+on `backend`, failing with the calls that appeared or vanished. Without it the
+snapshot rots silently — the test's floors only catch a file that has lost most
+of its content, not one that is a screen or two behind. The generator sorts its
+walk and orders rows totally for this job's sake: `readdir` order is the
+filesystem's and differs between a Mac and CI's Linux, which would have made the
+check diff against itself.
+
+Because the two branches check each other, **push `backend` before `frontend`**
+when a change touches both. The other order leaves the workflow comparing
+against a snapshot that has not landed yet.
+
 **Five more wrong entries**, on top of §6p's two — the same shape every time, a
 rule that existed and named the wrong party:
 
