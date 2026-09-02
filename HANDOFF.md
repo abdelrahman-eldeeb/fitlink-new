@@ -61,11 +61,8 @@ Phase 4 found two real double-payment bugs; the fixes are unverified end to
 end. Adding Phase 8 on top of that widens the same gap.
 
 The suite deliberately has no database (`FitlinkApplicationTests` is a
-placeholder, and CI has no Postgres). Use **Testcontainers** in a separate
-Maven profile or a `*IT.java` naming convention so `./mvnw test` stays fast and
-DB-free. First tests to write, in order of value: two threads releasing one
-escrowed payment; two concurrent refunds of one payment; two scans of one QR
-credential; two bookings for the last slot.
+placeholder). **§0.1 has the concrete setup, the four tests, and the trap that
+makes such tests pass for the wrong reason.**
 
 **B. §19 idempotency — deferred from Phase 4 on purpose.**
 
@@ -74,9 +71,10 @@ and tested, and refunds are capped. **What does not exist** is a key mechanism
 for purchase, booking creation, class registration, membership/package purchase
 and — the one that matters — the payment webhook.
 
-It was deferred because the webhook handler is its main consumer and building
-the key store before the interface it serves risks the wrong shape. Do it
-*with* C, not before.
+It was deferred because the webhook handler is its main consumer. **That was
+over-cautious — see §0.1**, which supersedes this: the key store and the replay
+wrapper are provider-agnostic, they close a bug that exists today, and only the
+webhook's event-id extraction actually waits for the adapter.
 
 Shape: an `idempotency_keys` table (key, endpoint, request hash, response body,
 status, created_at), a new `phase_am_*.sql` migration, and a wrapper that
@@ -104,6 +102,133 @@ Webhook security requirements are listed in the brief §21 and summarised in
 `SECURITY_ARCHITECTURE.md`: signature verification, amount and currency
 verification, idempotent handling, replay protection. **Never trust
 `payment_success=true` from a browser.**
+
+---
+
+## 0.1 Start here — both of these are independent of Phase 8
+
+**Asked directly: can A and B be done before the payment provider? Yes, both.**
+And B should be — the earlier advice in this file to build idempotency
+*alongside* the provider was over-cautious, for a reason worth stating: the key
+store and the replay wrapper are generic HTTP infrastructure, and they protect
+endpoints that exist **today**. Only one method — pulling an event id out of a
+webhook payload — actually waits for the adapter.
+
+### A. The integration suite
+
+Nothing here depends on any provider. It tests code that already exists.
+
+**Docker is not running on this machine**, so Testcontainers would block you on
+setup before you write a line. Skip it for now: the local Postgres on 5434 plus
+the schema baseline gives you a real database in three commands, and it matches
+how this project already works.
+
+```bash
+# a throwaway database with the full schema
+PGPASSWORD=<local pw> createdb -h localhost -p 5434 -U postgres fitlink_it
+PGPASSWORD=<local pw> psql -h localhost -p 5434 -U postgres -d fitlink_it \
+    -v ON_ERROR_STOP=1 -f src/main/resources/db/baseline_2026_08_30.sql
+```
+
+Then keep `./mvnw test` fast and DB-free — that property is worth protecting —
+by putting these in `*IT.java` under a `failsafe` execution, or a Maven profile
+`-Pit`. Point them at `fitlink_it` with `@DynamicPropertySource` or a
+`src/test/resources/application-it.properties`. Add Testcontainers later, when
+CI needs it; the tests themselves will not change.
+
+**The four tests, in order of value.** Each targets a fix from §6i/§6j whose
+guarantee lives in the database and is currently modelled rather than verified:
+
+| # | Test | Passes because | Prove it by |
+|---|---|---|---|
+| 1 | Two threads call `releaseHeldPayment` on one HELD payment | `claimForRelease` is a conditional UPDATE | Temporarily replace the claim with a read-then-write; it must start double-paying |
+| 2 | Two threads refund 50% of one payment | `findByBookingIdForUpdate` takes `PESSIMISTIC_WRITE` | Swap it for `findByBookingId`; total refunded must exceed the amount |
+| 3 | Two threads `consume` one QR credential | `QrCredential.@Version` | Remove `@Version`; both scans must win |
+| 4 | Two threads book the same slot | The unique slot constraint | — (this one has never been verified at all) |
+
+**A test that cannot fail is worth nothing here.** Each of the first three
+should be written so that reverting the named fix makes it fail — verify that
+once, then restore. Phase 4 found two real double-payment bugs precisely
+because the tests were written against the broken code first.
+
+Expect `@Transactional` tests to *hide* these races — a single test transaction
+serialises everything. Drive each thread through its own transaction (a
+`TransactionTemplate` per thread, or call through the service without a test
+transaction) or the tests will pass for the wrong reason.
+
+### B. Idempotency — do it before the provider, not with it
+
+**There is a live bug here already.** `POST /api/client-packages/purchase` has
+no dedupe and there is **no unique constraint on `client_packages`**, so a
+double-tapped button or a retried request creates two packages and two payments
+today. Paymob is not involved. The same shape applies to
+`/api/client-memberships/purchase`, `/api/classes/{id}/registrations`,
+`POST /api/bookings` and `/api/payments`.
+
+Only **webhook** dedupe needs the provider, and barely: the store and the
+"have I already processed this event?" check are provider-agnostic; extracting
+the event id from a payload is one method on the adapter. Build the mechanism
+now; add that method in Phase 8.
+
+**Migration.** New databases take `baseline_2026_08_30.sql` alone (§2); existing
+ones take a new `db/phase_am_idempotency_keys.sql`, and the baseline gets re-cut
+afterwards.
+
+```sql
+CREATE TABLE idempotency_keys (
+    id                   bigserial PRIMARY KEY,
+    idempotency_key      varchar(200) NOT NULL,
+    user_id              bigint       NOT NULL REFERENCES users(id),
+    endpoint             varchar(200) NOT NULL,
+    request_fingerprint  char(64)     NOT NULL,
+    state                varchar(20)  NOT NULL DEFAULT 'IN_PROGRESS',
+    response_status      int,
+    response_body        text,
+    created_at           timestamp    NOT NULL DEFAULT now(),
+    completed_at         timestamp
+);
+
+-- The atomic claim. Same trick as claimForRelease: the INSERT either wins or
+-- conflicts, so two concurrent duplicates cannot both execute.
+CREATE UNIQUE INDEX uq_idempotency_key_user
+    ON idempotency_keys (user_id, idempotency_key);
+```
+
+Four design points, each load-bearing:
+
+1. **The key is scoped to the user.** A key alone would let one client replay
+   another's response by guessing a key — a data leak dressed as a retry.
+2. **`request_fingerprint` is a SHA-256 of the body.** The same key with a
+   *different* body is a client bug, and must return **422**, not a silent
+   replay of the wrong response. This is the case people forget.
+3. **`state` exists so a concurrent duplicate gets 409** rather than executing
+   twice. Insert `IN_PROGRESS`, do the work, update to `COMPLETED` with the
+   stored response. A loser on the unique index reads the row: `COMPLETED` →
+   replay the stored response; `IN_PROGRESS` → 409, still running.
+4. **Absent key ⇒ current behaviour.** Do not make the header mandatory — the
+   frontend does not send it yet, and requiring it turns every purchase screen
+   into a 400 until the frontend catches up. Make it opt-in, then have the
+   frontend send it.
+
+Shape: `IdempotencyService` plus an interceptor or a small wrapper the five
+handlers call. An interceptor is tidier but has to buffer the response body;
+the wrapper is uglier and obvious. Either is fine — this is not the place to be
+clever.
+
+**Tests worth having:** same key + same body twice → one effect, identical
+response; same key + different body → 422; different keys → two effects;
+concurrent same key → one 2xx and one 409; absent key → unchanged behaviour.
+The concurrency one belongs in the suite from A.
+
+### Order, and why
+
+1. **A first.** It is pure verification of code that already shipped, and it
+   is what makes B's concurrency test meaningful.
+2. **B second**, on top of A, closing a bug that exists now.
+3. **Phase 8 last**, dropping the webhook's event-id extraction into a
+   mechanism that is already proven.
+
+---
 
 ### Verification debt you are inheriting
 
