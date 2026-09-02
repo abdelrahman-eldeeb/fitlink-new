@@ -23,8 +23,8 @@ export const membershipsApi = {
   activate: (membershipTierId: number) =>
     api.patch<MembershipTierResponse>(`/api/membership-tiers/${membershipTierId}/activate`),
 
-  purchase: (req: PurchaseMembershipRequest) =>
-    api.post<ClientMembershipResponse>('/api/client-memberships/purchase', req),
+  purchase: (req: PurchaseMembershipRequest, idempotencyKey: string) =>
+    api.postIdempotent<ClientMembershipResponse>('/api/client-memberships/purchase', idempotencyKey, req),
 
   listForClient: (clientProfileId: number) =>
     api.get<ClientMembershipResponse[]>(`/api/clients/${clientProfileId}/memberships`),

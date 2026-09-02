@@ -117,10 +117,41 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return data as T
 }
 
+/**
+ * A key naming one attempt at an operation, stable across retries of it.
+ *
+ * The server executes a given key once per user and replays the stored
+ * response for any duplicate — so a double-tapped Buy button, or a retry after
+ * a timeout the client could not tell from a failure, cannot buy twice. The
+ * key has to be generated where the *attempt* begins, not inside the request,
+ * or a retry would invent a new one and defeat the whole thing.
+ *
+ * `crypto.randomUUID` is unavailable on insecure non-localhost origins (an
+ * ngrok tunnel over plain http, a phone hitting the LAN address), where it is
+ * simply undefined rather than throwing — so there is a fallback, and it does
+ * not need to be cryptographically strong. It needs to be unique per attempt.
+ */
+export function newIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `k-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`
+}
+
 export const api = {
   get: <T>(path: string) => request<T>(path, { method: 'GET' }),
   post: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'POST', body: body !== undefined ? JSON.stringify(body) : undefined }),
+  /**
+   * A POST that is safe to retry. Pass the *same* key to retry the same
+   * attempt; pass a new one to mean "do it again".
+   */
+  postIdempotent: <T>(path: string, idempotencyKey: string, body?: unknown) =>
+    request<T>(path, {
+      method: 'POST',
+      headers: { 'Idempotency-Key': idempotencyKey },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    }),
   patch: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'PATCH', body: body !== undefined ? JSON.stringify(body) : undefined }),
   put: <T>(path: string, body?: unknown) =>

@@ -20,6 +20,9 @@ import { ApiError } from '../../api/client'
 import type {
   CoachPackageResponse, ClientPackageResponse, PackageType, NutritionEligibilityResponse,
 } from '../../types'
+import {
+  deliveryLabelKey, hasOnlineComponent, type PackageDelivery,
+} from '../../lib/packageDelivery'
 
 export function CoachPackages() {
   const { t } = useTranslation()
@@ -31,7 +34,7 @@ export function CoachPackages() {
   const [isGymAffiliated, setIsGymAffiliated] = useState(false)
   const [name, setName] = useState('')
   const [packageType, setPackageType] = useState<PackageType>('SESSION_COUNT')
-  const [onlineOnly, setOnlineOnly] = useState(false)
+  const [delivery, setDelivery] = useState<PackageDelivery>('IN_PERSON')
   const [includesDietPlan, setIncludesDietPlan] = useState(false)
   /** Null until the eligibility call lands; the toggle only appears for a coach
    *  whose nutrition certificate has been approved, since the server refuses
@@ -85,8 +88,9 @@ export function CoachPackages() {
         durationDays: packageType === 'TIME_BASED' ? Number(durationDays) : null,
         price: Number(price),
         // Gym-affiliated coaches can only place online packages themselves —
-        // the gym places in-person ones on their behalf.
-        isOnline: isGymAffiliated ? true : onlineOnly,
+        // the gym places in-person ones on their behalf, and BOTH is not open
+        // to them at all (the server refuses it).
+        deliveryMode: isGymAffiliated ? 'ONLINE' : delivery,
         includesDietPlan,
       })
       showToast(t('coach.packages.created'))
@@ -215,14 +219,18 @@ export function CoachPackages() {
               ))}
             </div>
 
+            {/* Three options, and only for an independent coach. "Both" sells
+                one pool of credits the client spends either way, session by
+                session — which a gym-affiliated coach cannot offer, because
+                their in-person packages belong to the gym. */}
             {!isGymAffiliated && (
               <div className="flex gap-2">
-                {[{ label: t('deliveryMode.inPerson'), value: false }, { label: t('deliveryMode.online'), value: true }].map(o => (
-                  <button key={o.label} type="button" onClick={() => setOnlineOnly(o.value)}
-                    className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
-                      onlineOnly === o.value ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
+                {(['IN_PERSON', 'ONLINE', 'BOTH'] as PackageDelivery[]).map(mode => (
+                  <button key={mode} type="button" onClick={() => setDelivery(mode)}
+                    className={`flex-1 h-11 px-2 rounded-pill text-xs font-medium border ${
+                      delivery === mode ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                     }`}>
-                    {o.label}
+                    {t(deliveryLabelKey(mode))}
                   </button>
                 ))}
               </div>
@@ -288,9 +296,10 @@ export function CoachPackages() {
                       <div className="flex items-center gap-2">
                         <p className="font-semibold text-ink-900">{p.name}</p>
                         <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-pill ${
-                          p.isOnline ? 'bg-surface-tint-2 text-brand' : 'bg-ink-100 text-ink-600'
+                          hasOnlineComponent(p.deliveryMode, p.isOnline)
+                            ? 'bg-surface-tint-2 text-brand' : 'bg-ink-100 text-ink-600'
                         }`}>
-                          {t(p.isOnline ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
+                          {t(deliveryLabelKey(p.deliveryMode, p.isOnline))}
                         </span>
                       </div>
                       <p className="text-xs text-ink-500">

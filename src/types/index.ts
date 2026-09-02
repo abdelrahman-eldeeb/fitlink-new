@@ -1,3 +1,7 @@
+import type { PackageDelivery } from '../lib/packageDelivery'
+
+export type { PackageDelivery }
+
 // Every interface here mirrors a Java record in the backend's *Dtos.java
 // files field-for-field. If a backend DTO gains/loses a field, this file
 // is the only place that needs to change on the frontend to match.
@@ -1050,7 +1054,11 @@ export interface CreateCoachPackageRequest {
   sessionCount: number | null
   durationDays: number | null
   price: number
-  isOnline: boolean
+  /** BOTH is independent coaches only — the server refuses it otherwise. */
+  deliveryMode: PackageDelivery
+  /** @deprecated Superseded by deliveryMode, which the server reads first.
+   *  Kept because it is still accepted, and it cannot express BOTH. */
+  isOnline?: boolean
   /** Needs an approved nutrition certification; the server rejects it otherwise. */
   includesDietPlan?: boolean
 }
@@ -1063,6 +1071,9 @@ export interface CoachPackageResponse {
   sessionCount: number | null
   durationDays: number | null
   price: number
+  deliveryMode: PackageDelivery
+  /** @deprecated Legacy: true only for ONLINE. A BOTH package reports false,
+   *  so read deliveryMode. */
   isOnline: boolean
   isActive: boolean
   includesDietPlan: boolean
@@ -1088,6 +1099,8 @@ export interface ClientPackageResponse {
   expiresAt: string | null
   purchasedAt: string
   pricePaid: number
+  deliveryMode: PackageDelivery
+  /** @deprecated See CoachPackage.isOnline. */
   isOnline: boolean
   coachAssignmentPending: boolean
   paymentMethod: 'VISA' | 'CASH' | null

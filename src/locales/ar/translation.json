@@ -1002,7 +1002,8 @@
   },
   "deliveryMode": {
     "online": "أونلاين",
-    "inPerson": "حضوري"
+    "inPerson": "حضوري",
+    "both": "أونلاين وحضوري"
   },
   "payment": {
     "failed": "فشل الدفع — حاول مرة أخرى.",

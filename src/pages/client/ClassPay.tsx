@@ -16,6 +16,7 @@ import { ApiError } from '../../api/client'
 import { ErrorModal } from '../../components/ErrorModal'
 import { isUnpaidFeeError, UNPAID_FEE_MODAL } from '../../lib/blockingErrors'
 import type { ClassScheduleResponse, ClientMembershipResponse, GymResponse } from '../../types'
+import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 
 type PayMethod = 'VISA' | 'CASH' | 'MEMBERSHIP'
 
@@ -30,6 +31,7 @@ type PayMethod = 'VISA' | 'CASH' | 'MEMBERSHIP'
  */
 export function ClientClassPay() {
   const { t } = useTranslation()
+  const idempotency = useIdempotencyKey()
   const fmt = useFormat()
   const { classScheduleId } = useParams()
   const navigate  = useNavigate()
@@ -105,9 +107,13 @@ export function ClientClassPay() {
         promoCode: payMethod === 'CASH' ? (promo?.code ?? null) : null,
         paymentMethod: payMethod === 'CASH' ? 'CASH' : null,
         clientMembershipId: payMethod === 'MEMBERSHIP' ? membership?.id ?? null : null,
-      })
+      }, idempotency.next())
       navigate('/client/bookings', { replace: true })
     } catch (err) {
+      // The attempt is over; the next one is a new attempt. Without this a
+      // retry that changes anything — card to cash, a promo code added —
+      // would reuse a key whose body no longer matches.
+      idempotency.reset()
       if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
       setError(err instanceof ApiError ? err.message : t('client.classPay.registerFailed'))
     } finally {

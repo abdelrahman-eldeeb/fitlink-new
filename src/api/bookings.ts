@@ -34,7 +34,8 @@ export const bookingsApi = {
       `/api/coaches/${coachProfileId}/availability/all${fromDate ? `?fromDate=${fromDate}` : ''}`
     ),
 
-  createBooking: (req: CreateBookingRequest) => api.post<BookingResponse>('/api/bookings', req),
+  createBooking: (req: CreateBookingRequest, idempotencyKey: string) =>
+    api.postIdempotent<BookingResponse>('/api/bookings', idempotencyKey, req),
 
   attachCalendarEvent: (bookingId: number, req: AttachCalendarEventRequest) =>
     api.patch<BookingResponse>(`/api/bookings/${bookingId}/calendar-event`, req),

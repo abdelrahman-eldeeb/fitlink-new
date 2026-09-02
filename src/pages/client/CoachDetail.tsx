@@ -28,6 +28,8 @@ import type {
   CoachProfileResponse, AvailabilitySlotResponse, CoachRatingResponse,
   CoachPackageResponse, ClientPackageResponse, PackageRatingResponse, PortfolioPhotoResponse,
 } from '../../types'
+import { deliveryLabelKey, hasOnlineComponent } from '../../lib/packageDelivery'
+import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 
 type Panel = 'PROFILE' | 'REVIEWS' | 'PACKAGES' | 'BOOK'
 type PackagePayMethod = 'VISA' | 'CASH'
@@ -51,6 +53,7 @@ function InfoRow({ label, value }: { label: string; value: string | number | nul
 
 export function ClientCoachDetail() {
   const { t } = useTranslation()
+  const idempotency = useIdempotencyKey()
   const fmt = useFormat()
   const { coachProfileId } = useParams()
   const navigate           = useNavigate()
@@ -217,13 +220,17 @@ export function ClientCoachDetail() {
         clientProfileId: profileId,
         coachPackageId: buyingPackage.id,
         promoCode: packagePromo?.code ?? null,
-      })
+      }, idempotency.next())
       setBuyingPackage(null)
       setPackagePromo(null)
       loadOwnedPackages()
       setPurchaseToast(t('client.coachDetail.packagePurchased'))
       setTimeout(() => setPurchaseToast(null), 3000)
     } catch (err) {
+      // The attempt is over; the next one is a new attempt. Without this a
+      // retry that changes anything — card to cash, a promo code added —
+      // would reuse a key whose body no longer matches.
+      idempotency.reset()
       setPurchaseError(err instanceof ApiError ? err.message : t('client.coachDetail.purchaseFailed'))
     } finally {
       setPurchasing(false)
@@ -604,9 +611,10 @@ export function ClientCoachDetail() {
                           <div className="flex items-center gap-2">
                             <p className="text-sm font-medium text-ink-900">{p.name}</p>
                             <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-pill ${
-                              p.isOnline ? 'bg-surface-tint-2 text-brand' : 'bg-ink-100 text-ink-600'
+                              hasOnlineComponent(p.deliveryMode, p.isOnline)
+                                ? 'bg-surface-tint-2 text-brand' : 'bg-ink-100 text-ink-600'
                             }`}>
-                              {t(p.isOnline ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
+                              {t(deliveryLabelKey(p.deliveryMode, p.isOnline))}
                             </span>
                           </div>
                           <p className="text-xs text-ink-500">

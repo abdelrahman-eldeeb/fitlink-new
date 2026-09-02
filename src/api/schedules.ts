@@ -43,8 +43,8 @@ export const schedulesApi = {
   getById: (classScheduleId: number) =>
     api.get<ClassScheduleResponse>(`/api/classes/${classScheduleId}`),
 
-  register: (classScheduleId: number, req: RegisterForClassRequest) =>
-    api.post<void>(`/api/classes/${classScheduleId}/registrations`, req),
+  register: (classScheduleId: number, req: RegisterForClassRequest, idempotencyKey: string) =>
+    api.postIdempotent<void>(`/api/classes/${classScheduleId}/registrations`, idempotencyKey, req),
 
   cancelRegistration: (classScheduleId: number, clientProfileId: number) =>
     api.delete<void>(`/api/classes/${classScheduleId}/registrations/${clientProfileId}`),

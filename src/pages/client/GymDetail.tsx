@@ -27,6 +27,7 @@ import { waitlistApi } from '../../api/waitlist'
 import { ApiError } from '../../api/client'
 import { ErrorModal } from '../../components/ErrorModal'
 import { isUnpaidFeeError, UNPAID_FEE_MODAL } from '../../lib/blockingErrors'
+import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 import type {
   ClassScheduleResponse, GymResponse, GymRatingResponse, MembershipTierResponse,
   CoachProfileResponse, CoachPackageResponse, CoachRatingResponse, PackageRatingResponse,
@@ -53,6 +54,7 @@ function InfoRow({ label, value }: { label: string; value: string | null | undef
 
 export function ClientGymDetail() {
   const { t } = useTranslation()
+  const idempotency = useIdempotencyKey()
   const fmt = useFormat()
   const { gymId } = useParams()
   const navigate  = useNavigate()
@@ -162,12 +164,16 @@ export function ClientGymDetail() {
         membershipTierId: buyingTier.id,
         promoCode: purchasePromo?.code ?? null,
         paymentMethod: purchasePayMethod,
-      })
+      }, idempotency.next())
       setBuyingTier(null)
       setPurchasePromo(null)
       setPurchasePayMethod('VISA')
       showToast(t('client.gymDetail.membershipPurchased'))
     } catch (err) {
+      // The attempt is over; the next one is a new attempt. Without this a
+      // retry that changes anything — card to cash, a promo code added —
+      // would reuse a key whose body no longer matches.
+      idempotency.reset()
       setPurchaseError(err instanceof ApiError ? err.message : t('client.coachDetail.purchaseFailed'))
     } finally {
       setPurchasing(false)
@@ -184,12 +190,16 @@ export function ClientGymDetail() {
         promoCode: purchasePromo?.code ?? null,
         randomCoach: membershipCoach === 'RANDOM',
         paymentMethod: purchasePayMethod,
-      })
+      }, idempotency.next())
       setBuyingPackage(null)
       setPurchasePromo(null)
       setPurchasePayMethod('VISA')
       showToast(t('client.gymDetail.packagePurchased'))
     } catch (err) {
+      // The attempt is over; the next one is a new attempt. Without this a
+      // retry that changes anything — card to cash, a promo code added —
+      // would reuse a key whose body no longer matches.
+      idempotency.reset()
       setPurchaseError(err instanceof ApiError ? err.message : t('client.coachDetail.purchaseFailed'))
     } finally {
       setPurchasing(false)
@@ -222,10 +232,14 @@ export function ClientGymDetail() {
         clientProfileId: profileId,
         paymentMethod: paid.paymentMethod ?? null,
         clientMembershipId: paid.clientMembershipId ?? null,
-      })
+      }, idempotency.next())
       showToast(t('client.gymDetail.registered'))
       await loadClasses()
     } catch (err) {
+      // The attempt is over; the next one is a new attempt. Without this a
+      // retry that changes anything — card to cash, a promo code added —
+      // would reuse a key whose body no longer matches.
+      idempotency.reset()
       if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
       setError(err instanceof ApiError ? err.message : t('client.gymDetail.registerFailed'))
     } finally {

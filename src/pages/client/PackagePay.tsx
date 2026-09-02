@@ -13,9 +13,12 @@ import { useAuth } from '../../context/AuthContext'
 import { packagesApi } from '../../api/packages'
 import { ApiError } from '../../api/client'
 import type { CoachPackageResponse } from '../../types'
+import { deliveryLabelKey } from '../../lib/packageDelivery'
+import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 
 export function ClientPackagePay() {
   const { t } = useTranslation()
+  const idempotency = useIdempotencyKey()
   const fmt = useFormat()
   const { coachProfileId, coachPackageId } = useParams()
   const navigate = useNavigate()
@@ -47,9 +50,13 @@ export function ClientPackagePay() {
         coachPackageId: pkg.id,
         promoCode: promo?.code ?? null,
         paymentMethod: payMethod,
-      })
+      }, idempotency.next())
       navigate('/client/packages', { replace: true })
     } catch (err) {
+      // The attempt is over; the next one is a new attempt. Without this a
+      // retry that changes anything — card to cash, a promo code added —
+      // would reuse a key whose body no longer matches.
+      idempotency.reset()
       setError(err instanceof ApiError ? err.message : t('payment.failed'))
     } finally {
       setPaying(false)
@@ -81,7 +88,7 @@ export function ClientPackagePay() {
             {pkg.packageType === 'SESSION_COUNT'
               ? t('client.packagePay.sessionCount', { count: pkg.sessionCount ?? 0 })
               : t('client.packagePay.daysAccess', { count: pkg.durationDays ?? 0 })}
-            {' · '}{t(pkg.isOnline ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
+            {' · '}{t(deliveryLabelKey(pkg.deliveryMode, pkg.isOnline))}
           </p>
           <div className="flex justify-between items-center mt-3 pt-3 border-t border-ink-100">
             <span className="text-sm text-ink-500">{t('payment.totalDue')}</span>

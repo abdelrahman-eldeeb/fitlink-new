@@ -963,7 +963,8 @@
   },
   "deliveryMode": {
     "online": "Online",
-    "inPerson": "In person"
+    "inPerson": "In person",
+    "both": "Online & in person"
   },
   "payment": {
     "failed": "Payment failed — try again.",

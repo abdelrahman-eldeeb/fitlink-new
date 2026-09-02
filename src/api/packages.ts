@@ -40,8 +40,8 @@ export const packagesApi = {
   reactivate: (packageId: number) =>
     api.patch<CoachPackageResponse>(`/api/packages/${packageId}/reactivate`),
 
-  purchase: (req: PurchasePackageRequest) =>
-    api.post<ClientPackageResponse>('/api/client-packages/purchase', req),
+  purchase: (req: PurchasePackageRequest, idempotencyKey: string) =>
+    api.postIdempotent<ClientPackageResponse>('/api/client-packages/purchase', idempotencyKey, req),
 
   listForClient: (clientProfileId: number) =>
     api.get<ClientPackageResponse[]>(`/api/clients/${clientProfileId}/packages`),

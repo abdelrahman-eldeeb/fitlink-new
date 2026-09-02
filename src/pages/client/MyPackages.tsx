@@ -20,6 +20,7 @@ import { bookingsApi } from '../../api/bookings'
 import { disputesApi } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import type { BookingResponse, ClientPackageResponse, DisputeResponse } from '../../types'
+import { deliveryLabelKey, hasOnlineComponent } from '../../lib/packageDelivery'
 
 function formatEGP(p: number | string) {
   return `EGP ${parseFloat(String(p)).toFixed(2)}`
@@ -149,8 +150,8 @@ export function ClientMyPackages() {
                   <p className="text-sm text-ink-500">
                     with {p.coachName}
                     {' · '}
-                    <span className={p.isOnline ? 'text-brand' : 'text-ink-500'}>
-                      {t(p.isOnline ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
+                    <span className={hasOnlineComponent(p.deliveryMode, p.isOnline) ? 'text-brand' : 'text-ink-500'}>
+                      {t(deliveryLabelKey(p.deliveryMode, p.isOnline))}
                     </span>
                   </p>
                   <p className="text-sm font-medium text-ink-900 mt-2">

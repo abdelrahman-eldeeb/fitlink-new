@@ -9,6 +9,7 @@ import { schedulesApi } from '../../api/schedules'
 import { penaltyApi } from '../../api/penalty'
 import { ApiError } from '../../api/client'
 import type { BookingResponse } from '../../types'
+import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 
 interface PendingBooking {
   clientProfileId: number
@@ -47,6 +48,7 @@ interface PendingState {
 
 export function ClientPay() {
   const { t } = useTranslation()
+  const idempotency = useIdempotencyKey()
   const { bookingId } = useParams()
   const navigate      = useNavigate()
   const location      = useLocation()
@@ -68,11 +70,17 @@ export function ClientPay() {
   }, [bookingId])
 
   /** The screen is the same for all four; only what a successful charge does
-   *  differs. Errors bubble to CardPaymentScreen, which owns the banner. */
+   *  differs. Errors bubble to CardPaymentScreen, which owns the banner.
+   *
+   *  No idempotency.reset() here, and none is needed: there is no catch to put
+   *  it in, and a retry from this screen sends the same body — the server
+   *  released the claim when the first attempt failed, so it runs cleanly. The
+   *  key still does its job on the case that matters, a double tap while the
+   *  first request is in flight. */
   async function handlePay() {
     if (pendingState?.pendingBooking) {
       // Visa: payment simulated — create booking now that payment is "done"
-      const newBooking = await bookingsApi.createBooking(pendingState.pendingBooking)
+      const newBooking = await bookingsApi.createBooking(pendingState.pendingBooking, idempotency.next())
       navigate(`/client/booking-confirmed/${newBooking.id}`, { replace: true })
     } else if (pendingState?.pendingClass) {
       const c = pendingState.pendingClass
@@ -80,7 +88,7 @@ export function ClientPay() {
         clientProfileId: c.clientProfileId,
         promoCode: c.promoCode ?? null,
         paymentMethod: 'VISA',
-      })
+      }, idempotency.next())
       navigate('/client/bookings', { replace: true })
     } else if (pendingState?.pendingPenalty) {
       await penaltyApi.payOff(pendingState.pendingPenalty.clientProfileId)

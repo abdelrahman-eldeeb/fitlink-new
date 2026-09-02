@@ -151,7 +151,10 @@ function CoachPackagesPanel({
   const [busyId, setBusyId] = useState<number | null>(null)
 
   function load() {
-    packagesApi.listForCoach(coach.id).then(list => setPackages(list.filter(p => !p.isOnline)))
+    // The gym's own shelf: the in-person packages it places for this coach.
+    // BOTH cannot appear here — it is independent-coach only.
+    packagesApi.listForCoach(coach.id).then(list =>
+      setPackages(list.filter(p => p.deliveryMode === 'IN_PERSON')))
   }
   useEffect(load, [coach.id])
 
@@ -165,7 +168,7 @@ function CoachPackagesPanel({
         sessionCount: packageType === 'SESSION_COUNT' ? Number(sessionCount) : null,
         durationDays: packageType === 'TIME_BASED' ? Number(durationDays) : null,
         price: Number(price),
-        isOnline: false,
+        deliveryMode: 'IN_PERSON',
       })
       showToast(t('coach.packages.created'))
       setName(''); setPrice('')

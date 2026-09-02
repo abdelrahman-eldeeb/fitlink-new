@@ -20,6 +20,8 @@ import { ErrorModal } from '../../components/ErrorModal'
 import { isUnpaidFeeError, UNPAID_FEE_MODAL } from '../../lib/blockingErrors'
 import type { AvailabilitySlotResponse, ClientPackageResponse, ClientMembershipResponse } from '../../types'
 import type { PricingResponse } from '../../api/sessionTypes'
+import { coversSession } from '../../lib/packageDelivery'
+import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 
 interface ConfirmState {
   slot: AvailabilitySlotResponse
@@ -46,6 +48,7 @@ type PayMethod = 'VISA' | 'CASH' | 'PACKAGE' | 'CREDIT' | 'MEMBERSHIP'
 
 export function ClientConfirmBooking() {
   const { t } = useTranslation()
+  const idempotency = useIdempotencyKey()
   const fmt = useFormat()
   const { coachProfileId } = useParams()
   const navigate = useNavigate()
@@ -99,7 +102,10 @@ export function ClientConfirmBooking() {
         // A cash purchase awaiting confirmation can't fund a booking yet.
         p.paymentConfirmationStatus === 'CONFIRMED'
         && p.coachProfileId === Number(coachProfileId)
-        && p.isOnline === sessionIsOnline
+        // A both-formats package qualifies either way round — the client picks
+        // the format per session rather than at purchase. Matching on isOnline
+        // would silently hide it from every in-person booking.
+        && coversSession(p.deliveryMode, sessionIsOnline, p.isOnline)
         && (p.expiresAt == null || new Date(p.expiresAt) > now)
         && (p.sessionsRemaining == null || p.sessionsRemaining > 0)
       )
@@ -177,7 +183,7 @@ export function ClientConfirmBooking() {
           price: price ?? 0,
           clientPackageId: selectedPackageId,
           randomCoach,
-        })
+        }, idempotency.next())
         navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
       } else if (payMethod === 'MEMBERSHIP') {
         if (!selectedMembershipId) { setError(t('client.confirmBooking.selectMembership')); return }
@@ -188,7 +194,7 @@ export function ClientConfirmBooking() {
           price: 0,
           clientMembershipId: selectedMembershipId,
           randomCoach,
-        })
+        }, idempotency.next())
         navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
       } else if (payMethod === 'CREDIT') {
         if (insufficientCredit) { setError(t('client.confirmBooking.insufficientCredit')); return }
@@ -199,7 +205,7 @@ export function ClientConfirmBooking() {
           price: price ?? 0,
           useCredit: true,
           randomCoach,
-        })
+        }, idempotency.next())
         navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
       } else if (payMethod === 'CASH') {
         // Cash: create booking now — no payment needed
@@ -213,7 +219,7 @@ export function ClientConfirmBooking() {
           // Cash is never collected online, so a coach cancellation refunds
           // nothing — the backend needs to know which of the two this was.
           paymentMethod: 'CASH',
-        })
+        }, idempotency.next())
         navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
       } else {
         // Visa: go to payment page FIRST — booking is created only after payment succeeds
@@ -235,6 +241,10 @@ export function ClientConfirmBooking() {
         })
       }
     } catch (err) {
+      // The attempt is over; the next one is a new attempt. Without this a
+      // retry that changes anything — card to cash, a promo code added —
+      // would reuse a key whose body no longer matches.
+      idempotency.reset()
       if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
       setError(err instanceof ApiError ? err.message : t('client.confirmBooking.bookFailed'))
     } finally { setSubmitting(false) }
