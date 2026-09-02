@@ -2,8 +2,10 @@
 -- FitLink — complete baseline schema.
 --
 -- Snapshot of the local database (localhost:5434/deeebb) taken 2026-08-30,
--- at which point every migration through phase_al had been applied. 78 tables,
--- structure only — no rows.
+-- at which point every migration through phase_al had been applied. Structure
+-- only — no rows. It has since been regenerated to carry phase_am, phase_an and
+-- phase_ao as well, and now creates 80 tables; CI asserts the count after
+-- loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
 --

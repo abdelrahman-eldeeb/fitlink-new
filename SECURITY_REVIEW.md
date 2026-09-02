@@ -62,14 +62,14 @@ about the database beneath it — which is exactly the gap §6m was built to
 close, and which it closed for the money and QR paths only.
 
 **Verified against the frontend's own source** (§6s): all 85 routed screens,
-396 distinct `(role, method, path)` calls, resolved through the real
+392 distinct `(role, method, path)` calls, resolved through the real
 `RolePolicy`. See "the frontend call surface" below for what that does and does
 not settle. It replaced the 89-screen manual pass and found five more wrong
 policy entries — two and a half times what opening two screens by hand found.
 
 **Not verified at all:**
 
-- **Ownership, for any of those 396 calls.** `FrontendCallSurfaceTest` answers
+- **Ownership, for any of those 392 calls.** `FrontendCallSurfaceTest` answers
   "may this *kind* of account call this?" and stops there. Whether the caller
   then gets the record is `OwnershipGuard`'s question, it needs a database and
   a relationship, and nothing drives it from the frontend's side. Nine calls
@@ -126,8 +126,11 @@ who pressed it.
 Two things in that are worth carrying. First, **an endpoint reachable by nobody
 is the characteristic failure of two independent guards**: each refuses a
 different role, coverage tests see a rule on every endpoint, and nothing adds
-the two refusals together. Three of the seven wrong entries found across §6s and
-§6t were of that kind. Second, the six needed **both** layers widened — a fix to
+the two refusals together. Two of the wrong entries found across §6s and §6t
+were of that kind — the POSTs on `/api/health-metrics/*/annotations` and
+`/api/coaches/*/inquiries`. A third, `PATCH /api/inquiries/*/respond`, was the
+cousin worth knowing too: reachable, but only by the wrong party, because both
+layers agreed and both were wrong the same way. Second, the six needed **both** layers widened — a fix to
 one alone turns a 403 into a 404 and looks, from the screen, exactly the same.
 
 ---

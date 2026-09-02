@@ -1,8 +1,9 @@
 # FitLink — Handoff
 
 Rewritten **2026-08-25**, restructured **2026-09-02** when the security brief
-was finished. Purpose: let a fresh session get productive without re-deriving
-the codebase.
+was finished, and again later that day when the frontend was finally checked
+against the role policy (§6s–§6t) and CI was set up. Purpose: let a fresh
+session get productive without re-deriving the codebase.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -17,7 +18,7 @@ A fitness marketplace (clients / coaches / gyms / admin), Alexandria-only, EGP.
 Two repos: a Spring Boot backend and a React frontend (§1).
 
 **The 54-section security-hardening brief is finished — all eight phases.**
-There is no "next task" waiting in it. What each phase closed is §6b–§6r; the
+There is no "next task" waiting in it. What each phase closed is §6b–§6t; the
 honest summary of what is *verified* versus merely *modelled* is
 [SECURITY_REVIEW.md](SECURITY_REVIEW.md), which is the single best thing to read
 before touching anything security-shaped.
@@ -25,7 +26,7 @@ before touching anything security-shaped.
 | Phase | State |
 |---|---|
 | 1 — critical vulnerabilities | Done (§6b–§6f) |
-| 2 — authorization architecture | Done (§6g); see the debt in §0.3 |
+| 2 — authorization architecture | Done (§6g), and its verification debt is closed for role (§6s) but not for ownership (§0.2) |
 | 3 — production blockers | Done (§6h) |
 | 4 — money | Done (§6i), including §19 idempotency (§6q) |
 | 5 — QR | Done (§6j) |
@@ -33,10 +34,34 @@ before touching anything security-shaped.
 | 7 — observability | Done (§6l) |
 | 8 — provider abstractions | Done (§6r) — seams and mocks; no vendor integrated, which was the ask |
 
-Off the phase list: an **integration suite** now exists (§6m). It found five
-real defects in two days — an overbooking race, two duplicate-purchase races,
-and two endpoints returning 403 to everybody — all of one kind: *a rule was
-written and nothing enforced it.* That is the lesson worth carrying.
+Off the phase list: an **integration suite** now exists (§6m), and the
+frontend's whole call surface is now checked against the role policy on every
+build (§6s). What they turned up, counted honestly:
+
+| Found | Where |
+|---|---|
+| 3 concurrency races | the integration suite (§6m, §6n) |
+| 7 role rules naming the wrong party | 2 by opening a screen (§6p), 5 by the call-surface test (§6s) |
+| 9 calls refused for something a role rule could not fix | §6t — three root causes, not nine |
+
+The 9 collapse to three: one missing relationship (a coach's employing gym,
+which cost six screens), an inquiry whose guards pointed the opposite way to
+its own entity, and a button that reported its own presser. Counting symptoms
+rather than causes is how "nine defects" would have been the wrong number.
+
+Two shapes are worth carrying into anything you touch here:
+
+- **A rule existing is not a rule being correct.** `RolePolicyCoverageTest`
+  asserted every endpoint had one, and stayed green while seven named the
+  wrong party. What settles it is the caller, which lives in the other repo —
+  §6s is how it was brought here.
+- **Two guards that each refuse a different role add up to an endpoint
+  reachable by nobody.** Two of these were that — `POST` on
+  `/api/health-metrics/*/annotations` and on `/api/coaches/*/inquiries`: not a
+  screen refused, an endpoint no account in the system could call. Nothing adds
+  the two refusals together, so nothing noticed. Its close cousin is an endpoint
+  reachable by the *wrong* party, which is what `PATCH /api/inquiries/*/respond`
+  was — both layers agreed, and both were wrong the same way.
 
 ### Where to start, by what you are doing
 
@@ -48,7 +73,9 @@ written and nothing enforced it.* That is the lesson worth carrying.
 | Wiring email, SMS or file storage | §6r, then `com.example.fitlink.provider` |
 | Touching money, escrow or refunds | §3a, §6i, §6n |
 | Touching bookings, slots or purchases | §6m, §6n, §6o |
-| Adding an endpoint | §6g, §0.4 (it will 403 until you add a rule) |
+| Adding an endpoint | §6g, §0.4 — it 403s until you add a role rule, and 404s until ownership admits the caller |
+| Changing what a screen calls | §6s — regenerate the call surface, or CI fails |
+| Anything authorization-shaped | §6s, §6t, then [AUTHORIZATION_MATRIX.md](AUTHORIZATION_MATRIX.md) |
 | A schema change | §2 "Provisioning a fresh database" |
 | Security review or audit | [SECURITY_REVIEW.md](SECURITY_REVIEW.md) |
 
@@ -77,13 +104,32 @@ JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw test          # ~10s, no databa
 JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw -Pit verify   # adds the 32 ITs
 ```
 
-**Both run in CI** on every push to `backend`
-(`.github/workflows/build.yml`), as two jobs: `unit` needs only a JDK, and
-`integration` brings up a Postgres 18 service, loads the baseline into it and
-points the suite there with `SPRING_DATASOURCE_URL`. An environment variable
-outranks a classpath properties file, which is why `application-it.properties`
-can keep naming the local port 5434 without knowing CI exists. The catalog is
-still called `fitlink_it`, because `IntegrationTestBase` refuses anything else.
+**There is CI now** — three workflows, all green as of 2026-09-02, and this
+repository had none before that day:
+
+| Branch | Workflow | What it asks |
+|---|---|---|
+| `backend` | `build.yml` | `unit` (JDK only) and `integration` (Postgres 18 service) |
+| `frontend` | `build.yml` | does it compile — `npm run build` is `tsc && vite build` |
+| `frontend` | `call-surface.yml` | is the snapshot the backend tests against still current (§6s) |
+
+The integration job brings up the service, loads the baseline into it and points
+the suite there with `SPRING_DATASOURCE_URL`. An environment variable outranks a
+classpath properties file, which is why `application-it.properties` can keep
+naming the local port 5434 without knowing CI exists. The catalog is still
+called `fitlink_it`, because `IntegrationTestBase` refuses anything else.
+
+Because the two branches check each other, **push `backend` before `frontend`**
+when a change touches both — the other order leaves the call-surface job
+comparing against a snapshot that has not landed.
+
+A green *frontend* build is a weak signal: no tests exist, `noUnusedLocals` is
+off so dead code compiles, and nothing renders a component. The checks with
+teeth for those screens are on the backend branch.
+
+`gh` is authenticated as `abdelrahman-eldeeb` on this machine, so
+`gh run list` and `gh run view <id> --log` work directly. The repository is
+private, so nothing about it is readable without that.
 
 `./mvnw test` needs no database and that property is worth protecting: Surefire
 does not match `*IT.java`, and Failsafe exists only inside the `it` profile. It
@@ -109,7 +155,7 @@ PGPASSWORD=<local pw> psql -h localhost -p 5434 -U postgres -d fitlink_it \
 
 The suite truncates every table between tests, so it never needs recreating —
 and it **refuses to run against any database not called `fitlink_it`**, because
-truncating 78 tables in `deeebb` by accident is a bad afternoon.
+truncating 80 tables in `deeebb` by accident is a bad afternoon.
 
 **Three migrations were applied to `deeebb` on 2026-09-02** — `phase_am`
 (package delivery mode), `phase_an` (idempotency keys), `phase_ao` (provider
@@ -167,7 +213,7 @@ what would bite first.
 ## 0.3 Verification debt you are inheriting
 
 **The role half is now checked every build (§6s), and the ownership half is
-not.** `FrontendCallSurfaceTest` derives all 396 `(role, method, path)` calls
+not.** `FrontendCallSurfaceTest` derives all 392 `(role, method, path)` calls
 the 85 routed screens can make — from the frontend's own router, imports and
 `src/api/` — and resolves each through the real `RolePolicy`. That is what
 closed the 89-screen debt this section was written about, and it found five
@@ -180,9 +226,10 @@ more wrong entries on top of §6p's two.
 
 **What is still unverified is ownership.** A call the role rules permit can
 still be refused by `OwnershipGuard`, which needs a database and a
-relationship; nine such calls are already known and quarantined (§6s). Nothing
+relationship. Nine such calls were found and fixed (§6t) — by reading each one,
+which is exactly the method this section exists to complain about. Nothing
 drives that layer from the frontend's side, and building the equivalent is the
-open work §0.2 now names second.
+first item in §0.2.
 
 > **Before the first deployment, still run with
 > `fitlink.security.role-guard=report`.** It logs every refusal without
@@ -575,7 +622,7 @@ a token that cannot be revoked makes suspension theatre.
 | 1 | **Paymob and Google Calendar are simulated** | No real SDK call anywhere. Blocked on credentials and a merchant account, not on code. Since §6r the *seam* exists and the webhook is proven against a mock, so integrating one is a new class rather than a refactor — [PAYMENT_INTEGRATION_READINESS.md](PAYMENT_INTEGRATION_READINESS.md). |
 | 2 | **TLS termination itself** | The application half is now **done and rehearsed** (§6h): `application-prod.properties` sets `require-https` and `forward-headers-strategy` together, and `ProductionSafetyCheck` refuses to boot with only one. Verified under the prod profile — plain HTTP gets 302, `X-Forwarded-Proto: https` gets 401. Holding a certificate and terminating TLS remains deployment's, and no setting here can do it. |
 | 3 | **No refresh-token split; 30-day sessions** | Deliberately left. Sessions are DB rows, `authenticate()` re-reads status and role on *every* request, and revocation is wired into suspension, password change and sign-out-all — so a refresh split would buy little that live revocation does not already give. Revisit if sessions ever move to a stateless token. |
-| 4 | **Integration coverage: the hole is smaller and named** | 315 unit tests, **0 frontend tests**, plus 26 integration tests against a real Postgres (§6m–§6r). The four database primitives that carried three phases of concurrency work are exercised for real rather than modelled, and the exercise found a fifth that did not exist at all (slot capacity, since fixed). The suite now also covers duplicate purchases, idempotency and the payment webhook over real HTTP. **Still unexercised:** `lockSingleton()` has no test of its own, there is no end-to-end authorisation test — see §0.3, which is the bigger version of this row — and the frontend still has none. |
+| 4 | **Integration coverage: the hole is smaller and named** | 340 unit tests, **0 frontend tests**, plus 32 integration tests against a real Postgres (§6m–§6t), all of it now running in CI (§0.1). The four database primitives that carried three phases of concurrency work are exercised for real rather than modelled, and the exercise found a fifth that did not exist at all (slot capacity, since fixed). The suite now also covers duplicate purchases, idempotency and the payment webhook over real HTTP. **Still unexercised:** `lockSingleton()` has no test of its own; the ownership layer is asked its questions directly (§6t) but never driven end to end through a request; and the frontend still has no tests, only a compile. See §0.3, the bigger version of this row. |
 | 5 | **Notifications never leave the database** | `NotificationServiceImpl` writes a row and logs a line. `EmailProvider` and `SmsProvider` are the seams (§6r) and neither has an implementation, so still no push, email or SMS, so a client only learns a booking was cancelled if they open the app. Waitlist offers suffer most — they expire on a timer nobody is told about. Delivery is a swap inside one class; the translatable key/params shape is already right. **Not to be confused with the audit trail added in §6l** — that records what happened for operators, not for users. |
 | 6 | **No file *storage* exists — but documents are already being uploaded** — `StorageProvider` is the seam (§6r) | This row used to read "no file upload exists". That was true of the architecture and **false of the data**, which is how it went unnoticed: a coach's certification arrives as a base64 `data:` URL and is written to an unbounded `TEXT` column, from a **public** endpoint. Bounded and type-checked since §6k, but the documents still live in the database rather than object storage, there is no malware scanning, and profile/gym/panorama images remain client-supplied URL strings. See [FILE_SECURITY.md](FILE_SECURITY.md). |
 
@@ -1232,7 +1279,7 @@ pass for the wrong reason:
   fixed, so `NoBackgroundJobs` swaps in a `TaskScheduler` that accepts every
   task and runs none. A ninth scheduler is covered automatically.
 
-**The safety rail.** `IntegrationTestBase` truncates all 78 tables before each
+**The safety rail.** `IntegrationTestBase` truncates all 80 tables before each
 test, so it asserts the connection's catalog is `fitlink_it` and refuses to run
 otherwise. One stale environment variable is all that stands between that
 truncate and the developer's own database.
@@ -1652,7 +1699,7 @@ remembers to reach the tab behind the modal with the right data loaded.
 `ProtectedRoute` reaches each screen; the screen's import closure says which
 `src/api/` functions it can reach; those functions say which method and path.
 `tools/extract-call-surface.mjs` (frontend) walks that and emits every
-`(role, method, path)` the app can issue — **396 of them, across all 85 routed
+`(role, method, path)` the app can issue — **392 of them, across all 85 routed
 screens** — into `src/test/resources/frontend-call-surface.json` here.
 `FrontendCallSurfaceTest` resolves each through the real `RolePolicy` and fails
 on any call `RoleGuard` would refuse. It runs in about a second, every build.
@@ -1971,6 +2018,20 @@ graphify query "<question>" --graph /Users/deeebb/IdeaProjects/fitlink/graphify-
 The merge is a searchable index across both repos, **not** a connected call
 graph — no edges cross the HTTP boundary, so `path "<frontend>" "<backend>"`
 always fails. Grep the URL string to trace a call across it.
+
+For the frontend → backend direction there is now something better than grep.
+`src/test/resources/frontend-call-surface.json` is a machine-readable map of
+every call the app makes: role, method, path, the screen it is reached from and
+the `src/api/` function that issues it (§6s). It answers "who calls this
+endpoint, and as what?" in one `jq`, which is the question grep is worst at:
+
+```bash
+jq -r '.[] | select(.path | test("availability")) | "\(.role) \(.method) \(.path)  <- \(.screen)"' \
+   src/test/resources/frontend-call-surface.json
+```
+
+It is a snapshot, so trust it only as far as CI is green — the `call-surface`
+workflow fails when it drifts.
 
 Rebuild after changing code, then re-merge:
 ```bash
