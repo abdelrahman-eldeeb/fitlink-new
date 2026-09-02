@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "call-surface": "node tools/extract-call-surface.mjs ../IdeaProjects/fitlink/src/test/resources/frontend-call-surface.json"
   },
   "dependencies": {
     "@photo-sphere-viewer/core": "^5.15.0",

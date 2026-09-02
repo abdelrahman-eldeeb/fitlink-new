@@ -9,7 +9,6 @@ import { cashPaymentsApi } from '../../api/cashPayments'
 import { Card } from '../../components/Card'
 import { Badge, StatusBadge } from '../../components/Badge'
 import { EmptyState } from '../../components/EmptyState'
-import { PromptModal } from '../../components/PromptModal'
 import { RescheduleWidget } from '../../components/RescheduleWidget'
 import { useToast } from '../../components/Toast'
 import { SkeletonList } from '../../components/Skeleton'
@@ -70,7 +69,6 @@ export function CoachMyBookings() {
   const { showToast } = useToast()
 
   // Modals
-  const [disputeBookingId, setDisputeBookingId] = useState<number | null>(null)
   const [cancelBookingId, setCancelBookingId] = useState<number | null>(null)
   const [cancelling, setCancelling] = useState(false)
 
@@ -167,17 +165,6 @@ export function CoachMyBookings() {
     } finally {
       setCancelling(false)
     }
-  }
-
-  async function handleRaiseDispute(reason: string) {
-    if (!user || disputeBookingId === null) return
-    const id = disputeBookingId
-    setDisputeBookingId(null)
-    markDone(id)
-    try {
-      await disputesApi.raise({ bookingId: id, raisedByUserId: user.id, reason })
-      showToast(t('rating.issueReported')); await load()
-    } catch { showToast(t('client.packages.issueFailed'), 'error') }
   }
 
   return (
@@ -395,16 +382,19 @@ export function CoachMyBookings() {
                     </Link>
                   )}
 
+                  {/* Marking the session done is the coach's side of a past
+                      booking. Reporting a problem is not: a dispute counts
+                      against whoever provided the session, so the button that
+                      used to sit here raised one against this coach's own
+                      account and moved them toward auto-suspension. The
+                      client's dispute is still shown above; raising one is
+                      theirs. */}
                   {!finalized && past && !dispute && (
                     <div className="flex gap-3 mt-2">
                       <button onClick={() => handleComplete(b.id)}
                         disabled={busyId === `complete-${b.id}`}
                         className="text-xs text-brand font-semibold">
                         {busyId === `complete-${b.id}` ? t('common.saving') : t('coach.sessionPrompt.markCompleted')}
-                      </button>
-                      <button onClick={() => setDisputeBookingId(b.id)}
-                        className="text-xs text-red-600 font-semibold">
-                        {t('rating.reportProblem')}
                       </button>
                     </div>
                   )}
@@ -416,10 +406,6 @@ export function CoachMyBookings() {
         </>
         )}
       </div>
-
-      <PromptModal open={disputeBookingId !== null} title={t('rating.reportProblem')}
-        label={t('rating.whatWentWrong')} onCancel={() => setDisputeBookingId(null)}
-        onConfirm={handleRaiseDispute} />
 
       {cancelBookingId !== null && (
         <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
