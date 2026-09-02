@@ -1853,10 +1853,18 @@ call-surface` in the frontend repo rewrites it, and the test's floors catch a
 file that has fallen badly behind rather than one that is a screen or two out
 of date.
 
-**CI runs both suites** on every push to `backend`, and a third workflow on
-`frontend` fails when the call-surface snapshot drifts (§6s). There is no
-frontend test job because there are no frontend tests; `npm run build` is the
-only check that side has, and it is not wired up.
+**CI runs both suites** on every push to `backend`. The `frontend` branch has
+two workflows of its own: `build.yml` typechecks and bundles
+(`npm run build` is `tsc && vite build`, and tsconfig sets `noEmit`), and
+`call-surface.yml` fails when the snapshot the backend tests against no longer
+matches the app (§6s).
+
+A green frontend build is a weaker signal than it looks. There are still no
+frontend tests, `noUnusedLocals` and `noUnusedParameters` are both off so dead
+code compiles, and nothing renders a component. The checks with teeth for the
+frontend's behaviour live on the backend branch — the integration suite, and
+`FrontendCallSurfaceTest` resolving every call these screens make through the
+real `RolePolicy`.
 
 There are still **no frontend tests**, so most verification beyond those is:
 boot a second instance on 8081, drive it with `curl`/Python over the real HTTP
