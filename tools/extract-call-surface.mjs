@@ -32,8 +32,15 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 's
 const OUT = process.argv[2] ?? 'call-surface.json'
 
 // ---------- file walk ----------
+// Sorted, because readdir order is the filesystem's and differs between a Mac
+// and CI's Linux. Everything downstream inherits this order — which module a
+// triple is first seen through, and so which screen ends up named as its
+// example — so without the sort the same source produces two different files
+// and the CI drift check cries wolf.
 function walk(dir, out = []) {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+  const entries = fs.readdirSync(dir, { withFileTypes: true })
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+  for (const e of entries) {
     const p = path.join(dir, e.name)
     if (e.isDirectory()) walk(p, out)
     else if (/\.tsx?$/.test(e.name)) out.push(p)
@@ -305,7 +312,13 @@ for (const r of rows) {
   if (!prev.conditional && r.conditional) continue
   if (prev.definedIn !== prev.screen && r.definedIn === r.screen) seen.set(k, r)
 }
-const out = [...seen.values()].sort((a, b) => (a.role + a.path + a.method).localeCompare(b.role + b.path + b.method))
+// A total order over plain codepoints: ties left to insertion order would
+// reintroduce the platform dependence the sorted walk just removed, and
+// localeCompare answers to the runner's locale rather than to the data.
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+const out = [...seen.values()].sort((a, b) =>
+  cmp(a.role, b.role) || cmp(a.path, b.path) || cmp(a.method, b.method)
+  || cmp(a.screen, b.screen) || cmp(a.definedIn, b.definedIn) || cmp(a.via, b.via))
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1))
 console.error(`screens: ${rolesOfFile.size}  endpoints in api/: ${[...endpointsByFn.values()].flat().length}`
   + `  triples: ${out.length}`

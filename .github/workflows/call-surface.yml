@@ -1,0 +1,96 @@
+# Keeps the backend's copy of the call surface honest.
+#
+# src/test/resources/frontend-call-surface.json on the `backend` branch is
+# generated from *this* branch's source: the router, the screens' imports and
+# src/api/. FrontendCallSurfaceTest resolves every row in it through the real
+# RolePolicy, which is the only way a backend build can tell whether a role rule
+# names the right party — the caller lives here.
+#
+# Being a snapshot, it goes stale silently. Add a screen, forget to regenerate,
+# and that test keeps passing on rows that no longer describe the app. Its own
+# floors only catch a file that has lost most of its content, not one that is a
+# screen or two behind. This job is what turns "remember to run it" into a build
+# failure, and it is the whole reason the generator's output is sorted rather
+# than left in filesystem order.
+name: call surface
+
+on:
+  push:
+    branches: [frontend]
+  pull_request:
+    branches: [frontend]
+  # The other half of the pair: a change to the backend's copy that does not
+  # match this branch is drift too, whichever side moved.
+  workflow_dispatch:
+
+jobs:
+  in-sync-with-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # The generator is dependency-free — it reads source and writes JSON — so
+      # there is nothing to install. Kept explicit because the obvious next
+      # edit to this file is to add `npm ci`, and it is not needed.
+
+      - name: Generate the call surface from this branch
+        run: node tools/extract-call-surface.mjs "$RUNNER_TEMP/actual.json"
+
+      - name: Fetch the copy the backend is testing against
+        run: |
+          git fetch --depth=1 origin backend
+          git show origin/backend:src/test/resources/frontend-call-surface.json \
+            > "$RUNNER_TEMP/committed.json"
+
+      - name: Compare
+        run: |
+          if diff -u "$RUNNER_TEMP/committed.json" "$RUNNER_TEMP/actual.json" > "$RUNNER_TEMP/drift.diff"; then
+            echo "In sync: the backend is testing the call surface this branch actually has."
+            exit 0
+          fi
+
+          # Say what changed in the terms the reader cares about — which calls
+          # appeared or vanished — before the raw diff, which for a reordering
+          # is hundreds of lines that mean nothing.
+          echo "::error::The backend's frontend-call-surface.json no longer matches this branch."
+          echo
+          node -e '
+            const fs = require("fs")
+            const key = r => `${r.role} ${r.method} ${r.path}`
+            const read = f => new Map(JSON.parse(fs.readFileSync(f, "utf8")).map(r => [key(r), r]))
+            const was = read(process.env.RUNNER_TEMP + "/committed.json")
+            const now = read(process.env.RUNNER_TEMP + "/actual.json")
+            const added = [...now.keys()].filter(k => !was.has(k))
+            const removed = [...was.keys()].filter(k => !now.has(k))
+            const show = (title, rows) => {
+              if (!rows.length) return
+              console.log(`${title} (${rows.length}):`)
+              for (const k of rows) console.log("  " + k)
+              console.log()
+            }
+            show("Calls this branch makes that the backend has never checked", added)
+            show("Calls the backend still checks that this branch no longer makes", removed)
+            if (!added.length && !removed.length) {
+              console.log("Same calls on both sides — the rows themselves differ.")
+              console.log("Usually a screen attribution changed, or the generator did.")
+              console.log()
+            }
+          '
+
+          echo "Fix it by regenerating and committing the result on the backend branch:"
+          echo
+          echo "    node tools/extract-call-surface.mjs \\"
+          echo "      ../IdeaProjects/fitlink/src/test/resources/frontend-call-surface.json"
+          echo
+          echo "  (or: npm run call-surface, which writes to that same path)"
+          echo
+          echo "Then run the backend's FrontendCallSurfaceTest. If it fails, a role"
+          echo "rule names the wrong party — fix RolePolicy, not the screen."
+          echo
+          echo "--- full diff (committed vs generated) ---"
+          cat "$RUNNER_TEMP/drift.diff"
+          exit 1
