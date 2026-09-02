@@ -24,7 +24,9 @@ it: an audit on 2026-09-02 read the packages the brief never opened and found
 eleven live defects, three of them exploitable by an ordinary authenticated
 client. They are §0.2a. **The nine that were defects are fixed — §6u, §6v, §6w
 and §6x. The two that were programmes (10, tests; 11, pagination) are dented,
-not closed — §6y is what changed and what did not.** What each phase closed is §6b–§6t; the
+not closed — §6y is what changed and what did not. A second sweep afterwards
+found three more, §0.2b, and one of them — no timezone is set anywhere — is a
+first-deploy problem rather than a backlog item.** What each phase closed is §6b–§6t; the
 honest summary of what is *verified* versus merely *modelled* is
 [SECURITY_REVIEW.md](SECURITY_REVIEW.md), which is the single best thing to read
 before touching anything security-shaped.
@@ -74,9 +76,9 @@ Two shapes are worth carrying into anything you touch here:
 | Doing | Read |
 |---|---|
 | Anything at all | §0.4 traps, §1 setup |
-| Fixing a bug rather than adding a feature | **§0.2a** — eleven found and unfixed, ordered by cost |
+| Fixing a bug rather than adding a feature | **§0.2a** (9 of 11 fixed) then **§0.2b** (3, none fixed) |
 | Touching booking creation, credit or promo codes | §0.2a 1–5 **first** — each of those paths has a known defect in it |
-| Deploying for the first time | §0.3 **first** — there is a required staging step |
+| Deploying for the first time | §0.3 **first** — there is a required staging step — and **§0.2b A**, because no timezone is configured anywhere |
 | Wiring Paymob | [PAYMENT_INTEGRATION_READINESS.md](PAYMENT_INTEGRATION_READINESS.md), then §6r |
 | Wiring email, SMS or file storage | §6r, then `com.example.fitlink.provider` |
 | Touching money, escrow or refunds | §3a, §6i, §6n, and §0.2a 2 — balances are not lock-protected |
@@ -508,6 +510,126 @@ fixes, and are now dented rather than closed — §6y says exactly how far.
 
 Nothing in this list touches the 360 tour.
 
+
+---
+
+## 0.2b A second sweep, 2026-09-02 — three more, none fixed
+
+§0.2a came from reading the packages the security brief never opened. This came
+from asking a different question afterwards: not *what does this code do wrong*
+but *what does it never say at all*. Three things, in order of when they bite.
+
+Same honesty rule as §0.2a: each was found by reading and confirmed by a command
+named below. None is fixed.
+
+### A. Nothing anywhere sets a timezone — this bites on the first deploy
+
+**150 `LocalDateTime.now()` / `LocalDate.now()` calls. 105
+`timestamp without time zone` columns. Zero references to `ZoneId`,
+`spring.jackson.time-zone`, `hibernate.jdbc.time_zone`, or a `TZ` in any
+properties file, workflow or deployment descriptor.**
+
+```bash
+grep -rn "LocalDateTime.now()\|LocalDate.now()" src/main/java | wc -l   # 150
+grep -rn "time-zone\|timezone" src/main/resources/*.properties          # nothing
+```
+
+The system is internally consistent *as long as the JVM's default zone never
+changes*. That is the whole problem — nothing states what it should be, so
+nothing can be wrong until it silently is:
+
+- **Deploying to a UTC host** — which is the default nearly everywhere — moves
+  every "now" 2 or 3 hours relative to the times already in `deeebb`. A booking
+  stored as 18:00 stays 18:00, but "is it within two hours of now" is suddenly
+  answered in a different zone. Penalty windows, the 4-hour reminder, the
+  30-minute auto-completion cutoff, QR expiry and the cash-confirm window all
+  compare a stored `LocalDateTime` against `now()`.
+- **Egypt observes DST again** (reintroduced 2023, late April to late October).
+  Twice a year one local hour does not exist and one happens twice. A slot in
+  that hour is unbookable or double-bookable, and a "two hours before" window
+  is three hours or one.
+- **Two instances in different zones** disagree about every one of the above,
+  and now that §6w means only one of them runs each scheduled job, *which*
+  instance wins decides what the cutoff was.
+
+`ProductionSafetyCheck` refuses to boot on five misconfigurations and does not
+check this one, which makes it the obvious place to put the guard.
+
+**This belongs with §0.3's "before the first deployment" note, not on a backlog.**
+The cheap fix is to pin the zone explicitly (`TZ=Africa/Cairo` plus
+`spring.jackson.time-zone`, or move to `Instant`/`timestamptz` for anything
+compared against `now()`) and to have `ProductionSafetyCheck` refuse to start
+without it. Pinning is a one-line change; the `timestamptz` migration is not,
+and is the better answer if this ever serves a second city.
+
+### B. Half the foreign keys have no index
+
+**82 of 159 single-column foreign keys are unindexed.** Postgres indexes a
+primary key automatically and a foreign key never.
+
+```sql
+SELECT count(*) FROM pg_constraint c
+WHERE c.contype='f' AND array_length(c.conkey,1)=1
+AND NOT EXISTS (SELECT 1 FROM pg_index i
+                WHERE i.indrelid=c.conrelid AND i.indkey[0]=c.conkey[1]);   -- 82
+```
+
+Not theoretical, and not only a delete-time cost. `coach_ratings.coach_profile_id`
+is unindexed, and it is how a coach's ratings are listed on their public profile:
+
+```
+EXPLAIN SELECT * FROM coach_ratings WHERE coach_profile_id = 1;
+  Seq Scan on coach_ratings  (cost=0.00..11.50 rows=1 width=604)
+```
+
+93 queries in `src/main/java` filter on one of these columns. Others on the
+list are `client_packages.client_profile_id`, `client_memberships.client_profile_id`,
+`coach_packages.coach_profile_id`, `coach_inquiries.coach_profile_id` — every
+one of them a "list mine" screen.
+
+Cheap to fix and safe: one migration of `CREATE INDEX` statements, no code
+change. Worth doing before the data arrives rather than after, because the
+symptom is a gradual slowdown nobody can date.
+
+### C. Every list endpoint is an N+1
+
+`BookingServiceImpl.toResponse` walks `getClient()`, `getCoach()`,
+`getAvailabilitySlot()` and `getAffiliatedGym()` — four lazy associations, per
+row. The whole application contains **three** `JOIN FETCH`es and no
+`hibernate.default_batch_fetch_size`, so a list of N bookings is N×4 extra
+queries.
+
+§6y's page size of 200 caps the blast radius at roughly 800 queries per request
+rather than unbounded, which is why it is worth doing first — but capping a bad
+query is not fixing it. The fix is a `default_batch_fetch_size` (one line,
+turns N queries into N/size) or `@EntityGraph` on the list queries (exact, more
+work). The one-line version is the right first move.
+
+> These three compound with each other and with §0.2a 11 in a specific way
+> worth naming: an unindexed FK makes each of the N+1's queries a sequential
+> scan, on an endpoint that used to return every row. Any one of them alone is
+> survivable. Together they are why the first busy week would be the one that
+> hurts.
+
+### Confirmed still open, not new
+
+- **§5.1 — three rate limiters.** `common/util/RateLimiter`,
+  `qr/service/QrRateLimiter` and `auth/service/LoginRateLimiter` all still
+  exist. Unchanged since it was written down.
+- **§0.2.6 — `idempotency_keys` and `provider_events` still grow unbounded.**
+  Nothing sweeps either; `IdempotencyService`'s own javadoc says so.
+- **The frontend still has no tests of any kind.** Unchanged.
+
+### What was checked and found clean
+
+Worth recording so nobody re-checks: `spring.jpa.open-in-view=false` is set
+(non-default, and correct — it is what stops lazy loading silently working
+outside a transaction). No entity uses Lombok `@Data`, `@EqualsAndHashCode` or
+`@ToString`, so none of the usual JPA identity and lazy-toString traps apply.
+No credentials, tokens or email addresses are written to the log. Money
+arithmetic is `BigDecimal` throughout with a consistent `HALF_UP` at scale 2,
+and the split is computed as "one side rounded, the other takes the remainder",
+so it cannot drift.
 ---
 
 ## 0.3 Verification debt you are inheriting
