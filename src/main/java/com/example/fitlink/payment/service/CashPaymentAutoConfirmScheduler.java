@@ -18,12 +18,16 @@ import org.springframework.stereotype.Component;
 public class CashPaymentAutoConfirmScheduler {
 
     private final CashPaymentService cashPaymentService;
+    private final com.example.fitlink.common.scheduling.SchedulerLock schedulerLock;
 
     @Scheduled(fixedRate = 10 * 60 * 1000)
     public void autoConfirmExpiredCashPayments() {
-        int confirmed = cashPaymentService.autoConfirmExpired();
-        if (confirmed > 0) {
-            log.info("Auto-confirmed {} cash payment(s) past the unpaid window", confirmed);
-        }
+        // One instance only — see SchedulerLock (§0.2a 8).
+        schedulerLock.runExclusively("cash-payment-auto-confirm", () -> {
+            int confirmed = cashPaymentService.autoConfirmExpired();
+            if (confirmed > 0) {
+                log.info("Auto-confirmed {} cash payment(s) past the unpaid window", confirmed);
+            }
+        });
     }
 }

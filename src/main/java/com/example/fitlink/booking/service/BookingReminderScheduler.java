@@ -32,30 +32,34 @@ public class BookingReminderScheduler {
 
     private final BookingRepository    bookingRepository;
     private final NotificationService  notificationService;
+    private final com.example.fitlink.common.scheduling.SchedulerLock schedulerLock;
 
     @Scheduled(fixedRate = 10 * 60 * 1000)
     @Transactional
     public void sendUpcomingSessionReminders() {
-        LocalDateTime now = LocalDateTime.now();
-        List<Booking> due = bookingRepository.findDueForReminder(
-                now, now.plusHours(REMINDER_HOURS_BEFORE));
-        if (due.isEmpty()) return;
+        // One instance only — see SchedulerLock (§0.2a 8).
+        schedulerLock.runExclusively("booking-reminders", () -> {
+            LocalDateTime now = LocalDateTime.now();
+            List<Booking> due = bookingRepository.findDueForReminder(
+                    now, now.plusHours(REMINDER_HOURS_BEFORE));
+            if (due.isEmpty()) return;
 
-        for (Booking b : due) {
-            notificationService.notify(b.getClient().getUser().getId(), "Session reminder",
-                    "Your session with " + b.getCoach().getUser().getFullName() + " starts at "
-                            + b.getScheduledStart().format(TIME) + " today.",
-                "booking.reminderClient", java.util.Map.of("coach", String.valueOf(b.getCoach().getUser().getFullName()), "time", b.getScheduledStart().format(TIME)));
+            for (Booking b : due) {
+                notificationService.notify(b.getClient().getUser().getId(), "Session reminder",
+                        "Your session with " + b.getCoach().getUser().getFullName() + " starts at "
+                                + b.getScheduledStart().format(TIME) + " today.",
+                    "booking.reminderClient", java.util.Map.of("coach", String.valueOf(b.getCoach().getUser().getFullName()), "time", b.getScheduledStart().format(TIME)));
 
-            // The coach is the other half of the same appointment and was never
-            // reminded of it — the one participant expected to be ready.
-            notificationService.notify(b.getCoach().getUser().getId(), "Session reminder",
-                    "Your session with " + b.getClient().getUser().getFullName() + " starts at "
-                            + b.getScheduledStart().format(TIME) + " today.",
-                "booking.reminderCoach", java.util.Map.of("client", String.valueOf(b.getClient().getUser().getFullName()), "time", b.getScheduledStart().format(TIME)));
-            b.setReminderSentAt(now);
-        }
-        bookingRepository.saveAll(due);
-        log.info("Sent {} session reminder(s)", due.size());
+                // The coach is the other half of the same appointment and was never
+                // reminded of it — the one participant expected to be ready.
+                notificationService.notify(b.getCoach().getUser().getId(), "Session reminder",
+                        "Your session with " + b.getClient().getUser().getFullName() + " starts at "
+                                + b.getScheduledStart().format(TIME) + " today.",
+                    "booking.reminderCoach", java.util.Map.of("client", String.valueOf(b.getClient().getUser().getFullName()), "time", b.getScheduledStart().format(TIME)));
+                b.setReminderSentAt(now);
+            }
+            bookingRepository.saveAll(due);
+            log.info("Sent {} session reminder(s)", due.size());
+        });
     }
 }

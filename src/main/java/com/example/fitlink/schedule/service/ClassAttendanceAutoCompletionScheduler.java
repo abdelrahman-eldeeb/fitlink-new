@@ -26,30 +26,34 @@ public class ClassAttendanceAutoCompletionScheduler {
 
     private final ClassRegistrationRepository classRegistrationRepository;
     private final ClassRegistrationService    classRegistrationService;
+    private final com.example.fitlink.common.scheduling.SchedulerLock schedulerLock;
 
     @Scheduled(fixedRate = 5 * 60 * 1000)
     public void autoCompleteOverdueClassRegistrations() {
-        LocalDateTime cutoff = LocalDateTime.now().minusMinutes(GRACE_PERIOD_MINUTES);
-        for (ClassRegistration registration :
-                classRegistrationRepository.findRegisteredForClassesOnOrBefore(LocalDate.now())) {
-            LocalDateTime classEnd = registration.getClassSchedule().getClassDate()
-                    .atTime(registration.getClassSchedule().getEndTime());
-            if (classEnd.isBefore(cutoff)) {
-                // Per registration, so one that can't be completed — a class
-                // cancelled out from under it, a status changed by a concurrent
-                // request — doesn't abort the run and strand every candidate
-                // behind it until someone notices. Each markAttended opens its
-                // own transaction, so a failure rolls back only that row.
-                try {
-                    classRegistrationService.markAttended(
-                            registration.getClassSchedule().getId(), registration.getClient().getId());
-                    log.info("Auto-marked class registration {} attended (class ended {})",
-                            registration.getId(), classEnd);
-                } catch (RuntimeException ex) {
-                    log.warn("Could not auto-mark class registration {} attended: {}",
-                            registration.getId(), ex.getMessage());
+        // One instance only — see SchedulerLock (§0.2a 8).
+        schedulerLock.runExclusively("class-attendance-auto-completion", () -> {
+            LocalDateTime cutoff = LocalDateTime.now().minusMinutes(GRACE_PERIOD_MINUTES);
+            for (ClassRegistration registration :
+                    classRegistrationRepository.findRegisteredForClassesOnOrBefore(LocalDate.now())) {
+                LocalDateTime classEnd = registration.getClassSchedule().getClassDate()
+                        .atTime(registration.getClassSchedule().getEndTime());
+                if (classEnd.isBefore(cutoff)) {
+                    // Per registration, so one that can't be completed — a class
+                    // cancelled out from under it, a status changed by a concurrent
+                    // request — doesn't abort the run and strand every candidate
+                    // behind it until someone notices. Each markAttended opens its
+                    // own transaction, so a failure rolls back only that row.
+                    try {
+                        classRegistrationService.markAttended(
+                                registration.getClassSchedule().getId(), registration.getClient().getId());
+                        log.info("Auto-marked class registration {} attended (class ended {})",
+                                registration.getId(), classEnd);
+                    } catch (RuntimeException ex) {
+                        log.warn("Could not auto-mark class registration {} attended: {}",
+                                registration.getId(), ex.getMessage());
+                    }
                 }
             }
-        }
+        });
     }
 }

@@ -27,15 +27,19 @@ public class StaleCashPurchaseSweeper {
 
     private final ClientPackageService    clientPackageService;
     private final ClientMembershipService clientMembershipService;
+    private final com.example.fitlink.common.scheduling.SchedulerLock schedulerLock;
 
     /** Hourly is plenty for a 5-day deadline, and keeps the query cheap. */
     @Scheduled(fixedRate = 60 * 60 * 1000)
     public void sweepUnconfirmedCashPurchases() {
-        int packages = clientPackageService.sweepStalePendingPayments(GRACE_PERIOD_DAYS);
-        int memberships = clientMembershipService.sweepStalePendingPayments(GRACE_PERIOD_DAYS);
-        if (packages > 0 || memberships > 0) {
-            log.info("Auto-rejected {} package and {} membership cash purchase(s) unconfirmed after {} days",
-                    packages, memberships, GRACE_PERIOD_DAYS);
-        }
+        // One instance only — see SchedulerLock (§0.2a 8).
+        schedulerLock.runExclusively("stale-cash-purchase-sweep", () -> {
+            int packages = clientPackageService.sweepStalePendingPayments(GRACE_PERIOD_DAYS);
+            int memberships = clientMembershipService.sweepStalePendingPayments(GRACE_PERIOD_DAYS);
+            if (packages > 0 || memberships > 0) {
+                log.info("Auto-rejected {} package and {} membership cash purchase(s) unconfirmed after {} days",
+                        packages, memberships, GRACE_PERIOD_DAYS);
+            }
+        });
     }
 }

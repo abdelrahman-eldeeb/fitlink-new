@@ -19,19 +19,23 @@ import java.time.LocalDateTime;
 public class SuspensionExpiryScheduler {
 
     private final UserRepository userRepository;
+    private final com.example.fitlink.common.scheduling.SchedulerLock schedulerLock;
 
     @Scheduled(fixedRate = 5 * 60 * 1000)
     @Transactional
     public void reactivateExpiredSuspensions() {
-        LocalDateTime now = LocalDateTime.now();
-        for (User user : userRepository.findByStatusAndSuspendedUntilBefore(UserStatus.SUSPENDED, now)) {
-            user.setStatus(UserStatus.ACTIVE);
-            user.setSuspensionReason(null);
-            user.setSuspendedUntil(null);
-            user.setAutoSuspended(false);
-            user.setReportCount(0);
-            userRepository.save(user);
-            log.info("Auto-reactivated user {} (suspension expired)", user.getId());
-        }
+        // One instance only — see SchedulerLock (§0.2a 8).
+        schedulerLock.runExclusively("suspension-expiry", () -> {
+            LocalDateTime now = LocalDateTime.now();
+            for (User user : userRepository.findByStatusAndSuspendedUntilBefore(UserStatus.SUSPENDED, now)) {
+                user.setStatus(UserStatus.ACTIVE);
+                user.setSuspensionReason(null);
+                user.setSuspendedUntil(null);
+                user.setAutoSuspended(false);
+                user.setReportCount(0);
+                userRepository.save(user);
+                log.info("Auto-reactivated user {} (suspension expired)", user.getId());
+            }
+        });
     }
 }

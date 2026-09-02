@@ -22,13 +22,17 @@ import org.springframework.stereotype.Component;
 public class SlotGenerationScheduler {
 
     private final WorkingHoursService workingHoursService;
+    private final com.example.fitlink.common.scheduling.SchedulerLock schedulerLock;
 
     @Scheduled(fixedRate = 24 * 60 * 60 * 1000)
     public void topUpSlots() {
-        int coaches = workingHoursService.topUpRollingWindow();
-        if (coaches > 0) {
-            log.info("Topped up the {}-day slot window for {} coach(es)",
-                    WorkingHoursService.GENERATION_HORIZON_DAYS, coaches);
-        }
+        // One instance only — see SchedulerLock (§0.2a 8).
+        schedulerLock.runExclusively("slot-generation", () -> {
+            int coaches = workingHoursService.topUpRollingWindow();
+            if (coaches > 0) {
+                log.info("Topped up the {}-day slot window for {} coach(es)",
+                        WorkingHoursService.GENERATION_HORIZON_DAYS, coaches);
+            }
+        });
     }
 }

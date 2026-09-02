@@ -22,8 +22,9 @@ Two repos: a Spring Boot backend and a React frontend (§1).
 There is no "next task" waiting in it. There *is* a next task waiting outside
 it: an audit on 2026-09-02 read the packages the brief never opened and found
 eleven live defects, three of them exploitable by an ordinary authenticated
-client. They are §0.2a. **Five are now fixed — the three exploitable ones
-(§6u) and the two balance races (§6v). The other six are not.** What each phase closed is §6b–§6t; the
+client. They are §0.2a. **Seven are now fixed — the three exploitable ones
+(§6u), the two balance races (§6v) and the two scheduler defects (§6w). The
+remaining four are 6, 7, 10 and 11.** What each phase closed is §6b–§6t; the
 honest summary of what is *verified* versus merely *modelled* is
 [SECURITY_REVIEW.md](SECURITY_REVIEW.md), which is the single best thing to read
 before touching anything security-shaped.
@@ -104,8 +105,8 @@ Heads are deliberately described rather than named: a pinned SHA in this table
 is wrong the first time anyone commits, and `git log --oneline -1` is right
 every time.
 
-**Tests: 340 unit + 48 integration, 0 failures.** The sixteen new integration
-tests are the audit fixes — nine in §6u, seven in §6v.
+**Tests: 342 unit + 52 integration, 0 failures.** The twenty new integration
+tests and two new unit tests are the audit fixes — §6u, §6v and §6w.
 
 ```bash
 JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw test          # ~10s, no database
@@ -232,7 +233,7 @@ what would bite first.
 
 ---
 
-## 0.2a Defects found by audit, 2026-09-02 — 5 of 11 fixed
+## 0.2a Defects found by audit, 2026-09-02 — 7 of 11 fixed
 
 §0.2 is work *not started*. This section is different: it is a list of things
 that are **wrong in code that already shipped**, found by reading the packages
@@ -271,9 +272,9 @@ against it; each now says what closed it. Findings 6–11 are untouched.
 | 5 promo redemption | **Fixed** — §6u, migration `phase_ap` |
 | 6 no bean validation | Open |
 | 7 409 for bad input | Open |
-| 8 scheduler lock | Open — folded into the Redis decision (§0.2.5) |
-| 9 auto-completion stall | Open — five lines |
-| 10 perimeter-only tests | Open — nine tests better than it was |
+| 8 scheduler lock | **Fixed** — §6w, without needing Redis |
+| 9 auto-completion stall | **Fixed** — §6w |
+| 10 perimeter-only tests | Open — twenty tests better than it was |
 | 11 no pagination | Open |
 
 ### 1. A client sets the price they pay for a booking — FIXED (§6u)
@@ -428,9 +429,14 @@ can retry correctly, and the frontend cannot tell the user which of the two
 happened. A `BadRequestException` → 400 already has a home in the handler
 (`IllegalArgumentException` maps there); these sites just need to use it.
 
-### 8. Nine schedulers, no distributed lock
+### 8. Eight schedulers, no distributed lock — FIXED (§6w)
 
-**`FitlinkApplication:8` plus nine `@Scheduled(fixedRate = …)` components.**
+**`FitlinkApplication:8` plus eight `@Scheduled(fixedRate = …)` components.**
+
+> **Correction:** this section originally said *nine*. There are eight —
+> `grep -rn "@Scheduled" src/main/java | wc -l` says so. Counted from a
+> half-remembered list rather than the grep that produced every other number in
+> this audit, which is exactly the mistake §0 warns about two sections earlier.
 
 Every one runs on every instance. On two instances, cash payments auto-confirm
 twice, suspensions lift twice, bookings auto-complete twice. Several are
@@ -439,10 +445,12 @@ and `BookingAutoCompletionScheduler` reach the money paths, and combined with
 finding 2 that is where a doubled run stops being harmless.
 
 This is the same shape as the per-instance rate limiter already named in §0.2.5
-and §5.3, and it wants the same answer — one shared lock, Redis or a Postgres
-advisory lock — so it belongs in that decision rather than after it.
+and §5.3. It turned out **not** to need the same answer: a Postgres advisory
+lock closed it in one class with no new infrastructure and no migration (§6w).
+The rate limiter still wants Redis, because it needs shared *counters* rather
+than shared *exclusion*, and Postgres gives the second away for free.
 
-### 9. One bad booking stalls auto-completion for everybody
+### 9. One bad booking stalls auto-completion for everybody — FIXED (§6w)
 
 **`booking/service/BookingAutoCompletionScheduler.java:31–35`.**
 
@@ -491,9 +499,11 @@ later; worth knowing before the first real dataset rather than after.
 small, local fixes.~~ **Done — §6u.** ~~2 is the largest and needs a decision (row lock versus
 `@Version` versus a real ledger table) rather than a patch.~~ **Done — §6v, and
 the answer was neither: a delta for plain movement, a row lock only where the
-new balance depends on the old.** 9 is five lines.
-6 and 7 are broad but mechanical. 8 is already inside the Redis decision in
-§0.2.5. 10 and 11 are programmes of work, not fixes.
+new balance depends on the old.** ~~9 is five lines.~~ **Done — §6w, and it was
+five lines.**
+6 and 7 are broad but mechanical and are what remains worth doing. ~~8 is
+already inside the Redis decision in §0.2.5.~~ **Done — §6w, and it did not need
+Redis after all.** 10 and 11 are programmes of work, not fixes.
 
 Nothing in this list touches the 360 tour.
 
@@ -2386,11 +2396,100 @@ is a sum rather than a column (§0.2a 2 listed it as option (c)). That would als
 give the audit trail in §0.2.7 somewhere to live. Not needed now, and a much
 bigger change than this one.
 
+
+### 6w. Phase 3 of the audit fixes (2026-09-02) — §0.2a 8 and 9
+
+The two scheduler defects. No migration, and — the surprise of this phase — no
+Redis.
+
+#### 9: one bad booking no longer stalls the sweep
+
+`BookingAutoCompletionScheduler` called `completeBooking` in a bare loop. One
+booking that threw aborted the run, and because the sweep re-selects the same
+overdue rows every five minutes it aborted at the same row on every subsequent
+run — auto-completion stopped for **every** booking behind it, permanently, and
+the only symptom was a stack trace on a timer.
+
+Five lines of try/catch, copied from `ClassAttendanceAutoCompletionScheduler`,
+which has had exactly this guard and exactly this comment since it was written.
+The lesson had been learned once and applied to one of the two files.
+
+#### 8: one instance runs each job
+
+`SchedulerLock` wraps each of the eight `@Scheduled` methods in a Postgres
+advisory lock keyed on the job's name. A second instance is turned away and
+does nothing, which is the correct outcome — the instance holding the lock is
+already doing this run's work, and the next tick is minutes away.
+
+**§0.2a expected this to wait for the Redis decision in §0.2.5. It did not need
+to,** and the reason is worth keeping, because it also says why the rate limiter
+still does need Redis:
+
+> Scheduling needs shared **exclusion** — "is anyone else running this?" — and
+> Postgres gives that away in one function call. Rate limiting needs shared
+> **counters**, which Postgres does not give away and Redis does. They looked
+> like one problem because both are "per-instance state that should be shared".
+> They are not.
+
+Three decisions inside it, each with a trap behind it:
+
+- **An advisory lock, not a `scheduler_locks` lease table.** The usual answer
+  (ShedLock's) needs a `locked_until` lease so a crashed holder does not block
+  the job forever. Postgres gives that away too: a **session** advisory lock is
+  released when the connection ends, however it ends. A killed instance drops
+  its TCP connection and the lock goes with it. No lease to tune, no clock to
+  trust, no table to migrate.
+
+- **A connection held explicitly for the job's duration.** A session advisory
+  lock lives on one connection, and a pooled `JdbcTemplate` promises nothing
+  about using the same one twice — so lock and unlock would land on different
+  connections and the unlock would silently do nothing.
+
+- **Not `pg_try_advisory_xact_lock`.** The transaction-scoped variant releases
+  itself and needs no held connection, which is tempting. It would also force
+  the whole job to run inside one transaction, and that would quietly destroy
+  the per-item transactions the two auto-completion sweeps depend on — the same
+  property finding 9 above is about. Holding a connection is cheaper than
+  breaking that.
+
+- **CRC32 for the key, not `String.hashCode()`.** The key has to mean the same
+  thing in every process, and `hashCode` is only contractually stable within one
+  JVM run. Two instances disagreeing about the key for one job would each take a
+  different lock and both run it — the exact failure this class prevents, and it
+  would look like the class simply not working.
+
+#### Verification
+
+Six new tests: four in `SchedulerLockIT`, two in
+`BookingAutoCompletionSchedulerTest`. The lock ones are integration tests
+because the mechanism *is* `pg_try_advisory_lock` and a mock cannot have an
+opinion about whether it excludes anybody; the stall one is a unit test because
+what it checks is control flow, and a mock that throws on demand states that
+better than a real failure that is hard to stage.
+
+Two of the lock tests are about the failure mode that is *worse* than the bug:
+a lock that is never released runs the job once and then never again, and the
+first run looks perfectly fine. So one test runs the job twice in a row, and
+one throws from inside the job and then checks the lock is still takeable.
+
+| Revert | What failed |
+|---|---|
+| drop the try/catch | `oneFailureDoesNotStrandTheRest` — the exception escapes and bookings 2 and 3 are never reached |
+| `tryLock` returns true unconditionally | `secondCallerIsTurnedAway` — the job body runs twice |
+
+> A process note: the first attempt at that second revert used a shell one-liner
+> whose `&&` was mangled by escaping, so the edit never applied and the test
+> "passed" against unmodified code. A revert check that silently does not revert
+> is worse than no revert check, because it manufactures confidence. Check that
+> the edit landed before trusting the run — `grep` for the marker.
+
+**Tests: 342 unit + 52 integration, 0 failures.**
+
 ---
 
 ## 7. How this work was verified
 
-340 backend unit tests cover identity rules, Google linking, token crypto,
+342 backend unit tests cover identity rules, Google linking, token crypto,
 OAuth state, password-reset exposure, the ownership rules, the waitlist offer
 actions, role authorisation, the production configuration gate, the money
 paths (conservation, escrow release, penalties, concurrency) and the QR

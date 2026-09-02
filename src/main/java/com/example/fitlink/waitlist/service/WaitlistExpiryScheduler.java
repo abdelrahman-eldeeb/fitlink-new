@@ -20,15 +20,19 @@ import java.util.List;
 public class WaitlistExpiryScheduler {
 
     private final WaitlistEntryRepository repo;
+    private final com.example.fitlink.common.scheduling.SchedulerLock schedulerLock;
 
     @Scheduled(fixedRate = 5 * 60 * 1000)
     @Transactional
     public void expireLapsedOffers() {
-        List<WaitlistEntry> lapsed = repo.findByStatusAndOfferExpiresAtBefore(
-                WaitlistStatus.OFFERED, LocalDateTime.now());
-        if (lapsed.isEmpty()) return;
-        lapsed.forEach(e -> e.setStatus(WaitlistStatus.EXPIRED));
-        repo.saveAll(lapsed);
-        log.info("Expired {} lapsed waitlist offer(s)", lapsed.size());
+        // One instance only — see SchedulerLock (§0.2a 8).
+        schedulerLock.runExclusively("waitlist-expiry", () -> {
+            List<WaitlistEntry> lapsed = repo.findByStatusAndOfferExpiresAtBefore(
+                    WaitlistStatus.OFFERED, LocalDateTime.now());
+            if (lapsed.isEmpty()) return;
+            lapsed.forEach(e -> e.setStatus(WaitlistStatus.EXPIRED));
+            repo.saveAll(lapsed);
+            log.info("Expired {} lapsed waitlist offer(s)", lapsed.size());
+        });
     }
 }
