@@ -1,5 +1,6 @@
 package com.example.fitlink.reschedule.service;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.booking.model.AvailabilitySlot;
 import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.booking.model.BookingPaymentMethod;
@@ -412,7 +413,7 @@ class RescheduleController {
 
     @PostMapping("/api/bookings/{bookingId}/reschedule-requests")
     public ResponseEntity<RescheduleRequestResponse> propose(
-            @PathVariable Long bookingId, @RequestBody ProposeRescheduleRequest request) {
+            @PathVariable Long bookingId, @Valid @RequestBody ProposeRescheduleRequest request) {
         // requestedBy and requesterProfileId both came from the body — see
         // SessionOwnership.requireOwnParty on why a caller-declared role is the
         // dangerous half. Rebuilt from the session before the service sees it.
@@ -432,7 +433,7 @@ class RescheduleController {
             @PathVariable Long requestId,
             @RequestParam(required = false) Long approverProfileId,
             @RequestParam(required = false) String approverRole,
-            @RequestBody(required = false) ApproveRescheduleRequest body) {
+            @Valid @RequestBody(required = false) ApproveRescheduleRequest body) {
         var party = sessionOwnership.requireOwnParty(approverProfileId);
         return ResponseEntity.ok(service.approve(requestId, party.profileId(),
                 party.role() == null ? approverRole : party.role().name(),

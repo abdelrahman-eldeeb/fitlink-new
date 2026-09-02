@@ -1,5 +1,6 @@
 package com.example.fitlink.classissue.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.classissue.dto.ClassIssueDtos.*;
 import com.example.fitlink.classissue.service.ClassIssueReportService;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +19,7 @@ public class ClassIssueReportController {
     @PostMapping("/api/gyms/{gymId}/classes/{classScheduleId}/issues")
     public ResponseEntity<ClassIssueReportResponse> raise(
             @PathVariable Long gymId, @PathVariable Long classScheduleId,
-            @RequestBody RaiseClassIssueRequest request) {
+            @Valid @RequestBody RaiseClassIssueRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(issueService.raise(gymId, classScheduleId, request));
     }
 
@@ -34,7 +35,7 @@ public class ClassIssueReportController {
 
     @PatchMapping("/api/admin/class-issues/{issueId}/resolve")
     public ResponseEntity<ClassIssueReportResponse> resolve(
-            @PathVariable Long issueId, @RequestBody ResolveClassIssueRequest request) {
+            @PathVariable Long issueId, @Valid @RequestBody ResolveClassIssueRequest request) {
         return ResponseEntity.ok(issueService.resolve(issueId, request));
     }
 }

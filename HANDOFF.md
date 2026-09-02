@@ -22,9 +22,9 @@ Two repos: a Spring Boot backend and a React frontend (§1).
 There is no "next task" waiting in it. There *is* a next task waiting outside
 it: an audit on 2026-09-02 read the packages the brief never opened and found
 eleven live defects, three of them exploitable by an ordinary authenticated
-client. They are §0.2a. **Seven are now fixed — the three exploitable ones
-(§6u), the two balance races (§6v) and the two scheduler defects (§6w). The
-remaining four are 6, 7, 10 and 11.** What each phase closed is §6b–§6t; the
+client. They are §0.2a. **Nine are now fixed — §6u, §6v, §6w and §6x. The
+remaining two are 10 (tests) and 11 (pagination), which are programmes of work
+rather than defects with a fix.** What each phase closed is §6b–§6t; the
 honest summary of what is *verified* versus merely *modelled* is
 [SECURITY_REVIEW.md](SECURITY_REVIEW.md), which is the single best thing to read
 before touching anything security-shaped.
@@ -105,8 +105,8 @@ Heads are deliberately described rather than named: a pinned SHA in this table
 is wrong the first time anyone commits, and `git log --oneline -1` is right
 every time.
 
-**Tests: 342 unit + 52 integration, 0 failures.** The twenty new integration
-tests and two new unit tests are the audit fixes — §6u, §6v and §6w.
+**Tests: 349 unit + 57 integration, 0 failures.** The audit fixes account for
+25 of the integration tests and 8 of the unit tests — §6u through §6x.
 
 ```bash
 JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw test          # ~10s, no database
@@ -233,7 +233,7 @@ what would bite first.
 
 ---
 
-## 0.2a Defects found by audit, 2026-09-02 — 7 of 11 fixed
+## 0.2a Defects found by audit, 2026-09-02 — 9 of 11 fixed
 
 §0.2 is work *not started*. This section is different: it is a list of things
 that are **wrong in code that already shipped**, found by reading the packages
@@ -270,8 +270,8 @@ against it; each now says what closed it. Findings 6–11 are untouched.
 | 3 credit double-spend | **Fixed** — §6u |
 | 4 loyalty points | **Fixed** — §6v |
 | 5 promo redemption | **Fixed** — §6u, migration `phase_ap` |
-| 6 no bean validation | Open |
-| 7 409 for bad input | Open |
+| 6 no bean validation | **Fixed** — §6x |
+| 7 409 for bad input | **Fixed** — §6x |
 | 8 scheduler lock | **Fixed** — §6w, without needing Redis |
 | 9 auto-completion stall | **Fixed** — §6w |
 | 10 perimeter-only tests | Open — twenty tests better than it was |
@@ -400,7 +400,7 @@ coach — cannot happen. `chk_promo_codes_scope_fields` in the schema requires
 the matching column for every scope. The schema is doing real work here; it is
 only redemption uniqueness that is missing.)*
 
-### 6. Nothing validates a request body
+### 6. Nothing validates a request body — FIXED (§6x)
 
 **109 `@RequestBody` parameters. Zero `@Valid`. Zero constraint annotations
 anywhere in `src/main/java`.**
@@ -417,7 +417,7 @@ This is the common root of finding 1's NPE and of most of what an input-fuzzing
 pass would turn up. The starter being already on the classpath makes the fix
 purely additive.
 
-### 7. Malformed input answers 409, not 400
+### 7. Malformed input answers 409, not 400 — FIXED (§6x)
 
 **31 sites**, e.g. `HealthMetricServiceImpl:45`, `RegistrationValidator:64,68`,
 `CoachPackageServiceImpl:111,114`, `SpecialtyServiceImpl:41`.
@@ -501,9 +501,9 @@ small, local fixes.~~ **Done — §6u.** ~~2 is the largest and needs a decision
 the answer was neither: a delta for plain movement, a row lock only where the
 new balance depends on the old.** ~~9 is five lines.~~ **Done — §6w, and it was
 five lines.**
-6 and 7 are broad but mechanical and are what remains worth doing. ~~8 is
-already inside the Redis decision in §0.2.5.~~ **Done — §6w, and it did not need
-Redis after all.** 10 and 11 are programmes of work, not fixes.
+~~6 and 7 are broad but mechanical and are what remains worth doing.~~ **Done —
+§6x.** ~~8 is already inside the Redis decision in §0.2.5.~~ **Done — §6w, and it
+did not need Redis after all.** 10 and 11 are programmes of work, not fixes.
 
 Nothing in this list touches the 360 tour.
 
@@ -2484,6 +2484,105 @@ one throws from inside the job and then checks the lock is still takeable.
 > the edit landed before trusting the run — `grep` for the marker.
 
 **Tests: 342 unit + 52 integration, 0 failures.**
+
+
+### 6x. Phase 4 of the audit fixes (2026-09-02) — §0.2a 6 and 7
+
+Input validation and what each failure answers. One fix seen from two sides, so
+they were done together. No migration.
+
+#### The line between 400 and 409
+
+Forty conditions meaning "your request is malformed" answered **409**, which
+says the opposite: the request was fine and the world was not. A caller could
+not tell "you sent nothing" from "that slot is already taken", so nothing could
+decide whether retrying unchanged had any hope.
+
+`BadRequestException` → 400 now exists, and the rule for which is which is
+stated in its javadoc and enforced by choosing carefully rather than by pattern:
+
+| | |
+|---|---|
+| **400** | decided by the request body **alone** — it can never succeed as written |
+| **409** | needs stored state to know — it would have succeeded a moment ago |
+
+That rule is why *"stars must be between 1 and 5"* became a 400 while *"reversal
+amount must be between 0 and the amount still owed"* stayed a 409: the second
+one's bound comes from the database. Same for *"only a waiting entry can be
+left"* and *"gender must be set to compute BMR"* — both read stored state, both
+stayed. **Forty converted, five deliberately not.**
+
+#### Validation that actually runs
+
+`@Valid` on all **110** request bodies, and constraints on the DTOs behind the
+money and identity paths — booking, package, membership, payment, promo,
+rating, health, loyalty, specialty. `spring-boot-starter-validation` was already
+a declared dependency; it had simply never been used.
+
+Most constraints **mirror a check the service already made**, so they change no
+behaviour — they move the rejection earlier, state it once instead of three
+times, and make it consistent. The service checks stay as defence in depth.
+
+Two are genuinely new and deliberate:
+
+- **`weightKg` and `heightCm` are now bounded** (20–500kg, 50–270cm). The
+  service required them to be *present* and never checked they were *plausible*,
+  so a negative weight computed and stored a nonsense BMR. The bounds are wide
+  on purpose: they exclude nonsense, not unusual people.
+- **`discountValue` must be positive.** A negative discount is a surcharge.
+
+**Not yet constrained:** roughly eighty further request DTOs carry `@Valid` but
+no annotations, which is a harmless no-op. Adding them is additive and can
+happen in batches; the plumbing that makes them mean anything is what landed
+here.
+
+#### Two bugs found by writing the tests
+
+Neither was on the audit list; both are the same shape as things already fixed.
+
+- **A rate limiter answering 409.** `FitnessConnectionController.limit` threw
+  `ConflictException` for "too many attempts". `TooManyRequestsException`
+  already existed and `GlobalExceptionHandler` already mapped it — with a
+  comment saying a limiter's refusal must never be mistaken for the failure it
+  was protecting against. This was the one caller not using it, so a client
+  backing off on 429 saw a 409 and had no reason to wait.
+
+- **The right path with the wrong verb returned 500.** A draft test posted to a
+  GET-only path and got a server error. Spring raises
+  `HttpRequestMethodNotSupportedException`, nothing handled it, and the
+  catch-all reported the caller's mistake as a server fault while logging a
+  stack trace per hit. This is *identical* to the `NoResourceFoundException`
+  case fixed earlier for unmapped URLs — that one was fixed and this one was
+  left, because nothing had ever tried the wrong verb on a real path. Now 405.
+
+`HttpMessageNotReadableException` got the same treatment: malformed JSON was a
+500 and is now a 400.
+
+#### Ownership runs before validation, and that is the right way round
+
+Worth knowing before writing the next test here. A draft expected a 400 on the
+body of a request naming a booking that did not exist, and got a **404** —
+`OwnershipGuard` answers before the controller's parameters are bound. That
+ordering is correct: a caller who cannot see a resource should not be able to
+probe its request schema. A test that wants to reach the validator needs a
+resource the caller actually owns.
+
+#### Verification
+
+Nine new tests. `ErrorStatusContractTest` (6 unit) pins what each failure
+answers. `RequestValidationIT` (5) proves it over real HTTP — necessary,
+because a handler unit test cannot show that `@Valid` is wired, that the
+validator is on the classpath, or that Spring raises before the controller
+body runs. Adding `@Valid` to 110 parameters and never checking one over the
+wire is exactly how the starter came to be a dependency nothing used.
+
+**Verified able to fail:** removing `@Valid` from `createBooking` makes
+`missingRequiredFieldIs400` return **404** — the null slot id travels all the
+way to "slot not found". That is the old behaviour, and a fair summary of why
+it was worth changing: the caller was told the slot did not exist when what
+they had actually done was fail to name one.
+
+**Tests: 349 unit + 57 integration, 0 failures.**
 
 ---
 

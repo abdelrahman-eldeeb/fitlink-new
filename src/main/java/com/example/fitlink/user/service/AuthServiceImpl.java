@@ -5,6 +5,7 @@ import com.example.fitlink.common.validation.StoredDocumentPolicy;
 import com.example.fitlink.certification.model.CoachCertification;
 import com.example.fitlink.certification.repository.CoachCertificationRepository;
 import com.example.fitlink.certification.service.NutritionEligibility;
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.model.ApprovalStatus;
@@ -260,15 +261,15 @@ public class AuthServiceImpl implements AuthService {
      */
     private void validateCoachRegistration(RegisterCoachRequest request) {
         if (request.trainingHistory() == null || request.trainingHistory().isEmpty())
-            throw new ConflictException("Add at least one place you have trained.");
+            throw new BadRequestException("Add at least one place you have trained.");
         if (request.certificationPdf() == null || request.certificationPdf().isBlank())
-            throw new ConflictException("A certification document is required.");
+            throw new BadRequestException("A certification document is required.");
         // Search, recommendations and fitness-goal matching all rank on
         // specialties, so a coach without any is invisible to the very features
         // meant to surface them. Required here rather than left to the profile
         // screen, where it would be optional forever in practice.
         if (request.specialtyIds() == null || request.specialtyIds().isEmpty())
-            throw new ConflictException("Select at least one specialty.");
+            throw new BadRequestException("Select at least one specialty.");
         if (request.isIndependent() == null)
             throw new ConflictException("Tell us whether you are affiliated with a gym.");
 

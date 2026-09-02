@@ -1,5 +1,6 @@
 package com.example.fitlink.user.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.common.audit.AuditLog;
 import com.example.fitlink.user.dto.GoogleAuthDtos.GoogleSignInRequest;
 import com.example.fitlink.user.dto.GoogleAuthDtos.GoogleSignInResponse;
@@ -38,12 +39,12 @@ public class AuthController {
     private final LoginRateLimiter loginRateLimiter;
     private final AuditLog auditLog;
 
-    /** US-01a. @RequestBody deserializes the incoming JSON into a
+    /** US-01a. @Valid @RequestBody deserializes the incoming JSON into a
      *  RegisterClientRequest record automatically (Jackson, pulled in by
      *  spring-boot-starter-web, handles this). */
     @PostMapping("/register/client")
     public ResponseEntity<AuthenticatedResponse> registerClient(
-            @RequestBody RegisterClientRequest request, HttpServletRequest http) {
+            @Valid @RequestBody RegisterClientRequest request, HttpServletRequest http) {
         // 201 Created is the correct status for "a new resource now exists" -
         // not 200, which implies "here's something that already existed."
         // Signing in as part of registering saves an immediate second round
@@ -55,7 +56,7 @@ public class AuthController {
     /** US-01b */
     @PostMapping("/register/coach")
     public ResponseEntity<AuthenticatedResponse> registerCoach(
-            @RequestBody RegisterCoachRequest request, HttpServletRequest http) {
+            @Valid @RequestBody RegisterCoachRequest request, HttpServletRequest http) {
         // A coach signs in immediately even though their profile is PENDING —
         // they need a session in order to see that it is pending.
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -73,7 +74,7 @@ public class AuthController {
      */
     @PostMapping("/google")
     public ResponseEntity<GoogleSignInResponse> googleSignIn(
-            @RequestBody GoogleSignInRequest request) {
+            @Valid @RequestBody GoogleSignInRequest request) {
         return ResponseEntity.ok(googleAuthService.signIn(request.idToken()));
     }
 
@@ -87,7 +88,7 @@ public class AuthController {
      */
     @PostMapping("/google/session")
     public ResponseEntity<AuthenticatedResponse> googleSession(
-            @RequestBody GoogleSignInRequest request, HttpServletRequest http) {
+            @Valid @RequestBody GoogleSignInRequest request, HttpServletRequest http) {
         GoogleSignInResponse result = googleAuthService.signIn(request.idToken());
         if (result.user() == null) {
             // Not an error the client can fix by retrying — it has to finish
@@ -104,7 +105,7 @@ public class AuthController {
      * the deliberate opposite of a silent merge.
      */
     @PostMapping("/google/link")
-    public ResponseEntity<UserResponse> linkGoogle(@RequestBody LinkGoogleRequest request,
+    public ResponseEntity<UserResponse> linkGoogle(@Valid @RequestBody LinkGoogleRequest request,
                                                    HttpServletRequest http) {
         // Throttled for the same reason as login: this endpoint verifies a
         // password, so leaving it open would just move the guessing here.
@@ -119,7 +120,7 @@ public class AuthController {
      *  different lookup key when the account isn't using Google. */
     @PostMapping("/login/password")
     public ResponseEntity<AuthenticatedResponse> loginWithPassword(
-            @RequestBody PasswordLoginRequest request, HttpServletRequest http) {
+            @Valid @RequestBody PasswordLoginRequest request, HttpServletRequest http) {
         return ResponseEntity.ok(sessionIssuer.issue(
                 rateLimited(request.email(), http,
                         () -> authService.loginWithPassword(request.email(), request.password())),
@@ -163,7 +164,7 @@ public class AuthController {
     /** Admin-only endpoint to create another admin account directly.
      *  No approval flow, no DOB/gender required - just email + password. */
     @PostMapping("/admin/admins")
-    public ResponseEntity<UserResponse> createAdmin(@RequestBody CreateAdminRequest request) {
+    public ResponseEntity<UserResponse> createAdmin(@Valid @RequestBody CreateAdminRequest request) {
         return ResponseEntity.ok(authService.createAdmin(request));
     }
 }

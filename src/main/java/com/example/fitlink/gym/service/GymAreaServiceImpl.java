@@ -1,5 +1,6 @@
 package com.example.fitlink.gym.service;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.common.validation.StoredUrlPolicy;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
@@ -129,7 +130,7 @@ class GymAreaController {
 
     @PostMapping
     public ResponseEntity<GymAreaResponse> add(
-            @PathVariable Long gymId, @RequestBody CreateGymAreaRequest request) {
+            @PathVariable Long gymId, @Valid @RequestBody CreateGymAreaRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.add(gymId, request));
     }
 
@@ -141,7 +142,7 @@ class GymAreaController {
 
     @PostMapping("/{areaId}/links")
     public ResponseEntity<GymAreaLinkResponse> addLink(
-            @PathVariable Long gymId, @PathVariable Long areaId, @RequestBody CreateGymAreaLinkRequest request) {
+            @PathVariable Long gymId, @PathVariable Long areaId, @Valid @RequestBody CreateGymAreaLinkRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.addLink(gymId, areaId, request));
     }
 

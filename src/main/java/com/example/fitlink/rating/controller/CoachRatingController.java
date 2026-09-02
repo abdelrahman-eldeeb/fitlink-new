@@ -1,5 +1,6 @@
 package com.example.fitlink.rating.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.rating.dto.RatingDtos.CoachRatingResponse;
 import com.example.fitlink.rating.dto.RatingDtos.ReviewEligibilityResponse;
 import com.example.fitlink.rating.dto.RatingDtos.SubmitCoachRatingRequest;
@@ -30,7 +31,7 @@ public class CoachRatingController {
     @PostMapping("/api/bookings/{bookingId}/rating")
     public ResponseEntity<CoachRatingResponse> submit(
             @PathVariable Long bookingId,
-            @RequestBody SubmitCoachRatingRequest request) {
+            @Valid @RequestBody SubmitCoachRatingRequest request) {
         Long client = sessionOwnership.requireOwnClientProfile(request.clientProfileId());
         return ResponseEntity.status(HttpStatus.CREATED).body(coachRatingService.submit(bookingId,
                 new SubmitCoachRatingRequest(client, request.stars(), request.reviewText())));

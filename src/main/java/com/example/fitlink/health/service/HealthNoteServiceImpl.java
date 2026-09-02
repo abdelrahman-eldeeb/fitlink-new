@@ -1,5 +1,6 @@
 package com.example.fitlink.health.service;
 
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.health.dto.HealthDtos.AddHealthNoteRequest;
@@ -35,7 +36,7 @@ public class HealthNoteServiceImpl implements HealthNoteService {
         try {
             noteType = NoteType.valueOf(request.noteType());
         } catch (IllegalArgumentException ex) {
-            throw new ConflictException("noteType must be INJURY or MEDICAL.");
+            throw new BadRequestException("noteType must be INJURY or MEDICAL.");
         }
 
         HealthNote note = healthNoteRepository.save(HealthNote.builder()

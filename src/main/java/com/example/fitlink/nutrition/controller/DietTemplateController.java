@@ -1,5 +1,6 @@
 package com.example.fitlink.nutrition.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.nutrition.dto.NutritionDtos.CreateDietTemplateRequest;
 import com.example.fitlink.nutrition.dto.NutritionDtos.DietTemplateResponse;
 import com.example.fitlink.nutrition.service.DietTemplateService;
@@ -25,7 +26,7 @@ public class DietTemplateController {
     @PostMapping
     public ResponseEntity<DietTemplateResponse> create(
             @PathVariable Long coachProfileId,
-            @RequestBody CreateDietTemplateRequest request) {
+            @Valid @RequestBody CreateDietTemplateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(templateService.create(coachProfileId, request));
     }
@@ -33,7 +34,7 @@ public class DietTemplateController {
     @PutMapping("/{templateId}")
     public ResponseEntity<DietTemplateResponse> update(
             @PathVariable Long coachProfileId, @PathVariable Long templateId,
-            @RequestBody CreateDietTemplateRequest request) {
+            @Valid @RequestBody CreateDietTemplateRequest request) {
         return ResponseEntity.ok(templateService.update(coachProfileId, templateId, request));
     }
 

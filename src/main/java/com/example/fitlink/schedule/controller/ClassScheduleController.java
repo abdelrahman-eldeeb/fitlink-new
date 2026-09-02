@@ -1,5 +1,6 @@
 package com.example.fitlink.schedule.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.auth.service.SessionOwnership;
 import com.example.fitlink.schedule.dto.ScheduleDtos.*;
 import com.example.fitlink.schedule.repository.ClassRegistrationRepository;
@@ -27,7 +28,7 @@ public class ClassScheduleController {
     @PostMapping("/api/gyms/{gymId}/classes")
     public ResponseEntity<ClassScheduleResponse> createClass(
             @PathVariable Long gymId,
-            @RequestBody CreateClassScheduleRequest request) {
+            @Valid @RequestBody CreateClassScheduleRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(classScheduleService.createClass(gymId, request));
     }
@@ -74,7 +75,7 @@ public class ClassScheduleController {
     @PostMapping("/api/classes/{classScheduleId}/registrations")
     public ResponseEntity<Void> register(
             @PathVariable Long classScheduleId,
-            @RequestBody RegisterForClassRequest request) {
+            @Valid @RequestBody RegisterForClassRequest request) {
         Long clientProfileId = sessionOwnership.requireOwnClientProfile(request.clientProfileId());
         classRegistrationService.register(classScheduleId, clientProfileId,
                 request.promoCode(), request.paymentMethod(), request.clientMembershipId());
@@ -116,7 +117,7 @@ public class ClassScheduleController {
     @PatchMapping("/api/gyms/{gymId}/classes/{classScheduleId}/assign-coach")
     public ResponseEntity<ClassScheduleResponse> assignCoach(
             @PathVariable Long gymId, @PathVariable Long classScheduleId,
-            @RequestBody AssignClassCoachRequest request) {
+            @Valid @RequestBody AssignClassCoachRequest request) {
         return ResponseEntity.ok(
                 classScheduleService.assignCoach(gymId, classScheduleId, request.coachProfileId()));
     }

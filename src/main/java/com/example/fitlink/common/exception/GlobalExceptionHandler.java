@@ -1,5 +1,6 @@
 package com.example.fitlink.common.exception;
 
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -62,6 +63,24 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of(404, "NOT_FOUND", "Not found."));
     }
 
+    /**
+     * The right path, the wrong verb -> HTTP 405.
+     *
+     * <p>Found by a validation test that used a GET-only path for a POST and got
+     * a <b>500</b>. Exactly the same shape as the NoResourceFoundException case
+     * above — Spring raises a specific exception, nothing handled it, and the
+     * catch-all reported the caller's mistake as a server fault while logging a
+     * stack trace per hit. That one was fixed for unmapped URLs and this one was
+     * left, because nothing had tried the wrong verb on a real path.
+     */
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleWrongMethod(
+            org.springframework.web.HttpRequestMethodNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .body(ErrorResponse.of(405, "METHOD_NOT_ALLOWED",
+                        ex.getMethod() + " is not supported for this path."));
+    }
+
     @ExceptionHandler(TooManyRequestsException.class)
     public ResponseEntity<ErrorResponse> handleTooManyRequests(TooManyRequestsException ex) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
@@ -75,9 +94,64 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of(503, "SERVICE_UNAVAILABLE", ex.getMessage()));
     }
 
+    /**
+     * A request that could never succeed as written -> HTTP 400.
+     *
+     * <p>See {@link BadRequestException} for why this is not 409. Above the
+     * generic handlers for the same reason the rate limiter is: a caller has to
+     * be able to tell "fix your request" from "try again later", and both used
+     * to arrive as the same status.
+     */
+    @ExceptionHandler(BadRequestException.class)
+    public ResponseEntity<ErrorResponse> handleBadRequest(BadRequestException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.of(400, "BAD_REQUEST", ex.getMessage()));
+    }
+
+    /**
+     * Bean-validation failures on an {@code @Valid @Valid @RequestBody} -> HTTP 400.
+     *
+     * <p>Nothing ever threw this before: {@code spring-boot-starter-validation}
+     * was a declared dependency that nothing used, so all 109 request bodies
+     * were unvalidated and every check was hand-written in a service (§0.2a 6).
+     *
+     * <p>The message names the offending fields, because "400 Bad Request" with
+     * no body is the least useful answer an API can give — the caller then has
+     * to guess which of a dozen fields it was. Field names are the API's own
+     * contract and safe to return; the rejected <em>values</em> are deliberately
+     * not echoed, since a request body can carry anything.
+     */
+    @ExceptionHandler(org.springframework.web.bind.MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> handleValidationFailure(
+            org.springframework.web.bind.MethodArgumentNotValidException ex) {
+        String detail = ex.getBindingResult().getFieldErrors().stream()
+                .map(e -> e.getField() + " " + e.getDefaultMessage())
+                .sorted()
+                .collect(java.util.stream.Collectors.joining("; "));
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.of(400, "BAD_REQUEST",
+                        detail.isBlank() ? "The request is not valid." : detail));
+    }
+
+    /**
+     * A body that is not readable at all -> HTTP 400.
+     *
+     * <p>Malformed JSON, or a value of the wrong type for its field. It used to
+     * reach the catch-all and be reported as a 500, which blames the server for
+     * the caller's syntax error and buries a real fault among them in the log.
+     */
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadableBody(
+            org.springframework.http.converter.HttpMessageNotReadableException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.of(400, "BAD_REQUEST",
+                        "The request body could not be read. Check that it is valid JSON "
+                        + "and that each field has the expected type."));
+    }
+
     /** Malformed input (e.g. an enum string that doesn't match any value) -> HTTP 400. */
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ErrorResponse> handleBadRequest(IllegalArgumentException ex) {
+    public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(ErrorResponse.of(400, "BAD_REQUEST", ex.getMessage()));
     }

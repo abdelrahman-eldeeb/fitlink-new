@@ -1,5 +1,6 @@
 package com.example.fitlink.gym.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.gym.dto.GymDtos.*;
 import com.example.fitlink.gym.service.GymService;
 import com.example.fitlink.user.dto.UserDtos.CoachProfileResponse;
@@ -35,12 +36,12 @@ public class GymController {
     @PatchMapping("/{gymId}/coaches/{coachProfileId}/session-share")
     public ResponseEntity<CoachProfileResponse> setCoachSessionShare(
             @PathVariable Long gymId, @PathVariable Long coachProfileId,
-            @RequestBody SetCoachSessionShareRequest request) {
+            @Valid @RequestBody SetCoachSessionShareRequest request) {
         return ResponseEntity.ok(coachService.setSessionShare(gymId, coachProfileId, request));
     }
 
     @PostMapping("/register")
-    public ResponseEntity<GymResponse> registerGym(@RequestBody RegisterGymRequest request) {
+    public ResponseEntity<GymResponse> registerGym(@Valid @RequestBody RegisterGymRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(gymService.registerGym(request));
     }
 
@@ -70,7 +71,7 @@ public class GymController {
     @PatchMapping("/{gymId}")
     public ResponseEntity<GymResponse> updateGym(
             @PathVariable Long gymId,
-            @RequestBody UpdateGymRequest request) {
+            @Valid @RequestBody UpdateGymRequest request) {
         return ResponseEntity.ok(gymService.updateGym(gymId, request));
     }
 

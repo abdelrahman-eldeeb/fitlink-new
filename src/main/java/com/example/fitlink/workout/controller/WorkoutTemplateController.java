@@ -1,5 +1,6 @@
 package com.example.fitlink.workout.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.workout.dto.WorkoutDtos.ApplyTemplateRequest;
 import com.example.fitlink.workout.dto.WorkoutDtos.CreateTemplateRequest;
 import com.example.fitlink.workout.dto.WorkoutDtos.TemplateResponse;
@@ -22,7 +23,7 @@ public class WorkoutTemplateController {
     @PostMapping("/api/coaches/{coachProfileId}/workout-templates")
     public ResponseEntity<TemplateResponse> createTemplate(
             @PathVariable Long coachProfileId,
-            @RequestBody CreateTemplateRequest request) {
+            @Valid @RequestBody CreateTemplateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(workoutTemplateService.createTemplate(coachProfileId, request));
     }
@@ -37,7 +38,7 @@ public class WorkoutTemplateController {
     public ResponseEntity<WorkoutPlanResponse> applyTemplateToBooking(
             @PathVariable Long coachProfileId,
             @PathVariable Long bookingId,
-            @RequestBody ApplyTemplateRequest request) {
+            @Valid @RequestBody ApplyTemplateRequest request) {
         return ResponseEntity.ok(workoutTemplateService.applyTemplateToBooking(coachProfileId, bookingId, request));
     }
 }

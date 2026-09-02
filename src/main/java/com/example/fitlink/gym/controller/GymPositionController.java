@@ -1,5 +1,6 @@
 package com.example.fitlink.gym.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.gym.dto.GymDtos.CreateGymPositionRequest;
 import com.example.fitlink.gym.dto.GymDtos.GymPositionResponse;
 import com.example.fitlink.gym.service.GymPositionService;
@@ -20,7 +21,7 @@ public class GymPositionController {
     @PostMapping("/api/gyms/{gymId}/positions")
     public ResponseEntity<GymPositionResponse> createPosition(
             @PathVariable Long gymId,
-            @RequestBody CreateGymPositionRequest request) {
+            @Valid @RequestBody CreateGymPositionRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(gymPositionService.createPosition(gymId, request));
     }
 

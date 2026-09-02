@@ -1,5 +1,6 @@
 package com.example.fitlink.user.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.user.dto.UserDtos.CoachProfileResponse;
 import com.example.fitlink.user.dto.UserDtos.UpdateCoachProfileRequest;
 import com.example.fitlink.user.dto.UserDtos.UpdateCoachSpecialtiesRequest;
@@ -74,14 +75,14 @@ public class CoachController {
     @PutMapping("/{coachProfileId}/specialties")
     public ResponseEntity<CoachProfileResponse> updateSpecialties(
             @PathVariable Long coachProfileId,
-            @RequestBody UpdateCoachSpecialtiesRequest request) {
+            @Valid @RequestBody UpdateCoachSpecialtiesRequest request) {
         return ResponseEntity.ok(coachService.updateSpecialties(coachProfileId, request));
     }
 
     @PutMapping("/{coachProfileId}/profile")
     public ResponseEntity<CoachProfileResponse> updateProfile(
             @PathVariable Long coachProfileId,
-            @RequestBody UpdateCoachProfileRequest request) {
+            @Valid @RequestBody UpdateCoachProfileRequest request) {
         return ResponseEntity.ok(coachService.updateProfile(coachProfileId, request));
     }
 

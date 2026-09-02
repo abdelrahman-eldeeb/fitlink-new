@@ -1,5 +1,6 @@
 package com.example.fitlink.workinghours.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.workinghours.dto.WorkingHoursDtos.*;
 import com.example.fitlink.workinghours.service.WorkingHoursService;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +25,7 @@ public class WorkingHoursController {
     @PutMapping("/api/coaches/{coachProfileId}/working-hours")
     public ResponseEntity<List<WorkingHoursResponse>> set(
             @PathVariable Long coachProfileId,
-            @RequestBody SetWorkingHoursRequest request) {
+            @Valid @RequestBody SetWorkingHoursRequest request) {
         return ResponseEntity.ok(workingHoursService.setWorkingHours(coachProfileId, request));
     }
 }

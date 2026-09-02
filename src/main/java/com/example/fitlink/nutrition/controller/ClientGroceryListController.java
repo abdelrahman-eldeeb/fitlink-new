@@ -1,5 +1,6 @@
 package com.example.fitlink.nutrition.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.nutrition.dto.GroceryDtos.CreateGroceryListRequestRequest;
 import com.example.fitlink.nutrition.dto.GroceryDtos.GroceryDayResponse;
 import com.example.fitlink.nutrition.dto.GroceryDtos.GroceryListRequestResponse;
@@ -50,7 +51,7 @@ public class ClientGroceryListController {
     @PatchMapping("/lists/{listId}/items/{itemId}/purchased")
     public ResponseEntity<GroceryListResponse> setItemPurchased(
             @PathVariable Long clientProfileId, @PathVariable Long listId,
-            @PathVariable Long itemId, @RequestBody SetItemPurchasedRequest request) {
+            @PathVariable Long itemId, @Valid @RequestBody SetItemPurchasedRequest request) {
         return ResponseEntity.ok(groceryService.setItemPurchased(
                 clientProfileId, listId, itemId, Boolean.TRUE.equals(request.purchased())));
     }
@@ -70,7 +71,7 @@ public class ClientGroceryListController {
     @PostMapping("/requests")
     public ResponseEntity<GroceryListRequestResponse> requestCoachList(
             @PathVariable Long clientProfileId,
-            @RequestBody CreateGroceryListRequestRequest request) {
+            @Valid @RequestBody CreateGroceryListRequestRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(groceryService.requestCoachList(clientProfileId, request));
     }

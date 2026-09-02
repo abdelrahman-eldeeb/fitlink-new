@@ -1,5 +1,6 @@
 package com.example.fitlink.qr.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.platform.repository.PlatformAccountRepository;
 import com.example.fitlink.qr.dto.QrDtos.*;
 import com.example.fitlink.qr.model.QrCredential;
@@ -106,7 +107,7 @@ public class QrAdminController {
      *  is refused *and recorded* rather than merely not found. */
     @PostMapping("/{publicId}/revoke")
     public ResponseEntity<AdminQrResponse> revoke(@PathVariable UUID publicId,
-                                                  @RequestBody(required = false) RevokeRequest request) {
+                                                  @Valid @RequestBody(required = false) RevokeRequest request) {
         String reason = request == null || request.reason() == null || request.reason().isBlank()
                 ? "Revoked by an administrator" : request.reason();
         return ResponseEntity.ok(toAdminResponse(credentialService.revoke(publicId, reason)));

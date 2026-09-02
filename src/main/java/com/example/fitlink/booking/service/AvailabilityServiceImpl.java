@@ -5,6 +5,7 @@ import com.example.fitlink.booking.model.AvailabilitySlot;
 import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
 import com.example.fitlink.sessiontype.service.SessionPricingResolver;
 import com.example.fitlink.workinghours.model.DeliveryMode;
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.penalty.service.PenaltyService;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
@@ -69,7 +70,7 @@ public class AvailabilityServiceImpl implements AvailabilityService {
             LocalTime start = request.startTime() != null ? request.startTime() : slot.getStartTime();
             LocalTime end   = request.endTime()   != null ? request.endTime()   : slot.getEndTime();
             if (!end.isAfter(start)) {
-                throw new ConflictException("End time must be after start time.");
+                throw new BadRequestException("End time must be after start time.");
             }
             if (!start.equals(slot.getStartTime())
                     && availabilitySlotRepository.existsByCoachIdAndSlotDateAndStartTimeAndMode(
@@ -84,7 +85,7 @@ public class AvailabilityServiceImpl implements AvailabilityService {
         if (request.maxClients() != null) {
             int max = request.maxClients();
             if (max < 1) {
-                throw new ConflictException("A slot has to seat at least one client.");
+                throw new BadRequestException("A slot has to seat at least one client.");
             }
             // Raising capacity is always safe. Lowering it below the people
             // already in would mean un-booking somebody.
@@ -120,7 +121,7 @@ public class AvailabilityServiceImpl implements AvailabilityService {
         try {
             mode = DeliveryMode.valueOf(requested.toUpperCase());
         } catch (IllegalArgumentException e) {
-            throw new ConflictException("Delivery mode must be IN_PERSON or ONLINE.");
+            throw new BadRequestException("Delivery mode must be IN_PERSON or ONLINE.");
         }
 
         if (gymAffiliated && mode == DeliveryMode.IN_PERSON) {

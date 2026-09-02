@@ -1,5 +1,6 @@
 package com.example.fitlink.promo.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.promo.dto.PromoDtos.PromoCodeValidationResponse;
 import com.example.fitlink.promo.dto.PromoDtos.PromoUsageStatsResponse;
 import com.example.fitlink.promo.dto.PromoDtos.ValidatePromoCodeRequest;
@@ -27,7 +28,7 @@ public class PromoRedemptionController {
      * but it costs nothing to pin.
      */
     @PostMapping("/api/promo-codes/validate")
-    public ResponseEntity<PromoCodeValidationResponse> validate(@RequestBody ValidatePromoCodeRequest request) {
+    public ResponseEntity<PromoCodeValidationResponse> validate(@Valid @RequestBody ValidatePromoCodeRequest request) {
         Long client = sessionOwnership.requireOwnClientProfile(request.clientProfileId());
         return ResponseEntity.ok(promoRedemptionService.validate(new ValidatePromoCodeRequest(
                 request.code(), request.coachProfileId(), request.gymId(), request.amount(), client)));

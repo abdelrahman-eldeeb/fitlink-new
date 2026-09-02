@@ -1,5 +1,7 @@
 package com.example.fitlink.pkg.service;
 
+import jakarta.validation.Valid;
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.pkg.model.SessionCountOption;
@@ -35,7 +37,7 @@ class SessionCountOptionServiceImpl {
     @Transactional
     SessionCountOption create(CreateSessionCountOptionRequest request) {
         if (request.sessionCount() == null || request.sessionCount() <= 0) {
-            throw new ConflictException("Session count must be a positive number.");
+            throw new BadRequestException("Session count must be a positive number.");
         }
         if (repo.existsBySessionCount(request.sessionCount())) {
             throw new ConflictException("A session-count option of " + request.sessionCount() + " already exists.");
@@ -50,7 +52,7 @@ class SessionCountOptionServiceImpl {
                 .orElseThrow(() -> new ResourceNotFoundException("Session-count option not found: " + id));
         if (request.sessionCount() != null) {
             if (request.sessionCount() <= 0) {
-                throw new ConflictException("Session count must be a positive number.");
+                throw new BadRequestException("Session count must be a positive number.");
             }
             option.setSessionCount(request.sessionCount());
         }
@@ -82,13 +84,13 @@ class SessionCountOptionController {
     }
 
     @PostMapping("/api/admin/session-count-options")
-    public ResponseEntity<SessionCountOption> create(@RequestBody CreateSessionCountOptionRequest request) {
+    public ResponseEntity<SessionCountOption> create(@Valid @RequestBody CreateSessionCountOptionRequest request) {
         return ResponseEntity.ok(service.create(request));
     }
 
     @PatchMapping("/api/admin/session-count-options/{id}")
     public ResponseEntity<SessionCountOption> update(
-            @PathVariable Long id, @RequestBody UpdateSessionCountOptionRequest request) {
+            @PathVariable Long id, @Valid @RequestBody UpdateSessionCountOptionRequest request) {
         return ResponseEntity.ok(service.update(id, request));
     }
 }

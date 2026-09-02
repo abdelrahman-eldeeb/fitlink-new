@@ -1,5 +1,6 @@
 package com.example.fitlink.common.hero;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,7 +48,7 @@ public class HeroSlideController {
     @Transactional
     public ResponseEntity<HeroSlideResponse> update(
             @PathVariable HeroSlot slot,
-            @RequestBody UpdateHeroSlideRequest request) {
+            @Valid @RequestBody UpdateHeroSlideRequest request) {
 
         HeroSlide slide = heroSlideRepository.findById(slot)
                 .orElseGet(() -> HeroSlide.builder().slot(slot).build());

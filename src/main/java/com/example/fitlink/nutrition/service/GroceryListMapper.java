@@ -1,5 +1,6 @@
 package com.example.fitlink.nutrition.service;
 
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.nutrition.dto.GroceryDtos.GroceryListRequestResponse;
 import com.example.fitlink.nutrition.dto.GroceryDtos.GroceryListResponse;
@@ -185,7 +186,7 @@ public class GroceryListMapper {
                 .filter(i -> i.name() != null && !i.name().isBlank())
                 .toList();
         if (kept.isEmpty()) {
-            throw new ConflictException("Add at least one item to this " + owner + ".");
+            throw new BadRequestException("Add at least one item to this " + owner + ".");
         }
         return IntStream.range(0, kept.size())
                 .mapToObj(i -> {
@@ -231,7 +232,7 @@ public class GroceryListMapper {
         try {
             return GroceryCategory.valueOf(raw.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
-            throw new ConflictException("Unknown category: " + raw);
+            throw new BadRequestException("Unknown category: " + raw);
         }
     }
 
@@ -240,7 +241,7 @@ public class GroceryListMapper {
         try {
             return PortionUnit.valueOf(raw.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
-            throw new ConflictException("Unknown unit: " + raw);
+            throw new BadRequestException("Unknown unit: " + raw);
         }
     }
 

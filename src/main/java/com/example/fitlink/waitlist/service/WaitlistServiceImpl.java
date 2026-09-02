@@ -1,5 +1,6 @@
 package com.example.fitlink.waitlist.service;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.booking.dto.BookingDtos.CreateBookingRequest;
 import com.example.fitlink.booking.event.SlotFreedEvent;
 import com.example.fitlink.booking.model.AvailabilitySlot;
@@ -314,7 +315,7 @@ class WaitlistController {
     @PostMapping("/{entryId}/confirm-slot")
     public ResponseEntity<Object> confirmSlotOffer(
             @PathVariable Long entryId, @RequestParam(required = false) Long clientProfileId,
-            @RequestBody ConfirmSlotOfferRequest request) {
+            @Valid @RequestBody ConfirmSlotOfferRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.confirmSlotOffer(
                 entryId, sessionOwnership.requireOwnClientProfile(clientProfileId), request));
     }
@@ -322,7 +323,7 @@ class WaitlistController {
     @PostMapping("/{entryId}/confirm-class")
     public ResponseEntity<Void> confirmClassOffer(
             @PathVariable Long entryId, @RequestParam(required = false) Long clientProfileId,
-            @RequestBody ConfirmClassOfferRequest request) {
+            @Valid @RequestBody ConfirmClassOfferRequest request) {
         service.confirmClassOffer(entryId, sessionOwnership.requireOwnClientProfile(clientProfileId),
                 request.promoCode(), request.paymentMethod(), request.clientMembershipId());
         return ResponseEntity.status(HttpStatus.CREATED).build();

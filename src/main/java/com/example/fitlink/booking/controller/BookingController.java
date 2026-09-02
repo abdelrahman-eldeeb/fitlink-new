@@ -1,5 +1,6 @@
 package com.example.fitlink.booking.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.booking.dto.BookingDtos.AttachCalendarEventRequest;
 import com.example.fitlink.booking.dto.BookingDtos.BookingResponse;
 import com.example.fitlink.booking.dto.BookingDtos.CompleteBookingRequest;
@@ -34,7 +35,7 @@ public class BookingController {
      * the class-registration hole, and the same fix.
      */
     @PostMapping
-    public ResponseEntity<BookingResponse> createBooking(@RequestBody CreateBookingRequest request) {
+    public ResponseEntity<BookingResponse> createBooking(@Valid @RequestBody CreateBookingRequest request) {
         Long client = sessionOwnership.requireOwnClientProfile(request.clientProfileId());
         return ResponseEntity.status(HttpStatus.CREATED).body(bookingService.createBooking(
                 new CreateBookingRequest(client, request.availabilitySlotId(), request.sessionType(),
@@ -47,7 +48,7 @@ public class BookingController {
     @PatchMapping("/{bookingId}/calendar-event")
     public ResponseEntity<BookingResponse> attachCalendarEvent(
             @PathVariable Long bookingId,
-            @RequestBody AttachCalendarEventRequest request) {
+            @Valid @RequestBody AttachCalendarEventRequest request) {
         return ResponseEntity.ok(bookingService.attachCalendarEvent(bookingId, request));
     }
 
@@ -103,7 +104,7 @@ public class BookingController {
     @PatchMapping("/{bookingId}/complete")
     public ResponseEntity<BookingResponse> complete(
             @PathVariable Long bookingId,
-            @RequestBody(required = false) CompleteBookingRequest request) {
+            @Valid @RequestBody(required = false) CompleteBookingRequest request) {
         Long actingCoach = sessionOwnership.requireOwnCoachProfile(null);
         // null only for an admin, who has no coach profile to act as and keeps
         // the explicit-addressing bypass they have everywhere else.
@@ -123,7 +124,7 @@ public class BookingController {
     public ResponseEntity<SessionNoteResponse> saveSessionNote(
             @PathVariable Long bookingId,
             @RequestParam(required = false) Long coachProfileId,
-            @RequestBody SaveSessionNoteRequest request) {
+            @Valid @RequestBody SaveSessionNoteRequest request) {
         return ResponseEntity.ok(bookingService.saveSessionNote(
                 bookingId, sessionOwnership.requireOwnCoachProfile(coachProfileId), request));
     }
@@ -149,7 +150,7 @@ public class BookingController {
 
     @PatchMapping("/{bookingId}/reassign-coach")
     public ResponseEntity<BookingResponse> reassignCoach(
-            @PathVariable Long bookingId, @RequestBody ReassignCoachRequest request) {
+            @PathVariable Long bookingId, @Valid @RequestBody ReassignCoachRequest request) {
         return ResponseEntity.ok(bookingService.reassignCoach(bookingId, request.coachProfileId()));
     }
 }

@@ -1,5 +1,6 @@
 package com.example.fitlink.admin.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.admin.dto.AdminDtos.*;
 import com.example.fitlink.admin.repository.DisputeRepository;
 import com.example.fitlink.admin.service.DisputeMapper;
@@ -22,13 +23,13 @@ public class DisputeController {
     // ── Existing endpoints ────────────────────────────────────────────────────
 
     @PostMapping("/api/disputes")
-    public ResponseEntity<DisputeResponse> raise(@RequestBody RaiseDisputeRequest request) {
+    public ResponseEntity<DisputeResponse> raise(@Valid @RequestBody RaiseDisputeRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(disputeService.raise(request));
     }
 
     @PatchMapping("/api/disputes/{disputeId}/resolve")
     public ResponseEntity<DisputeResponse> resolve(
-            @PathVariable Long disputeId, @RequestBody ResolveDisputeRequest request) {
+            @PathVariable Long disputeId, @Valid @RequestBody ResolveDisputeRequest request) {
         return ResponseEntity.ok(disputeService.resolve(disputeId, request));
     }
 
@@ -70,7 +71,7 @@ public class DisputeController {
     @PostMapping("/api/class-registrations/{classRegId}/dispute")
     public ResponseEntity<DisputeResponse> raiseClassDispute(
             @PathVariable Long classRegId,
-            @RequestBody RaiseDisputeRequest request) {
+            @Valid @RequestBody RaiseDisputeRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(disputeService.raiseForClass(classRegId, request));
     }
@@ -90,7 +91,7 @@ public class DisputeController {
     @PostMapping("/api/client-packages/{clientPackageId}/dispute")
     public ResponseEntity<DisputeResponse> raisePackageDispute(
             @PathVariable Long clientPackageId,
-            @RequestBody RaiseDisputeRequest request) {
+            @Valid @RequestBody RaiseDisputeRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(disputeService.raiseForPackage(clientPackageId, request));
     }
@@ -106,7 +107,7 @@ public class DisputeController {
     @PostMapping("/api/client-memberships/{clientMembershipId}/dispute")
     public ResponseEntity<DisputeResponse> raiseMembershipDispute(
             @PathVariable Long clientMembershipId,
-            @RequestBody RaiseDisputeRequest request) {
+            @Valid @RequestBody RaiseDisputeRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(disputeService.raiseForMembership(clientMembershipId, request));
     }

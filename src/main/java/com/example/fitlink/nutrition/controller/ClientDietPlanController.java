@@ -1,5 +1,6 @@
 package com.example.fitlink.nutrition.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.nutrition.dto.NutritionDtos.CreateDietPlanRequestRequest;
 import com.example.fitlink.nutrition.dto.NutritionDtos.DietDayResponse;
 import com.example.fitlink.nutrition.dto.NutritionDtos.DietPlanRequestResponse;
@@ -64,7 +65,7 @@ public class ClientDietPlanController {
     @PostMapping("/requests")
     public ResponseEntity<DietPlanRequestResponse> requestCoachPlan(
             @PathVariable Long clientProfileId,
-            @RequestBody CreateDietPlanRequestRequest request) {
+            @Valid @RequestBody CreateDietPlanRequestRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(dietPlanService.requestCoachPlan(clientProfileId, request));
     }

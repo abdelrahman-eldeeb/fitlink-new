@@ -1,5 +1,6 @@
 package com.example.fitlink.fitness.controller;
 
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.util.RateLimiter;
 import com.example.fitlink.fitness.dto.FitnessDtos.ConnectStartResponse;
@@ -147,13 +148,24 @@ public class FitnessConnectionController {
         try {
             return FitnessProviderType.valueOf(raw.trim().toUpperCase());
         } catch (IllegalArgumentException | NullPointerException e) {
-            throw new ConflictException("Unknown fitness provider: " + raw);
+            throw new BadRequestException("Unknown fitness provider: " + raw);
         }
     }
 
+    /**
+     * 429, not 409.
+     *
+     * <p>Found while sorting §0.2a 7: this is a rate limiter, and it was
+     * answering "conflict". `TooManyRequestsException` already existed and
+     * `GlobalExceptionHandler` already maps it, with a comment saying a
+     * limiter's refusal must never be mistaken for the failure it was
+     * protecting against — this was the one caller not using it. A client
+     * backing off on 429 saw a 409 and had no reason to wait.
+     */
     private void limit(String key, int max, Duration window) {
         if (!rateLimiter.tryAcquire(key, max, window)) {
-            throw new ConflictException("Too many attempts. Please wait a moment and try again.");
+            throw new com.example.fitlink.common.exception.TooManyRequestsException(
+                    "Too many attempts. Please wait a moment and try again.");
         }
     }
 

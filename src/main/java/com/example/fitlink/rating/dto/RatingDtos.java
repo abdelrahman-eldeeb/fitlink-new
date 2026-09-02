@@ -1,5 +1,6 @@
 package com.example.fitlink.rating.dto;
 
+import jakarta.validation.constraints.*;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -41,9 +42,18 @@ public final class RatingDtos {
             List<Long> reviewedGymIds
     ) {}
 
-    public record SubmitCoachRatingRequest(Long clientProfileId, Integer stars, String reviewText) {}
+    /** stars mirrors the 1..5 check the services already make; the constraint
+     *  states it once instead of three times, and rejects it before a
+     *  transaction opens. The service checks stay as defence in depth. */
+    public record SubmitCoachRatingRequest(
+            @NotNull Long clientProfileId,
+            @NotNull @Min(1) @Max(5) Integer stars,
+            @Size(max = 2000) String reviewText) {}
 
-    public record SubmitGymRatingRequest(Long clientProfileId, Integer stars, String reviewText) {}
+    public record SubmitGymRatingRequest(
+            @NotNull Long clientProfileId,
+            @NotNull @Min(1) @Max(5) Integer stars,
+            @Size(max = 2000) String reviewText) {}
 
     /** Whether this client still has their one written review left for each
      *  target. Stars are always allowed; only the prose is capped. */
@@ -80,7 +90,10 @@ public final class RatingDtos {
             LocalDateTime createdAt
     ) {}
 
-    public record SubmitPackageRatingRequest(Long clientProfileId, Integer stars, String reviewText) {}
+    public record SubmitPackageRatingRequest(
+            @NotNull Long clientProfileId,
+            @NotNull @Min(1) @Max(5) Integer stars,
+            @Size(max = 2000) String reviewText) {}
 
     public record PackageRatingResponse(
             Long id,

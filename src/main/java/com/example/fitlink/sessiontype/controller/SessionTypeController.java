@@ -1,5 +1,6 @@
 package com.example.fitlink.sessiontype.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.sessiontype.dto.SessionTypeDtos.*;
 import com.example.fitlink.sessiontype.service.SessionTypeService;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +21,7 @@ public class SessionTypeController {
     }
 
     @PostMapping("/api/admin/session-types")
-    public ResponseEntity<SessionTypeResponse> create(@RequestBody CreateSessionTypeRequest req) {
+    public ResponseEntity<SessionTypeResponse> create(@Valid @RequestBody CreateSessionTypeRequest req) {
         return ResponseEntity.ok(sessionTypeService.create(req));
     }
 
@@ -31,7 +32,7 @@ public class SessionTypeController {
 
     @PutMapping("/api/coaches/{coachProfileId}/pricing")
     public ResponseEntity<List<PricingResponse>> setCoachPricing(
-            @PathVariable Long coachProfileId, @RequestBody SetPricingRequest req) {
+            @PathVariable Long coachProfileId, @Valid @RequestBody SetPricingRequest req) {
         return ResponseEntity.ok(sessionTypeService.setCoachPricing(coachProfileId, req));
     }
 
@@ -42,7 +43,7 @@ public class SessionTypeController {
 
     @PutMapping("/api/gyms/{gymId}/pricing")
     public ResponseEntity<List<PricingResponse>> setGymPricing(
-            @PathVariable Long gymId, @RequestBody SetPricingRequest req) {
+            @PathVariable Long gymId, @Valid @RequestBody SetPricingRequest req) {
         return ResponseEntity.ok(sessionTypeService.setGymPricing(gymId, req));
     }
 }

@@ -1,5 +1,6 @@
 package com.example.fitlink.pkg.service;
 
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.util.ApprovalGate;
@@ -108,10 +109,10 @@ public class CoachPackageServiceImpl implements CoachPackageService {
         // comparable to an in-person one on price, so refusing it was costing
         // coaches the sale rather than protecting anything.
         if (type == PackageType.SESSION_COUNT && request.sessionCount() == null) {
-            throw new ConflictException("Session count is required for a session-count package.");
+            throw new BadRequestException("Session count is required for a session-count package.");
         }
         if (type == PackageType.TIME_BASED && request.durationDays() == null) {
-            throw new ConflictException("Duration in days is required for a time-based package.");
+            throw new BadRequestException("Duration in days is required for a time-based package.");
         }
 
         return coachPackageRepository.save(CoachPackage.builder()

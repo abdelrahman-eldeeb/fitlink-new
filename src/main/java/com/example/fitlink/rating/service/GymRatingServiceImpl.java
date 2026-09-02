@@ -1,5 +1,6 @@
 package com.example.fitlink.rating.service;
 
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
@@ -61,7 +62,7 @@ public class GymRatingServiceImpl implements GymRatingService {
             throw new ConflictException("This class has already been rated.");
         }
         if (request.stars() == null || request.stars() < 1 || request.stars() > 5) {
-            throw new ConflictException("Stars must be between 1 and 5.");
+            throw new BadRequestException("Stars must be between 1 and 5.");
         }
 
         ClientProfile client = clientProfileRepository.findById(request.clientProfileId())
@@ -153,7 +154,7 @@ public class GymRatingServiceImpl implements GymRatingService {
             throw new ConflictException("This membership has already been rated.");
         }
         if (request.stars() == null || request.stars() < 1 || request.stars() > 5) {
-            throw new ConflictException("Stars must be between 1 and 5.");
+            throw new BadRequestException("Stars must be between 1 and 5.");
         }
 
         ClientProfile client = clientProfileRepository.findById(request.clientProfileId())

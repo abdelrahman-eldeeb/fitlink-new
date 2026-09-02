@@ -1,5 +1,6 @@
 package com.example.fitlink.pkg.dto;
 
+import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -44,7 +45,7 @@ public final class PackageDtos {
     /** randomCoach — client picked "Random" instead of this specific package's
      *  coach; the purchase still uses coachPackageId's price/session-count as
      *  the template, but the gym needs to confirm/assign the coach afterward. */
-    public record PurchasePackageRequest(Long clientProfileId, Long coachPackageId, String promoCode,
+    public record PurchasePackageRequest(@NotNull Long clientProfileId, @NotNull Long coachPackageId, String promoCode,
             Boolean randomCoach,
             /** "VISA" | "CASH". Defaults to VISA when omitted. */
             String paymentMethod) {}

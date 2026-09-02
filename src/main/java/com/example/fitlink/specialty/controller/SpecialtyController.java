@@ -1,5 +1,6 @@
 package com.example.fitlink.specialty.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.specialty.dto.SpecialtyDtos.CreateSpecialtyRequest;
 import com.example.fitlink.specialty.dto.SpecialtyDtos.UpdateSpecialtyRequest;
 import com.example.fitlink.specialty.model.Specialty;
@@ -28,13 +29,13 @@ public class SpecialtyController {
     }
 
     @PostMapping("/api/admin/specialties")
-    public ResponseEntity<Specialty> create(@RequestBody CreateSpecialtyRequest request) {
+    public ResponseEntity<Specialty> create(@Valid @RequestBody CreateSpecialtyRequest request) {
         return ResponseEntity.ok(specialtyService.create(request));
     }
 
     @PatchMapping("/api/admin/specialties/{specialtyId}")
     public ResponseEntity<Specialty> update(
-            @PathVariable Long specialtyId, @RequestBody UpdateSpecialtyRequest request) {
+            @PathVariable Long specialtyId, @Valid @RequestBody UpdateSpecialtyRequest request) {
         return ResponseEntity.ok(specialtyService.update(specialtyId, request));
     }
 }

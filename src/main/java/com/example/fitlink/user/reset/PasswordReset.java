@@ -1,5 +1,6 @@
 package com.example.fitlink.user.reset;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.provider.email.EmailProvider;
@@ -323,7 +324,7 @@ class PasswordResetController {
 
     @PostMapping("/forgot-password")
     public ResponseEntity<ForgotPasswordResponse> forgotPassword(
-            @RequestBody ForgotPasswordRequest request,
+            @Valid @RequestBody ForgotPasswordRequest request,
             jakarta.servlet.http.HttpServletRequest http) {
         // Every call here mints a token and (in production) sends an email, so
         // an unthrottled endpoint is both a way to mail-bomb somebody and a way
@@ -338,7 +339,7 @@ class PasswordResetController {
 
     @PostMapping("/reset-password")
     public ResponseEntity<Void> resetPassword(
-            @RequestBody ResetPasswordRequest request) {
+            @Valid @RequestBody ResetPasswordRequest request) {
         resetService.resetPassword(request.token(), request.newPassword());
         return ResponseEntity.ok().build();
     }

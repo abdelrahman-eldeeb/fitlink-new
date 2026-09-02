@@ -1,5 +1,6 @@
 package com.example.fitlink.workout.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.workout.dto.WorkoutDtos.CreateWorkoutPlanRequest;
 import com.example.fitlink.workout.dto.WorkoutDtos.WorkoutPlanResponse;
 import com.example.fitlink.workout.service.WorkoutPlanService;
@@ -18,7 +19,7 @@ public class WorkoutPlanController {
     public ResponseEntity<WorkoutPlanResponse> assignOrUpdatePlan(
             @PathVariable Long coachProfileId,
             @PathVariable Long bookingId,
-            @RequestBody CreateWorkoutPlanRequest request) {
+            @Valid @RequestBody CreateWorkoutPlanRequest request) {
         return ResponseEntity.ok(workoutPlanService.assignOrUpdatePlan(coachProfileId, bookingId, request));
     }
 

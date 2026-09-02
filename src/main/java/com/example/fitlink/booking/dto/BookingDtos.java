@@ -1,5 +1,6 @@
 package com.example.fitlink.booking.dto;
 
+import jakarta.validation.constraints.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -13,10 +14,12 @@ public final class BookingDtos {
 
     /** US-05a — coach manually opens a slot. */
     public record CreateAvailabilitySlotRequest(
-            LocalDate slotDate,
-            LocalTime startTime,
-            LocalTime endTime,
-            Integer maxClients,  // null = 1, the individual-session default
+            @NotNull LocalDate slotDate,
+            @NotNull LocalTime startTime,
+            @NotNull LocalTime endTime,
+            // Mirrors "a slot has to seat at least one client" in
+            // AvailabilityServiceImpl. Null is still legal and still means 1.
+            @Positive Integer maxClients,  // null = 1, the individual-session default
             /**
              * "IN_PERSON" | "ONLINE"; null defaults to IN_PERSON.
              *
@@ -49,9 +52,9 @@ public final class BookingDtos {
 
     /** US-05a — client books an open slot. */
     public record CreateBookingRequest(
-            Long clientProfileId,
-            Long availabilitySlotId,
-            String sessionType, // "IN_PERSON" or "ONLINE"
+            @NotNull Long clientProfileId,
+            @NotNull Long availabilitySlotId,
+            @NotBlank String sessionType, // "IN_PERSON" or "ONLINE"
             // Client-side ESTIMATE only. The server resolves the real price from
             // the slot's coach and delivery mode (SessionPricingResolver) and
             // charges that; if this is present and disagrees, the booking is

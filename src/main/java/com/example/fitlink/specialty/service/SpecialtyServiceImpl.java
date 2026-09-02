@@ -1,5 +1,6 @@
 package com.example.fitlink.specialty.service;
 
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.specialty.dto.SpecialtyDtos.CreateSpecialtyRequest;
@@ -38,7 +39,7 @@ public class SpecialtyServiceImpl implements SpecialtyService {
     public Specialty create(CreateSpecialtyRequest request) {
         String name = request.name() == null ? "" : request.name().trim();
         if (name.isEmpty()) {
-            throw new ConflictException("Specialty name is required.");
+            throw new BadRequestException("Specialty name is required.");
         }
         if (specialtyRepository.existsByNameIgnoreCase(name)) {
             throw new ConflictException("A specialty named \"" + name + "\" already exists.");
@@ -54,7 +55,7 @@ public class SpecialtyServiceImpl implements SpecialtyService {
         if (request.name() != null) {
             String name = request.name().trim();
             if (name.isEmpty()) {
-                throw new ConflictException("Specialty name is required.");
+                throw new BadRequestException("Specialty name is required.");
             }
             specialty.setName(name);
         }

@@ -13,6 +13,7 @@ import com.example.fitlink.nutrition.model.DietTemplate;
 import com.example.fitlink.nutrition.model.DietTemplateItem;
 import com.example.fitlink.nutrition.model.MealType;
 import com.example.fitlink.nutrition.model.PortionUnit;
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import org.springframework.stereotype.Component;
 
@@ -134,7 +135,7 @@ public class DietPlanMapper {
                 .filter(i -> i.name() != null && !i.name().isBlank())
                 .toList();
         if (kept.isEmpty()) {
-            throw new ConflictException("Add at least one food to this " + owner + ".");
+            throw new BadRequestException("Add at least one food to this " + owner + ".");
         }
         return java.util.stream.IntStream.range(0, kept.size())
                 .mapToObj(i -> {
@@ -195,7 +196,7 @@ public class DietPlanMapper {
         try {
             return MealType.valueOf(raw.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
-            throw new ConflictException("Unknown meal: " + raw);
+            throw new BadRequestException("Unknown meal: " + raw);
         }
     }
 
@@ -204,7 +205,7 @@ public class DietPlanMapper {
         try {
             return PortionUnit.valueOf(raw.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
-            throw new ConflictException("Unknown portion unit: " + raw);
+            throw new BadRequestException("Unknown portion unit: " + raw);
         }
     }
 

@@ -1,5 +1,6 @@
 package com.example.fitlink.membership.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.membership.dto.MembershipDtos.ClientMembershipResponse;
 import com.example.fitlink.membership.dto.MembershipDtos.GymMembershipPurchaseResponse;
 import com.example.fitlink.membership.dto.MembershipDtos.PurchaseMembershipRequest;
@@ -24,7 +25,7 @@ public class ClientMembershipController {
      * purchase in their name. Pinned to the session.
      */
     @PostMapping("/api/client-memberships/purchase")
-    public ResponseEntity<ClientMembershipResponse> purchase(@RequestBody PurchaseMembershipRequest request) {
+    public ResponseEntity<ClientMembershipResponse> purchase(@Valid @RequestBody PurchaseMembershipRequest request) {
         Long client = sessionOwnership.requireOwnClientProfile(request.clientProfileId());
         return ResponseEntity.status(HttpStatus.CREATED).body(clientMembershipService.purchase(
                 new PurchaseMembershipRequest(client, request.membershipTierId(),

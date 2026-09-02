@@ -1,5 +1,6 @@
 package com.example.fitlink.invitation.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.invitation.dto.InvitationDtos.*;
 import com.example.fitlink.invitation.service.GymInvitationService;
 import lombok.RequiredArgsConstructor;
@@ -15,7 +16,7 @@ public class GymInvitationController {
 
     @PostMapping("/api/gyms/{gymId}/invitations")
     public ResponseEntity<InvitationResponse> send(@PathVariable Long gymId,
-                                                    @RequestBody SendInvitationRequest req) {
+                                                    @Valid @RequestBody SendInvitationRequest req) {
         return ResponseEntity.ok(invitationService.send(gymId, req));
     }
 
@@ -31,7 +32,7 @@ public class GymInvitationController {
 
     @PatchMapping("/api/invitations/{invitationId}/respond")
     public ResponseEntity<InvitationResponse> respond(@PathVariable Long invitationId,
-                                                       @RequestBody RespondInvitationRequest req) {
+                                                       @Valid @RequestBody RespondInvitationRequest req) {
         return ResponseEntity.ok(invitationService.respond(invitationId, req));
     }
 }

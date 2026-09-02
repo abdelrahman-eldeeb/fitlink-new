@@ -1,5 +1,6 @@
 package com.example.fitlink.gym.service;
 
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.notification.NotificationService;
@@ -71,10 +72,10 @@ public class CoachApplicationServiceImpl implements CoachApplicationService {
         try {
             decision = ApplicationStatus.valueOf(request.decision());
         } catch (IllegalArgumentException ex) {
-            throw new ConflictException("Decision must be ACCEPTED or REJECTED.");
+            throw new BadRequestException("Decision must be ACCEPTED or REJECTED.");
         }
         if (decision == ApplicationStatus.PENDING) {
-            throw new ConflictException("Decision must be ACCEPTED or REJECTED.");
+            throw new BadRequestException("Decision must be ACCEPTED or REJECTED.");
         }
 
         return decision == ApplicationStatus.ACCEPTED

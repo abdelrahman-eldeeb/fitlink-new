@@ -1,5 +1,6 @@
 package com.example.fitlink.rating.service;
 
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.rating.dto.RatingDtos.ModeratedReviewResponse;
@@ -71,7 +72,7 @@ public class ReviewModerationService {
                 r.setModerationStatus(status);
                 packageRatingRepository.save(r);
             }
-            default -> throw new ConflictException("Unknown review type: " + reviewType);
+            default -> throw new BadRequestException("Unknown review type: " + reviewType);
         }
     }
 }

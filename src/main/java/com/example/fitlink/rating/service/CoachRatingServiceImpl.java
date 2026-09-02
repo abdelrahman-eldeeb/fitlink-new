@@ -3,6 +3,7 @@ package com.example.fitlink.rating.service;
 import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.booking.model.BookingStatus;
 import com.example.fitlink.booking.repository.BookingRepository;
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
@@ -60,7 +61,7 @@ public class CoachRatingServiceImpl implements CoachRatingService {
             throw new ConflictException("This session has already been rated.");
         }
         if (request.stars() == null || request.stars() < 1 || request.stars() > 5) {
-            throw new ConflictException("Stars must be between 1 and 5.");
+            throw new BadRequestException("Stars must be between 1 and 5.");
         }
 
         ClientProfile client = clientProfileRepository.findById(request.clientProfileId())

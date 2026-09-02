@@ -1,5 +1,6 @@
 package com.example.fitlink.pkg.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.pkg.dto.PackageDtos.PackageCancellationDecisionRequest;
 import com.example.fitlink.pkg.dto.PackageDtos.PackageCancellationDecisionResponse;
 import com.example.fitlink.pkg.service.PackageCancellationService;
@@ -24,7 +25,7 @@ public class PackageCancellationController {
     @PatchMapping("/api/package-cancellations/{decisionId}/decide")
     public ResponseEntity<PackageCancellationDecisionResponse> decide(
             @PathVariable Long decisionId,
-            @RequestBody PackageCancellationDecisionRequest request) {
+            @Valid @RequestBody PackageCancellationDecisionRequest request) {
         return ResponseEntity.ok(packageCancellationService.decide(decisionId, request.decision()));
     }
 }

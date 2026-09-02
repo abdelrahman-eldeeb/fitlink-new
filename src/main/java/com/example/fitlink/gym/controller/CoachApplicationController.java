@@ -1,5 +1,6 @@
 package com.example.fitlink.gym.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.auth.service.SessionOwnership;
 import com.example.fitlink.gym.dto.GymDtos.CoachApplicationResponse;
 import com.example.fitlink.gym.dto.GymDtos.ReviewApplicationRequest;
@@ -39,7 +40,7 @@ public class CoachApplicationController {
     @PatchMapping("/api/applications/{applicationId}/review")
     public ResponseEntity<CoachApplicationResponse> review(
             @PathVariable Long applicationId,
-            @RequestBody ReviewApplicationRequest request) {
+            @Valid @RequestBody ReviewApplicationRequest request) {
         return ResponseEntity.ok(coachApplicationService.review(applicationId, request));
     }
 

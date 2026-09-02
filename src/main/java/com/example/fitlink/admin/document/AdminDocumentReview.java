@@ -1,8 +1,10 @@
 package com.example.fitlink.admin.document;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.certification.model.CoachCertification;
 import com.example.fitlink.certification.repository.CoachCertificationRepository;
 import com.example.fitlink.certification.service.NutritionEligibility;
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.health.model.HealthNote;
@@ -161,10 +163,10 @@ class AdminDocumentService {
         if (req.decision() == null ||
                 (!req.decision().equalsIgnoreCase("APPROVED")
                         && !req.decision().equalsIgnoreCase("REJECTED")))
-            throw new ConflictException("Decision must be APPROVED or REJECTED.");
+            throw new BadRequestException("Decision must be APPROVED or REJECTED.");
         if (req.decision().equalsIgnoreCase("REJECTED")
                 && (req.reason() == null || req.reason().isBlank()))
-            throw new ConflictException("A reason is required when rejecting a document.");
+            throw new BadRequestException("A reason is required when rejecting a document.");
     }
 }
 
@@ -196,14 +198,14 @@ class AdminDocumentController {
     @PatchMapping("/certification/{certId}/review")
     public ResponseEntity<PendingDocumentResponse> reviewCert(
             @PathVariable Long certId,
-            @RequestBody ReviewDocumentRequest request) {
+            @Valid @RequestBody ReviewDocumentRequest request) {
         return ResponseEntity.ok(documentService.reviewCert(certId, request));
     }
 
     @PatchMapping("/health-note/{noteId}/review")
     public ResponseEntity<PendingDocumentResponse> reviewNote(
             @PathVariable Long noteId,
-            @RequestBody ReviewDocumentRequest request) {
+            @Valid @RequestBody ReviewDocumentRequest request) {
         return ResponseEntity.ok(documentService.reviewNote(noteId, request));
     }
 }

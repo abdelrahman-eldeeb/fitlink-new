@@ -1,5 +1,6 @@
 package com.example.fitlink.payment.dto;
 
+import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 
 /** See ARCHITECTURE.md for why DTOs are separate from entities and why
@@ -12,7 +13,7 @@ public final class PaymentDtos {
     /** US-06 — client triggers payment for an already-confirmed booking.
      *  promoCode is optional (US-17). */
     public record InitiatePaymentRequest(
-            Long bookingId,
+            @NotNull Long bookingId,
             String paymobTransactionId,
             String promoCode
     ) {

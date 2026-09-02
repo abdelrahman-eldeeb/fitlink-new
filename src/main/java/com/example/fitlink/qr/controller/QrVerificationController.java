@@ -1,5 +1,6 @@
 package com.example.fitlink.qr.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.qr.dto.QrDtos.VerifyRequest;
 import com.example.fitlink.qr.dto.QrDtos.VerifyResponse;
 import com.example.fitlink.qr.service.QrVerificationService;
@@ -45,7 +46,7 @@ public class QrVerificationController {
      * so the authorisation check in QrCredentialService finally means something.
      */
     @PostMapping("/api/qr/verify")
-    public ResponseEntity<VerifyResponse> verify(@RequestBody VerifyRequest request,
+    public ResponseEntity<VerifyResponse> verify(@Valid @RequestBody VerifyRequest request,
                                                  @AuthenticationPrincipal AuthenticatedUser me,
                                                  HttpServletRequest http) {
         VerifyResponse response = verificationService.verifyAndSettle(

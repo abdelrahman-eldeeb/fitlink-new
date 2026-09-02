@@ -1,5 +1,6 @@
 package com.example.fitlink.appeal.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.appeal.dto.AppealDtos.*;
 import com.example.fitlink.appeal.service.AppealService;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +18,7 @@ public class AppealController {
 
     @PostMapping("/api/users/{userId}/appeals")
     public ResponseEntity<AppealResponse> submit(
-            @PathVariable Long userId, @RequestBody SubmitAppealRequest request) {
+            @PathVariable Long userId, @Valid @RequestBody SubmitAppealRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(appealService.submit(userId, request));
     }
 
@@ -35,7 +36,7 @@ public class AppealController {
 
     @PatchMapping("/api/admin/appeals/{appealId}/respond")
     public ResponseEntity<AppealResponse> respond(
-            @PathVariable Long appealId, @RequestBody RespondAppealRequest request) {
+            @PathVariable Long appealId, @Valid @RequestBody RespondAppealRequest request) {
         return ResponseEntity.ok(appealService.respond(appealId, request));
     }
 }

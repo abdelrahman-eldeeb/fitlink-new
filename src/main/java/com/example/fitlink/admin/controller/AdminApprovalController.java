@@ -1,5 +1,6 @@
 package com.example.fitlink.admin.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.admin.dto.AdminDtos.RejectRequest;
 import com.example.fitlink.admin.service.AdminApprovalService;
 import com.example.fitlink.gym.dto.GymDtos.GymResponse;
@@ -33,7 +34,7 @@ public class AdminApprovalController {
     @PatchMapping("/users/{userId}/status")
     public ResponseEntity<UserResponse> setUserStatus(
             @PathVariable Long userId,
-            @RequestBody com.example.fitlink.user.dto.UserDtos.SetUserStatusRequest request) {
+            @Valid @RequestBody com.example.fitlink.user.dto.UserDtos.SetUserStatusRequest request) {
         return ResponseEntity.ok(userService.setUserStatus(userId, request.status()));
     }
 
@@ -43,7 +44,7 @@ public class AdminApprovalController {
     @PatchMapping("/users/{userId}/suspend")
     public ResponseEntity<UserResponse> suspendUser(
             @PathVariable Long userId,
-            @RequestBody com.example.fitlink.user.dto.UserDtos.SuspendUserRequest request) {
+            @Valid @RequestBody com.example.fitlink.user.dto.UserDtos.SuspendUserRequest request) {
         return ResponseEntity.ok(userService.suspendUser(userId, request));
     }
 
@@ -60,7 +61,7 @@ public class AdminApprovalController {
 
     @PatchMapping("/coaches/{coachProfileId}/reject")
     public ResponseEntity<CoachProfileResponse> rejectCoach(
-            @PathVariable Long coachProfileId, @RequestBody RejectRequest request) {
+            @PathVariable Long coachProfileId, @Valid @RequestBody RejectRequest request) {
         return ResponseEntity.ok(adminApprovalService.rejectCoach(coachProfileId, request));
     }
 
@@ -68,7 +69,7 @@ public class AdminApprovalController {
     @PatchMapping("/coaches/{coachProfileId}/gym-revenue-share")
     public ResponseEntity<CoachProfileResponse> setGymRevenueShare(
             @PathVariable Long coachProfileId,
-            @RequestBody com.example.fitlink.admin.dto.AdminDtos.SetGymRevenueShareRequest request) {
+            @Valid @RequestBody com.example.fitlink.admin.dto.AdminDtos.SetGymRevenueShareRequest request) {
         return ResponseEntity.ok(adminApprovalService.setGymRevenueShare(coachProfileId, request));
     }
 
@@ -84,7 +85,7 @@ public class AdminApprovalController {
 
     @PatchMapping("/gyms/{gymId}/reject")
     public ResponseEntity<GymResponse> rejectGym(
-            @PathVariable Long gymId, @RequestBody RejectRequest request) {
+            @PathVariable Long gymId, @Valid @RequestBody RejectRequest request) {
         return ResponseEntity.ok(adminApprovalService.rejectGym(gymId, request));
     }
 }

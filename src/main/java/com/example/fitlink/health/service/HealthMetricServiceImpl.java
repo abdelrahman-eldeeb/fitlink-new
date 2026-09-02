@@ -1,5 +1,6 @@
 package com.example.fitlink.health.service;
 
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.health.dto.HealthDtos.HealthMetricResponse;
@@ -42,7 +43,7 @@ public class HealthMetricServiceImpl implements HealthMetricService {
     @Transactional
     public HealthMetricResponse logMetric(Long clientProfileId, LogHealthMetricRequest request) {
         if (request.weightKg() == null || request.heightCm() == null) {
-            throw new ConflictException("weightKg and heightCm are required.");
+            throw new BadRequestException("weightKg and heightCm are required.");
         }
 
         ClientProfile client = clientProfileRepository.findById(clientProfileId)
@@ -143,7 +144,7 @@ public class HealthMetricServiceImpl implements HealthMetricService {
         try {
             return ActivityLevel.valueOf(raw);
         } catch (IllegalArgumentException ex) {
-            throw new ConflictException("activityLevel must be one of: SEDENTARY, LIGHTLY_ACTIVE, "
+            throw new BadRequestException("activityLevel must be one of: SEDENTARY, LIGHTLY_ACTIVE, "
                     + "MODERATELY_ACTIVE, VERY_ACTIVE, EXTRA_ACTIVE.");
         }
     }

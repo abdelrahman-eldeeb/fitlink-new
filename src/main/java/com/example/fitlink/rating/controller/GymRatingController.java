@@ -1,5 +1,6 @@
 package com.example.fitlink.rating.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.rating.dto.RatingDtos.GymRatingResponse;
 import com.example.fitlink.rating.dto.RatingDtos.SubmitGymRatingRequest;
 import com.example.fitlink.rating.service.GymRatingService;
@@ -29,7 +30,7 @@ public class GymRatingController {
     @PostMapping("/api/class-registrations/{classRegistrationId}/rating")
     public ResponseEntity<GymRatingResponse> submit(
             @PathVariable Long classRegistrationId,
-            @RequestBody SubmitGymRatingRequest request) {
+            @Valid @RequestBody SubmitGymRatingRequest request) {
         Long client = sessionOwnership.requireOwnClientProfile(request.clientProfileId());
         return ResponseEntity.status(HttpStatus.CREATED).body(gymRatingService.submit(classRegistrationId,
                 new SubmitGymRatingRequest(client, request.stars(), request.reviewText())));
@@ -39,7 +40,7 @@ public class GymRatingController {
     @PostMapping("/api/client-memberships/{clientMembershipId}/rating")
     public ResponseEntity<GymRatingResponse> submitForMembership(
             @PathVariable Long clientMembershipId,
-            @RequestBody SubmitGymRatingRequest request) {
+            @Valid @RequestBody SubmitGymRatingRequest request) {
         Long client = sessionOwnership.requireOwnClientProfile(request.clientProfileId());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(gymRatingService.submitForMembership(clientMembershipId,

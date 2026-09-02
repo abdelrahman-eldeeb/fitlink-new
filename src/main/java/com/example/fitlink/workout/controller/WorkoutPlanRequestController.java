@@ -1,5 +1,6 @@
 package com.example.fitlink.workout.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.workout.dto.WorkoutDtos.CreateWorkoutPlanRequestRequest;
 import com.example.fitlink.workout.dto.WorkoutDtos.RequestableSessionResponse;
 import com.example.fitlink.workout.dto.WorkoutDtos.WorkoutPlanRequestResponse;
@@ -34,7 +35,7 @@ public class WorkoutPlanRequestController {
     @PostMapping("/api/clients/{clientProfileId}/workout-plan-requests/bookings/{bookingId}")
     public ResponseEntity<WorkoutPlanRequestResponse> request(
             @PathVariable Long clientProfileId, @PathVariable Long bookingId,
-            @RequestBody(required = false) CreateWorkoutPlanRequestRequest request) {
+            @Valid @RequestBody(required = false) CreateWorkoutPlanRequestRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(requestService.request(clientProfileId, bookingId, request));
     }

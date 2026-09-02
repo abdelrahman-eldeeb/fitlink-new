@@ -1,5 +1,6 @@
 package com.example.fitlink.promo.dto;
 
+import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -7,10 +8,13 @@ public final class PromoDtos {
     private PromoDtos() {}
 
     public record CreatePromoCodeRequest(
-            String code,
-            String discountType,
-            BigDecimal discountValue,
-            String scope,
+            @NotBlank @Size(max = 50) String code,
+            @NotBlank String discountType,
+            // A negative or zero discount is not a discount. The schema stores
+            // numeric(10,2), so the scale bound matches the column.
+            @NotNull @DecimalMin(value = "0.0", inclusive = false)
+            @Digits(integer = 8, fraction = 2) BigDecimal discountValue,
+            @NotBlank String scope,
             Long coachProfileId,
             Long gymId,
             LocalDateTime expiresAt
@@ -32,7 +36,7 @@ public final class PromoDtos {
     ) {}
 
     public record ValidatePromoCodeRequest(
-            String code,
+            @NotBlank @Size(max = 50) String code,
             Long coachProfileId,
             Long gymId,
             BigDecimal amount,

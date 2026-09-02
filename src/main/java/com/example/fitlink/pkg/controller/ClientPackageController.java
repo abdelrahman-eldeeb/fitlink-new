@@ -1,5 +1,6 @@
 package com.example.fitlink.pkg.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.pkg.dto.PackageDtos.AssignPackageCoachRequest;
 import com.example.fitlink.pkg.dto.PackageDtos.ClientPackageResponse;
 import com.example.fitlink.pkg.dto.PackageDtos.CoachPackageClientResponse;
@@ -23,7 +24,7 @@ public class ClientPackageController {
     /** Same as the membership purchase: no path variable, so the buyer was
      *  whoever the body claimed until this pinned it to the session. */
     @PostMapping("/api/client-packages/purchase")
-    public ResponseEntity<ClientPackageResponse> purchase(@RequestBody PurchasePackageRequest request) {
+    public ResponseEntity<ClientPackageResponse> purchase(@Valid @RequestBody PurchasePackageRequest request) {
         Long client = sessionOwnership.requireOwnClientProfile(request.clientProfileId());
         return ResponseEntity.status(HttpStatus.CREATED).body(clientPackageService.purchase(
                 new PurchasePackageRequest(client, request.coachPackageId(), request.promoCode(),
@@ -70,7 +71,7 @@ public class ClientPackageController {
 
     @PatchMapping("/api/client-packages/{clientPackageId}/assign-coach")
     public ResponseEntity<ClientPackageResponse> assignCoach(
-            @PathVariable Long clientPackageId, @RequestBody AssignPackageCoachRequest request) {
+            @PathVariable Long clientPackageId, @Valid @RequestBody AssignPackageCoachRequest request) {
         return ResponseEntity.ok(clientPackageService.assignCoach(clientPackageId, request.coachPackageId()));
     }
 }

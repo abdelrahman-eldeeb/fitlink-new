@@ -1,5 +1,6 @@
 package com.example.fitlink.loyalty.dto;
 
+import jakarta.validation.constraints.*;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -7,11 +8,11 @@ public final class LoyaltyDtos {
     private LoyaltyDtos() {}
 
     public record CreateLoyaltyPerkRequest(
-            String name,
-            String description,
-            Integer pointCost,
-            Integer redemptionLimit,
-            String scope,
+            @NotBlank @Size(max = 150) String name,
+            @Size(max = 500) String description,
+            @NotNull @Positive Integer pointCost,
+            @Positive Integer redemptionLimit,
+            @NotBlank String scope,
             Long coachProfileId,
             Long gymId
     ) {}

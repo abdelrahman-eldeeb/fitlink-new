@@ -1,5 +1,6 @@
 package com.example.fitlink.workout.service;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.booking.model.BookingStatus;
 import com.example.fitlink.booking.repository.BookingRepository;
@@ -126,7 +127,7 @@ class WorkoutLogController {
     public ResponseEntity<WorkoutLogResponse> submitLog(
             @PathVariable Long clientProfileId,
             @PathVariable Long bookingId,
-            @RequestBody SubmitWorkoutLogRequest request) {
+            @Valid @RequestBody SubmitWorkoutLogRequest request) {
         return ResponseEntity.ok(workoutLogService.submitLog(bookingId, clientProfileId, request));
     }
 

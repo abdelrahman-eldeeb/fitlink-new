@@ -1,5 +1,6 @@
 package com.example.fitlink.common.model;
 
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 
 /** How a package or membership was paid for. VISA is the simulated Paymob
@@ -17,7 +18,7 @@ public enum PaymentMethod {
         try {
             return valueOf(raw.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
-            throw new ConflictException("Unknown payment method: " + raw);
+            throw new BadRequestException("Unknown payment method: " + raw);
         }
     }
 }

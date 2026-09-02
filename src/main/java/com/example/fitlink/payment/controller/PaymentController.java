@@ -1,5 +1,6 @@
 package com.example.fitlink.payment.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.payment.dto.PaymentDtos.InitiatePaymentRequest;
 import com.example.fitlink.payment.dto.PaymentDtos.PaymentResponse;
 import com.example.fitlink.payment.service.PaymentService;
@@ -17,7 +18,7 @@ public class PaymentController {
 
     /** US-06 */
     @PostMapping
-    public ResponseEntity<PaymentResponse> pay(@RequestBody InitiatePaymentRequest request) {
+    public ResponseEntity<PaymentResponse> pay(@Valid @RequestBody InitiatePaymentRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(paymentService.pay(request));
     }
 

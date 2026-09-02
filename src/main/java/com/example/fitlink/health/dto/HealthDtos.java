@@ -1,5 +1,6 @@
 package com.example.fitlink.health.dto;
 
+import jakarta.validation.constraints.*;
 import java.time.LocalDateTime;
 
 /** See ARCHITECTURE.md for why DTOs are separate from entities and why
@@ -21,11 +22,15 @@ public final class HealthDtos {
      * are free text.
      */
     public record LogHealthMetricRequest(
-            Double weightKg,
-            Double heightCm,
-            String fitnessGoal,
+            // NEW BEHAVIOUR, deliberate: the service required these to be
+            // present and never checked they were plausible, so a negative
+            // weight computed and stored a nonsense BMR. The bounds are wide on
+            // purpose — they exclude nonsense, not unusual people.
+            @NotNull @DecimalMin("20.0") @DecimalMax("500.0") Double weightKg,
+            @NotNull @DecimalMin("50.0") @DecimalMax("270.0") Double heightCm,
+            @Size(max = 1000) String fitnessGoal,
             String activityLevel,
-            String medicalInfo
+            @Size(max = 2000) String medicalInfo
     ) {
     }
 
@@ -47,9 +52,9 @@ public final class HealthDtos {
 
     /** US-09a — noteType is "INJURY" or "MEDICAL". */
     public record AddHealthNoteRequest(
-            String noteType,
-            String description,
-            String pdfAttachment  // optional base64-encoded PDF
+            @NotBlank String noteType,
+            @NotBlank @Size(max = 2000) String description,
+            String pdfAttachment  // optional base64-encoded PDF; bounded by StoredDocumentPolicy
     ) {
     }
 

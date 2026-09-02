@@ -1,5 +1,6 @@
 package com.example.fitlink.rating.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.rating.dto.RatingDtos.PackageRatingResponse;
 import com.example.fitlink.rating.dto.RatingDtos.SubmitPackageRatingRequest;
 import com.example.fitlink.rating.service.PackageRatingService;
@@ -22,7 +23,7 @@ public class PackageRatingController {
     @PostMapping("/api/client-packages/{clientPackageId}/rating")
     public ResponseEntity<PackageRatingResponse> submit(
             @PathVariable Long clientPackageId,
-            @RequestBody SubmitPackageRatingRequest request) {
+            @Valid @RequestBody SubmitPackageRatingRequest request) {
         Long client = sessionOwnership.requireOwnClientProfile(request.clientProfileId());
         return ResponseEntity.status(HttpStatus.CREATED).body(packageRatingService.submit(clientPackageId,
                 new SubmitPackageRatingRequest(client, request.stars(), request.reviewText())));

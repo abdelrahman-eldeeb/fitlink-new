@@ -1,5 +1,6 @@
 package com.example.fitlink.user.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.user.dto.UserDtos.ClientProfileResponse;
 import com.example.fitlink.user.dto.UserDtos.UpdateClientFitnessGoalsRequest;
 import com.example.fitlink.user.dto.UserDtos.UpdateClientProfileRequest;
@@ -36,7 +37,7 @@ public class UserController {
     @PatchMapping("/{userId}/profile")
     public ResponseEntity<Void> updateBasicProfile(
             @PathVariable Long userId,
-            @RequestBody com.example.fitlink.user.dto.UserDtos.UpdateBasicProfileRequest request) {
+            @Valid @RequestBody com.example.fitlink.user.dto.UserDtos.UpdateBasicProfileRequest request) {
         userService.updateBasicProfile(userId, request);
         // 204 No Content: the update succeeded but there's nothing meaningful
         // to send back in the response body.
@@ -47,7 +48,7 @@ public class UserController {
     @PatchMapping("/{userId}/client-profile")
     public ResponseEntity<Void> updateClientProfile(
             @PathVariable Long userId,
-            @RequestBody UpdateClientProfileRequest request) {
+            @Valid @RequestBody UpdateClientProfileRequest request) {
         userService.updateClientProfile(userId, request);
         return ResponseEntity.noContent().build();
     }
@@ -56,7 +57,7 @@ public class UserController {
     @PutMapping("/{userId}/client-profile/fitness-goals")
     public ResponseEntity<ClientProfileResponse> updateClientFitnessGoals(
             @PathVariable Long userId,
-            @RequestBody UpdateClientFitnessGoalsRequest request) {
+            @Valid @RequestBody UpdateClientFitnessGoalsRequest request) {
         return ResponseEntity.ok(userService.updateClientFitnessGoals(userId, request));
     }
 }

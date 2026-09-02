@@ -1,5 +1,6 @@
 package com.example.fitlink.membership.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.membership.dto.MembershipDtos.CreateMembershipTierRequest;
 import com.example.fitlink.membership.dto.MembershipDtos.MembershipTierResponse;
 import com.example.fitlink.membership.service.MembershipTierService;
@@ -18,7 +19,7 @@ public class MembershipTierController {
 
     @PostMapping("/api/gyms/{gymId}/membership-tiers")
     public ResponseEntity<MembershipTierResponse> create(
-            @PathVariable Long gymId, @RequestBody CreateMembershipTierRequest request) {
+            @PathVariable Long gymId, @Valid @RequestBody CreateMembershipTierRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(membershipTierService.create(gymId, request));
     }
 

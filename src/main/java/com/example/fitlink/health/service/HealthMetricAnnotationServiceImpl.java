@@ -1,5 +1,6 @@
 package com.example.fitlink.health.service;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.health.dto.HealthDtos.AddHealthMetricAnnotationRequest;
@@ -90,7 +91,7 @@ class HealthMetricAnnotationController {
      */
     @PostMapping("/api/health-metrics/{healthMetricId}/annotations")
     public ResponseEntity<HealthMetricAnnotationResponse> addAnnotation(
-            @PathVariable Long healthMetricId, @RequestBody AddHealthMetricAnnotationRequest request) {
+            @PathVariable Long healthMetricId, @Valid @RequestBody AddHealthMetricAnnotationRequest request) {
         Long coach = sessionOwnership.requireOwnCoachProfile(request.coachProfileId());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(healthMetricAnnotationService.addAnnotation(healthMetricId,

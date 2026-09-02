@@ -1,5 +1,6 @@
 package com.example.fitlink.penalty.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.penalty.dto.PenaltyDtos.PenaltyBalanceResponse;
 import com.example.fitlink.penalty.dto.PenaltyDtos.PenaltyChargeResponse;
 import com.example.fitlink.penalty.service.PenaltyService;
@@ -24,7 +25,7 @@ public class PenaltyController {
     /** Simulated payment — flips unpaid charges to paid and zeroes the balance. */
     @PostMapping("/pay")
     public ResponseEntity<PenaltyBalanceResponse> payOff(
-            @PathVariable Long clientProfileId, @RequestBody PayPenaltyRequest request) {
+            @PathVariable Long clientProfileId, @Valid @RequestBody PayPenaltyRequest request) {
         request.requireVisa();
         return ResponseEntity.ok(penaltyService.payOff(clientProfileId, request.paymobTransactionId()));
     }
@@ -65,7 +66,7 @@ class GymPenaltyController {
     /** Settle what this gym owes, so its blocked actions unblock. */
     @PostMapping("/pay")
     public ResponseEntity<PenaltyBalanceResponse> payOff(
-            @PathVariable Long gymId, @RequestBody PayPenaltyRequest request) {
+            @PathVariable Long gymId, @Valid @RequestBody PayPenaltyRequest request) {
         request.requireVisa();
         return ResponseEntity.ok(penaltyService.payOffGym(gymId, request.paymobTransactionId()));
     }
@@ -104,7 +105,7 @@ class CoachPenaltyController {
     /** Settle what this coach owes, so their blocked actions unblock. */
     @PostMapping("/pay")
     public ResponseEntity<PenaltyBalanceResponse> payOff(
-            @PathVariable Long coachProfileId, @RequestBody PayPenaltyRequest request) {
+            @PathVariable Long coachProfileId, @Valid @RequestBody PayPenaltyRequest request) {
         request.requireVisa();
         return ResponseEntity.ok(penaltyService.payOffCoach(coachProfileId, request.paymobTransactionId()));
     }
@@ -122,7 +123,8 @@ class CoachPenaltyController {
  * not to a coach or gym), and letting credit clear it would be circular — the
  * credit balance is the debt.
  */
-record PayPenaltyRequest(String paymentMethod, String paymobTransactionId) {
+record PayPenaltyRequest(@jakarta.validation.constraints.NotBlank String paymentMethod,
+                         String paymobTransactionId) {
 
     /**
      * A settlement is a card charge like any other purchase here, so it needs

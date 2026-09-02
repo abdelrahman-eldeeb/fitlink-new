@@ -1,5 +1,6 @@
 package com.example.fitlink.penalty.service;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.notification.NotificationService;
@@ -230,7 +231,7 @@ class PenaltyAppealController {
 
     @PostMapping("/api/penalty-charges/{chargeId}/appeals")
     public ResponseEntity<PenaltyAppealResponse> submit(
-            @PathVariable Long chargeId, @RequestBody SubmitPenaltyAppealRequest request) {
+            @PathVariable Long chargeId, @Valid @RequestBody SubmitPenaltyAppealRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(penaltyAppealService.submit(chargeId, request));
     }
 
@@ -246,7 +247,7 @@ class PenaltyAppealController {
 
     @PatchMapping("/api/admin/penalty-appeals/{appealId}/respond")
     public ResponseEntity<PenaltyAppealResponse> respond(
-            @PathVariable Long appealId, @RequestBody RespondPenaltyAppealRequest request) {
+            @PathVariable Long appealId, @Valid @RequestBody RespondPenaltyAppealRequest request) {
         return ResponseEntity.ok(penaltyAppealService.respond(appealId, request));
     }
 }

@@ -1,5 +1,6 @@
 package com.example.fitlink.pkg.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.pkg.dto.PackageDtos.CoachPackageResponse;
 import com.example.fitlink.pkg.dto.PackageDtos.CreateCoachPackageRequest;
 import com.example.fitlink.pkg.service.CoachPackageService;
@@ -20,7 +21,7 @@ public class CoachPackageController {
     @PostMapping("/api/coaches/{coachProfileId}/packages")
     public ResponseEntity<CoachPackageResponse> create(
             @PathVariable Long coachProfileId,
-            @RequestBody CreateCoachPackageRequest request) {
+            @Valid @RequestBody CreateCoachPackageRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(coachPackageService.create(coachProfileId, request));
     }
 
@@ -50,7 +51,7 @@ public class CoachPackageController {
     public ResponseEntity<CoachPackageResponse> createForGymCoach(
             @PathVariable Long gymId,
             @PathVariable Long coachProfileId,
-            @RequestBody CreateCoachPackageRequest request) {
+            @Valid @RequestBody CreateCoachPackageRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(coachPackageService.createForGymCoach(gymId, coachProfileId, request));
     }

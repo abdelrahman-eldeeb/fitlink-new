@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.penalty.service.PenaltyService;
 import com.example.fitlink.workinghours.model.DeliveryMode;
@@ -78,11 +79,11 @@ public class WorkingHoursService {
             int maxClients = d.maxClientsPerSlot()   == null ? 1  : d.maxClientsPerSlot();
 
             if (!end.isAfter(start))
-                throw new ConflictException("A shift's end time must be after its start time.");
+                throw new BadRequestException("A shift's end time must be after its start time.");
             if (duration < 5 || duration > 480)
-                throw new ConflictException("Slot length must be between 5 and 480 minutes.");
+                throw new BadRequestException("Slot length must be between 5 and 480 minutes.");
             if (maxClients < 1)
-                throw new ConflictException("A slot has to seat at least one client.");
+                throw new BadRequestException("A slot has to seat at least one client.");
 
             return workingHoursRepo.save(WorkingHours.builder()
                     .coach(coach)

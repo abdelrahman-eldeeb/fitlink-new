@@ -1,5 +1,6 @@
 package com.example.fitlink.certification.service;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.common.validation.StoredDocumentPolicy;
 import com.example.fitlink.certification.model.CoachCertification;
 import com.example.fitlink.certification.repository.CoachCertificationRepository;
@@ -98,7 +99,7 @@ class CoachCertificationController {
     @Transactional
     public ResponseEntity<CertificationResponse> add(
             @PathVariable Long coachProfileId,
-            @RequestBody CreateCertificationRequest request) {
+            @Valid @RequestBody CreateCertificationRequest request) {
         CoachProfile coach = coachProfileRepository.findById(coachProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + coachProfileId));
         return ResponseEntity.status(HttpStatus.CREATED).body(service.add(coachProfileId, request, coach));

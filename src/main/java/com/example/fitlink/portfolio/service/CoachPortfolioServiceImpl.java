@@ -1,5 +1,6 @@
 package com.example.fitlink.portfolio.service;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.portfolio.model.CoachPortfolioPhoto;
@@ -71,7 +72,7 @@ class CoachPortfolioController {
 
     @PostMapping
     public ResponseEntity<PortfolioPhotoResponse> add(
-            @PathVariable Long coachProfileId, @RequestBody CreatePortfolioPhotoRequest request) {
+            @PathVariable Long coachProfileId, @Valid @RequestBody CreatePortfolioPhotoRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.add(coachProfileId, request));
     }
 

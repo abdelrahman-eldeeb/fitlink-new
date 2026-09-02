@@ -1,5 +1,6 @@
 package com.example.fitlink.inquiry.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.inquiry.dto.InquiryDtos.*;
 import com.example.fitlink.inquiry.service.CoachInquiryService;
 import lombok.RequiredArgsConstructor;
@@ -35,7 +36,7 @@ public class CoachInquiryController {
      */
     @PostMapping("/api/coaches/{coachProfileId}/inquiries")
     public ResponseEntity<InquiryResponse> send(@PathVariable Long coachProfileId,
-                                                 @RequestBody SendInquiryRequest req) {
+                                                 @Valid @RequestBody SendInquiryRequest req) {
         Long sender = sessionOwnership.requireOwnCoachProfile(coachProfileId);
         return ResponseEntity.ok(inquiryService.send(sender, req));
     }
@@ -54,7 +55,7 @@ public class CoachInquiryController {
      *  inquiryAnswerableBy is the check, as it is for a gym's invitation. */
     @PatchMapping("/api/inquiries/{inquiryId}/respond")
     public ResponseEntity<InquiryResponse> respond(@PathVariable Long inquiryId,
-                                                    @RequestBody RespondInquiryRequest req) {
+                                                    @Valid @RequestBody RespondInquiryRequest req) {
         return ResponseEntity.ok(inquiryService.respond(inquiryId, req));
     }
 }

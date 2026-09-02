@@ -1,5 +1,6 @@
 package com.example.fitlink.health.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.health.dto.HealthDtos.*;
 import com.example.fitlink.health.service.HealthMetricService;
 import com.example.fitlink.health.service.HealthNoteService;
@@ -22,7 +23,7 @@ public class HealthController {
     @PostMapping("/metrics")
     public ResponseEntity<HealthMetricResponse> logMetric(
             @PathVariable Long clientProfileId,
-            @RequestBody LogHealthMetricRequest request) {
+            @Valid @RequestBody LogHealthMetricRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(healthMetricService.logMetric(clientProfileId, request));
     }
@@ -37,7 +38,7 @@ public class HealthController {
     @PostMapping("/notes")
     public ResponseEntity<HealthNoteResponse> addNote(
             @PathVariable Long clientProfileId,
-            @RequestBody AddHealthNoteRequest request) {
+            @Valid @RequestBody AddHealthNoteRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(healthNoteService.addNote(clientProfileId, request));
     }

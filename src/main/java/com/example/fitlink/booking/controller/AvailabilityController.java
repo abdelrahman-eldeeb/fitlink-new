@@ -1,5 +1,6 @@
 package com.example.fitlink.booking.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.booking.dto.BookingDtos.AvailabilitySlotResponse;
 import com.example.fitlink.booking.dto.BookingDtos.CreateAvailabilitySlotRequest;
 import com.example.fitlink.booking.dto.BookingDtos.UpdateAvailabilitySlotRequest;
@@ -24,7 +25,7 @@ public class AvailabilityController {
     @PostMapping
     public ResponseEntity<AvailabilitySlotResponse> createSlot(
             @PathVariable Long coachProfileId,
-            @RequestBody CreateAvailabilitySlotRequest request) {
+            @Valid @RequestBody CreateAvailabilitySlotRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(availabilityService.createSlot(coachProfileId, request));
     }
@@ -51,7 +52,7 @@ public class AvailabilityController {
     @PatchMapping("/{slotId}")
     public ResponseEntity<AvailabilitySlotResponse> updateSlot(
             @PathVariable Long coachProfileId, @PathVariable Long slotId,
-            @RequestBody UpdateAvailabilitySlotRequest request) {
+            @Valid @RequestBody UpdateAvailabilitySlotRequest request) {
         return ResponseEntity.ok(availabilityService.updateSlot(coachProfileId, slotId, request));
     }
 

@@ -1,5 +1,6 @@
 package com.example.fitlink.nutrition.controller;
 
+import jakarta.validation.Valid;
 import com.example.fitlink.nutrition.dto.NutritionDtos.DeclineDietPlanRequestRequest;
 import com.example.fitlink.nutrition.dto.NutritionDtos.DietPlanRequestResponse;
 import com.example.fitlink.nutrition.dto.NutritionDtos.DietPlanResponse;
@@ -37,14 +38,14 @@ public class CoachDietPlanController {
     @PutMapping("/plans")
     public ResponseEntity<DietPlanResponse> savePlan(
             @PathVariable Long coachProfileId,
-            @RequestBody SaveCoachDietPlanRequest request) {
+            @Valid @RequestBody SaveCoachDietPlanRequest request) {
         return ResponseEntity.ok(dietPlanService.savePlan(coachProfileId, request));
     }
 
     @PatchMapping("/requests/{requestId}/decline")
     public ResponseEntity<DietPlanRequestResponse> decline(
             @PathVariable Long coachProfileId, @PathVariable Long requestId,
-            @RequestBody DeclineDietPlanRequestRequest request) {
+            @Valid @RequestBody DeclineDietPlanRequestRequest request) {
         return ResponseEntity.ok(dietPlanService.decline(coachProfileId, requestId, request));
     }
 }

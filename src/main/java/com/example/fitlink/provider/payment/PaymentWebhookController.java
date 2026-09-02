@@ -1,5 +1,6 @@
 package com.example.fitlink.provider.payment;
 
+import jakarta.validation.Valid;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -43,7 +44,7 @@ public class PaymentWebhookController {
     public record WebhookAck(String status, String outcome) {}
 
     @PostMapping(value = "/api/payments/webhook", consumes = "*/*")
-    public ResponseEntity<WebhookAck> receive(@RequestBody(required = false) byte[] rawBody,
+    public ResponseEntity<WebhookAck> receive(@Valid @RequestBody(required = false) byte[] rawBody,
                                               HttpServletRequest request) {
         byte[] body = rawBody == null ? new byte[0] : rawBody;
         try {

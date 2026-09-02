@@ -1,5 +1,6 @@
 package com.example.fitlink.user.service;
 
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -61,10 +62,10 @@ public class RegistrationValidator {
         if (userRepository.existsByPhoneNumber(phone))
             throw new ConflictException("This phone number is already registered.");
         if (dob == null || dob.isAfter(LocalDate.now()))
-            throw new ConflictException("Date of birth is required and cannot be in the future.");
+            throw new BadRequestException("Date of birth is required and cannot be in the future.");
         if (Period.between(dob, LocalDate.now()).getYears() < 16)
-            throw new ConflictException("You must be at least 16 years old to register.");
+            throw new BadRequestException("You must be at least 16 years old to register.");
         if (gender == null || (!gender.equalsIgnoreCase("male") && !gender.equalsIgnoreCase("female")))
-            throw new ConflictException("Gender is required.");
+            throw new BadRequestException("Gender is required.");
     }
 }

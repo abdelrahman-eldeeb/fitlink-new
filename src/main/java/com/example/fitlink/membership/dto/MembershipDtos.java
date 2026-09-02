@@ -1,5 +1,6 @@
 package com.example.fitlink.membership.dto;
 
+import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -27,7 +28,7 @@ public final class MembershipDtos {
             Boolean includesClasses
     ) {}
 
-    public record PurchaseMembershipRequest(Long clientProfileId, Long membershipTierId, String promoCode,
+    public record PurchaseMembershipRequest(@NotNull Long clientProfileId, @NotNull Long membershipTierId, String promoCode,
             /** "VISA" | "CASH". Defaults to VISA when omitted. */
             String paymentMethod) {}
 

@@ -1,5 +1,7 @@
 package com.example.fitlink.loyalty.service;
 
+import jakarta.validation.Valid;
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.gym.model.Gym;
@@ -40,10 +42,10 @@ class LoyaltyPerkServiceImpl {
     LoyaltyPerkResponse create(CreateLoyaltyPerkRequest request) {
         String name = request.name() == null ? "" : request.name().trim();
         if (name.isEmpty()) {
-            throw new ConflictException("Perk name is required.");
+            throw new BadRequestException("Perk name is required.");
         }
         if (request.pointCost() == null || request.pointCost() <= 0) {
-            throw new ConflictException("Point cost must be a positive number.");
+            throw new BadRequestException("Point cost must be a positive number.");
         }
 
         LoyaltyPerkScope scope = LoyaltyPerkScope.valueOf(request.scope());
@@ -214,7 +216,7 @@ class LoyaltyPerkAdminController {
     private final LoyaltyPerkServiceImpl service;
 
     @PostMapping
-    public ResponseEntity<LoyaltyPerkResponse> create(@RequestBody CreateLoyaltyPerkRequest request) {
+    public ResponseEntity<LoyaltyPerkResponse> create(@Valid @RequestBody CreateLoyaltyPerkRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request));
     }
 
