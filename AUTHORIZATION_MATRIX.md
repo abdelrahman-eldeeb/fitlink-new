@@ -37,6 +37,31 @@ Session identity is never taken from the request. Where an endpoint accepts
 a claim to verify against the session, never as an instruction — an admin
 excepted.
 
+**Both failures look identical from a screen**, which is worth knowing before
+debugging one: a 403 is the role rule, a 404 is ownership, and widening one
+without the other only changes which. Seven endpoints were dead because each
+layer refused a different role and nothing added the two refusals together
+(§6t).
+
+### The coach's employing gym
+
+A gym is a third party to its affiliated coaches' data — neither the owner nor a
+stranger. It runs the timetable they work to, settles the cash their clients
+hand over at its desk, and sells packages on their behalf, so
+`OwnershipGuard.AFFILIATED_GYM_COACH_ROUTES` admits it on exactly those routes
+and no others:
+
+| The gym operates | The coach keeps |
+|---|---|
+| `availability`, `working-hours` | earnings, pricing |
+| `session-payments`, `package-clients`, `packages` | templates, plans, certifications, portfolio, profile |
+| `GET /api/bookings/coach/*` | everything else under `/api/coaches/{id}` |
+
+Scoped twice: the route must be on that list **and** the coach must be on that
+gym's books. A path carrying a `coachProfileId` is subject to this wherever it
+appears — including `/api/gyms/{gymId}/coaches/{coachProfileId}/packages`, which
+does not begin `/api/coaches`.
+
 ---
 
 ## Booking
@@ -95,7 +120,7 @@ that was a real defect, closed with `WaitlistOfferOwnershipTest`.
 | Operation | CLIENT | COACH | GYM |
 |---|---|---|---|
 | READ catalogue | ALLOW | ALLOW | ALLOW |
-| CREATE / DEACTIVATE / REACTIVATE | DENY | **COND** — own catalogue | DENY |
+| CREATE / DEACTIVATE / REACTIVATE | DENY | **COND** — own catalogue | **COND** — the coach is affiliated |
 | PURCHASE | **COND** — own profile | DENY | DENY |
 | READ purchased | **COND** — is the buyer | **COND** — is the serving coach | **COND** — sold at this gym |
 | ASSIGN COACH | DENY | DENY | **COND** — package sold at this gym |
@@ -105,6 +130,13 @@ that was a real defect, closed with `WaitlistOfferOwnershipTest`.
 | DISPUTE (raise) | **COND** — is the buyer | DENY | DENY |
 | DISPUTE (resolve) | DENY | DENY | DENY — **ADMIN only** |
 | RATE | **COND** — is the buyer, package ended | DENY | DENY |
+| READ who holds one | DENY | **COND** — own catalogue | **COND** — the coach is affiliated |
+
+A gym sells packages on an affiliated coach's behalf
+(`POST /api/gyms/{gymId}/coaches/{coachProfileId}/packages`), so it administers
+their lifecycle too. Raising a dispute stays the buyer's: a dispute counts
+against whoever provided the session, so a provider raising one reports
+themselves.
 
 ## Membership and membership tier
 
@@ -161,11 +193,17 @@ they had photographed. See [SECURITY-QR.md](SECURITY-QR.md).
 | REVIEW application | DENY | DENY | **COND** — for own postings |
 | INVITE a coach | DENY | DENY | **COND** — owns the gym |
 | RESPOND to invitation | DENY | **COND** — is the invited coach | DENY |
-| INQUIRE to a coach | **COND** — own profile | DENY | DENY |
-| RESPOND to inquiry | DENY | **COND** — is the addressed coach | DENY |
+| INQUIRE to a client | DENY | **COND** — own profile | DENY |
+| RESPOND to inquiry | **COND** — is the addressed client | DENY | DENY |
 
 A coach cannot review applications, including their own — that is the gym's
 operation. A gym cannot apply to its own posting.
+
+An inquiry runs **coach → client**, the mirror of a gym's invitation to a coach:
+the coach sends it to a prospective client, and the client accepts or declines.
+Both rows above used to name the other party, which made the endpoint reachable
+by nobody — the client the role rule admitted was then refused by ownership
+(§6t).
 
 ## Nutrition, workouts and health
 

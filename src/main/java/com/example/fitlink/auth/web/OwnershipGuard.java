@@ -38,7 +38,9 @@ import java.util.function.LongPredicate;
  *       has to be able to see a coach's profile, prices and free slots in order
  *       to book — so a small allowlist of genuinely browsable GETs is open to
  *       any signed-in user, and everything else (earnings, pending payments,
- *       every write) belongs to the owner.</li>
+ *       every write) belongs to the owner. With one exception, itself an
+ *       allowlist: a coach's <em>employing</em> gym operates the routes it
+ *       actually runs — see {@link #AFFILIATED_GYM_COACH_ROUTES}.</li>
  *   <li><b>Client data is reachable by the providers who serve that client,
  *       and no others.</b> Not by role — by relationship. A coach with a
  *       booking or package for this client gets in; the same coach gets nothing
@@ -93,6 +95,28 @@ public class OwnershipGuard implements HandlerInterceptor {
             // ever a read — isPublicRead is gated on the method, so adding and
             // deleting are still the coach's alone.
             "portfolio");
+
+    /**
+     * Coach sub-resources the coach's <em>employing gym</em> may operate.
+     *
+     * <p>A third thing, alongside "public to read" and "the coach's own": a gym
+     * runs the timetable its affiliated coaches work to, settles the cash their
+     * clients hand over at the desk, and places packages on their behalf. The
+     * code already said so in places — {@code bookingVisibleTo} admits the
+     * manager because "the gym settles cash and assigns coaches for its
+     * affiliated staff", and there is an endpoint whose whole purpose is a gym
+     * creating a package for an affiliated coach — while
+     * {@link #ownsCoachProfile} compared identities and answered 404 to all of
+     * it. Six screens were dead on that disagreement.
+     *
+     * <p>An allowlist for the same reason as the one above: this is the coach's
+     * data, and something new appearing under {@code /api/coaches/{id}/…} is
+     * the coach's alone until someone decides otherwise. Earnings, templates,
+     * plans, certifications and the profile itself are deliberately absent.
+     */
+    private static final Set<String> AFFILIATED_GYM_COACH_ROUTES = Set.of(
+            "availability", "working-hours", "session-payments",
+            "package-clients", "packages");
 
     /** The same for gyms — what a client needs in order to choose one. */
     private static final Set<String> PUBLIC_GYM_READS = Set.of(
@@ -158,7 +182,8 @@ public class OwnershipGuard implements HandlerInterceptor {
                 && check(vars, "clientProfileId", id -> mayReachClient(me, id))
                 && check(vars, "coachProfileId", id ->
                         (read && isPublicRead(path, "coaches", PUBLIC_COACH_READS))
-                        || ownsCoachProfile(me, id))
+                        || ownsCoachProfile(me, id)
+                        || affiliatedGymOperates(me, id, path))
                 && check(vars, "gymId", id ->
                         (read && isPublicRead(path, "gyms", PUBLIC_GYM_READS))
                         || managesGym(me, id))
@@ -441,6 +466,51 @@ public class OwnershipGuard implements HandlerInterceptor {
         return coachProfileRepository.findById(coachProfileId)
                 .map(p -> p.getUser().getId().equals(me.userId()))
                 .orElse(false);
+    }
+
+    /**
+     * Whether this is the coach's gym, acting on a route that is the gym's to
+     * act on.
+     *
+     * <p>Both halves are load-bearing. Without the route test this would hand
+     * a gym every endpoint under an affiliated coach, earnings included;
+     * without the affiliation test it would hand every gym every coach. The
+     * database is only asked once the route has already said yes, so the
+     * ordinary case — a coach reading their own data — costs nothing.
+     */
+    private boolean affiliatedGymOperates(AuthenticatedUser me, long coachProfileId, String path) {
+        if (me.role() != UserRole.GYM_MANAGER) return false;
+        if (!gymOperableCoachRoute(path)) return false;
+        return accessLinkRepository.coachAffiliatedWithManager(coachProfileId, me.userId()) > 0;
+    }
+
+    private boolean gymOperableCoachRoute(String path) {
+        // The gym's view of one coach's diary. Named /coach/{id} rather than
+        // sitting under /api/coaches, so the segment rule below cannot see it.
+        if (path.startsWith("/api/bookings/coach/")) return true;
+        String segment = segmentAfterCoachId(path);
+        return segment != null && AFFILIATED_GYM_COACH_ROUTES.contains(segment);
+    }
+
+    /**
+     * The segment after {@code …/coaches/{id}}, wherever that pair appears.
+     *
+     * <p>Deliberately not {@link #segmentAfterId}, which anchors on
+     * {@code /api/coaches/}: a gym reaches one of these through
+     * {@code /api/gyms/{gymId}/coaches/{coachProfileId}/packages}, and
+     * anchoring would miss it. Kept separate rather than loosening that method,
+     * because widening what counts as a public coach read is not the same
+     * decision as widening what counts as the gym's route.
+     */
+    private String segmentAfterCoachId(String path) {
+        int start = path.indexOf("/coaches/");
+        if (start < 0) return null;
+        String tail = path.substring(start + "/coaches/".length());
+        int idEnd = tail.indexOf('/');
+        if (idEnd < 0) return "";
+        String next = tail.substring(idEnd + 1);
+        int segEnd = next.indexOf('/');
+        return segEnd < 0 ? next : next.substring(0, segEnd);
     }
 
     private boolean managesGym(AuthenticatedUser me, long gymId) {

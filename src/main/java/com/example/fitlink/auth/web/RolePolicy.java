@@ -123,8 +123,12 @@ public final class RolePolicy {
             rule("/api/clients/**", CLIENT),
 
             // ── coach-owned data ───────────────────────────────────────────
-            // A client sends the first inquiry, so this one write is theirs.
-            rule("POST /api/coaches/*/inquiries", CLIENT),
+            // An inquiry is a coach approaching a prospective client — the
+            // entity says so ("mirrors GymInvitation, but coach → client"), and
+            // the path names the coach sending it, whom OwnershipGuard pins.
+            // CLIENT here made the endpoint unreachable by anybody: the client
+            // it admitted was then refused by ownsCoachProfile.
+            rule("POST /api/coaches/*/inquiries", COACH),
             // Browsing coaches is how a client picks one.
             rule("GET /api/coaches/search", ANY),
             rule("GET /api/coaches/recommended", CLIENT),
@@ -152,6 +156,16 @@ public final class RolePolicy {
             // with the coach, under the catch-all below. Also found by driving
             // the screen (§6p).
             rule("GET /api/coaches/*/portfolio", ANY),
+            // The routes a coach's employing gym runs: it owns the timetable
+            // they work to, settles the cash their clients hand over at the
+            // desk, and sells packages on their behalf. Scoped twice over —
+            // OwnershipGuard.affiliatedGymOperates admits only *this* coach's
+            // gym, and only on these same routes, so a rule here is a
+            // statement about the kind of actor and never about which one.
+            rule("PATCH,DELETE /api/coaches/*/availability/*", COACH_OR_GYM),
+            rule("PUT /api/coaches/*/working-hours", COACH_OR_GYM),
+            rule("GET /api/coaches/*/session-payments/**", COACH_OR_GYM),
+            rule("GET /api/coaches/*/package-clients", COACH_OR_GYM),
             // Everything else under a coach — earnings, pending payments,
             // templates, every write — is that coach's own.
             rule("/api/coaches/**", COACH),
@@ -176,7 +190,9 @@ public final class RolePolicy {
             // complete and the session note.
             rule("POST /api/bookings", CLIENT),
             rule("GET /api/bookings/client/*", CLIENT_OR_COACH),
-            rule("GET /api/bookings/coach/*", COACH),
+            // The gym reads an affiliated coach's diary from its Coaches tab;
+            // the path carries a coachProfileId, so ownership still scopes it.
+            rule("GET /api/bookings/coach/*", COACH_OR_GYM),
             rule("GET /api/bookings/gym/*/pending-assignments", GYM),
             rule("PATCH /api/bookings/*/coach-cancel", COACH),
             rule("PATCH /api/bookings/*/complete", COACH),
@@ -186,10 +202,21 @@ public final class RolePolicy {
             rule("GET /api/bookings/*/workout-log", CLIENT_OR_COACH),
             rule("PATCH /api/bookings/*/cancel", CLIENT),
             rule("POST /api/bookings/*/rating", CLIENT),
-            rule("POST /api/bookings/*/reschedule-requests", CLIENT),
+            // Either party proposes and the other approves — the shared
+            // RescheduleWidget is rendered on both MyBookings screens, and
+            // AccessLinkRepository.rescheduleRequestVisibleTo says the same:
+            // "a reschedule can be proposed by either and is approved by the
+            // other". CLIENT here made a coach's proposal a 403. The GET below
+            // already had both, which is what gave the mistake away.
+            rule("POST /api/bookings/*/reschedule-requests", CLIENT_OR_COACH),
             rule("GET /api/bookings/*/reschedule-requests", CLIENT_OR_COACH),
             rule("PATCH /api/bookings/*/calendar-event", CLIENT_OR_COACH),
-            rule("PATCH /api/bookings/*/confirm-assignment", COACH),
+            // The gym's "pending assignments" screen confirms the proposed
+            // coach or picks a different one, from the same button — and
+            // reassign-coach one line below is already GYM. bookingVisibleTo
+            // admits the affiliated gym for exactly this reason: "the gym
+            // settles cash and assigns coaches for its affiliated staff".
+            rule("PATCH /api/bookings/*/confirm-assignment", COACH_OR_GYM),
             rule("PATCH /api/bookings/*/reassign-coach", GYM),
             // Cash was handed to whoever ran the session.
             rule("PATCH /api/bookings/*/payment/**", COACH_OR_GYM),
@@ -202,7 +229,13 @@ public final class RolePolicy {
             rule("POST /api/classes/*/registrations", CLIENT),
             rule("GET /api/classes/*/registrations", COACH_OR_GYM),
             rule("DELETE /api/classes/*/registrations/*", CLIENT),
-            rule("PATCH /api/classes/*/registrations/*/attend", COACH_OR_GYM),
+            // US-13b: the client confirms they attended, which is what
+            // unlocks rating the gym — the controller says so, and
+            // OwnershipGuard pins the clientProfileId beside it to the
+            // session. Staff mark the roster through the same endpoint, so
+            // all three belong here; COACH_OR_GYM alone made a client's
+            // rating flow fail at the attendance step that precedes it.
+            rule("PATCH /api/classes/*/registrations/*/attend", ANY),
             rule("PATCH /api/classes/*/slots", COACH_OR_GYM),
             rule("POST /api/class-registrations/*/rating", CLIENT),
             rule("POST /api/class-registrations/*/dispute", CLIENT),
@@ -224,8 +257,11 @@ public final class RolePolicy {
             rule("GET /api/client-memberships/*/dispute", CLIENT),
             rule("PATCH /api/client-memberships/*/payment/**", COACH_OR_GYM),
             rule("PATCH /api/package-cancellations/*/decide", COACH_OR_GYM),
-            // A coach's own package catalogue; membership tiers are the gym's.
-            rule("/api/packages/**", COACH),
+            // A coach's package catalogue, which the employing gym also
+            // administers — it can create one through
+            // /api/gyms/*/coaches/*/packages, so retiring one belongs with it.
+            // coachPackageOwnedBy scopes it to that gym's own coaches.
+            rule("/api/packages/**", COACH_OR_GYM),
             rule("/api/membership-tiers/**", GYM),
             rule("/api/client-packages/**", CLIENT),
             rule("/api/client-memberships/**", CLIENT),
@@ -237,7 +273,9 @@ public final class RolePolicy {
             rule("PATCH /api/positions/*/close", GYM),
             rule("PATCH /api/applications/*/review", GYM),
             rule("PATCH /api/invitations/*/respond", COACH),
-            rule("PATCH /api/inquiries/*/respond", COACH),
+            // ...and the client it was sent to is the one who answers, exactly
+            // as the invited coach answers a gym's invitation one line above.
+            rule("PATCH /api/inquiries/*/respond", CLIENT),
             rule("/api/positions/**", GYM),
             rule("/api/applications/**", GYM),
             rule("/api/invitations/**", COACH_OR_GYM),
@@ -276,8 +314,20 @@ public final class RolePolicy {
             // ── the client's own integrations ──────────────────────────────
             rule("/api/fitness/**", CLIENT),
             rule("/api/loyalty-perks/**", CLIENT),
+            // The one exception in a client-owned family: an annotation is
+            // written *by the coach* on the client's reading, and the
+            // controller takes the author from the session with
+            // requireOwnCoachProfile — so under CLIENT the POST could be
+            // called by nobody at all, the client refused there and the coach
+            // refused here. OwnershipGuard already scopes it by relationship:
+            // healthMetricId resolves to its client and goes through
+            // mayReachClient. The rest of the family stays the client's.
+            rule("/api/health-metrics/*/annotations", CLIENT_OR_COACH),
             rule("/api/health-metrics/**", CLIENT),
-            rule("/api/reschedule-requests/**", COACH),
+            // The counterpart to the POST above: whoever did not propose is
+            // the one who answers, so a client approving a coach's proposed
+            // time is the normal case and COACH refused it outright.
+            rule("/api/reschedule-requests/**", CLIENT_OR_COACH),
             rule("/api/package-cancellations/**", COACH_OR_GYM),
 
             // ── catalogue reads ────────────────────────────────────────────

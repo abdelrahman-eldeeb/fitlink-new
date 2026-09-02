@@ -296,6 +296,167 @@ class RoleGuardTest {
         }
     }
 
+    /**
+     * The five wrong entries the frontend call surface turned up (§6s).
+     *
+     * <p>Same shape as {@link PublicCoachReads} above, and the same lesson: a
+     * rule existed for every one of these, so coverage was satisfied and the
+     * unit tests all passed while five screens were dead. What settled each was
+     * the caller — which is in the other repo, and is why
+     * {@link FrontendCallSurfaceTest} exists. These pin the answers so the
+     * snapshot is not the only thing holding them.
+     */
+    @Nested
+    @DisplayName("both parties to a shared workflow")
+    class SharedWorkflows {
+
+        @Test
+        @DisplayName("either side of a booking proposes a reschedule, and the other answers")
+        void bothSidesReschedule() {
+            signedInAs(UserRole.COACH);
+            assertThat(call("POST", "/api/bookings/55/reschedule-requests")).isTrue();
+            signedInAs(UserRole.CLIENT);
+            assertThat(call("POST", "/api/bookings/55/reschedule-requests")).isTrue();
+            assertThat(call("PATCH", "/api/reschedule-requests/9/approve")).isTrue();
+            assertThat(call("PATCH", "/api/reschedule-requests/9/reject")).isTrue();
+            // Still nobody else's: the gym is not a party to the session.
+            signedInAs(UserRole.GYM_MANAGER);
+            assertThat(call("PATCH", "/api/reschedule-requests/9/approve")).isFalse();
+        }
+
+        @Test
+        @DisplayName("the gym confirms a pending assignment as well as reassigning it")
+        void gymConfirmsAssignment() {
+            signedInAs(UserRole.GYM_MANAGER);
+            assertThat(call("PATCH", "/api/bookings/55/confirm-assignment")).isTrue();
+            assertThat(call("PATCH", "/api/bookings/55/reassign-coach")).isTrue();
+            signedInAs(UserRole.COACH);
+            assertThat(call("PATCH", "/api/bookings/55/confirm-assignment")).isTrue();
+            // Confirming is not completing, which stays the coach's alone.
+            signedInAs(UserRole.GYM_MANAGER);
+            assertThat(call("PATCH", "/api/bookings/55/complete")).isFalse();
+        }
+
+        @Test
+        @DisplayName("a client confirms attending a class, which is what unlocks rating it")
+        void clientConfirmsAttendance() {
+            signedInAs(UserRole.CLIENT);
+            assertThat(call("PATCH", "/api/classes/8/registrations/12/attend")).isTrue();
+            signedInAs(UserRole.GYM_MANAGER);
+            assertThat(call("PATCH", "/api/classes/8/registrations/12/attend")).isTrue();
+            // The roster and the class's capacity stay the staff's.
+            signedInAs(UserRole.CLIENT);
+            assertThat(call("GET", "/api/classes/8/registrations")).isFalse();
+            assertThat(call("PATCH", "/api/classes/8/slots")).isFalse();
+        }
+
+        @Test
+        @DisplayName("a coach annotates a client's health reading; the rest of the family is the client's")
+        void coachAnnotatesHealthMetric() {
+            signedInAs(UserRole.COACH);
+            assertThat(call("POST", "/api/health-metrics/31/annotations")).isTrue();
+            assertThat(call("GET", "/api/health-metrics/31/annotations")).isTrue();
+            signedInAs(UserRole.CLIENT);
+            assertThat(call("GET", "/api/health-metrics/31/annotations")).isTrue();
+            // Only the annotations sub-path widened.
+            signedInAs(UserRole.COACH);
+            assertThat(call("DELETE", "/api/health-metrics/31")).isFalse();
+            signedInAs(UserRole.GYM_MANAGER);
+            assertThat(call("POST", "/api/health-metrics/31/annotations")).isFalse();
+        }
+    }
+
+    /**
+     * The nine calls that were refused for something other than a wrong role
+     * rule (§6t), and the role half of each fix.
+     *
+     * <p>These are the ones {@link FrontendCallSurfaceTest} could see but not
+     * settle: it proves a role may reach an endpoint, and six of these were
+     * refused a layer lower by {@link OwnershipGuard} instead — see
+     * {@link OwnershipGuardAffiliatedGymTest} for that half. Both halves are
+     * needed; either alone still 403s or 404s the screen.
+     */
+    @Nested
+    @DisplayName("a gym operating the coaches it employs")
+    class AffiliatedCoaches {
+
+        @Test
+        @DisplayName("runs their timetable and settles their desk cash")
+        void gymOperatesItsCoaches() {
+            signedInAs(UserRole.GYM_MANAGER);
+            assertThat(call("PATCH", "/api/coaches/6/availability/12")).isTrue();
+            assertThat(call("DELETE", "/api/coaches/6/availability/12")).isTrue();
+            assertThat(call("PUT", "/api/coaches/6/working-hours")).isTrue();
+            assertThat(call("GET", "/api/coaches/6/session-payments/pending")).isTrue();
+            assertThat(call("GET", "/api/coaches/6/package-clients")).isTrue();
+            assertThat(call("GET", "/api/bookings/coach/6")).isTrue();
+            assertThat(call("PATCH", "/api/packages/4/deactivate")).isTrue();
+        }
+
+        @Test
+        @DisplayName("and the coach keeps all of it too")
+        void coachKeepsTheSame() {
+            signedInAs(UserRole.COACH);
+            assertThat(call("PATCH", "/api/coaches/6/availability/12")).isTrue();
+            assertThat(call("PUT", "/api/coaches/6/working-hours")).isTrue();
+            assertThat(call("GET", "/api/bookings/coach/6")).isTrue();
+            assertThat(call("PATCH", "/api/packages/4/deactivate")).isTrue();
+        }
+
+        @Test
+        @DisplayName("but the coach's own business is not the gym's")
+        void gymGetsNoMore() {
+            signedInAs(UserRole.GYM_MANAGER);
+            assertThat(call("GET", "/api/coaches/6/earnings")).isFalse();
+            assertThat(call("POST", "/api/coaches/6/availability")).isFalse();
+            assertThat(call("PUT", "/api/coaches/6/pricing")).isFalse();
+            assertThat(call("GET", "/api/coaches/6/diet-templates")).isFalse();
+        }
+
+        @Test
+        @DisplayName("and none of it is a client's")
+        void clientGetsNone() {
+            signedInAs(UserRole.CLIENT);
+            assertThat(call("PUT", "/api/coaches/6/working-hours")).isFalse();
+            assertThat(call("GET", "/api/bookings/coach/6")).isFalse();
+            assertThat(call("PATCH", "/api/packages/4/deactivate")).isFalse();
+        }
+    }
+
+    @Nested
+    @DisplayName("an inquiry runs coach to client")
+    class Inquiries {
+
+        @Test
+        @DisplayName("the coach sends it and the client answers")
+        void coachSendsClientAnswers() {
+            signedInAs(UserRole.COACH);
+            assertThat(call("POST", "/api/coaches/6/inquiries")).isTrue();
+            signedInAs(UserRole.CLIENT);
+            assertThat(call("PATCH", "/api/inquiries/9/respond")).isTrue();
+        }
+
+        @Test
+        @DisplayName("and neither does the other's half")
+        void neitherDoesTheOthersHalf() {
+            // Both of these were true before, which is how the endpoint ended
+            // up reachable by nobody: the role rule admitted the client, and
+            // OwnershipGuard's coachProfileId check then refused them.
+            signedInAs(UserRole.CLIENT);
+            assertThat(call("POST", "/api/coaches/6/inquiries")).isFalse();
+            signedInAs(UserRole.COACH);
+            assertThat(call("PATCH", "/api/inquiries/9/respond")).isFalse();
+        }
+
+        @Test
+        @DisplayName("and a gym is not part of it at all")
+        void gymIsNotAParty() {
+            signedInAs(UserRole.GYM_MANAGER);
+            assertThat(call("POST", "/api/coaches/6/inquiries")).isFalse();
+            assertThat(call("PATCH", "/api/inquiries/9/respond")).isFalse();
+        }
+    }
+
     @Nested
     @DisplayName("report mode")
     class ReportMode {

@@ -48,36 +48,101 @@ None of that is true now.
 
 This is the section that matters most, and the distinction was easy to lose.
 
-**Verified against a real database** (integration suite, §6m–§6r — 26 tests):
+**Verified against a real database** (integration suite, §6m–§6t — 32 tests):
 escrow released once under concurrency; refunds conserving money; a QR
 credential consumed once; slot capacity; duplicate purchases; idempotent
-retries; and all four webhook properties. Every one was run against a
+retries; all four webhook properties; and the ownership relationships resolving
+to the people they name rather than to nobody. Every one was run against a
 deliberately broken tree first, so a passing suite means something.
 
-**Verified by unit tests over mocks** (315 tests): identity, ownership, role
+**Verified by unit tests over mocks** (340 tests): identity, ownership, role
 rules, the production gate, token crypto, document and URL policy, the QR
 verification state machine. These are sound about the code and say nothing
 about the database beneath it — which is exactly the gap §6m was built to
 close, and which it closed for the money and QR paths only.
 
+**Verified against the frontend's own source** (§6s): all 85 routed screens,
+396 distinct `(role, method, path)` calls, resolved through the real
+`RolePolicy`. See "the frontend call surface" below for what that does and does
+not settle. It replaced the 89-screen manual pass and found five more wrong
+policy entries — two and a half times what opening two screens by hand found.
+
 **Not verified at all:**
 
-- **The frontend against `RoleGuard`.** 91 screens; two were opened, and both
-  turned up a wrong policy entry producing a 403 on a working feature (§6p).
-  The remaining 89 are unexamined. This is the largest known risk in the
-  authorization work and it is a *false-negative* risk — features refused, not
-  data exposed.
+- **Ownership, for any of those 396 calls.** `FrontendCallSurfaceTest` answers
+  "may this *kind* of account call this?" and stops there. Whether the caller
+  then gets the record is `OwnershipGuard`'s question, it needs a database and
+  a relationship, and nothing drives it from the frontend's side. Nine calls
+  are known to fail it — see the quarantine below.
+- **That any screen renders.** The extractor reads source, not a browser. A
+  screen whose calls are all permitted can still be broken in every other way.
 - **`lockSingleton()`** on the platform balance. Exercised incidentally by the
   money tests; no test of its own.
 - **Anything at all in production**, because nothing is deployed.
+
+### The frontend call surface
+
+The two 403s in §6p were found by opening two screens. The obvious plan was to
+open the other 89, and the obvious plan was wrong: it is a day of clicking that
+proves nothing the next commit cannot undo, and it depends on reaching every
+branch of every screen with the right data in front of it.
+
+The same question answers statically. The router says which role's
+`ProtectedRoute` reaches each screen; the screen's import closure says which
+`src/api/` functions it can call; those functions say which method and path.
+`tools/extract-call-surface.mjs` in the frontend repo walks that and writes
+`frontend-call-surface.json`; `FrontendCallSurfaceTest` resolves every row
+through the real `RolePolicy` and fails on any call `RoleGuard` would refuse.
+Regenerate with `npm run call-surface` after touching a screen, a route, or an
+api module.
+
+**What it settles.** Every call every screen can make, for the role that
+reaches it, every build, in about a second — including calls behind a tab, a
+modal or an error branch that a manual pass would have to think to reach.
+
+**What it does not.** Three things, and each is a real limit:
+
+1. *Role, not ownership* — see above.
+2. *Reachability over-approximates.* A shared component's client-only call is
+   attributed to every role that renders it. That is the safe direction, and
+   the eleven genuinely role-conditional calls are listed in the extractor's
+   `CONDITIONAL` table with the reason each was checked off by hand.
+3. *It reads `src/api/`.* A path built anywhere else is invisible — so the
+   extractor reports unresolvable calls on stderr rather than dropping them,
+   and there are currently none.
+
+**The quarantine is empty.** It held nine calls made with a role and refused
+for a reason that was *not* a wrong role rule; all nine are closed in §6t, and
+the test now asserts the list is empty rather than merely not growing. Worth
+keeping in mind what they turned out to be, because the count is misleading:
+they were three bugs, not nine, and only one lived in the authorisation code.
+Six were a single missing relationship — a coach's employing gym, which
+`ownsCoachProfile` could not see while `bookingVisibleTo` and an entire
+gym-creates-a-package endpoint assumed it could. Two were an inquiry whose
+guards pointed the opposite way to its own entity, leaving the endpoint
+reachable by nobody. One was a button that raised a dispute against the coach
+who pressed it.
+
+Two things in that are worth carrying. First, **an endpoint reachable by nobody
+is the characteristic failure of two independent guards**: each refuses a
+different role, coverage tests see a rule on every endpoint, and nothing adds
+the two refusals together. Three of the seven wrong entries found across §6s and
+§6t were of that kind. Second, the six needed **both** layers widened — a fix to
+one alone turns a 403 into a 404 and looks, from the screen, exactly the same.
 
 ---
 
 ## 4. Known weaknesses, ranked
 
-1. **Role policy is unproven on 89 of 91 screens** (§0.1). Mitigation exists
-   and is not optional: run staging with `fitlink.security.role-guard=report`,
-   collect real refusals, then switch to `enforce`.
+1. **Ownership has no equivalent of the call-surface test.** Its rules are now
+   individually pinned against Postgres (§6t), and the nine calls that failed
+   them are fixed — but they were found by reading each one by hand, and
+   nothing in the build would find the next. The role half is checked every
+   build; this half is checked one rule at a time, by whoever remembers to.
+   That asymmetry is the largest remaining risk in the authorization work, and
+   it is still a *false-negative* risk: features refused, not data exposed.
+   The `fitlink.security.role-guard=report` staging pass remains worth running
+   for the same reason — real requests exercise ownership too.
 2. **No file storage.** Certificates and ID documents are client-supplied URL
    strings; admin review approves a link, not a file. Malware scanning is
    impossible until R2 exists (FILE_SECURITY §4).

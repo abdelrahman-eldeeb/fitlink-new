@@ -56,14 +56,21 @@ written and nothing enforced it.* That is the lesson worth carrying.
 
 ## 0.1 State as of 2026-09-02 — read before you run anything
 
-**Both repos are committed and clean, and neither is pushed.**
+**Both repos are committed, clean and pushed.** They are two branches of one
+GitHub repository (`abdelrahman-eldeeb/fitlink`), not two repositories —
+`backend` and `frontend` — so a push goes to the same remote from either
+working copy.
 
-| Repo | Branch | Head | Ahead of origin |
-|---|---|---|---|
-| backend | `backend` | `1440932` "Finish the security brief: integration suite, idempotency, provider seams" | 1 |
-| frontend | `frontend` | `f73d1ba` "Both-formats packages, and send an Idempotency-Key on every purchase" | 3 |
+| Repo | Branch | Head |
+|---|---|---|
+| backend | `backend` | the §6s/§6t authorization work |
+| frontend | `frontend` | the call-surface extractor, and the coach's dispute button removed |
 
-**Tests: 315 unit + 26 integration, 0 failures.**
+Heads are deliberately described rather than named: a pinned SHA in this table
+is wrong the first time anyone commits, and `git log --oneline -1` is right
+every time.
+
+**Tests: 340 unit + 32 integration, 0 failures.**
 
 ```bash
 JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw test          # ~10s, no database
@@ -117,8 +124,14 @@ Both passwords are `VerifyPass123!`.
 Nothing here is half-finished; these are things not started, in rough order of
 what would bite first.
 
-1. **Role policy is unproven on 89 of 91 screens.** Not code — verification.
-   §0.3 has the mitigation, and it is not optional before a deployment.
+1. **Ownership has no equivalent of §6s.** The nine calls that test could see
+   but not settle are fixed (§6t), and finding them took reading every one by
+   hand. `FrontendCallSurfaceTest` stops at role by design; nothing walks the
+   frontend's calls through `OwnershipGuard` the way it walks them through
+   `RolePolicy`. The obstacle is that ownership needs a database and a
+   relationship, so the equivalent belongs in the integration suite — which is
+   where `OwnershipRelationshipIT` now puts the individual rules, one at a
+   time, rather than the whole surface at once.
 2. **No payment provider.** The seam is built and the webhook is proven against
    a mock (§6r); no money has ever moved.
    [PAYMENT_INTEGRATION_READINESS.md](PAYMENT_INTEGRATION_READINESS.md) §4 names
@@ -142,26 +155,32 @@ what would bite first.
 
 ## 0.3 Verification debt you are inheriting
 
-**The frontend has not been driven against `RoleGuard`.** Phase 2 added
-deny-by-default role authorisation across all 319 endpoints, verified by
-`RolePolicyCoverageTest` and by unit tests — but nobody has opened the 91
-screens and confirmed every call still succeeds for the role that makes it. A
-policy entry that is wrong in the strict direction produces a **403 on a
-working feature**.
+**The role half is now checked every build (§6s), and the ownership half is
+not.** `FrontendCallSurfaceTest` derives all 396 `(role, method, path)` calls
+the 85 routed screens can make — from the frontend's own router, imports and
+`src/api/` — and resolves each through the real `RolePolicy`. That is what
+closed the 89-screen debt this section was written about, and it found five
+more wrong entries on top of §6p's two.
 
-> **Two wrong entries have since been found and fixed (§6p)** — both by simply
-> opening a screen, and both in the first two screens anyone opened. That is
-> evidence for this section, not against it: treat the remaining 89 as live.
->
-> Note *why* the tests missed them. `RolePolicyCoverageTest` asserts every
-> endpoint **has** a rule. Both of these had one. It was the wrong one, and no
-> unit test can know that.
+> Note *why* the older tests missed all seven. `RolePolicyCoverageTest` asserts
+> every endpoint **has** a rule. Every one of them had one. It was the wrong
+> one, and no test on this side of the wire can know that — the caller settles
+> it, and the caller lives in the other repo. §6s brings the caller here.
 
-> **Before the first deployment, run with
+**What is still unverified is ownership.** A call the role rules permit can
+still be refused by `OwnershipGuard`, which needs a database and a
+relationship; nine such calls are already known and quarantined (§6s). Nothing
+drives that layer from the frontend's side, and building the equivalent is the
+open work §0.2 now names second.
+
+> **Before the first deployment, still run with
 > `fitlink.security.role-guard=report`.** It logs every refusal without
-> applying it, so real traffic reveals a wrong policy entry without breaking
-> anyone. Then switch to `enforce`. `ProductionSafetyCheck` refuses to boot in
-> `report` mode, so this is a staging exercise, not a production one.
+> applying it, so real traffic reveals a wrong entry without breaking anyone.
+> Then switch to `enforce`. `ProductionSafetyCheck` refuses to boot in `report`
+> mode, so this is a staging exercise, not a production one. It is now a second
+> opinion rather than the only one — and worth keeping precisely because it
+> sees what §6s cannot: real requests, with ownership applied, on paths built
+> outside `src/api/`.
 
 ---
 
@@ -177,6 +196,14 @@ each one was hit for real while building §6m–§6r.
   a rule to `RolePolicy`; do not add a bypass (§6g). Note that a single-`*`
   pattern does **not** cover a deeper path — that is exactly how the two 403s
   in §6p happened.
+- **A new endpoint that 404s for everyone is `OwnershipGuard`, and the two
+  guards fail differently.** 403 means the role rule; 404 means ownership. Any
+  path carrying a `coachProfileId` is the coach's unless it is a public read or
+  on `AFFILIATED_GYM_COACH_ROUTES` — including paths that do not start
+  `/api/coaches`, like `/api/gyms/{gymId}/coaches/{coachProfileId}/packages` and
+  `/api/bookings/coach/{coachProfileId}`. Seven endpoints were dead on that
+  (§6t). Checking a fix needs both layers: widening one alone just changes the
+  status code.
 - **The release guard is `claimForRelease`, not the `settlementStatus` check
   above it.** Deciding on that check is exactly the bug that was fixed (§6i).
 - **Two rules are held by row locks, not constraints, and nothing catches a
@@ -1401,10 +1428,8 @@ Any client-facing endpoint one level below one of the `ANY` reads needs its own
 rule, or the owner's catch-all takes it. `RoleGuardTest.PublicCoachReads` now
 pins both, including that the writes underneath stay refused.
 
-**Still unverified: the other 89 screens.** Two wrong entries turned up in the
-first two screens anyone opened. Treat the rest of §0.1's role-guard debt as
-live, and do the `fitlink.security.role-guard=report` staging pass before the
-first deploy.
+**The other 89 screens were closed by §6s**, which did the same job
+mechanically rather than by clicking, and found five more.
 
 **Test accounts left in `deeebb`** by this exercise, additive and easy to spot:
 
@@ -1605,26 +1630,204 @@ verification debt was added, which is the largest thing actually outstanding.
 
 ---
 
+### 6s. The other 89 screens, without opening any of them (2026-09-02)
+
+§6p's two 403s were found by opening two screens. The obvious next step was to
+open the remaining 89. That is the wrong shape of work: a day of clicking,
+proving nothing the next commit cannot undo, and only as good as whoever
+remembers to reach the tab behind the modal with the right data loaded.
+
+**The question answers statically.** The router says which role's
+`ProtectedRoute` reaches each screen; the screen's import closure says which
+`src/api/` functions it can reach; those functions say which method and path.
+`tools/extract-call-surface.mjs` (frontend) walks that and emits every
+`(role, method, path)` the app can issue — **396 of them, across all 85 routed
+screens** — into `src/test/resources/frontend-call-surface.json` here.
+`FrontendCallSurfaceTest` resolves each through the real `RolePolicy` and fails
+on any call `RoleGuard` would refuse. It runs in about a second, every build.
+
+```bash
+npm run call-surface     # in the frontend repo; rewrites the snapshot here
+```
+
+**Five more wrong entries**, on top of §6p's two — the same shape every time, a
+rule that existed and named the wrong party:
+
+| Endpoint | Was | Now | What settled it |
+|---|---|---|---|
+| `POST /api/bookings/*/reschedule-requests` | `CLIENT` | `CLIENT_OR_COACH` | `rescheduleRequestVisibleTo`: "proposed by either and approved by the other". The GET one line below already had both |
+| `/api/reschedule-requests/**` | `COACH` | `CLIENT_OR_COACH` | the other half of the same handshake — a client approving a coach's proposal was refused outright |
+| `PATCH /api/bookings/*/confirm-assignment` | `COACH` | `COACH_OR_GYM` | the gym's pending-assignments button calls this **or** `reassign-coach`, which was already `GYM` |
+| `PATCH /api/classes/*/registrations/*/attend` | `COACH_OR_GYM` | `ANY` | the controller: "US-13b — client confirms they attended, unlocking the gym rating step" |
+| `/api/health-metrics/*/annotations` | `CLIENT` (family) | `CLIENT_OR_COACH` | the POST takes its author from `requireOwnCoachProfile`, so under `CLIENT` **nobody at all** could call it |
+
+The last one is worth the extra second: it was not a screen refused, it was an
+endpoint that could not be reached by any role — the client refused by the
+controller, the coach refused by the guard. Coverage was green throughout.
+
+`RoleGuardTest.SharedWorkflows` pins all five directly, including the writes
+either side of them that must stay refused, so the snapshot is not the only
+thing holding the answers.
+
+**Nine calls were quarantined rather than fixed** — all nine are now closed in
+§6t, and the `KNOWN_BROKEN` table they lived in is empty. They are recorded here
+because the shape is worth recognising again: made with the role shown, refused
+for a reason that is not a wrong role rule.
+
+- **Six are the gym reaching into `/api/coaches/{id}/…`** — its Sessions tab
+  retimes and cancels an affiliated coach's slots, sets their working hours,
+  reads their pending cash; its Packages tab lists their package clients; and
+  `GET /api/bookings/coach/{coachProfileId}` carries a coach id too.
+  `OwnershipGuard.ownsCoachProfile` compares identities and knows nothing about
+  affiliation, so all six are a **404 before any role rule is consulted** —
+  widening `RolePolicy` would change the status code and fix nothing.
+  The two layers disagree: `bookingVisibleTo` admits the manager because "the
+  gym settles cash and assigns coaches for its affiliated staff", and
+  `ownsCoachProfile` does not. Resolving that is a decision about the ownership
+  model, which is why it is recorded rather than taken.
+- **`PATCH /api/packages/*/deactivate` from the gym's Packages screen** is the
+  opposite case — `coachPackageOwnedBy` refuses it *deliberately*: "a package is
+  the coach's own product, the gym takes a cut of it but does not edit it". The
+  button contradicts a decision already made.
+- **`POST /api/coaches/*/inquiries` from the coach's ClientDetail** and
+  **`PATCH /api/inquiries/*/respond` from the client's Inquiries** are a matched
+  pair: both screens implement coach→client outreach, and the backend models
+  client→coach (`send` calls `requireOwnClientProfile`; `inquiryAnswerableBy`
+  admits the coach). One direction is wrong and it is a product question, not an
+  authorisation one.
+- **`POST /api/disputes` from the coach's MyBookings** raises a dispute whose
+  `raisedBy` is the coach — and `DisputeServiceImpl.raise` calls
+  `incrementReportsAndMaybeAutoSuspend(booking.getCoach().getUser())`, so a coach
+  reporting their own session increments their own suspension counter.
+
+**Eleven more are excused as role-conditional**, in the extractor's
+`CONDITIONAL` table with a reason each: reachability says a screen *can* reach a
+module, not that it does, so `AuthContext`'s `switch (user.role)` branches,
+`PenaltyPay`'s `payer` prop and `disputesApi.raise`'s four id branches all get
+attributed to roles that never take them. Over-approximating is the safe
+direction here — a false alarm costs a triage, a missed call ships a 403.
+
+**What this does not prove.** Role, not ownership; source, not a browser. The
+first is why the six above exist and the second is why the
+`fitlink.security.role-guard=report` staging pass is still worth running: real
+requests exercise ownership too, and see paths built outside `src/api/`.
+
+---
+
+### 6t. Closing the nine (2026-09-02)
+
+§6s found nine calls it could see but not settle: made with the role shown,
+refused a layer lower. All nine are closed. They were three different bugs
+wearing the same symptom, and only one of them was in the authorisation code.
+
+**Six were one missing relationship.** `OwnershipGuard.ownsCoachProfile`
+compares identities, which is right for a coach's own data and wrong for the
+routes their *employing gym* runs. The rest of the codebase already disagreed
+with it — `bookingVisibleTo` admits the manager because "the gym settles cash
+and assigns coaches for its affiliated staff", and
+`POST /api/gyms/{gymId}/coaches/{coachProfileId}/packages` exists for no reason
+other than a gym placing a package for an affiliated coach. Six screens sat on
+that disagreement answering 404.
+
+The seam is `AFFILIATED_GYM_COACH_ROUTES` — an allowlist beside
+`PUBLIC_COACH_READS`, because this is still the coach's data and something new
+under `/api/coaches/{id}/…` should be theirs until someone decides otherwise:
+
+| | |
+|---|---|
+| the gym gets | `availability`, `working-hours`, `session-payments`, `package-clients`, `packages`, and `GET /api/bookings/coach/*` |
+| the coach keeps | earnings, templates, plans, certifications, portfolio, pricing, the profile — everything else |
+
+Both halves of `affiliatedGymOperates` are load-bearing: without the route test
+a gym would get every endpoint under an affiliated coach, earnings included;
+without the affiliation test every gym would get every coach. `RolePolicy` was
+widened to `COACH_OR_GYM` on exactly those routes, and three queries
+(`availabilitySlotOwnedBy`, `coachPackageOwnedBy`, and the new
+`coachAffiliatedWithManager`) now admit the manager.
+
+> A seventh call of the same shape turned up while fixing these:
+> `POST /api/gyms/*/coaches/*/packages` carries a `coachProfileId` too, so the
+> gym's package-create form was 404ing as well. §6s could not see it — that
+> test checks role, and the role rule for it was always right. It is fixed by
+> the same seam.
+
+**One was a stale comment beating a live endpoint.** `coachPackageOwnedBy` said
+a package is "the coach's own product — the gym takes a cut of it but does not
+edit it", while the endpoint two files over let a gym create one. A gym that can
+create a package and never retire it is the worse of the two readings, so the
+query widened and the comment now says why. **This is the one judgement call in
+§6t**; the other eight follow from something the code already asserted.
+
+**Two were an inquiry pointing the wrong way.** `CoachInquiry` is documented as
+"a coach reaching out to a prospective client (mirrors GymInvitation, but coach
+→ client)", the service notifies the *client* to "open Inquiries and reply", and
+the client is who can block them. The guards had it backwards: the route rule
+admitted a client to `POST /api/coaches/*/inquiries`, `requireOwnClientProfile`
+pinned the *recipient* to the session, and `inquiryAnswerableBy` let the sender
+answer their own message. The result was another endpoint reachable by nobody —
+a client passed the route rule and was refused by `ownsCoachProfile`, a coach
+never passed the route rule. Send now pins the sender, the client answers, and
+**both frontend screens were already correct and needed no change**, which is
+the clearest evidence of which side had it wrong.
+
+**One was a button that should not exist.** The coach's MyBookings offered
+"report a problem", which raises a dispute — and `DisputeServiceImpl.raise`
+calls `incrementReportsAndMaybeAutoSuspend(booking.getCoach().getUser())`. A
+coach reporting their own session moved themselves toward auto-suspension.
+Removed; the client's dispute is still shown to the coach, raising one is the
+buyer's.
+
+**Tests.** The three layers are pinned separately because each can fail alone:
+
+- `RoleGuardTest.AffiliatedCoaches` / `.Inquiries` — the role half.
+- `OwnershipGuardAffiliatedGymTest` — that the guard asks the right question on
+  the right routes, and refuses another gym's coach, a client and a second
+  coach. Stubbed answers; it proves the routing, not the SQL.
+- `OwnershipRelationshipIT` — the four queries in front of Postgres, each asked
+  once about a party it must admit and once about a party it must not. This is
+  the one that matters: a join silently returning zero for every affiliated pair
+  would leave the mocked test green and all six screens dead.
+
+Reverting any one layer fails its own tests; checked for each.
+
+**What is still not proven.** The same thing §6s could not prove, minus these
+nine: no test walks the frontend's calls through `OwnershipGuard` the way
+`FrontendCallSurfaceTest` walks them through `RolePolicy`. Ownership needs a
+database and a relationship, so the equivalent has to live in the integration
+suite. Finding these nine took reading each one by hand.
+
+---
+
 ## 7. How this work was verified
 
-315 backend unit tests cover identity rules, Google linking, token crypto,
+340 backend unit tests cover identity rules, Google linking, token crypto,
 OAuth state, password-reset exposure, the ownership rules, the waitlist offer
 actions, role authorisation, the production configuration gate, the money
 paths (conservation, escrow release, penalties, concurrency) and the QR
 credential path (forgery, tampering, the verification state machine,
 concurrent redemption). All of them run over mocks.
 
-Twenty-six **integration** tests (§6m–§6r; `./mvnw -Pit verify`) run against a
+Thirty-two **integration** tests (§6m–§6t; `./mvnw -Pit verify`) run against a
 real Postgres and cover what the unit tests structurally cannot: that the
-database primitives underneath the concurrency work actually hold. Two of the
-nine scenarios — idempotency and the payment webhook — go over real HTTP on a
-random port, because a servlet filter that is never invoked proves nothing.
+database primitives underneath the concurrency work actually hold, and that the
+ownership relationships resolve to the people they name (§6t). Two scenarios —
+idempotency and the payment webhook — go over real HTTP on a random port,
+because a servlet filter that is never invoked proves nothing.
 
 They are still **not** a general integration suite: no controller coverage
-beyond those two, and no end-to-end authorisation test, which is why §0.3 is the
-largest thing outstanding. And each one is written so that reverting the fix it
-guards makes it fail — checked once for every behavioural test in the suite. A
-test that cannot fail is worth nothing here.
+beyond those two, and no end-to-end authorisation test — `OwnershipRelationshipIT`
+asks the ownership queries directly rather than driving a request through the
+guard. And each one is written
+so that reverting the fix it guards makes it fail — checked once for every
+behavioural test in the suite. A test that cannot fail is worth nothing here.
+
+One test reaches into the other repo. `FrontendCallSurfaceTest` (§6s) checks a
+snapshot of every call the React app can make against the real `RolePolicy`,
+which is the only way a build on this side can know whether a rule names the
+right party. It is a snapshot, so it goes stale silently — `npm run
+call-surface` in the frontend repo rewrites it, and the test's floors catch a
+file that has fallen badly behind rather than one that is a screen or two out
+of date.
 
 There are still **no frontend tests**, so most verification beyond those is:
 boot a second instance on 8081, drive it with `curl`/Python over the real HTTP

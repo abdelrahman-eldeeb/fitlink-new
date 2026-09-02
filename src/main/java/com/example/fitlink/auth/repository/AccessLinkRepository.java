@@ -214,12 +214,21 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
             """)
     long classScheduleStaffedBy(@Param("id") Long id, @Param("userId") Long userId);
 
-    /** The coach who sells it. A package is the coach's own product — the gym
-     *  takes a cut of it but does not edit it. */
+    /**
+     * The coach who sells it, or the gym they are affiliated with.
+     *
+     * <p>This used to say the gym "takes a cut of it but does not edit it",
+     * which was never true of the code beside it:
+     * {@code POST /api/gyms/{gymId}/coaches/{coachProfileId}/packages} exists
+     * precisely so a gym can place an in-person package on an affiliated
+     * coach's behalf, and its Packages screen has the form. A gym that can
+     * create one and never retire it is the worse of the two readings.
+     */
     @Query("""
             SELECT COUNT(p) FROM CoachPackage p
             LEFT JOIN p.coach coach LEFT JOIN coach.user coachUser
-            WHERE p.id = :id AND coachUser.id = :userId
+            LEFT JOIN coach.affiliatedGym gym LEFT JOIN gym.manager manager
+            WHERE p.id = :id AND (coachUser.id = :userId OR manager.id = :userId)
             """)
     long coachPackageOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
 
@@ -259,11 +268,21 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
             """)
     long invitationAnswerableBy(@Param("id") Long id, @Param("userId") Long userId);
 
-    /** The coach asked. The client wrote it; replying to it is the coach's. */
+    /**
+     * The client it was sent to. The coach wrote it; replying is the client's.
+     *
+     * <p>The exact mirror of {@code invitationAnswerableBy} above, and it used
+     * to name the wrong party. {@code CoachInquiry} is documented as "a coach
+     * reaching out to a prospective client (mirrors GymInvitation, but coach →
+     * client)", the service notifies the <em>client</em> to "open Inquiries
+     * from your profile to reply", and the client is the one who may block
+     * them. Admitting the coach here let the sender answer their own message —
+     * and, with the route rule that matched it, meant the client could not.
+     */
     @Query("""
             SELECT COUNT(i) FROM CoachInquiry i
-            LEFT JOIN i.coach coach LEFT JOIN coach.user coachUser
-            WHERE i.id = :id AND coachUser.id = :userId
+            LEFT JOIN i.client client LEFT JOIN client.user clientUser
+            WHERE i.id = :id AND clientUser.id = :userId
             """)
     long inquiryAnswerableBy(@Param("id") Long id, @Param("userId") Long userId);
 
@@ -276,11 +295,29 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
             """)
     long packageCancellationDecidableBy(@Param("id") Long id, @Param("userId") Long userId);
 
-    /** The coach whose calendar it is. */
+    /**
+     * Whether this coach is affiliated with the gym the caller manages.
+     *
+     * <p>The relationship {@code OwnershipGuard.ownsCoachProfile} cannot see.
+     * That method compares identities, which is right for a coach's own data
+     * and wrong for the handful of routes the employing gym operates — its
+     * timetable, its cash, its packages. Kept as one query so "affiliated" has
+     * a single definition, and used only where a route says the gym belongs.
+     */
+    @Query("""
+            SELECT COUNT(c) FROM CoachProfile c
+            LEFT JOIN c.affiliatedGym gym LEFT JOIN gym.manager manager
+            WHERE c.id = :id AND manager.id = :userId
+            """)
+    long coachAffiliatedWithManager(@Param("id") Long id, @Param("userId") Long userId);
+
+    /** The coach whose calendar it is, or the gym that runs it — the gym's
+     *  Sessions tab retimes and cancels an affiliated coach's slots. */
     @Query("""
             SELECT COUNT(s) FROM AvailabilitySlot s
             LEFT JOIN s.coach coach LEFT JOIN coach.user coachUser
-            WHERE s.id = :id AND coachUser.id = :userId
+            LEFT JOIN coach.affiliatedGym gym LEFT JOIN gym.manager manager
+            WHERE s.id = :id AND (coachUser.id = :userId OR manager.id = :userId)
             """)
     long availabilitySlotOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
 
