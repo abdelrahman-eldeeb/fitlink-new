@@ -355,15 +355,17 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<BookingResponse> listForClient(Long clientProfileId) {
-        return bookingRepository.findByClientIdOrderByScheduledStartDesc(clientProfileId)
+    public List<BookingResponse> listForClient(Long clientProfileId,
+            org.springframework.data.domain.Pageable pageable) {
+        return bookingRepository.findByClientIdOrderByScheduledStartDesc(clientProfileId, pageable)
                 .stream().map(this::toResponse).toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<BookingResponse> listForCoach(Long coachProfileId) {
-        return bookingRepository.findByCoachIdOrderByScheduledStartDesc(coachProfileId)
+    public List<BookingResponse> listForCoach(Long coachProfileId,
+            org.springframework.data.domain.Pageable pageable) {
+        return bookingRepository.findByCoachIdOrderByScheduledStartDesc(coachProfileId, pageable)
                 .stream().map(this::toResponse).toList();
     }
 

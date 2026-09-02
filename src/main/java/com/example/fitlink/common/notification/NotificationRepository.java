@@ -12,6 +12,12 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Query("SELECT n FROM Notification n WHERE n.userId = :userId ORDER BY n.createdAt DESC")
     List<Notification> findByUserId(@Param("userId") Long userId);
 
+    /** The same, bounded — see PageParams (§0.2a 11). A user's notifications
+     *  grow for as long as the account exists and nothing prunes them. */
+    @Query("SELECT n FROM Notification n WHERE n.userId = :userId ORDER BY n.createdAt DESC")
+    List<Notification> findByUserId(@Param("userId") Long userId,
+                                    org.springframework.data.domain.Pageable pageable);
+
     @Query("SELECT COUNT(n) FROM Notification n WHERE n.userId = :userId AND n.isRead = false")
     long countUnread(@Param("userId") Long userId);
 

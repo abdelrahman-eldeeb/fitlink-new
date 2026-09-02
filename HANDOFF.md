@@ -22,9 +22,9 @@ Two repos: a Spring Boot backend and a React frontend (§1).
 There is no "next task" waiting in it. There *is* a next task waiting outside
 it: an audit on 2026-09-02 read the packages the brief never opened and found
 eleven live defects, three of them exploitable by an ordinary authenticated
-client. They are §0.2a. **Nine are now fixed — §6u, §6v, §6w and §6x. The
-remaining two are 10 (tests) and 11 (pagination), which are programmes of work
-rather than defects with a fix.** What each phase closed is §6b–§6t; the
+client. They are §0.2a. **The nine that were defects are fixed — §6u, §6v, §6w
+and §6x. The two that were programmes (10, tests; 11, pagination) are dented,
+not closed — §6y is what changed and what did not.** What each phase closed is §6b–§6t; the
 honest summary of what is *verified* versus merely *modelled* is
 [SECURITY_REVIEW.md](SECURITY_REVIEW.md), which is the single best thing to read
 before touching anything security-shaped.
@@ -105,8 +105,8 @@ Heads are deliberately described rather than named: a pinned SHA in this table
 is wrong the first time anyone commits, and `git log --oneline -1` is right
 every time.
 
-**Tests: 349 unit + 57 integration, 0 failures.** The audit fixes account for
-25 of the integration tests and 8 of the unit tests — §6u through §6x.
+**Tests: 371 unit + 57 integration, 0 failures.** The audit accounts for 25 of
+the integration tests and 39 of the unit tests — §6u through §6y.
 
 ```bash
 JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw test          # ~10s, no database
@@ -274,8 +274,8 @@ against it; each now says what closed it. Findings 6–11 are untouched.
 | 7 409 for bad input | **Fixed** — §6x |
 | 8 scheduler lock | **Fixed** — §6w, without needing Redis |
 | 9 auto-completion stall | **Fixed** — §6w |
-| 10 perimeter-only tests | Open — twenty tests better than it was |
-| 11 no pagination | Open |
+| 10 perimeter-only tests | Open, dented — §6y. 14 of 33 packages, was 10 |
+| 11 no pagination | Open, dented — §6y. The three that grow forever are bounded |
 
 ### 1. A client sets the price they pay for a booking — FIXED (§6u)
 
@@ -466,7 +466,7 @@ guard, with a comment spelling out the reason: *"doesn't abort the run and
 strand every candidate behind it until someone notices."* The lesson was
 learned once and applied to one of the two files. Copy it across.
 
-### 10. The tests are all perimeter
+### 10. The tests are all perimeter — DENTED (§6y), still open
 
 **38 test classes. Every one of them is auth, ownership, money, QR, or
 concurrency.**
@@ -487,7 +487,7 @@ nobody has checked the building is standing up. Note that findings 4 and 5 are
 both in packages on that list, and both are the *same bug* the tested packages
 already have a suite for — which is the argument for the list mattering.
 
-### 11. No pagination anywhere
+### 11. No pagination anywhere — DENTED (§6y), still open
 
 56 controllers, 4 references to `Pageable` in the whole application. Every list
 endpoint returns the full result set. Fine at current data volumes and not fine
@@ -503,7 +503,8 @@ new balance depends on the old.** ~~9 is five lines.~~ **Done — §6w, and it w
 five lines.**
 ~~6 and 7 are broad but mechanical and are what remains worth doing.~~ **Done —
 §6x.** ~~8 is already inside the Redis decision in §0.2.5.~~ **Done — §6w, and it
-did not need Redis after all.** 10 and 11 are programmes of work, not fixes.
+did not need Redis after all.** 10 and 11 are programmes of work rather than
+fixes, and are now dented rather than closed — §6y says exactly how far.
 
 Nothing in this list touches the 360 tour.
 
@@ -2584,11 +2585,86 @@ they had actually done was fail to name one.
 
 **Tests: 349 unit + 57 integration, 0 failures.**
 
+
+### 6y. Phase 5 (2026-09-02) — §0.2a 10 and 11, dented rather than closed
+
+These two are programmes of work, not defects with a fix, and it would be
+dishonest to tick them the way §6u–§6x are ticked. What follows is what
+actually changed and what did not.
+
+#### 11: the endpoints that grow forever are now bounded
+
+`PageParams` gives a list endpoint an optional `page`/`size` with a default of
+200 and a hard maximum of 500. Applied to the three that grow **monotonically
+for the life of an account**: a user's notifications, a client's booking
+history, a coach's booking history.
+
+Two decisions worth keeping:
+
+- **The bound applies by default, not on opt-in.** This is the whole point.
+  Optional paging that every existing caller ignores bounds nothing at all, and
+  the endpoint stays exactly as unbounded as it was — with the ticket closed.
+  `PageParamsTest.boundApppliesWithoutTheCallerAskingForIt` is the test that
+  exists to say so.
+- **The response is still a plain array.** Same path, same method, same shape —
+  so no frontend change, and the call surface (§6s) is untouched. The trade is
+  that a caller wanting the 201st notification must ask for page 1; all three
+  are ordered newest-first, so the default window is the part anyone looks at.
+
+An absurd `size` is refused with 400 rather than quietly replaced with a
+default, which is why this is not `@PageableDefault`: a caller asking for a
+million rows has made a mistake and should be told (§6x's distinction).
+
+**Not done, and deliberately:** the other ~104 list endpoints. Most are bounded
+by the world — a gym's classes this week, a coach's open slots, whatever is
+currently pending — and paginating them would add ceremony without removing
+risk. The ones worth doing next, when data justifies it, are ratings per coach
+or gym and penalty charges per party: they grow, but far more slowly than a
+notification feed.
+
+#### 10: the first tests of any business logic, and the honest score
+
+| | Before the audit | Now |
+|---|---|---|
+| Test classes | 38 | 49 |
+| Packages with any test | 10 of 33 | 14 of 33 |
+| Business logic covered | none | booking creation, promo, loyalty, pricing, ratings, validation, scheduling |
+
+The 38 classes this file complained about were **all** auth, money, QR or
+concurrency. There are now tests for things a user does. Two new ones were
+picked deliberately rather than for coverage:
+
+- **`SessionPricingResolverTest`.** This class had no tests, which mattered
+  more after §6u than before it: a booking's price used to arrive in the request
+  body and now comes from here. Its gym fallback is the interesting part — an
+  affiliated coach does not set their own price, and without the fallback they
+  are unbookable with nothing in the UI to explain why.
+- **`RatingAggregateServiceTest`.** It decides the number on a coach's profile
+  and whether they get the 4.8 badge. Two properties are pinned that are not
+  obvious from reading it: sessions and packages are **one pool** rather than a
+  mean of two means (three package ratings must not outweigh thirty session
+  ratings), and the badge boundary is **inclusive** — the coach sitting exactly
+  on 4.8 is the one who will notice.
+
+**Still untested, and this is the honest list:** `nutrition` (45 files, still
+the largest package in the application), `workout`, `gym`, `pkg`, `schedule`,
+`membership`, `reporting`, `admin`, `health`, `promo`, `reschedule`,
+`workinghours`, `specialty`, `invitation`, `inquiry`, `classissue`,
+`certification`, `referral`, `portfolio`, `appeal`, `platform`.
+
+Nothing tests that a diet plan can be written, a class scheduled, or a package
+bought. **Finding 10 stays open** and should stay open until that sentence is
+false. What has changed is that it is no longer true that *nothing* about the
+product is tested, and the two defects §6u found in `promo` and `loyalty` are
+the standing argument for why the rest of the list matters.
+
+**Tests: 371 unit + 57 integration, 0 failures.**
+
 ---
 
 ## 7. How this work was verified
 
-342 backend unit tests cover identity rules, Google linking, token crypto,
+371 backend unit tests cover identity rules, Google linking, token crypto,
 OAuth state, password-reset exposure, the ownership rules, the waitlist offer
 actions, role authorisation, the production configuration gate, the money
 paths (conservation, escrow release, penalties, concurrency) and the QR

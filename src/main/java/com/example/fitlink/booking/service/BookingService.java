@@ -16,9 +16,11 @@ public interface BookingService {
     /** US-05b — called once the Google Calendar event has been created for both parties. */
     BookingResponse attachCalendarEvent(Long bookingId, AttachCalendarEventRequest request);
 
-    List<BookingResponse> listForClient(Long clientProfileId);
+    List<BookingResponse> listForClient(Long clientProfileId,
+            org.springframework.data.domain.Pageable pageable);
 
-    List<BookingResponse> listForCoach(Long coachProfileId);
+    List<BookingResponse> listForCoach(Long coachProfileId,
+            org.springframework.data.domain.Pageable pageable);
 
     BookingResponse getById(Long bookingId);
 

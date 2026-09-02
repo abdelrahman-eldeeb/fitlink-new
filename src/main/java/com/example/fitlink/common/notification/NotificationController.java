@@ -1,5 +1,6 @@
 package com.example.fitlink.common.notification;
 
+import com.example.fitlink.common.web.PageParams;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -33,9 +34,18 @@ public class NotificationController {
     private final NotificationRepository notificationRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    /**
+     * Newest first, bounded by default — see {@link PageParams} for why the
+     * bound applies without the caller opting in, and why the response is still
+     * a plain array.
+     */
     @GetMapping
-    public ResponseEntity<List<NotificationResponse>> list(@PathVariable Long userId) {
-        return ResponseEntity.ok(notificationRepository.findByUserId(userId).stream()
+    public ResponseEntity<List<NotificationResponse>> list(
+            @PathVariable Long userId,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        return ResponseEntity.ok(notificationRepository
+                .findByUserId(userId, PageParams.of(page, size).toPageable()).stream()
                 .map(n -> new NotificationResponse(
                         n.getId(), n.getTitle(), n.getBody(), n.getIsRead(), n.getCreatedAt(),
                         n.getMessageKey(), readParams(n)))

@@ -57,14 +57,23 @@ public class BookingController {
         return ResponseEntity.ok(bookingService.getById(bookingId));
     }
 
+    /** Newest first, bounded by default — see {@link com.example.fitlink.common.web.PageParams}. */
     @GetMapping("/client/{clientProfileId}")
-    public ResponseEntity<List<BookingResponse>> listForClient(@PathVariable Long clientProfileId) {
-        return ResponseEntity.ok(bookingService.listForClient(clientProfileId));
+    public ResponseEntity<List<BookingResponse>> listForClient(
+            @PathVariable Long clientProfileId,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        return ResponseEntity.ok(bookingService.listForClient(clientProfileId,
+                com.example.fitlink.common.web.PageParams.of(page, size).toPageable()));
     }
 
     @GetMapping("/coach/{coachProfileId}")
-    public ResponseEntity<List<BookingResponse>> listForCoach(@PathVariable Long coachProfileId) {
-        return ResponseEntity.ok(bookingService.listForCoach(coachProfileId));
+    public ResponseEntity<List<BookingResponse>> listForCoach(
+            @PathVariable Long coachProfileId,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        return ResponseEntity.ok(bookingService.listForCoach(coachProfileId,
+                com.example.fitlink.common.web.PageParams.of(page, size).toPageable()));
     }
 
     @PatchMapping("/{bookingId}/cancel")

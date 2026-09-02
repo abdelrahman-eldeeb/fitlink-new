@@ -16,8 +16,20 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Query("SELECT b FROM Booking b WHERE b.client.id = :clientId ORDER BY b.scheduledStart DESC")
     List<Booking> findByClientIdOrderByScheduledStartDesc(@Param("clientId") Long clientId);
 
+    /** The same, bounded — a booking history grows for the life of the
+     *  account. See PageParams (§0.2a 11). */
+    @Query("SELECT b FROM Booking b WHERE b.client.id = :clientId ORDER BY b.scheduledStart DESC")
+    List<Booking> findByClientIdOrderByScheduledStartDesc(@Param("clientId") Long clientId,
+            org.springframework.data.domain.Pageable pageable);
+
     @Query("SELECT b FROM Booking b WHERE b.coach.id = :coachId ORDER BY b.scheduledStart DESC")
     List<Booking> findByCoachIdOrderByScheduledStartDesc(@Param("coachId") Long coachId);
+
+    /** The same, bounded — a booking history grows for the life of the
+     *  account. See PageParams (§0.2a 11). */
+    @Query("SELECT b FROM Booking b WHERE b.coach.id = :coachId ORDER BY b.scheduledStart DESC")
+    List<Booking> findByCoachIdOrderByScheduledStartDesc(@Param("coachId") Long coachId,
+            org.springframework.data.domain.Pageable pageable);
 
     /** Seats a slot has given out. A cancelled booking gives its seat back,
      *  which is why it is excluded rather than counted. */
