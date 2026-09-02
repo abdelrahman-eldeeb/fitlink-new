@@ -7,6 +7,8 @@ import org.springframework.boot.env.EnvironmentPostProcessor;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.Environment;
 
+import java.time.DateTimeException;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -56,6 +58,30 @@ import java.util.List;
  * redirects again. The symptom is a redirect loop on every endpoint, which
  * reads as a broken deployment rather than a security setting. So the two are
  * checked together, and neither is accepted alone.
+ *
+ * <h2>The one that is not a bypass</h2>
+ * The timezone check is the odd one out: nothing is switched on, something is
+ * simply never stated. Every stored time in this application is a
+ * {@code timestamp without time zone} written from {@code LocalDateTime.now()},
+ * so the whole schema means "local time in whatever zone the JVM happened to
+ * have". That is consistent right up until the JVM's zone changes — and
+ * deploying to a UTC host, which is the default nearly everywhere, changes it
+ * by two or three hours against data already written in Cairo. Penalty
+ * windows, the reminder job, the auto-completion cutoff, QR expiry and the
+ * cash-confirm window all compare a stored {@code LocalDateTime} against
+ * {@code now()}, so all of them move at once and none of them errors.
+ *
+ * <p>So the check is not "is this setting safe" but "does the deployment agree
+ * with itself": the JVM's actual zone must equal the zone the configuration
+ * says this deployment runs in. It compares rather than hard-codes Cairo,
+ * because a second city is the scenario the comparison protects.
+ *
+ * <p><b>What this does not fix.</b> Pinning makes the system specified, not
+ * timezone-correct. Egypt observes DST again, so one local hour a year does not
+ * exist and one happens twice, and a slot in that hour is still ambiguous. The
+ * real answer is {@code timestamptz} and {@code Instant} for everything
+ * compared against {@code now()} — a migration across 105 columns, worth doing
+ * deliberately if this ever serves a second city, not worth drifting into.
  */
 public class ProductionSafetyCheck implements EnvironmentPostProcessor {
 
@@ -71,6 +97,16 @@ public class ProductionSafetyCheck implements EnvironmentPostProcessor {
 
     /** Package-private and environment-taking so the tests can drive it directly. */
     static void verify(Environment env) {
+        verify(env, ZoneId.systemDefault());
+    }
+
+    /**
+     * The zone is a parameter rather than a call to {@link ZoneId#systemDefault()}
+     * inside the check, so a test can state the host's zone instead of inheriting
+     * the machine it runs on. A check whose result depends on the developer's
+     * laptop is not a check.
+     */
+    static void verify(Environment env, ZoneId systemZone) {
         List<String> problems = new ArrayList<>();
 
         // ── development bypasses ───────────────────────────────────────────
@@ -137,6 +173,9 @@ public class ProductionSafetyCheck implements EnvironmentPostProcessor {
                     + "would be returned to callers.");
         }
 
+        // ── time ───────────────────────────────────────────────────────────
+        verifyTimeZone(env, systemZone, problems);
+
         // ── secrets that must not be a committed default ───────────────────
         String qrKey = env.getProperty("fitlink.qr.signing-key", "");
         if (qrKey.isBlank()) {
@@ -157,6 +196,60 @@ public class ProductionSafetyCheck implements EnvironmentPostProcessor {
             throw new IllegalStateException(message);
         }
         log.info("Production safety check passed: no known development bypass is enabled.");
+    }
+
+    /**
+     * Three ways a deployment can disagree with itself about what time it is,
+     * each reported separately because the fix differs: the zone is unstated,
+     * the JVM is in a different one, or the JVM and Jackson are in different
+     * ones (stored times would then be local and serialized times would not).
+     */
+    private static void verifyTimeZone(Environment env, ZoneId systemZone,
+                                       List<String> problems) {
+        String configured = env.getProperty("fitlink.time-zone", "").trim();
+        if (configured.isBlank()) {
+            problems.add("fitlink.time-zone is unset — every stored time is a "
+                    + "zone-less local time, so nothing records which zone that was. "
+                    + "Set it (FITLINK_TIME_ZONE) to the zone the existing data is "
+                    + "already in, and set the same value as TZ in the environment.");
+            return;
+        }
+
+        ZoneId expected;
+        try {
+            expected = ZoneId.of(configured);
+        } catch (DateTimeException e) {
+            problems.add("fitlink.time-zone is '" + configured + "', which is not a "
+                    + "zone Java knows. Use a tzdb region id such as 'Africa/Cairo'.");
+            return;
+        }
+
+        if (!systemZone.equals(expected)) {
+            problems.add("the JVM's default zone is '" + systemZone + "' but "
+                    + "fitlink.time-zone says this deployment runs in '" + expected
+                    + "'. Every stored time was written in the configured zone, so "
+                    + "'is this booking within two hours of now' would be answered "
+                    + (hoursBetween(systemZone, expected) == 0
+                            ? "against a different calendar"
+                            : "about " + hoursBetween(systemZone, expected)
+                              + " hour(s) out")
+                    + ". Set TZ=" + expected + " in the deployment environment.");
+        }
+
+        String jackson = env.getProperty("spring.jackson.time-zone", "").trim();
+        if (!jackson.equals(configured)) {
+            problems.add("spring.jackson.time-zone is "
+                    + (jackson.isBlank() ? "unset" : "'" + jackson + "'")
+                    + " but fitlink.time-zone is '" + configured + "' — times would be "
+                    + "stored in one zone and serialized in another.");
+        }
+    }
+
+    /** Only for the message: how far apart the two zones are right now. */
+    private static long hoursBetween(ZoneId a, ZoneId b) {
+        java.time.Instant now = java.time.Instant.now();
+        return Math.abs(a.getRules().getOffset(now).getTotalSeconds()
+                - b.getRules().getOffset(now).getTotalSeconds()) / 3600L;
     }
 
     private static List<String> originList(Environment env) {

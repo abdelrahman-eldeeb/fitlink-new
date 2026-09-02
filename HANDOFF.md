@@ -25,8 +25,9 @@ eleven live defects, three of them exploitable by an ordinary authenticated
 client. They are §0.2a. **The nine that were defects are fixed — §6u, §6v, §6w
 and §6x. The two that were programmes (10, tests; 11, pagination) are dented,
 not closed — §6y is what changed and what did not. A second sweep afterwards
-found three more, §0.2b, and one of them — no timezone is set anywhere — is a
-first-deploy problem rather than a backlog item.** What each phase closed is §6b–§6t; the
+found three more, §0.2b; **all three are now fixed — §6z**, including the one
+that was a first-deploy problem rather than a backlog item (no timezone was set
+anywhere).** What each phase closed is §6b–§6t; the
 honest summary of what is *verified* versus merely *modelled* is
 [SECURITY_REVIEW.md](SECURITY_REVIEW.md), which is the single best thing to read
 before touching anything security-shaped.
@@ -76,10 +77,9 @@ Two shapes are worth carrying into anything you touch here:
 | Doing | Read |
 |---|---|
 | Anything at all | §0.4 traps, §1 setup |
-| Fixing a bug rather than adding a feature | **§0.2a** (9 of 11 fixed) then **§0.2b** (3, none fixed) |
-| **Picking up §0.2b A, B or C** | §0.2b's *"How to fix these"* — a work order with the commands, the migration letter and the traps |
+| Fixing a bug rather than adding a feature | **§0.2a** (9 of 11 fixed) then **§0.2b** (3, all fixed — §6z) |
 | Touching booking creation, credit or promo codes | §0.2a 1–5 **first** — each of those paths has a known defect in it |
-| Deploying for the first time | §0.3 **first** — there is a required staging step — and **§0.2b A**, because no timezone is configured anywhere |
+| Deploying for the first time | §0.3 **first** — there is a required staging step — and **§6z A**, because the deployment must now set `TZ` or the instance refuses to boot |
 | Wiring Paymob | [PAYMENT_INTEGRATION_READINESS.md](PAYMENT_INTEGRATION_READINESS.md), then §6r |
 | Wiring email, SMS or file storage | §6r, then `com.example.fitlink.provider` |
 | Touching money, escrow or refunds | §3a, §6i, §6n, and §0.2a 2 — balances are not lock-protected |
@@ -108,8 +108,8 @@ Heads are deliberately described rather than named: a pinned SHA in this table
 is wrong the first time anyone commits, and `git log --oneline -1` is right
 every time.
 
-**Tests: 371 unit + 57 integration, 0 failures.** The audit accounts for 25 of
-the integration tests and 39 of the unit tests — §6u through §6y.
+**Tests: 376 unit + 58 integration, 0 failures.** The audit accounts for 26 of
+the integration tests and 44 of the unit tests — §6u through §6z.
 
 ```bash
 JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw test          # ~10s, no database
@@ -153,8 +153,8 @@ file.
 
 | Database | What it is | Migrations |
 |---|---|---|
-| `deeebb` | the dev database, has real data | through `phase_ap` |
-| `fitlink_it` | throwaway, for the integration suite | through `phase_ap` |
+| `deeebb` | the dev database, has real data | through `phase_aq` |
+| `fitlink_it` | throwaway, for the integration suite | through `phase_aq` |
 
 `fitlink_it` already exists on this machine. A fresh checkout provisions it
 once — Docker is not running here, so there is no Testcontainers:
@@ -168,6 +168,14 @@ PGPASSWORD=<local pw> psql -h localhost -p 5434 -U postgres -d fitlink_it \
 The suite truncates every table between tests, so it never needs recreating —
 and it **refuses to run against any database not called `fitlink_it`**, because
 truncating 80 tables in `deeebb` by accident is a bad afternoon.
+
+**`phase_aq` was applied to both databases on 2026-09-03** — 82 foreign-key
+indexes, no schema change beyond that (§6z B). The baseline was hand-patched to
+carry it and re-verified the way §2 asks: restored into an empty database and
+diffed against the phase-built one. Both hold 277 indexes and 702 columns
+across 80 tables, and the two lists are byte-identical — the four cosmetic
+CHECK-constraint differences noted below are in constraint text, which this
+diff does not cover and `phase_aq` does not touch.
 
 **Four migrations were applied to `deeebb` on 2026-09-02** — `phase_am`
 (package delivery mode), `phase_an` (idempotency keys), `phase_ao` (provider
@@ -514,16 +522,18 @@ Nothing in this list touches the 360 tour.
 
 ---
 
-## 0.2b A second sweep, 2026-09-02 — three more, none fixed, all three planned
+## 0.2b A second sweep, 2026-09-02 — three more, **all three fixed 2026-09-03 (§6z)**
 
 §0.2a came from reading the packages the security brief never opened. This came
 from asking a different question afterwards: not *what does this code do wrong*
 but *what does it never say at all*. Three things, in order of when they bite.
 
 Same honesty rule as §0.2a: each was found by reading and confirmed by a command
-named below. **None is fixed**, and each carries the command that found it so the
-next session can confirm it is still true before spending anything on it. The
-implementation for all three is written up at the end of this section.
+named below. **All three were fixed on 2026-09-03 — the work, the measurements
+and what each fix does *not* buy are §6z.** The diagnosis below is kept as
+written, in the present tense it was written in, because it records why each one
+mattered; the counts in it (150, 82, three `JOIN FETCH`es) are what was true
+before the fix, not now.
 
 ### A. Nothing anywhere sets a timezone — this bites on the first deploy
 
@@ -636,10 +646,15 @@ so it cannot drift.
 
 ---
 
-### How to fix these — a work order for a fresh session
+### How to fix these — the work order that was carried out
 
-Everything above is the diagnosis. This is the implementation, written so a
-session that has read only §0 and this can do the work without re-deriving it.
+**This was executed on 2026-09-03 and the result is §6z.** It is kept because it
+is the reasoning behind the three fixes and it names traps that will apply again
+to the next migration. Where §6z and this section disagree, §6z is what actually
+happened — notably: the N+1 turned out to walk seven associations per row rather
+than four, and `phase_aq`'s `EXPLAIN` proof had to be built at a realistic row
+count, because on `coach_ratings`' actual four rows Postgres correctly prefers a
+sequential scan whether the index exists or not.
 
 **Do them in the order A, C, B.** A is deployment-blocking and small; C is one
 line and makes B's benefit visible; B is the largest diff and the least urgent.
@@ -2901,24 +2916,178 @@ false. What has changed is that it is no longer true that *nothing* about the
 product is tested, and the two defects §6u found in `promo` and `loyalty` are
 the standing argument for why the rest of the list matters.
 
-**Tests: 371 unit + 57 integration, 0 failures.**
+**Tests at the end of §6y: 371 unit + 57 integration, 0 failures.**
+
+---
+
+### 6z. The second sweep fixed (2026-09-03) — §0.2b A, B and C
+
+Three findings, done in the order §0.2b asked for: A because it is
+deployment-blocking, C because it is one line and makes B's benefit visible, B
+because it is the largest diff and the least urgent. They touch different
+files and did not conflict.
+
+**Tests: 376 unit + 58 integration, 0 failures** — five unit tests and one
+integration test more than §6y left. Each was made to fail first, and the
+numbers below are from those runs rather than from reasoning.
+
+#### A. The timezone is now stated, and a deployment that disagrees will not start
+
+Nothing anywhere named a zone. 150 `LocalDateTime.now()` calls and 105
+`timestamp without time zone` columns meant "local time in whatever zone the JVM
+happened to have", and that is correct right up to the moment the JVM's zone
+changes — which is exactly what deploying to a UTC host does, silently, to every
+penalty window, reminder, auto-completion cutoff, QR expiry and cash-confirm
+window at once.
+
+Two properties and one check:
+
+```properties
+# application.properties
+fitlink.time-zone=${FITLINK_TIME_ZONE:Africa/Cairo}
+spring.jackson.time-zone=${fitlink.time-zone}
+```
+
+`Africa/Cairo` is the default because every row already in `deeebb` was written
+in it. Changing that value does not move the data, it reinterprets it — there is
+no column that would tell you it happened.
+
+`ProductionSafetyCheck` gained a fourth kind of question. The other five ask "is
+this switch safe"; this one asks "does the deployment agree with itself", and
+reports three separable disagreements: the zone is unstated, the JVM is in a
+different one than the configuration says, or the JVM and Jackson are in
+different ones. It compares `ZoneId.systemDefault()` against configuration
+rather than hard-coding Cairo, so a second city is a configuration change.
+
+`verify` gained a two-argument form taking the host zone, and the tests call
+that. A check whose result depends on whose laptop runs it is not a check —
+before this, `ProductionSafetyCheckTest` would have passed in Cairo and failed
+in a UTC CI runner.
+
+**Verified by booting, not by reasoning.** Under the `prod` profile with every
+other required setting supplied:
+
+| | |
+|---|---|
+| `TZ=UTC` | refuses, and the timezone is the *only* problem it lists: *"the JVM's default zone is 'UTC' but fitlink.time-zone says this deployment runs in 'Africa/Cairo' … would be answered about 3 hour(s) out. Set TZ=Africa/Cairo"* |
+| `TZ=Africa/Cairo` | `Started FitlinkApplication in 7.028 seconds`, against the real `deeebb` |
+
+Made to fail first: commenting out the one `verifyTimeZone` call fails 4 of the
+5 new tests (the fifth is the positive "a second city is accepted" case, which
+correctly passes either way).
+
+**What this does not fix, said plainly.** Egypt observes DST again, so one local
+hour a year does not exist and one happens twice, and a slot in that hour is
+still ambiguous. Pinning makes the system *specified*, not *timezone-correct*.
+The real answer is `timestamptz` and `Instant` for everything compared against
+`now()` — a migration across 105 columns, worth doing deliberately if this ever
+serves a second city, not worth drifting into. **The deployment consequence:
+`TZ` is now a required environment variable. An instance without it does not
+start.**
+
+#### C. The N+1, and the number that says it is gone
+
+One line:
+
+```properties
+spring.jpa.properties.hibernate.default_batch_fetch_size=50
+```
+
+`BookingServiceImpl.toResponse` turned out to walk **seven** lazy associations
+per row, not the four §0.2b counted: client, that client's user, coach, the
+coach's affiliated gym, the availability slot, the client package and the client
+membership.
+
+`ListQueryCountIT` measures it against a real Postgres, and asserts the property
+rather than a number: **the query count must not grow with the row count.** Not
+"a list costs at most K queries" — K depends on how many associations the mapper
+touches today, so that test fails whenever somebody adds a field, which teaches
+people to raise the number instead of looking at it.
+
+| | 5 bookings | 20 bookings |
+|---|---|---|
+| before | 17 queries | 62 queries |
+| after | 5 queries | 5 queries |
+
+Three queries per row before; flat after. Extrapolated to §6y's page cap of 200,
+that is roughly 600 queries a request becoming a handful. Every row is a
+different client, so the client and user associations are genuinely distinct and
+cannot pass by first-level cache hits.
+
+Made to fail first: commenting the property out fails the test with the numbers
+above.
+
+`@EntityGraph` on specific queries is still the exact fix and is still available
+for any endpoint that is slow *with* this on — but it is per-query work forever,
+whereas this fixed every list in the application at once.
+
+#### B. 82 foreign keys, 82 indexes
+
+`phase_aq_foreign_key_indexes.sql`. Generated from `pg_constraint` rather than
+typed — 82 hand-written index names would be wrong somewhere — with the
+generating query kept in the file's header so the next person can re-derive it.
+No generated name collided with an existing index; checked before writing.
+
+Applied to `deeebb` and `fitlink_it`. Both now answer **0** to §0.2b B's
+counting query and still hold 80 tables.
+
+**The `EXPLAIN` in §0.2b B could not be reproduced as written, and this is worth
+knowing.** `coach_ratings` holds four rows in `deeebb`, and on a four-row table
+Postgres correctly prefers a sequential scan whether the index exists or not —
+so re-running that query after the migration still shows `Seq Scan`, and would
+have read as "the fix did nothing". The measurement was rebuilt at a size where
+the plan is a real decision: a throwaway database restored from the baseline,
+100,000 ratings across 500 coaches, `ANALYZE`, then the same query.
+
+| | plan | buffers | time |
+|---|---|---|---|
+| before | `Seq Scan`, 99,800 rows removed by filter | 1,137 | 6.287 ms |
+| after | `Bitmap Index Scan on idx_coach_ratings_coach_profile_id` | 205 | 0.283 ms |
+
+Roughly 22× faster and 5.5× fewer buffers, on one of the 93 queries in
+`src/main/java` that filter on one of these columns.
+
+Plain `CREATE INDEX`, not `CONCURRENTLY`: nothing is deployed and every table is
+small, so the brief lock costs nothing and the file stays runnable inside one
+transaction. Against a database with real traffic, convert them — `CONCURRENTLY`
+cannot run in a transaction block, so that version is 82 separate statements
+with no `BEGIN`.
+
+**The baseline was hand-patched, not re-dumped**, for the reason §6u learned: a
+fresh `pg_dump` from Postgres 18 rewrites several hundred lines of
+CHECK-constraint spelling and buries the real change. The 82 statements were
+appended in the dump's own idiom, following the convention the `phase_an` and
+`phase_ao` blocks already established at the end of that file. Re-verified the
+way §2 asks — restored into an empty database and diffed against the phase-built
+`fitlink_it`: 277 indexes and 702 columns on both, lists identical, 80 tables,
+0 unindexed foreign keys.
+
+#### What the three of them together were
+
+§0.2b's closing note was right: an unindexed foreign key made each of the N+1's
+per-row queries a sequential scan, on an endpoint that used to return every row.
+Each alone was survivable. The three fixes are one line, one line and one
+generated migration, and none of them changed a single line of application
+logic.
 
 ---
 
 ## 7. How this work was verified
 
-371 backend unit tests cover identity rules, Google linking, token crypto,
+376 backend unit tests cover identity rules, Google linking, token crypto,
 OAuth state, password-reset exposure, the ownership rules, the waitlist offer
 actions, role authorisation, the production configuration gate, the money
 paths (conservation, escrow release, penalties, concurrency) and the QR
 credential path (forgery, tampering, the verification state machine,
 concurrent redemption). All of them run over mocks.
 
-Thirty-two **integration** tests (§6m–§6t; `./mvnw -Pit verify`) run against a
-real Postgres and cover what the unit tests structurally cannot: that the
-database primitives underneath the concurrency work actually hold, and that the
-ownership relationships resolve to the people they name (§6t). Two scenarios —
-idempotency and the payment webhook — go over real HTTP on a random port,
+Fifty-eight **integration** tests (§6m–§6t, plus §6u–§6z; `./mvnw -Pit verify`)
+run against a real Postgres and cover what the unit tests structurally cannot:
+that the database primitives underneath the concurrency work actually hold, that
+the ownership relationships resolve to the people they name (§6t), and — since
+§6z — that a list endpoint's query count does not grow with its row count, which
+is only measurable against a real Hibernate over a real database. Two scenarios
+— idempotency and the payment webhook — go over real HTTP on a random port,
 because a servlet filter that is never invoked proves nothing.
 
 They are still **not** a general integration suite: no controller coverage

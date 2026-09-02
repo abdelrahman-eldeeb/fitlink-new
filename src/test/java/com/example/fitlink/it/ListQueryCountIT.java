@@ -1,0 +1,115 @@
+package com.example.fitlink.it;
+
+import com.example.fitlink.booking.service.BookingService;
+import com.example.fitlink.it.support.IntegrationTestBase;
+import com.example.fitlink.payment.model.SettlementStatus;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+
+import java.math.BigDecimal;
+import java.time.LocalTime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * A list endpoint must not issue more queries because it returned more rows.
+ *
+ * <h2>The defect (HANDOFF §0.2b C)</h2>
+ * {@code BookingServiceImpl.toResponse} walks the booking's client, that
+ * client's user, the coach, the coach's affiliated gym, the availability slot,
+ * the client package and the client membership — all lazy, all per row. The
+ * whole application contained three {@code JOIN FETCH}es and no batch size, so
+ * listing N bookings cost one query for the list and several more for every
+ * single row. §6y's page cap of 200 bounded that at roughly 800 queries a
+ * request; bounding a bad query is not fixing it.
+ *
+ * <h2>What this test asserts, and why it is a delta</h2>
+ * Not "a list costs at most K queries" — K depends on how many associations the
+ * mapper happens to touch today, so that test would fail every time somebody
+ * adds a field, which teaches people to raise the number rather than look. It
+ * asserts the property that actually matters and that the fix actually
+ * provides: <em>the query count does not grow with the row count</em>. Four
+ * times the rows, and the same number of queries, because
+ * {@code hibernate.default_batch_fetch_size} resolves the whole page's proxies
+ * in one {@code WHERE id IN (…)} per association instead of one per row.
+ *
+ * <p>Every row here is a different client — {@code paidSessionFor} mints one
+ * per session — so the client and user associations are genuinely distinct and
+ * cannot pass by first-level cache hits. The coach is shared, which is the
+ * realistic shape of a coach's own list.
+ *
+ * <p><b>Verified able to fail.</b> Removing
+ * {@code spring.jpa.properties.hibernate.default_batch_fetch_size} from
+ * {@code application.properties} makes both cases below fail, and the numbers
+ * they print are the ones quoted in the commit message.
+ */
+class ListQueryCountIT extends IntegrationTestBase {
+
+    /** Small enough to be quick, large enough that N+1 is unmistakable. */
+    private static final int FEW = 5;
+    private static final int MANY = 20;
+
+    /**
+     * Batching turns per-row queries into per-page ones, but not into zero
+     * extra queries — one page still costs one round trip per association, and
+     * a lazy proxy that happens to resolve on its own adds another. A couple of
+     * queries of slack keeps this about growth rather than about the exact
+     * shape of the mapper.
+     */
+    private static final long SLACK = 3;
+
+    @Autowired private BookingService bookingService;
+    @Autowired private EntityManagerFactory entityManagerFactory;
+
+    private Statistics statistics;
+
+    @BeforeEach
+    void enableStatistics() {
+        statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+    }
+
+    @Test
+    @DisplayName("four times the bookings does not mean four times the queries")
+    void listDoesNotScaleWithRows() {
+        Long coachId = fixtures.coach();
+
+        seed(coachId, FEW, 0);
+        long few = countQueries(() -> bookingService.listForCoach(
+                coachId, PageRequest.of(0, 200)));
+
+        seed(coachId, MANY - FEW, FEW);
+        long many = countQueries(() -> bookingService.listForCoach(
+                coachId, PageRequest.of(0, 200)));
+
+        assertThat(many - few)
+                .as("%d rows cost %d queries and %d rows cost %d — the difference is "
+                        + "the N+1", FEW, few, MANY, many)
+                .isLessThanOrEqualTo(SLACK);
+    }
+
+    /**
+     * Distinct start times because two slots for one coach on one day at one
+     * time are the case the schema refuses; five-minute steps keep 20 of them
+     * inside a single morning.
+     */
+    private void seed(Long coachId, int count, int offset) {
+        for (int i = 0; i < count; i++) {
+            fixtures.paidSessionFor(coachId, new BigDecimal("500.00"),
+                    SettlementStatus.RELEASED,
+                    LocalTime.of(6, 0).plusMinutes((offset + i) * 5L));
+        }
+    }
+
+    private long countQueries(Runnable work) {
+        long before = statistics.getPrepareStatementCount();
+        work.run();
+        return statistics.getPrepareStatementCount() - before;
+    }
+}

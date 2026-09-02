@@ -5,8 +5,8 @@
 -- at which point every migration through phase_al had been applied. Structure
 -- only — no rows. It has since been regenerated to carry phase_am, phase_an and
 -- phase_ao as well, and hand-patched to carry phase_ap (which adds two columns
--- and two indexes and no table). It creates 80 tables; CI asserts the count
--- after loading it.
+-- and two indexes and no table) and phase_aq (82 foreign-key indexes and
+-- nothing else). It creates 80 tables; CI asserts the count after loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
 --
@@ -6212,3 +6212,178 @@ CREATE UNIQUE INDEX uq_provider_events_provider_event ON public.provider_events 
 
 
 CREATE INDEX idx_provider_events_received_at ON public.provider_events USING btree (received_at);
+
+
+--
+-- phase_aq — an index on every foreign key that lacked one (HANDOFF §0.2b B).
+-- Appended in the dump's own idiom rather than slotted beside each table, for
+-- the reason the blocks above give: the end of the file is the one place every
+-- table is certainly already there. 82 statements, generated from pg_constraint
+-- rather than typed; the generating query is in the phase_aq file. Indexes are
+-- not tables, so the CI table count of 80 is unchanged.
+--
+
+CREATE INDEX idx_appeals_user_id ON public.appeals USING btree (user_id);
+
+CREATE INDEX idx_bookings_client_membership_id ON public.bookings USING btree (client_membership_id);
+
+CREATE INDEX idx_bookings_client_package_id ON public.bookings USING btree (client_package_id);
+
+CREATE INDEX idx_bookings_session_type_id ON public.bookings USING btree (session_type_id);
+
+CREATE INDEX idx_class_issue_reports_class_schedule_id ON public.class_issue_reports USING btree (class_schedule_id);
+
+CREATE INDEX idx_class_issue_reports_gym_id ON public.class_issue_reports USING btree (gym_id);
+
+CREATE INDEX idx_class_schedules_session_type_id ON public.class_schedules USING btree (session_type_id);
+
+CREATE INDEX idx_client_fitness_goals_specialty_id ON public.client_fitness_goals USING btree (specialty_id);
+
+CREATE INDEX idx_client_memberships_client_profile_id ON public.client_memberships USING btree (client_profile_id);
+
+CREATE INDEX idx_client_memberships_gym_id ON public.client_memberships USING btree (gym_id);
+
+CREATE INDEX idx_client_memberships_membership_tier_id ON public.client_memberships USING btree (membership_tier_id);
+
+CREATE INDEX idx_client_packages_client_profile_id ON public.client_packages USING btree (client_profile_id);
+
+CREATE INDEX idx_client_packages_coach_package_id ON public.client_packages USING btree (coach_package_id);
+
+CREATE INDEX idx_client_packages_coach_profile_id ON public.client_packages USING btree (coach_profile_id);
+
+CREATE INDEX idx_client_previous_trainers_client_profile_id ON public.client_previous_trainers USING btree (client_profile_id);
+
+CREATE INDEX idx_client_previous_trainers_coach_profile_id ON public.client_previous_trainers USING btree (coach_profile_id);
+
+CREATE INDEX idx_client_training_gyms_client_profile_id ON public.client_training_gyms USING btree (client_profile_id);
+
+CREATE INDEX idx_client_training_gyms_gym_id ON public.client_training_gyms USING btree (gym_id);
+
+CREATE INDEX idx_coach_inquiries_client_profile_id ON public.coach_inquiries USING btree (client_profile_id);
+
+CREATE INDEX idx_coach_inquiries_coach_profile_id ON public.coach_inquiries USING btree (coach_profile_id);
+
+CREATE INDEX idx_coach_packages_coach_profile_id ON public.coach_packages USING btree (coach_profile_id);
+
+CREATE INDEX idx_coach_portfolio_photos_coach_profile_id ON public.coach_portfolio_photos USING btree (coach_profile_id);
+
+CREATE INDEX idx_coach_ratings_client_profile_id ON public.coach_ratings USING btree (client_profile_id);
+
+CREATE INDEX idx_coach_ratings_coach_profile_id ON public.coach_ratings USING btree (coach_profile_id);
+
+CREATE INDEX idx_coach_session_pricing_session_type_id ON public.coach_session_pricing USING btree (session_type_id);
+
+CREATE INDEX idx_coach_specialties_specialty_id ON public.coach_specialties USING btree (specialty_id);
+
+CREATE INDEX idx_coach_training_history_gym_id ON public.coach_training_history USING btree (gym_id);
+
+CREATE INDEX idx_diet_plan_requests_client_package_id ON public.diet_plan_requests USING btree (client_package_id);
+
+CREATE INDEX idx_diet_plans_client_package_id ON public.diet_plans USING btree (client_package_id);
+
+CREATE INDEX idx_disputes_class_registration_id ON public.disputes USING btree (class_registration_id);
+
+CREATE INDEX idx_disputes_raised_by_user_id ON public.disputes USING btree (raised_by_user_id);
+
+CREATE INDEX idx_grocery_list_requests_client_package_id ON public.grocery_list_requests USING btree (client_package_id);
+
+CREATE INDEX idx_grocery_lists_client_package_id ON public.grocery_lists USING btree (client_package_id);
+
+CREATE INDEX idx_gym_area_links_to_area_id ON public.gym_area_links USING btree (to_area_id);
+
+CREATE INDEX idx_gym_areas_gym_id ON public.gym_areas USING btree (gym_id);
+
+CREATE INDEX idx_gym_invitations_coach_profile_id ON public.gym_invitations USING btree (coach_profile_id);
+
+CREATE INDEX idx_gym_invitations_position_id ON public.gym_invitations USING btree (position_id);
+
+CREATE INDEX idx_gym_positions_specialty_id ON public.gym_positions USING btree (specialty_id);
+
+CREATE INDEX idx_gym_ratings_client_profile_id ON public.gym_ratings USING btree (client_profile_id);
+
+CREATE INDEX idx_gym_ratings_gym_id ON public.gym_ratings USING btree (gym_id);
+
+CREATE INDEX idx_gym_session_pricing_session_type_id ON public.gym_session_pricing USING btree (session_type_id);
+
+CREATE INDEX idx_health_metric_annotations_coach_profile_id ON public.health_metric_annotations USING btree (coach_profile_id);
+
+CREATE INDEX idx_health_metric_annotations_health_metric_id ON public.health_metric_annotations USING btree (health_metric_id);
+
+CREATE INDEX idx_logged_exercises_workout_log_id ON public.logged_exercises USING btree (workout_log_id);
+
+CREATE INDEX idx_loyalty_perk_redemptions_client_profile_id ON public.loyalty_perk_redemptions USING btree (client_profile_id);
+
+CREATE INDEX idx_loyalty_perk_redemptions_loyalty_perk_id ON public.loyalty_perk_redemptions USING btree (loyalty_perk_id);
+
+CREATE INDEX idx_loyalty_perks_coach_profile_id ON public.loyalty_perks USING btree (coach_profile_id);
+
+CREATE INDEX idx_loyalty_perks_gym_id ON public.loyalty_perks USING btree (gym_id);
+
+CREATE INDEX idx_membership_tiers_coach_profile_id ON public.membership_tiers USING btree (coach_profile_id);
+
+CREATE INDEX idx_membership_tiers_gym_id ON public.membership_tiers USING btree (gym_id);
+
+CREATE INDEX idx_oauth_states_user_id ON public.oauth_states USING btree (user_id);
+
+CREATE INDEX idx_package_cancellation_decisions_client_package_id ON public.package_cancellation_decisions USING btree (client_package_id);
+
+CREATE INDEX idx_package_cancellation_decisions_coach_profile_id ON public.package_cancellation_decisions USING btree (coach_profile_id);
+
+CREATE INDEX idx_package_ratings_client_profile_id ON public.package_ratings USING btree (client_profile_id);
+
+CREATE INDEX idx_package_ratings_coach_profile_id ON public.package_ratings USING btree (coach_profile_id);
+
+CREATE INDEX idx_payments_coach_profile_id ON public.payments USING btree (coach_profile_id);
+
+CREATE INDEX idx_payments_gym_id ON public.payments USING btree (gym_id);
+
+CREATE INDEX idx_penalty_appeals_penalty_charge_id ON public.penalty_appeals USING btree (penalty_charge_id);
+
+CREATE INDEX idx_penalty_appeals_submitted_by_user_id ON public.penalty_appeals USING btree (submitted_by_user_id);
+
+CREATE INDEX idx_penalty_charges_booking_id ON public.penalty_charges USING btree (booking_id);
+
+CREATE INDEX idx_penalty_charges_class_registration_id ON public.penalty_charges USING btree (class_registration_id);
+
+CREATE INDEX idx_penalty_charges_class_schedule_id ON public.penalty_charges USING btree (class_schedule_id);
+
+CREATE INDEX idx_penalty_charges_client_profile_id ON public.penalty_charges USING btree (client_profile_id);
+
+CREATE INDEX idx_penalty_charges_coach_profile_id ON public.penalty_charges USING btree (coach_profile_id);
+
+CREATE INDEX idx_penalty_charges_gym_id ON public.penalty_charges USING btree (gym_id);
+
+CREATE INDEX idx_promo_code_redemptions_client_profile_id ON public.promo_code_redemptions USING btree (client_profile_id);
+
+CREATE INDEX idx_promo_codes_coach_profile_id ON public.promo_codes USING btree (coach_profile_id);
+
+CREATE INDEX idx_promo_codes_gym_id ON public.promo_codes USING btree (gym_id);
+
+CREATE INDEX idx_promo_codes_owner_client_profile_id ON public.promo_codes USING btree (owner_client_profile_id);
+
+CREATE INDEX idx_qr_credentials_authorized_scanner_user_id ON public.qr_credentials USING btree (authorized_scanner_user_id);
+
+CREATE INDEX idx_qr_credentials_rotated_from_id ON public.qr_credentials USING btree (rotated_from_id);
+
+CREATE INDEX idx_qr_credentials_used_by_user_id ON public.qr_credentials USING btree (used_by_user_id);
+
+CREATE INDEX idx_qr_scan_events_scanner_user_id ON public.qr_scan_events USING btree (scanner_user_id);
+
+CREATE INDEX idx_reschedule_requests_booking_id ON public.reschedule_requests USING btree (booking_id);
+
+CREATE INDEX idx_reschedule_requests_proposed_slot_id ON public.reschedule_requests USING btree (proposed_slot_id);
+
+CREATE INDEX idx_session_notes_client_profile_id ON public.session_notes USING btree (client_profile_id);
+
+CREATE INDEX idx_session_notes_coach_profile_id ON public.session_notes USING btree (coach_profile_id);
+
+CREATE INDEX idx_waitlist_entries_availability_slot_id ON public.waitlist_entries USING btree (availability_slot_id);
+
+CREATE INDEX idx_waitlist_entries_class_schedule_id ON public.waitlist_entries USING btree (class_schedule_id);
+
+CREATE INDEX idx_waitlist_entries_client_profile_id ON public.waitlist_entries USING btree (client_profile_id);
+
+CREATE INDEX idx_workout_logs_client_profile_id ON public.workout_logs USING btree (client_profile_id);
+
+CREATE INDEX idx_workout_plans_client_profile_id ON public.workout_plans USING btree (client_profile_id);
+

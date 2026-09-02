@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
 
+import java.time.ZoneId;
+
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -36,11 +38,25 @@ class ProductionSafetyCheckTest {
                 .withProperty("spring.jpa.hibernate.ddl-auto", "validate")
                 .withProperty("server.error.include-stacktrace", "never")
                 .withProperty("fitlink.qr.signing-key",
-                        "0123456789abcdef0123456789abcdef0123456789=");
+                        "0123456789abcdef0123456789abcdef0123456789=")
+                .withProperty("fitlink.time-zone", "Africa/Cairo")
+                .withProperty("spring.jackson.time-zone", "Africa/Cairo");
     }
 
+    /**
+     * The host zone every case below runs against, stated rather than inherited
+     * from {@link ZoneId#systemDefault()} — otherwise this suite would pass on a
+     * Cairo laptop and fail in a UTC CI runner, which is exactly the confusion
+     * the check exists to remove.
+     */
+    private static final ZoneId CAIRO = ZoneId.of("Africa/Cairo");
+
     private static void check(MockEnvironment env) {
-        ProductionSafetyCheck.verify(env);
+        ProductionSafetyCheck.verify(env, CAIRO);
+    }
+
+    private static void check(MockEnvironment env, ZoneId hostZone) {
+        ProductionSafetyCheck.verify(env, hostZone);
     }
 
     private static void assertRefuses(MockEnvironment env, String expectedMention) {
@@ -149,6 +165,55 @@ class ProductionSafetyCheckTest {
         void stacktraceRefused() {
             assertRefuses(safeConfig().withProperty(
                     "server.error.include-stacktrace", "always"), "include-stacktrace");
+        }
+    }
+
+    @Nested
+    @DisplayName("time")
+    class Time {
+
+        @Test
+        @DisplayName("an unstated zone is refused — nothing records what the stored times mean")
+        void unsetZoneRefused() {
+            assertRefuses(safeConfig().withProperty("fitlink.time-zone", ""),
+                    "fitlink.time-zone is unset");
+        }
+
+        @Test
+        @DisplayName("a zone Java does not know is refused")
+        void unknownZoneRefused() {
+            // "Egypt/Cairo" rather than a plausible-looking abbreviation: "EET"
+            // and "EST" are real tzdb ids that ZoneId.of accepts, so they would
+            // exercise the mismatch branch instead of this one.
+            assertRefuses(safeConfig().withProperty("fitlink.time-zone", "Egypt/Cairo"),
+                    "not a zone Java knows");
+        }
+
+        @Test
+        @DisplayName("THE ONE THAT MATTERS: a UTC host with Cairo data is refused")
+        void utcHostRefused() {
+            assertThatThrownBy(() -> check(safeConfig(), ZoneId.of("UTC")))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("Refusing to start")
+                    .hasMessageContaining("the JVM's default zone is 'UTC'")
+                    .hasMessageContaining("Africa/Cairo");
+        }
+
+        @Test
+        @DisplayName("Jackson serializing in a different zone from the one we store in is refused")
+        void jacksonZoneMismatchRefused() {
+            assertRefuses(safeConfig().withProperty("spring.jackson.time-zone", "UTC"),
+                    "spring.jackson.time-zone is 'UTC'");
+        }
+
+        @Test
+        @DisplayName("a second city is configuration, not a code change")
+        void anotherZoneAcceptedWhenEverythingAgrees() {
+            MockEnvironment env = safeConfig()
+                    .withProperty("fitlink.time-zone", "Europe/Berlin")
+                    .withProperty("spring.jackson.time-zone", "Europe/Berlin");
+            assertThatCode(() -> check(env, ZoneId.of("Europe/Berlin")))
+                    .doesNotThrowAnyException();
         }
     }
 
