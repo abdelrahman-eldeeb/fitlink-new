@@ -1,144 +1,87 @@
 # FitLink — Handoff
 
-Rewritten **2026-08-25**, updated **2026-08-30**. Everything described here is
-committed and pushed; both repos are clean. Purpose: let a fresh session get
-productive without re-deriving the codebase. Supersedes the 2026-08-02 version.
+Rewritten **2026-08-25**, restructured **2026-09-02** when the security brief
+was finished. Purpose: let a fresh session get productive without re-deriving
+the codebase.
 
-**If you have been asked to finish the security brief, read §0 first** — it is
-the remaining work with the reasoning behind it, and it is the only section
-written for that job.
-
-> **Read this first, then `graphify query "<your question>"`.** The knowledge
-> graph is faster than grep for "where does X live". See §9.
+> **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
+> rest of this file is reference — read the section your task points at, not the
+> whole thing. The knowledge graph is faster than grep for "where does X live";
+> see §9.
 
 ---
 
-## 0. The security brief is finished — what that does and does not mean
+## 0. Where this project actually is
 
-A 54-section security-hardening brief was worked through in order. **All eight
-phases are done.** This section is kept as the record of the decisions behind
-them; there is no remaining work in it.
+A fitness marketplace (clients / coaches / gyms / admin), Alexandria-only, EGP.
+Two repos: a Spring Boot backend and a React frontend (§1).
 
-**The largest thing left is not in the brief at all:** 89 of 91 screens have
-never been driven against `RoleGuard`, and both of the two that were turned up a
-wrong policy entry (§6p). See "Verification debt you are inheriting" below and
-[SECURITY_REVIEW.md](SECURITY_REVIEW.md) §4. Everything
-below §1 is background; you need §1 (build/run) and §4 (gotchas) and can read
-the rest as required.
-
-### Where it stands
+**The 54-section security-hardening brief is finished — all eight phases.**
+There is no "next task" waiting in it. What each phase closed is §6b–§6r; the
+honest summary of what is *verified* versus merely *modelled* is
+[SECURITY_REVIEW.md](SECURITY_REVIEW.md), which is the single best thing to read
+before touching anything security-shaped.
 
 | Phase | State |
 |---|---|
-| 1 — critical vulnerabilities | Done (§6b–§6f), including one not on the brief's list |
-| 2 — authorization architecture | Done (§6g) |
+| 1 — critical vulnerabilities | Done (§6b–§6f) |
+| 2 — authorization architecture | Done (§6g); see the debt in §0.3 |
 | 3 — production blockers | Done (§6h) |
 | 4 — money | Done (§6i), including §19 idempotency (§6q) |
 | 5 — QR | Done (§6j) |
 | 6 — files, tour, SSRF | Done (§6k) except malware scanning, which needs R2 |
 | 7 — observability | Done (§6l) |
-| 8 — provider abstractions | Done (§6r) — seams and mocks, no vendor integrated, which was the ask |
+| 8 — provider abstractions | Done (§6r) — seams and mocks; no vendor integrated, which was the ask |
 
-Plus, off the phase list: **the integration suite is done (§6m)**. It found a
-real overbooking bug and, on a second pass over the purchase paths, two more of
-the same shape (§6n). All three are fixed.
+Off the phase list: an **integration suite** now exists (§6m). It found five
+real defects in two days — an overbooking race, two duplicate-purchase races,
+and two endpoints returning 403 to everybody — all of one kind: *a rule was
+written and nothing enforced it.* That is the lesson worth carrying.
 
-315 backend unit tests and 26 integration tests, 0 failures. The unit tests are
-`./mvnw test` and need no database; the integration tests are
-`./mvnw -Pit verify` and need the throwaway one (§0.1).
+### Where to start, by what you are doing
 
-**All six of the brief's documents now exist**, plus `SECURITY-QR.md`:
-`SECURITY_ARCHITECTURE.md`, `SECURITY_ENDPOINT_AUDIT.md`,
-`AUTHORIZATION_MATRIX.md`, `FILE_SECURITY.md`, `SECURITY_REVIEW.md` and
-`PAYMENT_INTEGRATION_READINESS.md`. Start with
-[SECURITY_REVIEW.md](SECURITY_REVIEW.md) — it is the honest summary of what is
-verified, what is only modelled, and what is still open.
-
-### All three are done
-
-**A. An integration test suite — DONE (§6m).** Four database primitives that
-nothing which ran ever touched are now exercised against a real Postgres. Three
-held. The fourth — slot capacity — did not, and two clients could take the same
-one-seat slot; that is fixed. §0.1 keeps the setup, and §6m has the detail.
-
-**B. §19 idempotency — DONE (§6q).** `Idempotency-Key` on the five endpoints
-where a duplicate costs money, opt-in, with the frontend now sending one per
-attempt. Only the webhook half is left, and it is one method on the Paymob
-adapter.
-
-<details><summary>The original brief for B, kept for the reasoning</summary>
-
-**§19 idempotency — deferred from Phase 4 on purpose.**
-
-Release is already idempotent (`claimForRelease`), penalty payoff is idempotent
-and tested, and refunds are capped. **What does not exist** is a key mechanism
-for purchase, booking creation, class registration, membership/package purchase
-and — the one that matters — the payment webhook.
-
-It was deferred because the webhook handler is its main consumer. **That was
-over-cautious — see §0.1**, which supersedes this: the key store and the replay
-wrapper are provider-agnostic, they close a bug that exists today, and only the
-webhook's event-id extraction actually waits for the adapter.
-
-Shape: an `idempotency_keys` table (key, endpoint, request hash, response body,
-status, created_at), a new `phase_an_*.sql` migration (`phase_am` is taken —
-§6o), and a wrapper that
-returns the stored response on a repeat. **Note the schema convention** —
-migrations are hand-run SQL, and a *fresh* database now takes
-`db/baseline_2026_08_30.sql` alone rather than replaying the `phase_*` chain
-(§2). Add a new `phase_an` file for existing databases and amend the baseline.
-
-</details>
-
-**C. Phase 8 — provider abstractions — DONE (§6r).** Four interfaces, four
-defaults that report themselves unconfigured, and a payment webhook with all
-four of brief §21's properties, each revert-proofed. No Paymob, no email, no
-SMS — building those was explicitly not the ask.
-
-<details><summary>The original brief for C, kept for the reasoning</summary>
-
-**Phase 8 — provider abstractions.**
-
-Four interfaces so business logic never imports a vendor SDK:
-
-| Interface | For | Notes |
-|---|---|---|
-| `PaymentProvider` | Paymob | `createPayment`, `verifyPayment`, `refundPayment`, `processWebhook`. **Do not touch the internal money model** — it is the domain layer and Phase 4 verified its invariants. Paymob sits underneath it as an adapter. |
-| `StorageProvider` | Cloudflare R2 | Target architecture already designed in [FILE_SECURITY.md](FILE_SECURITY.md) §4 — read it rather than redesigning. |
-| `EmailProvider` | unchosen | Its first consumer is `PasswordResetDelivery`, which is why password reset is still unavailable in production (§6d). |
-| `SmsProvider` | unchosen | No consumer yet. |
-
-**Do not implement Paymob, email or SMS.** The brief is explicit: build the
-seam and a mock implementation, so the real one drops in later without
-rewriting booking, class, package, membership, penalty, escrow or ledger logic.
-
-Webhook security requirements are listed in the brief §21 and summarised in
-`SECURITY_ARCHITECTURE.md`: signature verification, amount and currency
-verification, idempotent handling, replay protection. **Never trust
-`payment_success=true` from a browser.**
-
-</details>
+| Doing | Read |
+|---|---|
+| Anything at all | §0.4 traps, §1 setup |
+| Deploying for the first time | §0.3 **first** — there is a required staging step |
+| Wiring Paymob | [PAYMENT_INTEGRATION_READINESS.md](PAYMENT_INTEGRATION_READINESS.md), then §6r |
+| Wiring email, SMS or file storage | §6r, then `com.example.fitlink.provider` |
+| Touching money, escrow or refunds | §3a, §6i, §6n |
+| Touching bookings, slots or purchases | §6m, §6n, §6o |
+| Adding an endpoint | §6g, §0.4 (it will 403 until you add a rule) |
+| A schema change | §2 "Provisioning a fresh database" |
+| Security review or audit | [SECURITY_REVIEW.md](SECURITY_REVIEW.md) |
 
 ---
 
-## 0.1 Start here — both of these are independent of Phase 8
+## 0.1 State as of 2026-09-02 — read before you run anything
 
-**Asked directly: can A and B be done before the payment provider? Yes, both.**
-And B should be — the earlier advice in this file to build idempotency
-*alongside* the provider was over-cautious, for a reason worth stating: the key
-store and the replay wrapper are generic HTTP infrastructure, and they protect
-endpoints that exist **today**. Only one method — pulling an event id out of a
-webhook payload — actually waits for the adapter.
+**Both repos are committed and clean, and neither is pushed.**
 
-### A. The integration suite — built, see §6m
+| Repo | Branch | Head | Ahead of origin |
+|---|---|---|---|
+| backend | `backend` | `1440932` "Finish the security brief: integration suite, idempotency, provider seams" | 1 |
+| frontend | `frontend` | `f73d1ba` "Both-formats packages, and send an Idempotency-Key on every purchase" | 3 |
 
-It exists now: `src/test/java/com/example/fitlink/it`, twenty-six tests, run with
-`./mvnw -Pit verify`. What is left of this section is the one thing a fresh
-checkout still has to do by hand — provision the throwaway database.
+**Tests: 315 unit + 26 integration, 0 failures.**
 
-**Docker is still not running on this machine**, so there is no Testcontainers;
-the local Postgres on 5434 plus the schema baseline is the database, in two
-commands:
+```bash
+JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw test          # ~10s, no database
+JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw -Pit verify   # adds the 26 ITs
+```
+
+`./mvnw test` needs no database and that property is worth protecting: Surefire
+does not match `*IT.java`, and Failsafe exists only inside the `it` profile.
+
+**Two databases on the local Postgres (port 5434, user `postgres`):**
+
+| Database | What it is | Migrations |
+|---|---|---|
+| `deeebb` | the dev database, has real data | through `phase_ao` |
+| `fitlink_it` | throwaway, for the integration suite | through `phase_ao` |
+
+`fitlink_it` already exists on this machine. A fresh checkout provisions it
+once — Docker is not running here, so there is no Testcontainers:
 
 ```bash
 PGPASSWORD=<local pw> createdb -h localhost -p 5434 -U postgres fitlink_it
@@ -146,94 +89,58 @@ PGPASSWORD=<local pw> psql -h localhost -p 5434 -U postgres -d fitlink_it \
     -v ON_ERROR_STOP=1 -f src/main/resources/db/baseline_2026_08_30.sql
 ```
 
-Run that once. The suite truncates every table between tests, so it never needs
-recreating — and it refuses to run against any database not called `fitlink_it`,
-because truncating 78 tables in `deeebb` by accident is a bad afternoon.
+The suite truncates every table between tests, so it never needs recreating —
+and it **refuses to run against any database not called `fitlink_it`**, because
+truncating 78 tables in `deeebb` by accident is a bad afternoon.
 
-`./mvnw test` is untouched: still ~310 unit tests, still no database. Surefire
-does not match `*IT.java`, and Failsafe only exists inside the `it` profile.
+**Three migrations were applied to `deeebb` on 2026-09-02** — `phase_am`
+(package delivery mode), `phase_an` (idempotency keys), `phase_ao` (provider
+events). Any *other* environment still needs them. The baseline carries all
+three and was verified by restoring it into an empty database and diffing it
+against a phase-built one: columns, indexes and constraints identical.
 
-### B. Idempotency — built, see §6q
+**Test accounts left in `deeebb`** by the UI verification in §6p. Additive,
+easy to spot, delete when they stop being useful:
 
-**This was a live bug and is now closed.** `POST /api/client-packages/purchase`
-had no dedupe and there is still **no unique constraint on `client_packages`**,
-so a double-tapped button or a retried request created two packages and two
-payments. It no longer does; what follows is the design as specified, and §6q
-records what was built and where it differs. Paymob is not involved. The same shape applies to
-`/api/client-memberships/purchase`, `/api/classes/{id}/registrations`,
-`POST /api/bookings` and `/api/payments`.
+| | |
+|---|---|
+| coach | `delivery-verify-coach@example.test` (user 44, coach_profile 6, approved by hand) |
+| client | `delivery-verify-client@example.test` (user 45, client_profile 12) |
+| data | coach_packages 7 and 8, client_packages 5 and 6, slots 499/500, bookings 20/21, and two `provider_events` rows from a live webhook check |
 
-Only **webhook** dedupe needs the provider, and barely: the store and the
-"have I already processed this event?" check are provider-agnostic; extracting
-the event id from a payload is one method on the adapter. Build the mechanism
-now; add that method in Phase 8.
-
-**Migration.** New databases take `baseline_2026_08_30.sql` alone (§2); existing
-ones take a new `db/phase_an_idempotency_keys.sql`, and the baseline gets
-amended to match (§6o explains why amended rather than re-dumped).
-
-```sql
-CREATE TABLE idempotency_keys (
-    id                   bigserial PRIMARY KEY,
-    idempotency_key      varchar(200) NOT NULL,
-    user_id              bigint       NOT NULL REFERENCES users(id),
-    endpoint             varchar(200) NOT NULL,
-    request_fingerprint  char(64)     NOT NULL,
-    state                varchar(20)  NOT NULL DEFAULT 'IN_PROGRESS',
-    response_status      int,
-    response_body        text,
-    created_at           timestamp    NOT NULL DEFAULT now(),
-    completed_at         timestamp
-);
-
--- The atomic claim. Same trick as claimForRelease: the INSERT either wins or
--- conflicts, so two concurrent duplicates cannot both execute.
-CREATE UNIQUE INDEX uq_idempotency_key_user
-    ON idempotency_keys (user_id, idempotency_key);
-```
-
-Four design points, each load-bearing:
-
-1. **The key is scoped to the user.** A key alone would let one client replay
-   another's response by guessing a key — a data leak dressed as a retry.
-2. **`request_fingerprint` is a SHA-256 of the body.** The same key with a
-   *different* body is a client bug, and must return **422**, not a silent
-   replay of the wrong response. This is the case people forget.
-3. **`state` exists so a concurrent duplicate gets 409** rather than executing
-   twice. Insert `IN_PROGRESS`, do the work, update to `COMPLETED` with the
-   stored response. A loser on the unique index reads the row: `COMPLETED` →
-   replay the stored response; `IN_PROGRESS` → 409, still running.
-4. **Absent key ⇒ current behaviour.** Do not make the header mandatory — the
-   frontend does not send it yet, and requiring it turns every purchase screen
-   into a 400 until the frontend catches up. Make it opt-in, then have the
-   frontend send it.
-
-Shape: `IdempotencyService` plus an interceptor or a small wrapper the five
-handlers call. An interceptor is tidier but has to buffer the response body;
-the wrapper is uglier and obvious. Either is fine — this is not the place to be
-clever.
-
-**Tests worth having:** same key + same body twice → one effect, identical
-response; same key + different body → 422; different keys → two effects;
-concurrent same key → one 2xx and one 409; absent key → unchanged behaviour.
-The concurrency one belongs in the suite from A.
-
-### Order, and why
-
-1. ~~**A first.**~~ Done — and it earned its place immediately by finding an
-   overbooking race nothing else would have (§6m). It is also what makes B's
-   concurrency test meaningful, which is the reason it went first.
-2. ~~**B next.**~~ Done (§6q), and A paid for itself again: the
-   concurrent-same-key test is five lines in the suite A built, and it is the
-   test that showed the mechanism has to be asserted by its *message* rather
-   than its status, because §6n's lock already produces a 409 of its own.
-3. **Phase 8 last**, dropping the webhook's event-id extraction into a
-   mechanism that is now proven. `IdempotencyService` is provider-agnostic and
-   ready; the adapter supplies the event id and the endpoint list gains a line.
+Both passwords are `VerifyPass123!`.
 
 ---
 
-### Verification debt you are inheriting
+## 0.2 What is genuinely open
+
+Nothing here is half-finished; these are things not started, in rough order of
+what would bite first.
+
+1. **Role policy is unproven on 89 of 91 screens.** Not code — verification.
+   §0.3 has the mitigation, and it is not optional before a deployment.
+2. **No payment provider.** The seam is built and the webhook is proven against
+   a mock (§6r); no money has ever moved.
+   [PAYMENT_INTEGRATION_READINESS.md](PAYMENT_INTEGRATION_READINESS.md) §4 names
+   the two decisions to make deliberately rather than discover.
+3. **No file storage.** Certificates and ID documents are client-supplied URL
+   strings; admin review approves a link, not a file. Malware scanning is
+   impossible until R2 exists. `StorageProvider` is the seam;
+   [FILE_SECURITY.md](FILE_SECURITY.md) §4 is the design.
+4. **Password reset cannot complete**, by design (§6d) and now one
+   `EmailProvider` implementation away (§6r).
+5. **Rate limiting is in-memory and per-instance.** Correct on one instance,
+   worthless on two. Needs Redis before scaling out.
+6. **`idempotency_keys` and `provider_events` grow unbounded.** Neither is
+   swept. Small today, not self-limiting. Both have a `created_at` index ready.
+7. **The audit trail is log lines**, not rows — durable once a deployment ships
+   logs somewhere retained, but with no table and no tamper-evidence.
+8. **§5's debt is still live**: destroyed dev password hashes, duplicated rate
+   limiters.
+
+---
+
+## 0.3 Verification debt you are inheriting
 
 **The frontend has not been driven against `RoleGuard`.** Phase 2 added
 deny-by-default role authorisation across all 319 endpoints, verified by
@@ -242,39 +149,42 @@ screens and confirmed every call still succeeds for the role that makes it. A
 policy entry that is wrong in the strict direction produces a **403 on a
 working feature**.
 
-Spot-checked three of the most-restricted endpoints and each is called from a
-screen matching its role (`clients/search` from `pages/coach/BrowseClients.tsx`,
-`qr/verify` from `pages/qr/VerifyScan.tsx`, `applications/*/review` from the gym
-API). That is three of 319.
-
 > **Two wrong entries have since been found and fixed (§6p)** — both by simply
 > opening a screen, and both in the first two screens anyone opened. That is
 > evidence for this section, not against it: treat the remaining 89 as live.
 >
+> Note *why* the tests missed them. `RolePolicyCoverageTest` asserts every
+> endpoint **has** a rule. Both of these had one. It was the wrong one, and no
+> unit test can know that.
+
 > **Before the first deployment, run with
 > `fitlink.security.role-guard=report`.** It logs every refusal without
 > applying it, so real traffic reveals a wrong policy entry without breaking
 > anyone. Then switch to `enforce`. `ProductionSafetyCheck` refuses to boot in
 > `report` mode, so this is a staging exercise, not a production one.
 
-### Traps specific to this work
+---
+
+## 0.4 Traps that will cost you an afternoon
+
+The first four are about this codebase; the last three are about Spring, and
+each one was hit for real while building §6m–§6r.
 
 - **A deploy failing with "Refusing to start" is `ProductionSafetyCheck`
   working.** Read the list it prints; fix the configuration rather than
   deleting the check (§6h).
 - **A new endpoint that 403s for everyone is `RoleGuard` failing closed.** Add
-  a rule to `RolePolicy`; do not add a bypass (§6g).
+  a rule to `RolePolicy`; do not add a bypass (§6g). Note that a single-`*`
+  pattern does **not** cover a deeper path — that is exactly how the two 403s
+  in §6p happened.
 - **The release guard is `claimForRelease`, not the `settlementStatus` check
   above it.** Deciding on that check is exactly the bug that was fixed (§6i).
-- **A seat on a slot is claimed under a row lock, not a constraint.** Any new
-  path that reserves a seat has to take
-  `AvailabilitySlotRepository.findByIdForUpdate` *before* it counts, or it
-  reintroduces the overbooking race §6m fixed. There is no constraint behind it
-  to catch a miss.
-- **`@ConditionalOnMissingBean` only works in an `@AutoConfiguration`.** On a
-  scanned `@Component` it is evaluated against a half-built registry and the
-  bean silently does not exist. `ProviderDefaults` is registered through
-  `META-INF/spring/…AutoConfiguration.imports` for this reason (§6r).
+- **Two rules are held by row locks, not constraints, and nothing catches a
+  miss.** A seat on a slot needs
+  `AvailabilitySlotRepository.findByIdForUpdate` *before* it counts (§6m); a
+  purchase's "you already have one of these" needs
+  `ClientProfileRepository.findByIdForUpdate` (§6n). A new path that skips
+  either can double-book or double-buy.
 - **A `@Transactional` method a class calls on itself does nothing.** Spring
   applies it by proxy, and self-invocation never crosses the proxy. It is why
   `IdempotencyStore`, `WebhookEventStore` and `QrSettlementService` are separate
@@ -283,15 +193,16 @@ API). That is three of 319.
   already been marked rollback-only, so returning normally fails the commit with
   `UnexpectedRollbackException` — an error nowhere near its cause. The claim
   throws and the caller catches, outside (§6q, §6r).
-- **Same for "you already have one of these" on a purchase.** The package and
-  membership rules are held by a lock on the *client's* row
-  (`ClientProfileRepository.findByIdForUpdate`), not by a constraint — see §6n.
-  A new purchase path that skips it can buy twice.
+- **`@ConditionalOnMissingBean` only works in an `@AutoConfiguration`.** On a
+  scanned `@Component` it is evaluated against a half-built registry and the
+  bean silently does not exist — the context started with *no* `PaymentProvider`
+  at all. `ProviderDefaults` is registered through
+  `META-INF/spring/…AutoConfiguration.imports` for this reason (§6r).
 - **`StoredUrlPolicy` matches literal hosts and does not resolve them.**
   Whoever adds the first server-side fetch of a stored URL must
   resolve-and-check at the point of fetch (§6k).
-- **Media validation now runs in `@PrePersist`/`@PreUpdate`** on five entities.
-  A *new* media column has to be added to its entity's hook by hand (§6k).
+- **Media validation runs in `@PrePersist`/`@PreUpdate`** on five entities. A
+  *new* media column has to be added to its entity's hook by hand (§6k).
 
 ---
 
@@ -301,7 +212,7 @@ API). That is three of 319.
 |---|---|
 | **Backend** | `/Users/deeebb/IdeaProjects/fitlink`, branch `backend` — Spring Boot 3.4.1, Java 21, Maven |
 | **Frontend** | `/Users/deeebb/fitlink--frontend`, branch `frontend` — React 18 + TS + Vite, Tailwind |
-| **DB** | Postgres on **port 5434**, db `deeebb`, user `postgres`. The integration suite uses a second, throwaway db `fitlink_it` on the same server — §0.1 A provisions it |
+| **DB** | Postgres on **port 5434**, db `deeebb`, user `postgres`. The integration suite uses a second, throwaway db `fitlink_it` on the same server — §0.1 provisions it |
 | **Schema** | `ddl-auto=validate` — **hand-run SQL only**, no Flyway/Liquibase. Files in `src/main/resources/db/`. A **fresh** database gets `baseline_2026_08_30.sql` alone (§2); the `phase_*.sql` increments are history, not a runbook. Column reference: [SCHEMA.md](SCHEMA.md) |
 | **Secrets** | `src/main/resources/application-local.properties`, gitignored. The import is `optional:` since 2026-08-30 — it had to be, see §6h — but `ConfigPresenceCheck` still fails startup outside production if a required key is missing, so the effect locally is unchanged. Env vars override it. |
 | **Product** | Fitness marketplace (clients / coaches / gyms / admin), Alexandria-only, EGP |
@@ -324,11 +235,13 @@ config (port 5175, points at backend 8081).
 
 ---
 
-## 2. State of play
+## 2. Commit history and the schema
 
-**Both repos are committed and clean as of 2026-08-30**, with nothing in
-flight. Every change described in §6a–§6e is in one of these, each verified
-green before it was made:
+**Current state — branches, heads, test counts, databases — is §0.1.** This
+section is the older history and the schema convention, both of which age more
+slowly.
+
+The commits behind §6a–§6l, each verified green before it was made:
 
 | Repo | Commit | Contents |
 |---|---|---|
@@ -348,26 +261,14 @@ green before it was made:
 | backend | `e432f94` | document and URL validation, and the SSRF audit — §6k |
 | backend | `36f14cf` | correlation ids, the audit trail and Sentry — §6l |
 
-**Current baseline, re-checked 2026-09-02: 309 backend unit tests
-(`./mvnw test`) and 26 integration tests (`./mvnw -Pit verify`, §6m–§6r), 0
-failures, clean boot with no schema-validation errors.** Frontend `tsc
---noEmit` and `vite build` clean, `check-i18n` at full en/ar parity.
+Everything from §6m onward is in the single commit named in §0.1 — six pieces
+of work that share too many files to split without partial staging that could
+not be verified. The commit message enumerates them and points here.
 
-Sanity check on arrival: `git status` should be clean in both repos, and
-`git log --oneline -1` on `frontend` should read `1e911fe`. On `backend` the
-head is whichever handoff commit came last — naming it here can only ever be
-one commit stale, so check the *shape* instead: the newest commits should be
-the handoff, observability (`36f14cf`), the document/URL validation
-(`e432f94`), the QR tests (`7d857a6`), the money-path work (`a36b325`), the
-production profile
-(`890771e`), role authorisation (`84e901f`), the waitlist fix (`98259ba`) and
-the schema baseline (`0c54ac3`). Anything newer than those is somebody else's
-work, not described here.
-
-`backend` was pushed to `origin/backend` on 2026-08-30 — 13 commits that had
-been sitting local, everything from `861ff8f` through the baseline. Local and
-remote are level; the old "nothing is deployed anywhere" line refers to running
-environments, not to the remote.
+`backend` was pushed to `origin/backend` on 2026-08-30, everything through
+`0c54ac3`. **Both branches are now ahead of their remotes and neither has been
+pushed** (§0.1). "Nothing is deployed anywhere" refers to running environments,
+not to the remote.
 
 **Provisioning a fresh environment is now one file, not a chain.**
 `baseline_2026_08_30.sql` is a complete schema snapshot of the local DB — 78
@@ -375,10 +276,17 @@ tables, structure only, taken at phase_al. A new environment runs that and
 nothing else. See "Provisioning a fresh database" below for why the phase files
 cannot do this job.
 
-Still true: no environment other than the local DB exists, so nothing is
+Still true: no environment other than the local databases exists, so nothing is
 deployed anywhere. Anything under §5 (the destroyed dev password hashes, the
 duplicated rate limiters, in-memory rate limiting) is also still live — being
 committed did not make it fixed.
+
+**The baseline has been amended by hand three times since it was cut** (§6o,
+§6q, §6r) rather than re-dumped: the local Postgres is now 18, and its
+`pg_dump` rewrites every CHECK constraint into a different-but-equivalent form,
+so a re-cut would bury the real changes under several hundred cosmetic ones.
+Each amendment was verified by restoring the whole file into an empty database
+and diffing it against one built from the phase files.
 
 **The two stale worktrees are gone** (2026-08-30). Both
 `.claude/worktrees/` entries were removed and their `claude/*` branches
@@ -552,6 +460,13 @@ a token that cannot be revoked makes suspension theatre.
   `NoResourceFoundException` and returns 404, so a 500 no longer means "route
   missing".)
 - **`Booking`'s slot field is `availabilitySlot`**, not `slot`.
+- **A shell's working directory persists between tool calls.** A `cd` into a
+  subdirectory stays in effect for every later command, so a heredoc writing a
+  relative path lands somewhere unintended. Three integration tests were written
+  to `it/support/src/test/java/...` this way and nothing complained: Maven globs
+  `src/test/java/**/*.java` and javac tolerates a package/directory mismatch when
+  files are passed by path, so the suite was green the whole time. It surfaced
+  only in a commit's file listing. Use absolute paths, or check `pwd`.
 - **Hibernate 6**: derived Spring Data methods that traverse a `@ManyToOne` fail.
   Use explicit `@Query` JPQL. Direct field comparisons work fine.
 - **`@Transactional` on a self-invoked method is a no-op.** Spring applies it by
@@ -619,12 +534,12 @@ a token that cannot be revoked makes suspension theatre.
 
 | | Item | Why it matters |
 |---|---|---|
-| 1 | **Paymob and Google Calendar are simulated** | No real SDK call anywhere. Blocked on credentials and a merchant account, not on code — nothing in this repo can close it. |
+| 1 | **Paymob and Google Calendar are simulated** | No real SDK call anywhere. Blocked on credentials and a merchant account, not on code. Since §6r the *seam* exists and the webhook is proven against a mock, so integrating one is a new class rather than a refactor — [PAYMENT_INTEGRATION_READINESS.md](PAYMENT_INTEGRATION_READINESS.md). |
 | 2 | **TLS termination itself** | The application half is now **done and rehearsed** (§6h): `application-prod.properties` sets `require-https` and `forward-headers-strategy` together, and `ProductionSafetyCheck` refuses to boot with only one. Verified under the prod profile — plain HTTP gets 302, `X-Forwarded-Proto: https` gets 401. Holding a certificate and terminating TLS remains deployment's, and no setting here can do it. |
 | 3 | **No refresh-token split; 30-day sessions** | Deliberately left. Sessions are DB rows, `authenticate()` re-reads status and role on *every* request, and revocation is wired into suspension, password change and sign-out-all — so a refresh split would buy little that live revocation does not already give. Revisit if sessions ever move to a stateless token. |
-| 4 | **Integration coverage: the hole is now smaller and named** | 25 backend test files, 309 unit tests, **0 frontend tests**, plus 5 integration tests against a real Postgres (§6m). The four database primitives that carried three phases of concurrency work — `claimForRelease`, the refund row locks, `QrCredential.@Version` and the booking-slot constraint — are now exercised for real rather than modelled, and the exercise found a fifth that did not exist at all (slot capacity, since fixed). **Still unexercised:** `lockSingleton()` has no test of its own, there is no HTTP-layer or end-to-end authorisation test, and the frontend still has none. |
-| 5 | **Notifications never leave the database** | `NotificationServiceImpl` writes a row and logs a line. No push, email or SMS, so a client only learns a booking was cancelled if they open the app. Waitlist offers suffer most — they expire on a timer nobody is told about. Delivery is a swap inside one class; the translatable key/params shape is already right. **Not to be confused with the audit trail added in §6l** — that records what happened for operators, not for users. |
-| 6 | **No file *storage* exists — but documents are already being uploaded** | This row used to read "no file upload exists". That was true of the architecture and **false of the data**, which is how it went unnoticed: a coach's certification arrives as a base64 `data:` URL and is written to an unbounded `TEXT` column, from a **public** endpoint. Bounded and type-checked since §6k, but the documents still live in the database rather than object storage, there is no malware scanning, and profile/gym/panorama images remain client-supplied URL strings. See [FILE_SECURITY.md](FILE_SECURITY.md). |
+| 4 | **Integration coverage: the hole is smaller and named** | 315 unit tests, **0 frontend tests**, plus 26 integration tests against a real Postgres (§6m–§6r). The four database primitives that carried three phases of concurrency work are exercised for real rather than modelled, and the exercise found a fifth that did not exist at all (slot capacity, since fixed). The suite now also covers duplicate purchases, idempotency and the payment webhook over real HTTP. **Still unexercised:** `lockSingleton()` has no test of its own, there is no end-to-end authorisation test — see §0.3, which is the bigger version of this row — and the frontend still has none. |
+| 5 | **Notifications never leave the database** | `NotificationServiceImpl` writes a row and logs a line. `EmailProvider` and `SmsProvider` are the seams (§6r) and neither has an implementation, so still no push, email or SMS, so a client only learns a booking was cancelled if they open the app. Waitlist offers suffer most — they expire on a timer nobody is told about. Delivery is a swap inside one class; the translatable key/params shape is already right. **Not to be confused with the audit trail added in §6l** — that records what happened for operators, not for users. |
+| 6 | **No file *storage* exists — but documents are already being uploaded** — `StorageProvider` is the seam (§6r) | This row used to read "no file upload exists". That was true of the architecture and **false of the data**, which is how it went unnoticed: a coach's certification arrives as a base64 `data:` URL and is written to an unbounded `TEXT` column, from a **public** endpoint. Bounded and type-checked since §6k, but the documents still live in the database rather than object storage, there is no malware scanning, and profile/gym/panorama images remain client-supplied URL strings. See [FILE_SECURITY.md](FILE_SECURITY.md). |
 
 
 **Closed recently, kept here so nobody re-opens them:** password reset no longer returns the token (§6d, `b1a500a`) — though the *feature* is still unavailable until somebody implements `PasswordResetDelivery`, which is why item 5 below still matters — and the held-payment refund double-funding (§6c, `c98db36`).
@@ -1211,7 +1126,7 @@ per deploy.
 
 ---
 
-### 6m. The integration suite (2026-09-02) — §0.1 A
+### 6m. The integration suite (2026-09-02)
 
 The suite that puts the database primitives in front of a real database, and
 the overbooking bug it found on its first run.
@@ -1224,7 +1139,7 @@ database and carries two committed, deliberately worthless test keys so the
 suite does not borrow whichever developer's real ones are on the classpath.
 
 **Running it.** `./mvnw -Pit verify`, once `fitlink_it` has been provisioned
-(§0.1 A). `./mvnw test` is unchanged — 312 unit tests, no database — because
+(§0.1). `./mvnw test` is unchanged — no database — because
 Surefire does not match `*IT.java` and Failsafe only exists inside the `it`
 profile.
 
@@ -1378,8 +1293,7 @@ the cross-table case slips between them. The client row is the right thing to
 lock — it is what all three rules are about — and it costs nothing to anyone
 else, since two different clients never contend. Code only, no schema change.
 
-This is the same shape as §6m and the same shape §0.1 B describes for
-idempotency. Worth noticing that three separate bugs in two days have been
+This is the same shape as §6m, and the same shape idempotency takes in §6q. Worth noticing that three separate bugs in two days have been
 "the rule is written, nothing enforces it under load". **When adding a rule of
 the form "you already have one of these", the check is not the enforcement.**
 
@@ -1449,7 +1363,7 @@ usable packages with `p.isOnline === sessionIsOnline`, which would have hidden
 every BOTH package from every in-person booking. `deliveryMode.both` added to
 en and ar.
 
-**Verified:** 312 unit + 14 integration tests green, and driven in the browser
+**Verified:** unit and integration tests green, and driven in the browser
 (§6p); `tsc --noEmit` and `vite build` clean; en/ar parity unchanged.
 
 ---
@@ -1505,7 +1419,7 @@ nothing else references them.
 
 ---
 
-### 6q. Idempotency (2026-09-02) — §0.1 B / brief §19
+### 6q. Idempotency (2026-09-02) — brief §19
 
 `Idempotency-Key` on the five endpoints where executing twice costs money or
 takes a seat: `POST /api/bookings`, `/api/client-packages/purchase`,
@@ -1693,18 +1607,24 @@ verification debt was added, which is the largest thing actually outstanding.
 
 ## 7. How this work was verified
 
-309 backend unit tests cover identity rules, Google linking, token crypto,
+315 backend unit tests cover identity rules, Google linking, token crypto,
 OAuth state, password-reset exposure, the ownership rules, the waitlist offer
 actions, role authorisation, the production configuration gate, the money
 paths (conservation, escrow release, penalties, concurrency) and the QR
 credential path (forgery, tampering, the verification state machine,
 concurrent redemption). All of them run over mocks.
 
-Twenty-six **integration** tests (§6m–§6r; `./mvnw -Pit verify`) run against a real
-Postgres and cover exactly one thing the unit tests structurally cannot: that
-the database primitives underneath the concurrency work actually hold. They are
-not a general integration suite — no HTTP layer, no controllers, no end-to-end
-authorisation.
+Twenty-six **integration** tests (§6m–§6r; `./mvnw -Pit verify`) run against a
+real Postgres and cover what the unit tests structurally cannot: that the
+database primitives underneath the concurrency work actually hold. Two of the
+nine scenarios — idempotency and the payment webhook — go over real HTTP on a
+random port, because a servlet filter that is never invoked proves nothing.
+
+They are still **not** a general integration suite: no controller coverage
+beyond those two, and no end-to-end authorisation test, which is why §0.3 is the
+largest thing outstanding. And each one is written so that reverting the fix it
+guards makes it fail — checked once for every behavioural test in the suite. A
+test that cannot fail is worth nothing here.
 
 There are still **no frontend tests**, so most verification beyond those is:
 boot a second instance on 8081, drive it with `curl`/Python over the real HTTP
