@@ -17,6 +17,12 @@ public interface PromoCodeRedemptionRepository extends JpaRepository<PromoCodeRe
 
     boolean existsByPromoCodeId(Long promoCodeId);
 
+    /** phase_ap — how many times this one client has used this one code. */
+    @Query("SELECT COUNT(r) FROM PromoCodeRedemption r "
+         + "WHERE r.promoCode.id = :promoCodeId AND r.client.id = :clientProfileId")
+    long countByPromoCodeIdAndClientId(@Param("promoCodeId") Long promoCodeId,
+                                       @Param("clientProfileId") Long clientProfileId);
+
     @Query("SELECT COALESCE(SUM(r.discountAmount), 0) FROM PromoCodeRedemption r WHERE r.promoCode.id = :promoCodeId")
     java.math.BigDecimal sumDiscountByPromoCodeId(@Param("promoCodeId") Long promoCodeId);
 }

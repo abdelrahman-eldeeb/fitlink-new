@@ -25,6 +25,7 @@ import com.example.fitlink.pkg.service.PackageCancellationService;
 import com.example.fitlink.promo.model.PromoContextType;
 import com.example.fitlink.promo.service.PromoRedemptionService;
 import com.example.fitlink.schedule.repository.ClassRegistrationRepository;
+import com.example.fitlink.sessiontype.service.SessionPricingResolver;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.ClientProfileRepository;
@@ -56,6 +57,7 @@ public class BookingServiceImpl implements BookingService {
     private final PackageCancellationService  packageCancellationService;
     private final PromoRedemptionService      promoRedemptionService;
     private final ClassRegistrationRepository classRegistrationRepository;
+    private final SessionPricingResolver      sessionPricing;
     private final LoyaltyPointsService        loyaltyPointsService;
     private final CreditNotifier              creditNotifier;
     private final com.example.fitlink.common.notification.NotificationService notificationService;
@@ -67,7 +69,17 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public BookingResponse createBooking(CreateBookingRequest request) {
-        ClientProfile client = clientProfileRepository.findById(request.clientProfileId())
+        // Locked, not merely loaded. A credit-paid booking checks the balance
+        // and then spends it, and two bookings of two DIFFERENT slots take two
+        // different slot locks — so the slot lock below does nothing to stop
+        // the same 100 EGP being spent twice. See
+        // ClientProfileRepository.findByIdForUpdate, and ClientMembershipService
+        // which locks for exactly this reason.
+        //
+        // LOCK ORDER: client -> slot, and nothing may reverse it. Reschedule
+        // locks a slot and never a client, so the order is consistent today;
+        // keep it that way or the two paths deadlock against each other.
+        ClientProfile client = clientProfileRepository.findByIdForUpdate(request.clientProfileId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Client not found: " + request.clientProfileId()));
 
@@ -148,12 +160,48 @@ public class BookingServiceImpl implements BookingService {
                     request.clientPackageId(), isOnline(sessionType), coachId);
         }
 
+        // ── The price is the server's to decide, not the caller's ────────────
+        // request.price() used to be trusted verbatim. It became booking.price,
+        // which is what the coach and the gym are paid on and what is taken out
+        // of My Credit below — so a client posting {"price": 1} bought a 500 EGP
+        // session for 1, and a negative price paid them. Every sibling purchase
+        // path already reads the price off the server-side entity: a package
+        // from coachPackage.getPrice(), a membership from tier.getPrice(), a
+        // class from classSchedule.getPriceEgp(). This was the one that did not.
+        //
+        // Resolved from the SLOT's delivery mode rather than the requested
+        // session type, so the two can't disagree. The same resolver backs the
+        // price the client was shown (AvailabilityServiceImpl) and the gap
+        // charged on a reschedule, so all three agree by construction.
+        BigDecimal serverPrice = BigDecimal.ZERO;
+        if (!prepaid) {
+            serverPrice = sessionPricing.resolve(
+                    slot.getCoach(), sessionPricing.sessionTypeIdFor(slot.getDeliveryMode()));
+            if (serverPrice == null) {
+                // Unreachable for a properly published slot — slot creation
+                // refuses a mode the coach hasn't priced — but a booking that
+                // can't be priced must fail loudly rather than become free.
+                throw new ConflictException(
+                        "This coach hasn't set a price for this session type yet.");
+            }
+            // request.price() is now only an estimate to check against, never
+            // the figure charged. A mismatch means the client was shown one
+            // price and the coach changed it before they confirmed; say so
+            // instead of silently charging either number. This is also what
+            // catches the frontend's `price: price ?? 0` when its own lookup
+            // failed, which used to book the session free.
+            if (request.price() != null && request.price().compareTo(serverPrice) != 0) {
+                throw new ConflictException(
+                        "The price of this session has changed. Please refresh and try again.");
+            }
+        }
+
         boolean useCredit = Boolean.TRUE.equals(request.useCredit());
         if (useCredit) {
             if (clientPackage != null) {
                 throw new ConflictException("Cannot pay with My Credit and a package at the same time.");
             }
-            if (client.getCreditBalance().compareTo(request.price()) < 0) {
+            if (client.getCreditBalance().compareTo(serverPrice) < 0) {
                 throw new ConflictException("Insufficient credit.");
             }
         }
@@ -232,7 +280,7 @@ public class BookingServiceImpl implements BookingService {
                 .scheduledEnd(LocalDateTime.of(slot.getSlotDate(), slot.getEndTime()))
                 // Prepaid at purchase time, so the booking itself costs nothing.
                 .price(clientMembership != null || clientPackage != null
-                        ? BigDecimal.ZERO : request.price())
+                        ? BigDecimal.ZERO : serverPrice)
                 .clientPackage(clientPackage)
                 .clientMembership(clientMembership)
                 .coachAssignmentPending(Boolean.TRUE.equals(request.randomCoach()))
@@ -249,9 +297,9 @@ public class BookingServiceImpl implements BookingService {
         slotCapacityService.refreshFullFlag(slot);
 
         if (useCredit) {
-            client.setCreditBalance(client.getCreditBalance().subtract(request.price()));
+            client.setCreditBalance(client.getCreditBalance().subtract(serverPrice));
             clientProfileRepository.save(client);
-            creditNotifier.debited(client.getUser().getId(), request.price(),
+            creditNotifier.debited(client.getUser().getId(), serverPrice,
                     "a session with " + slot.getCoach().getUser().getFullName());
         } else if (request.promoCode() != null && !request.promoCode().isBlank()
                 && clientPackage == null && clientMembership == null) {
@@ -259,7 +307,7 @@ public class BookingServiceImpl implements BookingService {
             // promo (no money changes hands at booking time for those, the
             // discount would have nowhere to apply).
             BigDecimal discounted = promoRedemptionService.redeem(request.promoCode(), client.getId(),
-                    PromoContextType.BOOKING, booking.getId(), coachId, null, request.price());
+                    PromoContextType.BOOKING, booking.getId(), coachId, null, serverPrice);
             booking.setPrice(discounted);
             booking = bookingRepository.save(booking);
         }

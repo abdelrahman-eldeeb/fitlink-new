@@ -2,8 +2,9 @@
 
 Rewritten **2026-08-25**, restructured **2026-09-02** when the security brief
 was finished, and again later that day when the frontend was finally checked
-against the role policy (§6s–§6t) and CI was set up. Purpose: let a fresh
-session get productive without re-deriving the codebase.
+against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
+on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
+let a fresh session get productive without re-deriving the codebase.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -18,7 +19,11 @@ A fitness marketplace (clients / coaches / gyms / admin), Alexandria-only, EGP.
 Two repos: a Spring Boot backend and a React frontend (§1).
 
 **The 54-section security-hardening brief is finished — all eight phases.**
-There is no "next task" waiting in it. What each phase closed is §6b–§6t; the
+There is no "next task" waiting in it. There *is* a next task waiting outside
+it: an audit on 2026-09-02 read the packages the brief never opened and found
+eleven live defects, three of them exploitable by an ordinary authenticated
+client. They are §0.2a. **The three exploitable ones are now fixed (§6u); the
+other eight are not.** What each phase closed is §6b–§6t; the
 honest summary of what is *verified* versus merely *modelled* is
 [SECURITY_REVIEW.md](SECURITY_REVIEW.md), which is the single best thing to read
 before touching anything security-shaped.
@@ -68,10 +73,12 @@ Two shapes are worth carrying into anything you touch here:
 | Doing | Read |
 |---|---|
 | Anything at all | §0.4 traps, §1 setup |
+| Fixing a bug rather than adding a feature | **§0.2a** — eleven found and unfixed, ordered by cost |
+| Touching booking creation, credit or promo codes | §0.2a 1–5 **first** — each of those paths has a known defect in it |
 | Deploying for the first time | §0.3 **first** — there is a required staging step |
 | Wiring Paymob | [PAYMENT_INTEGRATION_READINESS.md](PAYMENT_INTEGRATION_READINESS.md), then §6r |
 | Wiring email, SMS or file storage | §6r, then `com.example.fitlink.provider` |
-| Touching money, escrow or refunds | §3a, §6i, §6n |
+| Touching money, escrow or refunds | §3a, §6i, §6n, and §0.2a 2 — balances are not lock-protected |
 | Touching bookings, slots or purchases | §6m, §6n, §6o |
 | Adding an endpoint | §6g, §0.4 — it 403s until you add a role rule, and 404s until ownership admits the caller |
 | Changing what a screen calls | §6s — regenerate the call surface, or CI fails |
@@ -97,7 +104,8 @@ Heads are deliberately described rather than named: a pinned SHA in this table
 is wrong the first time anyone commits, and `git log --oneline -1` is right
 every time.
 
-**Tests: 340 unit + 32 integration, 0 failures.**
+**Tests: 340 unit + 41 integration, 0 failures.** The nine new integration
+tests are the Phase 1 audit fixes (§6u).
 
 ```bash
 JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw test          # ~10s, no database
@@ -141,8 +149,8 @@ file.
 
 | Database | What it is | Migrations |
 |---|---|---|
-| `deeebb` | the dev database, has real data | through `phase_ao` |
-| `fitlink_it` | throwaway, for the integration suite | through `phase_ao` |
+| `deeebb` | the dev database, has real data | through `phase_ap` |
+| `fitlink_it` | throwaway, for the integration suite | through `phase_ap` |
 
 `fitlink_it` already exists on this machine. A fresh checkout provisions it
 once — Docker is not running here, so there is no Testcontainers:
@@ -157,11 +165,25 @@ The suite truncates every table between tests, so it never needs recreating —
 and it **refuses to run against any database not called `fitlink_it`**, because
 truncating 80 tables in `deeebb` by accident is a bad afternoon.
 
-**Three migrations were applied to `deeebb` on 2026-09-02** — `phase_am`
+**Four migrations were applied to `deeebb` on 2026-09-02** — `phase_am`
 (package delivery mode), `phase_an` (idempotency keys), `phase_ao` (provider
-events). Any *other* environment still needs them. The baseline carries all
-three and was verified by restoring it into an empty database and diffing it
-against a phase-built one: columns, indexes and constraints identical.
+events) and `phase_ap` (promo redemption limits, §6u). Any *other* environment
+still needs them. The baseline carries all four; `phase_ap` was hand-patched
+into it rather than regenerated, because a fresh `pg_dump` rewrites 500-odd
+unrelated lines of CHECK-constraint spelling and buries a two-column change.
+
+Re-verified the way §2 asks: the baseline was restored into an empty database
+and diffed against the phase-built one. The promo tables match exactly.
+
+> **Correction to what this paragraph used to claim.** It said the two were
+> "columns, indexes and constraints identical". They are not quite — there are
+> **four pre-existing cosmetic differences**, none of them from `phase_ap`: one
+> column ordering in `coach_packages`, and three CHECK constraints in
+> `coach_packages`, `idempotency_keys` and `provider_events` that Postgres
+> stores as different-but-equivalent expression trees depending on whether they
+> were parsed from the phase file's spelling or the baseline's. Semantically
+> identical, cosmetically not, and worth knowing before someone diffs the two
+> and thinks the schema has drifted.
 
 **Test accounts left in `deeebb`** by the UI verification in §6p. Additive,
 easy to spot, delete when they stop being useful:
@@ -207,6 +229,267 @@ what would bite first.
    logs somewhere retained, but with no table and no tamper-evidence.
 8. **§5's debt is still live**: destroyed dev password hashes, duplicated rate
    limiters.
+
+---
+
+## 0.2a Defects found by audit, 2026-09-02 — 3 of 11 fixed
+
+§0.2 is work *not started*. This section is different: it is a list of things
+that are **wrong in code that already shipped**, found by reading the packages
+the eight-phase security brief never looked at. The brief hardened the
+perimeter — who may call what, and whether money is conserved once it is
+inside the ledger. It did not ask **where the numbers come from** or **what two
+requests do to the same row at the same time outside the paths it happened to
+lock.** That is where all of this lives.
+
+Every item below was found by reading the code, and is cited to the line.
+**None was reproduced by running an exploit or a race**, and that distinction
+is the same one [SECURITY_REVIEW.md](SECURITY_REVIEW.md) draws — treat these as
+*read and traced*, not as *demonstrated*. Where a claim rests on the absence of
+something (no lock, no constraint, no annotation), the absence was checked
+directly.
+
+Ordered by what would cost most if it went to production unchanged.
+
+**Findings 1, 3 and 5 — the three an ordinary authenticated client could
+exploit — were fixed on 2026-09-02. §6u is what was done and how it was
+proved.** They are left in place below rather than deleted, because the
+description of a defect is the only thing that explains why the code guards
+against it; each now opens with what closed it. Findings 2, 4 and 6–11 are
+untouched.
+
+| # | State |
+|---|---|
+| 1 booking price | **Fixed** — §6u |
+| 2 balances unlocked | Open — the largest, and needs a decision |
+| 3 credit double-spend | **Fixed** — §6u |
+| 4 loyalty points | Open — same root cause as 2 |
+| 5 promo redemption | **Fixed** — §6u, migration `phase_ap` |
+| 6 no bean validation | Open |
+| 7 409 for bad input | Open |
+| 8 scheduler lock | Open — folded into the Redis decision (§0.2.5) |
+| 9 auto-completion stall | Open — five lines |
+| 10 perimeter-only tests | Open — nine tests better than it was |
+| 11 no pagination | Open |
+
+### 1. A client sets the price they pay for a booking — FIXED (§6u)
+
+**`booking/dto/BookingDtos.java:55`, `booking/service/BookingServiceImpl.java:156,235,252`.**
+
+`CreateBookingRequest` carries a `price` field, and the server never checks it
+against anything. That number becomes `booking.price`, which is what
+`recordSessionPayment` splits between the coach and the gym, and what
+`BookingServiceImpl:252` subtracts from the client's credit balance. An
+authenticated client posting `{"price": 1}` books a 500 EGP session for 1 EGP;
+posting a negative price *credits* them, because line 252 subtracts it.
+
+The authoritative price exists and is one call away: `SessionPricingResolver`
+resolves the coach's own `CoachSessionPricing.priceEgp`, falling back to their
+gym's. `BookingServiceImpl` simply never consults it.
+
+What makes this an oversight rather than a decision is that **booking is the
+only purchase path that behaves this way.** Every sibling reads the price off
+the server-side entity:
+
+| Path | Price comes from |
+|---|---|
+| package purchase | `ClientPackageServiceImpl:104` — `coachPackage.getPrice()` |
+| membership purchase | `ClientMembershipServiceImpl:88` — `tier.getPrice()` |
+| class registration | `ClassRegistrationServiceImpl:134` — `classSchedule.getPriceEgp()` |
+| **booking** | **`request.price()`** |
+
+It also bites without an attacker. The frontend looks the price up and echoes
+it back, and `ConfirmBooking.tsx:183` sends `price: price ?? 0` — so a failed
+or slow price lookup books the session **free**, silently, with the coach paid
+nothing. And an omitted `price` on the credit path is an NPE at line 156
+(`compareTo(null)`), which the catch-all turns into a 500.
+
+Fix: resolve the price server-side from the slot's coach and delivery mode, and
+either drop the request field or accept it only as a client-side estimate to
+compare against and reject on mismatch.
+
+### 2. Coach, gym and client credit balances have no lost-update protection
+
+**`payment/service/EarningsCreditService.java:53–82`, and ~20 further
+`setCreditBalance` sites across `penalty`, `booking`, `schedule`.**
+
+`creditCoach`, `creditGym`, `debitCoach` and `debitGym` are each a plain
+read-modify-write on an entity the *caller* loaded with `findById`. There is no
+row lock and no `@Version` — the only `@Version` in the whole application is on
+`QrCredential:136`. Two payments settling for the same coach at the same moment
+both read the same starting balance and one credit is lost.
+
+The sharpest evidence that this is a gap rather than a judgement call is in the
+same file. `movePlatform` (line 111) takes `lockSingleton()` and its javadoc
+says why: *"Without it the balance is a lost-update waiting to happen."* The
+platform's balance got the lock. The coach's and the gym's — the two that hold
+money somebody actually withdraws — did not.
+
+**`EscrowReleaseConcurrencyIT` does not cover this, and it is worth being
+precise about why.** It races eight releases of *one* payment, and the lock
+that makes it pass is `findByBookingIdForUpdate` on the **payment row**. Two
+*different* payments crediting the same coach never touch the same payment row,
+so nothing serialises them. The suite proves the money is conserved per
+payment; nothing proves it is conserved per balance.
+
+### 3. Paying for a booking with credit is a double-spend — FIXED (§6u)
+
+**`booking/service/BookingServiceImpl.java:70, 156, 252`.**
+
+The client is loaded at line 70 with a plain `findById`. Sufficiency is checked
+at 156, the balance is decremented at 252, and the only lock taken in between
+is `findByIdForUpdate` on the **slot** (line 84). Two concurrent credit-paid
+bookings of *two different slots* by the same client take two different slot
+locks, both read the same balance, and both pass the check. A client with 100
+EGP books two 100 EGP sessions and ends at 0 rather than −100.
+
+`ClientProfileRepository.findByIdForUpdate` **already exists** and
+`ClientMembershipServiceImpl:53` already uses it against exactly this shape,
+with the comment *"both slip through."* Booking did not get the same
+treatment. One-line fix.
+
+### 4. Loyalty points have the same shape, twice
+
+**`loyalty/service/LoyaltyPerkServiceImpl.java:107–130`.**
+
+`redeem` reads `client.getLoyaltyPoints()`, compares it to the perk's cost, and
+writes the difference back — no lock, so two concurrent redemptions of a
+500-point perk by a client holding 500 points both succeed. Points buy real
+perks, so this is money-shaped even though it is not in the money package.
+
+The perk's own `redemptionLimit` (line 113) is the same check-then-act:
+`countByPerkId` then insert, with nothing in the schema to catch the loser.
+
+Separately and latent: `LoyaltyPointsServiceImpl.awardForGymEntry` (line 58) is
+the only one of the five award methods with **no `@Transactional`**. It is not
+biting today — its single caller, `QrSettlementService.settleMembershipEntry`,
+runs inside `settle`'s transaction — but `award()` reads `client.getUser()`, a
+lazy association, so the first caller that reaches it outside a transaction
+gets a `LazyInitializationException`. That is the §4 trap, pre-loaded.
+
+### 5. A single-use promo code can be redeemed twice — FIXED (§6u)
+
+**`promo/service/PromoRedemptionServiceImpl.java:117`, and the schema at
+`baseline_2026_08_30.sql:2338`.**
+
+`checkEligible` guards `singleUse` with `existsByPromoCodeId(...)` and then
+`redeem` inserts. `promo_code_redemptions` has a primary key and two foreign
+keys and **no unique constraint of any kind**, so nothing catches the loser of
+that race. This is precisely the pattern the integration suite was built to
+find — `DuplicatePurchaseConcurrencyIT` is the same bug in a different table —
+and promo codes were never put through it.
+
+Two further gaps in the same file, both by omission rather than by race:
+
+- **There is no redemption cap and no per-client cap.** `PromoCode` has
+  `singleUse` and nothing else. A code that is not single-use can be redeemed
+  by the same client on every booking they ever make, forever, until somebody
+  notices and deactivates it.
+- `singleUse` means *once across the whole platform*, not *once per client* —
+  `existsByPromoCodeId` takes no client argument. For a `CLIENT`-scoped welcome
+  code that is fine, because the scope check pins the owner. For any other
+  scope it is probably not what "single use" was meant to mean.
+
+*(Checked and cleared: the obvious NPE — a `COACH`-scoped code with a null
+coach — cannot happen. `chk_promo_codes_scope_fields` in the schema requires
+the matching column for every scope. The schema is doing real work here; it is
+only redemption uniqueness that is missing.)*
+
+### 6. Nothing validates a request body
+
+**109 `@RequestBody` parameters. Zero `@Valid`. Zero constraint annotations
+anywhere in `src/main/java`.**
+
+`spring-boot-starter-validation` **is a declared dependency** (`pom.xml:55`)
+and is used by nothing. Validation is instead hand-written per method, which
+means it is as complete as whoever wrote that method remembered to make it —
+`HealthMetricServiceImpl:45` checks that weight and height are present, and
+nothing anywhere checks that weight is a plausible number. `GlobalExceptionHandler`
+has no `MethodArgumentNotValidException` handler, which is consistent: nothing
+has ever thrown one.
+
+This is the common root of finding 1's NPE and of most of what an input-fuzzing
+pass would turn up. The starter being already on the classpath makes the fix
+purely additive.
+
+### 7. Malformed input answers 409, not 400
+
+**31 sites**, e.g. `HealthMetricServiceImpl:45`, `RegistrationValidator:64,68`,
+`CoachPackageServiceImpl:111,114`, `SpecialtyServiceImpl:41`.
+
+`ConflictException` maps to HTTP 409, and these throw it for *"weightKg and
+heightCm are required"* and the like. A client cannot distinguish "you sent
+nothing" from "that slot is already taken" — both arrive as 409 — so no caller
+can retry correctly, and the frontend cannot tell the user which of the two
+happened. A `BadRequestException` → 400 already has a home in the handler
+(`IllegalArgumentException` maps there); these sites just need to use it.
+
+### 8. Nine schedulers, no distributed lock
+
+**`FitlinkApplication:8` plus nine `@Scheduled(fixedRate = …)` components.**
+
+Every one runs on every instance. On two instances, cash payments auto-confirm
+twice, suspensions lift twice, bookings auto-complete twice. Several are
+idempotent by construction and survive it; `CashPaymentAutoConfirmScheduler`
+and `BookingAutoCompletionScheduler` reach the money paths, and combined with
+finding 2 that is where a doubled run stops being harmless.
+
+This is the same shape as the per-instance rate limiter already named in §0.2.5
+and §5.3, and it wants the same answer — one shared lock, Redis or a Postgres
+advisory lock — so it belongs in that decision rather than after it.
+
+### 9. One bad booking stalls auto-completion for everybody
+
+**`booking/service/BookingAutoCompletionScheduler.java:31–35`.**
+
+The loop calls `bookingService.completeBooking(...)` with no try/catch. One
+booking that throws — a status changed underneath it, a settlement that cannot
+resolve — aborts the run, and because the sweep re-selects the same overdue
+rows every five minutes, it aborts **every** subsequent run at the same row.
+Auto-completion stops permanently for every booking behind it, and the only
+symptom is a stack trace every five minutes.
+
+Its sibling `ClassAttendanceAutoCompletionScheduler:41–52` has exactly this
+guard, with a comment spelling out the reason: *"doesn't abort the run and
+strand every candidate behind it until someone notices."* The lesson was
+learned once and applied to one of the two files. Copy it across.
+
+### 10. The tests are all perimeter
+
+**38 test classes. Every one of them is auth, ownership, money, QR, or
+concurrency.**
+
+The 340 unit + 32 integration figure in §0.1 is real, and it is worth knowing
+what it is 340 tests *of*. Ten of the 33 packages have any test at all. These
+have none:
+
+`nutrition` (45 files — the largest package in the app), `rating` (25),
+`workout` (24), `gym` (24), `pkg` (22), `schedule` (15), `sessiontype` (14),
+`promo` (14), `reporting` (12), `admin` (12), `membership` (11), `loyalty` (9),
+`health` (16), `invitation`, `inquiry`, `classissue`, `specialty`, `referral`,
+`portfolio`, `appeal`, `reschedule`, `workinghours`, `certification`.
+
+Nothing tests that a booking can be made, a package bought, a class scheduled,
+a rating submitted, or a diet plan written. The perimeter is well defended and
+nobody has checked the building is standing up. Note that findings 4 and 5 are
+both in packages on that list, and both are the *same bug* the tested packages
+already have a suite for — which is the argument for the list mattering.
+
+### 11. No pagination anywhere
+
+56 controllers, 4 references to `Pageable` in the whole application. Every list
+endpoint returns the full result set. Fine at current data volumes and not fine
+later; worth knowing before the first real dataset rather than after.
+
+### If you only fix some of these
+
+~~1, 3 and 5 are exploitable by an ordinary authenticated client today and are
+small, local fixes.~~ **Done — §6u.** 2 is the largest and needs a decision (row lock versus
+`@Version` versus a real ledger table) rather than a patch. 9 is five lines.
+6 and 7 are broad but mechanical. 8 is already inside the Redis decision in
+§0.2.5. 10 and 11 are programmes of work, not fixes.
+
+Nothing in this list touches the 360 tour.
 
 ---
 
@@ -622,7 +905,7 @@ a token that cannot be revoked makes suspension theatre.
 | 1 | **Paymob and Google Calendar are simulated** | No real SDK call anywhere. Blocked on credentials and a merchant account, not on code. Since §6r the *seam* exists and the webhook is proven against a mock, so integrating one is a new class rather than a refactor — [PAYMENT_INTEGRATION_READINESS.md](PAYMENT_INTEGRATION_READINESS.md). |
 | 2 | **TLS termination itself** | The application half is now **done and rehearsed** (§6h): `application-prod.properties` sets `require-https` and `forward-headers-strategy` together, and `ProductionSafetyCheck` refuses to boot with only one. Verified under the prod profile — plain HTTP gets 302, `X-Forwarded-Proto: https` gets 401. Holding a certificate and terminating TLS remains deployment's, and no setting here can do it. |
 | 3 | **No refresh-token split; 30-day sessions** | Deliberately left. Sessions are DB rows, `authenticate()` re-reads status and role on *every* request, and revocation is wired into suspension, password change and sign-out-all — so a refresh split would buy little that live revocation does not already give. Revisit if sessions ever move to a stateless token. |
-| 4 | **Integration coverage: the hole is smaller and named** | 340 unit tests, **0 frontend tests**, plus 32 integration tests against a real Postgres (§6m–§6t), all of it now running in CI (§0.1). The four database primitives that carried three phases of concurrency work are exercised for real rather than modelled, and the exercise found a fifth that did not exist at all (slot capacity, since fixed). The suite now also covers duplicate purchases, idempotency and the payment webhook over real HTTP. **Still unexercised:** `lockSingleton()` has no test of its own; the ownership layer is asked its questions directly (§6t) but never driven end to end through a request; and the frontend still has no tests, only a compile. See §0.3, the bigger version of this row. |
+| 4 | **Integration coverage: the hole is smaller and named** | 340 unit tests, **0 frontend tests**, plus 32 integration tests against a real Postgres (§6m–§6t), all of it now running in CI (§0.1). The four database primitives that carried three phases of concurrency work are exercised for real rather than modelled, and the exercise found a fifth that did not exist at all (slot capacity, since fixed). The suite now also covers duplicate purchases, idempotency and the payment webhook over real HTTP. **Still unexercised:** `lockSingleton()` has no test of its own; the ownership layer is asked its questions directly (§6t) but never driven end to end through a request; and the frontend still has no tests, only a compile. **And see §0.2a 10 for the part this row understates:** all 38 test classes are auth, money, QR or concurrency, so 23 packages — `nutrition`, `rating`, `workout`, `gym`, `pkg`, `schedule` among them — have no test of any kind. See §0.3, the bigger version of this row. |
 | 5 | **Notifications never leave the database** | `NotificationServiceImpl` writes a row and logs a line. `EmailProvider` and `SmsProvider` are the seams (§6r) and neither has an implementation, so still no push, email or SMS, so a client only learns a booking was cancelled if they open the app. Waitlist offers suffer most — they expire on a timer nobody is told about. Delivery is a swap inside one class; the translatable key/params shape is already right. **Not to be confused with the audit trail added in §6l** — that records what happened for operators, not for users. |
 | 6 | **No file *storage* exists — but documents are already being uploaded** — `StorageProvider` is the seam (§6r) | This row used to read "no file upload exists". That was true of the architecture and **false of the data**, which is how it went unnoticed: a coach's certification arrives as a base64 `data:` URL and is written to an unbounded `TEXT` column, from a **public** endpoint. Bounded and type-checked since §6k, but the documents still live in the database rather than object storage, there is no malware scanning, and profile/gym/panorama images remain client-supplied URL strings. See [FILE_SECURITY.md](FILE_SECURITY.md). |
 
@@ -1866,6 +2149,123 @@ nine: no test walks the frontend's calls through `OwnershipGuard` the way
 `FrontendCallSurfaceTest` walks them through `RolePolicy`. Ownership needs a
 database and a relationship, so the equivalent has to live in the integration
 suite. Finding these nine took reading each one by hand.
+
+### 6u. Phase 1 of the audit fixes (2026-09-02) — §0.2a 1, 3 and 5
+
+The three defects an ordinary authenticated client could exploit. Chosen as one
+batch because they are all small and all local; the remaining eight are either
+a design decision (§0.2a 2), mechanical breadth (6, 7) or a programme (10, 11).
+
+**Migration: `phase_ap_promo_redemption_limits.sql`**, applied to `deeebb` and
+`fitlink_it` and folded into the baseline. Two columns, two CHECK constraints,
+two indexes. No table.
+
+#### The booking price is now the server's
+
+`CreateBookingRequest.price` was written straight onto the booking and charged.
+It is now an **estimate that is checked and never charged**:
+`BookingServiceImpl` resolves the real figure through `SessionPricingResolver`
+from the slot's own coach and `deliveryMode`, and refuses the booking if the
+request disagrees.
+
+Three details worth keeping:
+
+- **Resolved from the slot's delivery mode, not the requested session type.**
+  Those two are separately validated against each other later in the method, but
+  taking the price off the slot means they cannot disagree in the first place.
+- **The same resolver already backs the price the client is shown**
+  (`AvailabilityServiceImpl`) and the gap charged on a reschedule
+  (`RescheduleServiceImpl.priceDifference`). Three callers, one source, agreeing
+  by construction rather than by discipline.
+- **An unpriced coach now fails loudly.** `resolve` returning null throws rather
+  than defaulting to zero. This should be unreachable — slot creation refuses to
+  publish a slot in a mode the coach has not priced — but "should be
+  unreachable" and "becomes free if it happens" is how the original bug read.
+
+A mismatch answers *"the price of this session has changed, please refresh"*,
+which is also what catches the frontend's `price: price ?? 0` when its own
+lookup fails. That path used to book the session free with the coach paid
+nothing, and needed no attacker at all.
+
+**No frontend change was needed.** The UI already sends the price it looked up,
+so the honest path still matches; the request shape did not change, so the
+call-surface snapshot (§6s) is untouched and the §0.1 push-order rule does not
+apply to this commit.
+
+#### Credit cannot be spent twice
+
+`createBooking` now loads the client with `findByIdForUpdate` instead of
+`findById`. One line, and the repository method already existed —
+`ClientMembershipServiceImpl` has used it against this exact shape since §6n.
+
+**Lock order is now load-bearing: client → slot.** Nothing may reverse it.
+`RescheduleServiceImpl` locks a slot and never a client, so the order is
+consistent today, and a future path that takes both in the other order
+deadlocks against booking. It is commented at the call site.
+
+#### Promo codes cannot be redeemed past their limit
+
+`redeem` now re-reads the promo code under `findByIdForUpdate` **before**
+counting anything, and `checkEligible` enforces three caps: `singleUse`, a new
+`maxRedemptions` (total) and a new `maxPerClient`.
+
+Two decisions in here worth knowing about:
+
+- **A row lock, not a unique index.** An index can only say "at most 1", and
+  the caps are "at most N". Locking the code row is the same move
+  `EarningsCreditService.movePlatform` already makes on the platform balance.
+- **The lock is taken by `redeem` and deliberately not by `validate`.**
+  `validate` is an advisory "would this work?" for the UI; taking a write lock
+  to answer it would let any client serialise everyone else's redemptions of a
+  popular code. The window that leaves is harmless — validate can say yes and
+  redeem then say no, which is what happens anyway when somebody else redeems
+  the last use a moment later.
+
+**Behaviour change, deliberate:** `max_per_client` defaults to **1**, so a code
+that was previously repeatable by one client forever is now once each. That
+seemed the right default for something called a promo code, and it closes the
+hole by default rather than on request. NULL still means unlimited. If that is
+wrong for the business it is one line in `phase_ap`.
+
+> A false start worth recording: `max_per_client` was first written `NOT NULL
+> DEFAULT 1`, which contradicts the entity's "null means unlimited" *and* the
+> CHECK constraint written beside it (`IS NULL OR > 0`). A NOT NULL column has
+> no way to say "unlimited". The test caught it; the column is nullable.
+
+#### Nine new integration tests, and all nine were made to fail first
+
+`BookingPriceIT` (5) and `PromoRedemptionConcurrencyIT` (4). Integration rather
+than unit because two of the three fixes *are* database primitives — a
+`PESSIMISTIC_WRITE` read is not something a mock can have an opinion about.
+
+These are also the **first tests of any kind** for booking creation and for the
+`promo` package, both of which were on §0.2a 10's list of untested packages.
+That list is why two of these three defects existed.
+
+Each fix was reverted in turn and the suite re-run, per the rule in
+`IntegrationTestBase` that a test which cannot fail is worth nothing:
+
+| Revert | What failed, and how |
+|---|---|
+| trust `request.price()` again | 4 of the 5 price tests; the 1 EGP booking went through |
+| `findByIdForUpdate` → `findById` for the client | `creditCannotBeSpentTwice` — **2 bookings paid from one balance** |
+| drop the promo code lock | both race tests — **2 redemptions of a single-use code** |
+
+#### What this broke on the way, and why it was the fixture's fault
+
+Making the price server-derived broke three existing integration tests, which
+is the useful part of the story. `BookingSlotConcurrencyIT` and
+`CardMoneyBeforeSeatIT` built a coach with **no pricing row at all** and passed
+a price in the request — a state production cannot reach, since slot creation
+refuses to publish a slot in an unpriced mode. The fixture was modelling
+something impossible, and only the request-body price had been hiding it.
+
+`Fixtures.coach()` now prices the coach it creates (`DEFAULT_SESSION_PRICE`),
+and the two tests send no price estimate, because neither has an opinion about
+money. Worth remembering when writing the next booking test: **a fixture coach
+must be priced, or every booking through it fails.**
+
+**Tests: 340 unit + 41 integration, 0 failures.** Nothing else changed.
 
 ---
 

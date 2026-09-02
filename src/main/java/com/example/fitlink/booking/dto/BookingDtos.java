@@ -52,6 +52,11 @@ public final class BookingDtos {
             Long clientProfileId,
             Long availabilitySlotId,
             String sessionType, // "IN_PERSON" or "ONLINE"
+            // Client-side ESTIMATE only. The server resolves the real price from
+            // the slot's coach and delivery mode (SessionPricingResolver) and
+            // charges that; if this is present and disagrees, the booking is
+            // refused as stale. Never the figure anyone is charged — it used to
+            // be, which let a client name their own price. See BookingServiceImpl.
             java.math.BigDecimal price,
             Long clientPackageId,    // US-16a — optional; pay via package credit instead of cash/card
             Long clientMembershipId, // optional; free in-person session covered by an active gym membership

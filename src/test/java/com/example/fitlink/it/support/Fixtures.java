@@ -73,6 +73,10 @@ public class Fixtures {
     private final CoachPackageRepository coachPackageRepository;
     private final MembershipTierRepository membershipTierRepository;
     private final AuthSessionService authSessionService;
+    private final com.example.fitlink.sessiontype.repository.SessionTypeRepository sessionTypeRepository;
+    private final com.example.fitlink.sessiontype.repository.CoachSessionPricingRepository coachSessionPricingRepository;
+    private final com.example.fitlink.promo.repository.PromoCodeRepository promoCodeRepository;
+    private final com.example.fitlink.promo.repository.PromoCodeRedemptionRepository promoCodeRedemptionRepository;
 
     /** Ids only — see the class javadoc for why. */
     public record Session(Long clientProfileId, Long clientUserId,
@@ -88,15 +92,31 @@ public class Fixtures {
                 .build()).getId();
     }
 
+    /** The price every fixture coach charges unless a test overrides it. */
+    public static final BigDecimal DEFAULT_SESSION_PRICE = new BigDecimal("500.00");
+
+    /**
+     * An approved independent coach, priced.
+     *
+     * <p>The pricing row is not optional decoration. A booking's price is
+     * resolved server-side from the coach and the slot's delivery mode, and a
+     * coach with no price for that mode is deliberately unbookable — so an
+     * unpriced fixture coach would fail every booking test with "this coach
+     * hasn't set a price", which is exactly what happened when the resolver
+     * landed. Production cannot reach that state either: slot creation refuses
+     * to publish a slot in a mode the coach has not priced.
+     */
     @Transactional
     public Long coach() {
         User user = userRepository.save(user(UserRole.COACH, "coach"));
-        return coachProfileRepository.save(CoachProfile.builder()
+        Long coachProfileId = coachProfileRepository.save(CoachProfile.builder()
                 .user(user)
                 .isIndependent(true)
                 .approvalStatus(ApprovalStatus.APPROVED)
                 .creditBalance(BigDecimal.ZERO)
                 .build()).getId();
+        priceSessions(coachProfileId, DEFAULT_SESSION_PRICE);
+        return coachProfileId;
     }
 
     /** An approved gym with a manager account of its own. */
@@ -249,6 +269,76 @@ public class Fixtures {
     public String tokenForClient(Long clientProfileId) {
         User user = clientProfileRepository.findById(clientProfileId).orElseThrow().getUser();
         return authSessionService.issue(user, "integration-test", "127.0.0.1").token();
+    }
+
+    /**
+     * What the coach charges for a one-to-one session, as the server sees it.
+     *
+     * <p>Needed because the price of a booking is no longer whatever the request
+     * body claimed — BookingServiceImpl resolves it through
+     * SessionPricingResolver, which looks for a COACH-category SessionType whose
+     * name contains "individual" and then that coach's row against it. A slot
+     * with no such price is unbookable by design, so any test that books has to
+     * set one.
+     *
+     * <p>NOTE the two SessionTypes: this is
+     * {@code sessiontype.model.SessionType} (a priced catalogue row), not the
+     * {@code booking.model.SessionType} enum already imported above. They are
+     * different types with the same simple name, which is why this one is
+     * spelled out in full.
+     */
+    @Transactional
+    public void priceSessions(Long coachProfileId, BigDecimal price) {
+        com.example.fitlink.sessiontype.model.SessionType type = sessionTypeRepository
+                .findFirstByCategoryAndNameContainingIgnoreCase(
+                        com.example.fitlink.sessiontype.model.SessionCategory.COACH, "individual")
+                .orElseGet(() -> sessionTypeRepository.save(
+                        com.example.fitlink.sessiontype.model.SessionType.builder()
+                                .name("Individual Session")
+                                .category(com.example.fitlink.sessiontype.model.SessionCategory.COACH)
+                                .isActive(true)
+                                .build()));
+        coachSessionPricingRepository.save(
+                com.example.fitlink.sessiontype.model.CoachSessionPricing.builder()
+                        .coach(coachProfileRepository.findById(coachProfileId).orElseThrow())
+                        .sessionType(type)
+                        .priceEgp(price)
+                        .build());
+    }
+
+    /** Puts spendable credit on a client's ledger. */
+    @Transactional
+    public void credit(Long clientProfileId, BigDecimal amount) {
+        ClientProfile client = clientProfileRepository.findById(clientProfileId).orElseThrow();
+        client.setCreditBalance(amount);
+        clientProfileRepository.save(client);
+    }
+
+    public BigDecimal clientBalance(Long clientProfileId) {
+        return clientProfileRepository.findById(clientProfileId).orElseThrow().getCreditBalance();
+    }
+
+    /** A platform-wide code, single-use unless the test says otherwise. */
+    @Transactional
+    public String promoCode(BigDecimal fixedDiscount, boolean singleUse, Integer maxPerClient) {
+        String code = "IT-PROMO-" + SEQUENCE.incrementAndGet();
+        promoCodeRepository.save(com.example.fitlink.promo.model.PromoCode.builder()
+                .code(code)
+                .discountType(com.example.fitlink.promo.model.DiscountType.FIXED_AMOUNT)
+                .discountValue(fixedDiscount)
+                .scope(com.example.fitlink.promo.model.PromoScope.PLATFORM)
+                .singleUse(singleUse)
+                .maxPerClient(maxPerClient)
+                .isActive(true)
+                .build());
+        return code;
+    }
+
+    @Transactional(readOnly = true)
+    public long promoRedemptionCount(String code) {
+        return promoCodeRepository.findByCodeIgnoreCase(code)
+                .map(pc -> promoCodeRedemptionRepository.countByPromoCodeId(pc.getId()))
+                .orElse(0L);
     }
 
     // ── reading balances back ────────────────────────────────────────────────

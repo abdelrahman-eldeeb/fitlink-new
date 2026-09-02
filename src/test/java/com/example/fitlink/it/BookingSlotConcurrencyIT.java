@@ -10,7 +10,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -55,8 +54,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * </ul>
  */
 class BookingSlotConcurrencyIT extends IntegrationTestBase {
-
-    private static final BigDecimal PRICE = new BigDecimal("150.00");
 
     @Autowired private BookingService bookingService;
     @Autowired private BookingRepository bookingRepository;
@@ -109,9 +106,16 @@ class BookingSlotConcurrencyIT extends IntegrationTestBase {
                 .count();
     }
 
-    /** Cash, so the booking under test drags no payment or escrow in with it. */
+    /**
+     * Cash, so the booking under test drags no payment or escrow in with it.
+     *
+     * <p>No price: the field is an estimate the server checks against its own
+     * resolved figure, and these tests have no opinion about money. Sending one
+     * that disagreed with the coach's configured price would fail the booking
+     * for a reason that has nothing to do with seats.
+     */
     private static CreateBookingRequest request(Long clientProfileId, Long slotId) {
-        return new CreateBookingRequest(clientProfileId, slotId, "INDIVIDUAL", PRICE,
+        return new CreateBookingRequest(clientProfileId, slotId, "INDIVIDUAL", null,
                 null, null, null, false, false, "CASH");
     }
 }

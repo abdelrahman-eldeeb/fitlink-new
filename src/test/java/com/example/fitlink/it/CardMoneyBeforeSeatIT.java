@@ -68,7 +68,9 @@ class CardMoneyBeforeSeatIT extends IntegrationTestBase {
                 .when(earningsCreditService).creditPlatform(any(), anyString());
 
         assertThatThrownBy(() -> inTransaction(() -> bookingService.createBooking(
-                new CreateBookingRequest(clientId, slotId, "INDIVIDUAL", PRICE,
+                // No price estimate: the server resolves its own, and this test
+                // is about what survives a rollback, not about the figure.
+                new CreateBookingRequest(clientId, slotId, "INDIVIDUAL", null,
                         null, null, null, false, false, "VISA"))))
                 .hasMessageContaining("escrow unavailable");
 

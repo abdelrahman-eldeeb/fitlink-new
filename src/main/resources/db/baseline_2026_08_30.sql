@@ -4,8 +4,9 @@
 -- Snapshot of the local database (localhost:5434/deeebb) taken 2026-08-30,
 -- at which point every migration through phase_al had been applied. Structure
 -- only — no rows. It has since been regenerated to carry phase_am, phase_an and
--- phase_ao as well, and now creates 80 tables; CI asserts the count after
--- loading it.
+-- phase_ao as well, and hand-patched to carry phase_ap (which adds two columns
+-- and two indexes and no table). It creates 80 tables; CI asserts the count
+-- after loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
 --
@@ -2383,6 +2384,10 @@ CREATE TABLE public.promo_codes (
     created_at timestamp without time zone NOT NULL,
     owner_client_profile_id bigint,
     single_use boolean DEFAULT false NOT NULL,
+    max_redemptions integer,
+    max_per_client integer DEFAULT 1,
+    CONSTRAINT ck_promo_codes_max_per_client CHECK (((max_per_client IS NULL) OR (max_per_client > 0))),
+    CONSTRAINT ck_promo_codes_max_redemptions CHECK (((max_redemptions IS NULL) OR (max_redemptions > 0))),
     CONSTRAINT chk_promo_codes_scope_fields CHECK (((((scope)::text = 'PLATFORM'::text) AND (coach_profile_id IS NULL) AND (gym_id IS NULL) AND (owner_client_profile_id IS NULL)) OR (((scope)::text = 'COACH'::text) AND (coach_profile_id IS NOT NULL) AND (gym_id IS NULL) AND (owner_client_profile_id IS NULL)) OR (((scope)::text = 'GYM'::text) AND (gym_id IS NOT NULL) AND (coach_profile_id IS NULL) AND (owner_client_profile_id IS NULL)) OR (((scope)::text = 'CLIENT'::text) AND (owner_client_profile_id IS NOT NULL) AND (coach_profile_id IS NULL) AND (gym_id IS NULL)))),
     CONSTRAINT promo_codes_discount_type_check CHECK (((discount_type)::text = ANY ((ARRAY['PERCENTAGE'::character varying, 'FIXED_AMOUNT'::character varying])::text[]))),
     CONSTRAINT promo_codes_scope_check CHECK (((scope)::text = ANY (ARRAY['PLATFORM'::text, 'COACH'::text, 'GYM'::text, 'CLIENT'::text])))
@@ -4631,6 +4636,20 @@ CREATE INDEX idx_payments_client ON public.payments USING btree (client_profile_
 --
 
 CREATE INDEX idx_payments_status ON public.payments USING btree (status);
+
+
+--
+-- Name: idx_promo_redemptions_code; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_promo_redemptions_code ON public.promo_code_redemptions USING btree (promo_code_id);
+
+
+--
+-- Name: idx_promo_redemptions_code_client; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_promo_redemptions_code_client ON public.promo_code_redemptions USING btree (promo_code_id, client_profile_id);
 
 
 --

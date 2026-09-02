@@ -51,10 +51,25 @@ public class PromoCode {
     @JoinColumn(name = "owner_client_profile_id")
     private ClientProfile ownerClientProfile;
 
-    /** US-47b — once true and this code has one redemption, no more are allowed. */
+    /** US-47b — once true and this code has one redemption, no more are allowed.
+     *  Shorthand for maxRedemptions = 1; ReferralServiceImpl sets it by name
+     *  when it mints a welcome code. */
     @Column(name = "single_use", nullable = false)
     @Builder.Default
     private Boolean singleUse = false;
+
+    /** phase_ap — total redemptions allowed across everyone. Null = unlimited.
+     *  Enforced under a lock on this row, so "at most N" actually holds when
+     *  two clients redeem at once; see PromoRedemptionServiceImpl.redeem. */
+    @Column(name = "max_redemptions")
+    private Integer maxRedemptions;
+
+    /** phase_ap — redemptions allowed to any ONE client. Null = unlimited.
+     *  Defaults to 1: before this existed a reusable code could be redeemed by
+     *  the same client on every booking they ever made. */
+    @Column(name = "max_per_client")
+    @Builder.Default
+    private Integer maxPerClient = 1;
 
     @Column(name = "expires_at")
     private LocalDateTime expiresAt;
