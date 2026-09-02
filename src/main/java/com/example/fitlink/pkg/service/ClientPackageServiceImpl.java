@@ -52,7 +52,11 @@ public class ClientPackageServiceImpl implements ClientPackageService {
     @Override
     @Transactional
     public ClientPackageResponse purchase(PurchasePackageRequest request) {
-        ClientProfile client = clientProfileRepository.findById(request.clientProfileId())
+        // Locked, not merely loaded. Both rules below count what this client
+        // already holds and then insert — and nothing in the schema can refuse
+        // a duplicate, so two requests arriving together each counted zero and
+        // each bought. See ClientProfileRepository.findByIdForUpdate.
+        ClientProfile client = clientProfileRepository.findByIdForUpdate(request.clientProfileId())
                 .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + request.clientProfileId()));
         CoachPackage coachPackage = coachPackageRepository.findById(request.coachPackageId())
                 .orElseThrow(() -> new ResourceNotFoundException("Package not found: " + request.coachPackageId()));
@@ -166,8 +170,9 @@ public class ClientPackageServiceImpl implements ClientPackageService {
                     : "This package was cancelled because the payment wasn't confirmed.");
         }
 
-        boolean packageIsOnline = Boolean.TRUE.equals(cp.getCoachPackage().getIsOnline());
-        if (packageIsOnline != sessionIsOnline) {
+        // A BOTH package covers either, from one pool of credits — the client
+        // picks the format per session rather than at purchase.
+        if (!cp.getCoachPackage().getDeliveryMode().covers(sessionIsOnline)) {
             throw new ConflictException(sessionIsOnline
                     ? "This package is only valid for in-person sessions."
                     : "This package is only valid for online sessions.");
@@ -367,7 +372,8 @@ public class ClientPackageServiceImpl implements ClientPackageService {
                 p.getExpiresAt(),
                 p.getPurchasedAt(),
                 p.getPricePaid(),
-                p.getCoachPackage().getIsOnline(),
+                p.getCoachPackage().getDeliveryMode().name(),
+                p.getCoachPackage().getDeliveryMode().isOnlineOnly(),
                 p.getCoachAssignmentPending(),
                 p.getPaymentMethod() != null ? p.getPaymentMethod().name() : null,
                 p.getPaymentConfirmationStatus().name(),

@@ -6,6 +6,7 @@ import com.example.fitlink.common.util.ApprovalGate;
 import com.example.fitlink.pkg.dto.PackageDtos.CoachPackageResponse;
 import com.example.fitlink.pkg.dto.PackageDtos.CreateCoachPackageRequest;
 import com.example.fitlink.pkg.model.CoachPackage;
+import com.example.fitlink.pkg.model.PackageDelivery;
 import com.example.fitlink.pkg.model.PackageType;
 import com.example.fitlink.pkg.repository.CoachPackageRepository;
 import com.example.fitlink.user.model.CoachProfile;
@@ -31,15 +32,23 @@ public class CoachPackageServiceImpl implements CoachPackageService {
         CoachProfile coach = coachProfileRepository.findById(coachProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + coachProfileId));
 
-        boolean isOnline = Boolean.TRUE.equals(request.isOnline());
+        PackageDelivery delivery = requestedDelivery(request);
+
         // Gym-affiliated coaches only place their own online packages — in-person
         // packages are placed by the gym instead (see createForGymCoach below).
-        if (coach.getAffiliatedGym() != null && !isOnline) {
-            throw new ConflictException(
-                    "Your gym places in-person packages on your behalf. You can only add online packages here.");
+        if (coach.getAffiliatedGym() != null && delivery != PackageDelivery.ONLINE) {
+            throw new ConflictException(delivery == PackageDelivery.BOTH
+                    // Not a restriction for its own sake: half of a BOTH package
+                    // would be the gym's in-person business on the gym's revenue
+                    // share and half the coach's own online business, with no
+                    // answer to who sold it or how a session splits.
+                    ? "A package covering both formats is only available to independent coaches. "
+                      + "Your in-person packages are placed by your gym, so an online-only package "
+                      + "is what you can add here."
+                    : "Your gym places in-person packages on your behalf. You can only add online packages here.");
         }
 
-        return toResponse(save(coach, request, isOnline));
+        return toResponse(save(coach, request, delivery));
     }
 
     @Override
@@ -52,11 +61,36 @@ public class CoachPackageServiceImpl implements CoachPackageService {
             throw new ConflictException("This coach is not affiliated with your gym.");
         }
 
-        // Online packages are always placed by the coach themselves, never the gym.
-        return toResponse(save(coach, request, false));
+        // Online packages are always placed by the coach themselves, never the
+        // gym — and BOTH is not available to an affiliated coach at all, so a
+        // gym-placed package is in-person, whatever the request said.
+        return toResponse(save(coach, request, PackageDelivery.IN_PERSON));
     }
 
-    private CoachPackage save(CoachProfile coach, CreateCoachPackageRequest request, boolean isOnline) {
+    /**
+     * What the caller asked for, tolerating a client that still sends the old
+     * boolean.
+     *
+     * <p>{@code deliveryMode} wins when present. {@code isOnline} is the
+     * fallback and cannot express BOTH, which is the whole reason it was
+     * replaced — a request carrying only the boolean gets the two-state answer
+     * it asked its question in.
+     */
+    private static PackageDelivery requestedDelivery(CreateCoachPackageRequest request) {
+        if (request.deliveryMode() != null && !request.deliveryMode().isBlank()) {
+            try {
+                return PackageDelivery.valueOf(request.deliveryMode().trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                throw new ConflictException(
+                        "Delivery mode must be IN_PERSON, ONLINE or BOTH.");
+            }
+        }
+        return Boolean.TRUE.equals(request.isOnline())
+                ? PackageDelivery.ONLINE : PackageDelivery.IN_PERSON;
+    }
+
+    private CoachPackage save(CoachProfile coach, CreateCoachPackageRequest request,
+                              PackageDelivery delivery) {
         // Both entry points land here — the coach's own online packages and the
         // ones their gym places for them.
         ApprovalGate.requireApproved(coach, "sell packages");
@@ -87,7 +121,7 @@ public class CoachPackageServiceImpl implements CoachPackageService {
                 .sessionCount(type == PackageType.SESSION_COUNT ? request.sessionCount() : null)
                 .durationDays(type == PackageType.TIME_BASED ? request.durationDays() : null)
                 .price(request.price())
-                .isOnline(isOnline)
+                .deliveryMode(delivery)
                 .includesDietPlan(includesDietPlan)
                 .build());
     }
@@ -157,7 +191,8 @@ public class CoachPackageServiceImpl implements CoachPackageService {
                 p.getSessionCount(),
                 p.getDurationDays(),
                 p.getPrice(),
-                p.getIsOnline(),
+                p.getDeliveryMode().name(),
+                p.getDeliveryMode().isOnlineOnly(),
                 p.getIsActive(),
                 p.getIncludesDietPlan()
         );

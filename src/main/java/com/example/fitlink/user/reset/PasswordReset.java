@@ -2,6 +2,7 @@ package com.example.fitlink.user.reset;
 
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.provider.email.EmailProvider;
 import com.example.fitlink.user.model.User;
 import com.example.fitlink.user.repository.UserRepository;
 import jakarta.persistence.*;
@@ -112,8 +113,18 @@ interface PasswordResetDelivery {
 }
 
 /**
- * The no-mail default: reports itself unconfigured, so password reset is
- * inert until somebody wires a real channel.
+ * Reset over email — whatever email turns out to be.
+ *
+ * <p>This is the change Phase 8 makes to password reset, and it is smaller than
+ * it looks: the seam was already here, and all that was missing was something
+ * to put behind it. It now defers to {@link EmailProvider}, so wiring a mail
+ * provider makes password reset work with no further edit here, in the service,
+ * in the controller, or in the enumeration-safe response shape.
+ *
+ * <p>Until one is wired {@code EmailProvider.isConfigured()} is false, this
+ * reports false, and the endpoint answers 503 — the behaviour §6d describes,
+ * reached through one more layer of indirection that buys the rest of the
+ * application a mail channel too.
  *
  * <p>It deliberately does <em>not</em> log the token. A token in a log file is
  * a smaller leak than a token in an HTTP response, but it is still a
@@ -121,20 +132,35 @@ interface PasswordResetDelivery {
  * logged it" is how that ends up somewhere it should not be.
  */
 @org.springframework.stereotype.Component
-class UnconfiguredPasswordResetDelivery implements PasswordResetDelivery {
+@lombok.RequiredArgsConstructor
+class EmailPasswordResetDelivery implements PasswordResetDelivery {
 
     private static final org.slf4j.Logger log =
-            org.slf4j.LoggerFactory.getLogger(UnconfiguredPasswordResetDelivery.class);
+            org.slf4j.LoggerFactory.getLogger(EmailPasswordResetDelivery.class);
+
+    private final EmailProvider email;
 
     @Override
     public boolean isConfigured() {
-        return false;
+        return email.isConfigured();
     }
 
     @Override
     public void deliver(User user, String token, String resetUrl) {
-        log.warn("Password reset requested for user {} but no delivery channel is configured; "
-                + "nothing was sent and no token was issued.", user.getId());
+        if (!email.isConfigured()) {
+            // Reachable only if a caller ignored isConfigured(). Refusing
+            // loudly beats sending nothing quietly.
+            log.warn("Password reset requested for user {} but no email provider is configured; "
+                    + "nothing was sent.", user.getId());
+            return;
+        }
+        // The link, not the token: what the user needs is something to click,
+        // and keeping the bare token out of the message body means one less
+        // place it exists in the clear.
+        email.send(user.getEmail(), "Reset your FitLink password",
+                "Someone asked to reset the password for this FitLink account.\n\n"
+                + "Open this link to choose a new one:\n" + resetUrl + "\n\n"
+                + "If it was not you, nothing has changed and you can ignore this.");
     }
 }
 

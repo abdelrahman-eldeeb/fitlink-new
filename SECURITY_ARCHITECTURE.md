@@ -300,13 +300,15 @@ Named because a security document that omits its gaps is worse than none.
 
 | Area | State |
 |---|---|
-| **Integration tests** | None. Every test is a unit test over mocks, so the database-level guarantees the money and QR paths depend on — the unique booking-slot constraint, `lockSingleton()`, `claimForRelease`, the refund row locks, `QrCredential.@Version` — are verified by nothing that runs. This is the largest remaining gap. |
-| **Idempotency** | No key mechanism for purchase, booking creation or a payment webhook. Required before any real payment provider. |
+| ~~**Integration tests**~~ | **Built** (HANDOFF §6m–§6r). 26 tests against a real Postgres cover the primitives this table used to say nothing covered: the booking-slot constraint, `claimForRelease`, the refund row locks, `QrCredential.@Version`, plus slot capacity, duplicate purchases, idempotency and the payment webhook. `lockSingleton()` is still exercised only incidentally. |
+| ~~**Idempotency**~~ | **Built** (§6q). `Idempotency-Key` on the five purchase endpoints; the frontend sends one per attempt. Webhook events dedupe on `provider_events`. |
+| ~~**Provider abstractions**~~ | **Built** (§6r). `PaymentProvider`, `StorageProvider`, `EmailProvider`, `SmsProvider`, each with a default that reports itself unconfigured. No vendor is integrated — that was never the ask. |
 | **Audit durability** | The audit trail is log lines. Durable enough once a deployment ships them somewhere retained, but there is no database table and no tamper-evidence. |
-| **Provider abstractions** | None — no `PaymentProvider`, `StorageProvider`, `EmailProvider`, `SmsProvider`. |
-| **File upload / R2** | Does not exist. Certificates and ID documents are client-supplied URL strings; admin review approves a link, not a file. |
+| **File upload / R2** | Does not exist. Certificates and ID documents are client-supplied URL strings; admin review approves a link, not a file. `StorageProvider` is the seam it will plug into. |
 | **Rate limiting** | In-memory and per-instance. Redis needed once more than one instance runs. |
-| **Notification delivery** | Database rows only. No email or SMS, so password reset cannot complete in production. |
+| **Notification delivery** | Database rows only. No email or SMS provider is configured, so password reset still cannot complete — but it is now one `EmailProvider` implementation away rather than a change to the reset flow. |
+| **Role policy in practice** | 89 of 91 screens have never been driven against `RoleGuard`. The two that were each turned up a wrong entry (§6p). See SECURITY_REVIEW §4. |
 
-The first three are Phase 7 of the security brief; the middle four are Phases 4
-and 8; file upload is Phase 6.
+Audit durability is the Phase 7 remainder; file upload is Phase 6 and needs R2.
+The last row is verification debt rather than missing code, and it is the
+largest one left — see [SECURITY_REVIEW.md](SECURITY_REVIEW.md).

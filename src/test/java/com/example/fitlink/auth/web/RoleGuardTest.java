@@ -252,6 +252,50 @@ class RoleGuardTest {
         }
     }
 
+    /**
+     * The shape of mistake that produces a 403 on a working feature.
+     *
+     * <p>A single-segment pattern does not cover a deeper path, so a
+     * client-facing endpoint one level below one of them falls through to the
+     * catch-all underneath and is claimed for the owning role. Nothing in
+     * {@code RolePolicyCoverageTest} catches it: every endpoint <em>has</em> a
+     * rule, and the rule is simply the wrong one. This is what driving the
+     * screens is for.
+     */
+    @Nested
+    @DisplayName("client-facing reads under a coach")
+    class PublicCoachReads {
+
+        @Test
+        @DisplayName("a client can list a coach's slots, open ones and taken ones")
+        void clientMaySeeSlots() {
+            signedInAs(UserRole.CLIENT);
+            assertThat(call("GET", "/api/coaches/6/availability")).isTrue();
+            // US-43a — the waitlist list. This one was refused: the pattern
+            // above matches a single segment, so "/all" hit the "/api/coaches/**"
+            // catch-all and the client's whole booking panel answered 403.
+            assertThat(call("GET", "/api/coaches/6/availability/all")).isTrue();
+        }
+
+        @Test
+        @DisplayName("and the coach's portfolio, which the profile screen shows them")
+        void clientMaySeePortfolio() {
+            signedInAs(UserRole.CLIENT);
+            assertThat(call("GET", "/api/coaches/6/portfolio")).isTrue();
+            // Reads only — putting a photo there is still the coach's alone.
+            assertThat(call("POST", "/api/coaches/6/portfolio")).isFalse();
+            assertThat(call("DELETE", "/api/coaches/6/portfolio/3")).isFalse();
+        }
+
+        @Test
+        @DisplayName("but a coach's own data underneath is still theirs")
+        void clientMayNotSeeCoachOnlyData() {
+            signedInAs(UserRole.CLIENT);
+            assertThat(call("GET", "/api/coaches/6/earnings")).isFalse();
+            assertThat(call("POST", "/api/coaches/6/availability")).isFalse();
+        }
+    }
+
     @Nested
     @DisplayName("report mode")
     class ReportMode {

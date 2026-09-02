@@ -1,0 +1,282 @@
+package com.example.fitlink.it.support;
+
+import com.example.fitlink.booking.model.AvailabilitySlot;
+import com.example.fitlink.booking.model.Booking;
+import com.example.fitlink.booking.model.BookingStatus;
+import com.example.fitlink.booking.model.SessionType;
+import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
+import com.example.fitlink.booking.repository.BookingRepository;
+import com.example.fitlink.common.model.ApprovalStatus;
+import com.example.fitlink.gym.model.Gym;
+import com.example.fitlink.gym.repository.GymRepository;
+import com.example.fitlink.membership.model.MembershipTier;
+import com.example.fitlink.membership.repository.MembershipTierRepository;
+import com.example.fitlink.pkg.model.CoachPackage;
+import com.example.fitlink.pkg.model.PackageDelivery;
+import com.example.fitlink.pkg.model.PackageType;
+import com.example.fitlink.pkg.repository.CoachPackageRepository;
+import com.example.fitlink.payment.model.Payment;
+import com.example.fitlink.payment.model.PaymentPurpose;
+import com.example.fitlink.payment.model.PaymentStatus;
+import com.example.fitlink.payment.model.SettlementStatus;
+import com.example.fitlink.payment.repository.PaymentRepository;
+import com.example.fitlink.platform.model.PlatformAccount;
+import com.example.fitlink.platform.repository.PlatformAccountRepository;
+import com.example.fitlink.user.model.ClientProfile;
+import com.example.fitlink.user.model.CoachProfile;
+import com.example.fitlink.user.model.User;
+import com.example.fitlink.user.model.UserRole;
+import com.example.fitlink.user.model.UserStatus;
+import com.example.fitlink.user.repository.ClientProfileRepository;
+import com.example.fitlink.user.repository.CoachProfileRepository;
+import com.example.fitlink.auth.service.AuthSessionService;
+import com.example.fitlink.user.repository.UserRepository;
+import com.example.fitlink.workinghours.model.DeliveryMode;
+import lombok.RequiredArgsConstructor;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * The smallest world each concurrency test needs, written straight through the
+ * repositories.
+ *
+ * <p>Everything hands back ids rather than entities. The tests are not
+ * transactional (see {@link IntegrationTestBase}), so an entity returned from
+ * here would be detached with dead lazy proxies on it — and every path under
+ * test walks a lazy association. Loading by id inside the racing transaction is
+ * both what production does and the only thing that works.
+ *
+ * <p>The coach is independent, so the whole payment is theirs and the gym half
+ * of every split is null. That keeps the assertions about where money went to
+ * one balance instead of two; the split itself is already covered by the unit
+ * tests, and it is not what these are checking.
+ */
+@RequiredArgsConstructor
+public class Fixtures {
+
+    /** Emails are unique per row and the schema enforces it on lower(email). */
+    private static final AtomicLong SEQUENCE = new AtomicLong();
+
+    private final UserRepository userRepository;
+    private final ClientProfileRepository clientProfileRepository;
+    private final CoachProfileRepository coachProfileRepository;
+    private final AvailabilitySlotRepository availabilitySlotRepository;
+    private final BookingRepository bookingRepository;
+    private final PaymentRepository paymentRepository;
+    private final PlatformAccountRepository platformAccountRepository;
+    private final GymRepository gymRepository;
+    private final CoachPackageRepository coachPackageRepository;
+    private final MembershipTierRepository membershipTierRepository;
+    private final AuthSessionService authSessionService;
+
+    /** Ids only — see the class javadoc for why. */
+    public record Session(Long clientProfileId, Long clientUserId,
+                          Long coachProfileId, Long coachUserId,
+                          Long slotId, Long bookingId, Long paymentId) {}
+
+    @Transactional
+    public Long client() {
+        User user = userRepository.save(user(UserRole.CLIENT, "client"));
+        return clientProfileRepository.save(ClientProfile.builder()
+                .user(user)
+                .creditBalance(BigDecimal.ZERO)
+                .build()).getId();
+    }
+
+    @Transactional
+    public Long coach() {
+        User user = userRepository.save(user(UserRole.COACH, "coach"));
+        return coachProfileRepository.save(CoachProfile.builder()
+                .user(user)
+                .isIndependent(true)
+                .approvalStatus(ApprovalStatus.APPROVED)
+                .creditBalance(BigDecimal.ZERO)
+                .build()).getId();
+    }
+
+    /** An approved gym with a manager account of its own. */
+    @Transactional
+    public Long gym() {
+        User manager = userRepository.save(user(UserRole.GYM_MANAGER, "gym"));
+        long n = SEQUENCE.get();
+        return gymRepository.save(Gym.builder()
+                .manager(manager)
+                .businessName("IT Gym " + n)
+                .registrationNumber("IT-REG-" + n)
+                .address("1 Test Street")
+                .city("Alexandria")
+                .approvalStatus(ApprovalStatus.APPROVED)
+                .creditBalance(BigDecimal.ZERO)
+                .build()).getId();
+    }
+
+    /** Puts a coach on a gym's books, on a 30% revenue share. */
+    @Transactional
+    public void affiliate(Long coachProfileId, Long gymId) {
+        CoachProfile coach = coachProfileRepository.findById(coachProfileId).orElseThrow();
+        coach.setAffiliatedGym(gymRepository.findById(gymId).orElseThrow());
+        coach.setIsIndependent(false);
+        coach.setGymRevenueSharePercentage(new BigDecimal("30.00"));
+        coachProfileRepository.save(coach);
+    }
+
+    /** A time-based in-person package, so "still usable" turns only on its expiry. */
+    @Transactional
+    public Long coachPackage(Long coachProfileId, BigDecimal price) {
+        return coachPackage(coachProfileId, price, PackageDelivery.IN_PERSON);
+    }
+
+    @Transactional
+    public Long coachPackage(Long coachProfileId, BigDecimal price, PackageDelivery delivery) {
+        CoachProfile coach = coachProfileRepository.findById(coachProfileId).orElseThrow();
+        return coachPackageRepository.save(CoachPackage.builder()
+                .coach(coach)
+                .name("IT Package " + SEQUENCE.incrementAndGet())
+                .packageType(PackageType.TIME_BASED)
+                .durationDays(30)
+                .price(price)
+                .deliveryMode(delivery)
+                .isActive(true)
+                .build()).getId();
+    }
+
+    @Transactional
+    public Long membershipTier(Long gymId, BigDecimal price) {
+        return membershipTierRepository.save(MembershipTier.builder()
+                .gym(gymRepository.findById(gymId).orElseThrow())
+                .name("IT Tier " + SEQUENCE.incrementAndGet())
+                .price(price)
+                .durationDays(30)
+                .isActive(true)
+                .build()).getId();
+    }
+
+    /**
+     * A free slot, far enough out that no notice rule and no reminder job has
+     * any opinion about it.
+     */
+    @Transactional
+    public Long slot(Long coachProfileId, int maxClients) {
+        return slot(coachProfileId, maxClients, DeliveryMode.IN_PERSON, LocalTime.of(10, 0));
+    }
+
+    /** A slot in a named format, at a named hour — two slots on one day need
+     *  different times or the coach's own schedule refuses the second. */
+    @Transactional
+    public Long slot(Long coachProfileId, int maxClients, DeliveryMode mode, LocalTime startsAt) {
+        CoachProfile coach = coachProfileRepository.findById(coachProfileId).orElseThrow();
+        return availabilitySlotRepository.save(AvailabilitySlot.builder()
+                .coach(coach)
+                .slotDate(LocalDate.now().plusDays(30))
+                .startTime(startsAt)
+                .endTime(startsAt.plusHours(1))
+                .maxClients(maxClients)
+                .deliveryMode(mode)
+                .build()).getId();
+    }
+
+    /**
+     * A confirmed session and the card payment behind it, in whichever
+     * settlement state the test needs.
+     *
+     * <p>{@code HELD} also credits the platform's holding account with the
+     * amount, because that is where a card payment sits until the scan —
+     * asserting that escrow ends at zero is only meaningful if it started at
+     * the amount. {@code RELEASED} credits the coach instead, which is where a
+     * released payment already is by the time anyone refunds it.
+     */
+    @Transactional
+    public Session paidSession(BigDecimal amount, SettlementStatus settlement) {
+        Long clientProfileId = client();
+        Long coachProfileId = coach();
+        Long slotId = slot(coachProfileId, 1);
+
+        ClientProfile client = clientProfileRepository.findById(clientProfileId).orElseThrow();
+        CoachProfile coach = coachProfileRepository.findById(coachProfileId).orElseThrow();
+        AvailabilitySlot slot = availabilitySlotRepository.findById(slotId).orElseThrow();
+
+        Booking booking = bookingRepository.save(Booking.builder()
+                .client(client)
+                .coach(coach)
+                .availabilitySlot(slot)
+                .sessionType(SessionType.INDIVIDUAL)
+                .status(BookingStatus.CONFIRMED)
+                .scheduledStart(LocalDateTime.of(slot.getSlotDate(), slot.getStartTime()))
+                .scheduledEnd(LocalDateTime.of(slot.getSlotDate(), slot.getEndTime()))
+                .price(amount)
+                .build());
+
+        Payment payment = paymentRepository.save(Payment.builder()
+                .booking(booking)
+                .client(client)
+                .amount(amount)
+                // Independent coach: the whole payment is theirs, no gym side.
+                .coachPayoutAmount(amount)
+                .gymPayoutAmount(null)
+                .purpose(PaymentPurpose.BOOKING)
+                .status(PaymentStatus.COMPLETED)
+                .paidAt(LocalDateTime.now())
+                .settlementStatus(settlement)
+                .releasedAt(settlement == SettlementStatus.RELEASED ? LocalDateTime.now() : null)
+                .build());
+
+        if (settlement == SettlementStatus.HELD) {
+            creditPlatform(amount);
+        } else {
+            coach.setCreditBalance(coach.getCreditBalance().add(amount));
+            coachProfileRepository.save(coach);
+        }
+
+        return new Session(clientProfileId, client.getUser().getId(),
+                coachProfileId, coach.getUser().getId(),
+                slotId, booking.getId(), payment.getId());
+    }
+
+    /**
+     * A bearer token for this profile's user, issued the way a login issues one.
+     *
+     * <p>Minted through {@code AuthSessionService} rather than by posting to
+     * {@code /api/auth/login/password}, so a test that is about something else
+     * does not also depend on registration validation, password rules and the
+     * certification-document policy all still passing.
+     */
+    @Transactional
+    public String tokenForClient(Long clientProfileId) {
+        User user = clientProfileRepository.findById(clientProfileId).orElseThrow().getUser();
+        return authSessionService.issue(user, "integration-test", "127.0.0.1").token();
+    }
+
+    // ── reading balances back ────────────────────────────────────────────────
+
+    @Transactional(readOnly = true)
+    public BigDecimal coachBalance(Long coachProfileId) {
+        return coachProfileRepository.findById(coachProfileId).orElseThrow().getCreditBalance();
+    }
+
+    @Transactional(readOnly = true)
+    public BigDecimal platformBalance() {
+        return platformAccountRepository.findSingleton().orElseThrow().getCreditBalance();
+    }
+
+    private void creditPlatform(BigDecimal amount) {
+        PlatformAccount account = platformAccountRepository.findSingleton().orElseThrow();
+        account.setCreditBalance(account.getCreditBalance().add(amount));
+        account.setUpdatedAt(LocalDateTime.now());
+        platformAccountRepository.save(account);
+    }
+
+    private User user(UserRole role, String label) {
+        long n = SEQUENCE.incrementAndGet();
+        return User.builder()
+                .email("it-" + label + "-" + n + "@example.test")
+                .fullName("IT " + label + " " + n)
+                .role(role)
+                .status(UserStatus.ACTIVE)
+                .build();
+    }
+}

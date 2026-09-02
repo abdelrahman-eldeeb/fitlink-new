@@ -12,6 +12,12 @@ public final class PackageDtos {
             Integer sessionCount,   // set for SESSION_COUNT
             Integer durationDays,   // set for TIME_BASED
             BigDecimal price,
+            /** "IN_PERSON" | "ONLINE" | "BOTH". BOTH is independent coaches
+             *  only — see PackageDelivery. */
+            String deliveryMode,
+            /** Legacy, superseded by deliveryMode. Still read when deliveryMode
+             *  is absent, so a client that has not been updated keeps working;
+             *  it cannot express BOTH. */
             Boolean isOnline,
             /** Requires an approved nutrition certification; defaults to false. */
             Boolean includesDietPlan
@@ -25,6 +31,11 @@ public final class PackageDtos {
             Integer sessionCount,
             Integer durationDays,
             BigDecimal price,
+            /** "IN_PERSON" | "ONLINE" | "BOTH". */
+            String deliveryMode,
+            /** Legacy: true only for an ONLINE package. A BOTH package reports
+             *  false here, so a client reading only this field understates what
+             *  it covers rather than overstating it. */
             Boolean isOnline,
             Boolean isActive,
             Boolean includesDietPlan
@@ -49,6 +60,9 @@ public final class PackageDtos {
             LocalDateTime expiresAt,
             LocalDateTime purchasedAt,
             BigDecimal pricePaid,
+            /** "IN_PERSON" | "ONLINE" | "BOTH", off the package that was bought. */
+            String deliveryMode,
+            /** Legacy — see CoachPackageResponse.isOnline. */
             Boolean isOnline,
             Boolean coachAssignmentPending,
             /** "VISA" | "CASH", null on purchases predating the choice. */

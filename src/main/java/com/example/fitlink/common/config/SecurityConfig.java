@@ -103,6 +103,12 @@ public class SecurityConfig {
             // approval rather than anything usable.
             "/api/gyms/register",
             "/api/fitness/*/callback",
+            // The payment gateway's callback. Public because a gateway has no
+            // session and cannot be given one — its credential is the signature
+            // over the body, checked by PaymentProvider.parseWebhook before the
+            // handler acts on anything. "Public" here means unauthenticated,
+            // not unverified.
+            "/api/payments/webhook",
             "/error",
     };
 

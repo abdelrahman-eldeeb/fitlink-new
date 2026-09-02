@@ -16,6 +16,30 @@ import java.util.Optional;
 public interface AvailabilitySlotRepository extends JpaRepository<AvailabilitySlot, Long> {
 
     /**
+     * The slot, with its row locked for the rest of the transaction.
+     *
+     * <p>Capacity is a counted answer, not a stored one: {@code SlotCapacityService}
+     * counts live bookings and pending reschedule proposals and compares the
+     * total against {@code max_clients}. Counting and then inserting is a
+     * read-then-write, and unlike a client double-booking — which
+     * {@code uq_bookings_slot_client} refuses outright — <em>nothing in the
+     * schema can express "at most N rows"</em>. Two clients arriving together
+     * for the last seat both counted zero and both got it. An integration test
+     * against a real Postgres caught exactly that: two bookings on a
+     * one-seat slot.
+     *
+     * <p>So the seat is claimed under a row lock instead. Whoever holds this
+     * lock is the only one counting, and the loser recounts after the winner
+     * has committed — which is when the seat is visibly gone.
+     *
+     * <p>Take it <b>before</b> the capacity check and hold it to commit. Taking
+     * it afterwards locks a row whose answer is already stale.
+     */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM AvailabilitySlot s WHERE s.id = :id")
+    Optional<AvailabilitySlot> findByIdForUpdate(@Param("id") Long id);
+
+    /**
      * Returns open slots that haven't started yet:
      * - Any future date, OR
      * - Today but startTime >= currentTime (slot disappears the moment it starts).

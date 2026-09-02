@@ -13,11 +13,16 @@ written for that job.
 
 ---
 
-## 0. If you are here to finish the security brief — start here
+## 0. The security brief is finished — what that does and does not mean
 
-A 54-section security-hardening brief was worked through in order. **Phases 1
-through 7 are done, committed and pushed.** This section is the remaining work,
-written so you do not have to re-derive the decisions behind it. Everything
+A 54-section security-hardening brief was worked through in order. **All eight
+phases are done.** This section is kept as the record of the decisions behind
+them; there is no remaining work in it.
+
+**The largest thing left is not in the brief at all:** 89 of 91 screens have
+never been driven against `RoleGuard`, and both of the two that were turned up a
+wrong policy entry (§6p). See "Verification debt you are inheriting" below and
+[SECURITY_REVIEW.md](SECURITY_REVIEW.md) §4. Everything
 below §1 is background; you need §1 (build/run) and §4 (gotchas) and can read
 the rest as required.
 
@@ -28,43 +33,42 @@ the rest as required.
 | 1 — critical vulnerabilities | Done (§6b–§6f), including one not on the brief's list |
 | 2 — authorization architecture | Done (§6g) |
 | 3 — production blockers | Done (§6h) |
-| 4 — money | Done (§6i) **except §19 idempotency** |
+| 4 — money | Done (§6i), including §19 idempotency (§6q) |
 | 5 — QR | Done (§6j) |
 | 6 — files, tour, SSRF | Done (§6k) except malware scanning, which needs R2 |
 | 7 — observability | Done (§6l) |
-| **8 — provider abstractions** | **Not started** |
+| 8 — provider abstractions | Done (§6r) — seams and mocks, no vendor integrated, which was the ask |
 
-309 backend tests, 0 failures. Five of the brief's six documents exist:
+Plus, off the phase list: **the integration suite is done (§6m)**. It found a
+real overbooking bug and, on a second pass over the purchase paths, two more of
+the same shape (§6n). All three are fixed.
+
+315 backend unit tests and 26 integration tests, 0 failures. The unit tests are
+`./mvnw test` and need no database; the integration tests are
+`./mvnw -Pit verify` and need the throwaway one (§0.1).
+
+**All six of the brief's documents now exist**, plus `SECURITY-QR.md`:
 `SECURITY_ARCHITECTURE.md`, `SECURITY_ENDPOINT_AUDIT.md`,
-`AUTHORIZATION_MATRIX.md`, `FILE_SECURITY.md`, plus `SECURITY-QR.md`.
-`SECURITY_REVIEW.md` and `PAYMENT_INTEGRATION_READINESS.md` belong to Phase 8.
+`AUTHORIZATION_MATRIX.md`, `FILE_SECURITY.md`, `SECURITY_REVIEW.md` and
+`PAYMENT_INTEGRATION_READINESS.md`. Start with
+[SECURITY_REVIEW.md](SECURITY_REVIEW.md) — it is the honest summary of what is
+verified, what is only modelled, and what is still open.
 
-### The three things left, in the order they should be done
+### All three are done
 
-**A. An integration test suite — do this first, and here is why.**
+**A. An integration test suite — DONE (§6m).** Four database primitives that
+nothing which ran ever touched are now exercised against a real Postgres. Three
+held. The fourth — slot capacity — did not, and two clients could take the same
+one-seat slot; that is fixed. §0.1 keeps the setup, and §6m has the detail.
 
-Every one of the 309 tests is a unit test over mocks. Three phases of
-concurrency correctness now rest on database primitives that **nothing which
-runs ever touches**:
+**B. §19 idempotency — DONE (§6q).** `Idempotency-Key` on the five endpoints
+where a duplicate costs money, opt-in, with the frontend now sending one per
+attempt. Only the webhook half is left, and it is one method on the Paymob
+adapter.
 
-| Primitive | Protects | Added in |
-|---|---|---|
-| `PaymentRepository.claimForRelease` (conditional UPDATE) | Escrow released once | §6i |
-| `findBy…ForUpdate` (`PESSIMISTIC_WRITE`) | Concurrent refunds | §6i |
-| `QrCredential.@Version` | One scan settles | §6j |
-| `lockSingleton()` | Platform balance | pre-existing |
-| Unique booking-slot constraint | Double-booking | pre-existing |
+<details><summary>The original brief for B, kept for the reasoning</summary>
 
-Each is *modelled* in its test — a compare-and-set, a mutex — which proves the
-service is correct **given** the primitive and nothing about the primitive.
-Phase 4 found two real double-payment bugs; the fixes are unverified end to
-end. Adding Phase 8 on top of that widens the same gap.
-
-The suite deliberately has no database (`FitlinkApplicationTests` is a
-placeholder). **§0.1 has the concrete setup, the four tests, and the trap that
-makes such tests pass for the wrong reason.**
-
-**B. §19 idempotency — deferred from Phase 4 on purpose.**
+**§19 idempotency — deferred from Phase 4 on purpose.**
 
 Release is already idempotent (`claimForRelease`), penalty payoff is idempotent
 and tested, and refunds are capped. **What does not exist** is a key mechanism
@@ -77,13 +81,23 @@ wrapper are provider-agnostic, they close a bug that exists today, and only the
 webhook's event-id extraction actually waits for the adapter.
 
 Shape: an `idempotency_keys` table (key, endpoint, request hash, response body,
-status, created_at), a new `phase_am_*.sql` migration, and a wrapper that
+status, created_at), a new `phase_an_*.sql` migration (`phase_am` is taken —
+§6o), and a wrapper that
 returns the stored response on a repeat. **Note the schema convention** —
 migrations are hand-run SQL, and a *fresh* database now takes
 `db/baseline_2026_08_30.sql` alone rather than replaying the `phase_*` chain
-(§2). Add a new `phase_am` file for existing databases and re-cut the baseline.
+(§2). Add a new `phase_an` file for existing databases and amend the baseline.
 
-**C. Phase 8 — provider abstractions.**
+</details>
+
+**C. Phase 8 — provider abstractions — DONE (§6r).** Four interfaces, four
+defaults that report themselves unconfigured, and a payment webhook with all
+four of brief §21's properties, each revert-proofed. No Paymob, no email, no
+SMS — building those was explicitly not the ask.
+
+<details><summary>The original brief for C, kept for the reasoning</summary>
+
+**Phase 8 — provider abstractions.**
 
 Four interfaces so business logic never imports a vendor SDK:
 
@@ -103,6 +117,8 @@ Webhook security requirements are listed in the brief §21 and summarised in
 verification, idempotent handling, replay protection. **Never trust
 `payment_success=true` from a browser.**
 
+</details>
+
 ---
 
 ## 0.1 Start here — both of these are independent of Phase 8
@@ -114,54 +130,36 @@ store and the replay wrapper are generic HTTP infrastructure, and they protect
 endpoints that exist **today**. Only one method — pulling an event id out of a
 webhook payload — actually waits for the adapter.
 
-### A. The integration suite
+### A. The integration suite — built, see §6m
 
-Nothing here depends on any provider. It tests code that already exists.
+It exists now: `src/test/java/com/example/fitlink/it`, twenty-six tests, run with
+`./mvnw -Pit verify`. What is left of this section is the one thing a fresh
+checkout still has to do by hand — provision the throwaway database.
 
-**Docker is not running on this machine**, so Testcontainers would block you on
-setup before you write a line. Skip it for now: the local Postgres on 5434 plus
-the schema baseline gives you a real database in three commands, and it matches
-how this project already works.
+**Docker is still not running on this machine**, so there is no Testcontainers;
+the local Postgres on 5434 plus the schema baseline is the database, in two
+commands:
 
 ```bash
-# a throwaway database with the full schema
 PGPASSWORD=<local pw> createdb -h localhost -p 5434 -U postgres fitlink_it
 PGPASSWORD=<local pw> psql -h localhost -p 5434 -U postgres -d fitlink_it \
     -v ON_ERROR_STOP=1 -f src/main/resources/db/baseline_2026_08_30.sql
 ```
 
-Then keep `./mvnw test` fast and DB-free — that property is worth protecting —
-by putting these in `*IT.java` under a `failsafe` execution, or a Maven profile
-`-Pit`. Point them at `fitlink_it` with `@DynamicPropertySource` or a
-`src/test/resources/application-it.properties`. Add Testcontainers later, when
-CI needs it; the tests themselves will not change.
+Run that once. The suite truncates every table between tests, so it never needs
+recreating — and it refuses to run against any database not called `fitlink_it`,
+because truncating 78 tables in `deeebb` by accident is a bad afternoon.
 
-**The four tests, in order of value.** Each targets a fix from §6i/§6j whose
-guarantee lives in the database and is currently modelled rather than verified:
+`./mvnw test` is untouched: still ~310 unit tests, still no database. Surefire
+does not match `*IT.java`, and Failsafe only exists inside the `it` profile.
 
-| # | Test | Passes because | Prove it by |
-|---|---|---|---|
-| 1 | Two threads call `releaseHeldPayment` on one HELD payment | `claimForRelease` is a conditional UPDATE | Temporarily replace the claim with a read-then-write; it must start double-paying |
-| 2 | Two threads refund 50% of one payment | `findByBookingIdForUpdate` takes `PESSIMISTIC_WRITE` | Swap it for `findByBookingId`; total refunded must exceed the amount |
-| 3 | Two threads `consume` one QR credential | `QrCredential.@Version` | Remove `@Version`; both scans must win |
-| 4 | Two threads book the same slot | The unique slot constraint | — (this one has never been verified at all) |
+### B. Idempotency — built, see §6q
 
-**A test that cannot fail is worth nothing here.** Each of the first three
-should be written so that reverting the named fix makes it fail — verify that
-once, then restore. Phase 4 found two real double-payment bugs precisely
-because the tests were written against the broken code first.
-
-Expect `@Transactional` tests to *hide* these races — a single test transaction
-serialises everything. Drive each thread through its own transaction (a
-`TransactionTemplate` per thread, or call through the service without a test
-transaction) or the tests will pass for the wrong reason.
-
-### B. Idempotency — do it before the provider, not with it
-
-**There is a live bug here already.** `POST /api/client-packages/purchase` has
-no dedupe and there is **no unique constraint on `client_packages`**, so a
-double-tapped button or a retried request creates two packages and two payments
-today. Paymob is not involved. The same shape applies to
+**This was a live bug and is now closed.** `POST /api/client-packages/purchase`
+had no dedupe and there is still **no unique constraint on `client_packages`**,
+so a double-tapped button or a retried request created two packages and two
+payments. It no longer does; what follows is the design as specified, and §6q
+records what was built and where it differs. Paymob is not involved. The same shape applies to
 `/api/client-memberships/purchase`, `/api/classes/{id}/registrations`,
 `POST /api/bookings` and `/api/payments`.
 
@@ -171,8 +169,8 @@ the event id from a payload is one method on the adapter. Build the mechanism
 now; add that method in Phase 8.
 
 **Migration.** New databases take `baseline_2026_08_30.sql` alone (§2); existing
-ones take a new `db/phase_am_idempotency_keys.sql`, and the baseline gets re-cut
-afterwards.
+ones take a new `db/phase_an_idempotency_keys.sql`, and the baseline gets
+amended to match (§6o explains why amended rather than re-dumped).
 
 ```sql
 CREATE TABLE idempotency_keys (
@@ -222,11 +220,16 @@ The concurrency one belongs in the suite from A.
 
 ### Order, and why
 
-1. **A first.** It is pure verification of code that already shipped, and it
-   is what makes B's concurrency test meaningful.
-2. **B second**, on top of A, closing a bug that exists now.
+1. ~~**A first.**~~ Done — and it earned its place immediately by finding an
+   overbooking race nothing else would have (§6m). It is also what makes B's
+   concurrency test meaningful, which is the reason it went first.
+2. ~~**B next.**~~ Done (§6q), and A paid for itself again: the
+   concurrent-same-key test is five lines in the suite A built, and it is the
+   test that showed the mechanism has to be asserted by its *message* rather
+   than its status, because §6n's lock already produces a 409 of its own.
 3. **Phase 8 last**, dropping the webhook's event-id extraction into a
-   mechanism that is already proven.
+   mechanism that is now proven. `IdempotencyService` is provider-agnostic and
+   ready; the adapter supplies the event id and the endpoint list gains a line.
 
 ---
 
@@ -244,6 +247,10 @@ screen matching its role (`clients/search` from `pages/coach/BrowseClients.tsx`,
 `qr/verify` from `pages/qr/VerifyScan.tsx`, `applications/*/review` from the gym
 API). That is three of 319.
 
+> **Two wrong entries have since been found and fixed (§6p)** — both by simply
+> opening a screen, and both in the first two screens anyone opened. That is
+> evidence for this section, not against it: treat the remaining 89 as live.
+>
 > **Before the first deployment, run with
 > `fitlink.security.role-guard=report`.** It logs every refusal without
 > applying it, so real traffic reveals a wrong policy entry without breaking
@@ -259,6 +266,27 @@ API). That is three of 319.
   a rule to `RolePolicy`; do not add a bypass (§6g).
 - **The release guard is `claimForRelease`, not the `settlementStatus` check
   above it.** Deciding on that check is exactly the bug that was fixed (§6i).
+- **A seat on a slot is claimed under a row lock, not a constraint.** Any new
+  path that reserves a seat has to take
+  `AvailabilitySlotRepository.findByIdForUpdate` *before* it counts, or it
+  reintroduces the overbooking race §6m fixed. There is no constraint behind it
+  to catch a miss.
+- **`@ConditionalOnMissingBean` only works in an `@AutoConfiguration`.** On a
+  scanned `@Component` it is evaluated against a half-built registry and the
+  bean silently does not exist. `ProviderDefaults` is registered through
+  `META-INF/spring/…AutoConfiguration.imports` for this reason (§6r).
+- **A `@Transactional` method a class calls on itself does nothing.** Spring
+  applies it by proxy, and self-invocation never crosses the proxy. It is why
+  `IdempotencyStore`, `WebhookEventStore` and `QrSettlementService` are separate
+  beans rather than tidier methods.
+- **A constraint violation cannot be caught inside its own transaction.** It has
+  already been marked rollback-only, so returning normally fails the commit with
+  `UnexpectedRollbackException` — an error nowhere near its cause. The claim
+  throws and the caller catches, outside (§6q, §6r).
+- **Same for "you already have one of these" on a purchase.** The package and
+  membership rules are held by a lock on the *client's* row
+  (`ClientProfileRepository.findByIdForUpdate`), not by a constraint — see §6n.
+  A new purchase path that skips it can buy twice.
 - **`StoredUrlPolicy` matches literal hosts and does not resolve them.**
   Whoever adds the first server-side fetch of a stored URL must
   resolve-and-check at the point of fetch (§6k).
@@ -273,7 +301,7 @@ API). That is three of 319.
 |---|---|
 | **Backend** | `/Users/deeebb/IdeaProjects/fitlink`, branch `backend` — Spring Boot 3.4.1, Java 21, Maven |
 | **Frontend** | `/Users/deeebb/fitlink--frontend`, branch `frontend` — React 18 + TS + Vite, Tailwind |
-| **DB** | Postgres on **port 5434**, db `deeebb`, user `postgres` |
+| **DB** | Postgres on **port 5434**, db `deeebb`, user `postgres`. The integration suite uses a second, throwaway db `fitlink_it` on the same server — §0.1 A provisions it |
 | **Schema** | `ddl-auto=validate` — **hand-run SQL only**, no Flyway/Liquibase. Files in `src/main/resources/db/`. A **fresh** database gets `baseline_2026_08_30.sql` alone (§2); the `phase_*.sql` increments are history, not a runbook. Column reference: [SCHEMA.md](SCHEMA.md) |
 | **Secrets** | `src/main/resources/application-local.properties`, gitignored. The import is `optional:` since 2026-08-30 — it had to be, see §6h — but `ConfigPresenceCheck` still fails startup outside production if a required key is missing, so the effect locally is unchanged. Env vars override it. |
 | **Product** | Fitness marketplace (clients / coaches / gyms / admin), Alexandria-only, EGP |
@@ -320,8 +348,9 @@ green before it was made:
 | backend | `e432f94` | document and URL validation, and the SSRF audit — §6k |
 | backend | `36f14cf` | correlation ids, the audit trail and Sentry — §6l |
 
-**Current baseline, checked on the merged tree 2026-08-30: 309 backend tests,
-0 failures, clean boot with no schema-validation errors.** Frontend `tsc
+**Current baseline, re-checked 2026-09-02: 309 backend unit tests
+(`./mvnw test`) and 26 integration tests (`./mvnw -Pit verify`, §6m–§6r), 0
+failures, clean boot with no schema-validation errors.** Frontend `tsc
 --noEmit` and `vite build` clean, `check-i18n` at full en/ar parity.
 
 Sanity check on arrival: `git status` should be clean in both repos, and
@@ -411,6 +440,16 @@ through `phase_al` is in the baseline; the most recent five were:
 | `phase_aj_auth_sessions.sql` | `auth_sessions` |
 | `phase_ak_email_normalization.sql` | canonicalises stored emails; replaces `uq_users_email` with a unique index on `lower(email)`. Aborts rather than guessing if two accounts already differ only by case. |
 | `phase_al_drop_wearable_providers.sql` | narrows the provider CHECK on `oauth_states` and `fitness_connections` to `'STRAVA'` only, and deletes any Garmin/Fitbit rows. |
+| `phase_an_idempotency_keys.sql` | the `idempotency_keys` table — §6q. Applied to `deeebb` 2026-09-02. |
+| `phase_ao_provider_events.sql` | the `provider_events` table — §6r. Applied to `deeebb` 2026-09-02. |
+| `phase_am_package_delivery_mode.sql` | replaces `coach_packages.is_online` with `delivery_mode` (`IN_PERSON`/`ONLINE`/`BOTH`) — §6o. **Applied to `deeebb` 2026-09-02**; 3 rows carried across (2 ONLINE, 1 IN_PERSON) and the app boots clean against it. |
+
+**The baseline now carries phase_am too, amended by hand rather than
+re-dumped.** The local Postgres is 18 and its `pg_dump` rewrites every CHECK
+constraint into a different-but-equivalent form, so a re-cut would bury one real
+change under several hundred cosmetic ones. The file says so at the top of its
+dump header. Verified: the amended `coach_packages` block matches what
+`phase_am` produces on a database built from the old baseline.
 
 The schema is not the whole story: `phase_ai`'s work also needs a secret that
 lives outside it — `fitlink.qr.signing-key`
@@ -583,7 +622,7 @@ a token that cannot be revoked makes suspension theatre.
 | 1 | **Paymob and Google Calendar are simulated** | No real SDK call anywhere. Blocked on credentials and a merchant account, not on code — nothing in this repo can close it. |
 | 2 | **TLS termination itself** | The application half is now **done and rehearsed** (§6h): `application-prod.properties` sets `require-https` and `forward-headers-strategy` together, and `ProductionSafetyCheck` refuses to boot with only one. Verified under the prod profile — plain HTTP gets 302, `X-Forwarded-Proto: https` gets 401. Holding a certificate and terminating TLS remains deployment's, and no setting here can do it. |
 | 3 | **No refresh-token split; 30-day sessions** | Deliberately left. Sessions are DB rows, `authenticate()` re-reads status and role on *every* request, and revocation is wired into suspension, password change and sign-out-all — so a refresh split would buy little that live revocation does not already give. Revisit if sessions ever move to a stateless token. |
-| 4 | **Integration coverage is the hole now, not unit coverage** | 25 backend test files, 309 tests, **0 frontend tests**. Identity, booking-party, waitlist-offer, role authorisation, the production gate, the money paths (§6i) and the QR credential path (§6j) are all covered directly. **What nothing exercises is a real Postgres.** Three phases of concurrency correctness now rest on database primitives no test touches — the unique booking-slot constraint, `lockSingleton()`, `claimForRelease`, the refund row locks and `QrCredential.@Version`. Each is *modelled* in its test (a compare-and-set, a mutex), which proves the service is correct **given** the primitive and nothing about the primitive. That is the single most valuable thing left to build. |
+| 4 | **Integration coverage: the hole is now smaller and named** | 25 backend test files, 309 unit tests, **0 frontend tests**, plus 5 integration tests against a real Postgres (§6m). The four database primitives that carried three phases of concurrency work — `claimForRelease`, the refund row locks, `QrCredential.@Version` and the booking-slot constraint — are now exercised for real rather than modelled, and the exercise found a fifth that did not exist at all (slot capacity, since fixed). **Still unexercised:** `lockSingleton()` has no test of its own, there is no HTTP-layer or end-to-end authorisation test, and the frontend still has none. |
 | 5 | **Notifications never leave the database** | `NotificationServiceImpl` writes a row and logs a line. No push, email or SMS, so a client only learns a booking was cancelled if they open the app. Waitlist offers suffer most — they expire on a timer nobody is told about. Delivery is a swap inside one class; the translatable key/params shape is already right. **Not to be confused with the audit trail added in §6l** — that records what happened for operators, not for users. |
 | 6 | **No file *storage* exists — but documents are already being uploaded** | This row used to read "no file upload exists". That was true of the architecture and **false of the data**, which is how it went unnoticed: a coach's certification arrives as a base64 `data:` URL and is written to an unbounded `TEXT` column, from a **public** endpoint. Bounded and type-checked since §6k, but the documents still live in the database rather than object storage, there is no malware scanning, and profile/gym/panorama images remain client-supplied URL strings. See [FILE_SECURITY.md](FILE_SECURITY.md). |
 
@@ -1170,21 +1209,507 @@ one integration where a mistake is irreversible.
 crossing 0.3%, an alert on database-connection failures, and a release marker
 per deploy.
 
+---
+
+### 6m. The integration suite (2026-09-02) — §0.1 A
+
+The suite that puts the database primitives in front of a real database, and
+the overbooking bug it found on its first run.
+
+**Where it lives.** `src/test/java/com/example/fitlink/it` — nine scenarios in
+twenty-six tests, plus `it/support` (base class, fixtures, a stub scheduler). The
+context runs on a real port, because `IdempotencyIT` has to go over HTTP.
+`src/test/resources/application-it.properties` points at the throwaway
+database and carries two committed, deliberately worthless test keys so the
+suite does not borrow whichever developer's real ones are on the classpath.
+
+**Running it.** `./mvnw -Pit verify`, once `fitlink_it` has been provisioned
+(§0.1 A). `./mvnw test` is unchanged — 312 unit tests, no database — because
+Surefire does not match `*IT.java` and Failsafe only exists inside the `it`
+profile.
+
+**What each test verifies, and how it was proved able to fail.** Every one was
+run against a deliberately broken tree first; a test that cannot fail is worth
+nothing here.
+
+| Test | Primitive | Reverted to | It then |
+|---|---|---|---|
+| `EscrowReleaseConcurrencyIT` | `claimForRelease` | read-then-write | paid **1600.00** on a 200.00 payment (8 threads) |
+| `RefundConcurrencyIT` | `findByBookingIdForUpdate` | `findByBookingId` | promised the client 200.00 while only 100.00 came off the payment |
+| `QrRedemptionConcurrencyIT` | `QrCredential.@Version` | no `@Version` | settled **8 of 8** scans of one credential |
+| `BookingSlotConcurrencyIT` (same client) | `uq_bookings_slot_client` | index dropped *and* lock removed | booked one client into one seat twice |
+| `BookingSlotConcurrencyIT` (two clients) | *nothing existed* | — | **failed on first run** — see below |
+| `DuplicatePurchaseConcurrencyIT` ×3 | *nothing existed* | — | **failed on first run** — see §6n |
+| `CardMoneyBeforeSeatIT` ×2 | `@Transactional` atomicity | — | (asserts a guarantee rather than a primitive) |
+
+**The bug it found.** A slot seats `max_clients` people, and
+`SlotCapacityService.isFull` counts live bookings and pending reschedule
+proposals against that number. Counting and then inserting is a read-then-write,
+and — unlike the same-client case, which `uq_bookings_slot_client` refuses
+outright — **no constraint can express "at most N rows"**. Two clients arriving
+together for the last seat both counted it free and both got it. Two bookings
+on a one-seat slot, reproduced on the first run of the test.
+
+**The fix.** `AvailabilitySlotRepository.findByIdForUpdate` — a
+`PESSIMISTIC_WRITE` read of the slot row, taken *before* the capacity check and
+held to commit, in the two places a seat is reserved: `createBooking` and the
+reschedule-proposal path. Whoever holds the lock is the only one counting; the
+loser recounts after the winner commits, by which time the seat is visibly gone.
+Code only — no schema change, so no new `phase_*.sql`.
+
+**A side effect worth knowing.** The lock also makes `createBooking`'s
+`existsLiveBySlotIdAndClientId` check sound, so the same-client case is now
+guarded twice. Verified: with the lock in and `uq_bookings_slot_client` dropped,
+that test still passes. The index is a backstop now rather than the only thing
+holding the line.
+
+**Three traps the suite is written around**, all of which would have made it
+pass for the wrong reason:
+
+- **`@Transactional` on a test hides every race** — one test transaction
+  serialises all the threads. Nothing here is transactional; each thread opens
+  its own through `IntegrationTestBase.inTransaction`, which is what a request
+  does.
+- **"Total refunded ≤ the amount" is not the invariant.** Two concurrent 50%
+  refunds cannot exceed the amount whether or not the lock is there. What breaks
+  is conservation: what the client is promised must equal what came off the
+  payment *and* off the coach. That is what `RefundConcurrencyIT` asserts.
+- **The eight `@Scheduled` sweepers fire once at context startup.** A write
+  nobody asked for landing mid-race is how a suite gets disabled rather than
+  fixed, so `NoBackgroundJobs` swaps in a `TaskScheduler` that accepts every
+  task and runs none. A ninth scheduler is covered automatically.
+
+**The safety rail.** `IntegrationTestBase` truncates all 78 tables before each
+test, so it asserts the connection's catalog is `fitlink_it` and refuses to run
+otherwise. One stale environment variable is all that stands between that
+truncate and the developer's own database.
+
+**One thing this makes slightly worse, stated plainly.** `createBooking` now
+holds the slot lock across the whole transaction, including the
+`platform_account` lock `recordSessionPayment` takes later — so its order is
+slot → platform. `cancelBooking` runs the refund first and updates the slot
+afterwards: platform → slot. That inversion is **pre-existing** (createBooking
+already wrote the slot via `refreshFullFlag` before recording the payment), and
+this change widens the window rather than creating it. Postgres detects such a
+cycle and aborts one transaction with a deadlock error rather than hanging, and
+nothing has been observed. A lock-ordering pass over booking / cancel /
+reschedule / waitlist is worth doing before real traffic; it was out of scope
+here and is not a reason to leave the overbooking race in.
+
+**Not covered, and worth saying.** `lockSingleton()` on the platform balance is
+exercised incidentally by the two money tests but has no test of its own. The
+suite is four scenarios, not a general integration suite — nothing here tests an
+HTTP layer, a controller, or authorisation end to end.
+
+---
+
+### 6n. Purchases, cash, and the duplicate rules (2026-09-02)
+
+Asked: does card money reach the admin's credit before a seat is written; does
+cash write the seat and raise a pending payment cleared by the scan; and can
+anything be bought twice. Most of it was already built. One thing was not.
+
+**Admin's My Credit exists and is the escrow.** `platform_account`, one row,
+id 1 — read-only at `GET /api/admin/credit`, which returns the balance plus how
+many held payments and held memberships make it up. Every card purchase lands
+there first and moves to the coach or gym only on the QR scan:
+
+| Bought | How it is held | Released by |
+|---|---|---|
+| Session | `payments.settlement_status = HELD` | `settleSession` |
+| Class place | `payments.settlement_status = HELD` | `settleClass` |
+| Package | `payments.settlement_status = HELD` | `settlePackage` |
+| Membership | `client_memberships.settlement_status = HELD`, credited straight to the platform — no `payments` row, because the gym keeps 100% and there is no split to record | `settleMembershipEntry` |
+
+**"Write the seat after the card payment" is already the behaviour, and cannot
+be written the way it reads.** `chk_payments_shape` requires a `payments` row to
+name its booking, registration or package, so the payment row is not insertable
+until the thing it pays for exists — the row order is fixed by the schema. What
+delivers the guarantee is that both are in one transaction: if the escrow credit
+throws, the seat never existed. `CardMoneyBeforeSeatIT` asserts exactly that by
+making `creditPlatform` fail and looking for wreckage — no booking, no payment,
+no credential, no seat. It is the only test in the package that mocks anything.
+
+> **This guarantee is free today and will not be under Phase 8.** Taking money
+> becomes an external call a rollback cannot undo. A seat reserved against a
+> charge that later fails will need a compensating action, and that is a design
+> decision for the provider work, not something the transaction gives you.
+
+**Cash was already the shape asked for**, for all four, and the scan is what
+clears the pending entry:
+
+| Bought | Row at choose-time | Pending list | Cleared by the scan |
+|---|---|---|---|
+| Session | PENDING | coach + gym | `settleSession` → `confirmSession` |
+| Class place | PENDING | gym | `settleClass` → `confirmClass` |
+| Package | PENDING | coach + gym | `settlePackage` → `confirmPayment` |
+| Membership | PENDING | gym | `settleMembershipEntry` → `confirmPayment` |
+
+The membership is the odd one: no credential is minted at purchase. Its QR is
+the gym-entry pass, minted on demand by `QrHolderController`, and
+`issueMembershipEntry` sets `CONFIRM_CASH` while the purchase is still PENDING —
+so the first entry scan is what confirms the cash. Different lifecycle, same
+outcome.
+
+**The duplicate rules all existed. Two of them did not hold.** Every rule was
+already written; the question was whether anything enforced it:
+
+| Rule | Enforced by | Race-safe |
+|---|---|---|
+| One booking per (slot, client) | app check + `uq_bookings_slot_client` + the slot lock (§6m) | yes |
+| One registration per (class, client) | app check + a unique constraint | yes |
+| One active package per coach | `hasActivePackageWithCoach` | **no** |
+| One active package-or-membership per gym | `hasActivePurchaseAtGym` | **no** |
+
+The last two are count-then-insert with **nothing in the schema behind them** —
+there is no unique constraint on `client_packages` or `client_memberships`, and
+none could express the rule anyway: "active" depends on expiry, on sessions
+remaining and on bookings already made against the package. That is a query, not
+a predicate an index can hold. A double-tapped Buy button bought twice.
+`DuplicatePurchaseConcurrencyIT` reproduced all three variants, including the
+cross-table one — a package and a membership at the same gym, neither a
+duplicate within its own table.
+
+**The fix** is `ClientProfileRepository.findByIdForUpdate`: the buying client's
+own row, locked before the rule is evaluated and held to commit, taken by
+**both** `ClientPackageServiceImpl.purchase` and
+`ClientMembershipServiceImpl.purchase`. It has to be the same lock in both, or
+the cross-table case slips between them. The client row is the right thing to
+lock — it is what all three rules are about — and it costs nothing to anyone
+else, since two different clients never contend. Code only, no schema change.
+
+This is the same shape as §6m and the same shape §0.1 B describes for
+idempotency. Worth noticing that three separate bugs in two days have been
+"the rule is written, nothing enforces it under load". **When adding a rule of
+the form "you already have one of these", the check is not the enforcement.**
+
+---
+
+### 6o. A package that covers both formats (2026-09-02)
+
+Two things asked at once: confirm that holding a gym-affiliated coach's
+in-person package blocks buying their online one, and give independent coaches
+a package that covers both.
+
+**The block is real, and it is two rules deep.** `hasActivePackageWithCoach`
+refuses a second active package with the same coach regardless of format, and
+`hasActivePurchaseAtGym` refuses one with *any* coach at that gym, membership
+included. So a client holding the gym-placed in-person package cannot buy that
+coach's online one — nor any other package at that gym.
+`PackageDeliveryIT.GymAffiliatedCoach` pins both halves of it.
+
+**Which is exactly why the both-formats option had to exist.** The rules are
+right — they stop a client stacking claims on one coach — but together with a
+boolean `is_online` they meant somebody who wanted the gym some weeks and video
+others simply could not have it. One package covering both, drawing on one pool
+of credits, is the way through.
+
+**`PackageDelivery { IN_PERSON, ONLINE, BOTH }`** replaces
+`CoachPackage.isOnline`. `covers(sessionIsOnline)` is the single place the
+question is answered, and both spenders now ask it: `requireValidCredit` when a
+booking draws on the package, and `RescheduleServiceImpl.coversMode` when a
+session moves between formats (a BOTH package covers the move either way, at no
+charge — the client already paid for both).
+
+**BOTH is independent coaches only**, and that is a rule about who owns the
+sale. A gym-affiliated coach's in-person packages are placed by the gym, on the
+gym's floor and on the gym's revenue share; their online packages are their own.
+One package spanning both would be half each, with no answer to who sold it or
+how a session splits. `CoachPackageServiceImpl.create` refuses it with that
+reason; `createForGymCoach` writes `IN_PERSON` whatever the request said.
+
+**Schema.** `phase_am_package_delivery_mode.sql` adds `delivery_mode`, backfills
+it (`is_online = true` → `ONLINE`, false → `IN_PERSON`; nothing becomes `BOTH`),
+adds the CHECK, and **drops `is_online`**. Dropped rather than kept in step:
+two columns saying overlapping things is how they come to disagree, and there is
+no honest `is_online` value for BOTH.
+
+> **Applied everywhere, 2026-09-02** — `fitlink_it`, the baseline, and `deeebb`.
+> The dev database's 3 existing packages carried across (2 ONLINE, 1 IN_PERSON,
+> none BOTH) and the app boots against it with no schema-validation error. Any
+> *other* database still needs:
+>
+> ```
+> psql -h <host> -p <port> -U <user> -d <db> -v ON_ERROR_STOP=1 \
+>      -f src/main/resources/db/phase_am_package_delivery_mode.sql
+> ```
+
+**The API keeps `isOnline`, derived.** Requests read `deliveryMode` first and
+fall back to `isOnline`; responses carry both, with `isOnline` true only for
+`ONLINE`. A BOTH package therefore reports `isOnline: false` to a client that
+has not been updated — understating what it covers rather than overstating it,
+which is the harmless way round.
+
+**Frontend** (`fitlink--frontend`): `src/lib/packageDelivery.ts` holds the
+label, the accent and the `coversSession` check; the coach's package form offers
+three choices instead of two (independent coaches only); and the badge sites —
+coach packages, My Packages, coach detail, package pay, gym packages — read
+`deliveryMode`. The one that mattered most is `ConfirmBooking`: it filtered
+usable packages with `p.isOnline === sessionIsOnline`, which would have hidden
+every BOTH package from every in-person booking. `deliveryMode.both` added to
+en and ar.
+
+**Verified:** 312 unit + 14 integration tests green, and driven in the browser
+(§6p); `tsc --noEmit` and `vite build` clean; en/ar parity unchanged.
+
+---
+
+### 6p. Two 403s found by actually opening the screens (2026-09-02)
+
+`phase_am` was applied to `deeebb` and the both-formats package (§6o) was
+driven end to end in the browser: the coach's three-way delivery choice, a BOTH
+package created and saved, the client buying it, and the same purchase paying
+for an in-person session **and** an online one — 10 credits, then 9, one pool.
+That worked. What the exercise turned up was two unrelated broken endpoints.
+
+**The client's "Book a Session" panel answered 403 for everybody.**
+`GET /api/coaches/*/availability/all` — US-43a, the list including taken slots
+so a client can join a waitlist — had no rule of its own in `RolePolicy`. The
+rule above it, `GET /api/coaches/*/availability`, matches a **single segment**,
+so `/all` fell through to the `rule("/api/coaches/**", COACH)` catch-all and was
+claimed for coaches. A client could not see any coach's slots at all.
+
+**A coach's portfolio never rendered for a client**, the same way, and it was
+closed twice over: no `ANY` rule in `RolePolicy`, and `portfolio` missing from
+`OwnershipGuard.PUBLIC_COACH_READS`. Both now allow the **GET** only —
+`isPublicRead` is gated on the method, so adding and deleting photos are still
+the coach's alone.
+
+**This is exactly the debt §0.1 predicted**, quoted there before either was
+found: *"A policy entry that is wrong in the strict direction produces a 403 on
+a working feature."* Worth being precise about why the existing tests missed it.
+`RolePolicyCoverageTest` asserts every endpoint **has** a rule. Both of these
+had one. It was the wrong one, and no unit test can know that — only opening the
+screen can.
+
+**The shape to watch for:** a single-`*` pattern does not cover a deeper path.
+Any client-facing endpoint one level below one of the `ANY` reads needs its own
+rule, or the owner's catch-all takes it. `RoleGuardTest.PublicCoachReads` now
+pins both, including that the writes underneath stay refused.
+
+**Still unverified: the other 89 screens.** Two wrong entries turned up in the
+first two screens anyone opened. Treat the rest of §0.1's role-guard debt as
+live, and do the `fitlink.security.role-guard=report` staging pass before the
+first deploy.
+
+**Test accounts left in `deeebb`** by this exercise, additive and easy to spot:
+
+| | |
+|---|---|
+| coach | `delivery-verify-coach@example.test` (user 44, coach_profile 6, approved by hand) |
+| client | `delivery-verify-client@example.test` (user 45, client_profile 12) |
+| data | coach_package 7 "Train Anywhere 10" (BOTH), client_package 5, slots 499/500, bookings 20/21 |
+
+Both passwords are `VerifyPass123!`. Delete them when they stop being useful;
+nothing else references them.
+
+---
+
+### 6q. Idempotency (2026-09-02) — §0.1 B / brief §19
+
+`Idempotency-Key` on the five endpoints where executing twice costs money or
+takes a seat: `POST /api/bookings`, `/api/client-packages/purchase`,
+`/api/client-memberships/purchase`, `/api/classes/*/registrations`,
+`/api/payments`.
+
+**What it is for, and how it differs from §6m/§6n.** Those two put row locks
+behind rules the domain already had — one seat per slot, one active package per
+coach — so a race cannot slip past a check. This is the other problem: a
+*retried* request doing legitimate work twice. Two bookings on two different
+slots break no rule, and no lock can tell them from two genuine ones. Only the
+client knows the second was the same attempt, so only the client can say so.
+
+**The mechanism.** `common/idempotency`, four small classes:
+
+| | |
+|---|---|
+| `IdempotencyFilter` | the HTTP half — path list, fingerprint, replay, capture |
+| `IdempotencyService` | the decision: Proceed / Replay / StillRunning / BodyMismatch |
+| `IdempotencyStore` | the four transactional operations |
+| `IdempotencyKey` | the row, and the claim |
+
+The claim is an INSERT against `uq_idempotency_key_user`. It wins or it
+conflicts, decided inside the statement — the same shape as `claimForRelease`.
+
+**Four things that are load-bearing, three of them from the brief:**
+
+1. **Scoped to the user.** A global key would let one client replay another's
+   response by guessing one.
+2. **The fingerprint is SHA-256 of the raw body.** Same key, different body →
+   **422**, never a silent replay of the wrong answer.
+3. **`IN_PROGRESS` → 409.** A duplicate that arrives while the first is still
+   running is told to wait rather than executing.
+4. **No key ⇒ no change.** Opt-in, so nothing breaks before the frontend sends
+   one.
+
+**Three decisions the brief left open:**
+
+- **A filter, not a wrapper.** It needs the raw request body to fingerprint and
+  the raw response body to store, and a controller wrapper has neither. Cost: it
+  runs *before* `RoleGuard`, so a request those refuse claims a key and releases
+  it a moment later. Untidy, harmless, and better than teaching the filter the
+  authorisation rules.
+- **A failed attempt releases its claim** (the row is deleted) rather than
+  storing the failure. A client retrying after a 500 wants the work done, not a
+  preserved error forever. There is deliberately no FAILED state.
+- **A 2xx body over 64 KB also releases**, with a warning logged. It cannot be
+  replayed faithfully and pretending otherwise is worse than the duplicate.
+
+> **The trap that cost the most time, and it is not obvious.** Catching the
+> unique-violation *inside* the claim's `@Transactional` method does not work:
+> the violation has already marked that transaction rollback-only, so returning
+> normally fails the commit with `UnexpectedRollbackException` — an error with
+> no visible connection to its cause. The exception has to leave the
+> transactional method and be caught outside, which is why `IdempotencyStore.claim`
+> throws and `IdempotencyService.begin` catches. Both carry the note.
+
+**Schema.** `phase_an_idempotency_keys.sql`, applied to `fitlink_it` and
+`deeebb` and folded into the baseline. The amended baseline was restored into an
+empty database and diffed against one built from the phase files: **columns,
+indexes and constraints all identical**, 79 tables each.
+
+**Frontend.** `api.postIdempotent`, `newIdempotencyKey()` and a
+`useIdempotencyKey` hook; twelve call sites across ClassPay, CoachDetail,
+ConfirmBooking, GymDetail, PackagePay and Pay now send a key. The key is
+generated **per attempt, not per request** — one inside the submit handler
+would be new on the second tap and protect nothing — and `reset()` on failure
+keeps a retry that changes the body (card to cash, a promo added) from meeting
+its own 422.
+
+**Retention: nothing prunes `idempotency_keys` yet.** One row per key-carrying
+request, unbounded. There is an index on `created_at` ready for a sweep of
+COMPLETED rows older than a day or two; do it before the table matters.
+
+**Verified.** Five integration tests over real HTTP (`IdempotencyIT`), which is
+the only way to test a filter — replay, 422 on a changed body, two keys are two
+attempts, absent key unchanged, and two simultaneous copies resolving to one
+201 and one 409. Three of them fail with the filter disabled; the two that
+assert *unchanged* behaviour correctly pass either way. Then driven in the
+browser: the real purchase screen sent a key, the row was stored `COMPLETED`
+with its 201 and body, replaying it returned that response with **no second
+package and no second payment**, and a genuinely new key executed and released
+its claim.
+
+---
+
+### 6r. Provider abstractions (2026-09-02) — Phase 8
+
+Four seams, four defaults that admit to being defaults, and a payment webhook
+that verifies what it is told. **No vendor is integrated, and that was the
+requirement** — the brief is explicit that building Paymob, email or SMS was
+not the job. The job was that building them later must not mean rewriting
+booking, class, package, membership, penalty, escrow or ledger logic.
+
+**Where it lives.** `com.example.fitlink.provider`, with the rule stated in its
+`package-info`: *no class outside this package may import a vendor SDK.*
+
+| Interface | Default | Consumer today |
+|---|---|---|
+| `PaymentProvider` | `MockPaymentProvider` | the webhook endpoint |
+| `StorageProvider` | `InMemoryStorageProvider` | none — waits on R2 (FILE_SECURITY §4) |
+| `EmailProvider` | `UnconfiguredEmailProvider` | **password reset**, via `EmailPasswordResetDelivery` |
+| `SmsProvider` | `UnconfiguredSmsProvider` | none, deliberately |
+
+**Password reset is the one that actually changed.** Its seam already existed
+(§6d); what was missing was something behind it. It now defers to
+`EmailProvider`, so wiring a mail provider makes reset work with no edit to the
+service, the controller or the enumeration-safe response shape. Until then
+`isConfigured()` is false and the endpoint answers 503, exactly as before.
+
+**How a real provider displaces a mock.** `ProviderDefaults` is an
+`@AutoConfiguration` with four `@Bean @ConditionalOnMissingBean` methods.
+Registering a real bean anywhere stands the default down; no file here changes.
+
+> **The trap, and it cost a context startup to find.**
+> `@ConditionalOnMissingBean` is **only dependable in auto-configuration.** The
+> first attempt put it on the four defaults as scanned `@Component`s, and the
+> context failed to start with *no* `PaymentProvider` bean at all — the
+> condition was evaluated against a half-finished registry. Auto-configurations
+> are processed after every user bean, which is the ordering the condition
+> needs. The class comment says so.
+
+#### The webhook — brief §21, all four, each revert-proofed
+
+`POST /api/payments/webhook`, public because a gateway has no session and
+cannot be given one. Public means unauthenticated, not unverified: its
+credential is the signature over the body.
+
+| Requirement | Where | Removing it fails |
+|---|---|---|
+| Signature verification | `MockPaymentProvider.parseWebhook`, HMAC-SHA256 over the raw bytes, constant-time compare | `unsignedIsRefused`, `tamperedBodyIsRefused` |
+| Replay / idempotent handling | `uq_provider_events_provider_event` — the insert is the claim | `replayIsHandledOnce`, `concurrentReplayIsHandledOnce` |
+| Amount verification | against what the application recorded, not what the callback asserts | `wrongAmountIsRejectedButAcknowledged` |
+| Currency verification | against `fitlink.payments.currency` | `wrongCurrencyIsRejected` |
+
+Checked by breaking each one and watching the named tests fail, then restoring.
+
+**Two things about this endpoint that read as bugs and are not:**
+
+- **It takes `byte[]`, not a DTO.** A signature is over bytes. Letting Jackson
+  parse first and verifying against the re-serialised result verifies a
+  signature over something the sender never signed — and Spring will happily
+  bind a record here, so the mistake is invisible.
+- **It answers 200 to callbacks it refused on their merits.** A gateway treats
+  a non-2xx as "resend", for hours. A wrong amount is not a transport failure
+  and resending will not fix it, so it is recorded, audited and acknowledged.
+  Only a *verification* failure gets a 400 — that one is not from the provider.
+
+**It does not move money**, deliberately. The money model records a payment at
+purchase, splits it then, and holds it until the QR scan; a gateway confirming
+a charge does not change whose money it is. Making purchases gateway-first is a
+coherent alternative and a much larger change —
+[PAYMENT_INTEGRATION_READINESS.md](PAYMENT_INTEGRATION_READINESS.md) §4 puts
+that decision, and the compensating action a real gateway will need, in front of
+whoever wires Paymob rather than letting it be arrived at by accident.
+
+**The mock signs for real.** A mock that accepted any callback would let all
+four requirements be implemented wrongly and still pass. It charges nothing and
+`isConfigured()` is false; the HMAC is genuine.
+
+**Schema.** `phase_ao_provider_events.sql`, applied to `fitlink_it` and
+`deeebb`, folded into the baseline, and the amended baseline diffed identical
+against a phase-built database on columns, indexes and constraints.
+
+> **Why `provider_events` is not `idempotency_keys`.** Reusing it was the
+> obvious move and it is wrong twice. That table's `user_id NOT NULL REFERENCES
+> users(id)` is the property §6q exists to hold, and a webhook has no user — so
+> reuse means making it nullable, which weakens exactly that. It would also
+> break the dedupe: Postgres treats NULLs as distinct in a unique index, so two
+> webhooks with the same event id would both insert. Two tables, one mechanism.
+
+**The seam is tested, not just documented.** `ProviderSeamTest` fails if any
+class outside the package names a concrete provider — verified by naming
+`MockPaymentProvider` in `PaymentServiceImpl` and watching it fail. Its
+vendor-import half cannot bite until an SDK is on the classpath (the compiler
+refuses first); it is written now because that is the moment it becomes the only
+guard, and nobody adds one in the same commit as the shortcut.
+
+**Documents.** `SECURITY_REVIEW.md` and `PAYMENT_INTEGRATION_READINESS.md`
+complete the brief's set of six. `SECURITY_ARCHITECTURE.md` §9 was refreshed —
+three of its "not built" rows are now built, and a row for the role-policy
+verification debt was added, which is the largest thing actually outstanding.
 
 ---
 
 ## 7. How this work was verified
 
-220 backend tests cover identity rules, Google linking, token crypto, OAuth
-state, password-reset exposure, the ownership rules, the waitlist offer
+309 backend unit tests cover identity rules, Google linking, token crypto,
+OAuth state, password-reset exposure, the ownership rules, the waitlist offer
 actions, role authorisation, the production configuration gate, the money
 paths (conservation, escrow release, penalties, concurrency) and the QR
 credential path (forgery, tampering, the verification state machine,
-concurrent redemption). There are **no frontend tests and no integration
-tests**, so most verification
-is still: boot a second instance on 8081, drive it with `curl`/Python over the
-real HTTP API, and assert against the database. For the frontend, drive the
-real UI in the browser preview.
+concurrent redemption). All of them run over mocks.
+
+Twenty-six **integration** tests (§6m–§6r; `./mvnw -Pit verify`) run against a real
+Postgres and cover exactly one thing the unit tests structurally cannot: that
+the database primitives underneath the concurrency work actually hold. They are
+not a general integration suite — no HTTP layer, no controllers, no end-to-end
+authorisation.
+
+There are still **no frontend tests**, so most verification beyond those is:
+boot a second instance on 8081, drive it with `curl`/Python over the real HTTP
+API, and assert against the database. For the frontend, drive the real UI in
+the browser preview.
 
 **Ports — this will cost you ten minutes otherwise.** The FitLink frontend dev
 server is **5173**. Port **5174 is a different project of the user's entirely**
@@ -1269,6 +1794,9 @@ java -cp "$(cat cp.txt)" DecodeQr.java pass.png   # ZXing, see the QR test notes
 | Security config | `common/config/SecurityConfig`, `common/config/WebMvcConfig` |
 | Frontend: client self-view | `src/pages/client/Health.tsx` is **"My Progress"** — metrics, weight, health notes *and* workouts. Not `Reports.tsx`, which is dispute reports. |
 | Frontend: 404 / errors | `src/pages/RouteFallback.tsx` — `NotFound` and `RouteError`, wired in `src/router/index.tsx` |
+| Integration tests (real Postgres) | `src/test/java/com/example/fitlink/it` — `support/IntegrationTestBase` (context, truncate, the race helper), `support/Fixtures`, `support/NoBackgroundJobs`. `./mvnw -Pit verify`; see §6m |
+| Provider seams | `com.example.fitlink.provider` — `payment` / `storage` / `email` / `sms`, plus `ProviderDefaults` (the auto-configuration that displaces a mock). **Nothing outside this package may name a concrete provider**, enforced by `ProviderSeamTest`. See §6r |
+| Idempotency | `com.example.fitlink.common.idempotency` — `IdempotencyFilter` (HTTP), `IdempotencyService` (decision), `IdempotencyStore` (transactions). See §6q |
 
 ---
 

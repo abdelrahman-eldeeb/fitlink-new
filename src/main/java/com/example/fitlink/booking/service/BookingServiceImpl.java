@@ -77,7 +77,11 @@ public class BookingServiceImpl implements BookingService {
                     "You have an unpaid late-cancellation fee. Please pay it off before booking again.");
         }
 
-        AvailabilitySlot slot = availabilitySlotRepository.findById(request.availabilitySlotId())
+        // Locked, not merely loaded: the capacity check below counts seats and
+        // then takes one, and two clients counting the same free seat both get
+        // it. See AvailabilitySlotRepository.findByIdForUpdate — the lock has
+        // to be held from before the count until the booking is committed.
+        AvailabilitySlot slot = availabilitySlotRepository.findByIdForUpdate(request.availabilitySlotId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Slot not found: " + request.availabilitySlotId()));
 

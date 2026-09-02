@@ -136,4 +136,47 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!--
+            The integration suite. Kept behind a profile on purpose: `mvn test`
+            must stay fast and need no database, which is a property worth
+            protecting — it is what makes the 309 unit tests cheap enough to run
+            constantly. Surefire never picks these up anyway (it matches
+            Test*/*Test/*Tests, not *IT), so the profile only decides whether
+            Failsafe runs at all.
+
+                mvn -Pit verify
+
+            Needs a throwaway Postgres provisioned from the schema baseline;
+            src/test/resources/application-it.properties has the two commands.
+            Testcontainers is the eventual answer for CI — the tests themselves
+            will not change when it arrives, only where the URL points.
+        -->
+        <profile>
+            <id>it</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <configuration>
+                            <includes>
+                                <include>**/*IT.java</include>
+                            </includes>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <goals>
+                                    <goal>integration-test</goal>
+                                    <goal>verify</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+
 </project>

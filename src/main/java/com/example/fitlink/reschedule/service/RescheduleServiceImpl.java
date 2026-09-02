@@ -84,7 +84,10 @@ class RescheduleServiceImpl {
         RescheduleRequester requester = RescheduleRequester.valueOf(request.requestedBy());
         requireParty(booking, requester, request.requesterProfileId());
 
-        AvailabilitySlot proposedSlot = availabilitySlotRepository.findById(request.proposedSlotId())
+        // A pending proposal reserves a seat, so this is a seat-taking path and
+        // takes the same row lock createBooking does. Without it two proposals
+        // — or a proposal and a booking — both count the last seat as free.
+        AvailabilitySlot proposedSlot = availabilitySlotRepository.findByIdForUpdate(request.proposedSlotId())
                 .orElseThrow(() -> new ResourceNotFoundException("Slot not found: " + request.proposedSlotId()));
         if (!proposedSlot.getCoach().getId().equals(booking.getCoach().getId())) {
             throw new ConflictException("The proposed slot must belong to the same coach.");
@@ -262,9 +265,11 @@ class RescheduleServiceImpl {
      *  fall through to the cheaper-only rule. */
     private static boolean coversMode(Booking booking, DeliveryMode mode) {
         if (booking.getClientPackage() == null) return false;
-        boolean packageIsOnline = Boolean.TRUE.equals(
-                booking.getClientPackage().getCoachPackage().getIsOnline());
-        return packageIsOnline == (mode == DeliveryMode.ONLINE);
+        // A package covering both formats covers the move in either direction,
+        // whatever the price difference — moving between two things the client
+        // already paid for costs nothing to settle.
+        return booking.getClientPackage().getCoachPackage().getDeliveryMode()
+                .covers(mode == DeliveryMode.ONLINE);
     }
 
     /**

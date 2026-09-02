@@ -62,6 +62,16 @@
 --
 -- PostgreSQL database dump
 --
+-- AMENDED BY HAND, 2026-09-02, for phase_am (coach_packages.delivery_mode
+-- replacing is_online), phase_an (idempotency_keys) and phase_ao
+-- (provider_events). Amended
+-- rather than re-dumped on purpose: the local Postgres is now 18, and its
+-- pg_dump rewrites every CHECK constraint into a different-but-equivalent
+-- form, so a re-cut would bury two real changes under several hundred cosmetic
+-- ones. Each amendment is the same change its phase_*.sql applies to an
+-- existing database, and the whole file is restored into an empty database and
+-- diffed against one built from the phase files before being committed.
+--
 
 
 -- Dumped from database version 18.4 (Postgres.app)
@@ -680,8 +690,9 @@ CREATE TABLE public.coach_packages (
     price numeric(10,2) NOT NULL,
     is_active boolean DEFAULT true NOT NULL,
     created_at timestamp without time zone NOT NULL,
-    is_online boolean DEFAULT false NOT NULL,
+    delivery_mode character varying(12) DEFAULT 'IN_PERSON'::character varying NOT NULL,
     includes_diet_plan boolean DEFAULT false NOT NULL,
+    CONSTRAINT ck_coach_packages_delivery_mode CHECK (((delivery_mode)::text = ANY ((ARRAY['IN_PERSON'::character varying, 'ONLINE'::character varying, 'BOTH'::character varying])::text[]))),
     CONSTRAINT chk_coach_packages_type_fields CHECK (((((package_type)::text = 'SESSION_COUNT'::text) AND (session_count IS NOT NULL) AND (duration_days IS NULL)) OR (((package_type)::text = 'TIME_BASED'::text) AND (duration_days IS NOT NULL) AND (session_count IS NULL)))),
     CONSTRAINT coach_packages_package_type_check CHECK (((package_type)::text = ANY ((ARRAY['SESSION_COUNT'::character varying, 'TIME_BASED'::character varying])::text[])))
 );
@@ -1600,6 +1611,65 @@ CREATE TABLE public.gym_session_pricing (
 --
 -- Name: gyms; Type: TABLE; Schema: public; Owner: -
 --
+
+--
+-- phase_an — see db/phase_an_idempotency_keys.sql for why this exists.
+--
+
+CREATE TABLE public.idempotency_keys (
+    id bigint NOT NULL,
+    idempotency_key character varying(200) NOT NULL,
+    user_id bigint NOT NULL,
+    endpoint character varying(200) NOT NULL,
+    request_fingerprint character(64) NOT NULL,
+    state character varying(20) DEFAULT 'IN_PROGRESS'::character varying NOT NULL,
+    response_status integer,
+    response_body text,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    completed_at timestamp without time zone,
+    CONSTRAINT ck_idempotency_state CHECK (((state)::text = ANY ((ARRAY['IN_PROGRESS'::character varying, 'COMPLETED'::character varying])::text[])))
+);
+
+
+CREATE SEQUENCE public.idempotency_keys_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.idempotency_keys_id_seq OWNED BY public.idempotency_keys.id;
+
+
+--
+-- phase_ao — see db/phase_ao_provider_events.sql, including why this is not
+-- part of idempotency_keys.
+--
+
+CREATE TABLE public.provider_events (
+    id bigint NOT NULL,
+    provider character varying(40) NOT NULL,
+    event_id character varying(200) NOT NULL,
+    provider_reference character varying(200),
+    payload_sha256 character(64) NOT NULL,
+    outcome character varying(32) NOT NULL,
+    detail character varying(500),
+    received_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_provider_events_outcome CHECK (((outcome)::text = ANY ((ARRAY['PROCESSED'::character varying, 'IGNORED_NOT_PAID'::character varying, 'REJECTED_NO_MATCH'::character varying, 'REJECTED_AMOUNT'::character varying])::text[])))
+);
+
+
+CREATE SEQUENCE public.provider_events_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.provider_events_id_seq OWNED BY public.provider_events.id;
+
 
 CREATE TABLE public.gyms (
     id bigint NOT NULL,
@@ -6082,3 +6152,42 @@ ALTER TABLE ONLY public.workout_plan_requests
 --
 
 
+--
+-- phase_an, the parts that depend on other objects existing. Appended rather
+-- than slotted into the dump's own constraint section because the foreign key
+-- below needs public.users, and the end of the file is the one place every
+-- table is certainly already there.
+--
+
+ALTER TABLE ONLY public.idempotency_keys ALTER COLUMN id SET DEFAULT nextval('public.idempotency_keys_id_seq'::regclass);
+
+
+ALTER TABLE ONLY public.idempotency_keys
+    ADD CONSTRAINT idempotency_keys_pkey PRIMARY KEY (id);
+
+
+ALTER TABLE ONLY public.idempotency_keys
+    ADD CONSTRAINT idempotency_keys_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+CREATE UNIQUE INDEX uq_idempotency_key_user ON public.idempotency_keys USING btree (user_id, idempotency_key);
+
+
+CREATE INDEX idx_idempotency_created_at ON public.idempotency_keys USING btree (created_at);
+
+
+--
+-- phase_ao, the parts that depend on the table existing.
+--
+
+ALTER TABLE ONLY public.provider_events ALTER COLUMN id SET DEFAULT nextval('public.provider_events_id_seq'::regclass);
+
+
+ALTER TABLE ONLY public.provider_events
+    ADD CONSTRAINT provider_events_pkey PRIMARY KEY (id);
+
+
+CREATE UNIQUE INDEX uq_provider_events_provider_event ON public.provider_events USING btree (provider, event_id);
+
+
+CREATE INDEX idx_provider_events_received_at ON public.provider_events USING btree (received_at);

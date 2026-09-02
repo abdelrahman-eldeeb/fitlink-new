@@ -47,7 +47,11 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
     @Override
     @Transactional
     public ClientMembershipResponse purchase(PurchaseMembershipRequest request) {
-        ClientProfile client = clientProfileRepository.findById(request.clientProfileId())
+        // The same lock the package side takes, and it has to be the same one:
+        // the one-per-gym rule spans both tables, so a package and a membership
+        // bought at the same instant have to queue behind each other or they
+        // both slip through. See ClientProfileRepository.findByIdForUpdate.
+        ClientProfile client = clientProfileRepository.findByIdForUpdate(request.clientProfileId())
                 .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + request.clientProfileId()));
         MembershipTier tier = membershipTierRepository.findById(request.membershipTierId())
                 .orElseThrow(() -> new ResourceNotFoundException("Membership tier not found: " + request.membershipTierId()));

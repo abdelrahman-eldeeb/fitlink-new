@@ -64,10 +64,12 @@ import static org.mockito.Mockito.when;
  * <p><b>That the primitives themselves hold is Postgres's job, and nothing
  * here checks it.</b> Neither is the unique constraint on a booking slot, nor
  * {@code lockSingleton()} on the platform balance, nor transaction isolation
- * generally. Those are the primary defence for double-booking and lost-update,
- * and covering them needs an integration suite against a live Postgres, which
- * does not exist yet. A passing run must not be read as saying the money paths
- * are concurrency-safe end to end.
+ * generally. Covering those needs a live Postgres, and that suite now exists:
+ * {@code src/test/java/com/example/fitlink/it}, run with {@code mvn -Pit
+ * verify}. {@code EscrowReleaseConcurrencyIT} and {@code RefundConcurrencyIT}
+ * are the end-to-end counterparts of the two cases below — read them together,
+ * because a passing run here still does not say the money paths are
+ * concurrency-safe end to end. Only the ITs say that.
  *
  * <h2>Why the loop</h2>
  * A race that only sometimes loses is still a race. One pass proves nothing, so

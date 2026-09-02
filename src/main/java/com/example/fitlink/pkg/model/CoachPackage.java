@@ -43,13 +43,16 @@ public class CoachPackage {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal price;
 
-    /** Independent coaches place either kind themselves. Gym-affiliated coaches can
-     *  only place isOnline=true packages themselves; the gym places isOnline=false
-     *  ones on their behalf. Only usable for a booking whose sessionType matches
-     *  (ONLINE/ASSESSMENT_ONLINE vs INDIVIDUAL/ASSESSMENT_IN_PERSON). */
-    @Column(name = "is_online", nullable = false)
+    /** Which formats this package's sessions can be taken in — see
+     *  {@link PackageDelivery}. Independent coaches place any of the three
+     *  themselves; a gym-affiliated coach places only ONLINE, and the gym places
+     *  IN_PERSON on their behalf. Checked against the booking's sessionType
+     *  (ONLINE/ASSESSMENT_ONLINE vs INDIVIDUAL/ASSESSMENT_IN_PERSON) whenever
+     *  credit is spent. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "delivery_mode", nullable = false, length = 12)
     @Builder.Default
-    private Boolean isOnline = false;
+    private PackageDelivery deliveryMode = PackageDelivery.IN_PERSON;
 
     /** Buying this entitles the client to ask the coach for a diet plan for any
      *  day the package is still alive. Settable only by a coach holding an

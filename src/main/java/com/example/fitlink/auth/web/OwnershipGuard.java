@@ -87,7 +87,12 @@ public class OwnershipGuard implements HandlerInterceptor {
      */
     private static final Set<String> PUBLIC_COACH_READS = Set.of(
             "", "packages", "ratings", "package-ratings", "pricing", "classes",
-            "working-hours", "availability", "session-types", "certifications");
+            "working-hours", "availability", "session-types", "certifications",
+            // Shown on the profile a client is deciding from, and every photo
+            // in it was published with the client's consent confirmed. Only
+            // ever a read — isPublicRead is gated on the method, so adding and
+            // deleting are still the coach's alone.
+            "portfolio");
 
     /** The same for gyms — what a client needs in order to choose one. */
     private static final Set<String> PUBLIC_GYM_READS = Set.of(

@@ -138,8 +138,20 @@ public final class RolePolicy {
             rule("GET /api/coaches/*/classes", ANY),
             rule("GET /api/coaches/*/working-hours", ANY),
             rule("GET /api/coaches/*/availability", ANY),
+            // US-43a — the same list including already-taken slots, so a client
+            // can join the waitlist for one. Client-facing, and it needs its own
+            // rule: the pattern above matches one segment, so without this the
+            // "/**" catch-all below claimed it for COACH and the client's
+            // "Book a Session" panel answered 403 for everybody. Found by
+            // driving the screen (§6p).
+            rule("GET /api/coaches/*/availability/all", ANY),
             rule("GET /api/coaches/*/session-types", ANY),
             rule("GET /api/coaches/*/certifications", ANY),
+            // The coach's own before/after photos, shown on the profile a
+            // client is deciding from. Reads only — adding and deleting stay
+            // with the coach, under the catch-all below. Also found by driving
+            // the screen (§6p).
+            rule("GET /api/coaches/*/portfolio", ANY),
             // Everything else under a coach — earnings, pending payments,
             // templates, every write — is that coach's own.
             rule("/api/coaches/**", COACH),
@@ -238,6 +250,13 @@ public final class RolePolicy {
             rule("GET /api/disputes/booking/*", ANY),
             rule("PATCH /api/disputes/*/redeem", CLIENT),
             rule("POST /api/payments", CLIENT),
+            // The gateway's callback. ANY rather than a role because the caller
+            // is not an account at all — it arrives unauthenticated, which
+            // RoleGuard leaves to the route rules (SecurityConfig permits it),
+            // and its credential is the signature over the body. Spelled out
+            // rather than left to the /api/payments/** default below so that
+            // "this endpoint is deliberately open" is a decision on the record.
+            rule("POST /api/payments/webhook", ANY),
             rule("GET /api/payments/booking/*", ANY),
             rule("POST /api/penalty-charges/*/appeals", ANY),
             rule("GET /api/penalty-charges/*/appeals", ANY),
