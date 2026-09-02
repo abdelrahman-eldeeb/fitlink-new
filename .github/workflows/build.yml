@@ -1,0 +1,41 @@
+# Does the frontend compile?
+#
+# That is the whole of what this can ask, because there are no frontend tests.
+# `npm run build` is `tsc && vite build`, and tsconfig sets noEmit, so the first
+# half is a pure typecheck and the second proves the bundle actually assembles.
+# Run as the one script rather than as two steps, so this file cannot drift from
+# what a developer runs locally.
+#
+# Worth knowing what a green run here does *not* mean. noUnusedLocals and
+# noUnusedParameters are both off, so dead code compiles happily; nothing
+# renders a component; and no assertion is made about behaviour anywhere. The
+# checks with teeth for this app live on the backend branch — the integration
+# suite, and the call-surface test that resolves every call these screens make
+# through the real RolePolicy.
+name: build
+
+on:
+  push:
+    branches: [frontend]
+  pull_request:
+    branches: [frontend]
+  workflow_dispatch:
+
+jobs:
+  compile:
+    name: typecheck and bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      # ci, not install: it installs exactly the lockfile and fails if
+      # package.json and the lock have diverged, which is a thing worth failing
+      # on rather than silently resolving.
+      - run: npm ci
+
+      - run: npm run build
