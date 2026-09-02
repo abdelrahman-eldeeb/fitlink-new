@@ -27,7 +27,9 @@ and §6x. The two that were programmes (10, tests; 11, pagination) are dented,
 not closed — §6y is what changed and what did not. A second sweep afterwards
 found three more, §0.2b; **all three are now fixed — §6z**, including the one
 that was a first-deploy problem rather than a backlog item (no timezone was set
-anywhere).** What each phase closed is §6b–§6t; the
+anywhere). A third sweep on 2026-09-03 asked what is built but unreachable and
+found three more, §0.2c — none fixed, and its closing note is the answer to
+"what next".** What each phase closed is §6b–§6t; the
 honest summary of what is *verified* versus merely *modelled* is
 [SECURITY_REVIEW.md](SECURITY_REVIEW.md), which is the single best thing to read
 before touching anything security-shaped.
@@ -77,7 +79,8 @@ Two shapes are worth carrying into anything you touch here:
 | Doing | Read |
 |---|---|
 | Anything at all | §0.4 traps, §1 setup |
-| Fixing a bug rather than adding a feature | **§0.2a** (9 of 11 fixed) then **§0.2b** (3, all fixed — §6z) |
+| Fixing a bug rather than adding a feature | **§0.2a** (9 of 11 fixed), **§0.2b** (3, all fixed — §6z), then **§0.2c** (3, none fixed) |
+| **Deciding what to build next** | **§0.2c** — it ends with the order, and with why the 360 tour is blocked rather than merely unstarted |
 | Touching booking creation, credit or promo codes | §0.2a 1–5 **first** — each of those paths has a known defect in it |
 | Deploying for the first time | §0.3 **first** — there is a required staging step — and **§6z A**, because the deployment must now set `TZ` or the instance refuses to boot |
 | Wiring Paymob | [PAYMENT_INTEGRATION_READINESS.md](PAYMENT_INTEGRATION_READINESS.md), then §6r |
@@ -765,6 +768,116 @@ was *made to fail first*. For A that is booting without the setting; for C it is
 the query count; for B it is the `EXPLAIN`. §6w records what happens when a
 revert check silently does not revert — it manufactures confidence, which is
 worse than having no check at all.
+
+---
+
+## 0.2c A third sweep, 2026-09-03 — asked "what is built but unreachable?"
+
+§0.2a read the packages the brief never opened. §0.2b asked what the code never
+says. This one asked a third question: **what exists on one side of the wire and
+not the other?** — because two repos that are only checked against each other for
+*role* can drift in every other direction silently.
+
+Same honesty rule. Each finding names the command that found it. **None is
+fixed.** The clean results are recorded too, because the expensive part of a
+sweep is re-deriving what somebody already checked.
+
+### What was checked and found clean
+
+Recorded so nobody spends an afternoon on it again.
+
+- **Every call the frontend makes hits a real endpoint.** All 292 distinct
+  `(method, path)` pairs in `frontend-call-surface.json` resolve against the 320
+  endpoints parsed out of the controllers. Zero dead calls. `FrontendCallSurfaceTest`
+  checks *role*, not *existence*, and the frontend has no tests, so nothing in CI
+  was asking this question — it happens to be clean anyway.
+- **No endpoint takes an owner id nobody checks.** All 38 path variables used by
+  controllers are either handled by `OwnershipGuard` (35 names), routed under
+  `/api/admin/**` where the route rules close them (`appealId`, `issueId`,
+  `promoCodeId`, `specialtyId`, and `publicId` on `QrAdminController`), or checked
+  in the handler itself — `QrHolderController.image` compares
+  `credential.getSubject().getId()` against the `{userId}` in the path. And
+  `longTailAllowed` ends every branch in `false`, so a *known* name on an
+  unlisted route is refused rather than inheriting somebody else's rule.
+- **The §0.2a 1 defect has no siblings.** Every purchase path takes its price
+  from the server: `promoRedemptionService.redeem(..., serverPrice)` in
+  `BookingServiceImpl`, and package / membership / class already did. The
+  request-body money fields that remain are admin setters (revenue share,
+  appeal reversal) and owner-set catalogue prices, which is what they should be.
+- **`X-Request-Id` is sanitised** — length-capped and character-allowlisted in
+  `CorrelationIdFilter`, so §6l's log-injection call-out is closed, not just noted.
+
+### 1. Two complete backend features have no user interface
+
+```bash
+grep -rni "strava\|/api/fitness" ../fitlink--frontend/src   # nothing
+grep -rn  "auth/sessions\|logout-all"  ../fitlink--frontend/src   # nothing
+```
+
+**The Strava integration.** `oauth_accounts` and `fitness_connections`,
+`AbstractOAuth2FitnessProvider`, `StravaProvider`, the OAuth state machine with
+its own replay protection, and four endpoints — `POST /api/fitness/{provider}/connect`,
+`GET /api/fitness/{provider}/callback`, `GET /api/fitness/connections`,
+`DELETE /api/fitness/{provider}`. The frontend does not mention Strava anywhere.
+A whole batch of integration work that no user can reach.
+
+**Session management.** `GET /api/auth/sessions` lists a user's live sessions and
+`POST /api/auth/logout-all` kills them. Neither is called from anywhere. This one
+is security-shaped as well as a feature gap: a user who thinks their account is
+compromised has no way to see their sessions or end them, and finding 2 below is
+why that matters more than it looks.
+
+Whether either was deliberately deferred is not something the code can say — it
+is a question for the project owner, and it is the main input to "what is next".
+
+### 2. A session that is used never expires, and `auth_sessions` is never swept
+
+`AuthSessionService.authenticate` slides the expiry forward on every request:
+
+```java
+session.setExpiresAt(now.plusDays(sessionTtlDays));   // AuthSessionService:115
+```
+
+30 days, sliding, with **no absolute lifetime** — a token used once a month
+stays valid indefinitely — and **nothing ever deletes a row**, so the table
+grows for the life of the deployment. Revocation works and suspension cascades
+correctly; this is about what happens when nobody revokes.
+
+Sliding sessions are a normal choice and this is not a defect on its own. It
+becomes one in combination: no absolute cap, no user-facing session list
+(finding 1), and no sweeper. Any one of the three fixes most of it.
+
+§0.2.6 named two tables that grow unbounded. This is the third, and the only one
+where the rows are credentials.
+
+### 3. A cleanup query exists and nothing calls it
+
+```bash
+grep -rn "deleteExpiredBefore" src/main src/test   # only its own declaration
+```
+
+`OAuthStateRepository.deleteExpiredBefore` is written, correct, and dead —
+`oauth_states` accumulates one row per OAuth attempt forever because nobody
+wired a `@Scheduled` to the sweeper that was already built for it. The
+cheapest finding in any of the three sweeps: a scheduler class of about ten
+lines, following `StaleCashPurchaseSweeper`, and `SchedulerLock` from §6w is
+already there to keep it to one instance.
+
+### What this means for the 360 tour
+
+**The tour is not the next step, and not because something outranks it — because
+it is blocked.** [FILE_SECURITY.md](FILE_SECURITY.md) §5 states it is not
+functional and not tested, and its one hard rule — user-supplied tour assets must
+never be served as same-origin trusted content — cannot be implemented before
+there is somewhere to serve them *from*. §0.2 item 3 is that gap: no file
+storage exists, `StorageProvider` is a seam, and certificates are still URL
+strings. Building the tour before R2 means building the version whose security
+rule cannot be honoured.
+
+So the order that falls out of this sweep is: **3** (ten lines, closes a hole
+somebody already wrote the fix for), then **1** — which is a product question
+rather than an engineering one, and the only one of these that adds anything a
+user can see — then **2**, then file storage, and the tour after it.
 
 ---
 
