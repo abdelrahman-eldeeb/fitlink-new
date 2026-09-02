@@ -38,6 +38,7 @@ import java.util.List;
 class PenaltyAppealServiceImpl implements PenaltyAppealService {
 
     private final PenaltyAppealRepository penaltyAppealRepository;
+    private final com.example.fitlink.payment.service.EarningsCreditService earningsCreditService;
     private final PenaltyChargeRepository penaltyChargeRepository;
     private final UserRepository userRepository;
     private final ClientProfileRepository clientProfileRepository;
@@ -135,12 +136,13 @@ class PenaltyAppealServiceImpl implements PenaltyAppealService {
         return toResponse(saved);
     }
 
+    /** Every arm moves a balance by a delta, so every arm goes through the one
+     *  primitive that does that in the database — see §0.2a 2. */
     private void creditBack(PenaltyCharge charge, BigDecimal amount) {
         switch (charge.getPayerType()) {
             case CLIENT -> {
                 ClientProfile client = charge.getClient();
-                client.setCreditBalance(client.getCreditBalance().add(amount));
-                clientProfileRepository.save(client);
+                earningsCreditService.moveClient(client, amount);
 
                 // A late-cancellation fee was credited to the counterparty when it
                 // was charged, so reversing it has to take that compensation back
@@ -148,8 +150,7 @@ class PenaltyAppealServiceImpl implements PenaltyAppealService {
                 // the coach/gym here is the beneficiary, never the payer.
                 if (charge.getCoach() != null) {
                     CoachProfile beneficiary = charge.getCoach();
-                    beneficiary.setCreditBalance(beneficiary.getCreditBalance().subtract(amount));
-                    coachProfileRepository.save(beneficiary);
+                    earningsCreditService.moveCoach(beneficiary, amount.negate());
                     // Money leaving a balance with no explanation is the one
                     // change nobody should have to discover for themselves.
                     notificationService.notify(beneficiary.getUser().getId(),
@@ -161,8 +162,7 @@ class PenaltyAppealServiceImpl implements PenaltyAppealService {
                 }
                 if (charge.getGym() != null) {
                     Gym beneficiary = charge.getGym();
-                    beneficiary.setCreditBalance(beneficiary.getCreditBalance().subtract(amount));
-                    gymRepository.save(beneficiary);
+                    earningsCreditService.moveGym(beneficiary, amount.negate());
                     notificationService.notify(beneficiary.getManager().getId(),
                             "Compensation reversed",
                             "A late-cancellation fee you were compensated for was appealed "
@@ -173,13 +173,11 @@ class PenaltyAppealServiceImpl implements PenaltyAppealService {
             }
             case COACH -> {
                 CoachProfile coach = charge.getCoach();
-                coach.setCreditBalance(coach.getCreditBalance().add(amount));
-                coachProfileRepository.save(coach);
+                earningsCreditService.moveCoach(coach, amount);
             }
             case GYM -> {
                 Gym gym = charge.getGym();
-                gym.setCreditBalance(gym.getCreditBalance().add(amount));
-                gymRepository.save(gym);
+                earningsCreditService.moveGym(gym, amount);
             }
         }
     }

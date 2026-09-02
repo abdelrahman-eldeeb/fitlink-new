@@ -58,7 +58,8 @@ class ReferralServiceImpl implements ReferralService {
                 .orElse(null);
         if (referrer == null || referrer.getId().equals(newClient.getId())) return;
 
-        referrer.setLoyaltyPoints(referrer.getLoyaltyPoints() + REFERRAL_POINTS_AWARD);
+        // Atomic, like every other points award — see §0.2a 4.
+        clientProfileRepository.addToLoyaltyPoints(referrer.getId(), REFERRAL_POINTS_AWARD);
         clientProfileRepository.save(referrer);
 
         String promoCode;

@@ -22,8 +22,8 @@ Two repos: a Spring Boot backend and a React frontend (§1).
 There is no "next task" waiting in it. There *is* a next task waiting outside
 it: an audit on 2026-09-02 read the packages the brief never opened and found
 eleven live defects, three of them exploitable by an ordinary authenticated
-client. They are §0.2a. **The three exploitable ones are now fixed (§6u); the
-other eight are not.** What each phase closed is §6b–§6t; the
+client. They are §0.2a. **Five are now fixed — the three exploitable ones
+(§6u) and the two balance races (§6v). The other six are not.** What each phase closed is §6b–§6t; the
 honest summary of what is *verified* versus merely *modelled* is
 [SECURITY_REVIEW.md](SECURITY_REVIEW.md), which is the single best thing to read
 before touching anything security-shaped.
@@ -104,8 +104,8 @@ Heads are deliberately described rather than named: a pinned SHA in this table
 is wrong the first time anyone commits, and `git log --oneline -1` is right
 every time.
 
-**Tests: 340 unit + 41 integration, 0 failures.** The nine new integration
-tests are the Phase 1 audit fixes (§6u).
+**Tests: 340 unit + 48 integration, 0 failures.** The sixteen new integration
+tests are the audit fixes — nine in §6u, seven in §6v.
 
 ```bash
 JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw test          # ~10s, no database
@@ -232,7 +232,7 @@ what would bite first.
 
 ---
 
-## 0.2a Defects found by audit, 2026-09-02 — 3 of 11 fixed
+## 0.2a Defects found by audit, 2026-09-02 — 5 of 11 fixed
 
 §0.2 is work *not started*. This section is different: it is a list of things
 that are **wrong in code that already shipped**, found by reading the packages
@@ -251,19 +251,23 @@ directly.
 
 Ordered by what would cost most if it went to production unchanged.
 
-**Findings 1, 3 and 5 — the three an ordinary authenticated client could
-exploit — were fixed on 2026-09-02. §6u is what was done and how it was
-proved.** They are left in place below rather than deleted, because the
+**Five are fixed, all on 2026-09-02: the three an ordinary authenticated
+client could exploit (§6u) and the two lost-update races on the balance ledger
+(§6v).** They are left in place below rather than deleted, because the
 description of a defect is the only thing that explains why the code guards
-against it; each now opens with what closed it. Findings 2, 4 and 6–11 are
-untouched.
+against it; each now says what closed it. Findings 6–11 are untouched.
+
+> **Finding 2 was upgraded from *traced* to *reproduced* along the way.** The
+> preamble above says nothing here was demonstrated. That is no longer true of
+> 2: `BalanceLostUpdateIT` shows a coach owed 400.00 receiving 200.00 against
+> the unfixed code. The rest of the open findings are still read-and-traced.
 
 | # | State |
 |---|---|
 | 1 booking price | **Fixed** — §6u |
-| 2 balances unlocked | Open — the largest, and needs a decision |
+| 2 balances unlocked | **Fixed** — §6v |
 | 3 credit double-spend | **Fixed** — §6u |
-| 4 loyalty points | Open — same root cause as 2 |
+| 4 loyalty points | **Fixed** — §6v |
 | 5 promo redemption | **Fixed** — §6u, migration `phase_ap` |
 | 6 no bean validation | Open |
 | 7 409 for bad input | Open |
@@ -308,7 +312,7 @@ Fix: resolve the price server-side from the slot's coach and delivery mode, and
 either drop the request field or accept it only as a client-side estimate to
 compare against and reject on mismatch.
 
-### 2. Coach, gym and client credit balances have no lost-update protection
+### 2. Coach, gym and client credit balances have no lost-update protection — FIXED (§6v)
 
 **`payment/service/EarningsCreditService.java:53–82`, and ~20 further
 `setCreditBalance` sites across `penalty`, `booking`, `schedule`.**
@@ -348,7 +352,7 @@ EGP books two 100 EGP sessions and ends at 0 rather than −100.
 with the comment *"both slip through."* Booking did not get the same
 treatment. One-line fix.
 
-### 4. Loyalty points have the same shape, twice
+### 4. Loyalty points have the same shape, twice — FIXED (§6v)
 
 **`loyalty/service/LoyaltyPerkServiceImpl.java:107–130`.**
 
@@ -484,8 +488,10 @@ later; worth knowing before the first real dataset rather than after.
 ### If you only fix some of these
 
 ~~1, 3 and 5 are exploitable by an ordinary authenticated client today and are
-small, local fixes.~~ **Done — §6u.** 2 is the largest and needs a decision (row lock versus
-`@Version` versus a real ledger table) rather than a patch. 9 is five lines.
+small, local fixes.~~ **Done — §6u.** ~~2 is the largest and needs a decision (row lock versus
+`@Version` versus a real ledger table) rather than a patch.~~ **Done — §6v, and
+the answer was neither: a delta for plain movement, a row lock only where the
+new balance depends on the old.** 9 is five lines.
 6 and 7 are broad but mechanical. 8 is already inside the Redis decision in
 §0.2.5. 10 and 11 are programmes of work, not fixes.
 
@@ -2265,7 +2271,120 @@ and the two tests send no price estimate, because neither has an opinion about
 money. Worth remembering when writing the next booking test: **a fixture coach
 must be priced, or every booking through it fails.**
 
-**Tests: 340 unit + 41 integration, 0 failures.** Nothing else changed.
+**Tests at the end of this phase: 340 unit + 41 integration, 0 failures.**
+Nothing else changed.
+
+
+### 6v. Phase 2 of the audit fixes (2026-09-02) — §0.2a 2 and 4
+
+The balance ledger. No migration: this is entirely about how the existing
+columns are written.
+
+**First, an upgrade to what §0.2a claimed.** Finding 2 was *read and traced*.
+It is now *reproduced*: `BalanceLostUpdateIT` releases two held payments for one
+coach at once against the unfixed code and the coach ends on **200.00 where
+400.00 was owed**. Half the money, gone, with no error anywhere. The gym case is
+the same. Nothing in the previous suite could see it — the escrow tests race
+eight releases of *one* payment and are saved by a conditional UPDATE on the
+**payment row**, and two different payments never contend for that row.
+
+#### Two shapes, two primitives
+
+The twenty-odd mutation sites are not all the same problem, and using one answer
+for both would have been wrong:
+
+| Shape | Example | Primitive |
+|---|---|---|
+| **Plain delta** — new value does not depend on the old | credit a coach their share | `UPDATE … SET credit_balance = credit_balance + :delta` |
+| **Check-then-act** — new value is computed *from* the old | "pay out everything", "clear what is owed" | `findByIdForUpdate` row lock |
+
+A delta cannot express "set it to zero and tell me what it was", and a lock is
+heavier than a delta needs. The split is the design.
+
+**All delta movement now goes through one place.** `EarningsCreditService` grew
+`moveCoach` / `moveGym` / `moveClient`, and `penalty`, `appeal`, `schedule`,
+`reschedule`, `dispute`, `suspension` and `booking` call those instead of each
+writing `setCreditBalance(getCreditBalance().add(…))` for themselves. The client
+side is in there too — a client's balance is not an "earning", but it is the
+same column with the same race, and a second primitive would have drifted.
+
+> **The `refresh` is not decoration.** A bulk update leaves the entity holding
+> the old figure, and nothing in this application is `@DynamicUpdate` — so a
+> later flush that dirties that entity on *any* field writes every column,
+> including the stale balance, straight back over the update. Refreshing inside
+> the primitive means no caller can reintroduce the bug from a distance. This is
+> the same family as the §4 detached-entity trap.
+
+**Six methods take a lock instead**: `payOff`, `payOffCoach`, `payOffGym`,
+`redeemCoachCredit`, `redeemGymCredit`, `redeemClientCredit`. `redeemPaysOutOnce`
+shows why — unlocked, two concurrent cash-outs each pay out the **whole**
+balance. The lock must be the first touch of the row in the transaction, because
+a `FOR UPDATE` on a row the persistence context already holds takes the lock and
+hands back the cached copy; the repository javadoc says so at each one.
+
+#### Loyalty (§0.2a 4)
+
+Same two shapes. Awards are deltas (`addToLoyaltyPoints`); `LoyaltyPerkServiceImpl.redeem`
+is check-then-act and takes two locks — the perk, for its `redemptionLimit`, and
+the client, for their points. `awardForGymEntry` also picked up the
+`@Transactional` its four siblings had, which was latent rather than broken: its
+one caller is transactional, but `award` reads a lazy association, so the first
+caller to reach it outside a transaction would have got a
+`LazyInitializationException`.
+
+#### A test that did not prove what it looked like it proved
+
+Worth recording, because it nearly went in as-is.
+
+`pointsCannotBeSpentTwice` races two redemptions of **one** perk by a client with
+exactly one perk's worth of points, and passes. It looks like it proves the
+client lock. **It does not** — both redemptions contend for the same *perk* row,
+so the perk lock serialises them and the test stays green with the client lock
+removed entirely. That was found by reverting, not by reading.
+
+The case that earns the client lock is one client redeeming **two different**
+perks at once: two perk rows, two locks, nothing serialising them but the
+client's own row. `pointsCannotBeSpentAcrossTwoPerks` is that test, and without
+the client lock it hands out two perks for one perk's worth of points and leaves
+the client on **-100**.
+
+The general lesson, and it applies to the rest of §0.2a: *a concurrency test
+passing tells you the scenario is safe, not that the guard you just added is the
+thing making it safe.* Revert the specific guard, not just any guard.
+
+#### Verification
+
+Every fix reverted in turn:
+
+| Revert | What failed |
+|---|---|
+| `moveCoach`/`moveGym` back to read-modify-write | `twoPaymentsOneCoach`, `twoCreditsOneGym` — **200.00 of 400.00** |
+| `lockCoach` → `findCoach` in `redeemCoachCredit` | `redeemPaysOutOnce` — **two full payouts** |
+| client lock in `LoyaltyPerkServiceImpl.redeem` | `pointsCannotBeSpentAcrossTwoPerks` — **two perks, one perk's points** |
+| `addToLoyaltyPoints` back to read-modify-write | `twoAwardsOneClient` — **5 points where 10 were earned** |
+
+`PenaltyLedgerTest` needed rewriting rather than restubbing. It asserted the
+transfer invariant by reading the two entity balances, and the arithmetic has
+moved into a collaborator — so it now asserts the equal-and-opposite
+*movements*, which is what that layer is actually responsible for, and the
+arithmetic itself is asserted against a real database in `BalanceLostUpdateIT`.
+One trap in doing that: `eq(new BigDecimal("-100.00"))` does not match
+`-100.0000`, because `BigDecimal.equals` is scale-sensitive. Compare captured
+values with `isEqualByComparingTo`.
+
+**Tests: 340 unit + 48 integration, 0 failures.**
+
+#### What is still open in this area
+
+Every remaining `setCreditBalance` in the codebase is one of the six locked
+check-then-act methods, the platform account (already locked), the booking credit
+spend (locked in §6u) or the perk redemption (locked here) — checked by grep, and
+worth re-running that grep after any change here.
+
+The eventual destination is still an append-only ledger table where the balance
+is a sum rather than a column (§0.2a 2 listed it as option (c)). That would also
+give the audit trail in §0.2.7 somewhere to live. Not needed now, and a much
+bigger change than this one.
 
 ---
 

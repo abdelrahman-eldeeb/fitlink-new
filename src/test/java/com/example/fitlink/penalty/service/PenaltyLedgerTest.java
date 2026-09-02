@@ -40,6 +40,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.ArgumentMatchers.eq;
 
 /**
  * The penalty ledger: a signed balance, where negative means owed.
@@ -74,6 +77,8 @@ class PenaltyLedgerTest {
     @Mock private CoachProfileRepository coachProfileRepository;
     @Mock private GymRepository gymRepository;
     @Mock private NotificationService notificationService;
+    /** Where the balance actually moves since §6v — see the class javadoc. */
+    @Mock private com.example.fitlink.payment.service.EarningsCreditService earningsCreditService;
     @InjectMocks private PenaltyServiceImpl penaltyService;
 
     private ClientProfile client(String balance) {
@@ -109,9 +114,14 @@ class PenaltyLedgerTest {
             penaltyService.chargeForLateBookingCancellation(lateBooking(co, c, "200.00"));
 
             // 50% of 200 — the rate is a constant on the service.
-            assertThat(c.getCreditBalance()).isEqualByComparingTo(new BigDecimal("-100.00"));
-            assertThat(co.getCreditBalance()).isEqualByComparingTo(new BigDecimal("100.00"));
-            assertThat(c.getCreditBalance().add(co.getCreditBalance()))
+            ArgumentCaptor<BigDecimal> out = ArgumentCaptor.forClass(BigDecimal.class);
+            ArgumentCaptor<BigDecimal> in  = ArgumentCaptor.forClass(BigDecimal.class);
+            verify(earningsCreditService).moveClient(eq(c), out.capture());
+            verify(earningsCreditService).moveCoach(eq(co), in.capture());
+
+            assertThat(out.getValue()).isEqualByComparingTo(new BigDecimal("-100.00"));
+            assertThat(in.getValue()).isEqualByComparingTo(new BigDecimal("100.00"));
+            assertThat(out.getValue().add(in.getValue()))
                     .as("a transfer must sum to zero across the two parties")
                     .isEqualByComparingTo(BigDecimal.ZERO);
         }
@@ -125,8 +135,21 @@ class PenaltyLedgerTest {
             penaltyService.chargeForLateBookingCancellation(lateBooking(co, c, "200.00"));
             penaltyService.chargeForLateBookingCancellation(lateBooking(co, c, "200.00"));
 
-            assertThat(c.getCreditBalance()).isEqualByComparingTo(new BigDecimal("-200.00"));
-            assertThat(co.getCreditBalance()).isEqualByComparingTo(new BigDecimal("200.00"));
+            // Two charges, so two equal movements each way. That they ADD UP on
+            // the row is the database's job and is asserted in BalanceLostUpdateIT.
+            //
+            // Compared by value, not with eq(): BigDecimal.equals is
+            // scale-sensitive and the rate multiply produces -100.0000, which is
+            // the same number as -100.00 and a different object.
+            ArgumentCaptor<BigDecimal> out = ArgumentCaptor.forClass(BigDecimal.class);
+            ArgumentCaptor<BigDecimal> in  = ArgumentCaptor.forClass(BigDecimal.class);
+            verify(earningsCreditService, times(2)).moveClient(eq(c), out.capture());
+            verify(earningsCreditService, times(2)).moveCoach(eq(co), in.capture());
+
+            assertThat(out.getAllValues())
+                    .allSatisfy(v -> assertThat(v).isEqualByComparingTo(new BigDecimal("-100.00")));
+            assertThat(in.getAllValues())
+                    .allSatisfy(v -> assertThat(v).isEqualByComparingTo(new BigDecimal("100.00")));
         }
 
         @Test
@@ -134,6 +157,12 @@ class PenaltyLedgerTest {
         void positiveBalanceAbsorbsIt() {
             ClientProfile c = client("150.00");
             CoachProfile co = coach("0.00");
+            // The service no longer does the arithmetic, so stand in for the
+            // database and apply it, then let hasUnpaidBalance read the result.
+            doAnswer(inv -> {
+                c.setCreditBalance(c.getCreditBalance().add(inv.getArgument(1)));
+                return null;
+            }).when(earningsCreditService).moveClient(eq(c), any());
             when(clientProfileRepository.findById(3L)).thenReturn(Optional.of(c));
 
             penaltyService.chargeForLateBookingCancellation(lateBooking(co, c, "200.00"));
@@ -161,8 +190,8 @@ class PenaltyLedgerTest {
 
             penaltyService.chargeForLateBookingCancellation(early);
 
-            assertThat(c.getCreditBalance()).isEqualByComparingTo(BigDecimal.ZERO);
-            assertThat(co.getCreditBalance()).isEqualByComparingTo(BigDecimal.ZERO);
+            verify(earningsCreditService, never()).moveClient(any(), any());
+            verify(earningsCreditService, never()).moveCoach(any(), any());
         }
 
         @Test
@@ -175,7 +204,7 @@ class PenaltyLedgerTest {
 
             penaltyService.chargeForLateBookingCancellation(b);
 
-            assertThat(c.getCreditBalance()).isEqualByComparingTo(BigDecimal.ZERO);
+            verify(earningsCreditService, never()).moveClient(any(), any());
         }
 
         @Test
@@ -188,7 +217,7 @@ class PenaltyLedgerTest {
 
             penaltyService.chargeForLateBookingCancellation(b);
 
-            assertThat(c.getCreditBalance()).isEqualByComparingTo(BigDecimal.ZERO);
+            verify(earningsCreditService, never()).moveClient(any(), any());
         }
 
         @Test
@@ -199,7 +228,7 @@ class PenaltyLedgerTest {
 
             penaltyService.chargeForLateBookingCancellation(lateBooking(co, c, "0.00"));
 
-            assertThat(c.getCreditBalance()).isEqualByComparingTo(BigDecimal.ZERO);
+            verify(earningsCreditService, never()).moveClient(any(), any());
         }
     }
 
@@ -208,7 +237,9 @@ class PenaltyLedgerTest {
     class PayOff {
 
         private void stubClient(ClientProfile c) {
+            // payOff/redeem take the row lock now, so stub the locked lookup too.
             when(clientProfileRepository.findById(3L)).thenReturn(Optional.of(c));
+            when(clientProfileRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(c));
             when(penaltyChargeRepository.findByClientIdAndPaidFalse(3L))
                     .thenReturn(List.of(PenaltyCharge.builder().id(1L).paid(false).build()));
         }
@@ -279,6 +310,7 @@ class PenaltyLedgerTest {
         @DisplayName("only a negative balance is a debt")
         void negativeIsDebt() {
             when(clientProfileRepository.findById(3L)).thenReturn(Optional.of(client("-0.01")));
+            when(clientProfileRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(client("-0.01")));
             assertThat(penaltyService.hasUnpaidBalance(3L)).isTrue();
         }
 
@@ -286,6 +318,7 @@ class PenaltyLedgerTest {
         @DisplayName("zero is not a debt")
         void zeroIsNotDebt() {
             when(clientProfileRepository.findById(3L)).thenReturn(Optional.of(client("0.00")));
+            when(clientProfileRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(client("0.00")));
             assertThat(penaltyService.hasUnpaidBalance(3L)).isFalse();
         }
 
@@ -293,6 +326,7 @@ class PenaltyLedgerTest {
         @DisplayName("a coach can owe too, and it is read off the same signed balance")
         void coachCanOwe() {
             when(coachProfileRepository.findById(1L)).thenReturn(Optional.of(coach("-50.00")));
+            when(coachProfileRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(coach("-50.00")));
             assertThat(penaltyService.coachHasUnpaidBalance(1L)).isTrue();
         }
 

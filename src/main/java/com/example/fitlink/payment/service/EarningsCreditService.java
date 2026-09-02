@@ -5,6 +5,7 @@ import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.gym.repository.GymRepository;
 import com.example.fitlink.platform.model.PlatformAccount;
 import com.example.fitlink.platform.repository.PlatformAccountRepository;
+import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.CoachProfileRepository;
 import lombok.RequiredArgsConstructor;
@@ -44,16 +45,19 @@ import java.math.BigDecimal;
 public class EarningsCreditService {
 
     private final CoachProfileRepository coachProfileRepository;
+    private final com.example.fitlink.user.repository.ClientProfileRepository clientProfileRepository;
     private final GymRepository gymRepository;
     private final PlatformAccountRepository platformAccountRepository;
     private final CreditNotifier creditNotifier;
+
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
 
     /** Adds an earning to the coach's balance. No-op for a nil/zero amount —
      *  an independent coach's class share, a free session, a prepaid booking. */
     public void creditCoach(CoachProfile coach, BigDecimal amount, String reason) {
         if (coach == null || isNothing(amount)) return;
-        coach.setCreditBalance(coach.getCreditBalance().add(amount));
-        coachProfileRepository.save(coach);
+        moveCoach(coach, amount);
         creditNotifier.credited(coach.getUser().getId(), amount, reason);
     }
 
@@ -61,25 +65,68 @@ public class EarningsCreditService {
      *  independent (no gym to pay) or the cut worked out to nothing. */
     public void creditGym(Gym gym, BigDecimal amount, String reason) {
         if (gym == null || isNothing(amount)) return;
-        gym.setCreditBalance(gym.getCreditBalance().add(amount));
-        gymRepository.save(gym);
+        moveGym(gym, amount);
         creditNotifier.credited(gym.getManager().getId(), amount, reason);
     }
 
     /** Takes an earning back out when the client is refunded. */
     public void debitCoach(CoachProfile coach, BigDecimal amount, String reason) {
         if (coach == null || isNothing(amount)) return;
-        coach.setCreditBalance(coach.getCreditBalance().subtract(amount));
-        coachProfileRepository.save(coach);
+        moveCoach(coach, amount.negate());
         creditNotifier.debited(coach.getUser().getId(), amount, reason);
     }
 
     /** Takes a gym's cut back out when the client is refunded. */
     public void debitGym(Gym gym, BigDecimal amount, String reason) {
         if (gym == null || isNothing(amount)) return;
-        gym.setCreditBalance(gym.getCreditBalance().subtract(amount));
-        gymRepository.save(gym);
+        moveGym(gym, amount.negate());
         creditNotifier.debited(gym.getManager().getId(), amount, reason);
+    }
+
+    /**
+     * The one place a coach's or a gym's balance moves, and the reason all four
+     * methods above are three lines long.
+     *
+     * <p>These used to be {@code setCreditBalance(getCreditBalance().add(...))}
+     * on an entity the caller had loaded — a read-modify-write with no row lock
+     * and no {@code @Version} behind it. Two payments settling for one coach at
+     * the same moment both read the same starting balance and one credit was
+     * lost. {@code BalanceLostUpdateIT} reproduces exactly that, and it is worth
+     * knowing that no existing test could: the escrow suite races eight releases
+     * of ONE payment, and what saves it is a conditional UPDATE on the payment
+     * row. Two DIFFERENT payments never contend for that row.
+     *
+     * <p>The arithmetic now happens in the database. The {@code refresh} is not
+     * decoration: a bulk update leaves the entity holding the old figure, and
+     * this application has no {@code @DynamicUpdate}, so any later flush that
+     * dirties the entity on <em>any</em> field would write every column —
+     * including the stale balance — straight back over the update. Refreshing
+     * here means no caller can reintroduce the bug from a distance.
+     */
+    public void moveCoach(CoachProfile coach, BigDecimal delta) {
+        if (coach == null || isNothing(delta)) return;
+        coachProfileRepository.addToCreditBalance(coach.getId(), delta);
+        entityManager.refresh(coach);
+    }
+
+    public void moveGym(Gym gym, BigDecimal delta) {
+        if (gym == null || isNothing(delta)) return;
+        gymRepository.addToCreditBalance(gym.getId(), delta);
+        entityManager.refresh(gym);
+    }
+
+    /**
+     * The client's side of the same ledger.
+     *
+     * <p>Not an "earning" — a client's balance moves on a penalty, a refund or a
+     * class the gym cancelled — but it is the same column with the same race, so
+     * it belongs behind the same primitive rather than growing a second one that
+     * drifts. {@code penalty} and {@code schedule} are the callers.
+     */
+    public void moveClient(ClientProfile client, BigDecimal delta) {
+        if (client == null || isNothing(delta)) return;
+        clientProfileRepository.addToCreditBalance(client.getId(), delta);
+        entityManager.refresh(client);
     }
 
     /**

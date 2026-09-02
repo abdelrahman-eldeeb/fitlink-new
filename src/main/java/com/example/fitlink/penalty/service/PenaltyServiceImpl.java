@@ -58,6 +58,7 @@ public class PenaltyServiceImpl implements PenaltyService {
     private final ClientPackageRepository clientPackageRepository;
     private final WorkoutPlanRepository workoutPlanRepository;
     private final SessionPricingResolver sessionPricing;
+    private final com.example.fitlink.payment.service.EarningsCreditService earningsCreditService;
     private final ClientProfileRepository clientProfileRepository;
     private final CoachProfileRepository coachProfileRepository;
     private final GymRepository gymRepository;
@@ -130,21 +131,17 @@ public class PenaltyServiceImpl implements PenaltyService {
                                    String notificationTitle, String notificationBody,
                                    String messageKey, java.util.Map<String, String> params) {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) return null;
-        client.setCreditBalance(client.getCreditBalance().subtract(amount));
-        clientProfileRepository.save(client);
+        // Through EarningsCreditService rather than set-then-save: the balance
+        // is moved by the database, because two of these landing on one coach at
+        // once used to lose one of them (§0.2a 2, BalanceLostUpdateIT).
+        earningsCreditService.moveClient(client, amount.negate());
 
         // The fee exists to compensate whoever lost the slot, so the same amount
         // moves across to them — a coach for a booking, the gym for a class.
         // Without this the charge was only ever a debit and the "to compensate
         // you" notification was not backed by any actual credit.
-        if (coach != null) {
-            coach.setCreditBalance(coach.getCreditBalance().add(amount));
-            coachProfileRepository.save(coach);
-        }
-        if (gym != null) {
-            gym.setCreditBalance(gym.getCreditBalance().add(amount));
-            gymRepository.save(gym);
-        }
+        earningsCreditService.moveCoach(coach, amount);
+        earningsCreditService.moveGym(gym, amount);
 
         penaltyChargeRepository.save(PenaltyCharge.builder()
                 .client(client)
@@ -243,11 +240,8 @@ public class PenaltyServiceImpl implements PenaltyService {
                 coach, sessionPricing.sessionTypeIdFor(DeliveryMode.ONLINE));
         if (amount == null || amount.signum() <= 0) return;
 
-        coach.setCreditBalance(coach.getCreditBalance().subtract(amount));
-        coachProfileRepository.save(coach);
-
-        client.setCreditBalance(client.getCreditBalance().add(amount));
-        clientProfileRepository.save(client);
+        earningsCreditService.moveCoach(coach, amount.negate());
+        earningsCreditService.moveClient(client, amount);
 
         penaltyChargeRepository.save(PenaltyCharge.builder()
                 .client(client)
@@ -295,8 +289,7 @@ public class PenaltyServiceImpl implements PenaltyService {
     @Transactional
     public void chargeCoachForCancellation(Booking booking) {
         CoachProfile coach = booking.getCoach();
-        coach.setCreditBalance(coach.getCreditBalance().subtract(COACH_CANCELLATION_PENALTY));
-        coachProfileRepository.save(coach);
+        earningsCreditService.moveCoach(coach, COACH_CANCELLATION_PENALTY.negate());
 
         penaltyChargeRepository.save(PenaltyCharge.builder()
                 .client(booking.getClient())
@@ -319,8 +312,7 @@ public class PenaltyServiceImpl implements PenaltyService {
         if (!CancellationWindow.isWithinPenaltyWindow(classStart)) return;
 
         Gym gym = schedule.getGym();
-        gym.setCreditBalance(gym.getCreditBalance().subtract(GYM_CLASS_DEACTIVATION_PENALTY));
-        gymRepository.save(gym);
+        earningsCreditService.moveGym(gym, GYM_CLASS_DEACTIVATION_PENALTY.negate());
 
         penaltyChargeRepository.save(PenaltyCharge.builder()
                 .payerType(PenaltyPayerType.GYM)
@@ -363,7 +355,12 @@ public class PenaltyServiceImpl implements PenaltyService {
     @Override
     @Transactional
     public PenaltyBalanceResponse payOffCoach(Long coachProfileId, String paymobTransactionId) {
-        CoachProfile coach = findCoach(coachProfileId);
+        // Locked, not merely loaded: the new balance is computed FROM the old
+        // one, so this is check-then-act and a delta cannot express it. Two
+        // concurrent redemptions would otherwise each pay out the whole
+        // balance. See the repository method for why it must be the first
+        // touch of the row in this transaction.
+        CoachProfile coach = lockCoach(coachProfileId);
         BigDecimal owed = amountOwed(coach.getCreditBalance());
         settleUnpaid(penaltyChargeRepository.findByCoachIdAndPaidFalse(coachProfileId));
         coach.setCreditBalance(coach.getCreditBalance().max(BigDecimal.ZERO));
@@ -377,8 +374,12 @@ public class PenaltyServiceImpl implements PenaltyService {
     @Override
     @Transactional
     public PenaltyBalanceResponse payOffGym(Long gymId, String paymobTransactionId) {
-        Gym gym = gymRepository.findById(gymId)
-                .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + gymId));
+        // Locked, not merely loaded: the new balance is computed FROM the old
+        // one, so this is check-then-act and a delta cannot express it. Two
+        // concurrent redemptions would otherwise each pay out the whole
+        // balance. See the repository method for why it must be the first
+        // touch of the row in this transaction.
+        Gym gym = lockGym(gymId);
         BigDecimal owed = amountOwed(gym.getCreditBalance());
         settleUnpaid(penaltyChargeRepository.findByGymIdAndPaidFalse(gymId));
         gym.setCreditBalance(gym.getCreditBalance().max(BigDecimal.ZERO));
@@ -471,7 +472,12 @@ public class PenaltyServiceImpl implements PenaltyService {
     @Override
     @Transactional
     public PenaltyBalanceResponse payOff(Long clientProfileId, String paymobTransactionId) {
-        ClientProfile client = findClient(clientProfileId);
+        // Locked, not merely loaded: the new balance is computed FROM the old
+        // one, so this is check-then-act and a delta cannot express it. Two
+        // concurrent redemptions would otherwise each pay out the whole
+        // balance. See the repository method for why it must be the first
+        // touch of the row in this transaction.
+        ClientProfile client = lockClient(clientProfileId);
         BigDecimal owed = amountOwed(client.getCreditBalance());
         settleUnpaid(penaltyChargeRepository.findByClientIdAndPaidFalse(clientProfileId));
 
@@ -494,7 +500,12 @@ public class PenaltyServiceImpl implements PenaltyService {
     @Override
     @Transactional
     public PenaltyBalanceResponse redeemCoachCredit(Long coachProfileId) {
-        CoachProfile coach = findCoach(coachProfileId);
+        // Locked, not merely loaded: the new balance is computed FROM the old
+        // one, so this is check-then-act and a delta cannot express it. Two
+        // concurrent redemptions would otherwise each pay out the whole
+        // balance. See the repository method for why it must be the first
+        // touch of the row in this transaction.
+        CoachProfile coach = lockCoach(coachProfileId);
         BigDecimal redeemed = requireRedeemable(coach.getCreditBalance());
 
         coach.setCreditBalance(BigDecimal.ZERO);
@@ -509,8 +520,12 @@ public class PenaltyServiceImpl implements PenaltyService {
     @Override
     @Transactional
     public PenaltyBalanceResponse redeemGymCredit(Long gymId) {
-        Gym gym = gymRepository.findById(gymId)
-                .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + gymId));
+        // Locked, not merely loaded: the new balance is computed FROM the old
+        // one, so this is check-then-act and a delta cannot express it. Two
+        // concurrent redemptions would otherwise each pay out the whole
+        // balance. See the repository method for why it must be the first
+        // touch of the row in this transaction.
+        Gym gym = lockGym(gymId);
         BigDecimal redeemed = requireRedeemable(gym.getCreditBalance());
 
         gym.setCreditBalance(BigDecimal.ZERO);
@@ -534,9 +549,12 @@ public class PenaltyServiceImpl implements PenaltyService {
     @Override
     @Transactional
     public PenaltyBalanceResponse redeemClientCredit(Long clientProfileId) {
-        ClientProfile client = clientProfileRepository.findById(clientProfileId)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Client not found: " + clientProfileId));
+        // Locked, not merely loaded: the new balance is computed FROM the old
+        // one, so this is check-then-act and a delta cannot express it. Two
+        // concurrent redemptions would otherwise each pay out the whole
+        // balance. See the repository method for why it must be the first
+        // touch of the row in this transaction.
+        ClientProfile client = lockClient(clientProfileId);
         BigDecimal redeemed = requireRedeemable(client.getCreditBalance());
 
         client.setCreditBalance(BigDecimal.ZERO);
@@ -555,6 +573,23 @@ public class PenaltyServiceImpl implements PenaltyService {
             throw new ConflictException("There is no credit available to redeem.");
         }
         return balance;
+    }
+
+    // ── locked lookups, for the six methods whose new balance depends on the old ──
+
+    private CoachProfile lockCoach(Long coachProfileId) {
+        return coachProfileRepository.findByIdForUpdate(coachProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + coachProfileId));
+    }
+
+    private Gym lockGym(Long gymId) {
+        return gymRepository.findByIdForUpdate(gymId)
+                .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + gymId));
+    }
+
+    private ClientProfile lockClient(Long clientProfileId) {
+        return clientProfileRepository.findByIdForUpdate(clientProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + clientProfileId));
     }
 
     private CoachProfile findCoach(Long coachProfileId) {

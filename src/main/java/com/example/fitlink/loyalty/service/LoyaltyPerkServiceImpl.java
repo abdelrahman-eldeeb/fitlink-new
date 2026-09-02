@@ -104,9 +104,27 @@ class LoyaltyPerkServiceImpl {
         return perkRepository.findActiveOrderByPointCostAsc().stream().map(this::toResponse).toList();
     }
 
+    /**
+     * §0.2a 4. Two locks, for two separate check-then-act races that were both
+     * open here.
+     *
+     * <ul>
+     *   <li>The <b>perk</b> row, because {@code redemptionLimit} is counted and
+     *       then acted on, with nothing in the schema to catch the loser — the
+     *       same shape as the promo codes in §6u.</li>
+     *   <li>The <b>client</b> row, because the points check and the deduction
+     *       were a read-modify-write: a client with exactly enough for one perk
+     *       could redeem it twice at once and go negative. Points buy real
+     *       perks, so this is money-shaped even though it is not money.</li>
+     * </ul>
+     *
+     * <p>Lock order is perk -> client, matching the order the checks are written
+     * in. Nothing else locks both.
+     */
     @Transactional
     LoyaltyPerkRedemptionResponse redeem(Long perkId, Long clientProfileId) {
-        LoyaltyPerk perk = findPerk(perkId);
+        LoyaltyPerk perk = perkRepository.findByIdForUpdate(perkId)
+                .orElseThrow(() -> new ResourceNotFoundException("Perk not found: " + perkId));
         if (!Boolean.TRUE.equals(perk.getIsActive())) {
             throw new ConflictException("This perk is no longer available.");
         }
@@ -115,7 +133,7 @@ class LoyaltyPerkServiceImpl {
             throw new ConflictException("This perk's redemption limit has been reached.");
         }
 
-        ClientProfile client = clientProfileRepository.findById(clientProfileId)
+        ClientProfile client = clientProfileRepository.findByIdForUpdate(clientProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + clientProfileId));
         if (client.getLoyaltyPoints() < perk.getPointCost()) {
             throw new ConflictException("You don't have enough loyalty points for this perk.");

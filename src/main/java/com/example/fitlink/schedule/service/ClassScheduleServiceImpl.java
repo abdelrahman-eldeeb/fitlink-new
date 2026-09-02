@@ -41,6 +41,7 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     private static final BigDecimal FULL_REFUND = new BigDecimal("100");
 
     private final ClassScheduleRepository classScheduleRepository;
+    private final com.example.fitlink.payment.service.EarningsCreditService earningsCreditService;
     private final GymRepository gymRepository;
     private final CoachProfileRepository coachProfileRepository;
     private final ClassRegistrationRepository classRegistrationRepository;
@@ -253,10 +254,9 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
             BigDecimal refund = paymentService.refundPortionOfClassPayment(reg.getId(), FULL_REFUND);
             if (refund.compareTo(BigDecimal.ZERO) > 0) {
                 ClientProfile client = reg.getClient();
-                client.setCreditBalance(client.getCreditBalance().add(refund));
+                earningsCreditService.moveClient(client, refund);
                 creditNotifier.credited(client.getUser().getId(), refund,
                         "\"" + schedule.getClassName() + "\" was cancelled");
-                clientProfileRepository.save(client);
             }
             notificationService.notify(reg.getClient().getUser().getId(), "Class cancelled",
                     "\"" + schedule.getClassName() + "\" was cancelled by the gym. "

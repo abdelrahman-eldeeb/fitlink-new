@@ -316,8 +316,8 @@ public class DisputeServiceImpl implements DisputeService {
                 ? d.getRefundAmount()
                 : amountClientPaid(d);
 
-        client.setCreditBalance(client.getCreditBalance().add(amount));
-        clientProfileRepository.save(client);
+        // §0.2a 2 — moved in the database, not read-modify-write.
+        earningsCreditService.moveClient(client, amount);
         creditNotifier.credited(client.getUser().getId(), amount,
                 "your dispute was resolved in your favour");
 

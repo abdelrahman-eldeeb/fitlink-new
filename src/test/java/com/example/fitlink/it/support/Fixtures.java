@@ -76,6 +76,7 @@ public class Fixtures {
     private final com.example.fitlink.sessiontype.repository.SessionTypeRepository sessionTypeRepository;
     private final com.example.fitlink.sessiontype.repository.CoachSessionPricingRepository coachSessionPricingRepository;
     private final com.example.fitlink.promo.repository.PromoCodeRepository promoCodeRepository;
+    private final com.example.fitlink.loyalty.repository.LoyaltyPerkRepository loyaltyPerkRepository;
     private final com.example.fitlink.promo.repository.PromoCodeRedemptionRepository promoCodeRedemptionRepository;
 
     /** Ids only — see the class javadoc for why. */
@@ -212,9 +213,20 @@ public class Fixtures {
      */
     @Transactional
     public Session paidSession(BigDecimal amount, SettlementStatus settlement) {
+        return paidSessionFor(coach(), amount, settlement, LocalTime.of(10, 0));
+    }
+
+    /**
+     * The same, against a coach the caller already has — the only way to build
+     * two payments that land in ONE balance, which is what a lost update on that
+     * balance needs. {@link #paidSession} mints a fresh coach every time and so
+     * can never produce the case.
+     */
+    @Transactional
+    public Session paidSessionFor(Long coachProfileId, BigDecimal amount,
+                                  SettlementStatus settlement, LocalTime startsAt) {
         Long clientProfileId = client();
-        Long coachProfileId = coach();
-        Long slotId = slot(coachProfileId, 1);
+        Long slotId = slot(coachProfileId, 1, DeliveryMode.IN_PERSON, startsAt);
 
         ClientProfile client = clientProfileRepository.findById(clientProfileId).orElseThrow();
         CoachProfile coach = coachProfileRepository.findById(coachProfileId).orElseThrow();
@@ -304,6 +316,30 @@ public class Fixtures {
                         .sessionType(type)
                         .priceEgp(price)
                         .build());
+    }
+
+    /** A platform-wide perk, priced in points. */
+    @Transactional
+    public Long loyaltyPerk(int pointCost, Integer redemptionLimit) {
+        return loyaltyPerkRepository.save(com.example.fitlink.loyalty.model.LoyaltyPerk.builder()
+                .name("IT Perk " + SEQUENCE.incrementAndGet())
+                .pointCost(pointCost)
+                .redemptionLimit(redemptionLimit)
+                .scope(com.example.fitlink.loyalty.model.LoyaltyPerkScope.PLATFORM)
+                .isActive(true)
+                .build()).getId();
+    }
+
+    @Transactional
+    public void points(Long clientProfileId, int points) {
+        ClientProfile client = clientProfileRepository.findById(clientProfileId).orElseThrow();
+        client.setLoyaltyPoints(points);
+        clientProfileRepository.save(client);
+    }
+
+    @Transactional(readOnly = true)
+    public int loyaltyPoints(Long clientProfileId) {
+        return clientProfileRepository.findById(clientProfileId).orElseThrow().getLoyaltyPoints();
     }
 
     /** Puts spendable credit on a client's ledger. */

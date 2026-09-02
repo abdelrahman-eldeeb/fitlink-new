@@ -20,4 +20,11 @@ public interface LoyaltyPerkRepository extends JpaRepository<LoyaltyPerk, Long> 
 
     @Query("SELECT p FROM LoyaltyPerk p WHERE p.gym.id = :gymId ORDER BY p.createdAt DESC")
     List<LoyaltyPerk> findByGymId(@Param("gymId") Long gymId);
+
+    /** Locked, so "at most redemptionLimit" survives two callers. See
+     *  LoyaltyPerkServiceImpl.redeem. */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("SELECT p FROM LoyaltyPerk p WHERE p.id = :id")
+    java.util.Optional<LoyaltyPerk> findByIdForUpdate(
+            @org.springframework.data.repository.query.Param("id") Long id);
 }

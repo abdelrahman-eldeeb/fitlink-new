@@ -45,6 +45,7 @@ import java.util.List;
 class RescheduleServiceImpl {
 
     private final RescheduleRequestRepository rescheduleRequestRepository;
+    private final com.example.fitlink.payment.service.EarningsCreditService earningsCreditService;
     private final SessionPricingResolver sessionPricing;
     private final ClientProfileRepository clientProfileRepository;
     private final BookingRepository bookingRepository;
@@ -246,8 +247,8 @@ class RescheduleServiceImpl {
                 "reschedule.paymentTaken", java.util.Map.of("amount", String.valueOf(diff), "slot", String.valueOf(label(newSlot))));
         } else {
             BigDecimal refund = diff.negate();
-            client.setCreditBalance(client.getCreditBalance().add(refund));
-            clientProfileRepository.save(client);
+            // §0.2a 2 — moved in the database, not read-modify-write.
+            earningsCreditService.moveClient(client, refund);
             // Never below zero — the DB enforces it, and a negative price would
             // mean the platform owed money on the booking itself.
             booking.setPrice(booking.getPrice() == null

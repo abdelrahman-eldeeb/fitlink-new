@@ -47,6 +47,7 @@ public class BookingServiceImpl implements BookingService {
     static final int STRIKE_THRESHOLD = 3;
 
     private final BookingRepository           bookingRepository;
+    private final com.example.fitlink.payment.service.EarningsCreditService earningsCreditService;
     private final AvailabilitySlotRepository  availabilitySlotRepository;
     private final ClientProfileRepository     clientProfileRepository;
     private final SessionNoteRepository       sessionNoteRepository;
@@ -561,8 +562,8 @@ public class BookingServiceImpl implements BookingService {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) return;
 
         ClientProfile client = booking.getClient();
-        client.setCreditBalance(client.getCreditBalance().add(amount));
-        clientProfileRepository.save(client);
+        // §0.2a 2 — moved in the database, not read-modify-write.
+        earningsCreditService.moveClient(client, amount);
         creditNotifier.credited(client.getUser().getId(), amount,
                 "your cancelled session was refunded");
         // The money went back, so it stops being the coach's earnings too.

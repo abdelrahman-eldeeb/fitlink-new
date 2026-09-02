@@ -30,6 +30,9 @@ public class LoyaltyPointsServiceImpl implements LoyaltyPointsService {
     private final ClientProfileRepository clientProfileRepository;
     private final NotificationService notificationService;
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
     @Override
     @Transactional
     public void awardForCompletedBooking(Long clientProfileId) {
@@ -55,15 +58,29 @@ public class LoyaltyPointsServiceImpl implements LoyaltyPointsService {
     }
 
     @Override
+    @Transactional
     public void awardForGymEntry(Long clientProfileId) {
         award(clientProfileId, POINTS_PER_GYM_ENTRY, "visiting the gym");
     }
 
+    /**
+     * §0.2a 4. This was a read-modify-write on the points column, so two awards
+     * landing together lost one of them. The addition now happens in the
+     * database; the refresh afterwards is what lets the notification below quote
+     * a total that is actually true, and stops a later flush writing the stale
+     * count back over the update.
+     *
+     * <p>{@code awardForGymEntry} was also the only one of the five entry points
+     * without {@code @Transactional}. Its single caller runs inside a
+     * transaction, so it was latent rather than broken — but {@code award} reads
+     * {@code client.getUser()}, a lazy association, so the first caller to reach
+     * it outside one would have got a LazyInitializationException.
+     */
     private void award(Long clientProfileId, int points, String reason) {
         ClientProfile client = clientProfileRepository.findById(clientProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + clientProfileId));
-        client.setLoyaltyPoints(client.getLoyaltyPoints() + points);
-        clientProfileRepository.save(client);
+        clientProfileRepository.addToLoyaltyPoints(clientProfileId, points);
+        entityManager.refresh(client);
 
         notificationService.notify(client.getUser().getId(), "Loyalty points earned",
                 "You earned " + points + " loyalty points for " + reason + " — you now have "
