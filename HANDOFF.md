@@ -77,6 +77,7 @@ Two shapes are worth carrying into anything you touch here:
 |---|---|
 | Anything at all | §0.4 traps, §1 setup |
 | Fixing a bug rather than adding a feature | **§0.2a** (9 of 11 fixed) then **§0.2b** (3, none fixed) |
+| **Picking up §0.2b A, B or C** | §0.2b's *"How to fix these"* — a work order with the commands, the migration letter and the traps |
 | Touching booking creation, credit or promo codes | §0.2a 1–5 **first** — each of those paths has a known defect in it |
 | Deploying for the first time | §0.3 **first** — there is a required staging step — and **§0.2b A**, because no timezone is configured anywhere |
 | Wiring Paymob | [PAYMENT_INTEGRATION_READINESS.md](PAYMENT_INTEGRATION_READINESS.md), then §6r |
@@ -513,14 +514,16 @@ Nothing in this list touches the 360 tour.
 
 ---
 
-## 0.2b A second sweep, 2026-09-02 — three more, none fixed
+## 0.2b A second sweep, 2026-09-02 — three more, none fixed, all three planned
 
 §0.2a came from reading the packages the security brief never opened. This came
 from asking a different question afterwards: not *what does this code do wrong*
 but *what does it never say at all*. Three things, in order of when they bite.
 
 Same honesty rule as §0.2a: each was found by reading and confirmed by a command
-named below. None is fixed.
+named below. **None is fixed**, and each carries the command that found it so the
+next session can confirm it is still true before spending anything on it. The
+implementation for all three is written up at the end of this section.
 
 ### A. Nothing anywhere sets a timezone — this bites on the first deploy
 
@@ -630,6 +633,124 @@ No credentials, tokens or email addresses are written to the log. Money
 arithmetic is `BigDecimal` throughout with a consistent `HALF_UP` at scale 2,
 and the split is computed as "one side rounded, the other takes the remainder",
 so it cannot drift.
+
+---
+
+### How to fix these — a work order for a fresh session
+
+Everything above is the diagnosis. This is the implementation, written so a
+session that has read only §0 and this can do the work without re-deriving it.
+
+**Do them in the order A, C, B.** A is deployment-blocking and small; C is one
+line and makes B's benefit visible; B is the largest diff and the least urgent.
+They do not conflict — A touches properties and one config class, C touches one
+property, B is a migration.
+
+Next migration letter is **`phase_aq`** (`phase_ap` was §6u's promo limits).
+
+---
+
+#### A. Pin the timezone
+
+**The fact that decides the fix:** this machine runs `Africa/Cairo` (EEST,
++0300) and the local Postgres has `TimeZone = Africa/Cairo`. **Every row already
+in `deeebb` is Cairo local time.** So pinning to `Africa/Cairo` preserves what
+the existing data means; anything else silently reinterprets it, and there is no
+column to tell you it happened.
+
+Recommended, in order of how much they buy:
+
+1. **Pin the JVM zone** — `TZ=Africa/Cairo` in the deployment environment, and
+   `spring.jackson.time-zone=Africa/Cairo` so serialized timestamps agree.
+   Belongs in `application-prod.properties` and in whatever runs the container.
+2. **Make `ProductionSafetyCheck` refuse to boot without it.** That class already
+   refuses on five settings and is the established place for "this deployment is
+   not safe" (§6h). Check `ZoneId.systemDefault()` against an expected value
+   from configuration rather than hard-coding Cairo — a second city is the
+   scenario this is protecting against.
+3. **Add a test.** `ProductionSafetyCheckTest` already exists and covers the
+   other five; follow its shape.
+
+**What this does not fix**, and say so rather than implying otherwise: DST still
+means one local hour a year does not exist and one happens twice, and a slot in
+that hour is still ambiguous. Pinning makes the system *specified*, not
+*timezone-correct*. The real answer is `timestamptz` and `Instant` for anything
+compared against `now()`, which is a schema migration across 105 columns and is
+only worth it if this ever serves a second city — decide deliberately, do not
+drift into it.
+
+**Verify:** boot under the `prod` profile with `TZ` unset and confirm it refuses;
+set it and confirm it starts. `ProductionSafetyCheckTest` is the pattern.
+
+---
+
+#### C. Stop the N+1 — one line first
+
+```properties
+spring.jpa.properties.hibernate.default_batch_fetch_size=50
+```
+
+in `application.properties`. That turns "one query per row per association" into
+"one query per 50 rows per association" — for a 200-row booking list, roughly
+800 queries becomes roughly 16. No code change, no risk to correctness.
+
+Then, only if a specific endpoint is still slow, add `@EntityGraph` or
+`JOIN FETCH` to that query. Do not start there: the blanket setting fixes every
+list at once and the targeted version is per-query work forever.
+
+**Verify:** set `spring.jpa.show-sql=true` locally, `GET /api/bookings/client/{id}`
+against a client with a few dozen bookings, and count the SQL lines before and
+after. That count is the whole point, so put it in the commit message.
+
+---
+
+#### B. Index the foreign keys
+
+Generate the list rather than typing it — it is 82 rows and will be wrong by
+hand:
+
+```sql
+SELECT 'CREATE INDEX idx_' || c.conrelid::regclass || '_' || a.attname ||
+       ' ON ' || c.conrelid::regclass || ' (' || a.attname || ');'
+FROM pg_constraint c
+JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+WHERE c.contype = 'f' AND array_length(c.conkey, 1) = 1
+AND NOT EXISTS (SELECT 1 FROM pg_index i
+                WHERE i.indrelid = c.conrelid AND i.indkey[0] = c.conkey[1])
+ORDER BY 1;
+```
+
+Run it against `fitlink_it` (clean schema, no dev drift), paste the output into
+`phase_aq_foreign_key_indexes.sql`, then follow §2's normal routine: apply to
+`deeebb` and `fitlink_it`, hand-patch the baseline, and re-verify by restoring
+the baseline into an empty database and diffing it against the phase-built one.
+
+**Three things to know before you start:**
+
+- **Hand-patch the baseline, do not regenerate it.** A fresh `pg_dump` rewrites
+  ~500 unrelated lines of CHECK-constraint spelling and buries the change. §6u
+  learned this; the four pre-existing cosmetic differences noted in §0.1 are the
+  residue.
+- **The CI table-count assertion is safe** — indexes do not change the count of
+  80 tables.
+- **Check the generated names against what exists.** Some tables already have an
+  index on that column under a different name; the query above excludes those,
+  but a name collision with an existing index on a *different* column would fail
+  the migration. `\di` in `fitlink_it` if anything errors.
+
+**Verify:** re-run the counting query and expect 0, then re-run the `EXPLAIN` in
+§0.2b B and expect an Index Scan rather than a Seq Scan. Both belong in the
+commit message — a performance change with no before-and-after in it is a claim,
+not a result.
+
+---
+
+**One habit worth carrying over from §6u–§6y:** each of these gets a test that
+was *made to fail first*. For A that is booting without the setting; for C it is
+the query count; for B it is the `EXPLAIN`. §6w records what happens when a
+revert check silently does not revert — it manufactures confidence, which is
+worse than having no check at all.
+
 ---
 
 ## 0.3 Verification debt you are inheriting
