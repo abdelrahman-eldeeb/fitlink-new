@@ -452,6 +452,15 @@
  {
   "role": "ADMIN",
   "method": "GET",
+  "path": "/api/auth/sessions",
+  "href": false,
+  "screen": "pages/admin/Dashboard.tsx",
+  "definedIn": "components/ActiveSessions.tsx",
+  "via": "authApi.sessions"
+ },
+ {
+  "role": "ADMIN",
+  "method": "GET",
   "path": "/api/coaches/1/certifications",
   "href": false,
   "screen": "pages/admin/Coaches.tsx",

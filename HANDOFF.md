@@ -81,7 +81,7 @@ Two shapes are worth carrying into anything you touch here:
 |---|---|
 | Anything at all | §0.4 traps, §1 setup |
 | Fixing a bug rather than adding a feature | **§0.2a** (9 of 11 fixed), **§0.2b** (3, all fixed — §6z), **§0.2c** (3, all fixed — §6aa) |
-| **Deciding what to build next** | **§0.2c**'s closing note — why the 360 tour is blocked on file storage rather than merely unstarted |
+| **Deciding what to build next** | **§0.2d**'s closing note — a sweep run specifically to answer it. Short version: file storage, then the tour |
 | Touching Strava, My Runs or sessions | **§6aa** |
 | Touching booking creation, credit or promo codes | §0.2a 1–5 **first** — each of those paths has a known defect in it |
 | Deploying for the first time | §0.3 **first** — there is a required staging step — and **§6z A**, because the deployment must now set `TZ` or the instance refuses to boot |
@@ -240,17 +240,17 @@ what would bite first.
    `EmailProvider` implementation away (§6r).
 5. **Rate limiting is in-memory and per-instance.** Correct on one instance,
    worthless on two. Needs Redis before scaling out.
-6. **`idempotency_keys` and `provider_events` grow unbounded.** Neither is
-   swept. Small today, not self-limiting. Both have a `created_at` index ready.
+6. **Four tables grow unbounded.** `idempotency_keys` and `provider_events`
+   (both have a `created_at` index ready), plus `notifications` and
+   `qr_scan_events`, which §0.2d added to the list. `auth_sessions` and
+   `oauth_states` were on it and are now swept (§6aa) — `AuthSessionSweeper` is
+   the nineteen-line pattern to copy. Note `qr_scan_events` is an audit trail
+   and may deserve keeping; decide it rather than defaulting to it.
 7. **The audit trail is log lines**, not rows — durable once a deployment ships
    logs somewhere retained, but with no table and no tamper-evidence.
 8. **§5's debt is still live**: destroyed dev password hashes, duplicated rate
    limiters.
-9. **The admin app has no sign-out.** Not a missing session list — the button
-   itself does not exist anywhere in the admin screens, so an admin can only
-   end their session by clearing storage. Found while adding `ActiveSessions`
-   to the other three profiles (§6aa); it is a gap of its own, not part of
-   §0.2c.
+
 
 ---
 
@@ -888,6 +888,111 @@ So the order that falls out of this sweep is: **3** (ten lines, closes a hole
 somebody already wrote the fix for), then **1** — which is a product question
 rather than an engineering one, and the only one of these that adds anything a
 user can see — then **2**, then file storage, and the tour after it.
+
+---
+
+## 0.2d A fourth sweep, 2026-09-03 — nothing is blocking file storage
+
+Run to answer one question before starting the next big thing: **is there
+anything open that should be done first?** Answer: **no.** Six findings, none of
+them a live defect, none of them a reason to delay §0.2 item 3.
+
+This sweep asked what the previous three did not: *what did the code stop using
+without deleting?* §0.2c 3 came out of exactly that shape — a repository method
+that was written, correct, and called by nobody — so the check was generalised
+and run over everything.
+
+### 1. Eleven repository methods nobody calls
+
+Of 242 declared across all repositories. **None is a live hole** — checked one
+by one, and each has a live equivalent or was superseded:
+
+| Method | What replaced it |
+|---|---|
+| `averageStarsForCoach`, `averageStarsForGym` | `RatingAggregateService` uses `countForCoach` + `sumStarsForCoach` and divides in `BigDecimal` — exact, where `AVG()` is a double |
+| `findByProviderAndEventId` | webhook dedup catches `DataIntegrityViolationException` on `uq_provider_events_provider_event` instead. The race-free version won; this is the check-then-act leftover |
+| `findByGoogleId` | `oauth_accounts` — `OAuthAccount`'s own javadoc says it replaces `User.googleId` |
+| `findActiveBy{Booking,ClassRegistration,ClientPackage}Id` | QR credentials are reached by public id |
+| `findByTokenExpiresAtBeforeAndNeedsReauthFalse` | nothing. See below |
+| `countByUserId`, `existsByCoachIdAndClientIdAndSessionType`, `findByPromoCodeId` | unused, no equivalent needed |
+
+**The one worth a second look** is `findByTokenExpiresAtBeforeAndNeedsReauthFalse`.
+Its javadoc describes a proactive token-refresh sweep — find connections whose
+token expires soon and are not already known-dead — and **that job does not
+exist**. Exactly the shape of §0.2c 3. The stakes are far lower:
+`freshAccessToken` refreshes lazily on use and marks `needsReauth` on failure,
+so nothing is broken; the sweep would only move the refresh off the user's
+request. Worth either writing or deleting, and deleting is defensible.
+
+### 2. Six settings exist only as inline Java defaults
+
+Read by `@Value` with a default, declared in no properties file, so an operator
+reading `application*.properties` cannot see they exist:
+
+```
+fitlink.auth.session-ttl-days           :30         AuthSessionService
+fitlink.auth.session-absolute-ttl-days  :90         AuthSessionService  (added in §6aa)
+fitlink.payments.currency               :EGP        PaymentWebhookService
+fitlink.qr.ttl-seconds.settlement       :900        QrCredentialService
+fitlink.qr.ttl-seconds.entry            :60         QrCredentialService
+fitlink.security.max-request-bytes      :10485760   RequestSizeLimitFilter
+```
+
+Nothing is broken — every one has a working default. But two QR lifetimes and a
+request-size cap are security parameters, and a security parameter nobody can
+find is a security parameter nobody reviews. They belong in
+`application.properties` with their reasons, the way `fitlink.time-zone` now is.
+
+### 3. Seven config keys read by nothing
+
+All in `application-local.properties`. `fitlink.email.api-key` and
+`from-address` are ahead of code, which is fine — §0.2 item 4. But
+**`fitlink.fitness.fitbit.*` and `fitlink.fitness.garmin.*` are leftovers**:
+`phase_al` narrowed the provider CHECK to `'STRAVA'` only and deleted those
+rows. The keys are an invitation to fill them in and expect Fitbit to work.
+Delete them.
+
+### 4. Two more tables grow unbounded than §0.2.6 named
+
+§0.2.6 named `idempotency_keys` and `provider_events`. Both are still unswept —
+and so are **`notifications` and `qr_scan_events`**, which were never on the
+list. `auth_sessions` and `oauth_states` are now swept (§6aa), so the pattern
+and the two examples to copy both exist; `AuthSessionSweeper` is nineteen lines.
+
+Ranking them honestly: `notifications` grows fastest and matters least;
+`qr_scan_events` is an audit trail and should probably be *kept*, which is a
+decision rather than an oversight and should be written down either way.
+
+### 5. `User.googleId` is written and never read
+
+Kept in sync during the `oauth_accounts` migration and never removed. A column
+that is maintained and consulted by nothing is a future bug — somebody will read
+it, believing it authoritative, after it has drifted.
+
+### 6. The frontend swallows 91 errors
+
+`.catch(() => {})` and friends, across 91 sites. Most are background loads that
+should not break a page, and that is the right call. Some are not: clearing one
+notification in `NotificationBell` swallows its failure, so the row stays and
+the user is told nothing. Not a defect list — a pattern worth a pass, and one
+that needs judgement per site rather than a sweep.
+
+### What was checked and found clean
+
+- **Zero `TODO`, `FIXME`, `XXX` or `HACK` in `src/main/java`.**
+- **No empty catch blocks** anywhere in main.
+- **No `console.log`** left in the frontend.
+- **Webhook dedup is race-free** — the DB unique constraint, not a pre-check.
+- **Rating averages are exact** — integer sum and count in `BigDecimal`, not
+  a floating-point `AVG()`.
+
+### The answer to "what next"
+
+**Nothing here blocks file storage, and nothing here outranks it.** Everything
+above is cleanup measured in minutes, and the two items with any weight —
+the settings that should be visible (2) and the unbounded tables (4) — are
+independent of it. §0.2 item 3 is the right next thing, and the 360 tour is
+behind it.
 
 ---
 
@@ -3363,9 +3468,21 @@ or end. Signing out of all devices returned the app to the welcome screen, and
 signing back in showed **one** session. Also checked in Arabic, RTL, with the
 date localised and the "only this device" copy correct once there was one.
 
-**Admin is still not covered, and that is a different gap.** The admin app has
-no sign-out anywhere — not this component's absence, but the absence of the
-button it belongs next to. Worth fixing; it is not part of §0.2c.
+**Admin is covered too, and a claim made here first was wrong.** This section
+originally said the admin app had no sign-out anywhere. It does — bottom of
+`pages/admin/Dashboard.tsx`, and it has all along. The sweep that "found" the
+gap grepped `src/layouts/` and `src/components/` and a `pages/admin/Home.tsx`
+that does not exist, and drew a conclusion from an absence it had not actually
+looked for. The real gap was narrower and is now closed: `ActiveSessions` sits
+above that Sign Out button, so an admin — the account most worth being able to
+audit and cut off quickly — sees the same list as everyone else.
+
+One rough edge, stated rather than hidden: the admin screens are English-only by
+convention and hardcode their strings, while this component goes through `t()`.
+Admins have no language toggle, so it only shows if an admin's browser has been
+switched to Arabic on another account — one Arabic panel in an English screen.
+Translated-but-inconsistent beats untranslated; worth knowing before someone
+files it as a bug.
 
 ---
 
