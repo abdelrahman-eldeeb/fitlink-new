@@ -1766,3 +1766,28 @@ export interface FitnessActivityResponse {
   elevationGainMeters: number | null
   averageHeartRate: number | null
 }
+
+/**
+ * One place this account is signed in.
+ *
+ * Note what is absent: the token, and anything derived from it. The server's
+ * `SessionSummary` has no field for one, so this list can never become a way to
+ * read a credential out of another device.
+ *
+ * `current` marks the session making the request — the row a person must be
+ * able to pick out before "sign out everywhere" means anything to them, since
+ * it is the one that will end under their own hands.
+ *
+ * `userAgent` and `clientIp` are evidence, not identity. The IP is
+ * client-influenced through `X-Forwarded-For` and the server records it without
+ * deciding anything on it; both are here so an unfamiliar row looks unfamiliar,
+ * and neither should ever be presented as proof of where someone was.
+ */
+export interface SessionSummaryResponse {
+  current: boolean
+  issuedAt: string | null
+  lastUsedAt: string | null
+  expiresAt: string
+  userAgent: string | null
+  clientIp: string | null
+}

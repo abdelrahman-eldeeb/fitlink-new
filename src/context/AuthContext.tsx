@@ -19,6 +19,7 @@ interface AuthContextValue extends AuthState {
   completeSession: (user: UserResponse) => Promise<void>
   setSession: (user: UserResponse, profileId: number | null) => void
   logout: () => void
+  logoutEverywhere: () => Promise<void>
 }
 
 // Session keys, persisting a real login (password or Google) across
@@ -196,6 +197,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ user: null, profileId: null, loading: false, suspended: false })
   }
 
+  /**
+   * Sign out of every device, this one included.
+   *
+   * <p>Unlike {@link logout} this one does <em>not</em> swallow the failure,
+   * and the difference matters. Ordinary sign-out clears the device in front of
+   * you whatever the server said, because the worst case is one stale row. This
+   * is somebody acting on "another person has my password", and clearing the
+   * local session while the revocation silently failed would show them a login
+   * screen that means nothing — every other device still signed in, and no way
+   * for them to know. So it awaits the call and lets the error reach the caller,
+   * which shows it. Local state is cleared only once the server has agreed.
+   */
+  async function logoutEverywhere() {
+    await authApi.logoutAll()
+    clearSavedSession()
+    setState({ user: null, profileId: null, loading: false, suspended: false })
+  }
+
   // Any 401 from anywhere in the app ends the session here, so no screen has
   // to invent its own handling for one.
   useEffect(() => {
@@ -210,7 +229,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <AuthContext.Provider value={{ ...state, loginOrCheckSession, completeSession, setSession, logout }}>
+    <AuthContext.Provider value={{ ...state, loginOrCheckSession, completeSession, setSession, logout, logoutEverywhere }}>
       {children}
     </AuthContext.Provider>
   )

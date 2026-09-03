@@ -7,6 +7,7 @@ import { Button } from '../../components/Button'
 import { TopHeader } from '../../components/TopHeader'
 import { ThemeToggle } from '../../components/ThemeToggle'
 import { LanguageToggle } from '../../components/LanguageToggle'
+import { ActiveSessions } from '../../components/ActiveSessions'
 import { ChartIcon, WalletIcon, ProfileIcon, ChevronRightIcon } from '../../components/Icons'
 import { useAuth } from '../../context/AuthContext'
 import { usersApi } from '../../api/users'
@@ -200,6 +201,7 @@ export function ClientProfile() {
 
         <LanguageToggle />
         <ThemeToggle />
+        <ActiveSessions />
 
         <Button variant="ghost" fullWidth onClick={logout}>
           {t('common.signOut')}

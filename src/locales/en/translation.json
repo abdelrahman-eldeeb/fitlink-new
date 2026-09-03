@@ -93,6 +93,22 @@
         "en": "EN",
         "ar": "العربية"
       }
+    },
+    "sessions": {
+      "title": "Where you're signed in",
+      "thisDevice": "This device",
+      "unknownDevice": "Unknown device",
+      "lastUsed": "Last used {{when}}",
+      "neverUsed": "Not used since it was created",
+      "seenFrom": "Seen from {{ip}}",
+      "signOutAll": "Sign out of all devices",
+      "onlyThisDevice": "This is the only device signed in.",
+      "otherDevices_one": "{{count}} other device is signed in.",
+      "otherDevices_other": "{{count}} other devices are signed in.",
+      "confirmTitle": "Sign out everywhere?",
+      "confirmMessage": "Every device signed in to this account will be signed out, including this one. You'll need to log in again. Do this if you think someone else has your password.",
+      "loadFailed": "Could not load where you're signed in.",
+      "signOutAllFailed": "Could not sign out of all devices. Nothing was changed — please try again."
     }
   },
   "nav": {

@@ -6,6 +6,7 @@ import { Camera, Check, X, Clock, AlertTriangle, ChevronRight } from 'lucide-rea
 import { TopHeader } from '../../components/TopHeader'
 import { ThemeToggle } from '../../components/ThemeToggle'
 import { LanguageToggle } from '../../components/LanguageToggle'
+import { ActiveSessions } from '../../components/ActiveSessions'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Badge, StatusBadge } from '../../components/Badge'
@@ -750,6 +751,7 @@ export function CoachProfile() {
 
         <LanguageToggle />
         <ThemeToggle />
+        <ActiveSessions />
 
         <Button variant="ghost" fullWidth onClick={logout}>
           {t('common.signOut')}

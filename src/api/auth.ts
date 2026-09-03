@@ -1,5 +1,8 @@
 import { api, setAuthToken } from './client'
-import type { AuthenticatedResponse, GoogleSignInResponse, LinkGoogleRequest, PasswordLoginRequest, RegisterClientRequest, RegisterCoachRequest, UserResponse } from '../types'
+import type {
+  AuthenticatedResponse, GoogleSignInResponse, LinkGoogleRequest, PasswordLoginRequest,
+  RegisterClientRequest, RegisterCoachRequest, SessionSummaryResponse, UserResponse,
+} from '../types'
 
 /**
  * Takes the token out of a sign-in response and hands back just the user.
@@ -58,4 +61,20 @@ export const authApi = {
   me: () => api.get<UserResponse>('/api/auth/me'),
 
   logout: () => api.post<void>('/api/auth/logout', {}),
+
+  /** Everywhere this account is signed in. Carries no tokens — only when, and
+   *  roughly from where, which is what makes an entry you do not recognise
+   *  recognisable. */
+  sessions: () => api.get<SessionSummaryResponse[]>('/api/auth/sessions'),
+
+  /**
+   * Sign out of every device, this one included.
+   *
+   * <p>Not sparing the current session is the point rather than an oversight:
+   * this is what somebody reaches for when they think another person has their
+   * password, and the device in their hand is the one they trust least. Use
+   * `logoutEverywhere` on the auth context rather than calling this directly —
+   * the local session has to be cleared too, and the context owns that.
+   */
+  logoutAll: () => api.post<void>('/api/auth/logout-all', {}),
 }

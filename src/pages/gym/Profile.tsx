@@ -6,6 +6,7 @@ import { Camera, Check, ChevronRight, ClipboardList, Shuffle, View } from 'lucid
 import { TopHeader } from '../../components/TopHeader'
 import { ThemeToggle } from '../../components/ThemeToggle'
 import { LanguageToggle } from '../../components/LanguageToggle'
+import { ActiveSessions } from '../../components/ActiveSessions'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TextField, TextArea, SelectField } from '../../components/Fields'
@@ -555,6 +556,7 @@ export function GymProfile() {
 
         <LanguageToggle />
         <ThemeToggle />
+        <ActiveSessions />
 
         <Button variant="ghost" fullWidth onClick={logout}>{t('common.signOut')}</Button>
       </div>
