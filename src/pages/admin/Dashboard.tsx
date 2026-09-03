@@ -4,6 +4,7 @@ import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { SkeletonStats } from '../../components/Skeleton'
+import { ActiveSessions } from '../../components/ActiveSessions'
 import { useAuth } from '../../context/AuthContext'
 import { adminApi, adminReportingApi } from '../../api/admin'
 import type { AdminPlatformMetricsResponse, ReportPeriod, UserResponse } from '../../types'
@@ -120,6 +121,12 @@ export function AdminDashboard() {
             </Link>
           ))}
         </div>
+
+        {/* Directly above Sign Out, as on the other three profiles. An admin
+            account is the one worth being able to audit and cut off fastest,
+            so it gets the same list rather than being the role that cannot
+            see where it is signed in. */}
+        <ActiveSessions />
 
         <Button variant="ghost" fullWidth onClick={logout}>
           Sign Out
