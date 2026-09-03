@@ -246,6 +246,11 @@ what would bite first.
    logs somewhere retained, but with no table and no tamper-evidence.
 8. **§5's debt is still live**: destroyed dev password hashes, duplicated rate
    limiters.
+9. **The admin app has no sign-out.** Not a missing session list — the button
+   itself does not exist anywhere in the admin screens, so an admin can only
+   end their session by clearing storage. Found while adding `ActiveSessions`
+   to the other three profiles (§6aa); it is a gap of its own, not part of
+   §0.2c.
 
 ---
 
@@ -781,8 +786,8 @@ not the other?** — because two repos that are only checked against each other 
 *role* can drift in every other direction silently.
 
 Same honesty rule. Each finding names the command that found it. **All three
-were fixed on 2026-09-03 — the work is §6aa**, which also records the one part
-deliberately left open (a user still cannot see or end their own sessions). The
+were fixed on 2026-09-03 — the work is §6aa**, including the session screen that
+first landing left open. The
 diagnosis below is kept in the tense it was written in. The clean results are
 recorded too, because the expensive part of a sweep is re-deriving what somebody
 already checked.
@@ -3310,9 +3315,57 @@ daily and keeps dead sessions 30 days, because `revokedReason` is the only place
 a suspension cascade writes itself down and it is the answer to "was I signed
 out, or did something happen to my account".
 
-**Still open from §0.2c 1:** `GET /api/auth/sessions` and `POST /api/auth/logout-all`
-still have no UI. A user still cannot see or end their own sessions — which is
-the third fix for §0.2c 2 and the one not done here.
+**§0.2c 1's remaining half is now closed too** — see below.
+#### The session screen, added after the rest (2026-09-03)
+
+§6aa first shipped without this and said so. Closing it now, because the two
+fixes above are both the *system* acting on its own clock and neither helps the
+case the feature exists for: somebody who believes another person has their
+password and needs the other sessions dead **now**, not in ninety days.
+
+`ActiveSessions` sits on the client, coach and gym profile screens, between the
+settings toggles and Sign Out — below the toggles so an ordinary visit does not
+open with a security panel, above Sign Out because "where am I signed in" and
+"sign me out" are one question.
+
+Nothing was needed on the backend. `GET /api/auth/sessions` and
+`POST /api/auth/logout-all` already existed, `/api/auth/**` is already `ANY`, and
+`liveSessionsFor` was already there. The whole gap was a caller.
+
+**Two decisions worth recording.**
+
+*`logoutEverywhere` does not swallow its error, and `logout` does.* Ordinary
+sign-out clears the device in front of you whatever the server said — worst case
+is one stale row. This is somebody acting on a suspected compromise, and
+clearing the local session while the revocation silently failed would show them
+a login screen that means nothing: every other device still signed in, and no
+way to know. So it awaits the call, lets the error reach the UI, and clears
+local state only once the server has agreed.
+
+*The device name is a crude string match, not a UA parser.* A parser is a
+dependency and a maintenance burden for a string whose only job is helping
+somebody recognise their own devices, and they are all wrong about something.
+Anything unmatched falls through to "Unknown device" rather than a confident
+mislabel — "Windows PC" on what was actually a phone is worse than admitting we
+do not know. Order matters in the browser check: Edge and Opera both carry
+"chrome", and Chrome carries "safari", so it goes most-specific first.
+
+The IP is shown as *"Seen from …"* and never as a location. It is
+client-influenced through `X-Forwarded-For` and the server records it without
+deciding anything on it; rendering it as a place would invent a precision the
+data does not have.
+
+**Verified end to end in the browser**, and the verification found real evidence
+for why the screen was needed: the test client had **three** live sessions —
+this device, an earlier login from the My Runs verification, and one from
+2026-09-02 with no user-agent at all — none of which anyone had been able to see
+or end. Signing out of all devices returned the app to the welcome screen, and
+signing back in showed **one** session. Also checked in Arabic, RTL, with the
+date localised and the "only this device" copy correct once there was one.
+
+**Admin is still not covered, and that is a different gap.** The admin app has
+no sign-out anywhere — not this component's absence, but the absence of the
+button it belongs next to. Worth fixing; it is not part of §0.2c.
 
 ---
 

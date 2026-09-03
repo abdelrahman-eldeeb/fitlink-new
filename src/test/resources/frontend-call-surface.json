@@ -433,6 +433,15 @@
  },
  {
   "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/auth/logout-all",
+  "href": false,
+  "screen": "pages/RouteFallback.tsx",
+  "definedIn": "context/AuthContext.tsx",
+  "via": "authApi.logoutAll"
+ },
+ {
+  "role": "ADMIN",
   "method": "GET",
   "path": "/api/auth/me",
   "href": false,
@@ -586,12 +595,30 @@
  },
  {
   "role": "CLIENT",
+  "method": "POST",
+  "path": "/api/auth/logout-all",
+  "href": false,
+  "screen": "pages/client/Home.tsx",
+  "definedIn": "context/AuthContext.tsx",
+  "via": "authApi.logoutAll"
+ },
+ {
+  "role": "CLIENT",
   "method": "GET",
   "path": "/api/auth/me",
   "href": false,
   "screen": "pages/client/Home.tsx",
   "definedIn": "context/AuthContext.tsx",
   "via": "authApi.me"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/auth/sessions",
+  "href": false,
+  "screen": "pages/client/Profile.tsx",
+  "definedIn": "components/ActiveSessions.tsx",
+  "via": "authApi.sessions"
  },
  {
   "role": "CLIENT",
@@ -1605,12 +1632,30 @@
  },
  {
   "role": "COACH",
+  "method": "POST",
+  "path": "/api/auth/logout-all",
+  "href": false,
+  "screen": "pages/RouteFallback.tsx",
+  "definedIn": "context/AuthContext.tsx",
+  "via": "authApi.logoutAll"
+ },
+ {
+  "role": "COACH",
   "method": "GET",
   "path": "/api/auth/me",
   "href": false,
   "screen": "pages/RouteFallback.tsx",
   "definedIn": "context/AuthContext.tsx",
   "via": "authApi.me"
+ },
+ {
+  "role": "COACH",
+  "method": "GET",
+  "path": "/api/auth/sessions",
+  "href": false,
+  "screen": "pages/coach/Profile.tsx",
+  "definedIn": "components/ActiveSessions.tsx",
+  "via": "authApi.sessions"
  },
  {
   "role": "COACH",
@@ -2625,12 +2670,30 @@
  },
  {
   "role": "GYM_MANAGER",
+  "method": "POST",
+  "path": "/api/auth/logout-all",
+  "href": false,
+  "screen": "pages/RouteFallback.tsx",
+  "definedIn": "context/AuthContext.tsx",
+  "via": "authApi.logoutAll"
+ },
+ {
+  "role": "GYM_MANAGER",
   "method": "GET",
   "path": "/api/auth/me",
   "href": false,
   "screen": "pages/RouteFallback.tsx",
   "definedIn": "context/AuthContext.tsx",
   "via": "authApi.me"
+ },
+ {
+  "role": "GYM_MANAGER",
+  "method": "GET",
+  "path": "/api/auth/sessions",
+  "href": false,
+  "screen": "pages/gym/Profile.tsx",
+  "definedIn": "components/ActiveSessions.tsx",
+  "via": "authApi.sessions"
  },
  {
   "role": "GYM_MANAGER",
@@ -3471,6 +3534,15 @@
   "screen": "pages/auth/Welcome.tsx",
   "definedIn": "context/AuthContext.tsx",
   "via": "authApi.logout"
+ },
+ {
+  "role": "PUBLIC",
+  "method": "POST",
+  "path": "/api/auth/logout-all",
+  "href": false,
+  "screen": "pages/auth/Welcome.tsx",
+  "definedIn": "context/AuthContext.tsx",
+  "via": "authApi.logoutAll"
  },
  {
   "role": "PUBLIC",
