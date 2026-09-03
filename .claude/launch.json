@@ -4,7 +4,10 @@
     {
       "name": "frontend",
       "runtimeExecutable": "bash",
-      "runtimeArgs": ["-c", "cd /Users/deeebb/fitlink--frontend && npx vite --port 5174"],
+      "runtimeArgs": [
+        "-c",
+        "cd /Users/deeebb/fitlink--frontend && npx vite --port 5174"
+      ],
       "port": 5174
     },
     {
@@ -51,6 +54,15 @@
         "cd /Users/deeebb/fitlink--frontend && VITE_API_BASE_URL=http://localhost:8081 npx vite --port 5175"
       ],
       "port": 5175
+    },
+    {
+      "name": "backend-strava",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "FITLINK_FITNESS_STRAVA_CLIENT_ID=verify-only FITLINK_FITNESS_STRAVA_CLIENT_SECRET=verify-only-secret JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw -o spring-boot:run -Dspring-boot.run.arguments=--server.port=8081"
+      ],
+      "port": 8081
     }
   ]
 }

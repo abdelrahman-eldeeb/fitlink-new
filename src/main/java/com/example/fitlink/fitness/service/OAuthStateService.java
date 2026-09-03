@@ -76,6 +76,30 @@ public class OAuthStateService {
      *         the entity, because REQUIRES_NEW means the entity would
      *         come back detached from a committed inner transaction.
      */
+    /**
+     * Deletes states that expired longer than {@code retentionHours} ago.
+     *
+     * <p><b>Not</b> "everything past {@code expiresAt}", and the difference is
+     * the whole reason this takes a parameter. {@link #consume} deliberately
+     * looks up by hash without filtering on {@code expiresAt} or {@code usedAt},
+     * so it can tell an expired state from a replayed one from a fabricated one
+     * — three different answers when somebody reports a connect that failed. A
+     * sweep at the expiry boundary would delete the row the moment it expired
+     * and turn every "your link timed out, start again" into "that state does
+     * not exist", which is the unhelpful answer and also the alarming one.
+     *
+     * <p>So expired rows are kept for a while first. The state is already
+     * unusable — {@code consume} refuses it on {@code expiresAt} — this only
+     * decides how long the diagnostic outlives the credential.
+     *
+     * @return how many rows were removed
+     */
+    @Transactional
+    public int purgeExpired(int retentionHours) {
+        return stateRepository.deleteExpiredBefore(
+                LocalDateTime.now().minusHours(retentionHours));
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Long consume(String state, FitnessProviderType expectedProvider) {
         if (state == null || state.isBlank()) {

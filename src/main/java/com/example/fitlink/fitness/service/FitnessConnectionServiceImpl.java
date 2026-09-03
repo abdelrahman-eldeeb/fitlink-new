@@ -3,9 +3,11 @@ package com.example.fitlink.fitness.service;
 import com.example.fitlink.common.crypto.TokenCipher;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.fitness.dto.FitnessDtos.ActivityResponse;
 import com.example.fitlink.fitness.dto.FitnessDtos.ConnectionResponse;
 import com.example.fitlink.fitness.model.FitnessConnection;
 import com.example.fitlink.fitness.model.FitnessProviderType;
+import com.example.fitlink.fitness.provider.ActivityFitnessProvider;
 import com.example.fitlink.fitness.provider.FitnessProvider;
 import com.example.fitlink.fitness.provider.ProviderTokens;
 import com.example.fitlink.fitness.repository.FitnessConnectionRepository;
@@ -16,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.EnumMap;
 import java.util.List;
@@ -165,6 +168,39 @@ public class FitnessConnectionServiceImpl implements FitnessConnectionService {
         // Idempotent on purpose: "disconnect something already gone" is
         // the user's desired end state, not a failure.
         connectionRepository.deleteByUserIdAndProvider(userId, provider);
+    }
+
+    @Override
+    @Transactional
+    public List<ActivityResponse> listActivities(Long userId, FitnessProviderType providerType,
+                                                 LocalDate since) {
+        FitnessProvider provider = require(providerType);
+        if (!(provider instanceof ActivityFitnessProvider activityProvider)) {
+            // Health providers report daily aggregates, not discrete workouts.
+            // Asking one for runs is a programming error, not a user state.
+            throw new ConflictException(
+                    displayName(providerType) + " does not report individual workouts.");
+        }
+
+        FitnessConnection connection = connectionRepository
+                .findByUserIdAndProvider(userId, providerType)
+                .orElseThrow(() -> new ConflictException(
+                        "Connect " + displayName(providerType) + " to see your runs."));
+
+        // Refreshes if needed, and throws the "please reconnect" conflict when
+        // the grant is gone — so a revoked connection reads as reconnect-me
+        // rather than as an empty week.
+        String accessToken = freshAccessToken(connection);
+
+        return activityProvider.fetchActivities(accessToken, since).stream()
+                .sorted(java.util.Comparator.comparing(
+                        ActivityFitnessProvider.ProviderActivity::startedAt,
+                        java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())))
+                .map(a -> new ActivityResponse(
+                        a.providerActivityId(), a.name(), a.type(), a.startedAt(),
+                        a.movingTimeSeconds(), a.distanceMeters(),
+                        a.elevationGainMeters(), a.averageHeartRate()))
+                .toList();
     }
 
     // ── Tokens ────────────────────────────────────────────────────────────────

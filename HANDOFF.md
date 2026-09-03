@@ -28,8 +28,9 @@ not closed — §6y is what changed and what did not. A second sweep afterwards
 found three more, §0.2b; **all three are now fixed — §6z**, including the one
 that was a first-deploy problem rather than a backlog item (no timezone was set
 anywhere). A third sweep on 2026-09-03 asked what is built but unreachable and
-found three more, §0.2c — none fixed, and its closing note is the answer to
-"what next".** What each phase closed is §6b–§6t; the
+found three more, §0.2c — **all three now fixed, §6aa**, which also shipped the
+first UI the Strava integration has ever had. The 360 tour remains blocked on
+file storage.** What each phase closed is §6b–§6t; the
 honest summary of what is *verified* versus merely *modelled* is
 [SECURITY_REVIEW.md](SECURITY_REVIEW.md), which is the single best thing to read
 before touching anything security-shaped.
@@ -79,8 +80,9 @@ Two shapes are worth carrying into anything you touch here:
 | Doing | Read |
 |---|---|
 | Anything at all | §0.4 traps, §1 setup |
-| Fixing a bug rather than adding a feature | **§0.2a** (9 of 11 fixed), **§0.2b** (3, all fixed — §6z), then **§0.2c** (3, none fixed) |
-| **Deciding what to build next** | **§0.2c** — it ends with the order, and with why the 360 tour is blocked rather than merely unstarted |
+| Fixing a bug rather than adding a feature | **§0.2a** (9 of 11 fixed), **§0.2b** (3, all fixed — §6z), **§0.2c** (3, all fixed — §6aa) |
+| **Deciding what to build next** | **§0.2c**'s closing note — why the 360 tour is blocked on file storage rather than merely unstarted |
+| Touching Strava, My Runs or sessions | **§6aa** |
 | Touching booking creation, credit or promo codes | §0.2a 1–5 **first** — each of those paths has a known defect in it |
 | Deploying for the first time | §0.3 **first** — there is a required staging step — and **§6z A**, because the deployment must now set `TZ` or the instance refuses to boot |
 | Wiring Paymob | [PAYMENT_INTEGRATION_READINESS.md](PAYMENT_INTEGRATION_READINESS.md), then §6r |
@@ -111,8 +113,8 @@ Heads are deliberately described rather than named: a pinned SHA in this table
 is wrong the first time anyone commits, and `git log --oneline -1` is right
 every time.
 
-**Tests: 376 unit + 58 integration, 0 failures.** The audit accounts for 26 of
-the integration tests and 44 of the unit tests — §6u through §6z.
+**Tests: 386 unit + 61 integration, 0 failures.** The audit accounts for 29 of
+the integration tests and 54 of the unit tests — §6u through §6aa.
 
 ```bash
 JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw test          # ~10s, no database
@@ -771,16 +773,19 @@ worse than having no check at all.
 
 ---
 
-## 0.2c A third sweep, 2026-09-03 — asked "what is built but unreachable?"
+## 0.2c A third sweep, 2026-09-03 — **all three fixed the same day (§6aa)**
 
 §0.2a read the packages the brief never opened. §0.2b asked what the code never
 says. This one asked a third question: **what exists on one side of the wire and
 not the other?** — because two repos that are only checked against each other for
 *role* can drift in every other direction silently.
 
-Same honesty rule. Each finding names the command that found it. **None is
-fixed.** The clean results are recorded too, because the expensive part of a
-sweep is re-deriving what somebody already checked.
+Same honesty rule. Each finding names the command that found it. **All three
+were fixed on 2026-09-03 — the work is §6aa**, which also records the one part
+deliberately left open (a user still cannot see or end their own sessions). The
+diagnosis below is kept in the tense it was written in. The clean results are
+recorded too, because the expensive part of a sweep is re-deriving what somebody
+already checked.
 
 ### What was checked and found clean
 
@@ -3185,16 +3190,142 @@ logic.
 
 ---
 
+### 6aa. The third sweep fixed (2026-09-03) — §0.2c 3, 1 and 2
+
+Done in the order §0.2c ended with: **3** first because it was ten lines and
+somebody had already written the hard part, then **1** because it is the only
+one of the three a user can see, then **2**.
+
+**Tests: 386 unit + 61 integration, 0 failures** — ten unit tests and three
+integration tests more than §6z left. Each was made to fail first, by the
+mutation named in its own javadoc.
+
+#### 3. The sweeper that existed and was never called
+
+`OAuthStateRepository.deleteExpiredBefore` was written, correct, and dead.
+`OAuthStateSweeper` is what was missing: a `@Scheduled` every six hours, inside
+`SchedulerLock` like every other job since §6w.
+
+**The one decision worth recording is the retention window.** The obvious
+implementation — delete everything past `expiresAt` — would be wrong.
+`OAuthStateService.consume` looks a state up by hash *without* filtering on
+`expiresAt` or `usedAt`, deliberately, so it can tell an expired state from a
+replayed one from a fabricated one; those are three different answers when
+somebody reports a connect that failed. Purging at the boundary turns every
+timed-out connect into "that state never existed" — the less useful answer and
+the more alarming one. So expired states are kept 24 hours first. The credential
+is dead either way; the retention is for the diagnostic, not the state.
+
+`OAuthStatePurgeIT` pins that: the interesting assertion is the one that says a
+state which expired eleven minutes ago is **still there**.
+
+#### 1. My Runs — Strava reaches a user for the first time
+
+§0.2c 1 said the Strava integration had no UI. The gap was one layer deeper than
+that: `ActivityFitnessProvider.fetchActivities` existed and documented itself as
+"feeding the client's My Runs", and **nothing called it** — no service method, no
+endpoint, no screen. Connect and disconnect were reachable; the runs were not.
+
+What was added:
+
+| Layer | |
+|---|---|
+| `FitnessDtos.ActivityResponse` | a DTO the controller owns, so the provider's internal shape cannot leak by default |
+| `FitnessConnectionService.listActivities` | refreshes the token, calls the provider, sorts newest-first |
+| `GET /api/fitness/{provider}/activities` | `?days=` clamped to [1, 365], rate-limited to 20 per 5 minutes |
+| `src/components/MyRuns.tsx` | the section, inside My Progress |
+| `client.runs.*` | 25 keys in English and Arabic |
+
+**Nothing is stored.** There is no activities table and deliberately so: Strava
+is the record of truth, an athlete can edit or delete a run there at any time,
+and a local copy would start disagreeing with the app the user actually recorded
+in — silently, and in the direction that makes this app look wrong. Storing them
+would also mean holding fitness data at rest for a feature that only displays
+it. The cost is a provider round trip per view, which is why the endpoint is
+rate-limited harder than its neighbours: the quota being spent is the user's,
+and they cannot see it happening.
+
+**Three states are not "no runs"** — never connected, grant revoked, provider not
+configured on this server — and an empty list expresses none of them. Each throws
+a `ConflictException` with its own message, and `MyRuns` renders a different
+prompt for each. `MyRunsActivityTest` pins all three; they are the assertions
+worth having, not the happy path.
+
+**The runs are not fetched until the connection is known.** `MyRuns` loads
+`/connections` first and the runs section's `load` returns `null` until that says
+there is something to fetch — `useSection` treats null as settled, not pending,
+so the region renders its connect prompt instead of spinning. Otherwise every
+client who has never used Strava would spend a provider request, on every visit
+to My Progress, to be told something `/connections` already knew. Verified in the
+browser: on a disconnected account the only call made is `/api/fitness/connections`.
+
+**A bug found on the way.** The OAuth callback redirected to
+`/client/connections` — a route the frontend has never had. It was written before
+any UI existed, so a completed Strava connect would have landed on the app's
+not-found page. It now returns to `/client/health`, where My Runs lives, and
+`MyRuns` reads the `status` flag once, shows a toast, and strips it from the URL
+so a refresh does not replay it.
+
+**Where it lives, and why there.** Profile → My Progress, last section on the
+page. Last because it is the only section that depends on an outside service: on
+a deployment with no Strava credentials it renders nothing at all, and a section
+that can vanish should not leave a hole in the middle of the page.
+
+**Verified in the browser**, not only by tests: signed in as
+`delivery-verify-client@example.test`, the section renders its empty state in
+English and in Arabic with the layout mirrored, `/api/fitness/connections`
+answers 200, `POST /api/fitness/STRAVA/connect` returns a real Strava consent URL
+with a bound state, and the activities endpoint answers 409 *"Connect Strava to
+see your runs."* rather than an empty list. The `backend-strava` entry in
+`.claude/launch.json` is what made that possible — it boots with placeholder
+Strava credentials so `isConfigured()` is true and the section renders; real keys
+are still needed for an actual connect.
+
+#### 2. A session now has an end, and dead ones are cleared
+
+Two separate things, and it is worth keeping them apart because only one is a
+security fix.
+
+**The cap is the security half.** `authenticate` slid the 30-day expiry forward
+on every request with nothing above it, so a token used at least once a month
+never expired. A stolen token that is *being used* is exactly the token that kept
+renewing itself. There is now
+`fitlink.auth.session-absolute-ttl-days` (90), measured from `issuedAt` so
+activity cannot postpone it, checked before the slide, and the slide is clamped
+to it — an `expiresAt` past the cap would be a date the user reads on their own
+device and that is not true.
+
+> **Behaviour change:** every session ends 90 days after it was issued, however
+> much it is used. Nobody is signed out today — the cap is longer than any
+> session in `deeebb` — but it will start signing people out, and that is the
+> intent.
+
+**The sweep is housekeeping, and calling it a security fix would be wrong.**
+`auth_sessions` had nothing that ever deleted a row. Those rows were never
+*honoured* — `AuthSession.isLive` reads expiry off the clock, not a stored flag —
+so removing them makes nothing safer; it stops the table growing for the life of
+the deployment. §0.2.6 named two unbounded tables; this was the third, and the
+only one whose rows are credentials, even spent ones. `AuthSessionSweeper` runs
+daily and keeps dead sessions 30 days, because `revokedReason` is the only place
+a suspension cascade writes itself down and it is the answer to "was I signed
+out, or did something happen to my account".
+
+**Still open from §0.2c 1:** `GET /api/auth/sessions` and `POST /api/auth/logout-all`
+still have no UI. A user still cannot see or end their own sessions — which is
+the third fix for §0.2c 2 and the one not done here.
+
+---
+
 ## 7. How this work was verified
 
-376 backend unit tests cover identity rules, Google linking, token crypto,
+386 backend unit tests cover identity rules, Google linking, token crypto,
 OAuth state, password-reset exposure, the ownership rules, the waitlist offer
 actions, role authorisation, the production configuration gate, the money
 paths (conservation, escrow release, penalties, concurrency) and the QR
 credential path (forgery, tampering, the verification state machine,
 concurrent redemption). All of them run over mocks.
 
-Fifty-eight **integration** tests (§6m–§6t, plus §6u–§6z; `./mvnw -Pit verify`)
+Sixty-one **integration** tests (§6m–§6t, plus §6u–§6aa; `./mvnw -Pit verify`)
 run against a real Postgres and cover what the unit tests structurally cannot:
 that the database primitives underneath the concurrency work actually hold, that
 the ownership relationships resolve to the people they name (§6t), and — since

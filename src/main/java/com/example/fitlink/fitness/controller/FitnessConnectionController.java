@@ -3,6 +3,7 @@ package com.example.fitlink.fitness.controller;
 import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.util.RateLimiter;
+import com.example.fitlink.fitness.dto.FitnessDtos.ActivityResponse;
 import com.example.fitlink.fitness.dto.FitnessDtos.ConnectStartResponse;
 import com.example.fitlink.fitness.dto.FitnessDtos.ConnectionResponse;
 import com.example.fitlink.fitness.model.FitnessProviderType;
@@ -18,6 +19,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -38,6 +40,10 @@ import java.util.List;
 @RequestMapping("/api/fitness")
 @RequiredArgsConstructor
 public class FitnessConnectionController {
+
+    /** What My Runs shows without being asked, and the most it will fetch. */
+    private static final int DEFAULT_ACTIVITY_DAYS = 30;
+    private static final int MAX_ACTIVITY_DAYS = 365;
 
     private final FitnessConnectionService connectionService;
     private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
@@ -129,11 +135,53 @@ public class FitnessConnectionController {
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * My Runs. The client's recorded workouts, newest first.
+     *
+     * <h2>Why this is rate-limited harder than the rest</h2>
+     * Every call is a round trip to Strava against the user's own quota, not
+     * ours — nothing is cached and nothing is stored (see
+     * {@code FitnessConnectionService.listActivities} for why). A screen that
+     * refetches on every focus would burn a user's provider quota on their
+     * behalf, and they would have no way to see that happening. Twenty views in
+     * five minutes is far more than anyone reads and far less than a loop.
+     *
+     * <h2>The window</h2>
+     * {@code days} defaults to 30 and is clamped to [1, 365]. Unclamped it is a
+     * request-shaped way to ask Strava for someone's entire history on every
+     * page load. A year is past what any "recent runs" list is for; someone who
+     * wants their whole archive has Strava.
+     */
+    @GetMapping("/{provider}/activities")
+    public ResponseEntity<List<ActivityResponse>> activities(
+            @PathVariable String provider,
+            @RequestParam(required = false) Long userId,
+            @RequestParam(required = false) Integer days,
+            HttpServletRequest request) {
+        Long ownerId = sessionOwnership.requireOwnUserId(userId);
+        limit("fitness:activities:" + ownerId, 20, Duration.ofMinutes(5));
+
+        int window = days == null ? DEFAULT_ACTIVITY_DAYS
+                : Math.clamp(days, 1, MAX_ACTIVITY_DAYS);
+        return ResponseEntity.ok(connectionService.listActivities(
+                ownerId, parseProvider(provider), LocalDate.now().minusDays(window)));
+    }
+
     // ── helpers ───────────────────────────────────────────────────────────────
 
+    /**
+     * Back into the app after the provider's consent screen.
+     *
+     * <p>Lands on My Progress, which is where My Runs lives — not on a page
+     * dedicated to connections. This used to point at {@code /client/connections},
+     * a route the frontend never had: the redirect was written before there was
+     * any UI at all, so every completed Strava connect ended on the app's
+     * not-found page (HANDOFF §0.2c 1). The status flag is read once by
+     * {@code MyRuns} and stripped from the URL.
+     */
     private ResponseEntity<Void> redirect(FitnessProviderType provider, String status) {
         URI target = UriComponentsBuilder.fromUriString(frontendBaseUrl)
-                .path("/client/connections")
+                .path("/client/health")
                 .queryParam("provider", provider.name())
                 .queryParam("status", status)
                 .build().toUri();

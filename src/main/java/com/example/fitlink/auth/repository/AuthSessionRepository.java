@@ -24,6 +24,25 @@ public interface AuthSessionRepository extends JpaRepository<AuthSession, Long> 
     List<AuthSession> findLiveForUser(@Param("userId") Long userId, @Param("now") LocalDateTime now);
 
     /**
+     * Deletes sessions that stopped being usable before {@code cutoff}.
+     *
+     * <p>Both halves matter. An expired session and a revoked one are equally
+     * dead, and only deleting the expired ones would leave every "sign out" and
+     * every suspension cascade behind forever — which is most of the rows on a
+     * busy account.
+     *
+     * <p>Rows are kept for a while after death rather than deleted at the
+     * boundary, because a dead session is still the answer to "was I signed out
+     * or did something else happen", and because {@code revokedReason} is the
+     * only record that a suspension cascade ran.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM AuthSession s "
+            + "WHERE (s.revokedAt IS NOT NULL AND s.revokedAt < :cutoff) "
+            + "   OR (s.revokedAt IS NULL AND s.expiresAt < :cutoff)")
+    int deleteDeadBefore(@Param("cutoff") LocalDateTime cutoff);
+
+    /**
      * Kills every session a user has.
      *
      * <p>The lever behind suspension, password change and "sign out

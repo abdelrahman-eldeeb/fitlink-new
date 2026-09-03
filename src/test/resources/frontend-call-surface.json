@@ -1208,6 +1208,42 @@
  },
  {
   "role": "CLIENT",
+  "method": "DELETE",
+  "path": "/api/fitness/1",
+  "href": false,
+  "screen": "pages/client/Health.tsx",
+  "definedIn": "components/MyRuns.tsx",
+  "via": "fitnessApi.disconnect"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/fitness/1/activities",
+  "href": false,
+  "screen": "pages/client/Health.tsx",
+  "definedIn": "components/MyRuns.tsx",
+  "via": "fitnessApi.listActivities"
+ },
+ {
+  "role": "CLIENT",
+  "method": "POST",
+  "path": "/api/fitness/1/connect",
+  "href": false,
+  "screen": "pages/client/Health.tsx",
+  "definedIn": "components/MyRuns.tsx",
+  "via": "fitnessApi.startConnect"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/fitness/connections",
+  "href": false,
+  "screen": "pages/client/Health.tsx",
+  "definedIn": "components/MyRuns.tsx",
+  "via": "fitnessApi.listConnections"
+ },
+ {
+  "role": "CLIENT",
   "method": "GET",
   "path": "/api/gyms/1",
   "href": false,

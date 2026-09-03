@@ -31,4 +31,32 @@ public final class FitnessDtos {
     /** The URL to send the user to. Returned rather than redirected so
      *  the SPA controls the navigation. */
     public record ConnectStartResponse(String authorizationUrl) {}
+
+    /**
+     * One recorded workout, as My Runs shows it.
+     *
+     * <p>A straight projection of {@code ActivityFitnessProvider.ProviderActivity}
+     * rather than that record reused: the provider record is an internal
+     * normalisation shape and may grow fields (cadence, power, a polyline) that
+     * are not the frontend's business, and a DTO the controller owns is what
+     * stops that leaking by default.
+     *
+     * <p>Nothing here is stored. These come from the provider on each request —
+     * see {@code FitnessConnectionService.listActivities} for why.
+     *
+     * <p>{@code type} is the provider's own string ("Run", "Ride", "Walk"). It
+     * is not an enum on purpose: providers add types regularly, and an unknown
+     * one should appear in the list rather than break deserialisation. The
+     * frontend translates the ones it knows and shows the raw string otherwise.
+     */
+    public record ActivityResponse(
+            String providerActivityId,
+            String name,
+            String type,
+            LocalDateTime startedAt,
+            Integer movingTimeSeconds,
+            Double distanceMeters,
+            Double elevationGainMeters,
+            Double averageHeartRate
+    ) {}
 }

@@ -41,6 +41,23 @@ public class AuthSessionService {
     private long sessionTtlDays;
 
     /**
+     * The longest a session may live no matter how much it is used.
+     *
+     * <p>HANDOFF §0.2c 2. Without this the 30-day expiry below slides forward
+     * on every request, so a token used at least once a month never expires —
+     * the sliding window has no floor, and "this credential is 14 months old"
+     * was not a state anything could reach or report. A stolen token that is
+     * being used is exactly the token that keeps renewing itself.
+     *
+     * <p>90 days is the compromise this codebase can defend: long enough that a
+     * normal user is never signed out mid-use, short enough that a credential
+     * has a stated end. It is measured from {@code issuedAt}, so it cannot be
+     * pushed back by activity — that is the whole point of it.
+     */
+    @Value("${fitlink.auth.session-absolute-ttl-days:90}")
+    private long sessionAbsoluteTtlDays;
+
+    /**
      * Only slide the expiry when it has actually moved on by a day.
      *
      * <p>Without this every single request writes to {@code auth_sessions},
@@ -109,15 +126,57 @@ public class AuthSessionService {
         }
 
         LocalDateTime now = LocalDateTime.now();
+
+        /*
+         * The absolute cap, checked before the slide rather than after: a
+         * session past it is refused now, not renewed and refused later. It is
+         * measured from issuedAt so that using a session cannot postpone it,
+         * which is the difference between a maximum lifetime and a longer
+         * sliding window.
+         *
+         * isLive() is left alone on purpose — it answers "is this row live"
+         * from the row's own columns, and every other caller (the session list,
+         * revocation) means exactly that. The cap is a policy this service
+         * applies on the way in.
+         */
+        LocalDateTime hardExpiry = session.getIssuedAt().plusDays(sessionAbsoluteTtlDays);
+        if (!now.isBefore(hardExpiry)) return Optional.empty();
+
         if (session.getLastUsedAt() == null
                 || session.getLastUsedAt().isBefore(now.minusHours(SLIDE_AFTER_HOURS))) {
             session.setLastUsedAt(now);
-            session.setExpiresAt(now.plusDays(sessionTtlDays));
+            // Never slide past the cap: an expiresAt beyond it would be a date
+            // the session is not actually honoured until, and "expires
+            // 2027-04-02" on a session that stops working in March is a lie the
+            // user reads on their own device.
+            LocalDateTime slid = now.plusDays(sessionTtlDays);
+            session.setExpiresAt(slid.isBefore(hardExpiry) ? slid : hardExpiry);
             sessionRepository.save(session);
         }
 
         return Optional.of(new AuthenticatedUser(
                 user.getId(), user.getEmail(), user.getRole(), session.getId()));
+    }
+
+    /**
+     * Deletes sessions that died more than {@code retentionDays} ago.
+     *
+     * <p>HANDOFF §0.2c 2: nothing ever removed a row from {@code auth_sessions},
+     * so the table grew for the life of the deployment and every credential the
+     * system had ever issued stayed in it. Expiry was always enforced from the
+     * clock — {@link AuthSession#isLive} — so these rows were never honoured;
+     * they were simply never cleared.
+     *
+     * <p>Retention rather than deletion at the boundary: a dead session is the
+     * evidence behind "was I signed out, or did my account get suspended", and
+     * {@code revokedReason} is the only place that answer is written down.
+     *
+     * @return how many rows were removed
+     */
+    @Transactional
+    public int purgeDeadSessions(int retentionDays) {
+        return sessionRepository.deleteDeadBefore(
+                LocalDateTime.now().minusDays(retentionDays));
     }
 
     /** Signing out — this device only. */
