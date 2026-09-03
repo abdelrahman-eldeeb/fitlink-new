@@ -1715,3 +1715,54 @@ export interface AuthenticatedResponse {
   expiresAt: string
   user: UserResponse
 }
+// ── Fitness providers (Strava) ────────────────────────────────────────────
+
+/**
+ * One provider's status for the signed-in user. Every provider is listed
+ * whether or not it is connected, so the app renders the whole set from one
+ * call and never has to know the list itself.
+ *
+ * `needsReauth` is the case that is easy to miss: the connection row still
+ * exists, but the provider rejected the refresh — the user revoked access, or
+ * the refresh token expired. It is not the same as disconnected, and the fix
+ * is "reconnect", not "connect".
+ *
+ * `available` is false when this *server* has no credentials for the provider.
+ * A deployment without Strava keys should offer nothing rather than a button
+ * that fails.
+ */
+export interface FitnessConnectionResponse {
+  provider: string
+  connected: boolean
+  needsReauth: boolean
+  available: boolean
+  connectedAt: string | null
+  scopes: string | null
+}
+
+export interface ConnectStartResponse {
+  authorizationUrl: string
+}
+
+/**
+ * One recorded workout. Nothing is stored on our side — these come from the
+ * provider each time, so an edit or a delete on Strava shows up here.
+ *
+ * `type` is the provider's own string ("Run", "Ride", "Walk"), not an enum:
+ * providers add types regularly and an unknown one should appear in the list
+ * rather than break. Translate the ones we know, show the raw string otherwise.
+ *
+ * Every measure is optional because providers omit what the device did not
+ * record — a treadmill run has no elevation, a watch-less run has no heart
+ * rate.
+ */
+export interface FitnessActivityResponse {
+  providerActivityId: string
+  name: string
+  type: string
+  startedAt: string
+  movingTimeSeconds: number | null
+  distanceMeters: number | null
+  elevationGainMeters: number | null
+  averageHeartRate: number | null
+}

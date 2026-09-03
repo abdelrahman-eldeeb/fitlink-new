@@ -860,6 +860,42 @@
         "membership": "Membership at {{name}}",
         "other": "Report"
       }
+    },
+    "runs": {
+      "title": "My Runs",
+      "connect": "Connect Strava",
+      "reconnect": "Reconnect Strava",
+      "disconnect": "Disconnect",
+      "notConnectedTitle": "No runs connected yet",
+      "notConnectedHint": "Connect Strava to see the runs, rides and walks you record there — right here alongside your weight and workouts.",
+      "reconnectTitle": "Strava needs reconnecting",
+      "reconnectHint": "Access was revoked or expired, so we can no longer read your activity. Reconnect to start seeing your runs again.",
+      "connectedLabel": "Strava connected",
+      "connectedSince": "Strava connected since {{date}}",
+      "connected": "Strava connected",
+      "declined": "Strava connection cancelled",
+      "connectFailed": "Could not connect Strava. Please try again.",
+      "disconnected": "Strava disconnected",
+      "disconnectFailed": "Could not disconnect Strava.",
+      "connectionsFailed": "Could not check your connected apps.",
+      "runsFailed": "Could not load your runs from Strava.",
+      "noRuns": "No activity in the last 30 days",
+      "noRunsHint": "Record a run on Strava and it will show up here.",
+      "km": "{{value}} km",
+      "elevation": "{{value}} m up",
+      "bpm": "{{value}} bpm",
+      "type": {
+        "RUN": "Run",
+        "TRAILRUN": "Trail run",
+        "RIDE": "Ride",
+        "VIRTUALRIDE": "Virtual ride",
+        "WALK": "Walk",
+        "HIKE": "Hike",
+        "SWIM": "Swim",
+        "WORKOUT": "Workout",
+        "WEIGHTTRAINING": "Weights",
+        "YOGA": "Yoga"
+      }
     }
   },
   "status": {

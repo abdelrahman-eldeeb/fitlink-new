@@ -12,6 +12,7 @@ import { LineChart } from '../../components/LineChart'
 import { DropdownSelect } from '../../components/DropdownSelect'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { BmrSummary } from '../../components/BmrSummary'
+import { MyRuns } from '../../components/MyRuns'
 import { SectionBody } from '../../components/SectionBody'
 import { SkeletonChart, SkeletonRows } from '../../components/Skeleton'
 import { useToast } from '../../components/Toast'
@@ -569,6 +570,12 @@ export function ClientHealth() {
         })())}
           </div>
         </CollapsibleSection>
+
+        {/* My Runs. Last because it is the only section that depends on an
+            outside service: it renders nothing at all on a deployment without
+            Strava credentials, and a section that can vanish should not leave
+            a hole in the middle of the page. */}
+        <MyRuns />
       </div>
 
       {/* Log-workout form modal */}
