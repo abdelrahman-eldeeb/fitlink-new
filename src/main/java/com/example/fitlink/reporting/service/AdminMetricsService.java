@@ -54,6 +54,7 @@ public class AdminMetricsService {
     private final CoachProfileRepository coachProfileRepository;
     private final GymRepository gymRepository;
     private final ClassRegistrationRepository classRegistrationRepository;
+    private final com.example.fitlink.admin.repository.DisputeRepository disputeRepository;
 
     @Transactional(readOnly = true)
     public AdminPlatformMetricsResponse getPlatformMetrics(ReportPeriod period) {
@@ -117,9 +118,13 @@ public class AdminMetricsService {
         List<Gym> approvedGyms = gymRepository.findByApprovalStatus(ApprovalStatus.APPROVED);
         Map<Long, BigDecimal> gymRevenue = new HashMap<>();
         for (Gym g : approvedGyms) {
+            // Net of dispute refunds, like the sessions below (whose refunds
+            // come off the payout column) — see GymRevenueService.netOfRefund.
+            Map<Long, BigDecimal> refunded = GymRevenueService.refundedByMembership(
+                    disputeRepository.findMembershipRefundsByGymId(g.getId()));
             BigDecimal membershipRev = clientMembershipRepository.findByGymId(g.getId()).stream()
                     .filter(AdminMetricsService::isSettled)
-                    .map(ClientMembership::getPricePaid).reduce(BigDecimal.ZERO, BigDecimal::add);
+                    .map(m -> GymRevenueService.netOfRefund(m, refunded)).reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal classRev = classRegistrationRepository.findByGymId(g.getId()).stream()
                     .filter(r -> r.getStatus() != RegistrationStatus.CANCELLED && r.getStatus() != RegistrationStatus.FULL)
                     .filter(AdminMetricsService::isSettled)

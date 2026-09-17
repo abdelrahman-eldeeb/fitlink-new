@@ -14,6 +14,7 @@ import com.example.fitlink.payment.repository.PaymentRepository;
 import com.example.fitlink.payment.service.EarningsCreditService;
 import com.example.fitlink.payment.service.PaymentService;
 import com.example.fitlink.qr.dto.QrDtos.PayoutResponse;
+import com.example.fitlink.qr.dto.QrDtos.WaitingPayoutResponse;
 import com.example.fitlink.qr.model.QrCredential;
 import com.example.fitlink.qr.model.QrPurpose;
 import com.example.fitlink.qr.repository.QrCredentialRepository;
@@ -76,23 +77,82 @@ public class QrPayoutService {
         for (Payment payment : paymentRepository.findHeldCompleted()) {
             Target target = targetFor(payment);
             if (target == null) continue;
-            BigDecimal coachAmount = nz(payment.getCoachPayoutAmount());
-            BigDecimal gymAmount = nz(payment.getGymPayoutAmount());
-            rows.add(row("PAYMENT", payment.getId(), target, payment.getClient().getUser().getFullName(),
-                    coachAmount, gymAmount, payment.getPaidAt()));
+            rows.add(paymentRow(payment, target));
         }
         for (ClientMembership membership : membershipRepository.findHeld()) {
-            BigDecimal payable = membershipPayable(membership);
-            if (payable.signum() <= 0) continue;   // refunded in full: nothing to send
-            Target target = new Target(QrPurpose.MEMBERSHIP, null, membership.getGym(),
-                    membership.getGym(),
-                    membership.getMembershipTier().getName(),
-                    credentialRepository.findUsedByClientMembershipId(membership.getId()));
-            rows.add(row("MEMBERSHIP", membership.getId(), target,
-                    membership.getClient().getUser().getFullName(),
-                    BigDecimal.ZERO, payable, membership.getPurchasedAt()));
+            PayoutResponse row = membershipRow(membership);
+            if (row != null) rows.add(row);
         }
         rows.sort((a, b) -> Boolean.compare(!a.readyToSend(), !b.readyToSend()));
+        return rows;
+    }
+
+    // ── the same queue, as the coach or gym it is owed to sees it ───────────
+    //
+    // Once a scan stopped paying anyone, a coach's earnings showed nothing until
+    // admin pressed Send, and nothing said why. These answer "what is admin
+    // credit holding for me, and is it only waiting on admin?" — the same rows
+    // and statuses the admin queue shows, so the two views cannot disagree.
+
+    /** Held money owed to one coach — their share only — ready first. */
+    @Transactional(readOnly = true)
+    public List<WaitingPayoutResponse> waitingForCoach(Long coachProfileId) {
+        List<WaitingPayoutResponse> rows = new ArrayList<>();
+        for (Payment payment : paymentRepository.findHeldCompletedForCoach(coachProfileId)) {
+            Target target = targetFor(payment);
+            if (target == null || target.coach() == null
+                    || !coachProfileId.equals(target.coach().getId())) continue;
+            BigDecimal share = nz(payment.getCoachPayoutAmount());
+            if (share.signum() <= 0) continue;
+            rows.add(waiting(paymentRow(payment, target), share));
+        }
+        return readyFirst(rows);
+    }
+
+    /** Held money owed to one gym — its share only — ready first. */
+    @Transactional(readOnly = true)
+    public List<WaitingPayoutResponse> waitingForGym(Long gymId) {
+        List<WaitingPayoutResponse> rows = new ArrayList<>();
+        for (Payment payment : paymentRepository.findHeldCompletedForGym(gymId)) {
+            Target target = targetFor(payment);
+            if (target == null || target.payeeGym() == null
+                    || !gymId.equals(target.payeeGym().getId())) continue;
+            BigDecimal share = nz(payment.getGymPayoutAmount());
+            if (share.signum() <= 0) continue;
+            rows.add(waiting(paymentRow(payment, target), share));
+        }
+        for (ClientMembership membership : membershipRepository.findHeldByGymId(gymId)) {
+            PayoutResponse row = membershipRow(membership);
+            if (row != null) rows.add(waiting(row, row.gymAmount()));
+        }
+        return readyFirst(rows);
+    }
+
+    private PayoutResponse paymentRow(Payment payment, Target target) {
+        return row("PAYMENT", payment.getId(), target, payment.getClient().getUser().getFullName(),
+                nz(payment.getCoachPayoutAmount()), nz(payment.getGymPayoutAmount()), payment.getPaidAt());
+    }
+
+    /** Null when a dispute refunded the whole fee: there is nothing to send. */
+    private PayoutResponse membershipRow(ClientMembership membership) {
+        BigDecimal payable = membershipPayable(membership);
+        if (payable.signum() <= 0) return null;
+        Target target = new Target(QrPurpose.MEMBERSHIP, null, membership.getGym(),
+                membership.getGym(),
+                membership.getMembershipTier().getName(),
+                credentialRepository.findUsedByClientMembershipId(membership.getId()));
+        return row("MEMBERSHIP", membership.getId(), target,
+                membership.getClient().getUser().getFullName(),
+                BigDecimal.ZERO, payable, membership.getPurchasedAt());
+    }
+
+    private static WaitingPayoutResponse waiting(PayoutResponse r, BigDecimal share) {
+        return new WaitingPayoutResponse(r.source(), r.id(), r.purpose(), r.clientName(), r.itemLabel(),
+                share, r.status(), r.scannedAt(), r.paidAt());
+    }
+
+    private static List<WaitingPayoutResponse> readyFirst(List<WaitingPayoutResponse> rows) {
+        rows.sort((a, b) -> Boolean.compare(!READY.equals(a.status()), !READY.equals(b.status())));
         return rows;
     }
 

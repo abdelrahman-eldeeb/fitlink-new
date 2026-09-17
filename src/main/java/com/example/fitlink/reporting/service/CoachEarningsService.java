@@ -16,7 +16,12 @@ import java.util.List;
 /** US-29a — a coach's earnings, broken down by direct session payments vs.
  *  package sales, for a selectable time window. Both lines are the coach's
  *  own share: an affiliated coach's figures are already net of their gym's
- *  agreed cut, not the sticker price the client paid. */
+ *  agreed cut, not the sticker price the client paid.
+ *
+ *  <p>Earnings are money in the coach's credit. A card or credit payment still
+ *  HELD in admin credit is not counted until admin sends it, and is then
+ *  counted on the day it arrived (owner decision 2026-09-17) — the Earnings
+ *  screen shows the held money separately, as waiting to be paid out. */
 @Service
 @RequiredArgsConstructor
 public class CoachEarningsService {
@@ -25,7 +30,7 @@ public class CoachEarningsService {
 
     @Transactional(readOnly = true)
     public CoachEarningsResponse getEarnings(Long coachProfileId, ReportPeriod period) {
-        List<Payment> payments = paymentRepository.findCompletedByCoachIdSince(coachProfileId, period.since());
+        List<Payment> payments = paymentRepository.findCreditedSessionPaymentsByCoachIdSince(coachProfileId, period.since());
 
         // Read off the payment rather than the package's sticker price: an
         // affiliated coach only keeps their agreed share of a package, the same
@@ -33,12 +38,12 @@ public class CoachEarningsService {
         // once the money is real — a cash package is PENDING until the coach or
         // their gym confirms it arrived, and REJECTED means it never did.
         List<Payment> packagePayments = paymentRepository
-                .findCompletedPackagePaymentsByCoachIdSince(coachProfileId, period.since());
+                .findCreditedPackagePaymentsByCoachIdSince(coachProfileId, period.since());
 
         // Classes the gym staffed them onto. The share is the coach's cut of
         // the ticket, not the whole of it — the class is the gym's.
         List<Payment> classPayments = paymentRepository
-                .findCompletedClassPaymentsByCoachIdSince(coachProfileId, period.since());
+                .findCreditedClassPaymentsByCoachIdSince(coachProfileId, period.since());
 
         BigDecimal sessionEarnings = payments.stream()
                 .map(Payment::getCoachPayoutAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -48,9 +53,9 @@ public class CoachEarningsService {
                 .map(Payment::getCoachPayoutAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
 
         List<TrendBucketUtil.Entry> entries = new ArrayList<>();
-        payments.forEach(p -> entries.add(new TrendBucketUtil.Entry(p.getPaidAt(), p.getCoachPayoutAmount())));
-        packagePayments.forEach(p -> entries.add(new TrendBucketUtil.Entry(p.getPaidAt(), p.getCoachPayoutAmount())));
-        classPayments.forEach(p -> entries.add(new TrendBucketUtil.Entry(p.getPaidAt(), p.getCoachPayoutAmount())));
+        payments.forEach(p -> entries.add(new TrendBucketUtil.Entry(creditedAt(p), p.getCoachPayoutAmount())));
+        packagePayments.forEach(p -> entries.add(new TrendBucketUtil.Entry(creditedAt(p), p.getCoachPayoutAmount())));
+        classPayments.forEach(p -> entries.add(new TrendBucketUtil.Entry(creditedAt(p), p.getCoachPayoutAmount())));
         List<TrendPoint> trend = TrendBucketUtil.bucket(period, entries);
 
         return new CoachEarningsResponse(
@@ -58,5 +63,11 @@ public class CoachEarningsService {
                 sessionEarnings.add(packageEarnings).add(classEarnings),
                 payments.size(), packagePayments.size(), classPayments.size(), trend
         );
+    }
+
+    /** When the money reached the earner's credit: the release, or the payment
+     *  itself for money that never waited in admin credit. */
+    static java.time.LocalDateTime creditedAt(Payment p) {
+        return p.getReleasedAt() != null ? p.getReleasedAt() : p.getPaidAt();
     }
 }

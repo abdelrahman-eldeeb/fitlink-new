@@ -73,14 +73,16 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query("SELECT p FROM Payment p WHERE p.classRegistration.id = :registrationId")
     Optional<Payment> findByClassRegistrationIdForUpdate(@Param("registrationId") Long registrationId);
 
-    /** US-29a — a coach's direct (non-package/membership) session earnings. */
+    /** A coach's direct session sales, held or not — admin's Top Performers ranking.
+     *  Earnings use findCreditedSessionPaymentsByCoachIdSince. */
     @Query("""
             SELECT p FROM Payment p
             WHERE p.booking.coach.id = :coachId AND p.status = 'COMPLETED' AND p.paidAt >= :since
             """)
     List<Payment> findCompletedByCoachIdSince(@Param("coachId") Long coachId, @Param("since") LocalDateTime since);
 
-    /** US-30a — a gym's cut of its affiliated coaches' direct session payments. */
+    /** A gym's cut of its affiliated coaches' session sales, held or not — Top
+     *  Performers. Revenue uses findCreditedSessionPaymentsByGymIdSince. */
     @Query("""
             SELECT p FROM Payment p
             WHERE p.booking.coach.affiliatedGym.id = :gymId AND p.status = 'COMPLETED' AND p.paidAt >= :since
@@ -90,44 +92,77 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query("SELECT p FROM Payment p WHERE p.clientPackage.id = :clientPackageId")
     Optional<Payment> findByClientPackageId(@Param("clientPackageId") Long clientPackageId);
 
+    @Query("SELECT p FROM Payment p WHERE p.classRegistration.id = :registrationId")
+    Optional<Payment> findByClassRegistrationId(@Param("registrationId") Long registrationId);
+    // ── earnings and revenue: money that reached the earner's credit ────────
+    //
+    // A card or credit payment is HELD in admin credit until admin sends it
+    // (QrPayoutService), and only then is it the coach's or gym's (owner
+    // decision 2026-09-17). So these leave HELD rows out and date a row by when
+    // it arrived — released_at, or paid_at for money that never waited (cash,
+    // and payments settled before holding existed, which have no released_at).
+    // The waiting money is shown on its own, by QrPayoutService.waitingFor….
+
+    /** US-29a — a coach's direct (non-package) session earnings. */
+    @Query("""
+            SELECT p FROM Payment p
+            WHERE p.booking.coach.id = :coachId AND p.status = 'COMPLETED'
+              AND p.settlementStatus <> com.example.fitlink.payment.model.SettlementStatus.HELD
+              AND COALESCE(p.releasedAt, p.paidAt) >= :since
+            """)
+    List<Payment> findCreditedSessionPaymentsByCoachIdSince(@Param("coachId") Long coachId,
+                                                            @Param("since") LocalDateTime since);
+
     /** The coach's side of their package sales — the full price when they're
      *  independent, their agreed share of it when they're affiliated. */
     @Query("""
             SELECT p FROM Payment p
-            WHERE p.clientPackage.coach.id = :coachId AND p.status = 'COMPLETED' AND p.paidAt >= :since
+            WHERE p.clientPackage.coach.id = :coachId AND p.status = 'COMPLETED'
+              AND p.settlementStatus <> com.example.fitlink.payment.model.SettlementStatus.HELD
+              AND COALESCE(p.releasedAt, p.paidAt) >= :since
             """)
-    List<Payment> findCompletedPackagePaymentsByCoachIdSince(@Param("coachId") Long coachId,
-                                                             @Param("since") LocalDateTime since);
-
-    /** A gym's cut of its affiliated coaches' package sales. */
-    @Query("""
-            SELECT p FROM Payment p
-            WHERE p.clientPackage.coach.affiliatedGym.id = :gymId
-              AND p.status = 'COMPLETED' AND p.paidAt >= :since
-            """)
-    List<Payment> findCompletedPackagePaymentsByGymIdSince(@Param("gymId") Long gymId,
-                                                           @Param("since") LocalDateTime since);
-
-    @Query("SELECT p FROM Payment p WHERE p.classRegistration.id = :registrationId")
-    Optional<Payment> findByClassRegistrationId(@Param("registrationId") Long registrationId);
+    List<Payment> findCreditedPackagePaymentsByCoachIdSince(@Param("coachId") Long coachId,
+                                                            @Param("since") LocalDateTime since);
 
     /** What a coach is owed for the classes they were staffed onto. */
     @Query("""
             SELECT p FROM Payment p
-            WHERE p.classRegistration.classSchedule.coachProfile.id = :coachId
-              AND p.status = 'COMPLETED' AND p.paidAt >= :since
+            WHERE p.classRegistration.classSchedule.coachProfile.id = :coachId AND p.status = 'COMPLETED'
+              AND p.settlementStatus <> com.example.fitlink.payment.model.SettlementStatus.HELD
+              AND COALESCE(p.releasedAt, p.paidAt) >= :since
             """)
-    List<Payment> findCompletedClassPaymentsByCoachIdSince(@Param("coachId") Long coachId,
-                                                           @Param("since") LocalDateTime since);
+    List<Payment> findCreditedClassPaymentsByCoachIdSince(@Param("coachId") Long coachId,
+                                                          @Param("since") LocalDateTime since);
+
+    /** US-30a — a gym's cut of its affiliated coaches' direct session payments. */
+    @Query("""
+            SELECT p FROM Payment p
+            WHERE p.booking.coach.affiliatedGym.id = :gymId AND p.status = 'COMPLETED'
+              AND p.settlementStatus <> com.example.fitlink.payment.model.SettlementStatus.HELD
+              AND COALESCE(p.releasedAt, p.paidAt) >= :since
+            """)
+    List<Payment> findCreditedSessionPaymentsByGymIdSince(@Param("gymId") Long gymId,
+                                                          @Param("since") LocalDateTime since);
+
+    /** A gym's cut of its affiliated coaches' package sales. */
+    @Query("""
+            SELECT p FROM Payment p
+            WHERE p.clientPackage.coach.affiliatedGym.id = :gymId AND p.status = 'COMPLETED'
+              AND p.settlementStatus <> com.example.fitlink.payment.model.SettlementStatus.HELD
+              AND COALESCE(p.releasedAt, p.paidAt) >= :since
+            """)
+    List<Payment> findCreditedPackagePaymentsByGymIdSince(@Param("gymId") Long gymId,
+                                                          @Param("since") LocalDateTime since);
 
     /** A gym's own share of its classes — everything not owed to the coach. */
     @Query("""
             SELECT p FROM Payment p
-            WHERE p.classRegistration.classSchedule.gym.id = :gymId
-              AND p.status = 'COMPLETED' AND p.paidAt >= :since
+            WHERE p.classRegistration.classSchedule.gym.id = :gymId AND p.status = 'COMPLETED'
+              AND p.settlementStatus <> com.example.fitlink.payment.model.SettlementStatus.HELD
+              AND COALESCE(p.releasedAt, p.paidAt) >= :since
             """)
-    List<Payment> findCompletedClassPaymentsByGymIdSince(@Param("gymId") Long gymId,
-                                                         @Param("since") LocalDateTime since);
+    List<Payment> findCreditedClassPaymentsByGymIdSince(@Param("gymId") Long gymId,
+                                                        @Param("since") LocalDateTime since);
 
     /** US-32a — platform-wide. Package and class payments are excluded because
      *  the same report counts that revenue straight off client_packages and
@@ -144,6 +179,38 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query("SELECT p FROM Payment p WHERE p.settlementStatus = com.example.fitlink.payment.model.SettlementStatus.HELD "
             + "AND p.status = com.example.fitlink.payment.model.PaymentStatus.COMPLETED ORDER BY p.paidAt")
     List<Payment> findHeldCompleted();
+
+    /** The payout queue narrowed to one coach — the rows whose split
+     *  QrPayoutService would credit to them: their own sessions and packages,
+     *  and classes they are staffed onto. Every join is LEFT: a payment has only
+     *  one of the three sources, and an inner join on any of them drops the
+     *  other two. */
+    @Query("""
+            SELECT p FROM Payment p
+            LEFT JOIN p.booking b             LEFT JOIN b.coach bc
+            LEFT JOIN p.classRegistration r   LEFT JOIN r.classSchedule s  LEFT JOIN s.coachProfile sc
+            LEFT JOIN p.clientPackage cp      LEFT JOIN cp.coach pc
+            WHERE p.settlementStatus = com.example.fitlink.payment.model.SettlementStatus.HELD
+              AND p.status = com.example.fitlink.payment.model.PaymentStatus.COMPLETED
+              AND (bc.id = :coachId OR sc.id = :coachId OR pc.id = :coachId)
+            ORDER BY p.paidAt
+            """)
+    List<Payment> findHeldCompletedForCoach(@Param("coachId") Long coachId);
+
+    /** The same for a gym: its own classes, plus sessions and packages of the
+     *  coaches affiliated to it — the gym QrPayoutService pays a coach-led
+     *  split's gym share to. */
+    @Query("""
+            SELECT p FROM Payment p
+            LEFT JOIN p.booking b             LEFT JOIN b.coach bc          LEFT JOIN bc.affiliatedGym bg
+            LEFT JOIN p.classRegistration r   LEFT JOIN r.classSchedule s   LEFT JOIN s.gym sg
+            LEFT JOIN p.clientPackage cp      LEFT JOIN cp.coach pc         LEFT JOIN pc.affiliatedGym pg
+            WHERE p.settlementStatus = com.example.fitlink.payment.model.SettlementStatus.HELD
+              AND p.status = com.example.fitlink.payment.model.PaymentStatus.COMPLETED
+              AND (bg.id = :gymId OR sg.id = :gymId OR pg.id = :gymId)
+            ORDER BY p.paidAt
+            """)
+    List<Payment> findHeldCompletedForGym(@Param("gymId") Long gymId);
 
     /** How many payments are still waiting on a scan. The escrow balance is one
      *  number; this is what it is made of — so the two have to be made of the

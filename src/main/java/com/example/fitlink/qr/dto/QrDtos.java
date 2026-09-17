@@ -147,4 +147,23 @@ public final class QrDtos {
             String scannedByName,
             String paidAt
     ) {}
+
+    /**
+     * One held payment as the coach or gym it is owed to sees it: their own
+     * share, and whether the scan has happened. {@code status} is one of
+     * QrPayoutService's queue statuses — READY means scanned and waiting for
+     * admin to send. The other party's share and the scanner's name are left
+     * out; neither is this party's business.
+     */
+    public record WaitingPayoutResponse(
+            String source,
+            Long id,
+            String purpose,
+            String clientName,
+            String itemLabel,
+            BigDecimal amount,
+            String status,
+            String scannedAt,
+            String paidAt
+    ) {}
 }

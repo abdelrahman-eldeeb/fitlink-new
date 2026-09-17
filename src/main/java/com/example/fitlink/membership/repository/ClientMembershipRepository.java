@@ -44,6 +44,10 @@ public interface ClientMembershipRepository extends JpaRepository<ClientMembersh
             + "com.example.fitlink.payment.model.SettlementStatus.HELD ORDER BY m.purchasedAt")
     List<ClientMembership> findHeld();
 
+    @Query("SELECT m FROM ClientMembership m WHERE m.gym.id = :gymId AND m.settlementStatus = "
+            + "com.example.fitlink.payment.model.SettlementStatus.HELD ORDER BY m.purchasedAt")
+    List<ClientMembership> findHeldByGymId(@Param("gymId") Long gymId);
+
     /**
      * Takes a held membership fee for payout: 1 to the one caller that wins, 0
      * to everyone else. The HELD predicate is evaluated inside the write — the

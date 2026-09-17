@@ -30,6 +30,11 @@ public interface DisputeRepository extends JpaRepository<Dispute, Long> {
     @Query("SELECT d FROM Dispute d WHERE d.clientMembership.id = :clientMembershipId")
     Optional<Dispute> findByClientMembershipId(@Param("clientMembershipId") Long clientMembershipId);
 
+    /** Refunds granted on one gym's memberships — revenue nets them out, since
+     *  a membership has no payment row whose split a refund could reduce. */
+    @Query("SELECT d FROM Dispute d WHERE d.clientMembership.gym.id = :gymId AND d.refundIssued = true")
+    List<Dispute> findMembershipRefundsByGymId(@Param("gymId") Long gymId);
+
     /**
      * Everything one user has reported, newest first — the client's own
      * "Reported sessions" screen.

@@ -17,6 +17,14 @@ import com.example.fitlink.qr.model.QrSettlementMode;
 import com.example.fitlink.qr.service.QrCredentialService;
 import com.example.fitlink.qr.service.QrPayload;
 import com.example.fitlink.qr.service.QrRateLimiter;
+import com.example.fitlink.payment.model.Payment;
+import com.example.fitlink.payment.model.PaymentPurpose;
+import com.example.fitlink.payment.model.PaymentStatus;
+import com.example.fitlink.schedule.model.ClassRegistration;
+import com.example.fitlink.schedule.repository.ClassRegistrationRepository;
+import com.example.fitlink.schedule.repository.ClassScheduleRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.example.fitlink.user.repository.ClientProfileRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -53,6 +61,8 @@ class QrPayoutIT extends IntegrationTestBase {
     @Autowired private ClientMembershipRepository membershipRepository;
     @Autowired private AuthSessionRepository authSessionRepository;
     @Autowired private DisputeRepository disputeRepository;
+    @Autowired private ClassScheduleRepository classScheduleRepository;
+    @Autowired private ClassRegistrationRepository classRegistrationRepository;
 
     private Long gymId;
     private Long coachId;
@@ -85,9 +95,21 @@ class QrPayoutIT extends IntegrationTestBase {
     }
 
     private HttpReply queue(String bearer) {
+        return getAs(bearer, "/api/admin/payouts");
+    }
+
+    private HttpReply getAs(String bearer, String path) {
         return send(java.net.http.HttpRequest.newBuilder()
-                .uri(java.net.URI.create("http://localhost:" + port + "/api/admin/payouts"))
+                .uri(java.net.URI.create("http://localhost:" + port + path))
                 .header("Authorization", "Bearer " + bearer).GET().build());
+    }
+
+    private HttpReply coachWaiting(String bearer) {
+        return getAs(bearer, "/api/coaches/" + coachId + "/payouts/waiting");
+    }
+
+    private HttpReply gymWaiting(String bearer) {
+        return getAs(bearer, "/api/gyms/" + gymId + "/payouts/waiting");
     }
 
     private HttpReply send(java.net.http.HttpRequest request) {
@@ -209,6 +231,262 @@ class QrPayoutIT extends IntegrationTestBase {
         assertThat(fixtures.platformBalance()).isEqualByComparingTo(BigDecimal.ZERO);
     }
 
+    // ── the payee's view: what is waiting for me ────────────────────────────
+
+    @Test
+    @DisplayName("payee view: before the scan the coach and gym each see their own share as NOT_SCANNED")
+    void payeesSeeUnscannedShare() {
+        HttpReply coach = coachWaiting(fixtures.tokenForCoach(coachId));
+        assertThat(coach.status()).as(coach.body()).isEqualTo(200);
+        assertThat(coach.body()).contains("\"id\":" + session.paymentId())
+                .contains("\"amount\":210.00").contains("\"status\":\"NOT_SCANNED\"")
+                .doesNotContain("90.00");
+
+        HttpReply gym = gymWaiting(fixtures.tokenForGymManager(gymId));
+        assertThat(gym.status()).as(gym.body()).isEqualTo(200);
+        assertThat(gym.body()).contains("\"amount\":90.00").contains("\"status\":\"NOT_SCANNED\"")
+                .doesNotContain("210.00");
+    }
+
+    @Test
+    @DisplayName("payee view: after the scan it reads READY (waiting for admin), and is gone once sent")
+    void payeesSeeReadyThenNothing() {
+        scan(fixtures.tokenForCoach(coachId));
+
+        assertThat(coachWaiting(fixtures.tokenForCoach(coachId)).body())
+                .contains("\"status\":\"READY\"").contains("\"scannedAt\":\"");
+        assertThat(gymWaiting(fixtures.tokenForGymManager(gymId)).body()).contains("\"status\":\"READY\"");
+        assertNothingMoved();
+
+        assertThat(sendPayment(admin, session.paymentId()).status()).isEqualTo(200);
+        assertThat(coachWaiting(fixtures.tokenForCoach(coachId)).body()).isEqualTo("[]");
+        assertThat(gymWaiting(fixtures.tokenForGymManager(gymId)).body()).isEqualTo("[]");
+    }
+
+    @Test
+    @DisplayName("payee view: another coach or gym sees nothing of it, and cannot read someone else's")
+    void payeeViewIsPrivate() {
+        Long otherCoach = fixtures.coach();
+        Long otherGym = fixtures.gym();
+        assertThat(getAs(fixtures.tokenForCoach(otherCoach), "/api/coaches/" + otherCoach + "/payouts/waiting")
+                .body()).isEqualTo("[]");
+        assertThat(getAs(fixtures.tokenForGymManager(otherGym), "/api/gyms/" + otherGym + "/payouts/waiting")
+                .body()).isEqualTo("[]");
+
+        String client = fixtures.tokenForClient(session.clientProfileId());
+        for (String bearer : List.of(fixtures.tokenForCoach(otherCoach), client,
+                // The coach's own gym runs some of its routes — not this one.
+                fixtures.tokenForGymManager(gymId))) {
+            assertThat(coachWaiting(bearer).status()).isIn(403, 404);
+        }
+        for (String bearer : List.of(fixtures.tokenForGymManager(otherGym), client, fixtures.tokenForCoach(coachId))) {
+            assertThat(gymWaiting(bearer).status()).isIn(403, 404);
+        }
+    }
+
+    // ── the payee's view: class payments ────────────────────────────────────
+
+    private record HeldClass(Long paymentId, String payload) {}
+
+    /**
+     * A card-paid place in a class at {@code classGymId}, run by {@code classCoachId}
+     * (null for a class nobody is staffed onto), split 40 coach / 60 gym, held
+     * in admin credit, with its QR issued.
+     */
+    private HeldClass heldClass(Long classGymId, Long classCoachId) {
+        Long scheduleId = fixtures.classSchedule(classGymId, 10);
+        if (classCoachId != null) {
+            jdbc.update("UPDATE class_schedules SET coach_profile_id = ?, coach_assignment_status = 'ACCEPTED' WHERE id = ?", classCoachId, scheduleId);
+        }
+        BigDecimal price = new BigDecimal("100.00");
+        BigDecimal coachShare = classCoachId == null ? BigDecimal.ZERO : new BigDecimal("40.00");
+        jdbc.update("UPDATE platform_account SET credit_balance = credit_balance + ? WHERE id = 1", price);
+        return inTransaction(() -> {
+            var client = clientProfileRepository.findById(session.clientProfileId()).orElseThrow();
+            ClassRegistration registration = classRegistrationRepository.save(ClassRegistration.builder()
+                    .classSchedule(classScheduleRepository.findById(scheduleId).orElseThrow())
+                    .client(client)
+                    .priceEgp(price)
+                    .registeredAt(LocalDateTime.now())
+                    .build());
+            Payment payment = paymentRepository.save(Payment.builder()
+                    .classRegistration(registration)
+                    .client(client)
+                    .amount(price)
+                    .coachPayoutAmount(coachShare)
+                    .gymPayoutAmount(price.subtract(coachShare))
+                    .purpose(PaymentPurpose.CLASS)
+                    .status(PaymentStatus.COMPLETED)
+                    .paidAt(LocalDateTime.now())
+                    .settlementStatus(SettlementStatus.HELD)
+                    .build());
+            String raw = credentialService.issueForClass(registration, QrSettlementMode.RELEASE_HELD).rawToken();
+            return new HeldClass(payment.getId(), QrPayload.of(raw));
+        });
+    }
+
+    /** The row for one payment in a waiting list, or null when it is not there. */
+    private static JsonNode rowFor(HttpReply reply, Long paymentId) {
+        assertThat(reply.status()).as(reply.body()).isEqualTo(200);
+        try {
+            for (JsonNode row : new ObjectMapper().readTree(reply.body())) {
+                if ("PAYMENT".equals(row.get("source").asText()) && row.get("id").asLong() == paymentId) return row;
+            }
+            return null;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
+    @DisplayName("class: the staffed coach sees their 40 and the class's gym its 60, READY after the gym scans, gone once sent")
+    void classPaymentReachesBothPayees() {
+        HeldClass c = heldClass(gymId, coachId);
+        String coach = fixtures.tokenForCoach(coachId);
+        String gym = fixtures.tokenForGymManager(gymId);
+
+        JsonNode coachRow = rowFor(coachWaiting(coach), c.paymentId());
+        assertThat(coachRow).as("the coach's list").isNotNull();
+        assertThat(coachRow.get("purpose").asText()).isEqualTo("CLASS");
+        assertThat(coachRow.get("amount").decimalValue()).isEqualByComparingTo("40.00");
+        assertThat(coachRow.get("status").asText()).isEqualTo("NOT_SCANNED");
+        JsonNode gymRow = rowFor(gymWaiting(gym), c.paymentId());
+        assertThat(gymRow).as("the gym's list").isNotNull();
+        assertThat(gymRow.get("amount").decimalValue()).isEqualByComparingTo("60.00");
+
+        assertThat(post("/api/qr/verify", gym, null, "{\"token\":\"" + c.payload() + "\"}").body())
+                .contains("\"status\":\"VALID\"");
+        assertThat(rowFor(coachWaiting(coach), c.paymentId()).get("status").asText()).isEqualTo("READY");
+        assertThat(rowFor(gymWaiting(gym), c.paymentId()).get("status").asText()).isEqualTo("READY");
+
+        assertThat(sendPayment(admin, c.paymentId()).status()).isEqualTo(200);
+        assertThat(rowFor(coachWaiting(coach), c.paymentId())).isNull();
+        assertThat(rowFor(gymWaiting(gym), c.paymentId())).isNull();
+    }
+
+    @Test
+    @DisplayName("class: the gym paid is the class's gym, not the coach's affiliation")
+    void classPaysTheClassGymNotTheAffiliation() {
+        // The coach is affiliated to gymId but staffed onto another gym's class —
+        // payOut credits schedule.gym for a class, so that is who must see it.
+        Long classGym = fixtures.gym();
+        HeldClass c = heldClass(classGym, coachId);
+
+        assertThat(rowFor(gymWaiting(fixtures.tokenForGymManager(gymId)), c.paymentId()))
+                .as("the coach's own gym is owed nothing here").isNull();
+        JsonNode row = rowFor(getAs(fixtures.tokenForGymManager(classGym),
+                "/api/gyms/" + classGym + "/payouts/waiting"), c.paymentId());
+        assertThat(row).as("the class's gym").isNotNull();
+        assertThat(row.get("amount").decimalValue()).isEqualByComparingTo("60.00");
+        assertThat(rowFor(coachWaiting(fixtures.tokenForCoach(coachId)), c.paymentId())
+                .get("amount").decimalValue()).isEqualByComparingTo("40.00");
+    }
+
+    @Test
+    @DisplayName("class with no coach: the gym sees the whole price, and no coach is shown it")
+    void unstaffedClassIsTheGymsAlone() {
+        HeldClass c = heldClass(gymId, null);
+
+        assertThat(rowFor(gymWaiting(fixtures.tokenForGymManager(gymId)), c.paymentId())
+                .get("amount").decimalValue()).isEqualByComparingTo("100.00");
+        assertThat(rowFor(coachWaiting(fixtures.tokenForCoach(coachId)), c.paymentId())).isNull();
+    }
+
+    // ── earnings and revenue count money once it reaches credit ─────────────
+    //
+    // Owner decision 2026-09-17: held money is not earnings. It counts once
+    // admin sends it, on the day it arrives — not the day the client paid.
+
+    private JsonNode report(String bearer, String path) {
+        HttpReply reply = getAs(bearer, path);
+        assertThat(reply.status()).as(reply.body()).isEqualTo(200);
+        try {
+            return new ObjectMapper().readTree(reply.body());
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private JsonNode coachEarnings(String period) {
+        return report(fixtures.tokenForCoach(coachId), "/api/coaches/" + coachId + "/earnings?period=" + period);
+    }
+
+    private JsonNode gymRevenue(String period) {
+        return report(fixtures.tokenForGymManager(gymId), "/api/gyms/" + gymId + "/revenue?period=" + period);
+    }
+
+    private static BigDecimal num(JsonNode report, String field) {
+        return report.get(field).decimalValue();
+    }
+
+    @Test
+    @DisplayName("earnings: a held session is not earned when paid or scanned, only once sent — dated the send")
+    void heldSessionCountsOnceSent() {
+        // Paid 40 days ago: counted by the day it arrived, it must still land in
+        // this month; counted by the day it was paid, it would not.
+        jdbc.update("UPDATE payments SET paid_at = ? WHERE id = ?",
+                LocalDateTime.now().minusDays(40), session.paymentId());
+
+        assertThat(num(coachEarnings("ALL"), "totalEarnings")).as("held").isEqualByComparingTo("0");
+        assertThat(num(gymRevenue("ALL"), "coachRevenueShare")).as("held").isEqualByComparingTo("0");
+
+        scan(fixtures.tokenForCoach(coachId));
+        assertThat(num(coachEarnings("ALL"), "totalEarnings")).as("scanned, not sent").isEqualByComparingTo("0");
+        assertThat(num(gymRevenue("ALL"), "totalRevenue")).as("scanned, not sent").isEqualByComparingTo("0");
+
+        assertThat(sendPayment(admin, session.paymentId()).status()).isEqualTo(200);
+        JsonNode coach = coachEarnings("MONTH");
+        assertThat(num(coach, "sessionEarnings")).isEqualByComparingTo("210.00");
+        assertThat(num(coach, "totalEarnings")).isEqualByComparingTo("210.00");
+        assertThat(coach.get("sessionCount").asInt()).isEqualTo(1);
+        JsonNode gym = gymRevenue("MONTH");
+        assertThat(num(gym, "coachRevenueShare")).isEqualByComparingTo("90.00");
+        assertThat(num(gym, "totalRevenue")).isEqualByComparingTo("90.00");
+    }
+
+    @Test
+    @DisplayName("earnings: a held class counts for neither the coach nor the gym until sent")
+    void heldClassCountsOnceSent() {
+        HeldClass c = heldClass(gymId, coachId);
+        assertThat(num(coachEarnings("ALL"), "classEarnings")).isEqualByComparingTo("0");
+        assertThat(num(gymRevenue("ALL"), "classRevenue")).isEqualByComparingTo("0");
+
+        post("/api/qr/verify", fixtures.tokenForGymManager(gymId), null, "{\"token\":\"" + c.payload() + "\"}");
+        assertThat(sendPayment(admin, c.paymentId()).status()).isEqualTo(200);
+
+        assertThat(num(coachEarnings("MONTH"), "classEarnings")).isEqualByComparingTo("40.00");
+        assertThat(num(gymRevenue("MONTH"), "classRevenue")).isEqualByComparingTo("60.00");
+    }
+
+    @Test
+    @DisplayName("revenue: a held membership fee is not the gym's revenue until admin sends it")
+    void heldMembershipCountsOnceSent() {
+        HeldMembership m = heldMembership(new BigDecimal("500.00"));
+        assertThat(num(gymRevenue("ALL"), "membershipRevenue")).isEqualByComparingTo("0");
+
+        post("/api/qr/verify", fixtures.tokenForGymManager(gymId), null, "{\"token\":\"" + m.entryPayload() + "\"}");
+        assertThat(num(gymRevenue("ALL"), "membershipRevenue")).as("scanned, not sent").isEqualByComparingTo("0");
+        assertThat(post("/api/admin/payouts/memberships/" + m.id() + "/send", admin, null, "{}").status())
+                .isEqualTo(200);
+
+        assertThat(num(gymRevenue("MONTH"), "membershipRevenue")).isEqualByComparingTo("500.00");
+    }
+
+    @Test
+    @DisplayName("earnings: money that never waited in admin credit still counts on the day it was paid")
+    void neverHeldCountsWhenPaid() {
+        Fixtures.Session released = fixtures.paidSessionFor(coachId, new BigDecimal("150.00"),
+                SettlementStatus.RELEASED, LocalTime.of(14, 0));
+        // Cash and pre-holding payments carry no released_at.
+        jdbc.update("UPDATE payments SET released_at = NULL, paid_at = ? WHERE id = ?",
+                LocalDateTime.now().minusDays(40), released.paymentId());
+
+        assertThat(num(coachEarnings("ALL"), "totalEarnings")).as("the held session is left out")
+                .isEqualByComparingTo("150.00");
+        assertThat(num(coachEarnings("MONTH"), "totalEarnings")).as("dated the day it was paid")
+                .isEqualByComparingTo("0");
+    }
+
     // ── memberships ─────────────────────────────────────────────────────────
 
     private record HeldMembership(Long id, String entryPayload) {}
@@ -291,9 +569,56 @@ class QrPayoutIT extends IntegrationTestBase {
                 .isEqualByComparingTo(PRICE.add(new BigDecimal("300.00")));
 
         assertThat(queue(admin).body()).contains("\"total\":300.00");
+        assertThat(gymWaiting(fixtures.tokenForGymManager(gymId)).body())
+                .as("the gym sees the membership's remainder, ready")
+                .contains("\"source\":\"MEMBERSHIP\"").contains("\"amount\":300.00");
         assertThat(post("/api/admin/payouts/memberships/" + m.id() + "/send", admin, null, "{}").status())
                 .isEqualTo(200);
         assertThat(gymBalance()).isEqualByComparingTo("300.00");
         assertThat(fixtures.platformBalance()).isEqualByComparingTo(PRICE);
+        assertThat(num(gymRevenue("MONTH"), "membershipRevenue"))
+                .as("revenue is what reached the gym, not the 500 the client was charged")
+                .isEqualByComparingTo("300.00");
+        // Top Performers ranks sales, held or not, so it also carries the gym's
+        // 90 cut of the still-held session from setUp: 300 + 90.
+        assertThat(topGymRevenue()).as("Top Performers nets the refund out too").isEqualByComparingTo("390.00");
+    }
+
+    /** Resolves a dispute on the membership with a refund, through the real endpoint. */
+    private void refundMembership(Long membershipId, int percentage) {
+        Long disputeId = inTransaction(() -> disputeRepository.save(Dispute.builder()
+                .clientMembership(membershipRepository.findById(membershipId).orElseThrow())
+                .raisedBy(clientProfileRepository.findById(session.clientProfileId()).orElseThrow().getUser())
+                .reason("IT").status(DisputeStatus.OPEN)
+                .build()).getId());
+        HttpReply resolved = patch("/api/disputes/" + disputeId + "/resolve", admin,
+                "{\"resolutionNotes\":\"IT\",\"refundIssued\":true,\"refundPercentage\":" + percentage + "}");
+        assertThat(resolved.status()).as(resolved.body()).isEqualTo(200);
+    }
+
+    /** This gym's figure in admin's Top Performers. */
+    private BigDecimal topGymRevenue() {
+        for (JsonNode g : report(admin, "/api/admin/top-performers").get("topGymsByRevenue")) {
+            if (g.get("gymId").asLong() == gymId) return g.get("revenue").decimalValue();
+        }
+        throw new AssertionError("gym " + gymId + " is not in Top Performers");
+    }
+
+    @Test
+    @DisplayName("membership: a refund taken after the fee reached the gym comes off its revenue too")
+    void membershipRefundAfterSendNetsOutOfRevenue() {
+        HeldMembership m = heldMembership(new BigDecimal("500.00"));
+        post("/api/qr/verify", fixtures.tokenForGymManager(gymId), null, "{\"token\":\"" + m.entryPayload() + "\"}");
+        assertThat(post("/api/admin/payouts/memberships/" + m.id() + "/send", admin, null, "{}").status())
+                .isEqualTo(200);
+        assertThat(num(gymRevenue("MONTH"), "membershipRevenue")).isEqualByComparingTo("500.00");
+
+        refundMembership(m.id(), 40);
+
+        assertThat(gymBalance()).as("the refund came off the gym").isEqualByComparingTo("300.00");
+        JsonNode revenue = gymRevenue("MONTH");
+        assertThat(num(revenue, "membershipRevenue")).isEqualByComparingTo("300.00");
+        assertThat(num(revenue, "totalRevenue")).isEqualByComparingTo("300.00");
+        assertThat(topGymRevenue()).as("300 net, plus the held session's 90 cut").isEqualByComparingTo("390.00");
     }
 }

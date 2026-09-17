@@ -16,10 +16,12 @@ updated **2026-09-17** — **start at §0.00**, which is short and current.
 
 ## 0.00 Start here — state at 2026-09-17
 
-**Everything is committed** (2026-09-17), in both repos: the UI/UX audit
-(§0.0), the in-app QR scanner and admin Send money. **Not pushed** — push
-`backend` before `frontend` (§0.1). Working trees were clean after those
-commits; `git status` is the authority from here on.
+**Everything is committed and pushed** (2026-09-17), in both repos: the UI/UX
+audit (§0.0), the in-app QR scanner, admin Send money, and after them the
+coach/gym "Waiting to be paid out" view, earnings that count only money that
+reached credit, and membership refunds netted out of revenue (Open item 1).
+`backend` was pushed before `frontend` (§0.1). Working trees were clean after
+the push; `git status` is the authority from here on.
 
 ### Run it
 
@@ -59,9 +61,42 @@ local `deeebb` / `fitlink_it` needs `phase_ar`, `phase_as` and `phase_at`
 
 ### Open — candidates for the next session
 
-1. **Coach/gym can't see "scanned, waiting for admin to send".** Their earnings
-   show nothing until admin sends, and nothing says why. Most likely to be
-   asked about first.
+1. ~~**Coach/gym can't see "scanned, waiting for admin to send".**~~ **Built
+   2026-09-17, committed and pushed.** `GET /api/coaches/{id}/payouts/waiting` and
+   `GET /api/gyms/{id}/payouts/waiting` (`QrPayoutPartyController`, owner-only
+   by OwnershipGuard's default — `payouts` is in no allowlist) return each held
+   payment's share for that party with the admin queue's own status (READY =
+   waiting for admin; NOT_SCANNED; SCANNER_NOT_BOOKED_ENTITY). Gym includes
+   held memberships. A collapsible **Waiting to be paid out** section
+   (`components/WaitingPayouts.tsx`, en + ar) sits at the top of Coach →
+   Earnings and Gym → Revenue. 6 new tests in `QrPayoutIT` — sessions,
+   memberships and classes (a class pays the class's gym, not the coach's
+   affiliation; an unstaffed class is the gym's alone) — 137 IT, 461 unit
+   green; call surface regenerated. **Seen signed in** 2026-09-17 as Delivery
+   Verify Coach on `127.0.0.1:5174`, en and ar: payment #23, 3,500 EGP, "Not
+   scanned yet". Gym Revenue not seen signed in (both local gyms have nothing
+   held; the API returns `[]` for them). Each row still runs one credential
+   query (same as the admin queue) — fine at current volume.
+   **Earnings leave out held money (owner decision 2026-09-17, pushed).**
+   Coach earnings and gym revenue — Earnings, Revenue, both Home screens and
+   both PDFs — count a card/credit payment or membership fee only once it is
+   no longer HELD, dated `COALESCE(released_at, paid_at)` (membership:
+   `purchased_at`), i.e. the day admin sent it. New `findCredited…` queries in
+   `PaymentRepository`; the four old package/class `findCompleted…` queries are
+   gone. Admin **Top Performers** still ranks by sales, held or not (it keeps
+   `findCompletedByCoachIdSince` / `…ByGymIdSince`). 4 more `QrPayoutIT` tests —
+   141 IT, 461 unit green. **Not yet seen signed in:** restart 8080; Delivery
+   Verify Coach's earnings should drop 3,500 → 0 while "Waiting to be paid
+   out" still shows it — **seen signed in** after the 8080 restart: Total
+   earnings 0 (month and all-time), waiting section 3,500.
+   **Membership refunds now net out of revenue** (2026-09-17, pushed).
+   Session/class/package refunds already came off the payment's split columns;
+   a membership has no payment row, so Gym Revenue (and admin Top Performers)
+   counted its full `price_paid`. Now `GymRevenueService.netOfRefund` takes off
+   refunds from `DisputeRepository.findMembershipRefundsByGymId` (null
+   `refund_amount` = the whole fee, as `redeem` treats it). Admin **platform**
+   metrics still count gross charges for memberships and payments alike. 142
+   IT green. No local membership has a refund, so nothing to see on screen.
 2. **The UI audit's 21-part final report** (§0.0, "Next, in order" item 4) — the
    only audit deliverable left. Raw material is in §0.0.
 3. **Store build.** The owner wants App Store / Google Play; **no Capacitor
@@ -106,7 +141,7 @@ money check. Test accounts and password: "Test accounts left in `deeebb`".
 
 ## 0.0 The app-wide UI/UX audit (started 2026-09-12) — committed 2026-09-17
 
-**Committed 2026-09-17, not pushed** (§0.00). The file lists and "Uncommitted"
+**Committed and pushed 2026-09-17** (§0.00). The file lists and "Uncommitted"
 notes below are historical. Only the final report is still open.
 
 > **Hand-off, 2026-09-14 — where it stands.**
@@ -1528,7 +1563,7 @@ training history.
 
 ### Next, in order
 
-1. ~~**Commits** — the owner's call.~~ **Done 2026-09-17**, both repos, not pushed.
+1. ~~**Commits** — the owner's call.~~ **Done 2026-09-17**, both repos, pushed the same day.
 2. ~~**Restart `backend-verify` (8081)** and check coach sign-up.~~ **Done
    2026-09-12.** Restarted; signed out, `GET /api/gyms/directory` 200 (id, name,
    city only), `/api/gyms/search` still 401, `/api/specialties` and
@@ -1727,8 +1762,7 @@ Two shapes are worth carrying into anything you touch here:
 ## 0.1 State as of 2026-09-02 — read before you run anything
 
 **As of 2026-09-02 both repos were committed, clean and pushed.** The §0.0
-work that followed was committed on 2026-09-17 and **not pushed** — both
-branches are ahead of `origin` until someone pushes. They are two branches of one
+work that followed was committed and pushed on 2026-09-17. They are two branches of one
 GitHub repository (`abdelrahman-eldeeb/fitlink`), not two repositories —
 `backend` and `frontend` — so a push goes to the same remote from either
 working copy.
