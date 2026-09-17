@@ -1739,6 +1739,20 @@ export interface PayoutResponse {
   paidAt: string | null
 }
 
+/** A held payment as the coach or gym it is owed to sees it — their share
+ *  only. READY = scanned, waiting for admin to send. */
+export interface WaitingPayoutResponse {
+  source: 'PAYMENT' | 'MEMBERSHIP'
+  id: number
+  purpose: QrPurpose
+  clientName: string
+  itemLabel: string
+  amount: number
+  status: 'READY' | 'NOT_SCANNED' | 'SCANNER_NOT_BOOKED_ENTITY'
+  scannedAt: string | null
+  paidAt: string | null
+}
+
 export interface PlatformCreditResponse {
   balance: number
   heldPayments: number

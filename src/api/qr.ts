@@ -1,7 +1,7 @@
 import { api } from './client'
 import type {
   MyQrResponse, QrVerifyResponse, AdminQrResponse, QrDetailResponse,
-  QrScanEventResponse, QrStatsResponse, PlatformCreditResponse, PayoutResponse,
+  QrScanEventResponse, QrStatsResponse, PlatformCreditResponse, PayoutResponse, WaitingPayoutResponse,
 } from '../types'
 
 /**
@@ -49,6 +49,17 @@ export const qrApi = {
    */
   verify: (scanned: string) =>
     api.post<QrVerifyResponse>('/api/qr/verify', { token: scanned }),
+}
+
+/**
+ * The payee's side of Send money: card/credit money admin credit holds for this
+ * coach or gym, and whether it waits on a scan or only on admin. Owner-only.
+ */
+export const payoutsApi = {
+  waitingForCoach: (coachProfileId: number) =>
+    api.get<WaitingPayoutResponse[]>(`/api/coaches/${coachProfileId}/payouts/waiting`),
+  waitingForGym: (gymId: number) =>
+    api.get<WaitingPayoutResponse[]>(`/api/gyms/${gymId}/payouts/waiting`),
 }
 
 export const qrAdminApi = {

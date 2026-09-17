@@ -1,0 +1,83 @@
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Card } from './Card'
+import { CollapsibleSection } from './CollapsibleSection'
+import { useFormat } from '../lib/format'
+import type { WaitingPayoutResponse } from '../types'
+
+/**
+ * Card and credit money FitLink is holding for this coach or gym.
+ *
+ * Since a scan stopped paying anyone (admin sends the money afterwards), the
+ * earnings figures stay flat until admin presses Send — and nothing said why.
+ * This says why: which payments are only waiting on admin, and which still need
+ * the client's code scanned. Read-only; the send is admin's.
+ */
+export function WaitingPayouts({ load }: { load: () => Promise<WaitingPayoutResponse[]> }) {
+  const { t } = useTranslation()
+  const fmt = useFormat()
+  const [items, setItems] = useState<WaitingPayoutResponse[] | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    load().then(setItems).catch(() => setFailed(true))
+  }, [])
+
+  const ready = (items ?? []).filter(p => p.status === 'READY')
+  const notReady = (items ?? []).filter(p => p.status !== 'READY')
+  const sum = (rows: WaitingPayoutResponse[]) => rows.reduce((s, p) => s + p.amount, 0)
+  const title = items?.length ? `${t('payouts.title')} (${fmt.egp(sum(items))})` : t('payouts.title')
+
+  function group(label: string, rows: WaitingPayoutResponse[]) {
+    if (rows.length === 0) return null
+    return (
+      <div>
+        <div className="flex justify-between items-baseline mb-2">
+          <p className="text-xs font-semibold text-ink-700">{label} ({rows.length})</p>
+          <p className="text-xs font-semibold text-ink-700">{fmt.egp(sum(rows))}</p>
+        </div>
+        <div className="space-y-2">
+          {rows.map(p => (
+            <Card key={`${p.source}-${p.id}`} className="!p-3">
+              <div className="flex justify-between items-baseline gap-3">
+                <p className="text-sm font-semibold text-ink-900">{p.clientName}</p>
+                <span className="text-xs font-semibold text-brand whitespace-nowrap">{fmt.egp(p.amount)}</span>
+              </div>
+              {/* A session's label is built in English on the server; the
+                  others are the package, class or tier name, shown as is. */}
+              <p className="text-xs text-ink-600 mt-0.5">
+                {p.purpose === 'SESSION'
+                  ? t('scanner.purpose.SESSION')
+                  : `${p.itemLabel} · ${t(`scanner.purpose.${p.purpose}`)}`}
+              </p>
+              <p className="text-[11px] text-ink-400">
+                {p.scannedAt
+                  ? t('payouts.scannedOn', { date: fmt.date(p.scannedAt, { month: 'short', day: 'numeric' }) })
+                  : p.paidAt && t('payouts.paidOn', { date: fmt.date(p.paidAt, { month: 'short', day: 'numeric' }) })}
+              </p>
+              <p className={`text-[11px] mt-1 font-medium ${p.status === 'SCANNER_NOT_BOOKED_ENTITY' ? 'text-red-600' : 'text-ink-600'}`}>
+                {t(`payouts.status.${p.status}`)}
+              </p>
+            </Card>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <CollapsibleSection title={title}>
+      {failed ? (
+        <p className="text-sm text-red-600 pt-3">{t('payouts.loadFailed')}</p>
+      ) : !items ? null : items.length === 0 ? (
+        <p className="text-sm text-ink-500 pt-3">{t('payouts.empty')}</p>
+      ) : (
+        <div className="pt-3 space-y-4">
+          <p className="text-xs text-ink-500">{t('payouts.intro')}</p>
+          {group(t('payouts.readyGroup'), ready)}
+          {group(t('payouts.notScannedGroup'), notReady)}
+        </div>
+      )}
+    </CollapsibleSection>
+  )
+}

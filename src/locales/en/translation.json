@@ -1057,6 +1057,21 @@
     "pickActivityLevel": "Pick an activity level when logging a metric to see just yours.",
     "description": "BMR (Basal Metabolic Rate) is the number of calories your body burns each day at complete rest, without any physical activity or exercise. These calories are used to support essential functions such as breathing, blood circulation, maintaining body temperature, and keeping your organs functioning. It serves as the foundation for estimating your daily calorie needs based on your activity level."
   },
+  "payouts": {
+    "title": "Waiting to be paid out",
+    "loadFailed": "Could not load what is waiting to be paid out.",
+    "intro": "Card and credit payments are held by FitLink. Once the client's QR is scanned in the app, admin sends your share to your credit. It is counted in your earnings on the day it arrives.",
+    "empty": "Nothing waiting. A card or credit payment shows here until admin sends your share.",
+    "readyGroup": "Scanned — waiting for admin to send",
+    "notScannedGroup": "Not scanned yet",
+    "status": {
+      "READY": "Waiting for admin to send",
+      "NOT_SCANNED": "Scan the client's QR in the app to unlock it",
+      "SCANNER_NOT_BOOKED_ENTITY": "Scanned by someone not on this booking — contact admin"
+    },
+    "scannedOn": "Scanned {{date}}",
+    "paidOn": "Client paid {{date}}"
+  },
   "cash": {
     "notYetEnded": "Available once the session ends",
     "windowClosed": "Window closed — auto-confirmed",

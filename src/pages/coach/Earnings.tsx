@@ -5,6 +5,8 @@ import { Gift } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { PendingCashPayments } from '../../components/PendingCashPayments'
 import { cashPaymentsApi } from '../../api/cashPayments'
+import { WaitingPayouts } from '../../components/WaitingPayouts'
+import { payoutsApi } from '../../api/qr'
 import { Card } from '../../components/Card'
 import { ExportPdfButton } from '../../components/ExportPdfButton'
 import { LineChart } from '../../components/LineChart'
@@ -74,10 +76,13 @@ export function CoachEarnings() {
         {/* Cash a client said they would hand over but hasn't been confirmed
             yet — it isn't earnings until the coach says it arrived. */}
         {profileId && (
-          <PendingCashPayments
-            title={t('coach.earnings.pendingCash')}
-            load={() => cashPaymentsApi.pendingSessionsForCoach(profileId)}
-          />
+          <>
+            <WaitingPayouts load={() => payoutsApi.waitingForCoach(profileId)} />
+            <PendingCashPayments
+              title={t('coach.earnings.pendingCash')}
+              load={() => cashPaymentsApi.pendingSessionsForCoach(profileId)}
+            />
+          </>
         )}
 
         <div className="flex gap-2">
