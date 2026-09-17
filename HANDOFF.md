@@ -21,7 +21,9 @@ audit (§0.0), the in-app QR scanner, admin Send money, and after them the
 coach/gym "Waiting to be paid out" view, earnings that count only money that
 reached credit, and membership refunds netted out of revenue (Open item 1).
 `backend` was pushed before `frontend` (§0.1). Working trees were clean after
-the push; `git status` is the authority from here on.
+the push; `git status` is the authority from here on. **8080 was restarted at
+10:21 on 2026-09-17, after the last backend commit**, so it runs everything
+above.
 
 ### Run it
 
@@ -85,10 +87,9 @@ local `deeebb` / `fitlink_it` needs `phase_ar`, `phase_as` and `phase_at`
    `PaymentRepository`; the four old package/class `findCompleted…` queries are
    gone. Admin **Top Performers** still ranks by sales, held or not (it keeps
    `findCompletedByCoachIdSince` / `…ByGymIdSince`). 4 more `QrPayoutIT` tests —
-   141 IT, 461 unit green. **Not yet seen signed in:** restart 8080; Delivery
-   Verify Coach's earnings should drop 3,500 → 0 while "Waiting to be paid
-   out" still shows it — **seen signed in** after the 8080 restart: Total
-   earnings 0 (month and all-time), waiting section 3,500.
+   141 IT, 461 unit green. **Seen signed in** after an 8080 restart, as
+   Delivery Verify Coach: Total earnings 0 (month and all-time) while
+   "Waiting to be paid out" still shows the 3,500.
    **Membership refunds now net out of revenue** (2026-09-17, pushed).
    Session/class/package refunds already came off the payment's split columns;
    a membership has no payment row, so Gym Revenue (and admin Top Performers)
@@ -96,7 +97,8 @@ local `deeebb` / `fitlink_it` needs `phase_ar`, `phase_as` and `phase_at`
    refunds from `DisputeRepository.findMembershipRefundsByGymId` (null
    `refund_amount` = the whole fee, as `redeem` treats it). Admin **platform**
    metrics still count gross charges for memberships and payments alike. 142
-   IT green. No local membership has a refund, so nothing to see on screen.
+   IT green. Live on 8080 since the 10:21 restart; no local membership has a
+   refund, so there is nothing to see on screen.
 2. **The UI audit's 21-part final report** (§0.0, "Next, in order" item 4) — the
    only audit deliverable left. Raw material is in §0.0.
 3. **Store build.** The owner wants App Store / Google Play; **no Capacitor
