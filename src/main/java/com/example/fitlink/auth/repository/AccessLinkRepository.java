@@ -401,6 +401,13 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
             """)
     long groceryTemplateOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
 
+    @Query("""
+            SELECT COUNT(t) FROM WorkoutTemplate t
+            LEFT JOIN t.coach coach LEFT JOIN coach.user coachUser
+            WHERE t.id = :id AND coachUser.id = :userId
+            """)
+    long workoutTemplateOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
+
     // ── the rest of the long tail ───────────────────────────────────────────
 
     /** The gym whose virtual tour it is. */

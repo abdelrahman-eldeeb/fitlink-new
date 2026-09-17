@@ -5,12 +5,15 @@ import com.example.fitlink.qr.dto.QrDtos.VerifyRequest;
 import com.example.fitlink.qr.dto.QrDtos.VerifyResponse;
 import com.example.fitlink.qr.service.QrVerificationService;
 import com.example.fitlink.auth.model.AuthenticatedUser;
+import com.example.fitlink.user.model.UserRole;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Set;
 
 /**
  * The public verification endpoint — deliberately the only one, and deliberately
@@ -24,13 +27,15 @@ import org.springframework.web.bind.annotation.*;
  *
  * <p>The token travels in the request body, never the path or query string.
  * URLs end up in access logs, browser history, proxy caches and Referer
- * headers; a credential in any of those has leaked. (The QR image encodes a
- * URL for the camera's benefit, but the page it opens posts the token from
- * script rather than the server ever seeing it in a request line.)
+ * headers; a credential in any of those has leaked. The QR image carries no
+ * URL at all (see QrPayload): the only caller is the signed-in in-app scanner,
+ * which posts what its camera read.
  */
 @RestController
 @RequiredArgsConstructor
 public class QrVerificationController {
+
+    private static final Set<UserRole> SCANNER_ROLES = Set.of(UserRole.COACH, UserRole.GYM_MANAGER);
 
     private final QrVerificationService verificationService;
 
@@ -49,6 +54,17 @@ public class QrVerificationController {
     public ResponseEntity<VerifyResponse> verify(@Valid @RequestBody VerifyRequest request,
                                                  @AuthenticationPrincipal AuthenticatedUser me,
                                                  HttpServletRequest http) {
+        // Checked here as well as in RolePolicy, on purpose. RoleGuard waves
+        // every administrator through and has a report mode that waves everyone
+        // through; a scan moves money, so who may hold a scanner is not left to
+        // an interceptor that can be switched off. Only a coach or a gym
+        // manager scans — an admin revokes or regenerates from the QR dashboard.
+        if (me == null || !SCANNER_ROLES.contains(me.role())) {
+            verificationService.refuseScannerRole(me == null ? null : me.userId(),
+                    me == null ? null : me.role(), clientIp(http), http.getHeader("User-Agent"));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
         VerifyResponse response = verificationService.verifyAndSettle(
                 request.token(), me.userId(),
                 clientIp(http), http.getHeader("User-Agent"));

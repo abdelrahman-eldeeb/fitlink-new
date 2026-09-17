@@ -62,9 +62,12 @@ public class PackageCancellationServiceImpl implements PackageCancellationServic
         }
 
         // Booking-time only ever RESERVES a credit (see ClientPackageService.requireValidCredit) -
-        // the actual decrement happens at completion, which never ran here since the session was
-        // cancelled. So the credit is already intact: RETURN is a no-op, and CONSUME is what needs
-        // to decrement it (the coach is choosing to treat the late cancellation as a used session).
+        // the actual decrement happens when the booking's code is scanned, which a session
+        // cancelled before it started has normally not reached. So the credit is already intact:
+        // RETURN is a no-op, and CONSUME is what needs to decrement it (the coach is choosing to
+        // treat the late cancellation as a used session). A code scanned early and then cancelled
+        // is no exception: cancelling handed that session back before this decision existed
+        // (ClientPackageService.returnSessionIfScanned), so CONSUME takes exactly one either way.
         CancellationDecision parsed = CancellationDecision.valueOf(decision);
         if (parsed == CancellationDecision.CONSUME) {
             clientPackageService.consumeSessionIfApplicable(d.getClientPackage().getId());

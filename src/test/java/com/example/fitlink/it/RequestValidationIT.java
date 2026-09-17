@@ -49,9 +49,13 @@ class RequestValidationIT extends IntegrationTestBase {
         assertThat(reply.status())
                 .as("400, not the 500 an unvalidated null used to produce further in")
                 .isEqualTo(400);
+        // It used to name the field ("availabilitySlotId must not be null"), which
+        // is what a person then read on screen. Since 2026-09-14 it is the
+        // constraint's own sentence (HANDOFF §0.0).
         assertThat(reply.body())
-                .as("and it names the field, so the caller need not guess which of ten it was")
-                .contains("availabilitySlotId");
+                .as("and it says what to fix, in words")
+                .contains("Choose a time slot.")
+                .doesNotContain("availabilitySlotId");
     }
 
     /**

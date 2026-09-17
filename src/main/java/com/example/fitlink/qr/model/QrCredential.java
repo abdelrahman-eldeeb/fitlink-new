@@ -82,6 +82,20 @@ public class QrCredential {
     @JoinColumn(name = "authorized_scanner_user_id")
     private User authorizedScanner;
 
+    /**
+     * The signed-in device session that drew this code — set for rotating
+     * passes (package and membership), null for session and class codes.
+     *
+     * <p>A QR image cannot tell a copy from the original, so a pass is made
+     * worthless away from the app that drew it: each code lives thirty seconds,
+     * each refresh revokes the one before, verification refuses it once this
+     * session is signed out, revoked or expired, and only this session is ever
+     * sent its image.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "auth_session_id")
+    private com.example.fitlink.auth.model.AuthSession authSession;
+
     @Column(name = "single_use", nullable = false)
     @Builder.Default
     private Boolean singleUse = true;

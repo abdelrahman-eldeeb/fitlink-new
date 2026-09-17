@@ -90,7 +90,7 @@ class ErrorStatusContractTest {
     }
 
     @Nested
-    @DisplayName("bean-validation failures name the fields")
+    @DisplayName("bean-validation failures say what to fix, in words")
     class ValidationFailures {
 
         private org.springframework.web.bind.MethodArgumentNotValidException failureOn(
@@ -104,16 +104,18 @@ class ErrorStatusContractTest {
         }
 
         @Test
-        @DisplayName("the message says which fields, so the caller need not guess")
-        void namesTheOffendingFields() {
+        @DisplayName("the message is the constraints' own sentences, in field order, with no field names")
+        void speaksInSentences() {
             var response = handler.handleValidationFailure(failureOn(List.of(
-                    new org.springframework.validation.FieldError("request", "stars", "must be between 1 and 5"),
-                    new org.springframework.validation.FieldError("request", "clientProfileId", "must not be null"))));
+                    new org.springframework.validation.FieldError("request", "stars",
+                            "A rating must be between 1 and 5 stars."),
+                    new org.springframework.validation.FieldError("request", "clientProfileId",
+                            "A client profile is required."))));
 
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
             assertThat(response.getBody().message())
-                    .contains("stars must be between 1 and 5")
-                    .contains("clientProfileId must not be null");
+                    .as("an admin used to read \"discountValue must be greater than 0.0\"")
+                    .isEqualTo("A client profile is required. A rating must be between 1 and 5 stars.");
         }
 
         @Test

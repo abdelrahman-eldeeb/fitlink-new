@@ -1,5 +1,12 @@
 package com.example.fitlink.workout.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -11,13 +18,16 @@ public final class WorkoutDtos {
     private WorkoutDtos() {
     }
 
-    /** Shared exercise shape used by both plans and templates. */
+    /** Shared exercise shape used by both plans and templates. The constraints
+     *  only run where a request cascades into its list with {@code @Valid}. */
     public record ExerciseItem(
+            @NotBlank(message = "Give every exercise a name.")
+            @Size(max = 150, message = "An exercise name can be at most 150 characters.")
             String name,
-            Integer sets,
-            Integer reps,
-            Integer restSeconds,
-            String notes,
+            @Positive(message = "Sets must be at least 1.") Integer sets,
+            @Positive(message = "Reps must be at least 1.") Integer reps,
+            @PositiveOrZero(message = "Rest can't be negative.") Integer restSeconds,
+            @Size(max = 500, message = "Exercise notes can be at most 500 characters.") String notes,
             Integer orderIndex
     ) {
     }
@@ -40,9 +50,15 @@ public final class WorkoutDtos {
     ) {
     }
 
-    /** US-07b — coach saves a reusable template, not tied to any client. */
+    /** US-07b — coach saves a reusable template, not tied to any client.
+     *  Until 2026-09-15 nothing here was checked, and the coach click-through
+     *  saved a template whose exercise had no name (HANDOFF §0.0). */
     public record CreateTemplateRequest(
+            @NotBlank(message = "Give the template a name.")
+            @Size(max = 150, message = "A template name can be at most 150 characters.")
             String name,
+            @NotEmpty(message = "Add at least one exercise to the template.")
+            @Valid
             List<ExerciseItem> exercises
     ) {
     }

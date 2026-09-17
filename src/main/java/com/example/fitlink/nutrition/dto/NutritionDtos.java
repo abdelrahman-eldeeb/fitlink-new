@@ -124,7 +124,11 @@ public final class NutritionDtos {
             String eligibleCoachName,
             Long eligibleCoachProfileId,
             /** Why asking isn't offered, when it isn't. Null when it is. */
-            String requestBlockedReason
+            String requestBlockedReason,
+            /** The same, as a code the client translates — a
+             *  DietPackageEligibility.Blocked name. The reason above is its
+             *  English fallback. */
+            String requestBlockedCode
     ) {
     }
 

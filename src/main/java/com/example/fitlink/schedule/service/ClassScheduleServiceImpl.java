@@ -1,6 +1,7 @@
 package com.example.fitlink.schedule.service;
 
 import com.example.fitlink.booking.service.AvailabilityServiceImpl;
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.notification.CreditNotifier;
@@ -198,6 +199,12 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     @Override
     @Transactional
     public ClassScheduleResponse updateTotalSlots(Long classScheduleId, int totalSlots) {
+        // Checked here rather than left to the column's CHECK (total_slots > 0),
+        // which reached the gym as a 500 "Something went wrong." (gym
+        // click-through, 2026-09-16).
+        if (totalSlots < 1) {
+            throw new BadRequestException("A class needs at least 1 place.");
+        }
         ClassSchedule schedule = findSchedule(classScheduleId);
         int registeredCount = schedule.getTotalSlots() - schedule.getAvailableSlots();
         if (totalSlots < registeredCount) {

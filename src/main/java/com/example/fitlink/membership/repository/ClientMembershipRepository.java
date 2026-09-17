@@ -39,4 +39,27 @@ public interface ClientMembershipRepository extends JpaRepository<ClientMembersh
     long countBySettlementStatus(
             @org.springframework.data.repository.query.Param("status")
             com.example.fitlink.payment.model.SettlementStatus status);
+
+    @Query("SELECT m FROM ClientMembership m WHERE m.settlementStatus = "
+            + "com.example.fitlink.payment.model.SettlementStatus.HELD ORDER BY m.purchasedAt")
+    List<ClientMembership> findHeld();
+
+    /**
+     * Takes a held membership fee for payout: 1 to the one caller that wins, 0
+     * to everyone else. The HELD predicate is evaluated inside the write — the
+     * same guard as PaymentRepository.claimForRelease, for the same reason: two
+     * admins pressing Send at once must not pay the gym twice.
+     */
+    // flush, but no clear: the caller goes on to credit the gym, and
+    // EarningsCreditService refreshes that gym entity — clearing the context
+    // here detached it ("Entity not managed"), which QrPayoutIT caught.
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
+    @Query("""
+            UPDATE ClientMembership m
+               SET m.settlementStatus = com.example.fitlink.payment.model.SettlementStatus.RELEASED,
+                   m.releasedAt = :now
+             WHERE m.id = :id
+               AND m.settlementStatus = com.example.fitlink.payment.model.SettlementStatus.HELD
+            """)
+    int claimForRelease(@Param("id") Long id, @Param("now") LocalDateTime now);
 }

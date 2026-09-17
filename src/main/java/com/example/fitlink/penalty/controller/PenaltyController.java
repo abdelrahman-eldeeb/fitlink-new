@@ -123,7 +123,7 @@ class CoachPenaltyController {
  * not to a coach or gym), and letting credit clear it would be circular — the
  * credit balance is the debt.
  */
-record PayPenaltyRequest(@jakarta.validation.constraints.NotBlank String paymentMethod,
+record PayPenaltyRequest(@jakarta.validation.constraints.NotBlank(message = "Choose how to pay.") String paymentMethod,
                          String paymobTransactionId) {
 
     /**

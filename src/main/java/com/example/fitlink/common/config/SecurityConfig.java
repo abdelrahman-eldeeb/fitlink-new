@@ -90,6 +90,9 @@ public class SecurityConfig {
      *       Garmin redirecting a browser and carry no header of ours. They are
      *       protected instead by the single-use signed {@code state} parameter
      *       that OAuthStateService issues.</li>
+     *   <li>two catalogue reads the signed-out screens render, in
+     *       {@link #PUBLIC_READS} — GET only, so the writes beside them stay
+     *       behind a session.</li>
      * </ul>
      */
     private static final String[] PUBLIC_ENDPOINTS = {
@@ -110,6 +113,32 @@ public class SecurityConfig {
             // not unverified.
             "/api/payments/webhook",
             "/error",
+    };
+
+    /**
+     * GET-only reads a visitor needs before any account exists: the active
+     * specialty names the client and coach sign-up forms offer, the welcome
+     * slideshow's artwork, and the approved-gym directory coach sign-up picks
+     * from. None carries anything an account owns. The directory is its own
+     * narrow endpoint (id, name, city) precisely so that
+     * {@code /api/gyms/search} — approval and rejection fields included — did
+     * not have to be opened.
+     *
+     * <p>Exact paths, matched for GET alone. {@code PUT /api/hero-slides/{slot}}
+     * and everything under {@code /api/admin/specialties} stay authenticated.
+     *
+     * <p>Both were {@code ANY} in RolePolicy but unlisted here, so
+     * {@code anyRequest().authenticated()} answered a signed-out visitor with
+     * 401 — and each screen, written to degrade quietly, hid the specialty
+     * picker and fell back to gradients rather than saying anything. RoleGuard
+     * and OwnershipGuard both pass anonymous requests through, so this list is
+     * the only layer that decides it. {@code PublicCatalogueIT} holds it over
+     * real HTTP.
+     */
+    private static final String[] PUBLIC_READS = {
+            "/api/specialties",
+            "/api/hero-slides",
+            "/api/gyms/directory",
     };
 
     private final TokenAuthenticationFilter tokenAuthenticationFilter;
@@ -191,6 +220,7 @@ public class SecurityConfig {
                         // definition; refusing it breaks every browser write.
                         .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, PUBLIC_READS).permitAll()
                         // The administrative surface, including the QR admin
                         // dashboard, is separated by prefix precisely so this
                         // is one line rather than an audit of every handler.

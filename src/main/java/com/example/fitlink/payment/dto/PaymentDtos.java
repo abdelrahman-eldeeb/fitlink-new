@@ -13,7 +13,7 @@ public final class PaymentDtos {
     /** US-06 — client triggers payment for an already-confirmed booking.
      *  promoCode is optional (US-17). */
     public record InitiatePaymentRequest(
-            @NotNull Long bookingId,
+            @NotNull(message = "A booking is required.") Long bookingId,
             String paymobTransactionId,
             String promoCode
     ) {

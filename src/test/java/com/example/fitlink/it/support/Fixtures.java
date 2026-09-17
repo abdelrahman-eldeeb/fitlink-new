@@ -72,6 +72,7 @@ public class Fixtures {
     private final GymRepository gymRepository;
     private final CoachPackageRepository coachPackageRepository;
     private final MembershipTierRepository membershipTierRepository;
+    private final com.example.fitlink.schedule.repository.ClassScheduleRepository classScheduleRepository;
     private final AuthSessionService authSessionService;
     private final com.example.fitlink.sessiontype.repository.SessionTypeRepository sessionTypeRepository;
     private final com.example.fitlink.sessiontype.repository.CoachSessionPricingRepository coachSessionPricingRepository;
@@ -123,6 +124,16 @@ public class Fixtures {
     /** An approved gym with a manager account of its own. */
     @Transactional
     public Long gym() {
+        return gym(ApprovalStatus.APPROVED);
+    }
+
+    /** A gym still awaiting admin approval — the kind no public list may show. */
+    @Transactional
+    public Long pendingGym() {
+        return gym(ApprovalStatus.PENDING);
+    }
+
+    private Long gym(ApprovalStatus status) {
         User manager = userRepository.save(user(UserRole.GYM_MANAGER, "gym"));
         long n = SEQUENCE.get();
         return gymRepository.save(Gym.builder()
@@ -131,7 +142,7 @@ public class Fixtures {
                 .registrationNumber("IT-REG-" + n)
                 .address("1 Test Street")
                 .city("Alexandria")
-                .approvalStatus(ApprovalStatus.APPROVED)
+                .approvalStatus(status)
                 .creditBalance(BigDecimal.ZERO)
                 .build()).getId();
     }
@@ -163,6 +174,21 @@ public class Fixtures {
                 .price(price)
                 .deliveryMode(delivery)
                 .isActive(true)
+                .build()).getId();
+    }
+
+    /** A class a month out at a fixture gym, nobody registered, no coach yet. */
+    @Transactional
+    public Long classSchedule(Long gymId, int totalSlots) {
+        return classScheduleRepository.save(com.example.fitlink.schedule.model.ClassSchedule.builder()
+                .gym(gymRepository.findById(gymId).orElseThrow())
+                .className("IT Class " + SEQUENCE.incrementAndGet())
+                .classDate(LocalDate.now().plusDays(30))
+                .startTime(LocalTime.of(10, 0))
+                .endTime(LocalTime.of(11, 0))
+                .totalSlots(totalSlots)
+                .availableSlots(totalSlots)
+                .priceEgp(new BigDecimal("100.00"))
                 .build()).getId();
     }
 
@@ -281,6 +307,27 @@ public class Fixtures {
     public String tokenForClient(Long clientProfileId) {
         User user = clientProfileRepository.findById(clientProfileId).orElseThrow().getUser();
         return authSessionService.issue(user, "integration-test", "127.0.0.1").token();
+    }
+
+    /** The same, for a fixture coach. */
+    @Transactional
+    public String tokenForCoach(Long coachProfileId) {
+        User user = coachProfileRepository.findById(coachProfileId).orElseThrow().getUser();
+        return authSessionService.issue(user, "integration-test", "127.0.0.1").token();
+    }
+
+    /** The same, for the manager of a fixture gym. */
+    @Transactional
+    public String tokenForGymManager(Long gymId) {
+        User manager = gymRepository.findById(gymId).orElseThrow().getManager();
+        return authSessionService.issue(manager, "integration-test", "127.0.0.1").token();
+    }
+
+    /** A fresh administrator account, signed in. */
+    @Transactional
+    public String adminToken() {
+        User admin = userRepository.save(user(UserRole.ADMIN, "admin"));
+        return authSessionService.issue(admin, "integration-test", "127.0.0.1").token();
     }
 
     /**

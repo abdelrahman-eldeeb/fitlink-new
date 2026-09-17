@@ -1,5 +1,7 @@
 package com.example.fitlink.schedule.dto;
 
+import jakarta.validation.constraints.Positive;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -12,6 +14,8 @@ public final class ScheduleDtos {
             LocalDate classDate,
             LocalTime startTime,
             LocalTime endTime,
+            /** The column's CHECK (total_slots > 0) answered 0 with a 500. */
+            @Positive(message = "A class needs at least 1 place.")
             int totalSlots,
             Long coachProfileId,
             BigDecimal priceEgp           // ← new: set by gym at creation time

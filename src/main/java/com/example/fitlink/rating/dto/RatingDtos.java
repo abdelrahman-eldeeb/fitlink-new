@@ -46,14 +46,18 @@ public final class RatingDtos {
      *  states it once instead of three times, and rejects it before a
      *  transaction opens. The service checks stay as defence in depth. */
     public record SubmitCoachRatingRequest(
-            @NotNull Long clientProfileId,
-            @NotNull @Min(1) @Max(5) Integer stars,
-            @Size(max = 2000) String reviewText) {}
+            @NotNull(message = "A client profile is required.") Long clientProfileId,
+            @NotNull(message = "Choose a star rating.")
+            @Min(value = 1, message = "A rating must be between 1 and 5 stars.")
+            @Max(value = 5, message = "A rating must be between 1 and 5 stars.") Integer stars,
+            @Size(max = 2000, message = "A review can be at most 2,000 characters.") String reviewText) {}
 
     public record SubmitGymRatingRequest(
-            @NotNull Long clientProfileId,
-            @NotNull @Min(1) @Max(5) Integer stars,
-            @Size(max = 2000) String reviewText) {}
+            @NotNull(message = "A client profile is required.") Long clientProfileId,
+            @NotNull(message = "Choose a star rating.")
+            @Min(value = 1, message = "A rating must be between 1 and 5 stars.")
+            @Max(value = 5, message = "A rating must be between 1 and 5 stars.") Integer stars,
+            @Size(max = 2000, message = "A review can be at most 2,000 characters.") String reviewText) {}
 
     /** Whether this client still has their one written review left for each
      *  target. Stars are always allowed; only the prose is capped. */
@@ -91,9 +95,11 @@ public final class RatingDtos {
     ) {}
 
     public record SubmitPackageRatingRequest(
-            @NotNull Long clientProfileId,
-            @NotNull @Min(1) @Max(5) Integer stars,
-            @Size(max = 2000) String reviewText) {}
+            @NotNull(message = "A client profile is required.") Long clientProfileId,
+            @NotNull(message = "Choose a star rating.")
+            @Min(value = 1, message = "A rating must be between 1 and 5 stars.")
+            @Max(value = 5, message = "A rating must be between 1 and 5 stars.") Integer stars,
+            @Size(max = 2000, message = "A review can be at most 2,000 characters.") String reviewText) {}
 
     public record PackageRatingResponse(
             Long id,

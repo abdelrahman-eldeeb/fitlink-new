@@ -14,12 +14,12 @@ public final class BookingDtos {
 
     /** US-05a — coach manually opens a slot. */
     public record CreateAvailabilitySlotRequest(
-            @NotNull LocalDate slotDate,
-            @NotNull LocalTime startTime,
-            @NotNull LocalTime endTime,
+            @NotNull(message = "Choose a date for the slot.") LocalDate slotDate,
+            @NotNull(message = "Choose a start time.") LocalTime startTime,
+            @NotNull(message = "Choose an end time.") LocalTime endTime,
             // Mirrors "a slot has to seat at least one client" in
             // AvailabilityServiceImpl. Null is still legal and still means 1.
-            @Positive Integer maxClients,  // null = 1, the individual-session default
+            @Positive(message = "A slot must seat at least one client.") Integer maxClients,  // null = 1, the individual-session default
             /**
              * "IN_PERSON" | "ONLINE"; null defaults to IN_PERSON.
              *
@@ -52,9 +52,9 @@ public final class BookingDtos {
 
     /** US-05a — client books an open slot. */
     public record CreateBookingRequest(
-            @NotNull Long clientProfileId,
-            @NotNull Long availabilitySlotId,
-            @NotBlank String sessionType, // "IN_PERSON" or "ONLINE"
+            @NotNull(message = "A client profile is required.") Long clientProfileId,
+            @NotNull(message = "Choose a time slot.") Long availabilitySlotId,
+            @NotBlank(message = "Choose in person or online.") String sessionType, // "IN_PERSON" or "ONLINE"
             // Client-side ESTIMATE only. The server resolves the real price from
             // the slot's coach and delivery mode (SessionPricingResolver) and
             // charges that; if this is present and disagrees, the booking is

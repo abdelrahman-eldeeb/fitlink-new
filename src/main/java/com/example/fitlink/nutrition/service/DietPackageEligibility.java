@@ -57,9 +57,23 @@ public class DietPackageEligibility {
         }
     }
 
-    /** @param pkg the package to draw on, or null — in which case {@code reason}
-     *             says why the client can't ask for it that day. */
-    public record Result(ClientPackage pkg, String reason) {
+    /**
+     * Why asking isn't on offer, as a code a client screen translates. The
+     * English {@code reason} travels alongside it: the write paths throw it, and
+     * a screen that doesn't know a code shows it instead.
+     */
+    public enum Blocked {
+        PAST_DAY, NOT_YOURS, NO_DIET_PACKAGE, PACKAGE_WITHOUT_DIET, CLIENT_WITHOUT_YOUR_PACKAGE,
+        PAYMENT_PENDING, COACH_BEING_ASSIGNED, RUN_OUT, COACH_NOT_CLEARED,
+        /** Day-level, set by the day screens rather than here: the day already has one. */
+        ALREADY_HAS_ONE,
+        /** Day-level: a request for the day is already outstanding. */
+        ALREADY_ASKED
+    }
+
+    /** @param pkg the package to draw on, or null — in which case {@code blocked}
+     *             and {@code reason} say why the client can't ask for it that day. */
+    public record Result(ClientPackage pkg, Blocked blocked, String reason) {
         public boolean eligible() {
             return pkg != null;
         }
@@ -103,7 +117,7 @@ public class DietPackageEligibility {
         // Asking for a day that has already gone is asking for nothing: there
         // is no eating — or shopping — left to do on it.
         if (planDate.isBefore(LocalDate.now())) {
-            return new Result(null, "You can only ask for " + ask.noun
+            return new Result(null, Blocked.PAST_DAY, "You can only ask for " + ask.noun
                     + " for today or a day still to come.");
         }
 
@@ -114,7 +128,7 @@ public class DietPackageEligibility {
         // include a diet plan" because the client is looking at a card that
         // shouldn't have offered them the button at all.
         if (clientPackageId != null && owned.isEmpty()) {
-            return new Result(null, "That package isn't one of yours.");
+            return new Result(null, Blocked.NOT_YOURS, "That package isn't one of yours.");
         }
 
         List<ClientPackage> withDietPlan = owned.stream()
@@ -122,25 +136,28 @@ public class DietPackageEligibility {
                 .filter(p -> coachProfileId == null || p.getCoach().getId().equals(coachProfileId))
                 .toList();
         if (withDietPlan.isEmpty()) {
-            return new Result(null, coachProfileId != null
-                    ? "This client doesn't hold a package from you that includes a diet plan."
-                    : clientPackageId != null
-                        ? "That package doesn't include a diet plan."
-                        : "None of your packages include a diet plan. " + ask.selfServeHint);
+            if (coachProfileId != null) {
+                return new Result(null, Blocked.CLIENT_WITHOUT_YOUR_PACKAGE,
+                        "This client doesn't hold a package from you that includes a diet plan.");
+            }
+            return clientPackageId != null
+                    ? new Result(null, Blocked.PACKAGE_WITHOUT_DIET, "That package doesn't include a diet plan.")
+                    : new Result(null, Blocked.NO_DIET_PACKAGE,
+                            "None of your packages include a diet plan. " + ask.selfServeHint);
         }
 
         List<ClientPackage> paid = withDietPlan.stream()
                 .filter(p -> p.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED)
                 .toList();
         if (paid.isEmpty()) {
-            return new Result(null, "Your diet-plan package is waiting on payment confirmation.");
+            return new Result(null, Blocked.PAYMENT_PENDING, "Your diet-plan package is waiting on payment confirmation.");
         }
 
         List<ClientPackage> assigned = paid.stream()
                 .filter(p -> !Boolean.TRUE.equals(p.getCoachAssignmentPending()))
                 .toList();
         if (assigned.isEmpty()) {
-            return new Result(null, "Your gym is still assigning your coach for this package.");
+            return new Result(null, Blocked.COACH_BEING_ASSIGNED, "Your gym is still assigning your coach for this package.");
         }
 
         // Longest-lived first, so a client holding two eligible packages spends
@@ -152,7 +169,7 @@ public class DietPackageEligibility {
                         .reversed())
                 .toList();
         if (alive.isEmpty()) {
-            return new Result(null, "Your diet-plan package has run out.");
+            return new Result(null, Blocked.RUN_OUT, "Your diet-plan package has run out.");
         }
 
         ClientPackage pkg = alive.get(0);
@@ -160,9 +177,9 @@ public class DietPackageEligibility {
         // can be revoked while a package is still live, and a coach who is no
         // longer cleared must not be handed a request they can't answer.
         if (!nutritionEligibility.canApplyDietPlans(pkg.getCoach().getId())) {
-            return new Result(null, "Your coach isn't cleared to write diet plans at the moment.");
+            return new Result(null, Blocked.COACH_NOT_CLEARED, "Your coach isn't cleared to write diet plans at the moment.");
         }
-        return new Result(pkg, null);
+        return new Result(pkg, null, null);
     }
 
     /** Throws the reason rather than returning it — for the write paths, where

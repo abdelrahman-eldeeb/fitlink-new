@@ -7,11 +7,27 @@ import java.time.LocalDateTime;
 public final class PackageDtos {
     private PackageDtos() {}
 
+    /** Shared by the coach's own create and the gym placing one for its coach.
+     *  Before 2026-09-15 only the session count or duration was checked, so a
+     *  0 EGP package could be created from the screen and a blank name or a
+     *  negative price through the API (HANDOFF §0.0). A package is always
+     *  sold: free access is what a 100% promo code is for. */
     public record CreateCoachPackageRequest(
+            @NotBlank(message = "Give the package a name.")
+            @Size(max = 150, message = "A package name can be at most 150 characters.")
             String name,
+            @NotBlank(message = "Choose whether the package is a number of sessions or a period of time.")
+            @Pattern(regexp = "SESSION_COUNT|TIME_BASED",
+                    message = "Package type must be SESSION_COUNT or TIME_BASED.")
             String packageType,     // "SESSION_COUNT" | "TIME_BASED"
+            @Positive(message = "A package needs at least 1 session.")
             Integer sessionCount,   // set for SESSION_COUNT
+            @Positive(message = "A package has to last at least 1 day.")
             Integer durationDays,   // set for TIME_BASED
+            @NotNull(message = "Set a price for the package.")
+            @DecimalMin(value = "0.0", inclusive = false, message = "A package's price must be more than 0 EGP.")
+            @Digits(integer = 8, fraction = 2,
+                    message = "A price can have at most 8 digits before the decimal point and 2 after.")
             BigDecimal price,
             /** "IN_PERSON" | "ONLINE" | "BOTH". BOTH is independent coaches
              *  only — see PackageDelivery. */
@@ -45,7 +61,10 @@ public final class PackageDtos {
     /** randomCoach — client picked "Random" instead of this specific package's
      *  coach; the purchase still uses coachPackageId's price/session-count as
      *  the template, but the gym needs to confirm/assign the coach afterward. */
-    public record PurchasePackageRequest(@NotNull Long clientProfileId, @NotNull Long coachPackageId, String promoCode,
+    public record PurchasePackageRequest(
+            @NotNull(message = "A client profile is required.") Long clientProfileId,
+            @NotNull(message = "Choose a package.") Long coachPackageId,
+            String promoCode,
             Boolean randomCoach,
             /** "VISA" | "CASH". Defaults to VISA when omitted. */
             String paymentMethod) {}

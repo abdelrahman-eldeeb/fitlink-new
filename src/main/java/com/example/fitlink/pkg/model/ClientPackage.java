@@ -12,7 +12,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /** US-16a — a client's purchased instance of a CoachPackage. sessionsRemaining
- *  is set (and decremented at completion time, not booking time) only for
+ *  is set (and decremented when a code is scanned — not at booking or completion) only for
  *  SESSION_COUNT packages; expiresAt only for TIME_BASED ones. */
 @Entity
 @Table(name = "client_packages")
@@ -69,4 +69,14 @@ public class ClientPackage {
     @Column(name = "payment_confirmation_status", nullable = false, length = 10)
     @Builder.Default
     private PaymentConfirmationStatus paymentConfirmationStatus = PaymentConfirmationStatus.CONFIRMED;
+
+    /** Puts back one session a scan took that the client never got the benefit of. No-op
+     *  for a time-based package. Capped at what was bought: consumeSessionIfApplicable
+     *  clamps at zero, so on an already-empty package its decrement is a no-op while this
+     *  +1 is not — without the cap the pair would mint a session out of nothing. */
+    public void returnOneSession() {
+        if (sessionsRemaining == null) return;
+        Integer bought = coachPackage == null ? null : coachPackage.getSessionCount();
+        sessionsRemaining = Math.min(bought != null ? bought : Integer.MAX_VALUE, sessionsRemaining + 1);
+    }
 }

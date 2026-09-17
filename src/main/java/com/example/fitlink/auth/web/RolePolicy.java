@@ -95,6 +95,7 @@ public final class RolePolicy {
             // role has one. OwnershipGuard pins userId to the session.
             rule("PUT /api/users/*/client-profile/fitness-goals", CLIENT),
             rule("POST /api/users/*/memberships/*/entry-pass", CLIENT),
+            rule("POST /api/users/*/packages/*/pass", CLIENT),
             rule("GET /api/users/*/qr", CLIENT),
             rule("GET /api/users/*/qr/*/image", CLIENT),
             rule("/api/users/**", ANY),
@@ -172,6 +173,9 @@ public final class RolePolicy {
 
             // ── gym-owned data ─────────────────────────────────────────────
             rule("GET /api/gyms/search", ANY),
+            // Also public (SecurityConfig.PUBLIC_READS) for signed-out coach
+            // sign-up; this rule is what a signed-in caller is checked against.
+            rule("GET /api/gyms/directory", ANY),
             rule("GET /api/gyms/manager/*", GYM),
             rule("GET /api/gyms/*", ANY),
             rule("GET /api/gyms/*/classes", ANY),
@@ -335,7 +339,11 @@ public final class RolePolicy {
             rule("GET /api/session-types", ANY),
             rule("GET /api/session-count-options", ANY),
             rule("GET /api/hero-slides", ANY),
-            rule("PUT /api/hero-slides/*", GYM)
+            // The welcome slideshow is the platform's, not any one gym's, and
+            // the only screen that edits it is admin's. This said GYM until
+            // 2026-09-12, which let every gym manager replace the artwork every
+            // visitor sees first.
+            rule("PUT /api/hero-slides/*", ADMIN_ONLY)
     );
 
     /**

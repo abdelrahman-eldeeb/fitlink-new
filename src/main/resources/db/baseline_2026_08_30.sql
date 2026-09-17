@@ -2441,6 +2441,7 @@ CREATE TABLE public.qr_credentials (
     rotated_from_id bigint,
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     version integer DEFAULT 0 NOT NULL,
+    auth_session_id bigint,
     CONSTRAINT ck_qr_mode CHECK (((settlement_mode)::text = ANY ((ARRAY['RELEASE_HELD'::character varying, 'CONFIRM_CASH'::character varying])::text[]))),
     CONSTRAINT ck_qr_one_subject CHECK (((((
 CASE
@@ -5985,6 +5986,14 @@ ALTER TABLE ONLY public.promo_codes
 
 
 --
+-- Name: qr_credentials qr_credentials_auth_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.qr_credentials
+    ADD CONSTRAINT qr_credentials_auth_session_id_fkey FOREIGN KEY (auth_session_id) REFERENCES public.auth_sessions(id) ON DELETE SET NULL;
+
+
+--
 -- Name: qr_credentials qr_credentials_authorized_scanner_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6360,6 +6369,8 @@ CREATE INDEX idx_promo_codes_coach_profile_id ON public.promo_codes USING btree 
 CREATE INDEX idx_promo_codes_gym_id ON public.promo_codes USING btree (gym_id);
 
 CREATE INDEX idx_promo_codes_owner_client_profile_id ON public.promo_codes USING btree (owner_client_profile_id);
+
+CREATE INDEX idx_qr_credentials_auth_session_id ON public.qr_credentials USING btree (auth_session_id);
 
 CREATE INDEX idx_qr_credentials_authorized_scanner_user_id ON public.qr_credentials USING btree (authorized_scanner_user_id);
 

@@ -41,10 +41,66 @@ variables in deployment) and never in the database. No endpoint returns a token
 as text: it is minted, hashed, encrypted and drawn into a PNG server-side, so no
 live credential ever sits in browser memory.
 
+**What the picture says** (since 2026-09-16): `FITLINK:REDEEM:v1:<token>` —
+`QrPayload`. Not a URL. Until then the image encoded
+`<frontend>/qr/<token>`, so the iPhone Camera app, Google Lens or any scanner
+offered to open it, and the page it opened redeemed the code in whatever browser
+held a coach or gym sign-in: a redemption path outside the app. The `/qr` routes
+are gone and an external camera now shows a line of text with nothing to tap.
+The envelope is public and is **not** the security boundary; the server is.
+
+## Where a code can be redeemed — the in-app scanner
+
+Added 2026-09-16. The only redemption path is:
+
+```
+Client: My passes → shows the code (30 s rotating pass, or a session/class code)
+Coach or gym: Home → Scan Client QR (/coach/scan, /gym/scan)
+  → camera inside the app → reads FITLINK:REDEEM:v1:…
+  → POST /api/qr/verify { token: <the whole payload> }, bearer session
+  → server: 401 without a session · 403 unless COACH or GYM_MANAGER
+    · lockout check · unwrap payload · the checks below · consume atomically
+  → result screen (nothing says "success" before the server does)
+```
+
+- **Who may scan is enforced twice on the server.** `RolePolicy` gives
+  `POST /api/qr/verify` to `COACH_OR_GYM`, but `RoleGuard` waves every admin
+  through and has a `report` mode that waves everyone through. So the controller
+  also refuses any role but COACH and GYM_MANAGER with a 403 and audits it. A
+  client and an admin both get 403; whether a code is theirs is never looked at.
+- **Which gym or coach is scanning** is the session, never the body. Extra body
+  fields (`gymId`, `coachId`, `scannerUserId`, `role`) are ignored — pinned by
+  `QrInAppRedemptionIT.requestParametersAreIgnored`.
+- **The relationship** is derived from the credential at scan time: a session's
+  coach or that coach's gym; a class's gym or named coach; a package's coach or
+  their gym; a membership's gym. Anyone else gets `NOT_AUTHORIZED` ("QR Cannot
+  Be Redeemed Here") and the code stays live.
+- **The scanner** (`fitlink--frontend/src/pages/qr/ScanClientQr.tsx`) asks for
+  the camera only on that screen, stops it on a read, when the tab hides and
+  when the screen is left, and handles denied, unavailable and revoked. Camera
+  and decoding sit behind `src/lib/qrReader.ts`: today getUserMedia plus the
+  native BarcodeDetector where it exists and jsQR where it does not (Safari and
+  every iOS web view — including WKWebView inside a future store app).
+- **Store build (not done, owner decision 2026-09-16).** FitLink is meant for
+  the App Store and Google Play. When it is wrapped (Capacitor is the likely
+  shell), add a native reader behind `QrReader` — e.g.
+  `@capacitor-mlkit/barcode-scanning` — for native permissions, flashlight
+  (WebKit exposes no torch control) and low-light decoding, and declare the iOS
+  camera purpose string: `NSCameraUsageDescription` = "FitLink uses your camera
+  to scan client QR codes for secure redemption." Android needs
+  `android.permission.CAMERA`. Nothing on the server changes.
+
 ## Verification order, and why it is that order
 
+0. **Scanner role** — a client or admin session is refused with 403 in the
+   controller before anything else is read.
 1. **Rate limit** — refused before any work happens, so a rejected attempt costs
-   nothing.
+   nothing. Includes the **invalid-scan lockout**: ten INVALID/REVOKED/
+   NOT_AUTHORIZED refusals in ten minutes lock that scanner out (thirty per
+   address). EXPIRED and ALREADY_USED do not count — a client with a stale
+   screen causes them honestly, and a guess cannot.
+1a. **Envelope** — anything that is not a `FITLINK:REDEEM:v1:` payload (a bare
+   token, an old `/qr/` URL, a menu QR) is INVALID without a lookup.
 2. **Signature** — arithmetic only. A forged or edited token never reaches the
    database. This is a denial-of-service guard and removes a timing signal.
 3. **Existence** — lookup by hash.
@@ -73,9 +129,10 @@ codes. The real reason is written to the audit log and never returned.
 | 6 | **Concurrent replay** (two scans at once) | `@Version` optimistic lock — the loser's UPDATE matches no row, the request fails closed rather than settling twice. Verified under test | None |
 | 7 | **Token prediction** | 256 bits of `SecureRandom`. No sequential ids anywhere; `public_id` is a UUID and is not in the token at all | Cryptographically negligible |
 | 8 | **Token modification** | HMAC-SHA256 over the payload, compared with `MessageDigest.isEqual` (constant time). Any edit fails before the database is touched | Requires the signing key |
-| 9 | **Man-in-the-middle** | HTTPS/TLS in deployment; the token travels in a POST body, never a path or query string, so it stays out of access logs, browser history, proxy caches and `Referer` headers. Image responses are `no-store` | **Dev runs on plain HTTP** — see Known gaps |
+| 8a | **External camera** (iPhone Camera, Google Lens, any third-party reader) | The image is `FITLINK:REDEEM:v1:<token>`, not a link — there is nothing to open, and no `/qr` page exists to open. Redemption needs a COACH or GYM_MANAGER session with a claim on the transaction | Anyone can read the text. Knowing it is useless without such a session, within the TTL, before the code is used |
+| 9 | **Man-in-the-middle** | HTTPS/TLS in deployment; the token travels in a POST body, never a path or query string, so it stays out of access logs, browser history, proxy caches and `Referer` headers. Image responses are `no-store` | Dev runs on plain HTTP; prod refuses it (`require-https`, HSTS) — see Known gaps |
 | 10 | **Database compromise** | Tokens stored only as SHA-256 hashes; the renderable copy is AES-GCM encrypted with a key held outside the database. A dump yields neither working credentials nor the ability to forge new ones (the HMAC key is also external) | An attacker with the database *and* both keys |
-| 11 | **API abuse / automated scanning** | Three independent sliding-window rate limits — per token (10 / 5 min), per scanner (60 / min), per address (100 / min). Over-quota attempts still count, so hammering keeps the window full | Per-instance only — see Known gaps |
+| 11 | **API abuse / automated scanning** | Three independent sliding-window rate limits — per token (10 / 5 min), per scanner (60 / min), per address (100 / min). Over-quota attempts still count, so hammering keeps the window full; plus an invalid-scan lockout — 10 guess-shaped refusals per scanner / 10 min, 30 per address (2026-09-16) | Per-instance only — see Known gaps |
 | 12 | **Brute-force guessing** | #7 makes it hopeless; #2 means guesses never reach the database; #11 caps the rate; bursts of failures from one address raise an alert | None material |
 | 13 | **Enumeration / oracle attacks** | Uniform refusal messages; `REVOKED` and "never existed" both return `INVALID`; the image endpoint returns "not found" rather than "not yours"; no endpoint lists or looks up credentials without presenting one | Timing differences between a signature failure and a database miss are not currently equalised |
 | 14 | **Self-redemption** (client settles their own money) | The subject can never scan their own credential — checked explicitly and first | None |
@@ -88,7 +145,7 @@ codes. The real reason is written to the audit log and never returned.
 | 21 | **XSS** | No credential is ever placed in the DOM — the image is a server-rendered PNG. The admin screen renders no `detail` field (the one place internal reasons appear) | Inherited app-wide risk |
 | 22 | **CSRF** | Authentication is a bearer header, which browsers never attach to cross-site requests on their own. Sessions are STATELESS with no cookie to ride | None while auth stays header-based |
 | 23 | **SSRF** | The feature makes no outbound requests | — |
-| 24 | **Authorization bypass** | Deny-by-default (`anyRequest().authenticated()`); `/api/admin/**` and `/api/auth/admin/**` require ADMIN; `OwnershipGuard` pins every `{userId}`/`{clientProfileId}`/`{coachProfileId}`/`{gymId}` in a path to the session; since 2026-08-30 `RoleGuard` also refuses `POST /api/qr/verify` to a CLIENT outright, so a client cannot reach the scan endpoint at all | Ownership not expressed in a path (e.g. a bare booking id) still needs service-level checks |
+| 24 | **Authorization bypass** | Deny-by-default (`anyRequest().authenticated()`); `/api/admin/**` and `/api/auth/admin/**` require ADMIN; `OwnershipGuard` pins every `{userId}`/`{clientProfileId}`/`{coachProfileId}`/`{gymId}` in a path to the session; since 2026-08-30 `RoleGuard` also refuses `POST /api/qr/verify` to a CLIENT outright, so a client cannot reach the scan endpoint at all; since 2026-09-16 the controller refuses every role but COACH and GYM_MANAGER itself (403), because RoleGuard lets admins through and has a report mode | Ownership not expressed in a path (e.g. a bare booking id) still needs service-level checks |
 
 ---
 
@@ -147,6 +204,59 @@ second settlement attempt from a different route.
 
 ---
 
+**The in-app scanner path, over HTTP against Postgres** (`QrInAppRedemptionIT`,
+16 cases, 2026-09-16), plus `QrPayloadTest` (15) and `QrVerificationServiceTest`
+(8): the image decodes to the payload and no URL (500 tokens); an external
+reader's anonymous request is 401; a client and an admin are 403; a suspended
+coach's session is 401; another gym and another coach are refused and the code
+survives; body fields naming the right gym/coach/role change nothing; replay
+is ALREADY_USED; ten guesses lock a scanner out with one uniform refusal body,
+per scanner, while honest EXPIRED/ALREADY_USED do not; the coach and the gym
+racing six requests redeem exactly once (`use_count` 1); the raw token appears
+in no log line and no audit field. The admin 403 was seen failing before the
+controller check was added.
+
+## Money: the scan makes it sendable, admin sends it
+
+Owner decision, 2026-09-16. Until then a verified scan of a card/credit code
+released the held money to the coach and gym on the spot. Now:
+
+1. The client pays → the money sits in admin credit (`platform_account`),
+   `settlement_status = HELD` on the payment (or membership).
+2. The booked coach or gym scans the code in the app → the code is USED,
+   attendance, the package session and loyalty points happen as before, and
+   **no money moves**.
+3. Admin → QR → **Send money** lists every held payout with its split and why it
+   is or is not sendable (READY / NOT_SCANNED / SCANNER_NOT_BOOKED_ENTITY).
+4. Admin presses Send → `POST /api/admin/payouts/{payments|memberships}/{id}/send`
+   → the server re-checks, *at send time*, that a USED code for that booking,
+   class place, package or membership was scanned by someone who is **now** a
+   party (`QrCredentialService.scannedByBookedEntity`), then pays the stored
+   split out of admin credit, once.
+
+**What "scanned" means on the admin list.** USED is written in exactly one
+place, `QrCredentialService.consume`, which only runs after a successful
+`/api/qr/verify` — a COACH or GYM_MANAGER session with a claim on the
+transaction. There is no admin, sweeper or cash path that marks a code USED.
+Codes marked USED before 2026-09-16 were scanned through the old browser page;
+the server cannot tell those apart, and no request can prove which app sent it.
+
+**Exactly once.** Payments: `PaymentRepository.claimForRelease` (conditional
+UPDATE). Memberships: `ClientMembershipRepository.claimForRelease`, the same
+shape — the old in-scan membership release had no such guard. Six concurrent
+sends pay once (`QrPayoutIT.concurrentSendsPayOnce`).
+
+**Refunds while held.** Session, class and package refunds already came out of
+escrow while HELD. A membership dispute refund used to debit the gym even while
+the fee was still held — money the gym never had. It now debits admin credit
+while HELD, and Send pays only the fee less that refund
+(`QrPayoutIT.membershipSendsRemainderAfterRefund`, seen failing with the fix
+reverted). Residual: a dispute resolved in the same instant as a send is not
+serialised against it; both are admin actions.
+
+**Cash** is untouched: nothing of it is ever in admin credit, so the scan still
+confirms and credits it directly.
+
 ## Known gaps — stated plainly
 
 These are real and none of them are hidden behind reassuring language.
@@ -203,12 +313,17 @@ allow the full quota; a restart forgets everything. Fix: move the buckets to
 Redis or the database. The layers that do not depend on it — single use, expiry,
 signatures, binding — are unaffected.
 
-### 3. TLS is not enforced by the application.
+### 3. TLS is enforced in production only.
 
-Local development runs on plain HTTP, so a token on a shared network is
-readable in transit. Deployment must terminate TLS and redirect HTTP, and should
-add HSTS. The token is kept out of URLs specifically so that the *logs* are
-clean even when the transport is not.
+The `prod` profile sets `fitlink.security.require-https=true`, which makes
+Spring Security refuse plain HTTP, and sends HSTS; with
+`server.forward-headers-strategy=framework` it trusts the proxy's
+`X-Forwarded-Proto`, so the proxy in front must be one that sets it. Local
+development runs on plain HTTP, so a token on a shared network is readable in
+transit there. The token is kept out of URLs so the *logs* are clean either way.
+Note the scanner also needs a secure origin: browsers withhold the camera from
+plain-HTTP pages other than `localhost`, so testing on a phone over the LAN
+needs the ngrok tunnel (`frontend-tunnel`).
 
 ### 4. CSRF stays disabled, and that is now a reasoned position rather than an omission.
 

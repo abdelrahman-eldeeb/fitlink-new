@@ -85,10 +85,12 @@ class QrRedemptionConcurrencyIT extends IntegrationTestBase {
                 .as("above 1 would be the guard having failed")
                 .isEqualTo(1);
 
+        // Since 2026-09-16 the scan moves no money: it stays in admin credit
+        // until admin sends it (QrPayoutIT covers sending it exactly once).
         Payment payment = paymentRepository.findById(session.paymentId()).orElseThrow();
-        assertThat(payment.getSettlementStatus()).isEqualTo(SettlementStatus.RELEASED);
-        assertThat(fixtures.coachBalance(session.coachProfileId())).isEqualByComparingTo(PRICE);
-        assertThat(fixtures.platformBalance()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(payment.getSettlementStatus()).isEqualTo(SettlementStatus.HELD);
+        assertThat(fixtures.coachBalance(session.coachProfileId())).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(fixtures.platformBalance()).isEqualByComparingTo(PRICE);
     }
 
     /** The transaction proxy wraps what the service threw; unwrap to it. */

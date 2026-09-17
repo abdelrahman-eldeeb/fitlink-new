@@ -352,7 +352,15 @@ public class DisputeServiceImpl implements DisputeService {
         // fee was ever confirmed.
         BigDecimal paid = amountPaidForMembership(d.getClientMembership());
         BigDecimal refund = paid.multiply(percentage).divide(ONE_HUNDRED, 2, RoundingMode.HALF_UP);
-        earningsCreditService.debitGym(d.getClientMembership().getGym(), refund, REASON_DISPUTE_REFUND);
+        if (d.getClientMembership().getSettlementStatus()
+                == com.example.fitlink.payment.model.SettlementStatus.HELD) {
+            // Still in admin credit — admin has not sent it to the gym — so it
+            // comes back out of admin credit, not off a gym that never had it.
+            // QrPayoutService sends only what is left.
+            earningsCreditService.debitPlatform(refund, REASON_DISPUTE_REFUND);
+        } else {
+            earningsCreditService.debitGym(d.getClientMembership().getGym(), refund, REASON_DISPUTE_REFUND);
+        }
         return refund;
     }
 

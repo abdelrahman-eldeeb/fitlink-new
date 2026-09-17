@@ -17,4 +17,7 @@ public interface WorkoutTemplateService {
     /** US-07b — clones the template's exercises into the plan for one booking
      *  (only while that booking is still upcoming). */
     WorkoutPlanResponse applyTemplateToBooking(Long coachProfileId, Long bookingId, ApplyTemplateRequest request);
+
+    /** Removes one of the coach's own templates; plans already built from it stay. */
+    void deleteTemplate(Long coachProfileId, Long templateId);
 }

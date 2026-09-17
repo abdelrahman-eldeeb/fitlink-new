@@ -6,7 +6,6 @@ import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
@@ -21,9 +20,11 @@ import java.util.Map;
  * it. Here the token is decrypted, drawn, and dropped inside one method call,
  * and no endpoint ever returns it as text.
  *
- * <p>What goes in the image is a short verification URL and nothing else, so any
- * phone's camera app can open it. The URL's only variable part is the opaque
- * token; there is no booking id, no amount, no name to read off a photograph.
+ * <p>What goes in the image is {@link QrPayload} — an opaque
+ * {@code FITLINK:REDEEM:v1:<token>} string and nothing else. No booking id, no
+ * amount, no name to read off a photograph, and no link: a phone's own camera
+ * shows the text and offers nothing to open, because the only place a code is
+ * redeemed is the signed-in FitLink scanner.
  */
 @Service
 public class QrImageService {
@@ -37,20 +38,12 @@ public class QrImageService {
     private static final int MIN_SIZE_PX = 160;
     private static final int MAX_SIZE_PX = 1024;
 
-    @Value("${fitlink.frontend.base-url}")
-    private String frontendBaseUrl;
-
-    /** Where a scanned code sends the camera. */
-    public String verificationUrl(String rawToken) {
-        return frontendBaseUrl.replaceAll("/+$", "") + "/qr/" + rawToken;
-    }
-
     public byte[] pngFor(String rawToken, Integer requestedSize) {
         int size = requestedSize == null ? DEFAULT_SIZE_PX
                 : Math.clamp(requestedSize, MIN_SIZE_PX, MAX_SIZE_PX);
         try {
             BitMatrix matrix = new QRCodeWriter().encode(
-                    verificationUrl(rawToken), BarcodeFormat.QR_CODE, size, size,
+                    QrPayload.of(rawToken), BarcodeFormat.QR_CODE, size, size,
                     Map.of(EncodeHintType.ERROR_CORRECTION, ERROR_CORRECTION,
                            EncodeHintType.MARGIN, 1));
             ByteArrayOutputStream out = new ByteArrayOutputStream();

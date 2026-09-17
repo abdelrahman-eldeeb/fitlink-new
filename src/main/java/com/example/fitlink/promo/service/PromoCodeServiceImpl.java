@@ -1,5 +1,6 @@
 package com.example.fitlink.promo.service;
 
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.gym.model.Gym;
@@ -16,11 +17,16 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class PromoCodeServiceImpl implements PromoCodeService {
+
+    /** Redemption clamps a discount to the price, so anything above 100% would
+     *  quietly mean "free" rather than fail (HANDOFF §0.0, 2026-09-14). */
+    private static final BigDecimal MAX_PERCENT = BigDecimal.valueOf(100);
 
     private final PromoCodeRepository promoCodeRepository;
     private final CoachProfileRepository coachProfileRepository;
@@ -29,6 +35,12 @@ public class PromoCodeServiceImpl implements PromoCodeService {
     @Override
     @Transactional
     public PromoCodeResponse create(CreatePromoCodeRequest request) {
+        // Decided by the body alone, so a 400, ahead of any lookup.
+        if (DiscountType.PERCENTAGE.name().equals(request.discountType())
+                && request.discountValue() != null
+                && request.discountValue().compareTo(MAX_PERCENT) > 0) {
+            throw new BadRequestException("A percentage discount can be at most 100%.");
+        }
         if (promoCodeRepository.findByCodeIgnoreCase(request.code()).isPresent()) {
             throw new ConflictException("A promo code with this code already exists.");
         }

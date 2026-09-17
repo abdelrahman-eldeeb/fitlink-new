@@ -7,11 +7,13 @@ import com.example.fitlink.qr.service.QrCredentialService.Verification;
 import com.example.fitlink.qr.service.QrSettlementService.LostRaceException;
 import com.example.fitlink.qr.service.QrSettlementService.SettlementResult;
 import com.example.fitlink.user.model.User;
+import com.example.fitlink.user.model.UserRole;
 import com.example.fitlink.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 /**
  * The one entry point a scan goes through, start to finish.
@@ -37,11 +39,18 @@ public class QrVerificationService {
     private final UserRepository userRepository;
     private final QrTokenService tokenService;
 
-    public VerifyResponse verifyAndSettle(String token, Long scannerUserId,
+    /**
+     * @param scanned what the in-app camera read: a {@link QrPayload}. Anything
+     *                else — a bare token, a URL, a menu QR — is refused as
+     *                INVALID, rate-limited and audited like any other guess.
+     */
+    public VerifyResponse verifyAndSettle(String scanned, Long scannerUserId,
                                           String clientIp, String userAgent) {
         // Hashed purely so the rate-limit bucket is keyed by something that is
-        // not itself a live credential sitting in a heap-resident map.
-        String bucketKey = token == null ? null : tokenService.hash(token);
+        // not itself a live credential sitting in a heap-resident map. Keyed on
+        // the scanned text rather than the token inside it, so a malformed
+        // payload still has a bucket.
+        String bucketKey = scanned == null ? null : tokenService.hash(scanned);
         if (rateLimiter.isLimited(bucketKey, scannerUserId, clientIp)) {
             auditService.record(null, QrScanOutcome.RATE_LIMITED, scannerUserId, clientIp,
                     userAgent, "Rate limit exceeded before verification");
@@ -49,8 +58,24 @@ public class QrVerificationService {
                     "Too many attempts. Wait a moment and try again.");
         }
 
+        String token = QrPayload.tokenFrom(scanned);
+        if (token == null) {
+            rateLimiter.recordFailure(scannerUserId, clientIp);
+            auditService.record(null, QrScanOutcome.INVALID, scannerUserId, clientIp, userAgent,
+                    "Not a FitLink redemption payload");
+            return refusalFor(QrScanOutcome.INVALID);
+        }
+
         Verification verification = credentialService.verify(token, scannerUserId);
         if (verification.outcome() != QrScanOutcome.VALID) {
+            // Only the refusals a guess or the wrong desk produces count towards
+            // the lockout. EXPIRED and ALREADY_USED need a real token, and a
+            // client with a stale screen causes them honestly.
+            if (verification.outcome() == QrScanOutcome.INVALID
+                    || verification.outcome() == QrScanOutcome.REVOKED
+                    || verification.outcome() == QrScanOutcome.NOT_AUTHORIZED) {
+                rateLimiter.recordFailure(scannerUserId, clientIp);
+            }
             auditService.record(verification.credential(), verification.outcome(), scannerUserId,
                     clientIp, userAgent, verification.detail());
             return refusalFor(verification.outcome());
@@ -92,7 +117,18 @@ public class QrVerificationService {
                 settled.subjectName(),
                 credential.getPurpose().name(),
                 settled.settled() == null ? BigDecimal.ZERO : settled.settled(),
-                settled.pointsNote());
+                settled.pointsNote(),
+                LocalDateTime.now().toString());
+    }
+
+    /**
+     * Writes down a scan attempt by an account that holds no scanner — a client
+     * or an administrator. Nothing is looked up and the payload is not read:
+     * the answer is the same whatever was scanned.
+     */
+    public void refuseScannerRole(Long userId, UserRole role, String clientIp, String userAgent) {
+        auditService.record(null, QrScanOutcome.NOT_AUTHORIZED, userId, clientIp, userAgent,
+                "Scanner access refused to role " + role);
     }
 
     /**

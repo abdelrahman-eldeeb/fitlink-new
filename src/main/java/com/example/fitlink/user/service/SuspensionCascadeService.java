@@ -50,6 +50,7 @@ public class SuspensionCascadeService {
     private final ClassRegistrationRepository classRegistrationRepository;
     private final PaymentService paymentService;
     private final com.example.fitlink.auth.service.AuthSessionService authSessionService;
+    private final com.example.fitlink.pkg.service.ClientPackageService clientPackageService;
 
     @Transactional
     public void cascadeForUser(User user) {
@@ -81,8 +82,13 @@ public class SuspensionCascadeService {
         availabilitySlotRepository.unBookByBookingId(booking.getId());
 
         // Package/membership-funded bookings never charged this specific
-        // session (the decrement only happens at completion time), so there's
-        // nothing to refund - cancelling it is already the full "return".
+        // session (a package session comes off only when the booking's code is
+        // scanned), so there's nothing to refund - cancelling it is already the
+        // full "return". A code scanned early, before the start, already took
+        // its session: that one is handed back.
+        if (booking.getClientPackage() != null) {
+            clientPackageService.returnSessionIfScanned(booking);
+        }
         if (booking.getClientPackage() == null && booking.getClientMembership() == null
                 && booking.getPrice() != null && booking.getPrice().compareTo(BigDecimal.ZERO) > 0) {
             ClientProfile client = booking.getClient();

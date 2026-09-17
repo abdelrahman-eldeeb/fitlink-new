@@ -201,17 +201,45 @@ public abstract class IntegrationTestBase {
      * throws or rewrites them gets in the way.
      */
     protected HttpReply post(String path, String token, String idempotencyKey, String json) {
+        var builder = java.net.http.HttpRequest.newBuilder()
+                .uri(java.net.URI.create("http://localhost:" + port + path))
+                .header("Content-Type", "application/json")
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString(json));
+        // A null token sends no Authorization header at all — an anonymous
+        // caller, not one presenting the string "null".
+        if (token != null) {
+            builder.header("Authorization", "Bearer " + token);
+        }
+        if (idempotencyKey != null) {
+            builder.header("Idempotency-Key", idempotencyKey);
+        }
+        return send(builder.build());
+    }
+
+    /** One DELETE, for the same reason as {@link #post}. */
+    protected HttpReply delete(String path, String token) {
+        return send(java.net.http.HttpRequest.newBuilder()
+                .uri(java.net.URI.create("http://localhost:" + port + path))
+                .header("Authorization", "Bearer " + token)
+                .DELETE()
+                .build());
+    }
+
+    /** One PATCH, for the same reason as {@link #post}. */
+    protected HttpReply patch(String path, String token, String json) {
+        return send(java.net.http.HttpRequest.newBuilder()
+                .uri(java.net.URI.create("http://localhost:" + port + path))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + token)
+                .method("PATCH", java.net.http.HttpRequest.BodyPublishers.ofString(json == null ? "" : json))
+                .build());
+    }
+
+    private HttpReply send(java.net.http.HttpRequest request) {
+        String path = request.uri().getPath();
         try {
-            var builder = java.net.http.HttpRequest.newBuilder()
-                    .uri(java.net.URI.create("http://localhost:" + port + path))
-                    .header("Content-Type", "application/json")
-                    .header("Authorization", "Bearer " + token)
-                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString(json));
-            if (idempotencyKey != null) {
-                builder.header("Idempotency-Key", idempotencyKey);
-            }
             var response = java.net.http.HttpClient.newHttpClient().send(
-                    builder.build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+                    request, java.net.http.HttpResponse.BodyHandlers.ofString());
             return new HttpReply(response.statusCode(), response.body());
         } catch (java.io.IOException e) {
             throw new IllegalStateException("Request to " + path + " failed", e);

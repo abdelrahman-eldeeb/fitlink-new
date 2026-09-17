@@ -115,19 +115,25 @@ public class GlobalExceptionHandler {
      * was a declared dependency that nothing used, so all 109 request bodies
      * were unvalidated and every check was hand-written in a service (§0.2a 6).
      *
-     * <p>The message names the offending fields, because "400 Bad Request" with
-     * no body is the least useful answer an API can give — the caller then has
-     * to guess which of a dozen fields it was. Field names are the API's own
-     * contract and safe to return; the rejected <em>values</em> are deliberately
-     * not echoed, since a request body can carry anything.
+     * <p>The message is each failed constraint's own sentence, in field order so
+     * identical requests read identically. It used to be the field name plus
+     * the default message, and screens showed people "discountValue must be
+     * greater than 0.0" (HANDOFF §0.0, 2026-09-14). Every constraint now carries
+     * a message a person can act on, and {@code ValidationMessageCoverageTest}
+     * keeps it so. The rejected <em>values</em> are still not echoed, since a
+     * request body can carry anything.
      */
     @ExceptionHandler(org.springframework.web.bind.MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationFailure(
             org.springframework.web.bind.MethodArgumentNotValidException ex) {
         String detail = ex.getBindingResult().getFieldErrors().stream()
-                .map(e -> e.getField() + " " + e.getDefaultMessage())
-                .sorted()
-                .collect(java.util.stream.Collectors.joining("; "));
+                .sorted(java.util.Comparator
+                        .comparing(org.springframework.validation.FieldError::getField)
+                        .thenComparing(org.springframework.validation.FieldError::getDefaultMessage,
+                                java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder())))
+                .map(org.springframework.validation.FieldError::getDefaultMessage)
+                .filter(java.util.Objects::nonNull)
+                .collect(java.util.stream.Collectors.joining(" "));
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(ErrorResponse.of(400, "BAD_REQUEST",
                         detail.isBlank() ? "The request is not valid." : detail));

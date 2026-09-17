@@ -114,6 +114,21 @@ public class GymServiceImpl implements GymService {
                 .stream().map(this::toResponse).toList();
     }
 
+    /**
+     * The public, narrow read behind coach sign-up. The same approved-only query
+     * as {@link #search}, so it can never list a gym that search would not —
+     * only the projection differs.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<GymDirectoryEntry> directory(String search) {
+        String trimmed = search == null ? "" : search.trim();
+        return gymRepository.search(trimmed, "%" + trimmed.toLowerCase() + "%", null, null)
+                .stream()
+                .map(g -> new GymDirectoryEntry(g.getId(), g.getBusinessName(), g.getCity()))
+                .toList();
+    }
+
     @Override
     @Transactional
     public GymResponse updateGym(Long gymId, UpdateGymRequest request) {

@@ -29,7 +29,7 @@ route in `SecurityConfig` before either runs.
 whatever the service checks, and are the ones worth re-reading first.
 
 
-**319 endpoints** across 32 path families.
+**320 endpoints** across 32 path families.
 
 
 ## `/api/admin`  (49)
@@ -236,7 +236,7 @@ whatever the service checks, and are the ones worth re-reading first.
 | DELETE | `/api/coaches/{coachProfileId}/availability/{slotId}` | COACH | coach (public reads allowlisted); `slotId` (route-keyed) | [AvailabilityController.java:59](src/main/java/com/example/fitlink/booking/controller/AvailabilityController.java:59) |
 | PATCH | `/api/coaches/{coachProfileId}/availability/{slotId}` | COACH | coach (public reads allowlisted); `slotId` (route-keyed) | [AvailabilityController.java:51](src/main/java/com/example/fitlink/booking/controller/AvailabilityController.java:51) |
 | PUT | `/api/coaches/{coachProfileId}/bookings/{bookingId}/workout-plan` | COACH | coach (public reads allowlisted); booking party | [WorkoutPlanController.java:17](src/main/java/com/example/fitlink/workout/controller/WorkoutPlanController.java:17) |
-| POST | `/api/coaches/{coachProfileId}/bookings/{bookingId}/workout-plan/apply-template` | COACH | coach (public reads allowlisted); booking party | [WorkoutTemplateController.java:36](src/main/java/com/example/fitlink/workout/controller/WorkoutTemplateController.java:36) |
+| POST | `/api/coaches/{coachProfileId}/bookings/{bookingId}/workout-plan/apply-template` | COACH | coach (public reads allowlisted); booking party; the body's `templateId` is checked in the service (since 2026-09-15) | [WorkoutTemplateController.java:45](src/main/java/com/example/fitlink/workout/controller/WorkoutTemplateController.java:45) |
 | GET | `/api/coaches/{coachProfileId}/cancellation-status` | COACH | coach (public reads allowlisted) | [CoachCancellationStatusServiceImpl.java:62](src/main/java/com/example/fitlink/user/service/CoachCancellationStatusServiceImpl.java:62) |
 | GET | `/api/coaches/{coachProfileId}/certifications` | CLIENT + COACH + GYM | coach (public reads allowlisted) | [CoachCertificationService.java:79](src/main/java/com/example/fitlink/certification/service/CoachCertificationService.java:79) |
 | POST | `/api/coaches/{coachProfileId}/certifications` | COACH | coach (public reads allowlisted) | [CoachCertificationService.java:87](src/main/java/com/example/fitlink/certification/service/CoachCertificationService.java:87) |
@@ -291,6 +291,7 @@ whatever the service checks, and are the ones worth re-reading first.
 | GET | `/api/coaches/{coachProfileId}/workout-plan-requests` | COACH | coach (public reads allowlisted) | [WorkoutPlanRequestController.java:50](src/main/java/com/example/fitlink/workout/controller/WorkoutPlanRequestController.java:50) |
 | GET | `/api/coaches/{coachProfileId}/workout-templates` | COACH | coach (public reads allowlisted) | [WorkoutTemplateController.java:30](src/main/java/com/example/fitlink/workout/controller/WorkoutTemplateController.java:30) |
 | POST | `/api/coaches/{coachProfileId}/workout-templates` | COACH | coach (public reads allowlisted) | [WorkoutTemplateController.java:22](src/main/java/com/example/fitlink/workout/controller/WorkoutTemplateController.java:22) |
+| DELETE | `/api/coaches/{coachProfileId}/workout-templates/{templateId}` | COACH | coach (public reads allowlisted); `templateId` (route-keyed, added 2026-09-15) | [WorkoutTemplateController.java:36](src/main/java/com/example/fitlink/workout/controller/WorkoutTemplateController.java:36) |
 
 ## `/api/disputes`  (5)
 
@@ -318,6 +319,7 @@ whatever the service checks, and are the ones worth re-reading first.
 | GET | `/api/gyms/manager/{userId}` | GYM | session user | [GymController.java:52](src/main/java/com/example/fitlink/gym/controller/GymController.java:52) |
 | POST | `/api/gyms/register` | GYM | — (role only) | [GymController.java:42](src/main/java/com/example/fitlink/gym/controller/GymController.java:42) |
 | GET | `/api/gyms/search` | CLIENT + COACH + GYM | — (role only) | [GymController.java:62](src/main/java/com/example/fitlink/gym/controller/GymController.java:62) |
+| GET | `/api/gyms/directory` | **PUBLIC** (no session, GET only — `SecurityConfig.PUBLIC_READS`, 2026-09-12) + CLIENT + COACH + GYM; approved gyms as id, name, city | — (role only) | [GymController.java](src/main/java/com/example/fitlink/gym/controller/GymController.java) |
 | GET | `/api/gyms/{gymId}` | CLIENT + COACH + GYM | gym manager (public reads allowlisted) | [GymController.java:47](src/main/java/com/example/fitlink/gym/controller/GymController.java:47) |
 | PATCH | `/api/gyms/{gymId}` | GYM | gym manager (public reads allowlisted) | [GymController.java:70](src/main/java/com/example/fitlink/gym/controller/GymController.java:70) |
 | PATCH | `/api/gyms/{gymId}/acknowledge-rejection` | GYM | gym manager (public reads allowlisted) | [GymController.java:77](src/main/java/com/example/fitlink/gym/controller/GymController.java:77) |
@@ -339,8 +341,8 @@ whatever the service checks, and are the ones worth re-reading first.
 | GET | `/api/gyms/{gymId}/coach-packages` | CLIENT + COACH + GYM | gym manager (public reads allowlisted) | [CoachPackageController.java:60](src/main/java/com/example/fitlink/pkg/controller/CoachPackageController.java:60) |
 | GET | `/api/gyms/{gymId}/coaches` | CLIENT + COACH + GYM | gym manager (public reads allowlisted) | [GymController.java:23](src/main/java/com/example/fitlink/gym/controller/GymController.java:23) |
 | POST | `/api/gyms/{gymId}/coaches/{coachProfileId}/packages` | GYM | gym manager (public reads allowlisted); coach (public reads allowlisted) | [CoachPackageController.java:49](src/main/java/com/example/fitlink/pkg/controller/CoachPackageController.java:49) |
-| PATCH | `/api/gyms/{gymId}/coaches/{coachProfileId}/remove` | GYM | gym manager (public reads allowlisted); coach (public reads allowlisted) | [GymController.java:28](src/main/java/com/example/fitlink/gym/controller/GymController.java:28) |
-| PATCH | `/api/gyms/{gymId}/coaches/{coachProfileId}/session-share` | GYM | gym manager (public reads allowlisted); coach (public reads allowlisted) | [GymController.java:35](src/main/java/com/example/fitlink/gym/controller/GymController.java:35) |
+| PATCH | `/api/gyms/{gymId}/coaches/{coachProfileId}/remove` | GYM | gym manager (public reads allowlisted); coach — the employing gym only (`AFFILIATED_GYM_COACH_ROUTES`, since 2026-09-16; refused to every gym before) | [GymController.java:28](src/main/java/com/example/fitlink/gym/controller/GymController.java:28) |
+| PATCH | `/api/gyms/{gymId}/coaches/{coachProfileId}/session-share` | GYM | gym manager (public reads allowlisted); coach — the employing gym only (`AFFILIATED_GYM_COACH_ROUTES`, since 2026-09-16; refused to every gym before) | [GymController.java:35](src/main/java/com/example/fitlink/gym/controller/GymController.java:35) |
 | GET | `/api/gyms/{gymId}/invitations` | GYM | gym manager (public reads allowlisted) | [GymInvitationController.java:22](src/main/java/com/example/fitlink/invitation/controller/GymInvitationController.java:22) |
 | POST | `/api/gyms/{gymId}/invitations` | GYM | gym manager (public reads allowlisted) | [GymInvitationController.java:16](src/main/java/com/example/fitlink/invitation/controller/GymInvitationController.java:16) |
 | GET | `/api/gyms/{gymId}/loyalty-perks/analytics` | GYM | gym manager (public reads allowlisted); session-pinned id | [LoyaltyPerkServiceImpl.java:266](src/main/java/com/example/fitlink/loyalty/service/LoyaltyPerkServiceImpl.java:266) |
@@ -375,8 +377,8 @@ whatever the service checks, and are the ones worth re-reading first.
 
 | Method | Path | Roles | Ownership | Source |
 |---|---|---|---|---|
-| GET | `/api/hero-slides` | CLIENT + COACH + GYM | — (role only) | [HeroSlideController.java:33](src/main/java/com/example/fitlink/common/hero/HeroSlideController.java:33) |
-| PUT | `/api/hero-slides/{slot}` | GYM | — (role only) | [HeroSlideController.java:46](src/main/java/com/example/fitlink/common/hero/HeroSlideController.java:46) |
+| GET | `/api/hero-slides` | **PUBLIC** (no session, GET only — `SecurityConfig.PUBLIC_READS`, 2026-09-12) + CLIENT + COACH + GYM | — (role only) | [HeroSlideController.java:33](src/main/java/com/example/fitlink/common/hero/HeroSlideController.java:33) |
+| PUT | `/api/hero-slides/{slot}` | ADMIN only (was GYM until 2026-09-12) | — (role only) | [HeroSlideController.java:46](src/main/java/com/example/fitlink/common/hero/HeroSlideController.java:46) |
 
 ## `/api/inquiries`  (1)
 
@@ -477,7 +479,7 @@ whatever the service checks, and are the ones worth re-reading first.
 
 | Method | Path | Roles | Ownership | Source |
 |---|---|---|---|---|
-| GET | `/api/specialties` | CLIENT + COACH + GYM | — (role only) | [SpecialtyController.java:19](src/main/java/com/example/fitlink/specialty/controller/SpecialtyController.java:19) |
+| GET | `/api/specialties` | **PUBLIC** (no session, GET only — `SecurityConfig.PUBLIC_READS`, 2026-09-12) + CLIENT + COACH + GYM | — (role only) | [SpecialtyController.java:19](src/main/java/com/example/fitlink/specialty/controller/SpecialtyController.java:19) |
 
 ## `/api/users`  (16)
 
@@ -490,15 +492,16 @@ whatever the service checks, and are the ones worth re-reading first.
 | PATCH | `/api/users/{userId}/client-profile` | CLIENT + COACH + GYM | session user | [UserController.java:47](src/main/java/com/example/fitlink/user/controller/UserController.java:47) |
 | PUT | `/api/users/{userId}/client-profile/fitness-goals` | CLIENT | session user | [UserController.java:56](src/main/java/com/example/fitlink/user/controller/UserController.java:56) |
 | GET | `/api/users/{userId}/disputes` | CLIENT + COACH + GYM | session user | [DisputeController.java:47](src/main/java/com/example/fitlink/admin/controller/DisputeController.java:47) |
-| POST | `/api/users/{userId}/memberships/{membershipId}/entry-pass` | CLIENT | session user; membership party | [QrHolderController.java:55](src/main/java/com/example/fitlink/qr/controller/QrHolderController.java:55) |
+| POST | `/api/users/{userId}/memberships/{membershipId}/entry-pass` | CLIENT | session user; membership party; bound to the caller's auth session | [QrHolderController.java:70](src/main/java/com/example/fitlink/qr/controller/QrHolderController.java:70) |
 | DELETE | `/api/users/{userId}/notifications` | CLIENT + COACH + GYM | session user | [NotificationController.java:89](src/main/java/com/example/fitlink/common/notification/NotificationController.java:89) |
 | GET | `/api/users/{userId}/notifications` | CLIENT + COACH + GYM | session user | [NotificationController.java:36](src/main/java/com/example/fitlink/common/notification/NotificationController.java:36) |
 | PATCH | `/api/users/{userId}/notifications/read` | CLIENT + COACH + GYM | session user | [NotificationController.java:62](src/main/java/com/example/fitlink/common/notification/NotificationController.java:62) |
 | GET | `/api/users/{userId}/notifications/unread-count` | CLIENT + COACH + GYM | session user | [NotificationController.java:57](src/main/java/com/example/fitlink/common/notification/NotificationController.java:57) |
 | DELETE | `/api/users/{userId}/notifications/{notificationId}` | CLIENT + COACH + GYM | session user; `notificationId` (route-keyed) | [NotificationController.java:80](src/main/java/com/example/fitlink/common/notification/NotificationController.java:80) |
+| POST | `/api/users/{userId}/packages/{clientPackageId}/pass` | CLIENT | session user; `clientPackageId` party, then package holder in the handler; bound to the caller's auth session | [QrHolderController.java:103](src/main/java/com/example/fitlink/qr/controller/QrHolderController.java:103) |
 | PATCH | `/api/users/{userId}/profile` | CLIENT + COACH + GYM | session user | [UserController.java:36](src/main/java/com/example/fitlink/user/controller/UserController.java:36) |
-| GET | `/api/users/{userId}/qr` | CLIENT | session user | [QrHolderController.java:37](src/main/java/com/example/fitlink/qr/controller/QrHolderController.java:37) |
-| GET | `/api/users/{userId}/qr/{publicId}/image` | CLIENT | session user | [QrHolderController.java:90](src/main/java/com/example/fitlink/qr/controller/QrHolderController.java:90) |
+| GET | `/api/users/{userId}/qr` | CLIENT | session user | [QrHolderController.java:47](src/main/java/com/example/fitlink/qr/controller/QrHolderController.java:47) |
+| GET | `/api/users/{userId}/qr/{publicId}/image` | CLIENT | session user; a package or membership pass only to the auth session that minted it | [QrHolderController.java:142](src/main/java/com/example/fitlink/qr/controller/QrHolderController.java:142) |
 
 ## `/api/waitlist`  (6)
 

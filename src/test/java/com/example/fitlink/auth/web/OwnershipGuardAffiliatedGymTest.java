@@ -157,6 +157,16 @@ class OwnershipGuardAffiliatedGymTest {
         }
 
         @Test
+        @DisplayName("manages its roster: what the coach keeps of a session, and letting them go")
+        void roster() {
+            managesGym(3L);
+            assertThat(call("PATCH", "/api/gyms/3/coaches/6/session-share",
+                    Map.of("gymId", "3", "coachProfileId", "6"))).isTrue();
+            assertThat(call("PATCH", "/api/gyms/3/coaches/6/remove",
+                    Map.of("gymId", "3", "coachProfileId", "6"))).isTrue();
+        }
+
+        @Test
         @DisplayName("but not the coach's own business — earnings stay theirs")
         void notTheCoachsOwnBusiness() {
             assertThat(coachRoute("GET", "/api/coaches/6/earnings")).isFalse();
@@ -190,6 +200,16 @@ class OwnershipGuardAffiliatedGymTest {
             assertThat(coachRoute("GET", "/api/coaches/6/session-payments/pending")).isFalse();
             assertThat(coachRoute("GET", "/api/coaches/6/package-clients")).isFalse();
             assertThat(coachRoute("GET", "/api/bookings/coach/6")).isFalse();
+        }
+
+        @Test
+        @DisplayName("and cannot set the share of, or remove, a coach it does not employ")
+        void notSomebodyElsesRoster() {
+            managesGym(3L);
+            assertThat(call("PATCH", "/api/gyms/3/coaches/6/session-share",
+                    Map.of("gymId", "3", "coachProfileId", "6"))).isFalse();
+            assertThat(call("PATCH", "/api/gyms/3/coaches/6/remove",
+                    Map.of("gymId", "3", "coachProfileId", "6"))).isFalse();
         }
 
         @Test

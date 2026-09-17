@@ -54,26 +54,21 @@ import java.util.UUID;
 public class QrCredentialService {
 
     /**
-     * How long a settlement credential lives.
+     * How long one code of a rotating pass — a package's or a membership's —
+     * lives.
      *
-     * <p>Long enough to walk from the door to the desk, short enough that a
-     * screenshot forwarded to a friend has gone stale before they arrive.
-     * Configurable because the right answer differs by venue, not because any
-     * value here is arbitrary.
-     */
-    @Value("${fitlink.qr.ttl-seconds.settlement:900}")
-    private long settlementTtlSeconds;
-
-    /**
-     * How long a gym-entry pass lives.
+     * <p>The pass lasts until the package or membership ends; each code drawn
+     * for it lasts this long. It is minted on demand in the signed-in app,
+     * replaced before it runs out, and every replacement revokes the last, so a
+     * screenshot sent anywhere is dead within this many seconds — at once if
+     * the device signs out (see {@link QrCredential#getAuthSession}). Thirty by
+     * owner decision, 2026-09-12; entry passes used sixty.
      *
-     * <p>Much shorter, because it is minted on demand and replaced immediately:
-     * the client's app always shows a fresh one, so there is no reason for an
-     * old one to keep working. This is the number that makes a shared
-     * screenshot useless.
+     * <p>Sessions and classes do not rotate: their codes live until the session
+     * or class ends.
      */
-    @Value("${fitlink.qr.ttl-seconds.entry:60}")
-    private long entryTtlSeconds;
+    @Value("${fitlink.qr.ttl-seconds.pass:30}")
+    private long passTtlSeconds;
 
     private final QrCredentialRepository credentialRepository;
     private final QrTokenService tokenService;
@@ -90,22 +85,51 @@ public class QrCredentialService {
      */
     public record Issued(QrCredential credential, String rawToken) {}
 
+    /**
+     * A session's code, live until the session ends.
+     *
+     * <p>Not a fixed window from purchase: the scan happens at the session, which
+     * may be days away. It dies the moment the session is over, scanned or not,
+     * and a scan spends it ({@link #consume}), so it settles once.
+     */
     @Transactional
     public Issued issueForBooking(Booking booking, QrSettlementMode mode) {
         return issue(b -> b.booking(booking).purpose(QrPurpose.SESSION),
-                mode, booking.getClient().getUser(), settlementTtlSeconds);
+                mode, booking.getClient().getUser(), sessionEnd(booking));
     }
 
+    /** A class place's code, live until the class ends — the same rule as a session. */
     @Transactional
     public Issued issueForClass(ClassRegistration registration, QrSettlementMode mode) {
+        // Registration rows are reused: cancel and register again and the same
+        // row comes back. Its old code is still ACTIVE — it lives until the class
+        // ends now — and uq_qr_active_class would refuse the new one.
+        credentialRepository.findActiveByClassRegistrationId(registration.getId())
+                .ifPresent(previous -> revokeInternal(previous, "Replaced by a new registration"));
         return issue(b -> b.classRegistration(registration).purpose(QrPurpose.CLASS),
-                mode, registration.getClient().getUser(), settlementTtlSeconds);
+                mode, registration.getClient().getUser(), classEnd(registration));
     }
 
+    /**
+     * One package visit, drawn on the device that asked.
+     *
+     * <p>Minted each time the client opens the pass and again before each code
+     * runs out — never at purchase. Any live code for the package is revoked
+     * first, so one works at a time and it is the one on screen. A scan spends
+     * the code, not the package: a session-count package loses one session per
+     * scan (QrSettlementService.settlePackage), and the pass lives on until the
+     * package ends.
+     */
     @Transactional
-    public Issued issueForPackage(ClientPackage clientPackage, QrSettlementMode mode) {
-        return issue(b -> b.clientPackage(clientPackage).purpose(QrPurpose.PACKAGE),
-                mode, clientPackage.getClient().getUser(), settlementTtlSeconds);
+    public Issued issuePackagePass(ClientPackage clientPackage,
+                                   com.example.fitlink.auth.model.AuthSession device) {
+        credentialRepository.findActiveByClientPackageId(clientPackage.getId())
+                .ifPresent(previous -> revokeReplaced(previous, "Replaced by a newer package pass"));
+        QrSettlementMode mode = clientPackage.getPaymentConfirmationStatus()
+                == com.example.fitlink.common.model.PaymentConfirmationStatus.PENDING
+                ? QrSettlementMode.CONFIRM_CASH : QrSettlementMode.RELEASE_HELD;
+        return issue(b -> b.clientPackage(clientPackage).purpose(QrPurpose.PACKAGE).authSession(device),
+                mode, clientPackage.getClient().getUser(), LocalDateTime.now().plusSeconds(passTtlSeconds));
     }
 
     /**
@@ -118,20 +142,40 @@ public class QrCredentialService {
      * by the time you sent it to anyone".
      */
     @Transactional
-    public Issued issueMembershipEntry(ClientMembership membership) {
+    public Issued issueMembershipEntry(ClientMembership membership,
+                                       com.example.fitlink.auth.model.AuthSession device) {
         credentialRepository.findActiveByClientMembershipId(membership.getId())
-                .ifPresent(previous -> revokeInternal(previous, "Replaced by a newer entry pass"));
+                .ifPresent(previous -> revokeReplaced(previous, "Replaced by a newer entry pass"));
         // Flushed by the revoke path before the insert, so the partial unique
         // index on (client_membership_id) WHERE status = 'ACTIVE' never sees two.
         QrSettlementMode mode = membership.getPaymentConfirmationStatus()
                 == com.example.fitlink.common.model.PaymentConfirmationStatus.PENDING
                 ? QrSettlementMode.CONFIRM_CASH : QrSettlementMode.RELEASE_HELD;
-        return issue(b -> b.clientMembership(membership).purpose(QrPurpose.MEMBERSHIP),
-                mode, membership.getClient().getUser(), entryTtlSeconds);
+        return issue(b -> b.clientMembership(membership).purpose(QrPurpose.MEMBERSHIP).authSession(device),
+                mode, membership.getClient().getUser(), LocalDateTime.now().plusSeconds(passTtlSeconds));
+    }
+
+    /**
+     * Revokes the code a newly drawn pass replaces, answering a lost race as a
+     * conflict.
+     *
+     * <p>Two draws for one pass at once — two tabs on one device, or a screen
+     * that asks twice — both find the same live code and both revoke it, and the
+     * second revoke loses the optimistic lock. Found in the browser on
+     * 2026-09-14, where every second draw answered 500. It is a refusal, not a
+     * server fault: the other draw has already put a live code on screen.
+     */
+    private void revokeReplaced(QrCredential previous, String reason) {
+        try {
+            revokeInternal(previous, reason);
+        } catch (ObjectOptimisticLockingFailureException e) {
+            throw new com.example.fitlink.common.exception.ConflictException(
+                    "A newer code was just drawn for this pass. Refresh and try again.");
+        }
     }
 
     private Issued issue(java.util.function.UnaryOperator<QrCredential.QrCredentialBuilder> shape,
-                         QrSettlementMode mode, User subject, long ttlSeconds) {
+                         QrSettlementMode mode, User subject, LocalDateTime expiresAt) {
         String rawToken = tokenService.mint();
         QrCredential credential = shape.apply(QrCredential.builder())
                 .publicId(UUID.randomUUID())
@@ -143,7 +187,7 @@ public class QrCredentialService {
                 .settlementMode(mode)
                 .subject(subject)
                 .singleUse(true)
-                .expiresAt(LocalDateTime.now().plusSeconds(ttlSeconds))
+                .expiresAt(expiresAt)
                 .status(QrStatus.ACTIVE)
                 .build();
         try {
@@ -197,6 +241,20 @@ public class QrCredentialService {
         if (credential.getStatus() == QrStatus.REVOKED) {
             return new Verification(QrScanOutcome.REVOKED, credential, "Credential was revoked");
         }
+        // A cancelled booking or class place keeps its ACTIVE code — none of the
+        // six cancel paths revokes it — and that code now lives until the session
+        // would have ended. Refused here, once, for all of them.
+        if (subjectCancelled(credential)) {
+            return new Verification(QrScanOutcome.REVOKED, credential,
+                    "The " + credential.getPurpose().name().toLowerCase() + " was cancelled");
+        }
+        // A rotating pass works only while the device that drew it is still
+        // signed in. A copy forwarded anywhere is refused the moment that
+        // session ends, and within thirty seconds regardless.
+        if (deviceBindingBroken(credential)) {
+            return new Verification(QrScanOutcome.REVOKED, credential,
+                    "The device session that showed this pass has ended");
+        }
         if (credential.getStatus() == QrStatus.USED) {
             return new Verification(QrScanOutcome.ALREADY_USED, credential, "Already consumed at "
                     + credential.getUsedAt());
@@ -207,6 +265,12 @@ public class QrCredentialService {
         if (credential.isExpired()) {
             return new Verification(QrScanOutcome.EXPIRED, credential, "Expired at "
                     + credential.getExpiresAt());
+        }
+        // The code is live but what it grants has run out: the package or
+        // membership has ended, or a session-count package has nothing left.
+        if (subjectSpent(credential)) {
+            return new Verification(QrScanOutcome.EXPIRED, credential,
+                    "The " + credential.getPurpose().name().toLowerCase() + " has run out");
         }
         if (!isAuthorizedScanner(credential, scannerUserId)) {
             return new Verification(QrScanOutcome.NOT_AUTHORIZED, credential,
@@ -240,6 +304,22 @@ public class QrCredentialService {
             return scannerUserId.equals(credential.getAuthorizedScanner().getId());
         }
         return authorizedScannerIds(credential).contains(scannerUserId);
+    }
+
+    /**
+     * Whether this code was scanned, through the app, by the booked entity —
+     * the coach or gym the booking, class, package or membership is with.
+     *
+     * <p>USED already implies it: consume() only runs after a successful
+     * in-app verify, which checked the scanner. Checked again against the
+     * parties as they are now, because this is what lets admin send money, and
+     * a scan recorded by somebody who is no longer a party should not.
+     */
+    public boolean scannedByBookedEntity(QrCredential credential) {
+        return credential != null
+                && credential.getStatus() == QrStatus.USED
+                && credential.getUsedBy() != null
+                && isAuthorizedScanner(credential, credential.getUsedBy().getId());
     }
 
     /** Everyone with a legitimate claim on this transaction. Derived at verify
@@ -338,6 +418,27 @@ public class QrCredentialService {
     public Issued regenerate(UUID publicId) {
         QrCredential previous = credentialRepository.findByPublicId(publicId)
                 .orElseThrow(() -> new ResourceNotFoundException("No QR credential " + publicId));
+        // A rotating pass belongs to the device that draws it. One regenerated
+        // here would be bound to no session and refused at every scan.
+        if (rotatesOnDevice(previous)) {
+            throw new com.example.fitlink.common.exception.ConflictException(
+                    "Package and membership passes are drawn in the client's own app — there is nothing to regenerate.");
+        }
+        boolean settlesOnce = previous.getPurpose() == QrPurpose.SESSION
+                || previous.getPurpose() == QrPurpose.CLASS;
+        // A session or class is confirmed once. Regenerating a spent code used to
+        // mint a fresh ACTIVE one for the same booking — revokeInternal skips
+        // anything not ACTIVE — and that second code scanned, settled and paid
+        // points again.
+        if (settlesOnce && previous.getStatus() == QrStatus.USED) {
+            throw new com.example.fitlink.common.exception.ConflictException(
+                    "This code has already been scanned. A session or class is confirmed once.");
+        }
+        LocalDateTime expiresAt = expiryFor(previous);
+        if (settlesOnce && !expiresAt.isAfter(LocalDateTime.now())) {
+            throw new com.example.fitlink.common.exception.ConflictException(
+                    "This " + previous.getPurpose().name().toLowerCase() + " has already ended.");
+        }
         revokeInternal(previous, "Regenerated");
 
         String rawToken = tokenService.mint();
@@ -354,13 +455,116 @@ public class QrCredentialService {
                 .subject(previous.getSubject())
                 .authorizedScanner(previous.getAuthorizedScanner())
                 .singleUse(previous.getSingleUse())
-                .expiresAt(LocalDateTime.now().plusSeconds(
-                        previous.getPurpose() == QrPurpose.MEMBERSHIP
-                                ? entryTtlSeconds : settlementTtlSeconds))
+                .expiresAt(expiresAt)
                 .status(QrStatus.ACTIVE)
                 .rotatedFrom(previous)
                 .build();
         return new Issued(credentialRepository.saveAndFlush(replacement), rawToken);
+    }
+
+    /**
+     * Moves a session's code to the booking's new end time.
+     *
+     * <p>Approving a reschedule is the only thing that moves a booked session —
+     * a booked slot cannot be retimed and a class's times cannot be edited — so
+     * this is the one place expiry has to follow. It also revives a code that
+     * lapsed under the old fifteen-minute rule, which is right: the session it
+     * settles is still ahead.
+     */
+    @Transactional
+    public void followReschedule(Booking booking) {
+        credentialRepository.findActiveByBookingId(booking.getId()).ifPresent(credential -> {
+            credential.setExpiresAt(sessionEnd(booking));
+            credentialRepository.save(credential);
+        });
+    }
+
+    /**
+     * Deletes codes dead for longer than {@code retentionDays}. What counts as
+     * dead, and what is kept regardless, is {@link QrCredentialSweeper}'s
+     * javadoc.
+     *
+     * @return how many rows were removed
+     */
+    @Transactional
+    public int purgeDead(int retentionDays) {
+        return credentialRepository.deleteDeadBefore(
+                LocalDateTime.now().minusDays(retentionDays));
+    }
+
+    /** When a code for this purpose should stop working, were it issued now. */
+    private LocalDateTime expiryFor(QrCredential credential) {
+        return switch (credential.getPurpose()) {
+            case SESSION    -> sessionEnd(credential.getBooking());
+            case CLASS      -> classEnd(credential.getClassRegistration());
+            case PACKAGE, MEMBERSHIP -> LocalDateTime.now().plusSeconds(passTtlSeconds);
+        };
+    }
+
+    private static LocalDateTime sessionEnd(Booking booking) {
+        return booking.getScheduledEnd();
+    }
+
+    private static LocalDateTime classEnd(ClassRegistration registration) {
+        var schedule = registration.getClassSchedule();
+        return schedule.getClassDate().atTime(schedule.getEndTime());
+    }
+
+    /**
+     * Whether the booking or class place this code settles has been cancelled.
+     * Reads lazy associations, so call it inside a transaction.
+     */
+    public static boolean subjectCancelled(QrCredential credential) {
+        return switch (credential.getPurpose()) {
+            case SESSION -> credential.getBooking() != null
+                    && credential.getBooking().getStatus()
+                            == com.example.fitlink.booking.model.BookingStatus.CANCELLED;
+            case CLASS -> credential.getClassRegistration() != null
+                    && credential.getClassRegistration().getStatus()
+                            == com.example.fitlink.schedule.model.RegistrationStatus.CANCELLED;
+            case PACKAGE, MEMBERSHIP -> false;
+        };
+    }
+
+    /** Package and membership passes rotate on the device that shows them. */
+    public static boolean rotatesOnDevice(QrCredential credential) {
+        return credential.getPurpose() == QrPurpose.PACKAGE
+                || credential.getPurpose() == QrPurpose.MEMBERSHIP;
+    }
+
+    /**
+     * Whether a rotating pass has lost the device session that drew it. No
+     * session at all counts as lost: the column is set null when the sweeper
+     * deletes a dead session, and "unbound" must never read as "fine".
+     * Reads a lazy association, so call it inside a transaction.
+     */
+    public static boolean deviceBindingBroken(QrCredential credential) {
+        if (!rotatesOnDevice(credential)) return false;
+        var device = credential.getAuthSession();
+        return device == null || !device.isLive();
+    }
+
+    /**
+     * Whether the package or membership behind a live pass has run out — ended,
+     * or a session-count package with no sessions left. Sessions reserved by
+     * upcoming bookings are checked where a session is actually taken
+     * (ClientPackageService.requireScannable); this is the cheap check.
+     */
+    public static boolean subjectSpent(QrCredential credential) {
+        LocalDateTime now = LocalDateTime.now();
+        return switch (credential.getPurpose()) {
+            case PACKAGE -> {
+                ClientPackage pkg = credential.getClientPackage();
+                yield pkg != null
+                        && ((pkg.getExpiresAt() != null && !pkg.getExpiresAt().isAfter(now))
+                            || (pkg.getSessionsRemaining() != null && pkg.getSessionsRemaining() <= 0));
+            }
+            case MEMBERSHIP -> {
+                ClientMembership membership = credential.getClientMembership();
+                yield membership != null && !membership.getExpiresAt().isAfter(now);
+            }
+            case SESSION, CLASS -> false;
+        };
     }
 
     /** The raw token for a credential, decrypted for rendering only. Never

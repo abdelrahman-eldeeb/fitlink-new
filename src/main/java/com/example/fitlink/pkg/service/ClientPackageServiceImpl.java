@@ -1,5 +1,6 @@
 package com.example.fitlink.pkg.service;
 
+import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.model.PaymentMethod;
@@ -13,8 +14,6 @@ import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.membership.repository.ClientMembershipRepository;
 import com.example.fitlink.payment.service.PaymentService;
 import com.example.fitlink.payment.model.SettlementStatus;
-import com.example.fitlink.qr.model.QrSettlementMode;
-import com.example.fitlink.qr.service.QrCredentialService;
 
 import com.example.fitlink.pkg.model.ClientPackage;
 import com.example.fitlink.pkg.model.CoachPackage;
@@ -47,7 +46,7 @@ public class ClientPackageServiceImpl implements ClientPackageService {
     private final NotificationService     notificationService;
     private final LoyaltyPointsService    loyaltyPointsService;
     private final PaymentService          paymentService;
-    private final QrCredentialService     qrCredentialService;
+    private final com.example.fitlink.qr.repository.QrCredentialRepository qrCredentialRepository;
 
     @Override
     @Transactional
@@ -135,9 +134,9 @@ public class ClientPackageServiceImpl implements ClientPackageService {
                 "package.added", java.util.Map.of("package", String.valueOf(coachPackage.getName()), "coach", String.valueOf(coachPackage.getCoach().getUser().getFullName())));
         }
 
-        qrCredentialService.issueForPackage(saved,
-                method == PaymentMethod.CASH
-                        ? QrSettlementMode.CONFIRM_CASH : QrSettlementMode.RELEASE_HELD);
+        // No code is minted here. A package pass is drawn on demand in the
+        // client's signed-in app, thirty seconds at a time and bound to that
+        // device — see QrHolderController.packagePass.
 
         return toResponse(saved);
     }
@@ -197,6 +196,43 @@ public class ClientPackageServiceImpl implements ClientPackageService {
             cp.setSessionsRemaining(Math.max(0, cp.getSessionsRemaining() - 1));
             clientPackageRepository.save(cp);
         }
+    }
+
+    @Override
+    @Transactional
+    public boolean returnSessionIfScanned(Booking booking) {
+        ClientPackage cp = booking.getClientPackage();
+        if (cp == null || cp.getSessionsRemaining() == null) return false;
+        if (!qrCredentialRepository.existsUsedByBookingId(booking.getId())) return false;
+        cp.returnOneSession();
+        clientPackageRepository.save(cp);
+        return true;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ClientPackage requireScannable(Long clientPackageId) {
+        ClientPackage cp = findClientPackage(clientPackageId);
+        if (cp.getPaymentConfirmationStatus() == PaymentConfirmationStatus.REJECTED) {
+            throw new ConflictException("This package was cancelled because the payment wasn't confirmed.");
+        }
+        if (Boolean.TRUE.equals(cp.getCoachAssignmentPending())) {
+            throw new ConflictException("The gym hasn't assigned a coach to this package yet.");
+        }
+        if (cp.getExpiresAt() != null && cp.getExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new ConflictException("This package has expired.");
+        }
+        if (cp.getSessionsRemaining() != null) {
+            // Upcoming bookings hold their sessions; a walk-in may only take one
+            // nobody has booked.
+            long reserved = bookingRepository.countConfirmedByClientPackageId(clientPackageId);
+            if (cp.getSessionsRemaining() - reserved <= 0) {
+                throw new ConflictException(cp.getSessionsRemaining() <= 0
+                        ? "No sessions left on this package."
+                        : "Every session left on this package is already booked.");
+            }
+        }
+        return cp;
     }
 
     @Override

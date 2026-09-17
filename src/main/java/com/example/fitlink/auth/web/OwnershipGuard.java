@@ -116,7 +116,12 @@ public class OwnershipGuard implements HandlerInterceptor {
      */
     private static final Set<String> AFFILIATED_GYM_COACH_ROUTES = Set.of(
             "availability", "working-hours", "session-payments",
-            "package-clients", "packages");
+            "package-clients", "packages",
+            // The roster itself, under /api/gyms/{gymId}/coaches/{id}/…: what the
+            // coach keeps of a session price, and letting them go. Missing until
+            // 2026-09-16, so Save Split and Remove answered an empty 404 (gym
+            // click-through, HANDOFF §0.0).
+            "session-share", "remove");
 
     /** The same for gyms — what a client needs in order to choose one. */
     private static final Set<String> PUBLIC_GYM_READS = Set.of(
@@ -366,6 +371,8 @@ public class OwnershipGuard implements HandlerInterceptor {
                     return accessLinkRepository.dietTemplateOwnedBy(id, userId) > 0;
                 if (path.contains("/grocery-templates/"))
                     return accessLinkRepository.groceryTemplateOwnedBy(id, userId) > 0;
+                if (path.contains("/workout-templates/"))
+                    return accessLinkRepository.workoutTemplateOwnedBy(id, userId) > 0;
                 return false;
 
             default:

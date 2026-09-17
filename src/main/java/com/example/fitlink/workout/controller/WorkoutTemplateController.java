@@ -33,6 +33,15 @@ public class WorkoutTemplateController {
         return ResponseEntity.ok(workoutTemplateService.listForCoach(coachProfileId));
     }
 
+    /** Until 2026-09-15 a template, once saved, could never be removed. */
+    @DeleteMapping("/api/coaches/{coachProfileId}/workout-templates/{templateId}")
+    public ResponseEntity<Void> deleteTemplate(
+            @PathVariable Long coachProfileId,
+            @PathVariable Long templateId) {
+        workoutTemplateService.deleteTemplate(coachProfileId, templateId);
+        return ResponseEntity.noContent().build();
+    }
+
     /** US-07b — apply a template to one booking's plan without rebuilding it by hand. */
     @PostMapping("/api/coaches/{coachProfileId}/bookings/{bookingId}/workout-plan/apply-template")
     public ResponseEntity<WorkoutPlanResponse> applyTemplateToBooking(

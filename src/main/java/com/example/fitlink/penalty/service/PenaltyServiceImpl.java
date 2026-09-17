@@ -63,6 +63,7 @@ public class PenaltyServiceImpl implements PenaltyService {
     private final CoachProfileRepository coachProfileRepository;
     private final GymRepository gymRepository;
     private final NotificationService notificationService;
+    private final com.example.fitlink.qr.repository.QrCredentialRepository qrCredentialRepository;
 
     @Override
     @Transactional
@@ -212,17 +213,14 @@ public class PenaltyServiceImpl implements PenaltyService {
                 && pkg.getCoachPackage().getPackageType() == PackageType.SESSION_COUNT;
 
         if (sessionCountPackage) {
-            // Hand the session back rather than money: this booking consumed a
-            // credit the client never got the benefit of.
-            //
-            // Capped at what they actually bought. consumeSessionIfApplicable
-            // clamps at zero, so on an already-empty package the decrement is a
-            // no-op while this +1 is not — without the cap that pair would mint
-            // a credit out of nothing.
-            int purchased = pkg.getCoachPackage().getSessionCount() != null
-                    ? pkg.getCoachPackage().getSessionCount() : Integer.MAX_VALUE;
-            int current = pkg.getSessionsRemaining() == null ? 0 : pkg.getSessionsRemaining();
-            pkg.setSessionsRemaining(Math.min(purchased, current + 1));
+            // A session comes off a package only when the booking's code is
+            // scanned (owner decision 2026-09-12). Unscanned, nothing was taken
+            // and no money was paid for it, so there is nothing to hand back.
+            if (!qrCredentialRepository.existsUsedByBookingId(booking.getId())) return;
+
+            // Hand the session back rather than money: the scan took a credit
+            // the client never got the benefit of. Capped at what they bought.
+            pkg.returnOneSession();
             clientPackageRepository.save(pkg);
 
             notificationService.notify(client.getUser().getId(), "Session credit returned",

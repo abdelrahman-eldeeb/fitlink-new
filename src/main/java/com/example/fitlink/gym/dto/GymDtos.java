@@ -45,6 +45,15 @@ public final class GymDtos {
             Boolean autoAssignCoaches
     ) {}
 
+    /**
+     * A gym as the signed-out coach sign-up form needs it: enough to pick one
+     * from a list, and nothing else. Served by the public
+     * {@code GET /api/gyms/directory}, so it deliberately leaves out everything
+     * {@link GymResponse} carries about approval, rejection, address, imagery
+     * and ratings. Approved gyms only.
+     */
+    public record GymDirectoryEntry(Long id, String businessName, String city) {}
+
     public record UpdateGymRequest(
             String businessName,
             String buildingNumber,

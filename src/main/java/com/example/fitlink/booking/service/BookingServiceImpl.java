@@ -154,7 +154,8 @@ public class BookingServiceImpl implements BookingService {
         }
 
         // US-16a — booking-time only validates/reserves package credit; the
-        // actual decrement happens at completion time (see completeBooking).
+        // actual decrement happens when the booking's code is scanned
+        // (QrSettlementService.settleSession) — not here, and not at completion.
         ClientPackage clientPackage = null;
         if (request.clientPackageId() != null) {
             clientPackage = clientPackageService.requireValidCredit(
@@ -433,6 +434,10 @@ public class BookingServiceImpl implements BookingService {
         // US-16b — package-paid bookings go through the coach's return/consume
         // decision instead of Phase 3's automatic penalty charge.
         if (booking.getClientPackage() != null) {
+            // A code scanned early already took this session. Cancelling hands it
+            // back first (owner decision 2026-09-14), so the coach's late-cancel
+            // decision starts from an intact package and CONSUME takes exactly one.
+            clientPackageService.returnSessionIfScanned(booking);
             packageCancellationService.createPendingDecisionIfApplicable(booking);
         } else {
             penaltyService.chargeForLateBookingCancellation(booking);
@@ -519,15 +524,13 @@ public class BookingServiceImpl implements BookingService {
         booking.setCompletedBy(completedBy);
         Booking saved = bookingRepository.save(booking);
 
-        // US-21/US-16a — package credit is decremented at completion, not booking time.
-        if (booking.getClientPackage() != null) {
-            clientPackageService.consumeSessionIfApplicable(booking.getClientPackage().getId());
-        }
+        // Completing no longer takes a package session. A session comes off a
+        // package only when a code is scanned (owner decision 2026-09-12) — for
+        // a booking, its own code, in QrSettlementService.settleSession. One
+        // completed unscanned simply stops reserving its credit.
 
-        // Runs after the package credit is consumed above. The two are
-        // arithmetically independent (-1 then +1 either way), but the return is
-        // capped at the purchased count so an already-empty package can't gain
-        // a credit from the clamped decrement.
+        // A plan-less online session hands its session back, but only one the
+        // scan actually took — see chargeCoachForMissingOnlinePlan.
         penaltyService.chargeCoachForMissingOnlinePlan(saved);
 
         // US-48 — completing a session earns the client loyalty points, but only
@@ -546,7 +549,8 @@ public class BookingServiceImpl implements BookingService {
      *
      *  - PACKAGE / MEMBERSHIP — nothing to return in money. The reserved session
      *    frees itself the moment this booking stops counting as CONFIRMED, so
-     *    the package credit comes back on its own (see requireValidCredit).
+     *    the package credit comes back on its own (see requireValidCredit). A
+     *    code scanned early already took its session; that one is handed back.
      *  - VISA / CREDIT — money actually left the client, so it goes to My Credit.
      *  - CASH — never collected, so there is nothing to hand back.
      *
@@ -554,7 +558,11 @@ public class BookingServiceImpl implements BookingService {
      * which is what used to happen unconditionally.
      */
     private void refundForCoachCancellation(Booking booking) {
-        if (booking.getClientPackage() != null || booking.getClientMembership() != null) return;
+        if (booking.getClientPackage() != null) {
+            clientPackageService.returnSessionIfScanned(booking);
+            return;
+        }
+        if (booking.getClientMembership() != null) return;
 
         BookingPaymentMethod method = booking.getPaymentMethod();
         boolean refunds = method == null || method.refundsToCredit();

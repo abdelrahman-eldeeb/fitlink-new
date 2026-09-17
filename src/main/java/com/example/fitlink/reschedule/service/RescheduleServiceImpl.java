@@ -53,6 +53,7 @@ class RescheduleServiceImpl {
     private final AvailabilitySlotRepository availabilitySlotRepository;
     private final NotificationService notificationService;
     private final com.example.fitlink.booking.service.SlotCapacityService slotCapacityService;
+    private final com.example.fitlink.qr.service.QrCredentialService qrCredentialService;
 
     /**
      * How many times one session may be moved.
@@ -156,6 +157,8 @@ class RescheduleServiceImpl {
         booking.setScheduledStart(LocalDateTime.of(newSlot.getSlotDate(), newSlot.getStartTime()));
         booking.setScheduledEnd(LocalDateTime.of(newSlot.getSlotDate(), newSlot.getEndTime()));
         bookingRepository.save(booking);
+        // The session's code lives until the session ends, so it moves with it.
+        qrCredentialService.followReschedule(booking);
 
         req.setStatus(RescheduleStatus.APPROVED);
         req.setRespondedAt(LocalDateTime.now());

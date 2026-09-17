@@ -1,5 +1,6 @@
 package com.example.fitlink.workout.service;
 
+import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.CoachProfileRepository;
@@ -41,13 +42,13 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
 
         WorkoutTemplate template = WorkoutTemplate.builder()
                 .coach(coach)
-                .name(request.name())
+                .name(request.name().trim())
                 .build();
 
         for (ExerciseItem item : request.exercises()) {
             template.getExercises().add(TemplateExercise.builder()
                     .template(template)
-                    .name(item.name())
+                    .name(item.name().trim())
                     .sets(item.sets())
                     .reps(item.reps())
                     .restSeconds(item.restSeconds())
@@ -72,8 +73,9 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
     @Override
     @Transactional
     public WorkoutPlanResponse applyTemplateToBooking(Long coachProfileId, Long bookingId, ApplyTemplateRequest request) {
-        WorkoutTemplate template = workoutTemplateRepository.findById(request.templateId())
-                .orElseThrow(() -> new ResourceNotFoundException("Template not found: " + request.templateId()));
+        // The template id travels in the body, which OwnershipGuard never reads,
+        // so this lookup is the only thing keeping one coach off another's.
+        WorkoutTemplate template = findOwned(coachProfileId, request.templateId());
 
         List<ExerciseItem> items = template.getExercises().stream()
                 .map(e -> new ExerciseItem(e.getName(), e.getSets(), e.getReps(), e.getRestSeconds(),
@@ -83,6 +85,23 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
         CreateWorkoutPlanRequest planRequest = new CreateWorkoutPlanRequest(template.getName(), null, items);
 
         return workoutPlanService.assignOrUpdatePlan(coachProfileId, bookingId, planRequest);
+    }
+
+    /** Nothing refers back to a template: applying one copies its exercises
+     *  into the booking's plan, so every plan built from it survives. */
+    @Override
+    @Transactional
+    public void deleteTemplate(Long coachProfileId, Long templateId) {
+        workoutTemplateRepository.delete(findOwned(coachProfileId, templateId));
+    }
+
+    private WorkoutTemplate findOwned(Long coachProfileId, Long templateId) {
+        WorkoutTemplate template = workoutTemplateRepository.findById(templateId)
+                .orElseThrow(() -> new ResourceNotFoundException("Template not found: " + templateId));
+        if (!template.getCoach().getId().equals(coachProfileId)) {
+            throw new ConflictException("This template doesn't belong to you.");
+        }
+        return template;
     }
 
     private TemplateResponse toResponse(WorkoutTemplate template) {

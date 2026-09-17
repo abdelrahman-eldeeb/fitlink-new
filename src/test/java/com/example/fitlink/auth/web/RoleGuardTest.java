@@ -170,6 +170,15 @@ class RoleGuardTest {
         }
 
         @Test
+        @DisplayName("cannot replace the platform's welcome artwork")
+        void gymCannotReplaceHeroSlide() {
+            signedInAs(UserRole.GYM_MANAGER);
+            // Allowed until 2026-09-12: the rule said GYM, and the slideshow is
+            // every visitor's first screen, not the gym's own page.
+            assertThat(call("PUT", "/api/hero-slides/COACH")).isFalse();
+        }
+
+        @Test
         @DisplayName("cannot read a coach's private session note")
         void gymCannotReadSessionNote() {
             signedInAs(UserRole.GYM_MANAGER);

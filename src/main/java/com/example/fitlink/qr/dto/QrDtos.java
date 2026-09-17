@@ -9,6 +9,12 @@ public final class QrDtos {
     /**
      * What a scanner sends: the token, and nothing else that matters.
      *
+     * <p>{@code token} carries exactly what the in-app camera read — the whole
+     * {@code FITLINK:REDEEM:v1:<token>} payload (see QrPayload), unparsed. The
+     * server takes the envelope off, so the format lives in one place. There is
+     * no gym id, coach id or role here, and there never will be: which gym or
+     * coach is scanning is whoever the session says it is.
+     *
      * <p>The token comes in the body, never the query string — query strings end
      * up in access logs, browser history and Referer headers, and a credential
      * in any of those is a credential leaked.
@@ -42,10 +48,13 @@ public final class QrDtos {
             String subjectName,
             String purpose,
             BigDecimal amountSettled,
-            String pointsAwarded
+            String pointsAwarded,
+            /** Server clock, VALID only — the time shown on the success screen,
+             *  so a desk tablet with a wrong clock cannot misreport it. */
+            String redeemedAt
     ) {
         public static VerifyResponse refused(String status, String message) {
-            return new VerifyResponse(status, message, null, null, null, null);
+            return new VerifyResponse(status, message, null, null, null, null, null);
         }
     }
 
@@ -107,4 +116,35 @@ public final class QrDtos {
     ) {}
 
     public record RevokeRequest(String reason) {}
+
+    /**
+     * One row of admin's Send money queue: card or credit money held in admin
+     * credit for a coach and/or gym.
+     *
+     * @param source       PAYMENT (session, class, package) or MEMBERSHIP — says
+     *                     which send endpoint {@code id} belongs to
+     * @param status       READY, NOT_SCANNED, SCANNER_NOT_BOOKED_ENTITY, or SENT
+     *                     on the reply to a send
+     * @param readyToSend  status == READY; the server re-checks on send anyway
+     * @param scannedByName who scanned the code — the booked coach or gym when
+     *                     READY, the stray scanner otherwise
+     */
+    public record PayoutResponse(
+            String source,
+            Long id,
+            String purpose,
+            String clientName,
+            String itemLabel,
+            String coachName,
+            BigDecimal coachAmount,
+            String gymName,
+            BigDecimal gymAmount,
+            BigDecimal total,
+            String status,
+            boolean readyToSend,
+            boolean sent,
+            String scannedAt,
+            String scannedByName,
+            String paidAt
+    ) {}
 }

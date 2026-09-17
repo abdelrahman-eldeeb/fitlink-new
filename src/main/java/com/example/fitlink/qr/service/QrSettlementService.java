@@ -4,14 +4,11 @@ import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import com.example.fitlink.loyalty.service.LoyaltyPointsService;
 import com.example.fitlink.membership.model.ClientMembership;
-import com.example.fitlink.membership.repository.ClientMembershipRepository;
 import com.example.fitlink.membership.service.ClientMembershipService;
 import com.example.fitlink.payment.model.Payment;
 import com.example.fitlink.payment.model.SettlementStatus;
 import com.example.fitlink.payment.repository.PaymentRepository;
 import com.example.fitlink.payment.service.CashPaymentService;
-import com.example.fitlink.payment.service.EarningsCreditService;
-import com.example.fitlink.payment.service.PaymentService;
 import com.example.fitlink.pkg.model.ClientPackage;
 import com.example.fitlink.pkg.service.ClientPackageService;
 import com.example.fitlink.qr.model.QrCredential;
@@ -25,7 +22,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 
 /**
  * What a verified scan actually does to the ledger.
@@ -37,10 +33,11 @@ import java.time.LocalDateTime;
  *
  * <p>Two shapes of work, decided by {@link QrSettlementMode}:
  * <ul>
- *   <li><b>Release</b> — card and credit. The client was charged at booking and
- *       the money has been sitting in the platform's account since. Scanning
- *       hands it to whoever earned it, on the split the payment row has carried
- *       all along.</li>
+ *   <li><b>Held</b> — card and credit. The client was charged at booking and
+ *       the money sits in admin credit. The scan no longer moves it (owner
+ *       decision 2026-09-16): it is the evidence that the booked entity was
+ *       there, and admin then sends the money from the payout queue
+ *       (QrPayoutService), on the split the payment row carries.</li>
  *   <li><b>Confirm cash</b> — nothing has been collected and no payment exists.
  *       The scan is the provider saying the notes are in their hand, which is
  *       what records the payment and credits them. No escrow: you cannot hold
@@ -57,12 +54,9 @@ public class QrSettlementService {
     private final QrCredentialService credentialService;
     private final QrCredentialRepository credentialRepository;
     private final PaymentRepository paymentRepository;
-    private final PaymentService paymentService;
     private final CashPaymentService cashPaymentService;
     private final ClientPackageService clientPackageService;
     private final ClientMembershipService clientMembershipService;
-    private final ClientMembershipRepository clientMembershipRepository;
-    private final EarningsCreditService earningsCreditService;
     private final LoyaltyPointsService loyaltyPointsService;
 
     /**
@@ -111,7 +105,9 @@ public class QrSettlementService {
     public SettlementResult consumeAndSettle(Long credentialId, User scanner) {
         QrCredential credential = credentialRepository.findById(credentialId)
                 .orElseThrow(LostRaceException::new);
-        if (credential.getStatus() != QrStatus.ACTIVE || credential.isExpired()) {
+        if (credential.getStatus() != QrStatus.ACTIVE || credential.isExpired()
+                || QrCredentialService.subjectCancelled(credential)
+                || QrCredentialService.deviceBindingBroken(credential)) {
             throw new LostRaceException();
         }
         if (!credentialService.consume(credential, scanner)) {
@@ -155,12 +151,14 @@ public class QrSettlementService {
                 cashPaymentService.confirmSession(booking.getId());
                 settled = booking.getPrice() == null ? BigDecimal.ZERO : booking.getPrice();
             }
-        } else {
-            // A package- or membership-funded session has no payment of its own
-            // — the money was taken and settled when the package was bought.
-            // Scanning it still marks attendance and still earns points.
-            Payment payment = paymentRepository.findByBookingId(booking.getId()).orElse(null);
-            settled = paymentService.releaseHeldPayment(payment, booking.getCoach(), null);
+        }
+        // Card or credit: the money stays in admin credit until admin sends it.
+
+        // The scan is what takes a package session, not completion (owner
+        // decision 2026-09-12). With its code spent, the booking stops reserving
+        // the credit — see BookingRepository.countConfirmedByClientPackageId.
+        if (booking.getClientPackage() != null) {
+            clientPackageService.consumeSessionIfApplicable(booking.getClientPackage().getId());
         }
 
         loyaltyPointsService.awardForCompletedBooking(booking.getClient().getId());
@@ -179,15 +177,8 @@ public class QrSettlementService {
                 settled = com.example.fitlink.schedule.service.ClassRegistrationServiceImpl
                         .amountDue(registration);
             }
-        } else {
-            Payment payment = paymentRepository
-                    .findByClassRegistrationId(registration.getId()).orElse(null);
-            // Gym-led: the parties come off the schedule, not off the coach's
-            // affiliation — a class belongs to the gym running it.
-            settled = paymentService.releaseHeldPayment(payment,
-                    registration.getClassSchedule().getCoachProfile(),
-                    registration.getClassSchedule().getGym());
         }
+        // Card or credit: held for admin to send, as for sessions.
 
         loyaltyPointsService.awardForAttendedClass(registration.getClient().getId());
         return new SettlementResult("Class attendance confirmed", settled, "+5 points", null);
@@ -195,23 +186,53 @@ public class QrSettlementService {
 
     // ── packages ─────────────────────────────────────────────────────────────
 
+    /**
+     * One walk-in visit on a package.
+     *
+     * <p>A package pass is scanned at every visit until the package ends, so
+     * this runs many times for one purchase. The first scan also settles the
+     * purchase — confirms the cash, or releases the held card money — and earns
+     * the purchase points. Every scan takes one session off a session-count
+     * package and earns the visit points. A booked session is taken by its own
+     * code instead, in {@link #settleSession}.
+     */
     private SettlementResult settlePackage(QrCredential credential) {
         ClientPackage clientPackage = credential.getClientPackage();
         BigDecimal settled = BigDecimal.ZERO;
+        boolean firstUse = false;
 
-        if (credential.getSettlementMode() == QrSettlementMode.CONFIRM_CASH) {
-            if (clientPackage.getPaymentConfirmationStatus() == PaymentConfirmationStatus.PENDING) {
-                clientPackageService.confirmPayment(clientPackage.getId());
-                settled = clientPackage.getPricePaid();
-            }
+        // Re-checked inside the consuming transaction: a booking made since the
+        // pass was drawn may have reserved the last session.
+        clientPackageService.requireScannable(clientPackage.getId());
+
+        if (credential.getSettlementMode() == QrSettlementMode.CONFIRM_CASH
+                && clientPackage.getPaymentConfirmationStatus() == PaymentConfirmationStatus.PENDING) {
+            clientPackageService.confirmPayment(clientPackage.getId());
+            settled = clientPackage.getPricePaid();
+            firstUse = true;
         } else {
+            // Card or credit: the purchase is "settled" by its first scan in the
+            // sense that matters here — the purchase points — while the money
+            // waits for admin. The payment stays HELD across visits, so first
+            // is told by the scans instead: this one is already USED, so a
+            // count of one means no visit came before it.
             Payment payment = paymentRepository
                     .findByClientPackageId(clientPackage.getId()).orElse(null);
-            settled = paymentService.releaseHeldPayment(payment, clientPackage.getCoach(), null);
+            firstUse = payment != null && payment.getSettlementStatus() == SettlementStatus.HELD
+                    && credentialRepository.countUsedByClientPackageId(clientPackage.getId()) <= 1;
         }
 
-        loyaltyPointsService.awardForPackagePurchase(clientPackage.getClient().getId());
-        return new SettlementResult("Package activated", settled, "+10 points", null);
+        clientPackageService.consumeSessionIfApplicable(clientPackage.getId());
+
+        if (firstUse) {
+            loyaltyPointsService.awardForPackagePurchase(clientPackage.getClient().getId());
+        }
+        loyaltyPointsService.awardForCompletedBooking(clientPackage.getClient().getId());
+
+        return new SettlementResult(
+                clientPackage.getSessionsRemaining() != null ? "Package session used" : "Package visit confirmed",
+                settled == null ? BigDecimal.ZERO : settled,
+                firstUse ? "+15 points" : "+5 points", null);
     }
 
     // ── membership entry ─────────────────────────────────────────────────────
@@ -239,18 +260,9 @@ public class QrSettlementService {
             settled = membership.getPricePaid();
             firstUse = true;
         } else if (membership.getSettlementStatus() == SettlementStatus.HELD) {
-            // No payments row for a membership — the gym keeps the whole fee, so
-            // there is no split — which is why this moves the money by hand
-            // instead of going through releaseHeldPayment.
-            BigDecimal fee = membership.getPricePaid();
-            membership.setSettlementStatus(SettlementStatus.RELEASED);
-            membership.setReleasedAt(LocalDateTime.now());
-            clientMembershipRepository.save(membership);
-
-            earningsCreditService.debitPlatform(fee, "a QR-confirmed membership");
-            earningsCreditService.creditGym(membership.getGym(), fee, "a membership was used");
-            settled = fee == null ? BigDecimal.ZERO : fee;
-            firstUse = true;
+            // The fee stays in admin credit until admin sends it to the gym. The
+            // first entry is told by the scans, since HELD lasts past it.
+            firstUse = credentialRepository.countUsedByClientMembershipId(membership.getId()) <= 1;
         }
 
         if (firstUse) {

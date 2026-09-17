@@ -139,6 +139,12 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
             """)
     List<Payment> findCompletedSince(@Param("since") LocalDateTime since);
 
+    /** Card and credit money sitting in admin credit, oldest first — the admin
+     *  payout queue. A refunded row is not held for anyone, so it is excluded. */
+    @Query("SELECT p FROM Payment p WHERE p.settlementStatus = com.example.fitlink.payment.model.SettlementStatus.HELD "
+            + "AND p.status = com.example.fitlink.payment.model.PaymentStatus.COMPLETED ORDER BY p.paidAt")
+    List<Payment> findHeldCompleted();
+
     /** How many payments are still waiting on a scan. The escrow balance is one
      *  number; this is what it is made of — so the two have to be made of the
      *  same rows. A refunded payment contributes nothing to the balance (the

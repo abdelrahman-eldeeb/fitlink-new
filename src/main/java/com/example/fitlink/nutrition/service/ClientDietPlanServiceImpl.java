@@ -75,10 +75,13 @@ public class ClientDietPlanServiceImpl implements ClientDietPlanService {
         // it's blocked by itself, and saying so is more use than repeating that
         // the package is fine.
         String blockedReason = result.eligible() ? null : result.reason();
+        DietPackageEligibility.Blocked blocked = result.eligible() ? null : result.blocked();
         if (plan != null) {
             blockedReason = "You already have a plan for this day.";
+            blocked = DietPackageEligibility.Blocked.ALREADY_HAS_ONE;
         } else if (pending != null) {
             blockedReason = "You've already asked your coach for a plan for this day.";
+            blocked = DietPackageEligibility.Blocked.ALREADY_ASKED;
         }
 
         ClientPackage pkg = result.pkg();
@@ -89,7 +92,8 @@ public class ClientDietPlanServiceImpl implements ClientDietPlanService {
                 pkg != null ? pkg.getId() : null,
                 pkg != null ? pkg.getCoach().getUser().getFullName() : null,
                 pkg != null ? pkg.getCoach().getId() : null,
-                blockedReason);
+                blockedReason,
+                blocked != null ? blocked.name() : null);
     }
 
     @Override

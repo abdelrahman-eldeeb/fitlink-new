@@ -4,12 +4,1638 @@ Rewritten **2026-08-25**, restructured **2026-09-02** when the security brief
 was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
-let a fresh session get productive without re-deriving the codebase.
+let a fresh session get productive without re-deriving the codebase. Last
+updated **2026-09-17** — **start at §0.00**, which is short and current.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
 > whole thing. The knowledge graph is faster than grep for "where does X live";
 > see §9.
+
+---
+
+## 0.00 Start here — state at 2026-09-17
+
+**Everything is committed** (2026-09-17), in both repos: the UI/UX audit
+(§0.0), the in-app QR scanner and admin Send money. **Not pushed** — push
+`backend` before `frontend` (§0.1). Working trees were clean after those
+commits; `git status` is the authority from here on.
+
+### Run it
+
+| What | How |
+|---|---|
+| Postgres | Postgres.app, port **5434**, data `~/Desktop/Fitlink`. After a laptop restart start it by hand. Trusts local connections (no password). |
+| Backend 8080 | `JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw -o spring-boot:run` (launch config `backend`). **JDK 21** — `TypeTag :: UNKNOWN` means the wrong JDK. |
+| Frontend 5173 | `npx vite` in `fitlink--frontend` (proxies `/api` to 8080). Launch configs: `frontend` = 5174, `frontend-verify` = 5175 → 8081, `backend-verify` = 8081. |
+| Tests | `./mvnw test` (**461 unit**) · `./mvnw -Pit verify` (**131 integration**, needs the `fitlink_it` DB) · frontend `npx tsc --noEmit && npx vite build` · after any API change `npm run call-surface` (the backend test `FrontendCallSurfaceTest` reads it) |
+| Graph | `graphify query "<q>" --graph graphify-out/merged-graph.json`; rebuild after changes (commands in `~/CLAUDE.md`). |
+
+**Migrations:** none were added after `phase_at`. A database other than the
+local `deeebb` / `fitlink_it` needs `phase_ar`, `phase_as` and `phase_at`
+(`src/main/resources/db/`).
+
+### What was built last (read these before touching QR or money)
+
+- **In-app QR redemption** (2026-09-16). The QR is text
+  `FITLINK:REDEEM:v1:<token>` (`QrPayload`), never a link — the old
+  `/qr/<token>` browser page is gone. Only **Scan Client QR**
+  (`/coach/scan`, `/gym/scan`, `pages/qr/ScanClientQr.tsx`; camera behind
+  `lib/qrReader.ts`) redeems, via `POST /api/qr/verify`, which 403s every
+  role but COACH / GYM_MANAGER in the controller itself. 10 invalid scans in
+  10 min lock a scanner out. `SECURITY-QR.md` → "Where a code can be redeemed".
+- **Admin Send money** (2026-09-16, owner decision). **A scan no longer pays
+  anyone.** Card/credit money stays HELD in admin credit; the booked coach/gym
+  scanning the code makes it sendable; Admin → QR → **Send money** pays the
+  stored split once (`QrPayoutService`, `/api/admin/payouts`), refused on the
+  server unless a code for it was scanned by a current party. Points still
+  come on the scan. Cash is unchanged. A membership dispute refund while HELD
+  now comes out of admin credit. `SECURITY-QR.md` → "Money: the scan makes it
+  sendable, admin sends it".
+- **Verified live 2026-09-16** in the owner's Chrome against 8080: client pass
+  decodes to the payload; a non-booked coach is refused; an expired code is
+  refused; the booked coach (Ahmed Tamer) redeems package #6 with no money
+  moving; Send money shows it READY, sends 1,200 EGP, refuses a second send.
+
+### Open — candidates for the next session
+
+1. **Coach/gym can't see "scanned, waiting for admin to send".** Their earnings
+   show nothing until admin sends, and nothing says why. Most likely to be
+   asked about first.
+2. **The UI audit's 21-part final report** (§0.0, "Next, in order" item 4) — the
+   only audit deliverable left. Raw material is in §0.0.
+3. **Store build.** The owner wants App Store / Google Play; **no Capacitor
+   yet** (owner, 2026-09-16). When wrapped: a native reader behind `QrReader`
+   (e.g. `@capacitor-mlkit/barcode-scanning`), `NSCameraUsageDescription`,
+   `android.permission.CAMERA` — `SECURITY-QR.md` has the text.
+4. **360 tour is blocked on file storage (R2)** — the top item before this work.
+5. Smaller: a "send all ready" button; QR rate limits are in-memory per
+   instance; §0.2a items 10 (tests are perimeter) and 11 (no pagination);
+   owner decision still deferred on client gym areas.
+
+### Local data changed by the 2026-09-16 live check
+
+In `deeebb`: package #6 (Delivery Verify Client × Ahmed Tamer) has one scanned
+visit and +15 points; payment #24 is RELEASED — Ahmed Tamer's balance 1,200,
+admin credit 5,000 → 3,800. Package #5 / payment #23 (3,500 EGP, Delivery
+Verify Coach) is still HELD and unscanned, a ready fixture for a future Send
+money check. Test accounts and password: "Test accounts left in `deeebb`".
+
+### Gotchas worth knowing before the next change
+
+- **Claude may not type passwords.** Anything signed-in is done in the owner's
+  Chrome (Claude in Chrome), not the Browser pane. One sign-in per origin, so
+  client + coach + admin at once need three origins: `localhost:5174`,
+  `127.0.0.1:5174`, `<LAN IP>:5174`. The owner's Vite on 5173 listened on IPv6
+  only, so `127.0.0.1:5173` was refused.
+- A sign-in in one of those tabs can change under you — check `/api/auth/me`
+  in the same call as anything identity-sensitive.
+- `BarcodeDetector` and the camera exist only on secure origins (https or
+  `localhost`); on a LAN IP the scanner falls back to jsQR and has no camera.
+- A background tab throttles timers: a pass countdown there lags and the code
+  expires unrefreshed. Also why the scanner does not start the camera in a
+  hidden tab.
+- `RoleGuard` short-circuits admins — never rely on it alone to keep admins out.
+- A `@Modifying(clearAutomatically = true)` claim query detaches entities the
+  caller still credits (`Entity not managed`); the membership claim uses
+  flush only.
+- zxing in tests needs `DecodeHintType.PURE_BARCODE` for generated images, or
+  some tokens' codes fail to decode (was a flaky test).
+
+---
+
+## 0.0 The app-wide UI/UX audit (started 2026-09-12) — committed 2026-09-17
+
+**Committed 2026-09-17, not pushed** (§0.00). The file lists and "Uncommitted"
+notes below are historical. Only the final report is still open.
+
+> **Hand-off, 2026-09-14 — where it stands.**
+> - **Done**, in the order of the sections below: brand system, page titles,
+>   code splitting, the signed-out screens, the step-3 code pass, QR codes that
+>   live until the session ends, device-bound rotating passes, tests for
+>   scan-takes-a-session plus the `qr_credentials` sweeper, **the signed-in
+>   client pass, with every finding fixed** but one the owner deferred, and
+>   (later on 2026-09-14) **the signed-in coach pass, every finding fixed,
+>   plus three owner decisions implemented** — see "The signed-in coach pass"
+>   and "Owner decisions closed" — and **the signed-in gym pass, every finding
+>   fixed** (frontend only) — see "The signed-in gym pass" — and **the signed-in
+>   admin pass, every finding fixed** (frontend only) — "The signed-in admin
+>   pass". All four roles are done.
+> - **Later on 2026-09-14: checklist 11–13 for admin, and its findings
+>   fixed.**
+>   - **Click-through:** 64 view-only presses, then owner-approved writes
+>     (invalid submits, throwaway rows, off-and-on toggles). See "Checklist
+>     11–13, admin …".
+>   - **Fixes:** plain-English validation messages, promo expiry as the last
+>     valid day (`phase_at`, applied), a 100% cap, and a shared `Dialog` on
+>     every modal. See "Admin findings fixed".
+> - **Done since:**
+>   - 8080 restarted and the new wording seen live.
+>   - Checklist 11–13 for **client** (23 screens view-only, then approved
+>     writes), and a `Dialog` focus fix it found.
+>   - On 2026-09-15, checklist 11–13 for **coach** (14 screens view-only, then
+>     approved writes), with the fetch guard installed before mount.
+>   - See "Checklist 11–13, client …" and "… coach …".
+> - **2026-09-15: the four coach findings are fixed** (owner: "fix all four")
+>   — see "Coach findings fixed". **8080 must be restarted** before the
+>   template Delete button or the new messages work in the app.
+> - **2026-09-16: checklist 11–13 for gym is done** — every role is now
+>   clicked through — and **its five findings are fixed** (owner: "fix all
+>   five"; a membership tier costs more than 1 EGP). See "Checklist 11–13,
+>   gym" and "Gym findings fixed". 8080 was restarted at 15:52 and the backend
+>   half was seen live. The probe now lives in
+>   `fitlink--frontend/tools/ui-click-probe.js`.
+> - **Later on 2026-09-16: the English-copy findings are fixed** — the three
+>   named, plus a fourth of the same shape in My Bookings. See "English-copy
+>   findings fixed".
+> - **2026-09-16, later: in-app QR redemption.** The owner asked for the
+>   "secure in-app QR redemption" brief on top of the existing QR system. Most
+>   of it already existed (opaque signed tokens, hashes only, single use,
+>   30 s passes, session-derived scanner, relationship check, rate limits,
+>   audit). What was actually added:
+>   - **The QR is no longer a link.** It encodes `FITLINK:REDEEM:v1:<token>`
+>     (`QrPayload`); the old `<frontend>/qr/<token>` let the phone's own
+>     camera open a browser page that redeemed it. `/qr` routes and
+>     `VerifyScan.tsx` are deleted. The server unwraps the payload itself and
+>     refuses a bare token.
+>   - **In-app scanner** `/coach/scan` and `/gym/scan` (`pages/qr/ScanClientQr.tsx`),
+>     linked from both Homes. Camera + decoding behind `lib/qrReader.ts`
+>     (getUserMedia; BarcodeDetector, else `jsqr` — new dependency, loaded
+>     with the screen only). Result states and client instruction lines in en
+>     and ar (`scanner.*`, `client.passes.instruction/inAppOnly`).
+>   - **Invalid-scan lockout** in `QrRateLimiter`: 10 INVALID/REVOKED/
+>     NOT_AUTHORIZED per scanner per 10 min (30 per address).
+>   - **Scanner role enforced in the controller** (403 unless COACH or
+>     GYM_MANAGER) — `RoleGuard` lets admins through, so an admin used to reach
+>     the endpoint (refused later as NOT_AUTHORIZED, but still).
+>   - `VerifyResponse.redeemedAt` (server clock) for the success screen.
+>   - Tests: `QrInAppRedemptionIT` (16, the brief's seven attacks over HTTP),
+>     `QrPayloadTest` (15), `QrVerificationServiceTest` (8). Totals now
+>     **459 unit + 121 integration**, 0 failures. Call surface regenerated (406).
+>   - **Owner decision: FitLink is going to the App Store / Google Play, but
+>     no Capacitor yet.** When it is wrapped, add a native reader behind
+>     `QrReader` and the iOS/Android camera permission strings — details in
+>     `SECURITY-QR.md`, "Where a code can be redeemed".
+>   - **Seen in the owner's Chrome (5173, coach):** Home card → scanner
+>     screen, English and Arabic RTL, no console errors; camera permission
+>     granted and the FaceTime camera opens live at 1280×720 and stops cleanly
+>     (no torch on a MacBook, so no flash button — correct); a real
+>     `QrImageService` PNG decodes to the exact payload with both
+>     BarcodeDetector and jsQR. The live preview itself was not watched: the
+>     Claude tab-group window stayed `document.hidden`. That turned up two
+>     fixes, both in: a scanner opened in an already-hidden tab no longer starts
+>     the camera, and `video.play()` is no longer awaited (Chrome holds it
+>     pending in background tabs, which stalled the decoder).
+>   - **Admin Send money (owner decision 2026-09-16).** A scan no longer
+>     releases held card/credit money. It stays in admin credit; Admin → QR →
+>     **Send money** tab lists held payouts (READY / NOT_SCANNED /
+>     SCANNER_NOT_BOOKED_ENTITY) and sends the stored split, refused on the
+>     server unless the code was scanned in the app by the booked coach/gym
+>     (`QrPayoutService`, `QrPayoutAdminController`, `/api/admin/payouts`).
+>     Points still come on the scan (owner); "Used" label kept (owner). Fixed
+>     on the way: a membership dispute refund while HELD debited the gym, now
+>     admin credit. `QrPayoutIT` (10). Totals **461 unit + 131 integration**.
+>     Checked: USED is written only by a successful in-app verify.
+>   - **8080 needs a restart** for any of this; until then 8080 still draws
+>     URL codes and the new scanner's scans come back INVALID. Not yet scanned
+>     phone-to-camera end to end.
+> - **Open:** the final report, the 21-part one from the owner's prompt. The
+>   per-role and checklist sections above are its raw material.
+>
+>   Commits remain the owner's call (not now, owner, 2026-09-14). Restart
+>   8081 only if it is used.
+> - **Owner decisions:** all closed except client gym areas, deferred
+>   2026-09-14. Closed the same day: a scanned package booking that is
+>   cancelled **hands its session back** · `qr_credentials` retention is
+>   **7 days** · `/coach/browse-clients` is **relinked** from My Clients ·
+>   validation messages are **plain English, in the backend** · a promo
+>   code's expiry date is its **last valid day** · percentage discounts are
+>   **capped at 100%**.
+> - **Tests at hand-off:** 461 unit + 131 integration, 0 failures (2026-09-16, after Send money).
+>   Frontend `tsc` and `vite build` clean; call surface 407. **Maven
+>   needs JDK 21**: the default `java` here is 24, and `TypeTag :: UNKNOWN`
+>   means that, not broken code (§1).
+
+### What was asked, and what actually applies
+
+The owner supplied a long "lead engineer" prompt: audit and polish the *whole*
+app — every role, every screen — in a GOAL → CONTEXT → ACTION → VERIFY → STOP/
+CONTINUE loop; a premium, modern fitness look in the logo's turquoise + white;
+mobile-first; a 19-point web-quality checklist; a 21-part final report. It was
+checked against the code before anything was applied, and several of its
+parameters were wrong. **The corrected brief — this is what to apply:**
+
+| The prompt said | What applies (owner decisions 2026-09-12 in bold) |
+|---|---|
+| Brand colour `#18CCD8` | **Keep `#00C4CC`** (teal-500): logo tile and `theme-color` |
+| White text on turquoise | **Fills that carry text are `#007378` with white labels** (5.64:1), both themes. Brand text, links, active icons, focus ring: `#007378` light / `#26D5E4` dark. Use `bg-brand-fill` / `text-brand` tokens, never hex |
+| No dark UI | **Dark mode stays.** Every colour change must be made in both themes (`src/index.css`) |
+| Test 320–1440px, desktop navigation | **It is a mobile app — keep the 430px phone shell.** Every layout (admin too) is `.app-shell`; wide windows show a centred column. No desktop layouts |
+| *(silent)* | English + Arabic, RTL. Every copy change needs an `ar` key; layouts must mirror. Admin screens are English-only |
+| Logo's black part is now white | **Done** — see below |
+| Messaging, email verification, onboarding | **Do not exist — do not build them.** Nearest: coach inquiries; role choice is on Welcome |
+| "Job postings" | Exist as gym positions / coach hiring (`/coach/jobs`, `/gym/positions` redirect) |
+| BookSlot → ConfirmBooking → Pay → `createBooking` | Card path only. `ConfirmBooking` calls `createBooking` itself for four other methods; `ClassPay` and `PackagePay` are separate purchase paths — six creation paths to protect |
+| 403 role / 404 ownership / 409 / 500 | Also **400** (validation, §6x), 405, 429, 503. 404 *with* a body is `ResourceNotFoundException`; empty is OwnershipGuard |
+| Footer links, copyright year | No footer exists: **N/A, not FAIL**. Do not add one to pass a checklist |
+| Black is not a brand colour | True for brand. `bg-black/40–70` photo scrims and modal backdrops are structural and stay |
+
+Existing design rules live in the frontend repo — `design-system/fitlink/MASTER.md`
+and `UX_RULES.md`. Extend them; do not start a parallel system.
+
+### Done and verified — frontend
+
+1. **Brand system.** Logo is white F + white L on the cyan tile; source kept at
+   `design-system/fitlink/logo-source.jpg` (outside `public/`, so not shipped).
+   `scripts/trim-logo.py` was rewritten to key white letters off the tile and
+   emits `logo-mark.png` (5.6KB), `logo-tile.png` (8.2KB, was 71KB),
+   `logo-favicon.png` (one favicon, replacing the dark/light pair) and
+   `apple-touch-icon.png` (full-bleed). Tokens: `--color-brand-fill: #007378`
+   in both themes, `--color-brand: #007378` in light, focus ring
+   `var(--color-brand)`. Remaining hard-coded teal hex (Icons `ACTIVE`, Logo
+   `brand` tone, Forgot/Reset password SVGs, LineChart default) now use the
+   token — `var()` does resolve in SVG presentation attributes, checked. The
+   indigo "Online" chips (RescheduleWidget, coach Availability, client
+   CoachDetail) use `text-brand bg-surface-tint-1`. `MASTER.md` palette table
+   updated. Checked in the browser at 375px, light and dark.
+   `bg-brand-fill` also colours ~70 selected chips/tabs, which darkened with
+   the token — intended.
+2. **Page titles**: `TopHeader` sets `document.title` to `"<title> · FitLink"`
+   and restores `FitLink` on unmount (translated; every header screen).
+   **Meta description** added to `index.html`.
+3. **Route-level code splitting**: `src/router/index.tsx` uses route `lazy` for
+   every screen except Welcome, Login, AccountSuspended and the four layouts.
+   Entry JS **1.83MB → 566KB**; the 360° viewer (668KB) loads only on tour pages.
+4. `loading="lazy" decoding="async"` on portfolio photos (3 screens), the admin
+   gym cover and penalty-appeal evidence.
+5. Every signed-out screen (welcome, login, forgot/reset, the three sign-ups,
+   `/qr`, 404) at 320px in English and Arabic RTL: no horizontal overflow; the
+   custom 404 renders.
+
+### Done and verified — backend: §6ab
+
+Signed-out 401s on the sign-up and welcome screens (specialties, hero slides),
+a new narrow public gym directory for coach sign-up, and the hero-slide write
+made admin-only. **387 unit + 67 integration, 0 failures**; both fixes
+mutation-checked.
+
+### A regression introduced and fixed in this work — know it
+
+`tools/extract-call-surface.mjs` found screens only through static imports and
+`element: <X`. The lazy router hid almost all of them: the regenerated snapshot
+shrank to 4 screens / 40 rows (the backend test's floors would have caught it,
+CI too). The extractor now also reads `lazy: () => import('…')`. The regenerated
+snapshot is equivalent to the old one — 405 rows, 78 screens, 8 conditional —
+except RegisterCoach's `gyms/search` → `gyms/directory`, and five rows now
+naming `RouteFallback.tsx` instead of `client/Home.tsx` as their example screen
+(same triples). **If `npm run call-surface` ever prints a tiny screen count,
+that is what broke.**
+
+### Uncommitted — historical: all of it was committed on 2026-09-17
+
+**At hand-off, 2026-09-14, after the admin pass.** `git status` is the
+authority; this is what it showed. Both branches were level with `origin` (0
+ahead, 0 behind), so nothing below has been pushed. The "Uncommitted" note at the end of each section below
+says which change a file belongs to — several files (`QrCredentialService`
+most of all) carry more than one, so splitting commits by change means
+splitting hunks.
+
+| Repo | Modified | New — must be `git add`ed |
+|---|---|---|
+| backend — 31 modified, 13 new | `HANDOFF.md`, `SECURITY_ENDPOINT_AUDIT.md`, `baseline_2026_08_30.sql`, `frontend-call-surface.json`; auth `RolePolicy`, `SecurityConfig`; booking `BookingRepository`, `BookingServiceImpl`; gym `GymController`, `GymDtos`, `GymService`, `GymServiceImpl`; nutrition `GroceryDtos`, `NutritionDtos`, `ClientDietPlanServiceImpl`, `ClientGroceryListServiceImpl`, `DietPackageEligibility`; `PenaltyServiceImpl`; pkg `ClientPackage`, `ClientPackageService`, `ClientPackageServiceImpl`, `PackageCancellationServiceImpl`; qr `QrHolderController`, `QrCredential`, `QrCredentialRepository`, `QrCredentialService`, `QrSettlementService`; `RescheduleServiceImpl`, `SuspensionCascadeService`; tests `RoleGuardTest`, `it/support/Fixtures` | `qr/service/QrCredentialSweeper`; `phase_ar_qr_codes_live_until_session_end.sql` and `phase_as_qr_passes_bound_to_device.sql` (both already applied locally, §0.1); tests `it/PackageSessionReservationIT`, `it/PublicCatalogueIT`, `it/QrCredentialPurgeIT`, `nutrition/service/DietPackageEligibilityCodeTest`, `penalty/service/MissingPlanSessionReturnTest`, `qr/service/QrCredentialLifetimeTest`, `QrDevicePassTest`, `QrPackageSettlementTest`, `QrPassDrawRaceTest`. `MAINTENANCE.md` is untracked too and predates all of this |
+| frontend — 81 modified, 2 staged deletions, 5 new | `design-system/fitlink/MASTER.md`, `index.html`, `scripts/trim-logo.py`, `tools/extract-call-surface.mjs`, `public/img/logo-mark.png`, `logo-tile.png`; `src/index.css`, `src/router/index.tsx`, `src/types/index.ts`, `src/lib/format.ts`, both locale files; api `client`, `gyms`, `qr`; components `Badge`, `CardRating`, `Fields`, `Icons`, `LanguageToggle`, `LineChart`, `Logo`, `PasswordField`, `QrPassCard`, `RescheduleWidget`, `StarRating`, `TopHeader`, `TrainingHistoryEditor`, `VenueCard`; pages `RouteFallback`; admin `Dashboard`, `Documents`, `Gyms`, `LoyaltyPerks`, `PenaltyAppeals`, `PromoCodes`, `QrCodes`, `SessionCountOptions`, `Specialties`, `Users`; auth `ForgotPassword`, `RegisterCoach`, `ResetPassword`; client `CoachDetail`, `Diet`, `EditProfile`, `Explore`, `Grocery`, `GymDetail`, `Home`, `Inquiries`, `MyBookings`, `MyMemberships`, `MyPackages`, `MyPasses`, `Perks`, `Profile`, `Referrals`; coach `Availability`, `BrowseClients`, `ClientDetail`, `Clients`, `DietPlans`, `Earnings`, `GroceryLists`, `Home`, `Invitations`, `JobBoard`, `Profile`, `Templates`; gym `Attendance`, `BrowseCoaches`, `Classes`, `CoachDetail`, `Home`, `Memberships`, `MyCoaches`, `Packages`, `Positions`, `Revenue`, `Sessions` | `src/lib/passes.ts` — **`MyPasses` imports it; commit without it and the build breaks** — `tools/ui-audit-harness.js`, `public/img/logo-favicon.png`, `public/img/apple-touch-icon.png`, `design-system/fitlink/logo-source.jpg`. **Staged deletions** (`git rm`): `public/img/logo-favicon-dark.png`, `logo-favicon-light.png` |
+
+### Step 3, the code pass — what needs no signed-in session (2026-09-12)
+
+Claude may neither type passwords **nor create accounts**, so the signed-in
+half of step 3 waits on the owner. Everything checkable from source was done
+first:
+
+- **The client's QR screen had no door.** `/client/passes` (`MyPasses`) was
+  added in `93430b0` (2026-08-25) and nothing ever linked to it — and no other
+  client screen shows a QR. That is the scan that releases held money, confirms
+  cash, opens the gym door and awards every loyalty point. **Owner decision:
+  a Profile row plus a Home card.** The card shows only while My passes has
+  something on it, by that screen's own rule (a live non-membership code, or an
+  unexpired membership). Its 7 `client.passes.*` keys were missing from *both*
+  locales — English fallbacks hid it, Arabic showed English. Added.
+- **Hard-coded English, now keyed in en + ar:** all of `QrPassCard` (the
+  countdown is a `<Trans>` so Arabic can reorder it), Explore's rating filter
+  "Any" ×2 (`filters.anyRating`), `TrainingHistoryEditor`'s "To"
+  (`training.to`), client Home's " · with {name}" (existing
+  `client.home.withCoach`) and "+N more sessions →" (`moreSessions`, with the
+  Arabic zero/two/few/many forms and a left arrow).
+- **Coach Invitations:** the inviting gym's contact email and phone were plain
+  text; now `mailto:` / `tel:`.
+- **Routes nothing links to, sorted:** `/coach/jobs`, `/coach/invitations`,
+  `/gym/positions`, `/gym/sessions` are redirects; `/coach/classes` is embedded
+  in My Bookings; `/client/grocery` is a real route by design; `BookSlot` *is*
+  reached, from Home's `sessionTo` variable (a static link scan misses it).
+  **`/coach/browse-clients` is genuinely dead** — no link since `a6561b2`
+  (2026-08-09). Left in place; delete or relink was the owner's call —
+  **relinked from My Clients, 2026-09-14** ("Owner decisions closed").
+- **Session and class codes died fifteen minutes after purchase**, so a session
+  booked days ahead arrived with a dead code nobody could replace. Found here,
+  fixed the same day — next section.
+
+Verified: `tsc --noEmit` 0, `vite build` 0, en/ar key sets identical modulo
+Arabic plural forms, 0 keys used in code but missing, call surface regenerated
+(405 triples — the only change is `qrApi.mine`'s example screen, MyPasses →
+Home), the "To" label renders on coach sign-up with a clean console. **Not yet
+seen in a browser** when written: the Home card, the Profile row, My passes and
+Invitations. **Since seen** (2026-09-14): the first three in the client pass (the
+QR pass rendered), Hiring's jobs tab in the coach pass. Hiring's
+`?tab=invites` tab was never opened.
+
+### Session and class QR codes live until the session ends (2026-09-12)
+
+**Owner decision:** a session's or class's code works until that session or
+class ends — dead the moment it ends, scanned or not — and one scan spends it.
+
+- `QrCredentialService.issueForBooking` / `issueForClass` set `expires_at` to
+  `bookings.scheduled_end` / `class_date + end_time`. `regenerate` follows the
+  same rule. (Packages and memberships changed again the same day — next
+  section.)
+- **Single use was already true** (consume → `USED`, guarded by `@Version`).
+  What the longer life exposed, now closed:
+  1. **Regenerate reopened a spent code.** Admin regenerate of a scanned
+     session or class code minted a fresh ACTIVE one — `revokeInternal` skips
+     anything not ACTIVE — that scanned, settled and paid points again. Now 409,
+     as is regenerating a session or class that has ended. (Package and
+     membership passes cannot be regenerated at all now — next section.)
+  2. **A cancelled booking kept a working code** — none of the six cancel paths
+     revokes it, and fifteen minutes had hidden that. `subjectCancelled` refuses
+     it in `verify` (outcome REVOKED; the scanner sees "INVALID QR CODE"), again
+     in `consumeAndSettle`, and hides it from the holder's list and image.
+  3. **Class-registration rows are reused** on re-registering, so the new code
+     hit `uq_qr_active_class` against the old, still-live one. `issueForClass`
+     revokes the old one first.
+  4. **Reschedule** — the only path that moves a booked session — now calls
+     `followReschedule`, moving the code's expiry to the new end.
+- Frontend `QrPassCard`: session and class codes show "Valid until {date,
+  time} · single use" rather than a seconds countdown, and a single-use note
+  rather than "expires in seconds" (en + ar). Entry passes are unchanged.
+- **`phase_ar_qr_codes_live_until_session_end.sql` is NOT applied.** Data only,
+  no schema change (baseline untouched): gives unscanned ACTIVE codes for
+  sessions and classes still ahead the expiry the new rule would have given
+  them. Until it runs, existing bookings keep their dead codes. Claude cannot
+  enter the database password — the owner runs it against `deeebb`.
+- Verified: `./mvnw -Pit verify` **402 unit + 67 integration, 0 failures**. The
+  new `QrCredentialLifetimeTest` (15) was mutation-checked: each of the six
+  rules — session expiry, class expiry, the cancelled check, regenerate-used,
+  revoke-on-reregister, followReschedule — broken in turn, each caught. Frontend
+  `tsc` 0, `vite build` 0. Not seen in a browser (needs a signed-in client with
+  a booking).
+- Uncommitted, backend: `QrCredentialService`, `QrSettlementService`,
+  `QrHolderController`, `RescheduleServiceImpl`, **new**
+  `QrCredentialLifetimeTest`, **new** `phase_ar_…sql`. Frontend: `QrPassCard`,
+  both locale files.
+
+### Package and membership passes rotate on one device; scans take package sessions (2026-09-12)
+
+**Owner decisions:** package and membership codes are available until the
+package or membership ends, but a copy is worthless — they exist only in the
+signed-in app of the account that drew them. A session-count package loses a
+session at every scan, and **a scan is the only thing that takes one**: the
+package pass for a walk-in, a booked session's own code for a booking.
+
+A QR image cannot tell a copy from the original, so "invalid if copied" is
+three mechanisms, not one:
+
+- **Thirty-second codes** (`fitlink.qr.ttl-seconds.pass`, replacing
+  `.settlement` 900 and `.entry` 60), minted on demand, each refresh revoking
+  the last.
+- **Bound to the auth session that minted them** — new
+  `qr_credentials.auth_session_id`. `verify` and `consumeAndSettle` refuse a
+  pass whose session is signed out, revoked, expired or null
+  (`deviceBindingBroken`), and the image endpoint serves it to that session
+  only. Signing out kills a pass at once.
+- Not listed by `GET /api/users/{id}/qr`, and admin `regenerate` refuses them —
+  a regenerated pass would be bound to no device.
+
+Packages:
+
+- **No code at purchase any more.** New
+  `POST /api/users/{userId}/packages/{clientPackageId}/pass` (CLIENT;
+  OwnershipGuard pins both ids, the handler checks the holder) mints one after
+  `ClientPackageService.requireScannable`: not rejected, coach assigned,
+  unexpired, and a session left that no upcoming booking reserves. A pending
+  cash package draws CONFIRM_CASH.
+- `settlePackage` runs per visit. The first scan settles the purchase (confirms
+  the cash or releases the held card money) and earns the purchase points;
+  **every scan takes one session** and earns +5. `requireScannable` is
+  re-checked inside the consuming transaction.
+- **`completeBooking` no longer subtracts.** `settleSession` does, when a
+  package-funded booking's code is scanned. `countConfirmedByClientPackageId`
+  now excludes bookings whose code is USED, so a scanned-not-yet-completed
+  booking is not counted twice. A booking completed unscanned takes nothing.
+  `chargeCoachForMissingOnlinePlan` gives a session back only if a scan took
+  one. A coach's CONSUME on a late cancellation still subtracts — a decision,
+  not a scan.
+- `verify` refuses a live pass whose package has ended or has no sessions, or
+  whose membership has ended (`subjectSpent`, outcome EXPIRED).
+
+**A bug this fixed that predates it:** `QrPassCard` put the image URL in
+`<img src>`, but auth is a bearer header and a browser never sends one with an
+`<img>`. The image endpoint answered 401, so **no client has ever seen a QR
+render** — hidden because My passes had no link. The card now fetches the image
+through `api.blob`, which sends the header.
+
+Frontend: My passes draws a pass for each scannable package (`lib/passes.ts`
+mirrors `requireScannable`), captioned "Each scan uses a session · N left" or
+"Scanned each visit · until {date}"; Home's card counts scannable packages; the
+screenshot note says the pass works only on this device (en + ar).
+
+**`phase_ar` and `phase_as` were applied on 2026-09-14** — both to `deeebb`,
+`phase_as` also to `fitlink_it`. No password was involved: the local Postgres on
+5434 trusts local connections, which is worth knowing before assuming a
+migration needs the owner. `phase_as`'s schema part (column, FK
+`ON DELETE SET NULL`, index) is also hand-patched into the baseline.
+
+What they changed in `deeebb`: 2 session codes extended to their session's end
+(0 class codes were due); the column, FK and index added; 2 unbound package
+codes revoked; 0 session subtractions, because no package booking was
+scanned-but-unfinished. `fitlink_it` took the schema only. Neither file is
+re-runnable — `phase_as` has no `IF NOT EXISTS` on the FK, so a second run
+errors rather than duplicating. For another environment:
+
+```bash
+PGPASSWORD=<local pw> psql -h localhost -p 5434 -U postgres -d deeebb -v ON_ERROR_STOP=1 -f src/main/resources/db/phase_ar_qr_codes_live_until_session_end.sql
+PGPASSWORD=<local pw> psql -h localhost -p 5434 -U postgres -d deeebb -v ON_ERROR_STOP=1 -f src/main/resources/db/phase_as_qr_passes_bound_to_device.sql
+PGPASSWORD=<local pw> psql -h localhost -p 5434 -U postgres -d fitlink_it -v ON_ERROR_STOP=1 -f src/main/resources/db/phase_as_qr_passes_bound_to_device.sql
+```
+
+Uncommitted, backend: `QrCredential`, `QrCredentialService`,
+`QrSettlementService`, `QrHolderController`, `QrCredentialRepository`,
+`RolePolicy`, `BookingRepository`, `BookingServiceImpl`, `ClientPackageService`,
+`ClientPackageServiceImpl`, `PenaltyServiceImpl`, the baseline,
+`SECURITY_ENDPOINT_AUDIT.md`, `frontend-call-surface.json`, **new**
+`QrDevicePassTest`, `QrPackageSettlementTest`, `phase_as_…sql`. Frontend:
+`api/client.ts`, `api/qr.ts`, **new** `lib/passes.ts`, `QrPassCard`,
+`client/MyPasses`, `client/Home`, both locale files.
+
+Verified: `./mvnw test` **421 unit, 0 failures** (19 new — `QrDevicePassTest`
+12, `QrPackageSettlementTest` 7). Mutation-checked, twelve rules broken one at
+a time and every one caught: the device check, the run-out check, a refresh
+revoking the last pass, binding to the device, regenerate refusing passes,
+cash mode, the 30s lifetime, a booked scan taking its session, a walk-in scan
+taking one, purchase points once, the reservation re-check, releasing only
+HELD money. Frontend `tsc` 0, `vite build` 0; call surface regenerated (406
+triples, +`qrApi.packagePass`). After the migrations, `./mvnw -Pit verify`:
+**421 unit + 67 integration, 0 failures**. The reservation JPQL, the completion
+change and the penalty guard had no test of their own when this was written —
+**they do now, and `qr_credentials` is swept: next section.** Nothing has been
+seen in a browser.
+
+### Tests for scan-takes-a-session, and a `qr_credentials` sweeper (2026-09-14)
+
+**Tests — 12 new, each mutation-checked**: the rule broken, only the test
+class that should catch it run, the file restored from a backup and compared
+byte-for-byte.
+
+| Rule | Test | Broken how → caught by |
+|---|---|---|
+| A booking whose code is USED stops reserving (the `NOT EXISTS` in `countConfirmedByClientPackageId`) | `PackageSessionReservationIT`, real Postgres | clause removed → `scannedBookingNoLongerReserves`, `walkInNotRefusedByADoubleCount` |
+| Completion takes no package session | same | `consumeSessionIfApplicable` put back in `completeBooking` → both `Completion` tests |
+| `existsUsedByBookingId` counts USED only | same | status filter dropped → `onlyAUsedCodeOnThatBookingCounts` |
+| The missing-plan refund returns a session only if a scan took one | `MissingPlanSessionReturnTest`, unit | guard deleted → `unscannedHandsNothingBack` |
+
+A scan is staged in SQL (`status = 'USED'`) rather than by running settlement;
+settlement's own half is `QrPackageSettlementTest`.
+
+**Sweeper — `QrCredentialSweeper`**: daily, 30 days' retention when written
+(as `AuthSessionSweeper`; a default, not a decision — **the owner set it to 7
+days later that day**),
+`SchedulerLock` key `qr-credential-purge`. No schema change, no migration.
+Deletes REVOKED codes (by `revoked_at`, falling back to `expires_at`) and
+ACTIVE codes past expiry. **Keeps, at any age:**
+
+- USED codes — the two queries above read them to know a session was taken.
+- Any code a `qr_scan_events` row points at — a foreign key with no cascade,
+  and that table's retention is still undecided (§0.2d 4); this does not
+  pre-empt it.
+- Any code a regenerated one was `rotated_from` — the other foreign key. Freed
+  on a later run once the replacement goes.
+
+`QrCredentialPurgeIT` (8), mutation-checked four ways: dropping either
+foreign-key exclusion fails with the FK violation — in production that would
+fail the whole daily purge as soon as one dead code had been scanned; a cutoff
+of `now()` fails `recentlyRevokedSurvives`; letting USED match fails
+`usedIsKept`.
+
+**Retention is now 7 days, and the gap below is fixed** — both owner decisions,
+later on 2026-09-14; see "Owner decisions closed".
+
+**Found, not fixed — owner decision (since fixed).** A package booking can be cancelled after
+its code has been scanned (a client scanned in early), and none of the cancel
+code checked — `BookingServiceImpl`, `PackageCancellationServiceImpl`,
+`SuspensionCascadeService` — looks at the code. The session the scan took is
+never handed back, and on a late cancellation the coach's CONSUME takes a
+second one (`PackageCancellationServiceImpl.decide`). Either refuse to cancel a
+booking whose code is USED, or return its session on cancel. Four comments that
+still said "decremented at completion" now say scan, and two of them name this
+gap.
+
+Verified: `./mvnw -Pit verify` **424 unit + 84 integration, 0 failures**.
+
+Uncommitted, backend, on top of the lists above: **new** `QrCredentialSweeper`,
+`PackageSessionReservationIT`, `QrCredentialPurgeIT`,
+`MissingPlanSessionReturnTest`; `QrCredentialRepository.deleteDeadBefore`,
+`QrCredentialService.purgeDead`; comments only in `BookingServiceImpl`,
+`ClientPackage`, `PackageCancellationServiceImpl`, `SuspensionCascadeService`.
+
+### The signed-in client pass, and what it fixed (2026-09-14)
+
+**How it was run.** The owner signed in as a client
+(`abdelrahmaneldeeb10@gmail.com`, user 31) in their own Chrome on
+`localhost:5173` → backend 8080, and Claude drove that browser through Claude
+in Chrome — reading and navigating only. Chrome cannot narrow a window below
+~500px, so an in-page script loaded each screen into same-origin iframes at
+320 / 375 / 430px (they share the sign-in) and measured: page overflow, broken
+images, API responses ≥400 (resource timing), console errors, unlabelled
+controls, targets under 24px, text contrast (colours resolved through a canvas,
+backgrounds composited from the element stack), and Latin text in Arabic mode.
+Theme and language were switched through `fitlink-theme` / `fitlink-lang` and
+restored afterwards. **24 client screens** — the static routes plus every
+in-app link found — in English and Arabic at three widths, and dark at 375.
+Pay, class-pay, package-pay, confirm and booking-confirmed were excluded (none
+was linked anyway), and nothing was clicked or submitted, so checklist 11–13
+remain open.
+
+**Clean from the start:** no horizontal overflow on any screen at any width in
+either language, RTL everywhere, dark applied, no broken images, no console
+errors, the custom 404 renders. The client's QR pass renders — the first time
+it has been seen in a browser.
+
+**Fixed.** Afterwards the 15 affected screens were re-measured the same way:
+0 contrast failures in light or dark, 0 targets under 24px, 0 unlabelled
+controls.
+
+| Found | Cause | Fix |
+|---|---|---|
+| My passes: a 200 + 500 pair on every refresh | `QrPassCard` started the draw inside a `setRemaining` updater, which StrictMode runs twice; the two draws race, and the loser's revoke hit `@Version` with nothing mapping it | Frontend: the draw is decided in the interval, behind an in-flight ref, with a 5s back-off after a failure; `MyPasses` guards each first draw. Backend: `QrCredentialService.revokeReplaced` answers the lost race as 409 for package and membership passes. In the browser afterwards: 1 draw at mount, 1 per rotation, all 200 |
+| Dark "Online" badge on coach cards, 1.10:1 | `bg-white/90` under `text-ink-900`, which inverts | `bg-surface` (`VenueCard`, `Explore`) |
+| Dark teal chips ("Active", "Resolved"), 3.15:1 | dark `--color-surface-tint-2` was `#007378` — the fill itself — under `text-brand` | dark tint-2 → `#004E52`, 5.30:1; fixes every tint-2 chip and icon tile at once |
+| Grey chips, Bookings type tab, language toggle, 4.34:1 | `text-ink-500` on `bg-ink-100` | `text-ink-700` (`Badge` gray tone, `MyPackages`, `MyMemberships`, `MyBookings`, `LanguageToggle`), and the edit-profile hints |
+| "Issue reported", 3.19:1 | `text-amber-600` | `text-amber-700` — dark maps both to `#FCD34D` |
+| Rating counts on card photos, 3.97:1 worst case | `text-white/70` on `bg-black/60` | `text-white/90` |
+| Read-only stars: five unnamed, disabled, 14–18px buttons | `StarRating` | read-only is one `role="img"` labelled "Rated N out of 5"; interactive stars are named 24px targets |
+| Unlabelled inputs | Explore search; edit-profile coach and gym search | `aria-label` from their placeholder keys |
+| Links under 24px tall | "See all", "Refine" ×2, "New code", "View coach profile" | vertical padding, with negative margin where layout mattered |
+| 404 had no heading | `<p>` | `<h1>` |
+| English in Arabic mode | hard-coded: Referrals share hint, Perks "points", GymDetail "review(s)", MyPackages "with" and the cash hint, the Inquiries link; no `status.DECLINED` | keys in en + ar, with Arabic plural forms for points and reviews |
+| Diet / Grocery: "None of your packages include a diet plan." in Arabic | the backend's English sentence was all the day DTO carried | `DietPackageEligibility.Blocked` → `requestBlockedCode` on `DietDayResponse` and `GroceryDayResponse`; the screens translate `client.diet.blocked.*` / `grocery.blocked.*` and fall back to the sentence. **Not yet seen in a browser** — the 8080 backend predates it |
+
+Not bugs: the remaining Latin in Arabic mode is data (coach, gym, tier and
+package names — "1 Day" and "1 Session" are names — specialties, a coach's
+message); the dispute lookups' empty 404s are `DisputeController` answering
+"no dispute"; the `workout-plan` 404 carries a body.
+
+**Deferred by owner decision: client gym areas.** `GET /api/gyms/{id}/areas`
+answers the client's gym page with an empty 404. `GymAreaController.list` can
+only return 200 or a bodied 404, so this is `OwnershipGuard` refusing the
+client, and the section silently stays empty. Owner, 2026-09-14: leave it.
+
+Verified: `./mvnw test` **431 unit, 0 failures** — 5 new in
+`DietPackageEligibilityCodeTest`, 2 in `QrPassDrawRaceTest`, both
+mutation-checked (removing the try/catch fails both race tests; a swapped code
+fails `noDietPackage`). `-Pit verify` **84 integration, 0 failures**, last run
+before the Diet code change. Frontend `tsc` 0, `vite build` 0, en/ar key sets
+identical modulo Arabic plural forms, call surface unchanged (406).
+
+Uncommitted, on top of the lists above — backend: `QrCredentialService`,
+`DietPackageEligibility`, `ClientDietPlanServiceImpl`,
+`ClientGroceryListServiceImpl`, `NutritionDtos`, `GroceryDtos`, **new**
+`QrPassDrawRaceTest`, `DietPackageEligibilityCodeTest`. Frontend: `QrPassCard`,
+`MyPasses`, `StarRating`, `Badge`, `VenueCard`, `CardRating`, `LanguageToggle`,
+`RouteFallback`, `index.css`, `types/index.ts`; client `Home`, `Explore`,
+`MyBookings`, `MyPackages`, `MyMemberships`, `Inquiries`, `Referrals`, `Perks`,
+`GymDetail`, `EditProfile`, `Diet`, `Grocery`; both locale files.
+
+### The signed-in coach pass, and what it fixed (2026-09-14)
+
+**How it was run** — as the client pass, with two changes worth copying. The
+owner signed in as a coach (user "Ahmed Tamer") in their own Chrome. The
+harness was loaded without pasting it:
+`(0, eval)((await import('/tools/ui-audit-harness.js' + '?raw')).default)` —
+Vite serves the file, and the eval returns `undefined`, so check
+`typeof window.__fl` rather than the return value. Seeded with the 13 static
+coach routes plus a 404 path; the crawl added `clients/12/profile` and
+`profile?section=certifications&certKind=NUTRITION` — **16 screens** at
+320 / 375 / 430 in English and Arabic, and dark at 375. Excluded
+`penalty-pay` (a pay screen) and `gyms/:id/tour`. No coach screen writes on
+mount (checked in source: every create/delete call sits in a handler), so
+nothing else needed excluding. Nothing was clicked.
+
+**Clean from the start:** no horizontal overflow anywhere, RTL everywhere, dark
+applied, no broken images, no API errors, no console errors, custom 404.
+
+**Fixed** — then the 11 affected screens were re-measured the same way: 0
+contrast failures in light or dark, 0 targets under 24px, 0 unlabelled
+controls; Arabic's remaining Latin is data.
+
+| Found | Cause | Fix |
+|---|---|---|
+| Earnings card on Home and Earnings, 4.21:1 | white `opacity-80` on `#007378` | `opacity-90` |
+| Required-field asterisk, 3.76:1 | `text-red-500` in `Fields.tsx` (every required `TextField`) | `text-red-600` — dark maps it to `#FCA5A5` |
+| Targets under 24px | "+ Add exercise", "Remove exercise", "Upload a nutrition certification" (Diet plans, Grocery lists), client phone link, certificate View / Remove, Refine (Hiring, Browse clients) | vertical padding, negative margin where layout mattered |
+| Unlabelled controls | template exercise name; certificate title and file; portfolio caption and file; Job board specialty, city and rating; Browse clients search | `aria-label` from existing keys |
+| English in Arabic mode | trend chart labels `Week 1`… came from `TrendBucketUtil` (also `Mon 14`, `Sep 2026`), and `LineChart` was passed `unit=" EGP"`; Job board "e.g. Alexandria" and "{r}+ stars"; Browse clients printed the raw gender | `useFormat().trendLabel` re-renders the server's labels, `LineChart` takes a `format` using `common.currency.egp` — **gym Revenue shares both and is fixed too**; keys `chart.weekN`, `coach.jobBoard.ratingAtLeast`; `gender.*` |
+| Browse clients avatar initial, 4.34:1 | `text-ink-500` on `bg-ink-100` | `text-ink-700` |
+
+Not bugs: "EN" is the language toggle naming English in English (by design);
+"Alexandria" on the profile is the coach's free-text city; client and
+certificate names are data. The server's trend labels are still English — the
+frontend translates the four shapes it knows and passes anything else through.
+
+Uncommitted, frontend: coach `Home`, `Earnings`, `Templates`, `DietPlans`,
+`GroceryLists`, `ClientDetail`, `Profile`, `JobBoard`, `BrowseClients`,
+`Clients`; gym `Revenue`; components `Fields`, `LineChart`; `lib/format.ts`;
+both locale files.
+
+### Owner decisions closed (2026-09-14)
+
+**1. A scanned package booking that is cancelled hands its session back.**
+New `ClientPackageService.returnSessionIfScanned(booking)`: a no-op unless the
+booking is on a session-count package and its own code is USED; otherwise +1,
+capped at what was bought. Called from all three paths that cancel a package
+booking — `cancelBooking` (client), `refundForCoachCancellation` (coach) and
+`SuspensionCascadeService`. (`CashPaymentService.rejectSession` cancels only
+pending-cash bookings, never package ones.) Because the hand-back comes first,
+`PackageCancellationServiceImpl.decide` is unchanged: after a late cancel,
+RETURN leaves the package whole and CONSUME takes exactly one, scanned or not.
+The capped +1 now lives on `ClientPackage.returnOneSession()`, shared with the
+missing-plan refund in `PenaltyServiceImpl`, which had its own copy. Scan
+points (+5) are not reversed — the decision was about the session.
+
+**2. `qr_credentials` retention is 7 days.** `QrCredentialSweeper.RETENTION_DAYS`
+(now public) — USED codes and anything a scan event or a rotation points at are
+still kept at any age. `QrCredentialPurgeIT` reads the sweeper's constant and
+pins it at 7.
+
+**3. `/coach/browse-clients` is relinked**, from a "Browse clients" link in the
+My Clients header, and its findings fixed (table above). It remains the only
+caller of `GET /api/clients/search` (COACH_OR_GYM), which lists every client
+by name and gender — the owner chose to keep it.
+
+**Tests — 8 new, each mutation-checked** (rule broken, only its IT class run,
+file restored and the tree's diff stat compared):
+
+| Rule | Broken how → caught by |
+|---|---|
+| client cancel hands back | call removed → `clientCancelAfterScanHandsSessionBack`, `lateCancelAfterScanConsumesOnce`, `lateCancelAfterScanReturnedTakesNothing` |
+| coach cancel hands back | call removed → `coachCancelAfterScanHandsSessionBack` |
+| suspension cascade hands back | call removed → `suspensionCascadeAfterScanHandsSessionBack` |
+| only a scanned booking | `existsUsedByBookingId` guard removed → `clientCancelUnscannedReturnsNothing` |
+| capped at purchased | cap removed → `handBackCappedAtPurchased` |
+| 7-day retention | constant back to 30 → `tenDaysRevokedIsPurged` |
+
+Verified: `./mvnw -Pit verify` **431 unit + 92 integration, 0 failures**.
+
+Uncommitted, backend: `ClientPackage`, `ClientPackageService`,
+`ClientPackageServiceImpl`, `BookingServiceImpl`, `SuspensionCascadeService`,
+`PenaltyServiceImpl`, `PackageCancellationServiceImpl` (comment),
+`QrCredentialSweeper`; tests `PackageSessionReservationIT` (+7),
+`QrCredentialPurgeIT` (+1); `frontend-call-surface.json` regenerated (406
+triples, no change from the last snapshot).
+
+### The signed-in gym pass, and what it fixed (2026-09-14)
+
+**How it was run** — as the coach pass. The owner signed in as the Gold's Gym
+manager. Seeded with the 10 static gym routes, both Coaches tabs
+(`?tab=hiring`, `?tab=sessions`) and a 404 path — 13 screens at 320 / 375 /
+430 in English and Arabic, and dark at 375 — then a non-roster coach
+(`coaches/1`, `coaches/1/bookings`) and a roster coach (`coaches/4`, Patrick
+Jane, and its bookings) in runs of their own: **17 screens**. Coach 4's id came
+from pressing Bookings on My Coaches — navigation only. Excluded `penalty-pay` and `tour`. No gym screen writes on mount: every
+create call sits in a handler, none calls a QR API, and Attendance only reads.
+8080 was still the 12:47 process; none of the changes it lacks touches a gym
+screen.
+
+**Clean from the start:** overflow, RTL, dark, images, API errors, console
+errors, the 404.
+
+| Found | Cause | Fix |
+|---|---|---|
+| Home's Day / Week / Month pills read `period.DAY`, `period.WEEK`, `period.MONTH` — **in both languages** | `PeriodPills` rendered the key without `t` | `t(periodLabel(p))` |
+| Revenue card on Home and Revenue, 4.21:1 | white `opacity-80` on `#007378` | `opacity-90` |
+| Browse coaches avatar initial, 4.34:1 | `text-ink-500` on `bg-ink-100` | `text-ink-700`; the same pair on Sessions' "full" chip too |
+| Targets under 24px | Refine (Browse coaches), Remove (My coaches), the phone link on a coach's page | vertical padding with negative margin |
+| Unlabelled controls | Browse coaches search, city, specialty; My coaches' confirm-cancel ✕, an icon-only button | `aria-label` |
+| English in Arabic mode | Memberships "Cash Payments"; Attendance "of" and "N signups"; Browse coaches "· Online available" and "e.g. Alexandria"; Sessions "Locked — within Nh of start"; Packages "N sessions" / "N days access" | existing keys `coach.packages.cashPayments`, `gym.home.signups`, `client.coachDetail.onlineAvailable`, `client.packagePay.sessionCount` / `daysAccess`; new `gym.attendance.of`, `gym.sessions.lockedWithin` |
+
+**Fixed by code, not seen on screen** (this account's data never rendered
+them, but they are the same shape as the measured ones): View registrants and
+Deactivate (Classes), Deactivate (Packages, Memberships), Browse coaches and
+Close (Positions) — all 16px-tall text buttons, now padded.
+
+Not a bug: `coaches/1/bookings` answered `GET /api/bookings/coach/1` with an
+empty 404. Coach 1 is not on this gym's roster, OwnershipGuard admits a gym
+only to its affiliated coaches (`affiliatedGymOperates`), and the bookings tab
+is linked only from My Coaches — the URL was seeded by hand. The harness
+counts `coaches/:id` as one pattern, so a roster coach's pages had to be
+opened separately.
+
+Also: My Coaches joined specialty names with a hard-coded `', '`; it now uses
+`common.listSeparator`, as Browse coaches already did.
+
+Re-measured afterwards — the 12 non-404 screens, plus coach 4's page and
+bookings after the phone-link fix: 0 contrast failures in light or dark, 0
+targets under 24px, 0 unlabelled controls, coach 4's bookings 200. The remaining Latin in
+Arabic is data — coach and gym names, class titles (HIIT), tier names
+("1 Day"), specialty names, the city.
+
+Verified: `tsc` 0, `vite build` 0, en/ar key sets identical, call surface
+unchanged (406). No backend change, so the 431 + 92 above still stand.
+
+Uncommitted, frontend: gym `Home`, `Revenue`, `BrowseCoaches`, `MyCoaches`,
+`CoachDetail`, `Memberships`, `Attendance`, `Sessions`, `Classes`, `Packages`,
+`Positions`; both locale files.
+
+### The signed-in admin pass, and what it fixed (2026-09-14)
+
+**How it was run** — as the other three. The owner signed in as admin and had
+restarted 8080 at 14:28, from current sources: `target/classes` was rebuilt
+two seconds before start, and `javap` shows `QrCredentialSweeper.RETENTION_DAYS
+= 7`, so the mutation-check run that last compiled 30 left nothing stale.
+Seeded with all 20 static admin routes and a 404 path — **21 screens** at the
+three widths, both languages, and dark at 375. No admin screen writes on mount
+(approve, reject, create, regenerate, delete and suspend all sit in handlers),
+so nothing was excluded. Admin is English-only by owner decision, so the Arabic
+readings were ignored.
+
+**Clean from the start:** overflow, broken images, API errors, console
+errors, the 404, dark applied.
+
+| Found | Cause | Fix |
+|---|---|---|
+| Dashboard "Total revenue", 4.21:1 | white `opacity-80` on `#007378` | `opacity-90` |
+| Required asterisk on Create Admin, 3.76:1 | `PasswordField` carries its own copy of the marker in `text-red-500` — the `Fields.tsx` fix from the coach pass never reached it. Same copy in `TrainingHistoryEditor` and twice in `RegisterCoach` | `text-red-600` in all four. `PasswordField`'s strength label was also red-500 / amber-500 / teal-600 (3.76 / 2.15 / 3.74:1 on white) → `text-red-600` / `text-amber-700` / `text-brand` |
+| Chips at 4.34:1 | `text-ink-500` on `bg-ink-100`: the Documents "All" tab, the QR codes EXPIRED status | `text-ink-700` |
+| Targets under 24px | Users: Refine, Suspend account. Documents: View document, Approve, Reject. Specialties: Rename, Deactivate. Session-count options: Edit, Deactivate. Promo codes: Deactivate | vertical padding, negative margin where layout mattered |
+| Unlabelled control | the Users search | `aria-label` |
+
+**Fixed by code, not seen on screen** (same shapes, not rendered by this
+data): the Users suspend-reason textarea; the inline edit inputs and their
+Save / Cancel on Specialties and Session-count options; Loyalty perks'
+Deactivate; "Inactive" labels and inactive item names in `text-ink-400`
+(2.56:1) → `text-ink-500` on Specialties, Session-count options, Promo codes
+and Loyalty perks.
+
+The `PasswordField` and `RegisterCoach` changes also land on the signed-out
+screens (login, the three sign-ups, reset password).
+
+Re-measured afterwards, the 9 affected screens: 0 contrast failures in light or
+dark, 0 unlabelled controls, and one target still short — Session-count
+options' "Edit" was 22px *wide* once it was 32px tall. Horizontal padding
+added; measured in the page afterwards at 30×32 (Deactivate 62×32, Reactivate
+61×32).
+
+Verified: `tsc` 0, `vite build` 0, no locale or API change.
+
+Uncommitted, frontend: admin `Dashboard`, `Users`, `Documents`, `QrCodes`,
+`Specialties`, `SessionCountOptions`, `PromoCodes`, `LoyaltyPerks`; components
+`PasswordField`, `TrainingHistoryEditor`; auth `RegisterCoach`.
+
+### Checklist 11–13, admin click-through — view-only presses (2026-09-14)
+
+**How it was run.** Same admin sign-in, owner's Chrome. An inline probe (not
+saved to `tools/` yet) loaded each case into a fresh 430px iframe and wrapped
+that iframe's `fetch` so any non-GET `/api` call is refused and recorded. It
+then pressed only controls that change the view, recording for each press: DOM
+change, path, API calls and statuses, toast, `role=alert` text, console errors,
+blocked writes. Controls were classified from source first. Suspend account,
+Rename and Edit only open a form. "Where you're signed in" only expands, and
+sign-out-everywhere sits behind a confirm. **16 cases, 64 presses.** Poll
+with an instant read, not an in-page wait: the tab is hidden, Chrome throttles
+its timers, and a 25s in-page loop overran the 45s tool limit twice.
+
+**Every press did something; 0 blocked writes, 0 API errors, 0 console
+errors.** Covered:
+- Dashboard: the period pills (each refetches metrics), the sessions toggle,
+  all 19 quick links (each lands on its screen, right heading), Go back, and all
+  7 bottom-nav tabs.
+- Users: Refine, search, the suspend modal open → Cancel.
+- Documents: its tabs and View document.
+- QR codes: the four filters, Scan history, both tabs.
+- Promo codes: discount type, the scope select, Usage stats.
+- The rest: Perks scope, Top performers tabs, the Gym tours gym picker, Create
+  Admin show/hide password, Specialties Rename → Cancel, Session-count Edit →
+  Cancel.
+
+Doubled GETs are StrictMode.
+
+**Found, and fixed later the same day ("Admin findings fixed"): modals were
+invisible to assistive tech, app-wide.** Only `ErrorModal` was a dialog
+(`role="alertdialog"`, `aria-modal`, label). These had no role, no
+`aria-modal`, no Escape and no focus handling:
+- `ConfirmModal` (4 screens)
+- `PromptModal` (15; it did autofocus its input)
+- `RejectionModal` (2)
+- `CertModal` (3)
+- 34 hand-rolled `fixed inset-0` overlays: 25 in page files and 9 in shared
+  components, the Users suspend modal among them. This note first said 16,
+  which counted page files, not overlays.
+
+**Not pressed:** Hero-slide "Replace" opens a file picker. Documents, QR
+codes, Reviews, Disputes and Class issues report failures inline and have no
+success toast. Their writes are consequential (approvals, refunds,
+suspensions, QR codes), and the owner left them out — next section.
+
+### Checklist 11–13, admin writes (2026-09-14)
+
+**Scope the owner approved:** invalid submits, throwaway rows, off-and-on
+toggles. Left out unless the owner names test data: approve/reject, dispute
+refunds, suspension, QR regenerate/revoke, creating an admin, hero slides, gym
+tours. Same probe, except the `fetch` guard let through only each screen's own
+create and toggle calls. Every row was checked in `deeebb` afterwards.
+
+| Screen | Blank submit | Bad input | Throwaway create → deactivate | Off → on |
+|---|---|---|---|---|
+| Specialties | stopped by the browser's required check, no request | whitespace → 400 banner; `Yoga` → 409 banner | specialty 14 → both toasts | Padel Conditioning (4) → both toasts |
+| Session-count options | browser check | `8` → 409 banner | option 97 (id 10) → both toasts | — |
+| Promo codes | browser check | `VERIFY25` → 409; coach 999999 → 404; discount 0 → 400 | `ZZAUDIT0914` (id 2), expiry 2026-12-31 → both toasts | VERIFY25 → both toasts |
+| Loyalty perks | browser check | whitespace name → 400; coach 999999 → 404 | perk 2 → both toasts | — |
+| Create Admin | browser check on all three fields | not tried — Claude types no passwords | — | — |
+
+**Left in the database:** four inactive throwaway rows — specialty and perk
+`ZZ Audit Test 0914`, promo `ZZAUDIT0914`, session-count option 97. No delete
+endpoint exists. Padel Conditioning and VERIFY25 are active again. No bad
+input saved a row.
+
+**Found:**
+1. **Validation errors read as code**: "name must not be blank",
+   "discountValue must be greater than 0.0".
+   `GlobalExceptionHandler.handleValidationFailure` joins the field name to the
+   default message, and none of the 57 bean-validation constraints (9 files)
+   has a message of its own. Any screen that shows `ApiError.message` shows
+   this; 66 page files do.
+2. **A promo code dies a day early.** The date field sends midnight at the
+   *start* of the picked day, `PromoRedemptionServiceImpl` refuses a code once
+   `expiresAt` is before now, and the list says "Expires 12/31/2026". VERIFY25
+   is the same.
+3. **No upper bound on a percentage discount.** `PromoCodeServiceImpl.create`
+   accepts 150%. `computeDiscount` clamps to the price, so it means "free",
+   not a negative price. Read in source, not tried.
+4. The modal semantics above.
+
+**Polling a hidden tab:** in-page waits built on `setTimeout` are throttled
+there, and a case took minutes. Waits built on `MessageChannel` are not
+throttled.
+
+### Admin findings fixed (2026-09-14)
+
+**Owner decisions, the same day:** validation errors get plain-English
+messages in the backend; a promo code's expiry date is its **last valid
+day**; fix first, then run the other roles' click-through.
+
+1. **Validation wording (backend).** All 58 bean-validation constraints now
+   carry a sentence ("Choose a time slot.", "A discount must be more than
+   0."). A grep found 57; the new test found the 58th,
+   `PayPenaltyRequest.paymentMethod` in `PenaltyController`.
+   `GlobalExceptionHandler.handleValidationFailure` returns the sentences in
+   field order, joined by a space, with no field names.
+   - **New** `ValidationMessageCoverageTest` scans every class for a
+     constraint left on its default message, with a floor of 57 so an empty
+     scan cannot pass.
+   - `ErrorStatusContractTest` and `RequestValidationIT` now assert the
+     sentences.
+   - The messages are English, so Arabic screens still get English from the
+     server, as with every other server error.
+2. **Promo expiry.** The admin form now sends `<date>T23:59:59`; it used to
+   send `toISOString()`, the start of the day.
+   - **New** `phase_at_promo_expiry_last_valid_day.sql` moves midnight-exact
+     expiries to 23:59:59 for codes no client owns. Referral welcome codes
+     expire at now() + N days and are untouched.
+   - Data only, and re-runnable.
+   - **Applied to `deeebb`**: 2 rows (VERIFY25, ZZAUDIT0914), both now
+     2026-12-31 23:59:59.
+3. **Percentage cap.** `PromoCodeServiceImpl.create` refuses a PERCENTAGE
+   discount above 100 with a 400, before any lookup. The form's discount field
+   has `max=100` for percentages. **New** `PromoPercentCapTest` (3 tests).
+4. **Modals are dialogs.** **New** `components/Dialog.tsx`:
+   - `role="dialog"` (or `alertdialog`), `aria-modal`, and `aria-label` from
+     the visible title.
+   - Focus moves in (an autoFocus field keeps it) and returns to the opener;
+     Tab stays inside.
+   - Escape calls `onClose`, which is left off where the dialog must be
+     answered with a button, or while it is busy.
+   - `ErrorModal`, `ConfirmModal`, `PromptModal`, `RejectionModal` and
+     `CertModal` use it, and so do all **34** hand-rolled overlays. The earlier
+     count of 16 was page files only.
+   - `CertModal`'s hard-coded "← Back" is now `common.back`.
+
+**Verified:**
+- **Backend tests:** `./mvnw -Pit verify` gives **435 unit + 92 integration,
+  0 failures**.
+- **Mutation checks:** one background run broke all three rules, then
+  restored the files from backups, compared byte for byte:
+  - field-name prefix put back → `speaksInSentences` fails
+  - cap disabled → `overAHundredPercentRefused` fails
+  - one message stripped → `everyConstraintCarriesItsOwnMessage` fails
+- **Frontend:** `tsc` 0, `vite build` 0, no `fixed inset-0` overlay left
+  outside `Dialog`. Call surface unchanged (no API change).
+- **In the owner's Chrome, with writes blocked:**
+  - Users suspend modal: dialog role, `aria-modal`, label, focus into the
+    reason field, Tab and Shift+Tab wrap, Escape closes, focus returns to
+    "Suspend account".
+  - QR scan history: a backdrop click closes it, a click inside does not,
+    Escape closes it, focus returns to its trigger.
+  - Promo codes: 150% is stopped by the browser with no request; a create
+    sent `expiresAt: "2026-12-31T23:59:59"` (blocked, nothing saved).
+- **Two `Dialog` bugs** were caught by the first browser pass, then fixed and
+  re-verified: the opener was recorded after an autoFocus field had already
+  moved focus, and `onClick` was declared but never passed through.
+- **The new wording, live.** The owner restarted 8080 at 19:33:58, from
+  classes compiled 4 seconds earlier. `javap` shows none of the three mutants
+  from the mutation run survived into them. From the signed-in client
+  session, two requests validation rejects before anything runs:
+  - `POST /api/promo-codes/validate` with a blank code →
+    `400 Enter a promo code.`
+  - `POST /api/bookings` with no slot and no session type →
+    `400 Choose a time slot. Choose in person or online.`
+  - **Not seen live:** the 400 for a percentage over 100%. It needs an admin
+    session; `PromoPercentCapTest` covers it.
+
+**Found, not fixed:** English hard-coded into screens that are shown in
+Arabic.
+- `ClassRatingPopup`: "Your review will be posted for …", "You've already
+  reviewed this gym…", "the gym and {coach}".
+- `PendingAssignments`: the assign-coach title joins with a hard-coded
+  " for ".
+
+Neither appears until a class ends or a package waits for a coach, so no role
+pass saw them.
+
+**Uncommitted, on top of the lists above.**
+- **Backend:**
+  - `GlobalExceptionHandler`, `PromoCodeServiceImpl`, `PenaltyController`
+  - DTOs `BookingDtos`, `HealthDtos`, `LoyaltyDtos`, `MembershipDtos`,
+    `PackageDtos`, `PaymentDtos`, `PromoDtos`, `RatingDtos`, `SpecialtyDtos`
+  - tests `ErrorStatusContractTest`, `RequestValidationIT`
+  - **new** `ValidationMessageCoverageTest`, `PromoPercentCapTest`,
+    `phase_at_…sql`
+- **Frontend:**
+  - **new** `components/Dialog.tsx`
+  - components `ErrorModal`, `ConfirmModal`, `PromptModal`, `RejectionModal`,
+    `CertModal`, `ClassRatingPopup`, `GymClassPrompt`, `PostSessionPrompt`,
+    `PenaltyChargesList`, `NotificationBell`, `RescheduleWidget`,
+    `PackageRequestActions`
+  - admin `Coaches`, `Documents`, `Disputes`, `PenaltyAppeals`, `Users`,
+    `QrCodes`, `PromoCodes`
+  - coach `GroceryLists`, `DietPlans`, `MyBookings`
+  - gym `PendingAssignments`, `Classes`
+  - client `Waitlist`, `CoachDetail`, `MyBookings`, `Health`, `Grocery`,
+    `GymDetail`, `Diet`
+
+### Checklist 11–13, client click-through, view-only presses (2026-09-14)
+
+**How it was run.** The owner signed in as the client (user 31) in their own
+Chrome. This time the probe was generic rather than hand-written cases:
+- Each screen loads in a fresh 430px iframe, with `fetch` wrapped so every
+  non-GET `/api` call is refused and recorded.
+- Every visible button and tab is pressed, unless its label matches a skip
+  list of write verbs.
+- Every in-app link is clicked once, from the first screen that shows it.
+- A dialog that opens is closed with Escape, and the result recorded.
+- Seeds: the 16 static client routes. The crawl added a coach page, a gym
+  page, the slot picker and Explore's tabs.
+- Excluded: the pay, class-pay, package-pay, booking-confirmed, confirm, tour
+  and passes screens.
+
+**An incident, and what to copy from it.**
+- **What happened.** The skip list matched "EN" but not the language toggle's
+  "العربية" button. Pressing that on Profile set `fitlink-lang` to `ar`, which
+  the owner's own tab shares.
+- **Consequence.** Every screen after it ran in Arabic, where an English skip
+  list recognises nothing: Edit profile, the slot picker, Explore's tabs, a
+  coach page and a gym page. On Edit profile the Arabic Save buttons were
+  pressed.
+- **Why no harm was done.** The `fetch` guard refused all four writes (city,
+  goals, the inquiry toggle, save). Nothing reached the server, and the
+  language was set back to English at once.
+- **The rerun** skips everything inside the `Language` group. After every
+  press it checks language and theme, and restores them if either moved.
+- **Rules to copy:** skip a control by what it is, not only by its words, and
+  keep the write guard on even in a "view-only" run.
+
+**Result: 23 screens, no defects.**
+- Every button, tab and link responded, with no console errors. No write was
+  attempted, except the Arabic Save presses above.
+- The only load errors are the known ones: the dispute lookups answering
+  "none" with an empty 404, `workout-plan`'s 404 with a body, and
+  `/api/gyms/7/areas` (deferred by the owner).
+- Every "no visible effect" entry is either a tab that was already selected,
+  or "Go back" in a freshly opened frame with no history.
+
+**Found by reading source during the run:** Edit profile's "Added {name}" and
+"{name} is already in your list." toasts are hard-coded English. This is a
+third copy finding, alongside the two under "Admin findings fixed".
+
+### Checklist 11–13, client writes (2026-09-14)
+
+**Scope the owner approved:** invalid submits, undoable round-trips, opening
+My passes, and anything else except bookings, purchases, payments,
+cancellations, ratings, disputes, reschedules, perk and credit redemption,
+and signing out. Same probe style; each case let through only its own calls.
+Client profile 2 (user 31) was read in `deeebb` before and after.
+
+| Case | Result |
+|---|---|
+| Health metric, 5 kg / 20 cm | 400 banner "Height must be between 50 and 270 cm. Weight must be between 20 and 500 kg.": the new wording, live on a screen. 0 metrics before and after |
+| Health note, blank | stopped by the browser's required check, no request |
+| Edit profile | block inquiries → reopen → Save City (unchanged, empty) → Save Fitness Goals (unchanged, none): a toast each time. Inquiries open, city empty, 0 goals, as before |
+| Coach 6 → Packages → Buy (not bought) | dialog "Buy this package?"; code ZZNOPE → validate 200 → "Promo code not found."; Escape closes it, focus back on Buy. No purchase call, no redemption |
+| My passes | a pass was drawn (a `qr_credentials` row at 19:52:51) and its QR image rendered; one "New code" button |
+| Notifications | opening the panel marked all read (200; there were 0 unread). The panel is a labelled dialog; Escape closes it and returns focus to the bell |
+| Diet and grocery requests, grocery item tick | not possible for this account: "None of your packages include a diet plan", and no list with items |
+
+**Found and fixed: a dialog opened with focus on a destructive button.**
+- **The problem.** `Dialog` focused its first control. The notifications
+  panel's first control is "Clear all", so one Enter after opening would have
+  deleted every notification.
+- **The rule now.** It focuses a control marked `data-autofocus`, or else the
+  dialog itself. An autoFocus field (the suspend reason, `PromptModal`'s
+  input) still keeps focus.
+- **Verified in the browser:** the bell and the buy dialog both open with
+  focus on the dialog, and Escape returns focus to what opened it. `tsc` 0,
+  `vite build` 0.
+
+**A gap in the probe, to close before the next run.**
+- **The gap.** The `fetch` guard is installed after the iframe's `load`
+  event, so a request made while a screen mounts escapes it. My passes drew
+  its pass unrecorded.
+- **Why it was harmless here.** Drawing a pass was approved, and earlier
+  source reads found no other screen that writes on mount.
+- **The fix for next time.** Install the guard before the app's scripts run:
+  poll the iframe until its new document exists, then wrap `fetch`.
+
+**Not done:**
+- **Waitlist join and leave:** no full slot to join.
+- **Responding to a coach inquiry, connecting Strava or Fitbit:** both act on
+  someone else's behalf or outside the app, so they were left for the owner.
+- **A workout log:** it would add a permanent entry to the owner's history.
+
+Uncommitted, frontend, on top of the lists above: `components/Dialog.tsx`
+(the focus rule).
+
+### Checklist 11–13, coach click-through, view-only presses (2026-09-15)
+
+**How it was run.** The owner signed in as the coach Ahmed Tamer (user 18,
+coach profile 1, independent). Same generic probe as the client pass, with
+its two lessons applied:
+- The `fetch` guard now goes in before the app's scripts run. The probe polls
+  the iframe until its new document exists, then wraps `fetch`. All 14 screens
+  report the guard in place while the document was still `loading`.
+- Controls inside the `Language` group are skipped by container, and language
+  and theme are checked and restored after every press. Neither moved.
+
+Seeds were the 12 static coach routes. The crawl added a client's profile
+(`clients/12/profile`) and `profile?section=certifications&certKind=NUTRITION`.
+Excluded: `penalty-pay`, `tour`, `qr`.
+
+**Result: 14 screens, no defects.**
+- No load errors, no console errors, no write on load.
+- No pressed control opened a dialog: every dialog opener is behind a skipped
+  write label.
+- Every flagged item is a false positive: a tab that was already selected
+  ("Upcoming", "Open positions"), a control gone after an earlier press on the
+  same screen, or "Build a template", which only moves focus to the name
+  field.
+
+**Found by reading source: coach package create validates almost nothing.**
+- `CoachPackageServiceImpl.save` checks only that a session count or duration
+  is present. Price, name and positive counts go unchecked, and a missing
+  `packageType` throws inside `PackageType.valueOf` (a 500).
+- The form's price field has `min={0}`, so a coach can create a **0 EGP**
+  package from the screen today.
+- Through the API, a negative price, a blank name, or zero sessions and days
+  would also save.
+- Not tried, since it would put a live package in front of clients. Whether a
+  free package is ever legitimate is the owner's call.
+
+### Checklist 11–13, coach writes (2026-09-15)
+
+**Scope the owner approved:** invalid submits, throwaway and undo, saving
+unchanged, and anything else except money and other people. Off-limits:
+- cash payment decisions, completing or cancelling bookings, reschedules,
+  package cancellation decisions
+- declining a client's diet or grocery request, invitation replies, job
+  applications, sending inquiries
+- penalty pay, redeem or appeal; QR verification
+- deleting certificates or portfolio items; signing out
+
+**How it was run.** Same probe, each case letting through only its own calls.
+Pricing and working-hours saves were let through only if the request body
+exactly matched what was stored. Coach profile 1 was read in `deeebb` before
+and after.
+
+**Left out on purpose:**
+- **Hard deletes of test data I created** (template delete, slot cancel):
+  Claude does not delete data.
+- **A throwaway slot:** it would stay live and bookable.
+- **Session notes, metric annotations and workout plans:** each touches a
+  client's record.
+
+| Case | Result |
+|---|---|
+| Packages | blank → browser: name and price required; 0 sessions → "must be greater than or equal to 1"; valid → 201 "Package created" |
+| Throwaway package | `ZZ Audit Test 0915`, 999 EGP, id 9. The run could not find its Deactivate button: the list sits in the collapsed "Your packages" section, and the probe only opened toggles marked `aria-expanded="false"`. It was live about 2 minutes, then deactivated through the app's own `PATCH /api/packages/9/deactivate` from the coach session (200). Now inactive |
+| Workout template | blank name → browser. The throwaway saved (201 "Template created"), **with an exercise whose name is empty** — see findings |
+| Diet and grocery templates | not testable: "Diet plans aren't unlocked yet" (no approved nutrition certification) |
+| One-off slot 10:00–09:00 | "End time must be after start time.", no request |
+| Save Pricing, unchanged | body `1=200, 3=100, 5=50`, as stored → 200 "Pricing saved". The same in the database |
+| Save working hours, unchanged | body = the two Monday rows → 200 "Working hours saved — slots generated". The rows were rewritten with new ids and identical values; still 64 future slots, the latest id still 539 |
+| Job offers | Open → Blocked: "Profile saved" each time, `block_job_offers` true again |
+| Save Profile | disabled, correctly: training history is required and this coach has none; the editor says "Add at least one place — this is what your years of experience are based on." |
+| Save Specialties, none picked | disabled; no message says why |
+| Notifications | focus on the panel, Escape closes it, focus back on the bell |
+
+**Everything else matched the before snapshot:** bio, city, experience,
+minimum notice and workout logging unchanged; packages 1, 2 and 8 untouched;
+no specialties.
+
+**Left in the database:** inactive package 9 and workout template
+`ZZ Audit Test 0915`. Templates can be deleted since 2026-09-15; removing it is
+the owner's call.
+
+**Found — 1 to 4 fixed 2026-09-15 (next section); 5 still open:**
+1. **Coach package create validates almost nothing** (above): a 0 EGP package
+   can be created from the screen.
+2. **Workout templates:**
+   - An exercise with a blank name saves: the form doesn't require it, and
+     `WorkoutTemplateServiceImpl` checks no names at all.
+   - There is no way to delete a workout template.
+3. **`CollapsibleSection` has no `aria-expanded` or `aria-controls`**, so a
+   screen reader cannot tell an open section from a closed one. It is used
+   across every role.
+4. **Low: the job-offers toggle can clear a profile.**
+   - `handleSetBlockJobOffers` sends the whole profile (bio, city, training
+     history, experience) from screen state.
+   - Its buttons are not disabled while the profile loads, so a tap in that
+     first moment would send empty values.
+   - The data rule this guards is the same one that makes training history
+     required.
+5. **Low: Save Specialties is silently disabled** with nothing picked.
+
+**The probe guard held:** all 14 view-only screens and every write case had
+`fetch` wrapped before the app's scripts ran.
+
+### Coach findings fixed (2026-09-15)
+
+The owner said to fix all four.
+
+1. **Package create validates.**
+   - `CreateCoachPackageRequest` serves the coach's own create and the gym
+     placing one for its coach.
+   - Name required, at most 150 characters.
+   - Type required and `SESSION_COUNT|TIME_BASED`. A missing type used to be a
+     500 from `PackageType.valueOf`.
+   - Session count and days must be positive.
+   - **Price required and above 0**, at most 8+2 digits (`numeric(10,2)`).
+     Decided on the owner's "fix it": a package is always sold, and free
+     access is what a 100% promo code is for.
+   - Both price fields, coach and gym `Packages`, are `min="0.01"`.
+2. **Workout templates.**
+   - **Validation.** `CreateTemplateRequest` requires a name and at least one
+     exercise, and cascades `@Valid` into `ExerciseItem`: name required (at
+     most 150), sets and reps ≥1, rest ≥0, notes at most 500. Names are
+     trimmed. The form's exercise name is `required`.
+   - **Plans are unchanged.** `ExerciseItem` is shared with workout plans, but
+     `CreateWorkoutPlanRequest` does not cascade into it. Not checked:
+     whether `BookingWorkoutPlan` can send blank rows.
+   - **Delete.** `DELETE /api/coaches/{id}/workout-templates/{templateId}`
+     answers 204. Only `template_exercises` references the table (checked in
+     `deeebb`), and plans are copies, so no client's plan changes. Each
+     template card has a Delete button with a `ConfirmModal`.
+   - **`OwnershipGuard` needed a case.** It knew `templateId` only under diet
+     and grocery templates and refused anything else, so every delete would
+     have been refused. `workoutTemplateOwnedBy` added.
+   - **Found while there and fixed: apply-template ignored whose template it
+     was.** The id travels in the body, which `OwnershipGuard` never reads,
+     and the service used `findById`, so a coach could apply any coach's
+     template to their own session. It now goes through `findOwned`, which
+     answers 409 "This template doesn't belong to you." as diet templates do.
+   - **Copy.** The card's "N exercises" and "Ns rest" were hard-coded English.
+     They are now `exerciseCount` (Arabic has all six plural forms) and
+     `restShort`.
+3. **`CollapsibleSection`**
+   - `aria-expanded` added.
+   - `aria-controls` via `useId`, set only while open (the panel is not
+     rendered when shut). The chevron is `aria-hidden`.
+   - Every role gets it. The harness only opened toggles marked
+     `aria-expanded="false"`, so a re-run now reaches sections it used to
+     skip, such as "Your packages".
+4. **Job-offers toggle**
+   - **It was worse than recorded.** `updateProfile` writes every field it is
+     sent, and the old call sent `trainingHistory: []`. A tap before load
+     would have *emptied* training history.
+   - **It now sends the stored profile** (`bio`, `city`,
+     `experienceDescription`, `minNoticeHours`) with only `blockJobOffers`
+     changed, and omits `trainingHistory` so the server leaves it alone.
+   - The buttons are disabled until the profile loads.
+   - Intended side effect: the toggle no longer saves unsaved edits from the
+     Profile form.
+
+**Tests:**
+- **New `it/CoachCatalogueIT`, 6 tests:**
+  - a free package is 400
+  - a package with no type is 400
+  - an unnamed exercise is 400, and nothing is saved
+  - the owner's delete is 204
+  - another coach's delete is 404 (the guard)
+  - another coach's apply is 409
+- **Support:** `Fixtures.tokenForCoach` and `IntegrationTestBase.delete`
+  added.
+- **Mutation-checked:** the guard query was loosened, apply put back on
+  `findById`, `@Valid` removed, and the price and type constraints removed.
+  5 of the 6 failed; the owner's delete is the positive case. Sources were
+  restored and recompiled.
+- **Full run:** 435 unit + 98 integration, 0 failures. `tsc` and `vite build`
+  clean. Call surface 407 (the new DELETE). A `SECURITY_ENDPOINT_AUDIT.md` row
+  was added (320 endpoints).
+
+**Not seen in a browser.** Chrome was signed out, and 8080 (started 14:28 on
+2026-09-14) predates all of this. After a restart:
+- the Delete button and the new messages work
+- `ZZ Audit Test 0915` can be deleted from the screen, if the owner wants it
+  gone
+- `aria-expanded` can be checked on any section
+
+**Still open from the coach pass:** 5, Save Specialties is silently disabled.
+
+**Uncommitted, added by this:**
+- **Backend:** `WorkoutDtos`, `WorkoutTemplateController`,
+  `WorkoutTemplateService`, `WorkoutTemplateServiceImpl`,
+  `AccessLinkRepository`, `OwnershipGuard`, `PackageDtos`,
+  `it/support/IntegrationTestBase`, `it/support/Fixtures`,
+  `SECURITY_ENDPOINT_AUDIT.md` and `frontend-call-surface.json`. New:
+  `it/CoachCatalogueIT`.
+- **Frontend:** `components/CollapsibleSection`, `api/workouts`, both locale
+  files; coach `Templates`, `Profile` and `Packages`; gym `Packages`.
+
+### Checklist 11–13, gym (2026-09-16)
+
+**Set-up.** The owner signed in as the Gold's Gym manager (user 27, gym 7).
+8080 had been restarted at 15:07 that day, so the coach fixes above were live.
+The Postgres server on 5434 had not come back after a laptop restart. It is a
+Postgres.app server whose data lives in `~/Desktop/Fitlink`. It was started with
+`pg_ctl` using the options Postgres.app uses, and recovered cleanly.
+
+**The probe is now a file:** `fitlink--frontend/tools/ui-click-probe.js`. Its
+header says how to load and run it. Two things were learned while running it:
+- **The owner's tab is hidden during a run,** and Chrome clamps timers in a
+  hidden tab. The first run installed the `fetch` guard only once the frame's
+  document was `complete`. Every wait now uses `MessageChannel` turns, and
+  every screen after that reported `loading`.
+- **A scripted `click()` focuses nothing,** so "focus returned after Escape"
+  was a false failure. The probe now calls `focus()` before `click()`. With
+  that, the bell and the certification dialog both return focus.
+
+**View-only: 15 screens.** The 12 static routes, coach 1's page (from the
+crawl), and roster coach 4's page and bookings (seeded).
+- No load errors, no console errors, no write on mount.
+- Every link lands.
+- Refused as intended: `PATCH notifications/read` (Notifications) and
+  `PATCH /api/gyms/7` (Auto-assign), which showed "Could not save this
+  setting."
+- Every "no effect" was a false positive: an already-selected tab, "Go back" in
+  a fresh frame, or "Schedule a class" opening a section that was already open.
+- An incident: the probe pressed **Dark mode** on Profile, because the skip
+  rule matched only the exact label "dark". It put `fitlink-theme` back at
+  once, and the owner's tab stayed light. The skip rule now covers
+  "dark mode" and "theme".
+
+**Writes.** The owner approved all four tiers "and anything else on the gym
+pages". Left out anyway, with the reason:
+- **Permanent deletes** (tier Delete, Remove slot, cover photo): Claude does
+  not delete data.
+- **Money:** redeeming credit.
+- **Decisions that land on real people:** cash confirm or reject, removing a
+  coach, coach assignments, invitations.
+- **Signing out:** it would end the owner's session.
+
+Gym 7 was snapshotted before and after as per-row hashes
+(`scratchpad/gymw/snap.sql`).
+
+| Case | Result |
+|---|---|
+| New membership tier, blank | browser: name and price required |
+| New membership tier, **0 EGP** | **201: tier 7 created, free**. Deactivated through the app within a minute. See finding 4 |
+| Package for Patrick Jane: blank / 0 EGP / 0 sessions | browser: required / "≥ 0.01" (the 2026-09-15 fix, live) / "≥ 1"; no request |
+| Schedule class, end before start | "End time must be after start time.", no request |
+| Throwaway class `ZZ Audit Test 0916`, 30 Oct 10–11 | 201, class 16. Auto-assign gave it to Patrick Jane, who got **1 notification** |
+| Class 16 capacity 10 → 12 | 200 "Capacity updated" |
+| Class 16 capacity **0** | **500 "Something went wrong."** The database kept 12. Finding 3 |
+| Deactivate class 16 | dialog "Registered clients will be refunded in full and notified." with focus on the dialog → 200 |
+| Post position blank / 0 coaches | browser: required / "≥ 1" |
+| Throwaway position | 201, position 1; Close shows a dialog → 204. Live under a minute |
+| Edit details, business name blank | browser: required |
+| Edit details, Session Pricing, saved unchanged | 200 each; gym row and pricing hashes identical afterwards. The pricing toast says "Profile saved" |
+| **Coach Session Payout, Save Split unchanged (50%)** | **empty 404, toast "Request failed with status 404"**. Finding 2 |
+| Coach Assignment Manual → Auto-assign | 200 each; `auto_assign_coaches` true again, row hash identical |
+| Seat − / + on unbooked slot 457 (coach 4) | 1 → 2 → 1, 200 each, no toast |
+| Throwaway package for coach 4, 999 EGP | 201, package 10 → Deactivate → 200 |
+| Notifications | marked read (200, 0 unread); focus on the dialog, not on "Clear all" |
+
+**Left in the database:** tier 7 (0 EGP, inactive), class 16 (inactive),
+position 1 (closed), package 10 (inactive). Gym 7's 5 notifications are read,
+and coach 4 has one notification about class 16.
+
+**Findings — 1–5 fixed the same day (next section); the two in 6 are still open:**
+1. **Export PDF is broken, on gym Revenue and coach Earnings.** Both are
+   `<a href="/api/…/export">` opening a new tab. Sign-in is a bearer header,
+   which a link cannot send, so the server answers 401. Reproduced with a
+   header-less fetch. `api/client.ts` already has `requestBlob`, which sends
+   the header; the fix is a button that fetches the blob and saves it.
+2. **A gym cannot act on its own coach through `/api/gyms/{id}/coaches/{id}/…`.**
+   `OwnershipGuard.AFFILIATED_GYM_COACH_ROUTES` names availability,
+   working-hours, session-payments, package-clients and packages. It does not
+   name `session-share`, so Save Split gets an empty 404. It does not name
+   `remove` either, so My Coaches' Remove fails the same way (by code; not
+   pressed). The screen also shows the raw status text.
+3. **Class capacity 0 answers 500.** `PATCH /api/classes/{id}/slots` takes
+   `@RequestParam int totalSlots` with no lower bound, so the failure
+   surfaces as an unhandled error instead of a 400.
+4. **Membership tier create validates nothing.** `CreateMembershipTierRequest`
+   has no constraints, and the price field is `min={0}`, so a gym can create a
+   free tier. This is the same gap packages had until 2026-09-15; whether a
+   tier may be free is the owner's call.
+5. **Unnamed controls the 2026-09-14 layout pass could not see.**
+   - The schedule-class form's date, start, end, slots and price `<label>`s
+     are not tied to their inputs.
+   - The class capacity input has no name.
+   - The Sessions seat −/+ are icon-only buttons with no `aria-label`.
+6. **Low:**
+   - Schedule Class is silently disabled until every field is filled, like
+     Save Specialties.
+   - The Save Pricing toast says "Profile saved".
+
+**Uncommitted, added by this:** frontend `tools/ui-click-probe.js` (new).
+
+### Gym findings fixed (2026-09-16)
+
+The owner said "fix all five". For tiers: "should cost more than 1".
+
+1. **Export PDF** — a new `components/ExportPdfButton`.
+   - It fetches the file through `api.blob` (`requestBlob`, which sends the
+     bearer header), then saves it as `revenue-<period>.pdf` /
+     `earnings-<period>.pdf`.
+   - Failures show a toast: "Could not export the PDF."
+   - `gymsApi.revenueExportUrl` and `coachesApi.earningsExportUrl` became
+     `exportRevenue` / `exportEarnings`.
+   - `tools/extract-call-surface.mjs` now knows `api.blob` as a GET.
+     Otherwise both export calls would have silently dropped out of the
+     snapshot; the count is still 407.
+   - **Seen in the owner's Chrome on 5173,** with the save intercepted so
+     nothing was written: a 1,247-byte `application/pdf` came back with no
+     errors. Coach Earnings shares the component but was not opened (no coach
+     sign-in).
+2. **Save Split and Remove coach.**
+   - `"session-share"` and `"remove"` are added to
+     `OwnershipGuard.AFFILIATED_GYM_COACH_ROUTES`.
+   - Checked first: no `/api/coaches/{id}/…` route uses either name, so this
+     widens nothing on the coach's own routes.
+   - The services already refuse a coach who isn't on that gym's roster.
+   - Two new guard unit tests, one each way.
+   - `SECURITY_ENDPOINT_AUDIT.md` rows updated.
+3. **Class capacity 0.**
+   - `updateTotalSlots` refuses anything below 1 with a 400 "A class needs at
+     least 1 place." That check runs before the class lookup.
+   - Create had the same hole (`int totalSlots`, unchecked), so
+     `CreateClassScheduleRequest.totalSlots` is now `@Positive`.
+   - The capacity input's `min` is at least 1.
+4. **Membership tier validation.** `CreateMembershipTierRequest`:
+   - name required, at most 150
+   - **price required and more than 1 EGP** (`@DecimalMin("1.00",
+     inclusive = false)`), at most 8+2 digits — the owner's rule, stricter
+     than a package's "more than 0"
+   - duration required and positive
+   - description at most 1000
+
+   The form's price is `min="1.01"`.
+5. **Names.**
+   - The schedule-class form's six labels are tied to their inputs
+     (`class-name`, `class-date`, `class-start`, `class-end`, `class-slots`,
+     `class-price`).
+   - The capacity input is named "Total slots", and its hint is linked with
+     `aria-describedby`.
+   - The hint was hard-coded English and is now `gym.classes.capacityHint`.
+   - The seat −/+ read "Remove a seat" / "Add a seat". All of it is seen in the
+     browser.
+
+**Tests:**
+- **New `it/GymCatalogueIT`, 7 tests:**
+  - a 1 EGP tier is 400, and 1.01 is 201
+  - a tier with no name or duration is 400
+  - capacity 0 is 400, and the class keeps 10
+  - creating a class with 0 places is 400
+  - a gym sets its coach's share (200), and removes its coach (200, now
+    unaffiliated)
+  - another gym is refused both (404), and the coach stays affiliated
+- **Support:** `Fixtures.classSchedule` and `IntegrationTestBase.patch`
+  added.
+- **Mutation-checked:** the two allowlist entries, the capacity check, the
+  create `@Positive` and the tier constraints were all removed. 6 of 7 failed;
+  the refusal case holds either way. Sources were restored and recompiled.
+- **Full run:** 437 unit + 105 integration, 0 failures. `tsc` and `vite build`
+  clean.
+
+**Seen live after the owner restarted 8080 (15:52):**
+- **Tier at 1 EGP:** the browser stops it at "≥ 1.01". With the form's
+  validation turned off, the server answers 400 "A membership tier's price
+  must be more than 1 EGP." Nothing was created.
+- **Save Split, unchanged 50%:** 200. Its feedback is a two-second "saved"
+  state on the button, not a toast.
+
+**Not seen live:**
+- **Capacity 0:** the gym has no upcoming class whose capacity can still be
+  edited. A new throwaway class would notify Patrick Jane again, so it was not
+  made; `GymCatalogueIT` covers the 400 over HTTP.
+- **Remove coach:** not pressed, because it would act on a real coach.
+
+**Still open:** the two low items in 6 (Schedule Class silently disabled;
+the pricing toast says "Profile saved").
+
+**Uncommitted, added by this:**
+- **Backend:** `OwnershipGuard`, `ClassScheduleServiceImpl`, `ScheduleDtos`,
+  `MembershipDtos`, `it/support/Fixtures`, `it/support/IntegrationTestBase`,
+  `auth/web/OwnershipGuardAffiliatedGymTest`, `SECURITY_ENDPOINT_AUDIT.md`,
+  `frontend-call-surface.json`. New: `it/GymCatalogueIT`.
+- **Frontend:** `api/gyms`, `api/coaches`, gym `Revenue`, `Classes`,
+  `Sessions`, `Memberships`; coach `Earnings`; both locale files;
+  `tools/extract-call-surface.mjs`. New: `components/ExportPdfButton`.
+
+### English-copy findings fixed (2026-09-16)
+
+These are the three recorded under "Admin findings fixed" and "Checklist
+11–13, client …", plus one more of the same shape found while fixing them:
+1. **`ClassRatingPopup`.**
+   - "Your review will be posted for …" was entirely English.
+   - Its target was an English fragment: "the gym", "the gym and {coach}".
+   - "You've already reviewed this gym…" was English too. The popup now uses
+     the existing `client.myBookings.reviewSpentGym` /
+     `reviewSpentGymAndCoach` whole sentences.
+2. **My Bookings' class card (new).**
+   - `classReviewEligibility` built the same English fragment.
+   - `CardRating` then spliced it into the translated
+     `rating.reviewTarget`, so Arabic read "ستُنشر مراجعتك لـ the gym and …".
+3. **The fix for 1 and 2:** `reviewTargetNote(t, gym, coachName)` in
+   `lib/rating.ts` returns one whole sentence: `rating.reviewForGym`,
+   `reviewForGymAndCoach` or `reviewForCoach`. `rating.reviewTarget` is gone.
+   `CardRating`'s prop is now `reviewTargetNote`, a finished sentence, and the
+   eligibility helper returns `gym` / `coachName` instead of `target`.
+4. **`PendingAssignments`.** The assign dialog's label and heading were
+   "{Assign a coach} for {package}". They are now
+   `gym.assignments.assignCoachFor`.
+5. **Edit profile.** "Added {name}" and "{name} is already in your list." are
+   now `client.editProfile.added` / `alreadyInList`, in both the coach and
+   gym lists.
+
+**Checked:** `tsc` 0, `vite build` 0, en/ar key sets identical (plural
+suffixes folded), call surface byte-identical (407). No spliced English is
+left in these files.
+
+**Not seen on screen:** each needs data neither signed-in account has — an
+ended class to rate, a package waiting for a coach, a client editing their
+training history.
+
+**Uncommitted, added by this:** frontend `lib/rating.ts`,
+`components/ClassRatingPopup`, `components/CardRating`, client `MyBookings`,
+`EditProfile`, gym `PendingAssignments`, both locale files.
+
+### The 19-point checklist, so far
+
+| # | Check | Status |
+|---|---|---|
+| 1 | Horizontal scroll | PASS on signed-out screens (320px, en + ar), and on all 24 client, 16 coach, 17 gym and 21 admin screens at 320 / 375 / 430 in en + ar (2026-09-14) |
+| 2 | Broken links | PASS by code: all 170 literal in-app targets match a route. **Admin clicked through 2026-09-14**: 19 dashboard links, 7 nav tabs, Go back — each lands on its screen. Other roles not yet clicked |
+| 3 | Mobile menu | no hamburger. **Admin: all 7 bottom-nav tabs work** (2026-09-14). Other roles: bottom nav shows on each role's root screens only — not yet audited |
+| 4 | Favicon | PASS |
+| 5 | Page titles | PASS (header screens); role homes and auth screens keep "FitLink" |
+| 6 | Meta description | PASS (one, in `index.html`) |
+| 7 | Footer links | N/A — no footer |
+| 8 | Custom 404 | PASS |
+| 9 | Copyright year | N/A — no footer |
+| 10 | Image compression | PASS for logo assets. User images are base64 data URLs with no file storage — blocked on R2 (§0.2 item 3) |
+| 11–13 | Broken buttons, success and error messages | **Admin: PASS with findings** (2026-09-14). 64 view-only presses all respond; approved writes show success toasts and error banners; blank required fields stop in the browser. Findings: validation wording, promo expiry a day early, no percentage cap, modals without dialog semantics. Admin writes with consequences not pressed. **Client** (2026-09-14) and **coach** (2026-09-15) done; coach's four findings fixed 2026-09-15. **Gym** (2026-09-16) done, and its five findings fixed the same day (Export PDF 401, Save Split / Remove 404, capacity 0 → 500, free membership tier, unnamed controls) |
+| 14 | Placeholder / demo text | PASS by code: none in `src` or either locale (`you@example.com` is a deliberate input placeholder); screens not yet read |
+| 15 | Unused navigation | By code: My passes had no link (fixed); `/coach/browse-clients` dead since 2026-08-09, relinked from My Clients 2026-09-14 (owner decision) |
+| 16 | Mobile overflow | as 1 |
+| 17 | Clickable phone | By code: every displayed phone is `tel:` — 5 staff screens, plus coach Invitations (fixed) |
+| 18 | Clickable email | By code: `AccountSuspended` and coach Invitations (fixed) are `mailto:`; the rest are the user's own email or admin lists (English-only, left) |
+| 19 | Mobile optimisation | All four roles: after the 2026-09-14 fixes, every measured target ≥24px, every control labelled, contrast AA in light and dark |
+
+### Next, in order
+
+1. ~~**Commits** — the owner's call.~~ **Done 2026-09-17**, both repos, not pushed.
+2. ~~**Restart `backend-verify` (8081)** and check coach sign-up.~~ **Done
+   2026-09-12.** Restarted; signed out, `GET /api/gyms/directory` 200 (id, name,
+   city only), `/api/gyms/search` still 401, `/api/specialties` and
+   `/api/hero-slides` 200, `PUT /api/hero-slides/1` and `/api/admin/specialties`
+   401. In the browser on 5175: Yes → "go" → `directory?search=go` 200 →
+   Gold's Gym selectable, shows as selected with "Change". No console errors.
+3. **The role passes — all four done 2026-09-14** (client, coach, gym, admin;
+   sections above). What they could not do is click: checklist 11–13 is the
+   next step. Kept as the recipe, because checklist 11–13 needs the same set-up.
+   Each needs a signed-in session, and Claude may
+   not type passwords, even for local test accounts. What worked:
+   - The owner signs in as that role in **their own Chrome** on
+     `http://localhost:5173` (Vite proxies `/api` to 8080) and connects Claude
+     in Chrome. The Browser pane is a separate browser with no sign-in in it —
+     the first attempt looked there and found the welcome screen.
+   - Claude opens a tab in its own tab group, loads
+     `fitlink--frontend/tools/ui-audit-harness.js` without pasting it —
+     `(0, eval)((await import('/tools/ui-audit-harness.js' + '?raw')).default)`,
+     then check `typeof window.__fl` (the eval returns nothing) — and
+     starts a run **without awaiting it** —
+     `window.__flRun = window.__fl.run(['/coach/home', …], { prefix: '/coach/' }); 'started'`
+     — polls `__flState`, and reads `__flChunk(0, 5)` onward. The file's header
+     has the full instructions and how to read what comes back.
+   - Seed the run with the role's routes from `src/router/index.tsx`; the crawl
+     adds every in-app link it finds. Exclude anything that writes when it
+     opens (read the screens' mount effects first — the client pass found none
+     besides pass minting), and verify pass screens on their own: three iframes
+     drawing one pass at once race each other.
+   - Then look where numbers can't: screenshot the flagged screens, and read
+     the source for every finding before calling it a bug.
+   - Read and navigate only. Ask before anything that writes.
+   - Don't edit files while a run is going: a locale file or a shared
+     component makes Vite reload the page and the run dies. Read the results,
+     then fix, then re-measure only the affected screens with `cap`.
+   - Polls: keep any in-page wait under 45s, or Claude in Chrome times out.
+4. **Checklist 11–13, then the final report the prompt asks for.** 11–13 mean
+   pressing buttons and submitting forms, which writes — ask the owner before
+   each one, and prefer throwaway data. Rows 2 (screens clicked through), 3
+   (bottom nav) and 14 (placeholder text read on screen) are also still marked
+   "not yet" and fold into the same click-through. The report is the 21-part
+   one from the owner's prompt; the per-role sections above are its raw
+   material.
+5. ~~**Owner decision: a package booking cancelled after its code was
+   scanned.**~~ **Done 2026-09-14** — hands the session back; "Owner decisions
+   closed" above.
+6. ~~**Restart the backends.**~~ **8080 done** — the owner restarted it at
+   14:28 on 2026-09-14, on current sources (checked with `javap`). The coach
+   and gym passes ran against the older 12:47 process; nothing it lacked
+   touches those screens. **8081** (`backend-verify`, started 12:14) still
+   predates everything since — restart it if it is used.
+7. **Owner decisions still open:** only client gym areas
+   (`GET /api/gyms/{id}/areas` refused by `OwnershipGuard`), deferred by the
+   owner on 2026-09-14. Retention (7 days) and `/coach/browse-clients`
+   (relinked) were decided the same day.
+
+**Left as is, with reasons:** the entry chunk is still over 500KB, mostly both
+locale files (233KB) shipped to everyone — loading only the active language risks
+a flash of the wrong one on first paint. The Google button renders Arabic
+despite `hl=en` in its iframe: that is Google's side (account or region), not
+the app.
+
+### Gotchas from this session
+
+- **After a laptop restart the FitLink database is down.** The Postgres.app
+  server on 5434 (data in `~/Desktop/Fitlink`) does not start on its own. The
+  servers that do start are EDB's on 5432 and Postgres.app's default on 5433,
+  and neither holds FitLink. Check with `pg_isready -h localhost -p 5434`.
+  Start it from Postgres.app, or turn on its automatic start.
+- **Claude in Chrome runs in a hidden tab** (`document.visibilityState` is
+  `hidden`), where timers are throttled. Probe code must not wait on
+  `setTimeout`; `ui-click-probe.js` uses `MessageChannel` turns. Keep each
+  tool call's own wait under 45s.
+- The Browser pane being hidden makes screenshots time out; DOM and JS checks
+  still work.
+- `useToast must be used inside <ToastProvider>` in the console right after
+  editing `Icons.tsx` is a Vite hot-reload artefact (Toast re-evaluated with a
+  new context). It is gone on a fresh load.
+- Viewport emulation is cleared at the end of every turn.
+- A memory note claiming admin has no sign-out was wrong and has been corrected;
+  §6aa already said so.
+- **Two browsers.** The owner's Chrome (Claude in Chrome,
+  `mcp__claude-in-chrome__*`) holds the sign-in; the Browser pane
+  (`mcp__Claude_Browser__*`) does not. The dev servers on 5173 and 8080 were
+  started by the owner outside the session, so `preview_list` shows nothing and
+  their logs cannot be read from here. `lsof -iTCP:<port>` and
+  `ps -o lstart= -p <pid>` tell you what is running and whether it predates
+  your edits.
+- **Claude in Chrome's output filter** blocks any result that contains a query
+  string or base64-looking text (`[BLOCKED: …]`), and long strings come back
+  truncated. Replace `? = &` and return objects, not one JSON string.
+- **Resource timing matches more than you meant.** A `/pass` filter also
+  caught the `/src/lib/passes.ts` module script and looked like a double draw.
+  Print `initiatorType` and the path before concluding.
+- **StrictMode is on in dev** (`src/main.tsx`): effects run twice on mount, and
+  state updaters run twice. A request started inside a `setState` updater goes
+  out twice — that was the pass 500.
+- **zsh:** `echo =====` fails (`=word` is command expansion), and an unquoted
+  `--include=*.ts` is a glob. Quote both.
+- **Maven:** two `./mvnw` runs at once share `target/`; run them in sequence.
+- **Editing a locale file mid-run kills the harness.** A JSON change makes Vite
+  reload the whole page, which wipes `window.__fl` and `__flState` part-way
+  through. Check `fitlink-lang` / `fitlink-theme` afterwards and start the run
+  again. A shared component (`PasswordField`) forced a full reload too, so
+  don't edit anything mid-run — read the results, then fix.
+- **Claude in Chrome's filter also blocks plain paths** that look like base64 —
+  `/coach/browse-clients` came back `[BLOCKED]`. `path.split('').join(' ')`
+  gets it through.
 
 ---
 
@@ -79,6 +1705,7 @@ Two shapes are worth carrying into anything you touch here:
 
 | Doing | Read |
 |---|---|
+| **Continuing the UI/UX audit (the work in progress)** | **§0.0** first — the corrected brief, what is done, what is next |
 | Anything at all | §0.4 traps, §1 setup |
 | Fixing a bug rather than adding a feature | **§0.2a** (9 of 11 fixed), **§0.2b** (3, all fixed — §6z), **§0.2c** (3, all fixed — §6aa) |
 | **Deciding what to build next** | **§0.2d**'s closing note — a sweep run specifically to answer it. Short version: file storage, then the tour |
@@ -99,7 +1726,9 @@ Two shapes are worth carrying into anything you touch here:
 
 ## 0.1 State as of 2026-09-02 — read before you run anything
 
-**Both repos are committed, clean and pushed.** They are two branches of one
+**As of 2026-09-02 both repos were committed, clean and pushed.** The §0.0
+work that followed was committed on 2026-09-17 and **not pushed** — both
+branches are ahead of `origin` until someone pushes. They are two branches of one
 GitHub repository (`abdelrahman-eldeeb/fitlink`), not two repositories —
 `backend` and `frontend` — so a push goes to the same remote from either
 working copy.
@@ -113,7 +1742,7 @@ Heads are deliberately described rather than named: a pinned SHA in this table
 is wrong the first time anyone commits, and `git log --oneline -1` is right
 every time.
 
-**Tests: 386 unit + 61 integration, 0 failures.** The audit accounts for 29 of
+**Tests: 461 unit + 131 integration, 0 failures** (as of 2026-09-17, committed). The audit accounts for 29 of
 the integration tests and 54 of the unit tests — §6u through §6aa.
 
 ```bash
@@ -158,8 +1787,8 @@ file.
 
 | Database | What it is | Migrations |
 |---|---|---|
-| `deeebb` | the dev database, has real data | through `phase_aq` |
-| `fitlink_it` | throwaway, for the integration suite | through `phase_aq` |
+| `deeebb` | the dev database, has real data | through `phase_as` (`phase_ar` + `phase_as` applied 2026-09-14, §0.0) |
+| `fitlink_it` | throwaway, for the integration suite | through `phase_as` (schema only; `phase_ar` is data and the suite truncates) |
 
 `fitlink_it` already exists on this machine. A fresh checkout provisions it
 once — Docker is not running here, so there is no Testcontainers:
@@ -227,7 +1856,10 @@ what would bite first.
    `RolePolicy`. The obstacle is that ownership needs a database and a
    relationship, so the equivalent belongs in the integration suite — which is
    where `OwnershipRelationshipIT` now puts the individual rules, one at a
-   time, rather than the whole surface at once.
+   time, rather than the whole surface at once. A live example, found by the
+   client browser pass (§0.0): the client's gym page calls
+   `GET /api/gyms/{id}/areas` and gets an empty 404 — deferred by the owner,
+   2026-09-14.
 2. **No payment provider.** The seam is built and the webhook is proven against
    a mock (§6r); no money has ever moved.
    [PAYMENT_INTEGRATION_READINESS.md](PAYMENT_INTEGRATION_READINESS.md) §4 names
@@ -243,7 +1875,8 @@ what would bite first.
 6. **Four tables grow unbounded.** `idempotency_keys` and `provider_events`
    (both have a `created_at` index ready), plus `notifications` and
    `qr_scan_events`, which §0.2d added to the list. `auth_sessions` and
-   `oauth_states` were on it and are now swept (§6aa) — `AuthSessionSweeper` is
+   `oauth_states` were on it and are now swept (§6aa), and so, since
+   2026-09-14, is `qr_credentials`, which rotating passes made fast-growing (§0.0) — `AuthSessionSweeper` is
    the nineteen-line pattern to copy. Note `qr_scan_events` is an audit trail
    and may deserve keeping; decide it rather than defaulting to it.
 7. **The audit trail is log lines**, not rows — durable once a deployment ships
@@ -3483,6 +5116,76 @@ Admins have no language toggle, so it only shows if an admin's browser has been
 switched to Arabic on another account — one Arabic panel in an English screen.
 Translated-but-inconsistent beats untranslated; worth knowing before someone
 files it as a bug.
+
+### 6ab. Two catalogue reads a signed-out visitor needs (2026-09-12)
+
+**The defect.** `GET /api/specialties` and `GET /api/hero-slides` are called by
+screens nobody is signed in on — the client and coach sign-up forms (specialty
+picker) and the welcome screen (slideshow artwork). Both had an `ANY` rule in
+RolePolicy, and neither was in SecurityConfig's public list, so
+`anyRequest().authenticated()` answered every visitor **401**. Both screens were
+written to degrade quietly: the picker renders only when the list is non-empty,
+and the slideshow falls back to gradients. So new coaches could not choose
+specialties at sign-up, and no visitor ever saw the uploaded artwork, and
+nothing on screen said so. `HeroSlideController`'s own comment already called
+its GET "deliberately unauthenticated-friendly"; the filter chain disagreed.
+
+**Why nothing caught it.** RoleGuard and OwnershipGuard both pass anonymous
+requests through, leaving "public or not" entirely to SecurityConfig, and
+`FrontendCallSurfaceTest` skips `PUBLIC` rows for the same reason (line 104).
+The snapshot's `PUBLIC` rows cannot simply be asserted reachable either — Welcome
+and Login also list calls they only make once a session exists (`/api/auth/me`,
+logout), so the extractor over-approximates there.
+
+**The fix.** `SecurityConfig.PUBLIC_READS`, matched for **GET only** and on
+**exact paths**. `PUT /api/hero-slides/{slot}`, `/api/admin/specialties/**`, and
+every other catalogue read stay authenticated. What becomes visible without a
+session: active specialties (`id`, `name`, `isActive`) and the four hero slots'
+images — no field an account owns.
+
+**Verification.**
+
+| Check | Result |
+|---|---|
+| `PublicCatalogueIT` (new, 4 tests) — both reads 200 anonymously; PUT slide, POST on the public path, admin list, `/api/specialties/1`, session-types, session-count-options all 401 | pass |
+| Able to fail: the `PUBLIC_READS` line commented out, only this IT run | exactly the two read tests fail, `expected: 200 but was: 401`; source restored byte-identical |
+| Full suite, `./mvnw -Pit verify` | **386 unit + 65 integration, 0 failures** |
+| Live probes on a restarted instance (8081) | 200 for the two reads; 401 for all seven edges above plus `/api/gyms/search` |
+| Browser, signed out | coach and client sign-up render the specialty picker; welcome renders 4 of 4 hero images |
+
+**Two more found on the way — both fixed the same day, owner-approved.**
+
+*Coach sign-up could not search gyms.* `RegisterCoach` called
+`GET /api/gyms/search` signed out — the same 401 — so the affiliated-gym search
+stayed empty and the "where you trained" dropdown had no gyms; an affiliated
+coach could only finish through "other gym" free text. Search was **not** opened:
+`GymResponse` carries `approvalStatus`, `pendingRejectionReason`, address,
+imagery and ratings. Instead there is a new narrow read,
+**`GET /api/gyms/directory?search=`** → `GymDirectoryEntry(id, businessName,
+city)`, backed by the same approved-only query as search (so it can never list a
+gym search would not), public in `PUBLIC_READS`, `ANY` in RolePolicy for signed-in
+callers. `RegisterCoach` uses `gymsApi.directory()`; `TrainingHistoryEditor`'s
+`gyms` prop is now `Pick<GymResponse, 'id' | 'businessName'>[]` so both callers
+fit. Signed-in screens keep `search()`.
+
+*Any gym manager could replace the welcome artwork.* RolePolicy had
+`PUT /api/hero-slides/*` as `GYM`; the slideshow is platform-wide and the only
+screen that edits it is admin's. Now `ADMIN_ONLY`.
+
+| Check | Result |
+|---|---|
+| `PublicCatalogueIT`, now 6 tests — adds: directory lists an approved gym and not a pending one, carries none of search's extra fields, honours `?search=`; `/api/gyms/search` and `/api/gyms/directory/1` stay 401 anonymously; hero PUT is 403 for a gym manager and 200 for an admin | pass |
+| `RoleGuardTest` — `gymCannotReplaceHeroSlide` | pass |
+| Able to fail: `PUBLIC_READS` line removed **and** the hero rule put back to `GYM`, only this IT run | exactly 4 fail — the three signed-out reads and `heroArtworkIsAdminOnly`; both files restored byte-identical |
+| Full suite, at the time | **387 unit + 67 integration, 0 failures** — current totals are in §0.1 |
+| Call surface regenerated | RegisterCoach's row is now `PUBLIC GET /api/gyms/directory`; see §0.0 for the extractor fix this needed |
+| Live + browser for the directory and hero rule | done 2026-09-12 after restarting 8081 — §0.0 "Next, in order", step 2 |
+
+`Fixtures` gained `pendingGym()`, `tokenForGymManager(gymId)` and `adminToken()`.
+
+Worth knowing: the hero GET returns full base64 images, so every signed-out
+visitor downloads them inline — one more reason file storage (§0.2 item 3)
+matters.
 
 ---
 

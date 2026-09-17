@@ -26,11 +26,15 @@ public final class HealthDtos {
             // present and never checked they were plausible, so a negative
             // weight computed and stored a nonsense BMR. The bounds are wide on
             // purpose — they exclude nonsense, not unusual people.
-            @NotNull @DecimalMin("20.0") @DecimalMax("500.0") Double weightKg,
-            @NotNull @DecimalMin("50.0") @DecimalMax("270.0") Double heightCm,
-            @Size(max = 1000) String fitnessGoal,
+            @NotNull(message = "Enter your weight.")
+            @DecimalMin(value = "20.0", message = "Weight must be between 20 and 500 kg.")
+            @DecimalMax(value = "500.0", message = "Weight must be between 20 and 500 kg.") Double weightKg,
+            @NotNull(message = "Enter your height.")
+            @DecimalMin(value = "50.0", message = "Height must be between 50 and 270 cm.")
+            @DecimalMax(value = "270.0", message = "Height must be between 50 and 270 cm.") Double heightCm,
+            @Size(max = 1000, message = "A fitness goal can be at most 1,000 characters.") String fitnessGoal,
             String activityLevel,
-            @Size(max = 2000) String medicalInfo
+            @Size(max = 2000, message = "Medical information can be at most 2,000 characters.") String medicalInfo
     ) {
     }
 
@@ -52,8 +56,9 @@ public final class HealthDtos {
 
     /** US-09a — noteType is "INJURY" or "MEDICAL". */
     public record AddHealthNoteRequest(
-            @NotBlank String noteType,
-            @NotBlank @Size(max = 2000) String description,
+            @NotBlank(message = "Choose whether this is an injury or a medical note.") String noteType,
+            @NotBlank(message = "Describe the note.")
+            @Size(max = 2000, message = "A note can be at most 2,000 characters.") String description,
             String pdfAttachment  // optional base64-encoded PDF; bounded by StoredDocumentPolicy
     ) {
     }

@@ -8,11 +8,13 @@ public final class LoyaltyDtos {
     private LoyaltyDtos() {}
 
     public record CreateLoyaltyPerkRequest(
-            @NotBlank @Size(max = 150) String name,
-            @Size(max = 500) String description,
-            @NotNull @Positive Integer pointCost,
-            @Positive Integer redemptionLimit,
-            @NotBlank String scope,
+            @NotBlank(message = "Perk name is required.")
+            @Size(max = 150, message = "A perk name can be at most 150 characters.") String name,
+            @Size(max = 500, message = "A description can be at most 500 characters.") String description,
+            @NotNull(message = "Enter a point cost.")
+            @Positive(message = "Point cost must be a positive number.") Integer pointCost,
+            @Positive(message = "A redemption limit must be at least 1.") Integer redemptionLimit,
+            @NotBlank(message = "Choose a scope.") String scope,
             Long coachProfileId,
             Long gymId
     ) {}

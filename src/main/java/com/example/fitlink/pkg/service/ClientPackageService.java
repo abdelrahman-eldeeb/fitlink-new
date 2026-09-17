@@ -1,5 +1,6 @@
 package com.example.fitlink.pkg.service;
 
+import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.pkg.dto.PackageDtos.ClientPackageResponse;
 import com.example.fitlink.pkg.dto.PackageDtos.CoachPackageClientResponse;
 import com.example.fitlink.pkg.dto.PackageDtos.PurchasePackageRequest;
@@ -20,10 +21,25 @@ public interface ClientPackageService {
     /** Validates the package can fund a session with this specific coach. */
     ClientPackage requireValidCredit(Long clientPackageId, boolean sessionIsOnline, Long coachProfileId);
 
-    /** US-21/US-16b — decrements sessionsRemaining; no-op for TIME_BASED packages. Called at
-     *  completion time (normal flow) or when a coach chooses CONSUME on a late package
-     *  cancellation — never at booking time, since booking only reserves. */
+    /** US-21/US-16b — decrements sessionsRemaining; no-op for TIME_BASED packages. Called
+     *  when a code is scanned — the package pass for a walk-in, or a booked session's own
+     *  code — and when a coach chooses CONSUME on a late package cancellation. Never at
+     *  booking time (booking only reserves), and no longer at completion (owner decision
+     *  2026-09-12). */
     void consumeSessionIfApplicable(Long clientPackageId);
+
+    /** Hands back the session a package booking's scan took, when that booking is cancelled
+     *  (owner decision 2026-09-14). No-op, returning false, unless the booking is funded by a
+     *  session-count package and its own code is USED — unscanned, nothing was taken, and
+     *  cancelling simply stops the booking reserving. Capped at what was bought. Called by
+     *  every path that cancels a booking: client, coach, and the suspension cascade. */
+    boolean returnSessionIfScanned(Booking booking);
+
+    /** Refuses unless this package can be scanned for a visit right now: not rejected,
+     *  coach assigned, unexpired, and — for a session-count package — a session left that
+     *  no upcoming booking has reserved. A cash purchase still awaiting confirmation passes:
+     *  its first scan is what confirms the cash. */
+    ClientPackage requireScannable(Long clientPackageId);
 
     /** "Random coach" gym-use packages awaiting the gym's assignment. */
     List<ClientPackageResponse> listPendingAssignmentsForGym(Long gymId);

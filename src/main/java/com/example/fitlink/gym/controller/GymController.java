@@ -68,6 +68,19 @@ public class GymController {
         return ResponseEntity.ok(gymService.search(search, city, classTypeId));
     }
 
+    /**
+     * Approved gyms, narrowly: id, name and city. Coach sign-up uses it to pick
+     * an employing gym and "where you trained" before any account exists, so it
+     * is public ({@code SecurityConfig.PUBLIC_READS}) — which is exactly why it
+     * is not {@code /search}, whose GymResponse carries approval and rejection
+     * fields no stranger should read.
+     */
+    @GetMapping("/directory")
+    public ResponseEntity<List<GymDirectoryEntry>> directory(
+            @RequestParam(required = false, defaultValue = "") String search) {
+        return ResponseEntity.ok(gymService.directory(search));
+    }
+
     @PatchMapping("/{gymId}")
     public ResponseEntity<GymResponse> updateGym(
             @PathVariable Long gymId,

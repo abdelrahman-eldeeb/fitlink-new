@@ -112,14 +112,20 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             @Param("clientId") Long clientId,
             @Param("coachId")  Long coachId);
 
-    /** US-16a — how many CONFIRMED (not yet completed/cancelled) bookings are
-     *  currently "reserving" a session credit from this package, used to
-     *  block over-booking since the actual decrement only happens at
-     *  completion time, not at booking time. */
+    /** US-16a — how many CONFIRMED bookings are still "reserving" a session
+     *  credit from this package, used to block over-booking.
+     *
+     *  <p>A session comes off a package only when a code is scanned (owner
+     *  decision 2026-09-12). A booking whose own code has been scanned has
+     *  already been subtracted, so it reserves nothing more — counting it as
+     *  well would take the same session twice until the booking completes. */
     @Query("""
             SELECT COUNT(b) FROM Booking b
             WHERE b.clientPackage.id = :clientPackageId
               AND b.status = 'CONFIRMED'
+              AND NOT EXISTS (
+                  SELECT q.id FROM QrCredential q
+                  WHERE q.booking.id = b.id AND q.status = 'USED')
             """)
     long countConfirmedByClientPackageId(@Param("clientPackageId") Long clientPackageId);
 

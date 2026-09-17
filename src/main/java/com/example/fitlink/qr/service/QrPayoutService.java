@@ -1,0 +1,257 @@
+package com.example.fitlink.qr.service;
+
+import com.example.fitlink.admin.model.Dispute;
+import com.example.fitlink.admin.repository.DisputeRepository;
+import com.example.fitlink.common.audit.AuditLog;
+import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.gym.model.Gym;
+import com.example.fitlink.membership.model.ClientMembership;
+import com.example.fitlink.membership.repository.ClientMembershipRepository;
+import com.example.fitlink.payment.model.Payment;
+import com.example.fitlink.payment.model.SettlementStatus;
+import com.example.fitlink.payment.repository.PaymentRepository;
+import com.example.fitlink.payment.service.EarningsCreditService;
+import com.example.fitlink.payment.service.PaymentService;
+import com.example.fitlink.qr.dto.QrDtos.PayoutResponse;
+import com.example.fitlink.qr.model.QrCredential;
+import com.example.fitlink.qr.model.QrPurpose;
+import com.example.fitlink.qr.repository.QrCredentialRepository;
+import com.example.fitlink.user.model.CoachProfile;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Admin's "Send money": paying the coach or gym out of admin credit, once the
+ * client's code has been scanned by the booked entity.
+ *
+ * <h2>The rule (owner decision, 2026-09-16)</h2>
+ * A card or credit payment goes into admin credit when the client pays. The
+ * scan no longer releases it. Admin sends it — and can only send it when the
+ * code for that booking, class place, package or membership was scanned through
+ * the app by the entity it is with (the coach, or the gym). Both halves of that
+ * are checked here, on the server, at the moment of sending; the screen showing
+ * a Send button decides nothing.
+ *
+ * <h2>Exactly once</h2>
+ * Payments go through PaymentService.releaseHeldPayment, whose conditional
+ * UPDATE lets one caller win. Memberships have no payment row, so they get the
+ * same guard on their own row (ClientMembershipRepository.claimForRelease).
+ * Two admins pressing Send together pay out once; the other is told it was
+ * already sent.
+ *
+ * <p>Cash never passes through here: nothing of it was ever in admin credit.
+ */
+@Service
+@RequiredArgsConstructor
+public class QrPayoutService {
+
+    private static final String REASON = "admin sent a QR-confirmed payment";
+
+    private final PaymentRepository paymentRepository;
+    private final ClientMembershipRepository membershipRepository;
+    private final QrCredentialRepository credentialRepository;
+    private final QrCredentialService credentialService;
+    private final PaymentService paymentService;
+    private final EarningsCreditService earningsCreditService;
+    private final DisputeRepository disputeRepository;
+    private final AuditLog auditLog;
+
+    /** Status of a queue row. Only READY can be sent. */
+    public static final String READY = "READY";
+    public static final String NOT_SCANNED = "NOT_SCANNED";
+    /** Scanned, but by somebody who is not (or is no longer) a party. */
+    public static final String SCANNER_NOT_BOOKED_ENTITY = "SCANNER_NOT_BOOKED_ENTITY";
+
+    /** Everything admin credit is holding for a coach or gym, ready first. */
+    @Transactional(readOnly = true)
+    public List<PayoutResponse> queue() {
+        List<PayoutResponse> rows = new ArrayList<>();
+        for (Payment payment : paymentRepository.findHeldCompleted()) {
+            Target target = targetFor(payment);
+            if (target == null) continue;
+            BigDecimal coachAmount = nz(payment.getCoachPayoutAmount());
+            BigDecimal gymAmount = nz(payment.getGymPayoutAmount());
+            rows.add(row("PAYMENT", payment.getId(), target, payment.getClient().getUser().getFullName(),
+                    coachAmount, gymAmount, payment.getPaidAt()));
+        }
+        for (ClientMembership membership : membershipRepository.findHeld()) {
+            BigDecimal payable = membershipPayable(membership);
+            if (payable.signum() <= 0) continue;   // refunded in full: nothing to send
+            Target target = new Target(QrPurpose.MEMBERSHIP, null, membership.getGym(),
+                    membership.getGym(),
+                    membership.getMembershipTier().getName(),
+                    credentialRepository.findUsedByClientMembershipId(membership.getId()));
+            rows.add(row("MEMBERSHIP", membership.getId(), target,
+                    membership.getClient().getUser().getFullName(),
+                    BigDecimal.ZERO, payable, membership.getPurchasedAt()));
+        }
+        rows.sort((a, b) -> Boolean.compare(!a.readyToSend(), !b.readyToSend()));
+        return rows;
+    }
+
+    @Transactional
+    public PayoutResponse sendPayment(Long paymentId, Long adminUserId) {
+        Payment payment = paymentRepository.findById(paymentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Payment not found: " + paymentId));
+        Target target = targetFor(payment);
+        if (target == null) {
+            throw new ConflictException("This payment is not paid out through a QR scan.");
+        }
+        if (payment.getSettlementStatus() != SettlementStatus.HELD) {
+            throw new ConflictException("This money has already been sent.");
+        }
+        QrCredential evidence = requireScannedByBookedEntity(target);
+
+        PayoutResponse before = row("PAYMENT", payment.getId(), target,
+                payment.getClient().getUser().getFullName(),
+                nz(payment.getCoachPayoutAmount()), nz(payment.getGymPayoutAmount()), payment.getPaidAt());
+
+        BigDecimal sent = paymentService.releaseHeldPayment(payment, target.coach(), target.gymArgument());
+        if (sent.signum() <= 0) {
+            // Lost the claim: another send won, or it was refunded meanwhile.
+            throw new ConflictException("This money has already been sent or refunded.");
+        }
+        auditLog.record("payout.sent", "source", "PAYMENT", "paymentId", paymentId,
+                "amount", sent, "adminUserId", adminUserId,
+                "credential", evidence.getPublicId(), "scannedBy", evidence.getUsedBy().getId());
+        return sentCopy(before);
+    }
+
+    @Transactional
+    public PayoutResponse sendMembership(Long membershipId, Long adminUserId) {
+        ClientMembership membership = membershipRepository.findById(membershipId)
+                .orElseThrow(() -> new ResourceNotFoundException("Membership not found: " + membershipId));
+        if (membership.getSettlementStatus() != SettlementStatus.HELD) {
+            throw new ConflictException("This money has already been sent.");
+        }
+        Target target = new Target(QrPurpose.MEMBERSHIP, null, membership.getGym(), membership.getGym(),
+                membership.getMembershipTier().getName(),
+                credentialRepository.findUsedByClientMembershipId(membershipId));
+        QrCredential evidence = requireScannedByBookedEntity(target);
+
+        BigDecimal payable = membershipPayable(membership);
+        if (payable.signum() <= 0) {
+            throw new ConflictException("This membership was refunded in full, so there is nothing to send.");
+        }
+        PayoutResponse before = row("MEMBERSHIP", membershipId, target,
+                membership.getClient().getUser().getFullName(), BigDecimal.ZERO, payable,
+                membership.getPurchasedAt());
+
+        LocalDateTime now = LocalDateTime.now();
+        if (membershipRepository.claimForRelease(membershipId, now) == 0) {
+            throw new ConflictException("This money has already been sent.");
+        }
+        // Keep the managed copy in step with the row just won, so a later flush
+        // cannot write HELD back over it.
+        membership.setSettlementStatus(SettlementStatus.RELEASED);
+        membership.setReleasedAt(now);
+        earningsCreditService.debitPlatform(payable, REASON);
+        earningsCreditService.creditGym(membership.getGym(), payable, "a membership was used");
+        auditLog.record("payout.sent", "source", "MEMBERSHIP", "membershipId", membershipId,
+                "amount", payable, "adminUserId", adminUserId,
+                "credential", evidence.getPublicId(), "scannedBy", evidence.getUsedBy().getId());
+        return sentCopy(before);
+    }
+
+    // ── who is paid, and the proof they may be ──────────────────────────────
+
+    /**
+     * @param coach       the coach side, as releaseHeldPayment wants it
+     * @param gymArgument the gym releaseHeldPayment is given: the class's gym for
+     *                    a class (gym-led), null for coach-led sessions and
+     *                    packages, where the coach's own affiliation is paid
+     * @param payeeGym    the gym actually credited, for display
+     */
+    private record Target(QrPurpose purpose, CoachProfile coach, Gym gymArgument, Gym payeeGym,
+                          String itemLabel, List<QrCredential> scans) {}
+
+    /** Mirrors QrSettlementService's old release calls exactly — same parties,
+     *  same split — so moving the payout to admin changed when, not who. */
+    private Target targetFor(Payment payment) {
+        if (payment.getBooking() != null) {
+            var booking = payment.getBooking();
+            CoachProfile coach = booking.getCoach();
+            return new Target(QrPurpose.SESSION, coach, null, coach == null ? null : coach.getAffiliatedGym(),
+                    "Session on " + booking.getAvailabilitySlot().getSlotDate(),
+                    credentialRepository.findUsedByBookingId(booking.getId()));
+        }
+        if (payment.getClassRegistration() != null) {
+            var schedule = payment.getClassRegistration().getClassSchedule();
+            return new Target(QrPurpose.CLASS, schedule.getCoachProfile(), schedule.getGym(), schedule.getGym(),
+                    schedule.getClassName(),
+                    credentialRepository.findUsedByClassRegistrationId(payment.getClassRegistration().getId()));
+        }
+        if (payment.getClientPackage() != null) {
+            var clientPackage = payment.getClientPackage();
+            CoachProfile coach = clientPackage.getCoach();
+            return new Target(QrPurpose.PACKAGE, coach, null, coach == null ? null : coach.getAffiliatedGym(),
+                    clientPackage.getCoachPackage().getName(),
+                    credentialRepository.findUsedByClientPackageId(clientPackage.getId()));
+        }
+        return null;
+    }
+
+    private QrCredential firstValidScan(Target target) {
+        return target.scans().stream().filter(credentialService::scannedByBookedEntity).findFirst().orElse(null);
+    }
+
+    private QrCredential requireScannedByBookedEntity(Target target) {
+        QrCredential evidence = firstValidScan(target);
+        if (evidence != null) return evidence;
+        throw new ConflictException(target.scans().isEmpty()
+                ? "The client's QR has not been scanned yet, so this money cannot be sent."
+                : "The QR was not scanned by the coach or gym this is booked with, so this money cannot be sent.");
+    }
+
+    private PayoutResponse row(String source, Long id, Target target, String clientName,
+                               BigDecimal coachAmount, BigDecimal gymAmount, LocalDateTime paidAt) {
+        QrCredential evidence = firstValidScan(target);
+        String status = evidence != null ? READY
+                : target.scans().isEmpty() ? NOT_SCANNED : SCANNER_NOT_BOOKED_ENTITY;
+        QrCredential shown = evidence != null ? evidence
+                : target.scans().isEmpty() ? null : target.scans().get(0);
+        boolean coachPaid = target.coach() != null && coachAmount.signum() > 0;
+        boolean gymPaid = target.payeeGym() != null && gymAmount.signum() > 0;
+        return new PayoutResponse(
+                source, id, target.purpose().name(), clientName, target.itemLabel(),
+                coachPaid ? target.coach().getUser().getFullName() : null,
+                coachPaid ? coachAmount : BigDecimal.ZERO,
+                gymPaid ? target.payeeGym().getBusinessName() : null,
+                gymPaid ? gymAmount : BigDecimal.ZERO,
+                coachAmount.add(gymAmount),
+                status, evidence != null, false,
+                shown == null ? null : String.valueOf(shown.getUsedAt()),
+                shown == null || shown.getUsedBy() == null ? null : shown.getUsedBy().getFullName(),
+                paidAt == null ? null : paidAt.toString());
+    }
+
+    private static PayoutResponse sentCopy(PayoutResponse r) {
+        return new PayoutResponse(r.source(), r.id(), r.purpose(), r.clientName(), r.itemLabel(),
+                r.coachName(), r.coachAmount(), r.gymName(), r.gymAmount(), r.total(),
+                "SENT", false, true, r.scannedAt(), r.scannedByName(), r.paidAt());
+    }
+
+    /**
+     * What admin credit still holds for a membership: the fee less any dispute
+     * refund taken while it was held (DisputeServiceImpl takes that out of
+     * admin credit, not off the gym, since the gym never had it).
+     */
+    private BigDecimal membershipPayable(ClientMembership membership) {
+        BigDecimal refunded = disputeRepository.findByClientMembershipId(membership.getId())
+                .filter(d -> Boolean.TRUE.equals(d.getRefundIssued()))
+                .map(Dispute::getRefundAmount)
+                .orElse(BigDecimal.ZERO);
+        return nz(membership.getPricePaid()).subtract(nz(refunded));
+    }
+
+    private static BigDecimal nz(BigDecimal v) {
+        return v == null ? BigDecimal.ZERO : v;
+    }
+}
