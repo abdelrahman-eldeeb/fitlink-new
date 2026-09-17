@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useFormat } from '../lib/format'
 import { useTranslation } from 'react-i18next'
 import { Card } from './Card'
+import { Dialog } from './Dialog'
 import { Button } from './Button'
 import { TextArea } from './Fields'
 import { penaltyAppealsApi } from '../api/penalty'
@@ -147,7 +148,8 @@ export function PenaltyChargesList({
       </div>
 
       {appealingId !== null && (
-        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <Dialog label={t('penalty.appealTitle')} onClose={() => setAppealingId(null)}
+          className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-surface rounded-card w-full p-5">
             <p className="font-semibold text-ink-900 mb-3">{t('penalty.appealTitle')}</p>
             {error && (
@@ -176,7 +178,7 @@ export function PenaltyChargesList({
               </Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   )

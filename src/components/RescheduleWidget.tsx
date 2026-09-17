@@ -3,6 +3,7 @@ import { useFormat } from '../lib/format'
 import { useTranslation } from 'react-i18next'
 import { CalendarClock } from 'lucide-react'
 import { Button } from './Button'
+import { Dialog } from './Dialog'
 import { bookingsApi } from '../api/bookings'
 import { rescheduleApi } from '../api/reschedule'
 import { ApiError } from '../api/client'
@@ -136,7 +137,8 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
       )}
 
       {pickerOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <Dialog label={t('reschedule.pickNewTime')} onClose={() => setPickerOpen(false)}
+          className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-surface rounded-card w-full p-6 shadow-xl max-h-[70vh] overflow-y-auto">
             <p className="font-bold text-ink-900 mb-3">{t('reschedule.pickNewTime')}</p>
             {slots.length === 0 ? (
@@ -152,7 +154,7 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
                         online and in-person changes what the session costs. */}
                     <span className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded-full mt-1 ${
                       s.deliveryMode === 'ONLINE'
-                        ? 'text-indigo-700 bg-indigo-50'
+                        ? 'text-brand bg-surface-tint-1'
                         : 'text-ink-600 bg-ink-100'
                     }`}>
                       {t(s.deliveryMode === 'ONLINE' ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
@@ -165,7 +167,7 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
               {t('common.cancel')}
             </Button>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   )

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Calendar, Phone, Pencil } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
+import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { SelectField } from '../../components/Fields'
@@ -255,14 +256,14 @@ export function GymClasses() {
           <Card className="mt-3">
             <div className="space-y-3">
               <div>
-                <label className="text-xs font-medium text-ink-700 mb-1 block">{t('gym.classes.className')}</label>
-                <input value={className} onChange={e => setClassName(e.target.value)}
+                <label htmlFor="class-name" className="text-xs font-medium text-ink-700 mb-1 block">{t('gym.classes.className')}</label>
+                <input id="class-name" value={className} onChange={e => setClassName(e.target.value)}
                   placeholder={t('gym.classes.classNamePlaceholder')}
                   className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
               </div>
               <div>
-                <label className="text-xs font-medium text-ink-700 mb-1 block">{t('client.classPay.date')}</label>
-                <input type="date" value={classDate} onChange={e => {
+                <label htmlFor="class-date" className="text-xs font-medium text-ink-700 mb-1 block">{t('client.classPay.date')}</label>
+                <input id="class-date" type="date" value={classDate} onChange={e => {
                     setClassDate(e.target.value)
                     // Clear times when date changes so stale past-times aren't silently kept
                     setStartTime(''); setEndTime('')
@@ -272,16 +273,16 @@ export function GymClasses() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-medium text-ink-700 mb-1 block">
+                  <label htmlFor="class-start" className="text-xs font-medium text-ink-700 mb-1 block">
                     {t('coach.availability.start')}{isToday && <span className="text-ink-400"> {t('coach.availability.afterTime', { time: currentTimeStr() })}</span>}
                   </label>
-                  <input type="time" value={startTime} min={minTime}
+                  <input id="class-start" type="time" value={startTime} min={minTime}
                     onChange={e => setStartTime(e.target.value)}
                     className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-ink-700 mb-1 block">{t('coach.availability.end')}</label>
-                  <input type="time" value={endTime}
+                  <label htmlFor="class-end" className="text-xs font-medium text-ink-700 mb-1 block">{t('coach.availability.end')}</label>
+                  <input id="class-end" type="time" value={endTime}
                     min={startTime || minTime}
                     onChange={e => setEndTime(e.target.value)}
                     className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
@@ -289,13 +290,13 @@ export function GymClasses() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-medium text-ink-700 mb-1 block">{t('gym.classes.totalSlots')}</label>
-                  <input type="number" min="1" value={totalSlots} onChange={e => setTotalSlots(e.target.value)}
+                  <label htmlFor="class-slots" className="text-xs font-medium text-ink-700 mb-1 block">{t('gym.classes.totalSlots')}</label>
+                  <input id="class-slots" type="number" min="1" value={totalSlots} onChange={e => setTotalSlots(e.target.value)}
                     className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-ink-700 mb-1 block">{t('coach.packages.priceEgp')}</label>
-                  <input type="number" min="0" step="0.01" value={priceEgp}
+                  <label htmlFor="class-price" className="text-xs font-medium text-ink-700 mb-1 block">{t('coach.packages.priceEgp')}</label>
+                  <input id="class-price" type="number" min="0" step="0.01" value={priceEgp}
                     onChange={e => setPriceEgp(e.target.value)} placeholder="0.00"
                     className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
                 </div>
@@ -363,11 +364,13 @@ export function GymClasses() {
 
                   {editingCapacityId === c.id && (
                     <div className="flex items-center gap-2 mt-2 mb-1">
-                      <input type="number" min={c.totalSlots - c.availableSlots} value={capacityInput}
+                      {/* Never below 1: the server refuses 0, which used to be a 500. */}
+                      <input type="number" min={Math.max(1, c.totalSlots - c.availableSlots)} value={capacityInput}
+                        aria-label={t('gym.classes.totalSlots')} aria-describedby={`capacity-hint-${c.id}`}
                         onChange={e => setCapacityInput(e.target.value)}
                         className="w-20 h-9 px-2 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
-                      <span className="text-xs text-ink-400">
-                        total slots ({c.totalSlots - c.availableSlots} registered)
+                      <span id={`capacity-hint-${c.id}`} className="text-xs text-ink-400">
+                        {t('gym.classes.capacityHint', { registered: c.totalSlots - c.availableSlots })}
                       </span>
                       <button disabled={savingCapacity} onClick={() => handleSaveCapacity(c.id)}
                         className="text-xs text-brand font-semibold ms-auto">
@@ -413,12 +416,12 @@ export function GymClasses() {
 
                   <div className="flex items-center justify-between mt-2">
                     <button onClick={() => toggleRegistrants(c.id)}
-                      className="text-xs text-brand font-semibold">
+                      className="py-2 -my-2 text-xs text-brand font-semibold">
                       {t(expandedId === c.id ? 'gym.classes.hideRegistrants' : 'gym.classes.viewRegistrants')}
                     </button>
                     {!isWithinNoticeWindow(c) && (
                       <button onClick={() => setDeactivateId(c.id)}
-                        className="text-xs text-red-600 font-semibold">
+                        className="py-2 -my-2 text-xs text-red-600 font-semibold">
                         {t('coach.packages.deactivate')}
                       </button>
                     )}
@@ -517,7 +520,9 @@ export function GymClasses() {
       </div>
 
       {deactivateId !== null && (
-        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <Dialog alert label={t('gym.classes.deactivateTitle')}
+          onClose={deactivating ? undefined : () => setDeactivateId(null)}
+          className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-surface rounded-card w-full p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-1">{t('gym.classes.deactivateTitle')}</p>
             <p className="text-sm text-ink-500 mb-4">
@@ -536,7 +541,7 @@ export function GymClasses() {
               </button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   )

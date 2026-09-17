@@ -2,6 +2,11 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLanguage } from '../context/LanguageContext'
 
+const WEEKDAYS: Record<string, string> = {
+  Mon: 'MONDAY', Tue: 'TUESDAY', Wed: 'WEDNESDAY', Thu: 'THURSDAY', Fri: 'FRIDAY', Sat: 'SATURDAY', Sun: 'SUNDAY',
+}
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
 /**
  * Locale-aware date, time and money formatting.
  *
@@ -36,6 +41,22 @@ export function useFormat() {
       /** Same as egp() but without forced decimals, for whole-pound figures. */
       egpWhole: (amount: number | null | undefined) =>
         t('common.currency.egp', { amount: String(amount ?? 0) }),
+
+      /** A reporting trend's bucket label. The server sends them in English —
+       *  "09:00", "Mon 14", "Week 2", "Sep 2026" (TrendBucketUtil) — so they are
+       *  re-rendered here; anything unrecognised passes through unchanged. */
+      trendLabel: (label: string) => {
+        const week = /^Week (\d)$/.exec(label)
+        if (week) return t('chart.weekN', { n: Number(week[1]).toLocaleString(locale) })
+        const day = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (\d{1,2})$/.exec(label)
+        if (day) return `${t(`weekday.short.${WEEKDAYS[day[1]]}`)} ${Number(day[2]).toLocaleString(locale)}`
+        const month = /^([A-Z][a-z]{2}) (\d{4})$/.exec(label)
+        if (month && MONTHS.includes(month[1])) {
+          return new Date(Number(month[2]), MONTHS.indexOf(month[1]), 1)
+            .toLocaleDateString(locale, { month: 'short', year: 'numeric' })
+        }
+        return label
+      },
     }),
     [locale, t]
   )

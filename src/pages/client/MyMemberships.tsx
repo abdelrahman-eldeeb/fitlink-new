@@ -126,7 +126,7 @@ export function ClientMyMemberships() {
                   <div className="flex justify-between items-start mb-1">
                     <p className="font-semibold text-ink-900">{m.tierName}</p>
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-pill ${
-                      expired ? 'bg-ink-100 text-ink-500' : 'bg-surface-tint-2 text-brand'
+                      expired ? 'bg-ink-100 text-ink-700' : 'bg-surface-tint-2 text-brand'
                     }`}>
                       {t(expired ? 'client.packages.expired' : 'client.packages.active')}
                     </span>

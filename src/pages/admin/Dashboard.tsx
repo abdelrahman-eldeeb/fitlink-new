@@ -79,7 +79,7 @@ export function AdminDashboard() {
         {metricsLoading || !metrics ? <SkeletonStats tiles={4} /> : (
           <>
             <Card className="!bg-brand-fill text-on-fill">
-              <p className="text-xs font-semibold uppercase opacity-80">Total revenue</p>
+              <p className="text-xs font-semibold uppercase opacity-90">Total revenue</p>
               <p className="text-3xl font-bold mt-1">{formatEGP(metrics.totalRevenue)}</p>
             </Card>
             <div className="grid grid-cols-2 gap-3">

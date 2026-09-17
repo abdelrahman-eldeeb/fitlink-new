@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Hourglass, Bell } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
+import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { EmptyState } from '../../components/EmptyState'
@@ -171,7 +172,8 @@ export function ClientWaitlist() {
         )}
 
         {confirmingSlotEntry && (
-          <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <Dialog label={tr('client.waitlist.confirmSpot')} onClose={() => setConfirmingSlotEntry(null)}
+            className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
             <div className="bg-surface rounded-card w-full p-6 shadow-xl">
               <p className="font-bold text-ink-900 mb-1">{tr('client.waitlist.confirmSpot')}</p>
               <p className="text-sm text-ink-500 mb-4">{targetLabel(confirmingSlotEntry)}</p>
@@ -194,7 +196,7 @@ export function ClientWaitlist() {
                 </Button>
               </div>
             </div>
-          </div>
+          </Dialog>
         )}
 
         <div>

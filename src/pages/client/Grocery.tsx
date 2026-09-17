@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { CalendarPlus, CheckCircle2, ShoppingBasket } from 'lucide-react'
 import { useFormat } from '../../lib/format'
 import { Card } from '../../components/Card'
+import { Dialog } from '../../components/Dialog'
 import { Button } from '../../components/Button'
 import { Badge } from '../../components/Badge'
 import { TextField, TextArea } from '../../components/Fields'
@@ -237,7 +238,11 @@ export function GroceryPanel() {
                 ) : null}
               </div>
               {!day?.eligibleClientPackageId && day?.requestBlockedReason && (
-                <p className="text-xs text-ink-500 mt-2">{day.requestBlockedReason}</p>
+                <p className="text-xs text-ink-500 mt-2">
+                  {day.requestBlockedCode
+                    ? t(`grocery.blocked.${day.requestBlockedCode}`, { defaultValue: day.requestBlockedReason })
+                    : day.requestBlockedReason}
+                </p>
               )}
             </div>
           )}
@@ -298,7 +303,9 @@ export function GroceryPanel() {
       {/* ── Write-your-own sheet ─────────────────────────────────────────── */}
       {/* ── Ask-my-coach sheet ───────────────────────────────────────────── */}
       {requesting && (
-        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <Dialog label={t('grocery.requestTitle', { date: dayLabel(selectedDate) })}
+          onClose={() => setRequesting(false)}
+          className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-surface rounded-card w-full p-5">
             <p className="font-semibold text-ink-900 mb-1">
               {t('grocery.requestTitle', { date: dayLabel(selectedDate) })}
@@ -316,7 +323,7 @@ export function GroceryPanel() {
               </Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {/* ── Copy-onto-another-day sheet ──────────────────────────────────── */}

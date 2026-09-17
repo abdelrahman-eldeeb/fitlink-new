@@ -43,7 +43,7 @@ function Fallback({ icon, title, description }: {
       <div className="w-14 h-14 rounded-2xl bg-surface-tint-1 flex items-center justify-center mb-4">
         {icon}
       </div>
-      <p className="text-lg font-semibold text-ink-900">{title}</p>
+      <h1 className="text-lg font-semibold text-ink-900">{title}</h1>
       <p className="text-sm text-ink-500 mt-1.5 max-w-[34ch]">{description}</p>
       <div className="mt-6 w-full max-w-[260px]">
         {/* buttonClass is written for <button>, which centres its own text.

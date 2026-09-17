@@ -22,7 +22,7 @@ were overridden for this project; everything else below stands.
 
 | Dimension | Generated | **Actual** | Why |
 |---|---|---|---|
-| Palette | Orange `#F97316` / green `#22C55E` | **Teal `#00C4CC` (brand) / `#00ACB3` (fill)** | Brand mark is cyan `#00C4CC`; owner asked to keep it |
+| Palette | Orange `#F97316` / green `#22C55E` | **Teal `#00C4CC` (logo) / `#007378` (fill + brand text)** | Brand mark is cyan `#00C4CC`; owner asked to keep it. Fills that carry white text moved to `#007378` on 2026-09-12 so they pass WCAG AA (5.64:1) |
 | Typography | Lora (serif) + Raleway | **Inter** (already loaded) | Geometric sans matches the reference UI; serif reads wrong for a booking app |
 | Theme | Dark Mode Primary | **Light shell, photo-led dark imagery** | Owner chose to keep the light app and modernise layout only |
 | Stack | Next.js + shadcn | **React 18 + Vite + Tailwind** | No shadcn, no GSAP in this project — motion is CSS transitions |
@@ -31,8 +31,9 @@ were overridden for this project; everything else below stands.
 
 | Role | Hex | Tailwind |
 |---|---|---|
-| Brand | `#00C4CC` | `teal-500` |
-| Primary fill / CTA | `#00ACB3` | `teal-600` |
+| Logo tile, theme-color | `#00C4CC` | `teal-500` |
+| Primary fill / CTA (white label) | `#007378` | `teal-800` via `bg-brand-fill` |
+| Brand text, links, active icons, focus ring | `#007378` light / `#26D5E4` dark | `text-brand` / `var(--color-brand)` |
 | Tint background | `#E0FAFA` | `teal-50` |
 | Text | `#0F172A` | `ink-900` |
 | Secondary text | `#64748B` | `ink-500` |

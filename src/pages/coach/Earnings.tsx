@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { Download, Gift } from 'lucide-react'
+import { Gift } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { PendingCashPayments } from '../../components/PendingCashPayments'
 import { cashPaymentsApi } from '../../api/cashPayments'
 import { Card } from '../../components/Card'
+import { ExportPdfButton } from '../../components/ExportPdfButton'
 import { LineChart } from '../../components/LineChart'
 import { ErrorBanner } from '../../components/Spinner'
 import { SkeletonStats } from '../../components/Skeleton'
@@ -94,7 +95,7 @@ export function CoachEarnings() {
           {earnings && (
           <>
             <Card className="!bg-brand-fill text-on-fill">
-              <p className="text-xs font-semibold uppercase opacity-80">{t('coach.earnings.total')}</p>
+              <p className="text-xs font-semibold uppercase opacity-90">{t('coach.earnings.total')}</p>
               <p className="text-3xl font-bold mt-1">{fmt.egp(earnings.totalEarnings)}</p>
             </Card>
 
@@ -110,14 +111,12 @@ export function CoachEarnings() {
 
             <Card>
               <p className="font-semibold text-ink-900 mb-2">{t('coach.earnings.trend')}</p>
-              <LineChart points={earnings.trend.map(t => ({ label: t.label, value: t.amount }))} unit=" EGP" />
+              <LineChart points={earnings.trend.map(p => ({ label: fmt.trendLabel(p.label), value: p.amount }))}
+                format={v => t('common.currency.egp', { amount: v })} />
             </Card>
 
-            <a href={coachesApi.earningsExportUrl(profileId!, period)} target="_blank" rel="noreferrer"
-              className="w-full h-11 rounded-pill bg-ink-900 text-surface text-sm font-semibold
-                         flex items-center justify-center gap-2">
-              <Download className="w-4 h-4" /> {t('reports.exportPdf')}
-            </a>
+            <ExportPdfButton load={() => coachesApi.exportEarnings(profileId!, period)}
+              filename={`earnings-${period.toLowerCase()}.pdf`} />
 
           </>
           )}

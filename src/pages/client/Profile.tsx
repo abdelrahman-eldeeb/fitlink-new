@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ClipboardList, Wallet, Gift, Mail, Hourglass, Apple, Flag } from 'lucide-react'
+import { ClipboardList, Wallet, Gift, Mail, Hourglass, Apple, Flag, QrCode } from 'lucide-react'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TopHeader } from '../../components/TopHeader'
@@ -57,6 +57,22 @@ export function ClientProfile() {
               <div className="flex-1">
                 <p className="font-semibold text-ink-900">{t('client.profile.myProfile.title')}</p>
                 <p className="text-xs text-ink-500">{t('client.profile.myProfile.subtitle')}</p>
+              </div>
+              <ChevronRightIcon />
+            </Card>
+          </Link>
+
+          {/* The only way to the client's QR codes — the scan that makes a
+              held payment sendable by admin, confirms cash, opens the gym door and earns points.
+              The screen existed from 2026-08-25 with no link to it. */}
+          <Link to="/client/passes">
+            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
+              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
+                <QrCode className="w-5 h-5 text-brand" />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-ink-900">{t('client.profile.passes.title')}</p>
+                <p className="text-xs text-ink-500">{t('client.profile.passes.subtitle')}</p>
               </div>
               <ChevronRightIcon />
             </Card>

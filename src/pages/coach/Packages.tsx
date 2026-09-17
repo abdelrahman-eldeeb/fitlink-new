@@ -244,7 +244,8 @@ export function CoachPackages() {
                 value={durationDays} onChange={e => setDurationDays(e.target.value)} />
             )}
 
-            <TextField label={t('coach.packages.priceEgp')} type="number" min={0} step="0.01" required
+            {/* Above zero, as the server requires: a package is always sold. */}
+            <TextField label={t('coach.packages.priceEgp')} type="number" min="0.01" step="0.01" required
               value={price} onChange={e => setPrice(e.target.value)} placeholder="2000" />
 
             {/* Only offered to a coach who is actually cleared to write diet

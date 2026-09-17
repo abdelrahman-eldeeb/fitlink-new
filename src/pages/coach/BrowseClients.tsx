@@ -46,11 +46,12 @@ export function CoachBrowseClients() {
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           placeholder={t('coach.browseClients.searchByName')}
+          aria-label={t('coach.browseClients.searchByName')}
           className="w-full h-11 px-4 mb-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-border-brand"
         />
 
         <button onClick={() => setShowRefine(v => !v)}
-          className="mb-3 text-xs text-brand font-semibold inline-flex items-center gap-1">
+          className="-mt-2 mb-1 py-2 text-xs text-brand font-semibold inline-flex items-center gap-1">
           <SlidersHorizontal className="w-3.5 h-3.5" /> {t('client.explore.refine')}
         </button>
 
@@ -87,12 +88,12 @@ export function CoachBrowseClients() {
             {clients.map((c) => (
               <Link key={c.id} to={`/coach/clients/${c.id}/profile`}>
                 <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-                  <div className="w-12 h-12 rounded-full bg-ink-100 flex items-center justify-center text-lg font-bold text-ink-500">
+                  <div className="w-12 h-12 rounded-full bg-ink-100 flex items-center justify-center text-lg font-bold text-ink-700" aria-hidden>
                     {c.fullName.charAt(0)}
                   </div>
                   <div className="flex-1">
                     <p className="font-semibold text-ink-900">{c.fullName}</p>
-                    {c.gender && <p className="text-xs text-ink-500">{c.gender.charAt(0).toUpperCase() + c.gender.slice(1)}</p>}
+                    {c.gender && <p className="text-xs text-ink-500">{t(`gender.${c.gender.toLowerCase()}`)}</p>}
                   </div>
                 </Card>
               </Link>

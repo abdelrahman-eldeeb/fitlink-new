@@ -139,7 +139,7 @@ export function GymCoachDetail() {
           <Card>
             <p className="font-semibold text-ink-900 mb-2">{t('coach.clientDetail.contact')}</p>
             {coach.phoneNumber ? (
-              <a href={`tel:${coach.phoneNumber}`} className="text-sm font-semibold text-brand inline-flex items-center gap-1.5">
+              <a href={`tel:${coach.phoneNumber}`} className="py-1 -my-1 text-sm font-semibold text-brand inline-flex items-center gap-1.5">
                 <Phone className="w-4 h-4" /> {coach.phoneNumber}
               </a>
             ) : (
@@ -237,7 +237,7 @@ export function GymCoachDetail() {
               <div className="grid grid-cols-2 gap-2 pt-3">
                 {photos.map(photo => (
                   <div key={photo.id} className="rounded-xl overflow-hidden border border-ink-100">
-                    <img src={photo.imageData} alt={photo.caption ?? t('coachDetail.portfolioPhoto')} className="w-full h-32 object-cover" />
+                    <img src={photo.imageData} alt={photo.caption ?? t('coachDetail.portfolioPhoto')} loading="lazy" decoding="async" className="w-full h-32 object-cover" />
                     {photo.caption && (
                       <p className="text-[11px] text-ink-600 px-2 py-1 truncate">{photo.caption}</p>
                     )}

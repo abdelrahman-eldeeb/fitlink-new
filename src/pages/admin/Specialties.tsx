@@ -105,35 +105,36 @@ export function AdminSpecialties() {
                     <input
                       value={editName}
                       onChange={e => setEditName(e.target.value)}
+                      aria-label="Specialty name"
                       autoFocus
                       className="flex-1 h-9 px-3 rounded-xl border border-ink-300 text-sm outline-none focus:border-border-brand"
                     />
                   ) : (
-                    <p className={`font-medium ${s.isActive ? 'text-ink-900' : 'text-ink-400'}`}>{s.name}</p>
+                    <p className={`font-medium ${s.isActive ? 'text-ink-900' : 'text-ink-500'}`}>{s.name}</p>
                   )}
 
                   <div className="flex items-center gap-3 flex-shrink-0">
                     {editingId === s.id ? (
                       <>
                         <button onClick={() => handleSaveRename(s)} disabled={busyId === s.id}
-                          className="text-xs text-brand font-semibold">
+                          className="py-2 -my-2 text-xs text-brand font-semibold">
                           Save
                         </button>
-                        <button onClick={() => setEditingId(null)} className="text-xs text-ink-500 font-semibold">
+                        <button onClick={() => setEditingId(null)} className="py-2 -my-2 text-xs text-ink-500 font-semibold">
                           Cancel
                         </button>
                       </>
                     ) : (
                       <button onClick={() => { setEditingId(s.id); setEditName(s.name) }}
-                        className="text-xs text-brand font-semibold">
+                        className="py-2 -my-2 text-xs text-brand font-semibold">
                         Rename
                       </button>
                     )}
-                    <span className={`text-xs font-semibold ${s.isActive ? 'text-brand' : 'text-ink-400'}`}>
+                    <span className={`text-xs font-semibold ${s.isActive ? 'text-brand' : 'text-ink-500'}`}>
                       {s.isActive ? 'Active' : 'Inactive'}
                     </span>
                     <button onClick={() => handleToggleActive(s)} disabled={busyId === s.id}
-                      className="text-xs text-ink-500 font-semibold underline">
+                      className="py-2 -my-2 text-xs text-ink-500 font-semibold underline">
                       {busyId === s.id ? 'Saving…' : s.isActive ? 'Deactivate' : 'Reactivate'}
                     </button>
                   </div>

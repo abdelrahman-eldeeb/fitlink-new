@@ -31,7 +31,7 @@ export function CardRating({
   label,
   prompt,
   canWriteReview = true,
-  reviewTarget = null,
+  reviewTargetNote = null,
   reviewSpentNote,
   unavailable = false,
   onRetry,
@@ -56,8 +56,9 @@ export function CardRating({
    */
   canWriteReview?: boolean
   /** Who the review will be posted for, when that isn't obvious — a class
-   *  rating can land on the gym, the coach, or both. */
-  reviewTarget?: string | null
+   *  rating can land on the gym, the coach, or both. A whole translated
+   *  sentence: see reviewTargetNote. */
+  reviewTargetNote?: string | null
   /** Shown in place of the box once the review is spent. */
   reviewSpentNote?: string
   /**
@@ -121,10 +122,8 @@ export function CardRating({
                 className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
                            focus:border-border-brand mb-2 resize-none"
               />
-              {reviewTarget && (
-                <p className="text-xs text-ink-500 mb-2">
-                  {t('rating.reviewTarget', { target: reviewTarget })}
-                </p>
+              {reviewTargetNote && (
+                <p className="text-xs text-ink-500 mb-2">{reviewTargetNote}</p>
               )}
             </>
           ) : (
@@ -151,7 +150,7 @@ export function CardRating({
 
       {rated && canReport && (
         reported ? (
-          <p className="text-xs text-amber-600 font-medium mt-1.5 inline-flex items-center gap-1">
+          <p className="text-xs text-amber-700 font-medium mt-1.5 inline-flex items-center gap-1">
             <Clock className="w-3.5 h-3.5" /> {t('rating.issueReported')}
           </p>
         ) : isLowRating(stars!) && (

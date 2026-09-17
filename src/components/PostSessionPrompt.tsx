@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check } from 'lucide-react'
 import { Button } from './Button'
+import { Dialog } from './Dialog'
 import { PromptModal } from './PromptModal'
 import { ClassRatingPopup } from './ClassRatingPopup'
 import { RatingSkipRow } from './RatingSkipRow'
@@ -131,7 +132,8 @@ function RatingPopup({
   const lowRating = isLowRating(stars)
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
+    <Dialog label={t('rating.rateCoach')} onClose={submitting ? undefined : onSkip}
+      className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
       <div className="bg-surface rounded-card w-full p-6 shadow-xl">
         <p className="font-bold text-ink-900 text-center mb-1">{t('rating.rateCoach')}</p>
         <p className="text-sm text-ink-500 text-center mb-4">
@@ -166,7 +168,7 @@ function RatingPopup({
           <RatingSkipRow onSkip={onSkip} onDontRemind={onDontRemind} />
         </div>
       </div>
-    </div>
+    </Dialog>
   )
 }
 
@@ -189,7 +191,8 @@ function PurchaseRatingPopup({
   const submitting = busyId?.startsWith(busyPrefix) ?? false
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
+    <Dialog label={title} onClose={submitting ? undefined : onSkip}
+      className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
       <div className="bg-surface rounded-card w-full p-6 shadow-xl">
         <p className="font-bold text-ink-900 text-center mb-1">{title}</p>
         <p className="text-sm text-ink-500 text-center mb-4">
@@ -218,7 +221,7 @@ function PurchaseRatingPopup({
           <RatingSkipRow onSkip={onSkip} onDontRemind={onDontRemind} />
         </div>
       </div>
-    </div>
+    </Dialog>
   )
 }
 
@@ -234,7 +237,8 @@ function PostSessionPopup({
   const { t } = useTranslation()
   const fmt = useFormat()
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
+    <Dialog label={t('coach.sessionPrompt.title')} onClose={onDismiss}
+      className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
       <div className="bg-surface rounded-card w-full p-6 shadow-xl">
         <p className="font-bold text-ink-900 text-center mb-1">{t('coach.sessionPrompt.title')}</p>
         <p className="text-sm text-ink-500 text-center mb-5">
@@ -256,6 +260,6 @@ function PostSessionPopup({
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   )
 }

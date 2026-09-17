@@ -132,11 +132,11 @@ export function AdminLoyaltyPerks() {
                       </p>
                     </div>
                     <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-                      <span className={`text-xs font-semibold ${p.isActive ? 'text-brand' : 'text-ink-400'}`}>
+                      <span className={`text-xs font-semibold ${p.isActive ? 'text-brand' : 'text-ink-500'}`}>
                         {p.isActive ? 'Active' : 'Inactive'}
                       </span>
                       <button onClick={() => handleToggle(p.id)} disabled={busyId === p.id}
-                        className="text-xs text-ink-500 font-semibold underline">
+                        className="py-2 -my-2 text-xs text-ink-500 font-semibold underline">
                         {busyId === p.id ? 'Saving…' : p.isActive ? 'Deactivate' : 'Reactivate'}
                       </button>
                     </div>

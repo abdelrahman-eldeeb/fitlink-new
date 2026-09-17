@@ -6,7 +6,8 @@ const TONES: Record<Tone, string> = {
   teal: 'bg-surface-tint-2 text-brand',
   amber: 'bg-amber-100 text-amber-700',
   red: 'bg-red-100 text-red-700',
-  gray: 'bg-ink-100 text-ink-500',
+  // ink-700, not ink-500: #64748B on the #F1F5F9 wash was 4.34:1, short of AA.
+  gray: 'bg-ink-100 text-ink-700',
 }
 
 // Maps backend status strings to a visual tone so callers don't repeat

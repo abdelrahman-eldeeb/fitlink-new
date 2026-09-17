@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Check } from 'lucide-react'
 import { Button } from './Button'
+import { Dialog } from './Dialog'
 import { RatingSkipRow } from './RatingSkipRow'
 import { StarRating } from './StarRating'
-import { isLowRating } from '../lib/rating'
+import { isLowRating, reviewTargetNote } from '../lib/rating'
 
 /**
  * The "How was your class?" popup.
@@ -39,13 +40,11 @@ export function ClassRatingPopup({
   // where it will land so a half-eligible review isn't misread as covering both.
   const coachApplies = coachName != null && canReviewCoach
   const canWriteReview = canReviewGym || coachApplies
-  const reviewTarget = canReviewGym && coachApplies ? `the gym and ${coachName}`
-    : canReviewGym ? 'the gym'
-    : coachApplies ? coachName
-    : null
+  const reviewNote = reviewTargetNote(t, canReviewGym, coachApplies ? coachName : null)
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
+    <Dialog label={t('rating.howWasClass')} onClose={busy ? undefined : onSkip}
+      className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
       <div className="bg-surface rounded-card w-full p-6 shadow-xl">
         <p className="font-bold text-ink-900 text-center mb-1">{t('rating.howWasClass')}</p>
         {/* Which class — the popup can fire days later, or for one of several
@@ -81,12 +80,14 @@ export function ClassRatingPopup({
               className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
                          focus:border-border-brand mb-1 resize-none"
             />
-            <p className="text-xs text-ink-500 mb-4">Your review will be posted for {reviewTarget}.</p>
+            {reviewNote && <p className="text-xs text-ink-500 mb-4">{reviewNote}</p>}
           </>
         ) : (
           <p className="text-xs text-ink-500 mb-4 text-center">
-            You've already reviewed this gym{coachName ? ` and ${coachName}` : ''}, so your
-            stars are recorded without a new written review.
+            {/* The same two whole sentences My Bookings shows. */}
+            {coachName
+              ? t('client.myBookings.reviewSpentGymAndCoach', { name: coachName })
+              : t('client.myBookings.reviewSpentGym')}
           </p>
         )}
         <div className="space-y-3">
@@ -106,6 +107,6 @@ export function ClassRatingPopup({
           <RatingSkipRow onSkip={onSkip} onDontRemind={onDontRemind} />
         </div>
       </div>
-    </div>
+    </Dialog>
   )
 }

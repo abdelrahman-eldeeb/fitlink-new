@@ -55,7 +55,7 @@ export function PasswordField({
         {label}
         {/* Same required marker as Fields.tsx — this field is hand-rolled
             rather than built on FieldWrap, so it needs its own copy. */}
-        {required && <span className="text-red-500 ms-0.5" aria-hidden>*</span>}
+        {required && <span className="text-red-600 ms-0.5" aria-hidden>*</span>}
         {required && <span className="sr-only"> {t('common.required')}</span>}
       </span>
       <div className="relative">
@@ -94,9 +94,9 @@ export function PasswordField({
             ))}
           </div>
           <p className={`text-xs mt-1 font-medium ${
-            strength.score <= 2 ? 'text-red-500'
-            : strength.score === 3 ? 'text-amber-500'
-            : 'text-teal-600'
+            strength.score <= 2 ? 'text-red-600'
+            : strength.score === 3 ? 'text-amber-700'
+            : 'text-brand'
           }`}>
             {strength.labelKey && t(strength.labelKey)}
             {strength.score < 5 && (

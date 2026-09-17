@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { QrCode } from 'lucide-react'
+import { QrCode, ShieldCheck } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { ErrorBanner } from '../../components/Spinner'
@@ -9,40 +9,60 @@ import { SkeletonList } from '../../components/Skeleton'
 import { QrPassCard } from '../../components/QrPassCard'
 import { qrApi } from '../../api/qr'
 import { membershipsApi } from '../../api/memberships'
+import { packagesApi } from '../../api/packages'
+import { useFormat } from '../../lib/format'
+import { isScannablePackage } from '../../lib/passes'
 import { ApiError } from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
-import type { MyQrResponse, ClientMembershipResponse } from '../../types'
+import type { MyQrResponse, ClientMembershipResponse, ClientPackageResponse } from '../../types'
 
 /**
  * Everything the client shows at a desk.
  *
  * Two kinds of thing sit here. Settlement codes — a session, a class place, a
  * package — are issued once when the purchase is made and last minutes; the
- * scan releases the money to whoever earned it, or confirms cash was handed
- * over. Membership entry passes are different: they are minted on demand and
+ * scan confirms the visit — which is what lets admin send the held card money
+ * to whoever earned it — or confirms cash was handed over. Membership entry passes are different: they are minted on demand and
  * rotate every minute, because a membership is scanned again every time the
  * client walks in and a pass that lasted a month would just be a shareable key.
  */
 export function MyPasses() {
   const { t } = useTranslation()
+  const fmt = useFormat()
   const { user, profileId } = useAuth()
   const [passes, setPasses] = useState<MyQrResponse[]>([])
   const [memberships, setMemberships] = useState<ClientMembershipResponse[]>([])
+  const [packages, setPackages] = useState<ClientPackageResponse[]>([])
   const [entryPasses, setEntryPasses] = useState<Record<number, MyQrResponse>>({})
+  const [packagePasses, setPackagePasses] = useState<Record<number, MyQrResponse>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // Draws already on their way. StrictMode runs each effect twice on mount, and
+  // two draws for one pass revoke each other's code — the second answered 500.
+  const drawing = useRef(new Set<string>())
+  const drawOnce = useCallback((key: string, draw: () => Promise<unknown>) => {
+    if (drawing.current.has(key)) return
+    drawing.current.add(key)
+    void draw().catch(() => {}).finally(() => { drawing.current.delete(key) })
+  }, [])
+
   useEffect(() => {
     if (!user || profileId == null) return
-    Promise.all([qrApi.mine(user.id), membershipsApi.listForClient(profileId)])
-      .then(([qr, ms]) => {
-        // Membership credentials are minted on demand below, so they are
-        // filtered out here rather than shown as a stale leftover from a
-        // previous visit.
-        setPasses(qr.filter(p => p.purpose !== 'MEMBERSHIP'))
+    Promise.all([
+      qrApi.mine(user.id),
+      membershipsApi.listForClient(profileId),
+      packagesApi.listForClient(profileId),
+    ])
+      .then(([qr, ms, pk]) => {
+        // Membership and package passes are minted on demand below, on this
+        // device, so they are filtered out here rather than shown as a stale
+        // leftover (the server leaves them out of the list as well).
+        setPasses(qr.filter(p => p.purpose !== 'MEMBERSHIP' && p.purpose !== 'PACKAGE'))
         setMemberships(ms.filter(m => new Date(m.expiresAt) > new Date()))
+        setPackages(pk.filter(isScannablePackage))
       })
-      .catch(err => setError(err instanceof ApiError ? err.message : 'Could not load your passes.'))
+      .catch(err => setError(err instanceof ApiError ? err.message : t('client.passes.loadFailed')))
       .finally(() => setLoading(false))
   }, [user, profileId])
 
@@ -56,9 +76,23 @@ export function MyPasses() {
   // One pass per live membership, minted as the screen opens.
   useEffect(() => {
     memberships.forEach(m => {
-      if (!entryPasses[m.id]) void mintEntry(m.id).catch(() => {})
+      if (!entryPasses[m.id]) drawOnce(`membership-${m.id}`, () => mintEntry(m.id))
     })
-  }, [memberships, entryPasses, mintEntry])
+  }, [memberships, entryPasses, mintEntry, drawOnce])
+
+  const mintPackage = useCallback(async (clientPackageId: number) => {
+    if (!user) throw new Error('not signed in')
+    const pass = await qrApi.packagePass(user.id, clientPackageId)
+    setPackagePasses(prev => ({ ...prev, [clientPackageId]: pass }))
+    return pass
+  }, [user])
+
+  // The same for each package that can be scanned right now.
+  useEffect(() => {
+    packages.forEach(p => {
+      if (!packagePasses[p.id]) drawOnce(`package-${p.id}`, () => mintPackage(p.id))
+    })
+  }, [packages, packagePasses, mintPackage, drawOnce])
 
   if (loading) return (
     <div>
@@ -67,7 +101,7 @@ export function MyPasses() {
     </div>
   )
 
-  const nothing = passes.length === 0 && memberships.length === 0
+  const nothing = passes.length === 0 && memberships.length === 0 && packages.length === 0
 
   return (
     <div>
@@ -77,6 +111,17 @@ export function MyPasses() {
         showBack={false} />
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
+        {/* Who scans, and with what. The code is plain text to any other
+            camera, so this is the whole of what a client needs to know. */}
+        {!nothing && (
+          <div className="flex items-start gap-2.5 rounded-card bg-surface-tint-1 px-4 py-3 mt-1">
+            <ShieldCheck className="w-4 h-4 text-brand flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-xs text-ink-700">{t('client.passes.instruction')}</p>
+              <p className="text-xs font-semibold text-ink-900 mt-1">{t('client.passes.inAppOnly')}</p>
+            </div>
+          </div>
+        )}
         {nothing ? (
           <EmptyState icon={<QrCode className="w-6 h-6 text-brand" />}
                       title={t('client.passes.empty', 'Nothing to show yet')} />
@@ -92,6 +137,24 @@ export function MyPasses() {
                   {pass
                     ? <QrPassCard pass={pass} onRefresh={() => mintEntry(m.id)}
                         caption={t('client.passes.entryCaption', 'Scanned at the door · +10 points each visit')} />
+                    : <div className="py-8"><SkeletonList rows={1} /></div>}
+                </Card>
+              )
+            })}
+            {packages.map(p => {
+              const pass = packagePasses[p.id]
+              return (
+                <Card key={`p-${p.id}`}>
+                  <p className="text-xs font-semibold text-ink-700 mb-3">
+                    {t('client.passes.packageVisit')}
+                  </p>
+                  {pass
+                    ? <QrPassCard pass={pass} onRefresh={() => mintPackage(p.id)}
+                        caption={p.sessionsRemaining != null
+                          ? t('client.passes.packageSessionsLeft', { count: p.sessionsRemaining })
+                          : p.expiresAt
+                            ? t('client.passes.packageUntil', { date: fmt.date(p.expiresAt) })
+                            : undefined} />
                     : <div className="py-8"><SkeletonList rows={1} /></div>}
                 </Card>
               )

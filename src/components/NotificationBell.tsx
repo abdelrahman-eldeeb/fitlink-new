@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { X } from 'lucide-react'
 import { BellIcon } from './Icons'
+import { Dialog } from './Dialog'
 import { useNotifications } from '../context/NotificationsContext'
 import { useFormat } from '../lib/format'
 import { notificationText } from '../lib/notificationText'
@@ -66,7 +67,8 @@ export function NotificationBell() {
           translucent scrim: reading notifications shouldn't leave the
           dashboard showing through behind them. */}
       {open && (
-        <div className="fixed inset-0 bg-surface z-[60] flex flex-col">
+        <Dialog label={t('notifications.title')} onClose={() => setOpen(false)}
+          className="fixed inset-0 bg-surface z-[60] flex flex-col">
           {/* Fixed children escape the app shell, so match the nav's own
               max-width or the panel runs edge-to-edge on desktop. */}
           <div className="bg-surface w-full max-w-[430px] mx-auto h-full flex flex-col">
@@ -123,7 +125,7 @@ export function NotificationBell() {
               )}
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </>
   )

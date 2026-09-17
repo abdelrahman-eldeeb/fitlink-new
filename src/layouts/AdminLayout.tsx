@@ -10,8 +10,9 @@ const ADMIN_NAV = [
   { to: '/admin/coaches',   label: 'Coaches',   icon: (a: boolean) => <ShieldCheckIcon active={a} /> },
   { to: '/admin/gyms',      label: 'Gyms',      icon: (a: boolean) => <BuildingIcon active={a} /> },
   { to: '/admin/disputes',  label: 'Disputes',  icon: (a: boolean) => <ScaleIcon active={a} /> },
-  // The QR tab is also where escrow lives — money the platform is holding until
-  // a scan releases it — so it earns a place in the bar rather than a sub-page.
+  // The QR tab is also where escrow lives — money the platform holds until the
+  // booked coach or gym scans the client's code and admin sends it (Send money)
+  // — so it earns a place in the bar rather than a sub-page.
   { to: '/admin/qr-codes',  label: 'QR',        icon: (a: boolean) => <QrCode className={`w-6 h-6 ${a ? 'text-brand' : 'text-ink-400'}`} /> },
 ]
 

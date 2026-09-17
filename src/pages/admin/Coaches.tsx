@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, X, Dumbbell } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
+import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Badge, statusTone } from '../../components/Badge'
@@ -32,7 +33,7 @@ function isImage(raw: string) { return !!raw && raw.startsWith('data:image/') }
 function DocumentViewer({ title, raw, onClose }: { title: string; raw: string; onClose: () => void }) {
   const url = toDataUrl(raw)
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-surface">
+    <Dialog label={title} onClose={onClose} className="fixed inset-0 z-50 flex flex-col bg-surface">
       <div className="flex items-center gap-3 px-4 py-3 border-b border-ink-100 flex-shrink-0">
         <button onClick={onClose} className="flex items-center gap-1 text-sm font-semibold text-brand">
           ← Back
@@ -48,7 +49,7 @@ function DocumentViewer({ title, raw, onClose }: { title: string; raw: string; o
           <iframe src={url} title={title} className="w-full h-full border-none" style={{ minHeight: '80vh' }} />
         )}
       </div>
-    </div>
+    </Dialog>
   )
 }
 

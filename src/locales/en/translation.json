@@ -323,6 +323,10 @@
       "reports": {
         "title": "Reported sessions",
         "subtitle": "Reports you raised and what came back"
+      },
+      "passes": {
+        "title": "My passes",
+        "subtitle": "QR codes to check in and enter the gym"
       }
     },
     "home": {
@@ -353,7 +357,11 @@
       "recommendationsFailed": "Could not load recommendations.",
       "gymsFailed": "Could not load gyms.",
       "classesFailed": "Could not load classes.",
-      "hey": "Hey, {{name}}"
+      "hey": "Hey, {{name}}",
+      "passesTitle": "Your passes",
+      "passesHint": "Show the QR code at the desk or the gym door",
+      "moreSessions_one": "+{{count}} more session →",
+      "moreSessions_other": "+{{count}} more sessions →"
     },
     "credit": {
       "balanceFailed": "Could not load your balance.",
@@ -423,7 +431,9 @@
       "pointsFailed": "Could not load your points.",
       "perksFailed": "Could not load perks.",
       "redemptionsFailed": "Could not load your redemptions.",
-      "redeemFailed": "Could not redeem this perk."
+      "redeemFailed": "Could not redeem this perk.",
+      "pointsCount_one": "{{count}} point",
+      "pointsCount_other": "{{count}} points"
     },
     "packages": {
       "loadFailed": "Could not load your packages.",
@@ -473,7 +483,9 @@
           "grocery": "Grocery list requested",
           "workout": "Workout plan requested"
         }
-      }
+      },
+      "withCoach": "with {{name}}",
+      "payCashHint": "Pay {{amount}} in cash to {{name}}. The package activates once they confirm they've been paid."
     },
     "memberships": {
       "loadFailed": "Could not load your memberships.",
@@ -546,7 +558,8 @@
       "percentOff": "{{value}}% off",
       "amountOff": "{{amount}} off",
       "expires": "expires {{date}}",
-      "used": "Used"
+      "used": "Used",
+      "shareHint": "Share this link with a friend — when they sign up with it, you earn loyalty points and they get a one-time welcome discount."
     },
     "workouts": {
       "subtitle": "Log what you actually did",
@@ -671,7 +684,9 @@
       "noCoachesForBooking": "No coaches available for booking",
       "buyMembership": "Buy this membership?",
       "cashNote": "Activates now — settle the amount at the gym in person.",
-      "coachAssignedByGym": "Coach assigned by gym"
+      "coachAssignedByGym": "Coach assigned by gym",
+      "reviewCount_one": "{{count}} review",
+      "reviewCount_other": "{{count}} reviews"
     },
     "myBookings": {
       "bookingCancelled": "Booking cancelled",
@@ -772,7 +787,9 @@
       "trainerNamePlaceholder": "e.g. Ahmed Samir",
       "gymNamePlaceholder": "e.g. Downtown Fitness",
       "addTrainer": "+ Add trainer",
-      "addGym": "+ Add gym"
+      "addGym": "+ Add gym",
+      "added": "Added {{name}}",
+      "alreadyInList": "{{name}} is already in your list."
     },
     "diet": {
       "title": "Diet",
@@ -848,6 +865,19 @@
       "tabHint": {
         "meals": "One plan a day — your coach’s, or your own",
         "grocery": "One list a day — your coach’s, or your own"
+      },
+      "blocked": {
+        "PAST_DAY": "You can only ask for a plan for today or a day still to come.",
+        "NOT_YOURS": "That package isn't one of yours.",
+        "NO_DIET_PACKAGE": "None of your packages include a diet plan. You can still log your own food for any day.",
+        "PACKAGE_WITHOUT_DIET": "That package doesn't include a diet plan.",
+        "CLIENT_WITHOUT_YOUR_PACKAGE": "This client doesn't hold a package from you that includes a diet plan.",
+        "PAYMENT_PENDING": "Your diet-plan package is waiting on payment confirmation.",
+        "COACH_BEING_ASSIGNED": "Your gym is still assigning your coach for this package.",
+        "RUN_OUT": "Your diet-plan package has run out.",
+        "COACH_NOT_CLEARED": "Your coach isn't cleared to write diet plans at the moment.",
+        "ALREADY_HAS_ONE": "You already have a plan for this day.",
+        "ALREADY_ASKED": "You've already asked your coach for a plan for this day."
       }
     },
     "reports": {
@@ -912,6 +942,22 @@
         "WEIGHTTRAINING": "Weights",
         "YOGA": "Yoga"
       }
+    },
+    "passes": {
+      "title": "My passes",
+      "subtitle": "Show these to be scanned",
+      "empty": "Nothing to show yet",
+      "gymEntry": "Gym entry",
+      "entryCaption": "Scanned at the door · +10 points each visit",
+      "payAtDesk": "Pay at the desk",
+      "checkIn": "Check in",
+      "loadFailed": "Could not load your passes.",
+      "packageVisit": "Package visit",
+      "packageSessionsLeft_one": "Each scan uses a session · {{count}} left",
+      "packageSessionsLeft_other": "Each scan uses a session · {{count}} left",
+      "packageUntil": "Scanned each visit · until {{date}}",
+      "instruction": "Show this QR code to the gym or coach. They must scan it using the FitLink app.",
+      "inAppOnly": "Only FitLink’s in-app scanner can redeem this QR."
     }
   },
   "status": {
@@ -933,7 +979,8 @@
     "OFFERED": "OFFERED",
     "EXPIRED": "EXPIRED",
     "REGISTERED": "REGISTERED",
-    "FULL": "FULL"
+    "FULL": "FULL",
+    "DECLINED": "DECLINED"
   },
   "notifications": {
     "title": "Notifications",
@@ -958,7 +1005,9 @@
     "loadFailed": "Couldn't load your rating.",
     "retry": "Retry",
     "reviewPlaceholder": "Optional written review…",
-    "reviewTarget": "Your review will be posted for {{target}}.",
+    "reviewForGym": "Your review will be posted for the gym.",
+    "reviewForGymAndCoach": "Your review will be posted for the gym and {{name}}.",
+    "reviewForCoach": "Your review will be posted for {{name}}.",
     "reviewSpent": "You've already left a written review here, so your stars are recorded on their own.",
     "submit": "Submit rating",
     "submitAndReport": "Submit and report",
@@ -977,7 +1026,9 @@
     "purchaseEnded": "\"{{name}}\" has ended. How was it overall?",
     "remindLater": "Remind me later",
     "classFeedbackHint": "Your feedback helps other clients choose.",
-    "ratesGymAndCoach": "This rates the gym and <1>{{name}}</1>, who ran the class."
+    "ratesGymAndCoach": "This rates the gym and <1>{{name}}</1>, who ran the class.",
+    "starsOutOf": "Rated {{value}} out of 5",
+    "rateStars": "Rate {{count}} out of 5"
   },
   "rejection": {
     "title": "Application Rejected",
@@ -994,6 +1045,7 @@
     "notAvailable": "Document not available."
   },
   "chart": {
+    "weekN": "Week {{n}}",
     "noData": "No data yet."
   },
   "bmr": {
@@ -1059,7 +1111,8 @@
     "gym": "Gym",
     "whereTrained": "Where you've trained clients",
     "needOnePlace": "Add at least one place — this is what your years of experience are based on.",
-    "addPlace": "Add a place"
+    "addPlace": "Add a place",
+    "to": "To"
   },
   "penalty": {
     "historyTitle": "Penalty History",
@@ -1229,6 +1282,7 @@
       "anySpecialty": "Search by specialty — any",
       "minRating": "Minimum gym rating",
       "anyRating": "Any rating",
+      "ratingAtLeast": "{{rating}}+ stars",
       "empty": "No matching positions",
       "emptyFiltered": "Try another specialty, or widen the city and rating filters.",
       "emptyNone": "No gyms are hiring right now. Check back soon.",
@@ -1291,6 +1345,7 @@
       "subtitle": "Everyone holding one of your packages",
       "packagesFailed": "Could not load your package clients.",
       "packageClients": "Package clients",
+      "browseAll": "Browse clients",
       "sessionsLeft_one": "{{count}} session left",
       "sessionsLeft_other": "{{count}} sessions left",
       "expires": "expires {{date}}",
@@ -1319,7 +1374,15 @@
       "emptyHint": "Build one once and reuse it across every client.",
       "build": "Build a template",
       "created": "Template created",
-      "createFailed": "Could not create template."
+      "createFailed": "Could not create template.",
+      "exerciseCount_one": "{{count}} exercise",
+      "exerciseCount_other": "{{count}} exercises",
+      "restShort": "{{seconds}}s rest",
+      "deleteLabel": "Delete {{name}}",
+      "deleteTitle": "Delete \"{{name}}\"?",
+      "deleteMessage": "Plans you've already built from this template stay as they are.",
+      "deleted": "Template deleted",
+      "deleteFailed": "Could not delete that template."
     },
     "earnings": {
       "subtitle": "Your revenue and operational stats",
@@ -1690,6 +1753,7 @@
     "attendance": {
       "title": "Attendance",
       "subtitle": "Who turned up, and who stayed",
+      "of": "of",
       "loadFailed": "Could not load attendance.",
       "noClasses": "No classes have been held in this period yet, so there's no turnout to show.",
       "noMemberships": "No memberships ended in this period, so there's nothing to renew yet.",
@@ -1735,7 +1799,8 @@
       "confirmFailed": "Could not confirm.",
       "noPackages": "No pending package assignments",
       "noSessions": "No pending session assignments",
-      "assignCoach": "Assign a coach"
+      "assignCoach": "Assign a coach",
+      "assignCoachFor": "Assign a coach for {{name}}"
     },
     "revenue": {
       "subtitle": "Your gym's income breakdown",
@@ -1760,7 +1825,10 @@
       "bookedOf": "{{booked}}/{{total}} booked",
       "seats": "Seats",
       "bookedLocked": "Booked — cancel the session to free it",
+      "lockedWithin": "Locked — within {{hours}}h of start",
       "removeSlot": "Remove slot",
+      "fewerSeats": "Remove a seat",
+      "moreSeats": "Add a seat",
       "changeFailed": "Could not change this slot.",
       "slotRemoved": "Slot removed",
       "removeFailed": "Could not remove that slot.",
@@ -1817,6 +1885,7 @@
       "noneScheduled": "No classes scheduled",
       "slotsOpen": "{{available}}/{{total}} open",
       "editCapacity": "Edit capacity",
+      "capacityHint": "total slots ({{registered}} registered)",
       "coachNamed": "Coach: {{name}}",
       "assignCoach": "Assign coach",
       "unassigned": "Unassigned",
@@ -2010,6 +2079,8 @@
   },
   "reports": {
     "exportPdf": "Export PDF",
+    "exporting": "Preparing PDF…",
+    "exportFailed": "Could not export the PDF.",
     "loyaltyPerks": "Loyalty Perks"
   },
   "filters": {
@@ -2018,7 +2089,8 @@
     "active": "Active",
     "completed": "Completed",
     "expiringSoon": "Expiring soon",
-    "noMatches": "No one matches that search."
+    "noMatches": "No one matches that search.",
+    "anyRating": "Any"
   },
   "packageClients": {
     "title": "Clients on your packages",
@@ -2129,6 +2201,19 @@
       "UPCOMING": "Pick a day above to write your list or ask your coach for one.",
       "COMPLETED": "Lists you mark shopped show up here.",
       "UNUSED": "Days that passed without being marked shopped land here."
+    },
+    "blocked": {
+      "PAST_DAY": "You can only ask for a grocery list for today or a day still to come.",
+      "NOT_YOURS": "That package isn't one of yours.",
+      "NO_DIET_PACKAGE": "None of your packages include a diet plan. You can still write your own grocery list for any day.",
+      "PACKAGE_WITHOUT_DIET": "That package doesn't include a diet plan.",
+      "CLIENT_WITHOUT_YOUR_PACKAGE": "This client doesn't hold a package from you that includes a diet plan.",
+      "PAYMENT_PENDING": "Your diet-plan package is waiting on payment confirmation.",
+      "COACH_BEING_ASSIGNED": "Your gym is still assigning your coach for this package.",
+      "RUN_OUT": "Your diet-plan package has run out.",
+      "COACH_NOT_CLEARED": "Your coach isn't cleared to write diet plans at the moment.",
+      "ALREADY_HAS_ONE": "You already have a grocery list for this day.",
+      "ALREADY_ASKED": "You've already asked your coach for a list for this day."
     }
   },
   "notif": {
@@ -2470,5 +2555,86 @@
   "routeError": {
     "title": "Something went wrong",
     "body": "This screen couldn’t load. Try again, and if it keeps happening let us know."
+  },
+  "qrPass": {
+    "alt": "Your QR code",
+    "expired": "Expired",
+    "validFor": "Valid for <1>{{seconds}}s</1> · single use",
+    "refreshing": "Refreshing…",
+    "newCode": "New code",
+    "screenshotNote": "Works only here, on this signed-in device — a copy or screenshot stops working within seconds.",
+    "validUntil": "Valid until <1>{{when}}</1> · single use",
+    "singleUseNote": "Works once — the moment it’s scanned, it stops working."
+  },
+  "scanner": {
+    "title": "Scan Client QR",
+    "homeTitle": "Scan Client QR",
+    "homeHint": "Redeem a client’s session, class, package or gym entry",
+    "cameraLabel": "Camera preview",
+    "starting": "Opening the camera…",
+    "align": "Align the QR code inside the frame.",
+    "lowLightHint": "In low light, turn on the flash or add more light.",
+    "torchOn": "Turn on flash",
+    "torchOff": "Turn off flash",
+    "verifying": "Verifying QR…",
+    "scanNext": "Scan next client",
+    "scanAgain": "Scan again",
+    "done": "Done",
+    "denied": {
+      "title": "Camera Access Needed",
+      "body": "Allow FitLink to use the camera in your phone’s settings, then try again."
+    },
+    "unavailable": {
+      "title": "Camera Unavailable",
+      "body": "FitLink couldn’t open the camera. Close any other app using it and try again."
+    },
+    "purpose": {
+      "SESSION": "Session",
+      "CLASS": "Class",
+      "PACKAGE": "Package visit",
+      "MEMBERSHIP": "Gym entry"
+    },
+    "result": {
+      "client": "Client",
+      "for": "For",
+      "status": "Status",
+      "redeemed": "Redeemed",
+      "time": "Time",
+      "settled": "Settled",
+      "points": "Client points",
+      "pointsValue_one": "+{{count}} point",
+      "pointsValue_other": "+{{count}} points",
+      "VALID": {
+        "title": "Redemption Successful"
+      },
+      "EXPIRED": {
+        "title": "QR Expired",
+        "body": "Ask the client to generate a new QR."
+      },
+      "ALREADY_USED": {
+        "title": "QR Already Used",
+        "body": "This QR has already been redeemed."
+      },
+      "INVALID": {
+        "title": "Invalid QR",
+        "body": "This QR is not a valid FitLink redemption code."
+      },
+      "NOT_AUTHORIZED": {
+        "title": "QR Cannot Be Redeemed Here",
+        "body": "This QR is not valid for this gym or coach."
+      },
+      "TOO_MANY_ATTEMPTS": {
+        "title": "Too Many Attempts",
+        "body": "Scanning is paused for a few minutes. Please wait and try again."
+      },
+      "FORBIDDEN": {
+        "title": "Scanner Access Required",
+        "body": "Your account is not authorized to redeem client QR codes."
+      },
+      "NETWORK": {
+        "title": "Connection Problem",
+        "body": "We couldn’t verify the QR. Please try again."
+      }
+    }
   }
 }

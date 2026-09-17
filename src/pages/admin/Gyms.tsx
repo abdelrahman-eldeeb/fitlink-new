@@ -135,6 +135,8 @@ export function AdminGyms() {
                       <img
                         src={g.coverImage}
                         alt={g.businessName}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-32 object-cover rounded-xl mb-2"
                       />
                     )}

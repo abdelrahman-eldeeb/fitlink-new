@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Card } from './Card'
 
@@ -23,6 +23,7 @@ export function CollapsibleSection({
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen)
   const sectionRef = useRef<HTMLDivElement>(null)
   const wasOpen = useRef(false)
+  const panelId = useId()
   const isControlled = controlledOpen !== undefined
   const open = isControlled ? controlledOpen : uncontrolledOpen
 
@@ -44,18 +45,25 @@ export function CollapsibleSection({
   return (
     <div ref={sectionRef}>
       <Card padded={false} className="overflow-hidden">
+        {/* Without aria-expanded a screen reader heard the same button whether
+            the section was open or shut (coach click-through, 2026-09-15). The
+            panel only exists while open, so aria-controls only points at it
+            then. */}
         <button
           type="button"
           onClick={toggle}
+          aria-expanded={open}
+          aria-controls={open ? panelId : undefined}
           className="w-full flex items-center justify-between px-4 py-3.5 text-start"
         >
           <span className="font-semibold text-ink-900 inline-flex items-center gap-2">
             {icon}{title}
           </span>
-          <ChevronDown className={`w-4 h-4 text-ink-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+          <ChevronDown aria-hidden="true"
+            className={`w-4 h-4 text-ink-400 transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
         {open && (
-          <div className="px-4 pb-4 pt-0 border-t border-ink-100">
+          <div id={panelId} className="px-4 pb-4 pt-0 border-t border-ink-100">
             {children}
           </div>
         )}

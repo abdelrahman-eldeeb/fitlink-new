@@ -101,7 +101,7 @@ export function ClientPerks() {
               <Gift className="w-6 h-6 text-brand" />
             </div>
             <p className="text-sm text-ink-500">{t('client.perks.yourBalance')}</p>
-            <p className="text-3xl font-bold mt-1 text-brand">{points} points</p>
+            <p className="text-3xl font-bold mt-1 text-brand">{t('client.perks.pointsCount', { count: points ?? 0 })}</p>
           </Card>
         </SectionBody>
 

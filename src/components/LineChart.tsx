@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next'
 interface LineChartProps {
   points: { label: string; value: number }[]
   unit?: string
+  /** Wraps each gridline number, e.g. into the translated currency pattern. Takes precedence over unit. */
+  format?: (value: string) => string
   color?: string
 }
 
@@ -13,7 +15,7 @@ interface LineChartProps {
  * few dozen lines of plain SVG math fully covers what this story asks
  * for without introducing another package that could break the same way.
  */
-export function LineChart({ points, unit = '', color = '#0D9488' }: LineChartProps) {
+export function LineChart({ points, unit = '', format, color = 'var(--color-brand)' }: LineChartProps) {
   const { t } = useTranslation()
   if (points.length === 0) {
     return <p className="text-sm text-ink-500 text-center py-8">{t('chart.noData')}</p>
@@ -65,8 +67,7 @@ export function LineChart({ points, unit = '', color = '#0D9488' }: LineChartPro
         <g key={i}>
           <line x1={padding} y1={toY(v)} x2={width - padding} y2={toY(v)} className="stroke-ink-100" strokeWidth={1} />
           <text x={2} y={toY(v) + 3} fontSize={9} className="fill-ink-500">
-            {formatValue(v)}
-            {unit}
+            {format ? format(formatValue(v)) : formatValue(v) + unit}
           </text>
         </g>
       ))}

@@ -2,6 +2,7 @@ import { Check } from 'lucide-react'
 import { useFormat } from '../lib/format'
 import { useTranslation } from 'react-i18next'
 import { Button } from './Button'
+import { Dialog } from './Dialog'
 import { PromptModal } from './PromptModal'
 import { useGymClassPrompt } from '../hooks/useGymClassPrompt'
 
@@ -22,7 +23,8 @@ export function GymClassPrompt({
   return (
     <>
       {promptClass && (
-        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
+        <Dialog label={t('gym.classPrompt.title')} onClose={() => setPromptClass(null)}
+          className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-24">
           <div className="bg-surface rounded-card w-full p-6 shadow-xl">
             <p className="font-bold text-ink-900 text-center mb-1">{t('gym.classPrompt.title')}</p>
             <p className="text-sm text-ink-500 text-center mb-5">
@@ -50,7 +52,7 @@ export function GymClassPrompt({
               </button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       <PromptModal open={issueClass !== null} title={t('gym.classPrompt.reportIssue')}

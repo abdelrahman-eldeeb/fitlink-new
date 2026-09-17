@@ -7,6 +7,7 @@ import { Button } from '../../components/Button'
 import { TextField } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
+import { ConfirmModal } from '../../components/ConfirmModal'
 import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { workoutsApi } from '../../api/workouts'
@@ -24,6 +25,8 @@ export function CoachTemplates() {
   ])
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<TemplateResponse | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   function load() {
     if (profileId) workoutsApi.listTemplates(profileId).then(setTemplates)
@@ -52,6 +55,22 @@ export function CoachTemplates() {
     }
   }
 
+  async function handleDelete() {
+    if (!profileId || deleteTarget === null) return
+    setDeleting(true)
+    setError(null)
+    try {
+      await workoutsApi.deleteTemplate(profileId, deleteTarget.id)
+      showToast(t('coach.templates.deleted'))
+      load()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t('coach.templates.deleteFailed'))
+    } finally {
+      setDeleteTarget(null)
+      setDeleting(false)
+    }
+  }
+
   return (
     <div>
       <TopHeader title={t('coach.templates.title')} subtitle={t('coach.templates.subtitle')} />
@@ -66,10 +85,14 @@ export function CoachTemplates() {
                 name and silently saved 3x10 — the coach sets them here now. */}
             {exercises.map((ex, i) => (
               <div key={i} className="space-y-2 border-t border-ink-100 pt-3 first:border-0 first:pt-0">
+                {/* Required: an unnamed exercise used to save, and a client's
+                    plan built from it would show a blank line. */}
                 <input
+                  required
                   value={ex.name}
                   onChange={(e) => updateExercise(i, { name: e.target.value })}
                   placeholder={t('coach.templates.exerciseN', { n: i + 1 })}
+                  aria-label={t('coach.templates.exerciseN', { n: i + 1 })}
                   className="w-full h-10 px-3 rounded-lg border border-ink-300 text-sm outline-none
                              focus:border-border-brand"
                 />
@@ -98,7 +121,7 @@ export function CoachTemplates() {
                     onClick={() => setExercises(prev => prev
                       .filter((_, j) => j !== i)
                       .map((x, j) => ({ ...x, orderIndex: j + 1 })))}
-                    className="text-xs text-ink-500">
+                    className="py-1.5 text-xs text-ink-500">
                     {t('coach.templates.removeExercise')}
                   </button>
                 )}
@@ -107,7 +130,7 @@ export function CoachTemplates() {
             <button
               type="button"
               onClick={() => setExercises((prev) => [...prev, { name: '', sets: 3, reps: 10, restSeconds: 60, notes: null, orderIndex: prev.length + 1 }])}
-              className="text-sm text-brand font-semibold"
+              className="py-2 -my-2 text-sm text-brand font-semibold"
             >
               {t('coach.templates.addExercise')}
             </button>
@@ -129,16 +152,27 @@ export function CoachTemplates() {
               } }} />
           ) : (
             <div className="space-y-2">
-              {templates.map((t) => (
-                <Card key={t.id}>
-                  <p className="font-semibold text-ink-900">{t.name}</p>
-                  <p className="text-xs text-ink-500">{t.exercises.length} exercises</p>
+              {templates.map((tpl) => (
+                <Card key={tpl.id}>
+                  <div className="flex justify-between items-start gap-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-ink-900">{tpl.name}</p>
+                      <p className="text-xs text-ink-500">
+                        {t('coach.templates.exerciseCount', { count: tpl.exercises.length })}
+                      </p>
+                    </div>
+                    <button type="button" onClick={() => setDeleteTarget(tpl)}
+                      aria-label={t('coach.templates.deleteLabel', { name: tpl.name })}
+                      className="flex-shrink-0 py-1.5 text-xs text-ink-400 font-semibold">
+                      {t('common.delete')}
+                    </button>
+                  </div>
                   <div className="mt-2 space-y-1">
-                    {t.exercises.map((ex, i) => (
+                    {tpl.exercises.map((ex, i) => (
                       <div key={i} className="flex justify-between text-xs">
                         <span className="text-ink-700">{ex.name}</span>
                         <span className="text-ink-500">
-                          {ex.sets ?? '-'}×{ex.reps ?? '-'} · {ex.restSeconds ?? 0}s rest
+                          {ex.sets ?? '-'}×{ex.reps ?? '-'} · {t('coach.templates.restShort', { seconds: ex.restSeconds ?? 0 })}
                         </span>
                       </div>
                     ))}
@@ -149,6 +183,17 @@ export function CoachTemplates() {
           )}
         </div>
       </div>
+
+      <ConfirmModal
+        open={deleteTarget !== null}
+        title={t('coach.templates.deleteTitle', { name: deleteTarget?.name ?? '' })}
+        message={t('coach.templates.deleteMessage')}
+        confirmLabel={t('common.delete')}
+        destructive
+        busy={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleDelete}
+      />
     </div>
   )
 }

@@ -46,7 +46,7 @@ export function LanguageToggle() {
               lang={code}
               onClick={() => setLanguage(code)}
               className={`min-h-[32px] px-3 rounded-pill text-xs font-semibold transition-colors ${
-                selected ? 'bg-brand-fill text-on-fill' : 'text-ink-500'
+                selected ? 'bg-brand-fill text-on-fill' : 'text-ink-700'
               }`}
             >
               {t(`settings.language.option.${code}`)}

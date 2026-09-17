@@ -1,5 +1,6 @@
 import type { CertificationResponse } from '../api/certifications'
 import { useTranslation } from 'react-i18next'
+import { Dialog } from './Dialog'
 
 /**
  * Full-screen viewer for a certification document.
@@ -21,10 +22,10 @@ export function CertModal({
   const isImage = cert?.pdfData?.startsWith('data:image/') ?? false
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-surface">
+    <Dialog label={cert.title} onClose={onClose} className="fixed inset-0 z-50 flex flex-col bg-surface">
       <div className="flex items-center gap-3 px-4 py-3 border-b border-ink-100 flex-shrink-0">
-        <button onClick={onClose} className="flex items-center gap-1 text-sm font-semibold text-brand">
-          ← Back
+        <button type="button" onClick={onClose} className="flex items-center gap-1 text-sm font-semibold text-brand">
+          <span aria-hidden="true" className="rtl:rotate-180">←</span> {t('common.back')}
         </button>
         <p className="text-sm font-semibold text-ink-900 truncate">{cert.title}</p>
       </div>
@@ -38,6 +39,6 @@ export function CertModal({
           <p className="text-sm text-ink-500 mt-8">{t('cert.notAvailable')}</p>
         )}
       </div>
-    </div>
+    </Dialog>
   )
 }

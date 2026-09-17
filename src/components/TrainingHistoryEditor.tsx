@@ -23,7 +23,9 @@ export function TrainingHistoryEditor({
   onChange,
 }: {
   history: TrainingHistoryEntry[]
-  gyms: GymResponse[]
+  /** Only id and name are read, so signed-out sign-up can pass the public
+   *  gym directory while the profile editor passes full GymResponses. */
+  gyms: Pick<GymResponse, 'id' | 'businessName'>[]
   onChange: (next: TrainingHistoryEntry[]) => void
 }) {
   const { t } = useTranslation()
@@ -42,7 +44,7 @@ export function TrainingHistoryEditor({
     <div>
       <span className="text-sm font-medium text-ink-700 mb-1.5 block">
         {t('training.whereTrained')}
-        <span className="text-red-500 ms-0.5" aria-hidden>*</span>
+        <span className="text-red-600 ms-0.5" aria-hidden>*</span>
       </span>
 
       {history.length === 0 && (
@@ -88,7 +90,7 @@ export function TrainingHistoryEditor({
                   onChange={e => update(i, { startYear: Number(e.target.value) })}>
                   {yearOptions()}
                 </SelectField>
-                <SelectField label="To" value={entry.endYear}
+                <SelectField label={t('training.to')} value={entry.endYear}
                   onChange={e => update(i, { endYear: Number(e.target.value) })}
                   error={invalidRange ? t('training.invalidRange') : undefined}>
                   {yearOptions()}

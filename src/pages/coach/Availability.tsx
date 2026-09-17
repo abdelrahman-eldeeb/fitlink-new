@@ -385,7 +385,7 @@ export function CoachAvailability() {
                               both schedules can't tell them apart otherwise. */}
                           <span className={`text-[11px] font-medium px-2 py-1 rounded-full ${
                             s.deliveryMode === 'ONLINE'
-                              ? 'text-indigo-700 bg-indigo-50'
+                              ? 'text-brand bg-surface-tint-1'
                               : 'text-ink-600 bg-ink-100'
                           }`}>
                             {t(s.deliveryMode === 'ONLINE' ? 'deliveryMode.online' : 'deliveryMode.inPerson')}

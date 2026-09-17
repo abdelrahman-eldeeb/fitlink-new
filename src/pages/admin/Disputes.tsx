@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Scale } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
+import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { ErrorBanner } from '../../components/Spinner'
@@ -61,7 +62,8 @@ function RefundModal({ dispute, busy, onCancel, onConfirm }: {
   const refund = validPct ? (paid * pct) / 100 : 0
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-6">
+    <Dialog label="Resolve with a refund" onClose={busy ? undefined : onCancel}
+      className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-6">
       <div className="bg-surface rounded-card w-full max-w-sm p-5">
         <p className="font-semibold text-ink-900">Resolve with a refund</p>
         <p className="text-xs text-ink-500 mt-0.5">{disputeKind(dispute)}</p>
@@ -135,7 +137,7 @@ function RefundModal({ dispute, busy, onCancel, onConfirm }: {
           </Button>
         </div>
       </div>
-    </div>
+    </Dialog>
   )
 }
 

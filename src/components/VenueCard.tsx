@@ -52,13 +52,13 @@ export function VenueCard({
               {rating.toFixed(1)}
             </span>
             {ratingCount ? (
-              <span className="text-[11px] text-white/70">({formatCount(ratingCount)})</span>
+              <span className="text-[11px] text-white/90">({formatCount(ratingCount)})</span>
             ) : null}
           </span>
         )}
         {badge && (
           <span
-            className="absolute top-2.5 end-2.5 rounded-lg bg-white/90 px-2 py-1
+            className="absolute top-2.5 end-2.5 rounded-lg bg-surface px-2 py-1
                        text-[10px] font-bold uppercase tracking-wide text-ink-900"
           >
             {badge}

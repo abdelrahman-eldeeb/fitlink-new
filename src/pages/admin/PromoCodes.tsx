@@ -44,7 +44,11 @@ export function AdminPromoCodes() {
         scope,
         coachProfileId: scope === 'COACH' ? Number(coachProfileId) : null,
         gymId: scope === 'GYM' ? Number(gymId) : null,
-        expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+        // The picked date is the code's last valid day (owner decision,
+        // 2026-09-14), so send the end of it, as the local date-time the
+        // backend stores. toISOString() sent the start of the day, and the
+        // code died a day early.
+        expiresAt: expiresAt ? `${expiresAt}T23:59:59` : null,
       })
       showToast('Promo code created')
       setCode(''); setDiscountValue(''); setCoachProfileId(''); setGymId(''); setExpiresAt('')
@@ -102,7 +106,7 @@ export function AdminPromoCodes() {
             </div>
 
             <TextField label={discountType === 'PERCENTAGE' ? 'Discount (%)' : 'Discount (EGP)'}
-              type="number" min={0} step="0.01" required
+              type="number" min={0} max={discountType === 'PERCENTAGE' ? 100 : undefined} step="0.01" required
               value={discountValue} onChange={e => setDiscountValue(e.target.value)} />
 
             <SelectField label="Scope" value={scope} onChange={e => setScope(e.target.value as PromoScope)}>
@@ -155,11 +159,11 @@ export function AdminPromoCodes() {
                       )}
                     </div>
                     <div className="flex flex-col items-end gap-1.5">
-                      <span className={`text-xs font-semibold ${c.isActive ? 'text-brand' : 'text-ink-400'}`}>
+                      <span className={`text-xs font-semibold ${c.isActive ? 'text-brand' : 'text-ink-500'}`}>
                         {c.isActive ? 'Active' : 'Inactive'}
                       </span>
                       <button onClick={() => handleToggle(c.id)} disabled={busyId === c.id}
-                        className="text-xs text-ink-500 font-semibold underline">
+                        className="py-2 -my-2 text-xs text-ink-500 font-semibold underline">
                         {busyId === c.id ? 'Saving…' : c.isActive ? 'Deactivate' : 'Reactivate'}
                       </button>
                     </div>

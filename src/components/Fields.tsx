@@ -22,7 +22,7 @@ function FieldWrap({ label, required, error, hint, describedBy, children }: Fiel
         {required && (
           /* Marks the field before submit rather than after, so nobody
              discovers what was required by being rejected. */
-          <span className="text-red-500 ms-0.5" aria-hidden>*</span>
+          <span className="text-red-600 ms-0.5" aria-hidden>*</span>
         )}
         {required && <span className="sr-only"> (required)</span>}
       </span>

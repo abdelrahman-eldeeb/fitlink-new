@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from './Button'
+import { Dialog } from './Dialog'
 import { TextField } from './Fields'
 
 interface PromptModalProps {
@@ -35,7 +36,11 @@ export function PromptModal({ open, title, label, inputType = 'text', onCancel, 
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-6">
+    <Dialog
+      label={title}
+      onClose={onCancel}
+      className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-6"
+    >
       <div className="bg-surface rounded-card w-full max-w-sm p-5">
         <p className="font-semibold text-ink-900 mb-3">{title}</p>
         <TextField
@@ -54,6 +59,6 @@ export function PromptModal({ open, title, label, inputType = 'text', onCancel, 
           </Button>
         </div>
       </div>
-    </div>
+    </Dialog>
   )
 }

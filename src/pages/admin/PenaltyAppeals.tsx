@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ShieldAlert } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
+import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { ErrorBanner } from '../../components/Spinner'
@@ -107,7 +108,7 @@ export function AdminPenaltyAppeals() {
                 </p>
                 <p className="text-sm text-ink-700">"{a.reason}"</p>
                 {a.evidence && (
-                  <img src={a.evidence} alt="Evidence" className="mt-2 rounded-xl max-h-40 object-cover" />
+                  <img src={a.evidence} alt="Evidence" loading="lazy" decoding="async" className="mt-2 rounded-xl max-h-40 object-cover" />
                 )}
                 <p className="text-xs text-ink-400 mt-1">
                   Submitted {new Date(a.submittedAt).toLocaleDateString()}
@@ -129,7 +130,8 @@ export function AdminPenaltyAppeals() {
       </div>
 
       {approvingId !== null && (
-        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <Dialog label="Approve appeal" onClose={() => setApprovingId(null)}
+          className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-surface rounded-card w-full p-5">
             <p className="font-semibold text-ink-900 mb-3">Approve appeal</p>
             <TextField
@@ -152,7 +154,7 @@ export function AdminPenaltyAppeals() {
               </Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       <PromptModal

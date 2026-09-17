@@ -229,7 +229,8 @@ function CoachPackagesPanel({
                 value={durationDays} onChange={e => setDurationDays(e.target.value)} />
             )}
 
-            <TextField label={t('coach.packages.priceEgp')} type="number" min={0} step="0.01" required
+            {/* Above zero, as the server requires: a package is always sold. */}
+            <TextField label={t('coach.packages.priceEgp')} type="number" min="0.01" step="0.01" required
               value={price} onChange={e => setPrice(e.target.value)} placeholder="2000" />
 
             <Button type="submit" fullWidth loading={submitting}>
@@ -261,14 +262,14 @@ function CoachPackagesPanel({
                       <p className="font-semibold text-ink-900">{p.name}</p>
                       <p className="text-xs text-ink-500">
                         {p.packageType === 'SESSION_COUNT'
-                          ? `${p.sessionCount} sessions`
-                          : `${p.durationDays} days access`}
+                          ? t('client.packagePay.sessionCount', { count: p.sessionCount ?? 0 })
+                          : t('client.packagePay.daysAccess', { count: p.durationDays ?? 0 })}
                       </p>
                       <p className="text-sm font-semibold text-brand mt-1">{fmt.egp(p.price)}</p>
                     </div>
                     {p.isActive ? (
                       <button onClick={() => handleDeactivate(p.id)} disabled={busyId === p.id}
-                        className="text-xs text-red-600 font-semibold">
+                        className="py-2 -my-2 text-xs text-red-600 font-semibold">
                         {busyId === p.id ? t('common.saving') : t('coach.packages.deactivate')}
                       </button>
                     ) : (

@@ -71,11 +71,12 @@ export function GymBrowseCoaches() {
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           placeholder={t('gym.browseCoaches.namePlaceholder')}
+          aria-label={t('gym.browseCoaches.namePlaceholder')}
           className="w-full h-11 px-4 mb-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-border-brand"
         />
 
         <button onClick={() => setShowRefine(v => !v)}
-          className="mb-3 text-xs text-brand font-semibold inline-flex items-center gap-1">
+          className="-mt-2 mb-1 py-2 text-xs text-brand font-semibold inline-flex items-center gap-1">
           <SlidersHorizontal className="w-3.5 h-3.5" /> {t('client.explore.refine')}
         </button>
 
@@ -84,7 +85,8 @@ export function GymBrowseCoaches() {
             <div>
               <p className="text-xs font-medium text-ink-600 mb-1">{t('auth.field.city')}</p>
               <input type="text" value={city} onChange={e => setCity(e.target.value)}
-                placeholder="e.g. Alexandria"
+                placeholder={t('governorate.Alexandria')}
+                aria-label={t('auth.field.city')}
                 className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand" />
             </div>
 
@@ -114,6 +116,7 @@ export function GymBrowseCoaches() {
               <select
                 value={specialtyId}
                 onChange={(e) => setSpecialtyId(e.target.value ? Number(e.target.value) : '')}
+                aria-label={t('gym.browseCoaches.specialty')}
                 className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm bg-surface outline-none focus:border-border-brand"
               >
                 <option value="">{t('gym.browseCoaches.anySpecialty')}</option>
@@ -141,7 +144,7 @@ export function GymBrowseCoaches() {
             {coaches.map((c) => (
               <Link key={c.id} to={`/gym/coaches/${c.id}`}>
                 <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-                  <div className="w-12 h-12 rounded-full bg-ink-100 flex items-center justify-center text-lg font-bold text-ink-500">
+                  <div className="w-12 h-12 rounded-full bg-ink-100 flex items-center justify-center text-lg font-bold text-ink-700" aria-hidden>
                     {c.fullName.charAt(0)}
                   </div>
                   <div className="flex-1">
@@ -155,7 +158,7 @@ export function GymBrowseCoaches() {
                     <p className="text-xs text-ink-500">{c.specialtyNames.join(t('common.listSeparator')) || t('gym.browseCoaches.generalFitness')}</p>
                     <p className="text-xs text-ink-500">
                       {c.city}
-                      {c.offersOnline ? ' · Online available' : ''}
+                      {c.offersOnline ? ` · ${t('client.coachDetail.onlineAvailable')}` : ''}
                     </p>
                   </div>
                 </Card>

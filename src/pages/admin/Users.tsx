@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { User, Check, SlidersHorizontal } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
+import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { EmptyState } from '../../components/EmptyState'
@@ -99,11 +100,12 @@ export function AdminUsers() {
 
         <input value={search} onChange={e => setSearch(e.target.value)}
           placeholder="Search by name or email…"
+          aria-label="Search by name or email"
           className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none
                      focus:border-border-brand" />
 
         <button onClick={() => setShowRefine(v => !v)}
-          className="text-xs text-brand font-semibold inline-flex items-center gap-1">
+          className="py-2 -my-2 text-xs text-brand font-semibold inline-flex items-center gap-1">
           <SlidersHorizontal className="w-3.5 h-3.5" /> Refine
         </button>
 
@@ -185,7 +187,7 @@ export function AdminUsers() {
                   <button
                     onClick={() => u.status === 'SUSPENDED' ? handleReactivate(u) : openSuspendModal(u)}
                     disabled={busyId === u.id}
-                    className={`mt-2 text-xs font-semibold ${
+                    className={`py-2 -mb-2 text-xs font-semibold ${
                       u.status === 'SUSPENDED' ? 'text-brand' : 'text-red-600'
                     }`}
                   >
@@ -201,7 +203,9 @@ export function AdminUsers() {
       </div>
 
       {suspending && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-6">
+        <Dialog label={`Suspend ${suspending.fullName}`}
+          onClose={busyId === suspending.id ? undefined : () => setSuspending(null)}
+          className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-6">
           <div className="bg-surface rounded-card w-full max-w-sm p-5">
             <p className="font-semibold text-ink-900 mb-1">Suspend {suspending.fullName}</p>
             <p className="text-xs text-ink-500 mb-3">
@@ -214,6 +218,7 @@ export function AdminUsers() {
               value={suspendReason}
               onChange={e => setSuspendReason(e.target.value)}
               placeholder="Why is this account being suspended?"
+              aria-label="Reason"
               rows={3}
               autoFocus
               className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
@@ -248,7 +253,7 @@ export function AdminUsers() {
               </Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   )

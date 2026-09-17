@@ -22,7 +22,10 @@ export const workoutsApi = {
   listTemplates: (coachProfileId: number) =>
     api.get<TemplateResponse[]>(`/api/coaches/${coachProfileId}/workout-templates`),
 
-  applyTemplate: (coachProfileId: number, bookingId: number, req: ApplyTemplateRequest) =>
+  deleteTemplate: (coachProfileId: number, templateId: number) =>
+    api.delete<void>(`/api/coaches/${coachProfileId}/workout-templates/${templateId}`),
+
+  applyTemplate:(coachProfileId: number, bookingId: number, req: ApplyTemplateRequest) =>
     api.post<WorkoutPlanResponse>(
       `/api/coaches/${coachProfileId}/bookings/${bookingId}/workout-plan/apply-template`, req),
 

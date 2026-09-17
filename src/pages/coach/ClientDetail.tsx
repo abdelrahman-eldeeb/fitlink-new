@@ -254,7 +254,7 @@ export function CoachClientDetail() {
         {client.phoneNumber && (
           <Card>
             <p className="font-semibold text-ink-900 mb-2">{t('coach.clientDetail.contact')}</p>
-            <a href={`tel:${client.phoneNumber}`} className="text-sm font-semibold text-brand inline-flex items-center gap-1.5">
+            <a href={`tel:${client.phoneNumber}`} className="py-1 -my-1 text-sm font-semibold text-brand inline-flex items-center gap-1.5">
               <Phone className="w-4 h-4" /> {client.phoneNumber}
             </a>
           </Card>

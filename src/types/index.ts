@@ -244,6 +244,15 @@ export interface SessionTypeResponse {
 // ---------------------------------------------------------------------
 // gym domain
 // ---------------------------------------------------------------------
+/** GET /api/gyms/directory — approved gyms, just enough to pick one. Public,
+ *  because coach sign-up calls it before any account exists, which is exactly
+ *  why it is not GymResponse: that carries approval and rejection fields. */
+export interface GymDirectoryEntry {
+  id: number
+  businessName: string
+  city: string | null
+}
+
 export interface GymResponse {
   id: number
   businessName: string
@@ -1405,6 +1414,9 @@ export interface DietDayResponse {
   eligibleCoachProfileId: number | null
   /** Why asking a coach isn't on offer for this day. Null when it is. */
   requestBlockedReason: string | null
+  /** The same as a code to translate (DietPackageEligibility.Blocked); the
+   *  reason above is its English fallback. */
+  requestBlockedCode: string | null
 }
 
 export interface SaveOwnDietPlanRequest {
@@ -1535,6 +1547,9 @@ export interface GroceryDayResponse {
   eligibleCoachProfileId: number | null
   /** Why asking a coach isn't on offer for this day. Null when it is. */
   requestBlockedReason: string | null
+  /** The same as a code to translate (DietPackageEligibility.Blocked); the
+   *  reason above is its English fallback. */
+  requestBlockedCode: string | null
 }
 
 export interface SaveOwnGroceryListRequest {
@@ -1654,6 +1669,8 @@ export interface QrVerifyResponse {
   purpose: QrPurpose | null
   amountSettled: number | null
   pointsAwarded: string | null
+  /** Server clock, VALID only. Absent from refusals (nulls are not sent). */
+  redeemedAt?: string | null
 }
 
 export interface AdminQrResponse {
@@ -1701,6 +1718,27 @@ export interface QrStatsResponse {
 }
 
 /** Admin's My Credit — the escrow every card payment passes through. */
+/** One row of admin's Send money queue — see QrPayoutService. */
+export interface PayoutResponse {
+  /** Which send endpoint `id` belongs to. */
+  source: 'PAYMENT' | 'MEMBERSHIP'
+  id: number
+  purpose: QrPurpose
+  clientName: string
+  itemLabel: string
+  coachName: string | null
+  coachAmount: number
+  gymName: string | null
+  gymAmount: number
+  total: number
+  status: 'READY' | 'NOT_SCANNED' | 'SCANNER_NOT_BOOKED_ENTITY' | 'SENT'
+  readyToSend: boolean
+  sent: boolean
+  scannedAt: string | null
+  scannedByName: string | null
+  paidAt: string | null
+}
+
 export interface PlatformCreditResponse {
   balance: number
   heldPayments: number

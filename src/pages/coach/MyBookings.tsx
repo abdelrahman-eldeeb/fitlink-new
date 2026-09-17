@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Calendar, Check, Clock } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
+import { Dialog } from '../../components/Dialog'
 import { PendingCashPayments } from '../../components/PendingCashPayments'
 import { cashPaymentsApi } from '../../api/cashPayments'
 import { Card } from '../../components/Card'
@@ -408,7 +409,9 @@ export function CoachMyBookings() {
       </div>
 
       {cancelBookingId !== null && (
-        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <Dialog alert label={t('coach.bookings.cancelTitle')}
+          onClose={cancelling ? undefined : () => setCancelBookingId(null)}
+          className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-surface rounded-card w-full p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-1">{t('coach.bookings.cancelTitle')}</p>
             <p className="text-sm text-ink-500 mb-4">
@@ -427,7 +430,7 @@ export function CoachMyBookings() {
               </button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   )

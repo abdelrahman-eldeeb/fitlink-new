@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FileText, Check, X } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
+import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
 import { Badge } from '../../components/Badge'
 import { ErrorBanner } from '../../components/Spinner'
@@ -66,7 +67,7 @@ function isImage(raw: string): boolean {
 function DocumentViewer({ title, raw, onClose }: { title: string; raw: string; onClose: () => void }) {
   const url = toDataUrl(raw)
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-surface">
+    <Dialog label={title} onClose={onClose} className="fixed inset-0 z-50 flex flex-col bg-surface">
       <div className="flex items-center gap-3 px-4 py-3 border-b border-ink-100 flex-shrink-0">
         <button onClick={onClose} className="flex items-center gap-1 text-sm font-semibold text-brand">
           ← Back
@@ -82,7 +83,7 @@ function DocumentViewer({ title, raw, onClose }: { title: string; raw: string; o
           <iframe src={url} title={title} className="w-full h-full border-none" style={{ minHeight: '80vh' }} />
         )}
       </div>
-    </div>
+    </Dialog>
   )
 }
 
@@ -168,7 +169,7 @@ export function AdminDocuments() {
           {(['PENDING', 'ALL'] as FilterTab[]).map(f => (
             <button key={f} onClick={() => setFilter(f)}
               className={`flex-1 h-11 rounded-pill text-sm font-semibold ${
-                filter === f ? 'bg-brand-fill text-on-fill' : 'bg-ink-100 text-ink-500'
+                filter === f ? 'bg-brand-fill text-on-fill' : 'bg-ink-100 text-ink-700'
               }`}>
               {f === 'PENDING' ? 'Pending' : 'All'}
             </button>
@@ -207,19 +208,19 @@ export function AdminDocuments() {
 
                   <div className="flex gap-3 flex-wrap">
                     <button onClick={() => viewDocument(doc)} disabled={isBusy}
-                      className="text-xs font-semibold text-brand underline">
+                      className="py-2 -my-2 text-xs font-semibold text-brand underline">
                       {isBusy ? 'Loading…' : 'View document'}
                     </button>
 
                     {doc.status !== 'APPROVED' && (
                       <button onClick={() => approve(doc)} disabled={isBusy}
-                        className="text-xs font-semibold text-brand inline-flex items-center gap-1">
+                        className="py-2 -my-2 text-xs font-semibold text-brand inline-flex items-center gap-1">
                         <Check className="w-3.5 h-3.5" /> Approve
                       </button>
                     )}
                     {doc.status !== 'REJECTED' && (
                       <button onClick={() => setRejectingDoc(doc)} disabled={isBusy}
-                        className="text-xs font-semibold text-red-600 inline-flex items-center gap-1">
+                        className="py-2 -my-2 text-xs font-semibold text-red-600 inline-flex items-center gap-1">
                         <X className="w-3.5 h-3.5" /> Reject
                       </button>
                     )}

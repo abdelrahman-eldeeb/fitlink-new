@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Apple, Clock, Files, Lock, Plus } from 'lucide-react'
 import { useFormat } from '../../lib/format'
 import { TopHeader } from '../../components/TopHeader'
+import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Badge } from '../../components/Badge'
@@ -293,7 +294,7 @@ export function CoachDietPlans() {
                     training one silently never unlocks this screen. */}
                 {!eligibility.pendingReview && (
                   <Link to="/coach/profile?section=certifications&certKind=NUTRITION"
-                    className="text-xs text-brand font-semibold mt-2 inline-block">
+                    className="text-xs text-brand font-semibold mt-0.5 py-1.5 inline-block">
                     {t('coach.diet.uploadCert')}
                   </Link>
                 )}
@@ -437,7 +438,9 @@ export function CoachDietPlans() {
 
       {/* ── Write / rewrite a plan ───────────────────────────────────────── */}
       {draft && (
-        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <Dialog label={t('coach.diet.planFor', { name: draft.clientName, date: dayLabel(draft.planDate) })}
+          onClose={() => { setDraft(null); setFormError(null) }}
+          className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-surface rounded-card w-full p-5 max-h-[85vh] overflow-y-auto">
             <p className="font-semibold text-ink-900 mb-1">
               {t('coach.diet.planFor', {
@@ -493,12 +496,14 @@ export function CoachDietPlans() {
               </Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {/* ── Create / edit a template ─────────────────────────────────────── */}
       {templateDraft && (
-        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <Dialog label={t(templateDraft.id === null ? 'coach.diet.newTemplate' : 'coach.diet.editTemplate')}
+          onClose={() => { setTemplateDraft(null); setTemplateError(null) }}
+          className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-surface rounded-card w-full p-5 max-h-[85vh] overflow-y-auto">
             <p className="font-semibold text-ink-900 mb-1">
               {t(templateDraft.id === null ? 'coach.diet.newTemplate' : 'coach.diet.editTemplate')}
@@ -533,12 +538,13 @@ export function CoachDietPlans() {
               </Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {/* ── Decline ──────────────────────────────────────────────────────── */}
       {decliningId !== null && (
-        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <Dialog label={t('coach.diet.declineTitle')} onClose={() => setDecliningId(null)}
+          className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-surface rounded-card w-full p-5">
             <p className="font-semibold text-ink-900 mb-1">{t('coach.diet.declineTitle')}</p>
             <p className="text-xs text-ink-500 mb-3">{t('coach.diet.declineHint')}</p>
@@ -554,7 +560,7 @@ export function CoachDietPlans() {
               </Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   )

@@ -48,11 +48,11 @@ function CoachCard({ c, onClick }: { c: CoachProfileResponse; onClick: () => voi
             <span className="text-[11px] font-semibold text-white">
               {(c.averageRating ?? 0).toFixed(1)}
             </span>
-            <span className="text-[11px] text-white/70">({c.ratingCount})</span>
+            <span className="text-[11px] text-white/90">({c.ratingCount})</span>
           </span>
         )}
         {c.offersOnline && (
-          <span className="absolute top-2.5 end-2.5 rounded-lg bg-white/90 px-2 py-1
+          <span className="absolute top-2.5 end-2.5 rounded-lg bg-surface px-2 py-1
                            text-[10px] font-bold uppercase tracking-wide text-ink-900">
             {t('deliveryMode.online')}
           </span>
@@ -234,6 +234,7 @@ export function ClientExplore() {
           value={search}
           onChange={e => setSearch(e.target.value)}
           placeholder={t(tab === 'coaches' ? 'client.explore.coachNamePlaceholder' : 'client.explore.gymNamePlaceholder')}
+          aria-label={t(tab === 'coaches' ? 'client.explore.coachNamePlaceholder' : 'client.explore.gymNamePlaceholder')}
           className="w-full h-11 px-4 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand"
         />
 
@@ -244,7 +245,7 @@ export function ClientExplore() {
                 <Sparkles className="w-4 h-4 text-brand" /> {t('client.explore.recommended')}
               </p>
               <button onClick={() => setShowRefine(v => !v)}
-                className="text-xs text-brand font-semibold inline-flex items-center gap-1">
+                className="text-xs text-brand font-semibold inline-flex items-center gap-1 py-2 -my-2">
                 <SlidersHorizontal className="w-3.5 h-3.5" /> {t('client.explore.refine')}
               </button>
             </div>
@@ -274,7 +275,7 @@ export function ClientExplore() {
                           (minRating === '' ? 0 : minRating) === r
                             ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                         }`}>
-                        {r === 0 ? 'Any' : `${r}+ ★`}
+                        {r === 0 ? t('filters.anyRating') : `${r}+ ★`}
                       </button>
                     ))}
                   </div>
@@ -391,7 +392,7 @@ export function ClientExplore() {
         {tab === 'gyms' && (
           <div>
             <button onClick={() => setShowGymRefine(v => !v)}
-              className="mb-3 text-xs text-brand font-semibold inline-flex items-center gap-1">
+              className="-mt-2 mb-1 py-2 text-xs text-brand font-semibold inline-flex items-center gap-1">
               <SlidersHorizontal className="w-3.5 h-3.5" /> {t('client.explore.refine')}
             </button>
 
@@ -413,7 +414,7 @@ export function ClientExplore() {
                           (gymMinRating === '' ? 0 : gymMinRating) === r
                             ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
                         }`}>
-                        {r === 0 ? 'Any' : `${r}+ ★`}
+                        {r === 0 ? t('filters.anyRating') : `${r}+ ★`}
                       </button>
                     ))}
                   </div>

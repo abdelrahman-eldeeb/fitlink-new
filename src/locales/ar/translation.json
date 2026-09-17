@@ -331,6 +331,10 @@
       "reports": {
         "title": "الجلسات المُبلّغ عنها",
         "subtitle": "بلاغاتك والردود عليها"
+      },
+      "passes": {
+        "title": "تصاريحي",
+        "subtitle": "رموز QR لتسجيل الحضور ودخول الجيم"
       }
     },
     "home": {
@@ -361,7 +365,15 @@
       "recommendationsFailed": "تعذّر تحميل الاقتراحات.",
       "gymsFailed": "تعذّر تحميل الجيمات.",
       "classesFailed": "تعذّر تحميل الحصص.",
-      "hey": "أهلًا يا {{name}}"
+      "hey": "أهلًا يا {{name}}",
+      "passesTitle": "تصاريحك",
+      "passesHint": "اعرض رمز QR عند الاستقبال أو عند باب الجيم",
+      "moreSessions_zero": "لا توجد تمارين أخرى",
+      "moreSessions_one": "+ تمرين واحد آخر ←",
+      "moreSessions_two": "+ تمرينان آخران ←",
+      "moreSessions_few": "+ {{count}} تمارين أخرى ←",
+      "moreSessions_many": "+ {{count}} تمرينًا آخر ←",
+      "moreSessions_other": "+ {{count}} تمرين آخر ←"
     },
     "credit": {
       "balanceFailed": "تعذّر تحميل رصيدك.",
@@ -431,7 +443,13 @@
       "pointsFailed": "تعذّر تحميل نقاطك.",
       "perksFailed": "تعذّر تحميل المكافآت.",
       "redemptionsFailed": "تعذّر تحميل عمليات الاستبدال.",
-      "redeemFailed": "تعذّر استبدال هذه المكافأة."
+      "redeemFailed": "تعذّر استبدال هذه المكافأة.",
+      "pointsCount_zero": "{{count}} نقطة",
+      "pointsCount_one": "{{count}} نقطة",
+      "pointsCount_two": "{{count}} نقطة",
+      "pointsCount_few": "{{count}} نقاط",
+      "pointsCount_many": "{{count}} نقطة",
+      "pointsCount_other": "{{count}} نقطة"
     },
     "packages": {
       "loadFailed": "تعذّر تحميل باقاتك.",
@@ -485,7 +503,9 @@
           "grocery": "تم طلب قائمة المشتريات",
           "workout": "تم طلب خطة التمارين"
         }
-      }
+      },
+      "withCoach": "مع {{name}}",
+      "payCashHint": "ادفع {{amount}} نقدًا إلى {{name}}. تُفعَّل الباقة بعد أن يؤكد استلام المبلغ."
     },
     "memberships": {
       "loadFailed": "تعذّر تحميل عضوياتك.",
@@ -566,7 +586,8 @@
       "percentOff": "خصم {{value}}٪",
       "amountOff": "خصم {{amount}}",
       "expires": "تنتهي في {{date}}",
-      "used": "مستخدم"
+      "used": "مستخدم",
+      "shareHint": "شارك هذا الرابط مع صديق — عندما يسجّل من خلاله تكسب نقاط ولاء ويحصل على خصم ترحيبي لمرة واحدة."
     },
     "workouts": {
       "subtitle": "سجّل ما نفّذته فعليًا",
@@ -699,7 +720,13 @@
       "noCoachesForBooking": "لا يوجد مدربون متاحون للحجز",
       "buyMembership": "شراء هذه العضوية؟",
       "cashNote": "تُفعَّل الآن — سدّد المبلغ في الجيم شخصيًا.",
-      "coachAssignedByGym": "المدرب يحدده الجيم"
+      "coachAssignedByGym": "المدرب يحدده الجيم",
+      "reviewCount_zero": "لا تقييمات",
+      "reviewCount_one": "تقييم واحد",
+      "reviewCount_two": "تقييمان",
+      "reviewCount_few": "{{count}} تقييمات",
+      "reviewCount_many": "{{count}} تقييمًا",
+      "reviewCount_other": "{{count}} تقييم"
     },
     "myBookings": {
       "bookingCancelled": "تم إلغاء الحجز",
@@ -800,7 +827,9 @@
       "trainerNamePlaceholder": "مثال: أحمد سمير",
       "gymNamePlaceholder": "مثال: داون تاون فيتنس",
       "addTrainer": "+ إضافة مدرب",
-      "addGym": "+ إضافة جيم"
+      "addGym": "+ إضافة جيم",
+      "added": "تمت إضافة {{name}}",
+      "alreadyInList": "{{name}} موجود بالفعل في قائمتك."
     },
     "diet": {
       "title": "النظام الغذائي",
@@ -876,6 +905,19 @@
       "tabHint": {
         "meals": "خطة واحدة كل يوم — من مدربك أو من عندك",
         "grocery": "قائمة واحدة كل يوم — من مدربك أو من عندك"
+      },
+      "blocked": {
+        "PAST_DAY": "يمكنك طلب خطة لليوم أو ليوم قادم فقط.",
+        "NOT_YOURS": "هذه الباقة ليست من باقاتك.",
+        "NO_DIET_PACKAGE": "لا تتضمن أي من باقاتك خطة غذائية. لا يزال بإمكانك تسجيل طعامك بنفسك لأي يوم.",
+        "PACKAGE_WITHOUT_DIET": "هذه الباقة لا تتضمن خطة غذائية.",
+        "CLIENT_WITHOUT_YOUR_PACKAGE": "لا يملك هذا العميل باقة منك تتضمن خطة غذائية.",
+        "PAYMENT_PENDING": "باقة الخطة الغذائية بانتظار تأكيد الدفع.",
+        "COACH_BEING_ASSIGNED": "لا يزال النادي يعيّن مدربك لهذه الباقة.",
+        "RUN_OUT": "انتهت باقة الخطة الغذائية.",
+        "COACH_NOT_CLEARED": "مدربك غير معتمد لكتابة الخطط الغذائية حاليًا.",
+        "ALREADY_HAS_ONE": "لديك خطة لهذا اليوم بالفعل.",
+        "ALREADY_ASKED": "لقد طلبت من مدربك خطة لهذا اليوم بالفعل."
       }
     },
     "reports": {
@@ -940,6 +982,26 @@
         "WEIGHTTRAINING": "أثقال",
         "YOGA": "يوغا"
       }
+    },
+    "passes": {
+      "title": "تصاريحي",
+      "subtitle": "اعرضها ليتم مسحها",
+      "empty": "لا يوجد شيء لعرضه بعد",
+      "gymEntry": "دخول الجيم",
+      "entryCaption": "يُمسح عند الباب · +10 نقاط لكل زيارة",
+      "payAtDesk": "ادفع عند الاستقبال",
+      "checkIn": "تسجيل الحضور",
+      "loadFailed": "تعذّر تحميل تصاريحك.",
+      "packageVisit": "زيارة بالباقة",
+      "packageSessionsLeft_zero": "كل مسح يستخدم حصة · لم يتبق شيء",
+      "packageSessionsLeft_one": "كل مسح يستخدم حصة · تبقّت حصة واحدة",
+      "packageSessionsLeft_two": "كل مسح يستخدم حصة · تبقّت حصتان",
+      "packageSessionsLeft_few": "كل مسح يستخدم حصة · تبقّت {{count}} حصص",
+      "packageSessionsLeft_many": "كل مسح يستخدم حصة · تبقّت {{count}} حصة",
+      "packageSessionsLeft_other": "كل مسح يستخدم حصة · تبقّت {{count}} حصة",
+      "packageUntil": "يُمسح في كل زيارة · حتى {{date}}",
+      "instruction": "اعرض رمز QR هذا على الجيم أو المدرب. يجب أن يمسحوه باستخدام تطبيق FitLink.",
+      "inAppOnly": "لا يمكن استرداد هذا الرمز إلا عبر الماسح داخل تطبيق FitLink."
     }
   },
   "status": {
@@ -961,7 +1023,8 @@
     "OFFERED": "تم العرض",
     "EXPIRED": "منتهي",
     "REGISTERED": "مسجل",
-    "FULL": "مكتمل العدد"
+    "FULL": "مكتمل العدد",
+    "DECLINED": "مرفوض"
   },
   "notifications": {
     "title": "الإشعارات",
@@ -1001,7 +1064,9 @@
     "loadFailed": "تعذّر تحميل تقييمك.",
     "retry": "إعادة المحاولة",
     "reviewPlaceholder": "مراجعة مكتوبة (اختياري)…",
-    "reviewTarget": "ستُنشر مراجعتك لـ {{target}}.",
+    "reviewForGym": "ستُنشر مراجعتك للجيم.",
+    "reviewForGymAndCoach": "ستُنشر مراجعتك للجيم ولـ{{name}}.",
+    "reviewForCoach": "ستُنشر مراجعتك لـ{{name}}.",
     "reviewSpent": "لقد كتبت مراجعة هنا بالفعل، لذا تُسجَّل نجومك وحدها.",
     "submit": "إرسال التقييم",
     "submitAndReport": "إرسال والإبلاغ",
@@ -1020,7 +1085,9 @@
     "purchaseEnded": "انتهت «{{name}}». كيف كانت بشكل عام؟",
     "remindLater": "ذكّرني لاحقًا",
     "classFeedbackHint": "رأيك يساعد عملاء آخرين على الاختيار.",
-    "ratesGymAndCoach": "هذا التقييم للجيم ولـ<1>{{name}}</1> الذي أدار الحصة."
+    "ratesGymAndCoach": "هذا التقييم للجيم ولـ<1>{{name}}</1> الذي أدار الحصة.",
+    "starsOutOf": "التقييم {{value}} من 5",
+    "rateStars": "قيّم {{count}} من 5"
   },
   "rejection": {
     "title": "تم رفض الطلب",
@@ -1037,6 +1104,7 @@
     "notAvailable": "المستند غير متاح."
   },
   "chart": {
+    "weekN": "الأسبوع {{n}}",
     "noData": "لا توجد بيانات بعد."
   },
   "bmr": {
@@ -1102,7 +1170,8 @@
     "gym": "الجيم",
     "whereTrained": "الأماكن التي دربت فيها عملاء",
     "needOnePlace": "أضف مكانًا واحدًا على الأقل — سنوات خبرتك محسوبة منه.",
-    "addPlace": "إضافة مكان"
+    "addPlace": "إضافة مكان",
+    "to": "إلى"
   },
   "penalty": {
     "historyTitle": "سجل الغرامات",
@@ -1272,6 +1341,7 @@
       "anySpecialty": "ابحث بالتخصص — الكل",
       "minRating": "أقل تقييم للجيم",
       "anyRating": "أي تقييم",
+      "ratingAtLeast": "{{rating}}+ نجوم",
       "empty": "لا توجد وظائف مطابقة",
       "emptyFiltered": "جرّب تخصصًا آخر، أو وسّع فلاتر المدينة والتقييم.",
       "emptyNone": "لا توجد جيمات توظّف حاليًا. تابعنا قريبًا.",
@@ -1358,6 +1428,7 @@
       "subtitle": "كل من يملك إحدى باقاتك",
       "packagesFailed": "تعذّر تحميل عملاء باقاتك.",
       "packageClients": "عملاء الباقات",
+      "browseAll": "تصفح العملاء",
       "sessionsLeft_zero": "لم تتبق حصص",
       "sessionsLeft_one": "تبقّت حصة واحدة",
       "sessionsLeft_two": "تبقّت حصتان",
@@ -1390,7 +1461,19 @@
       "emptyHint": "أنشئ قالبًا مرة واحدة وأعد استخدامه مع كل عميل.",
       "build": "أنشئ قالبًا",
       "created": "تم إنشاء القالب",
-      "createFailed": "تعذّر إنشاء القالب."
+      "createFailed": "تعذّر إنشاء القالب.",
+      "exerciseCount_zero": "لا توجد تمارين",
+      "exerciseCount_one": "تمرين واحد",
+      "exerciseCount_two": "تمرينان",
+      "exerciseCount_few": "{{count}} تمارين",
+      "exerciseCount_many": "{{count}} تمرينًا",
+      "exerciseCount_other": "{{count}} تمرين",
+      "restShort": "راحة {{seconds}} ث",
+      "deleteLabel": "حذف {{name}}",
+      "deleteTitle": "حذف «{{name}}»؟",
+      "deleteMessage": "الخطط التي أنشأتها من هذا القالب تبقى كما هي.",
+      "deleted": "تم حذف القالب",
+      "deleteFailed": "تعذّر حذف هذا القالب."
     },
     "earnings": {
       "subtitle": "إيراداتك وإحصاءات التشغيل",
@@ -1773,6 +1856,7 @@
     "attendance": {
       "title": "الحضور",
       "subtitle": "من حضر، ومن استمر",
+      "of": "من",
       "loadFailed": "تعذّر تحميل بيانات الحضور.",
       "noClasses": "لم تُقَم أي حصص في هذه الفترة، فلا يوجد حضور لعرضه.",
       "noMemberships": "لم تنتهِ أي عضويات في هذه الفترة، فلا يوجد ما يُجدَّد بعد.",
@@ -1818,7 +1902,8 @@
       "confirmFailed": "تعذّر التأكيد.",
       "noPackages": "لا توجد باقات في انتظار الإسناد",
       "noSessions": "لا توجد تمارين في انتظار الإسناد",
-      "assignCoach": "إسناد مدرب"
+      "assignCoach": "إسناد مدرب",
+      "assignCoachFor": "إسناد مدرب لـ{{name}}"
     },
     "revenue": {
       "subtitle": "تفصيل دخل جيمك",
@@ -1843,7 +1928,10 @@
       "bookedOf": "{{booked}}/{{total}} محجوز",
       "seats": "المقاعد",
       "bookedLocked": "محجوز — ألغِ التمرين لتحريره",
+      "lockedWithin": "مقفل — قبل البدء بأقل من {{hours}} ساعة",
       "removeSlot": "إزالة الموعد",
+      "fewerSeats": "إزالة مقعد",
+      "moreSeats": "إضافة مقعد",
       "changeFailed": "تعذّر تعديل هذا الموعد.",
       "slotRemoved": "تمت إزالة الموعد",
       "removeFailed": "تعذّرت إزالة هذا الموعد.",
@@ -1900,6 +1988,7 @@
       "noneScheduled": "لا توجد حصص مجدولة",
       "slotsOpen": "{{available}}/{{total}} متاح",
       "editCapacity": "تعديل السعة",
+      "capacityHint": "إجمالي الأماكن ({{registered}} مسجّل)",
       "coachNamed": "المدرب: {{name}}",
       "assignCoach": "إسناد مدرب",
       "unassigned": "غير مُسند",
@@ -2097,6 +2186,8 @@
   },
   "reports": {
     "exportPdf": "تصدير PDF",
+    "exporting": "جارٍ تجهيز ملف PDF…",
+    "exportFailed": "تعذّر تصدير ملف PDF.",
     "loyaltyPerks": "مكافآت الولاء"
   },
   "filters": {
@@ -2105,7 +2196,8 @@
     "active": "نشط",
     "completed": "منتهي",
     "expiringSoon": "على وشك الانتهاء",
-    "noMatches": "لا أحد يطابق هذا البحث."
+    "noMatches": "لا أحد يطابق هذا البحث.",
+    "anyRating": "الكل"
   },
   "packageClients": {
     "title": "عملاء على باقاتك",
@@ -2216,6 +2308,19 @@
       "UPCOMING": "اختر يومًا بالأعلى لكتابة قائمتك أو طلبها من مدربك.",
       "COMPLETED": "القوائم التي تعلّمها كمشتراة تظهر هنا.",
       "UNUSED": "الأيام التي مرت دون تسجيل الشراء تظهر هنا."
+    },
+    "blocked": {
+      "PAST_DAY": "يمكنك طلب قائمة مشتريات لليوم أو ليوم قادم فقط.",
+      "NOT_YOURS": "هذه الباقة ليست من باقاتك.",
+      "NO_DIET_PACKAGE": "لا تتضمن أي من باقاتك خطة غذائية. لا يزال بإمكانك كتابة قائمة مشترياتك بنفسك لأي يوم.",
+      "PACKAGE_WITHOUT_DIET": "هذه الباقة لا تتضمن خطة غذائية.",
+      "CLIENT_WITHOUT_YOUR_PACKAGE": "لا يملك هذا العميل باقة منك تتضمن خطة غذائية.",
+      "PAYMENT_PENDING": "باقة الخطة الغذائية بانتظار تأكيد الدفع.",
+      "COACH_BEING_ASSIGNED": "لا يزال النادي يعيّن مدربك لهذه الباقة.",
+      "RUN_OUT": "انتهت باقة الخطة الغذائية.",
+      "COACH_NOT_CLEARED": "مدربك غير معتمد لكتابة الخطط الغذائية حاليًا.",
+      "ALREADY_HAS_ONE": "لديك قائمة مشتريات لهذا اليوم بالفعل.",
+      "ALREADY_ASKED": "لقد طلبت من مدربك قائمة لهذا اليوم بالفعل."
     }
   },
   "notif": {
@@ -2557,5 +2662,90 @@
   "routeError": {
     "title": "حدث خطأ ما",
     "body": "تعذّر تحميل هذه الشاشة. حاول مرة أخرى، وإذا تكرر الأمر فأخبرنا."
+  },
+  "qrPass": {
+    "alt": "رمز QR الخاص بك",
+    "expired": "منتهي الصلاحية",
+    "validFor": "صالح لمدة <1>{{seconds}} ث</1> · استخدام واحد",
+    "refreshing": "جارٍ التحديث…",
+    "newCode": "رمز جديد",
+    "screenshotNote": "يعمل هنا فقط، على هذا الجهاز المسجّل الدخول — أي نسخة أو لقطة شاشة تتوقف خلال ثوانٍ.",
+    "validUntil": "صالح حتى <1>{{when}}</1> · استخدام واحد",
+    "singleUseNote": "يعمل مرة واحدة — بمجرد مسحه يتوقف عن العمل."
+  },
+  "scanner": {
+    "title": "مسح رمز QR للعميل",
+    "homeTitle": "مسح رمز QR للعميل",
+    "homeHint": "استرداد حصة أو كلاس أو زيارة باقة أو دخول جيم للعميل",
+    "cameraLabel": "معاينة الكاميرا",
+    "starting": "جارٍ فتح الكاميرا…",
+    "align": "ضع رمز QR داخل الإطار.",
+    "lowLightHint": "في الإضاءة الضعيفة، شغّل الفلاش أو زِد الإضاءة.",
+    "torchOn": "تشغيل الفلاش",
+    "torchOff": "إيقاف الفلاش",
+    "verifying": "جارٍ التحقق من الرمز…",
+    "scanNext": "مسح العميل التالي",
+    "scanAgain": "المسح مرة أخرى",
+    "done": "تم",
+    "denied": {
+      "title": "مطلوب إذن الكاميرا",
+      "body": "اسمح لـ FitLink باستخدام الكاميرا من إعدادات هاتفك، ثم حاول مرة أخرى."
+    },
+    "unavailable": {
+      "title": "الكاميرا غير متاحة",
+      "body": "تعذّر على FitLink فتح الكاميرا. أغلق أي تطبيق آخر يستخدمها وحاول مرة أخرى."
+    },
+    "purpose": {
+      "SESSION": "حصة",
+      "CLASS": "كلاس",
+      "PACKAGE": "زيارة بالباقة",
+      "MEMBERSHIP": "دخول الجيم"
+    },
+    "result": {
+      "client": "العميل",
+      "for": "مقابل",
+      "status": "الحالة",
+      "redeemed": "تم الاسترداد",
+      "time": "الوقت",
+      "settled": "تمت التسوية",
+      "points": "نقاط العميل",
+      "pointsValue_zero": "+{{count}} نقطة",
+      "pointsValue_one": "+نقطة واحدة",
+      "pointsValue_two": "+نقطتان",
+      "pointsValue_few": "+{{count}} نقاط",
+      "pointsValue_many": "+{{count}} نقطة",
+      "pointsValue_other": "+{{count}} نقطة",
+      "VALID": {
+        "title": "تم الاسترداد بنجاح"
+      },
+      "EXPIRED": {
+        "title": "انتهت صلاحية الرمز",
+        "body": "اطلب من العميل إنشاء رمز جديد."
+      },
+      "ALREADY_USED": {
+        "title": "الرمز مستخدم بالفعل",
+        "body": "تم استرداد هذا الرمز من قبل."
+      },
+      "INVALID": {
+        "title": "رمز غير صالح",
+        "body": "هذا ليس رمز استرداد صالحًا من FitLink."
+      },
+      "NOT_AUTHORIZED": {
+        "title": "لا يمكن استرداد الرمز هنا",
+        "body": "هذا الرمز غير صالح لهذا الجيم أو المدرب."
+      },
+      "TOO_MANY_ATTEMPTS": {
+        "title": "محاولات كثيرة جدًا",
+        "body": "تم إيقاف المسح لبضع دقائق. انتظر قليلًا وحاول مرة أخرى."
+      },
+      "FORBIDDEN": {
+        "title": "مطلوب صلاحية الماسح",
+        "body": "حسابك غير مصرّح له باسترداد رموز QR الخاصة بالعملاء."
+      },
+      "NETWORK": {
+        "title": "مشكلة في الاتصال",
+        "body": "تعذّر التحقق من الرمز. حاول مرة أخرى."
+      }
+    }
   }
 }

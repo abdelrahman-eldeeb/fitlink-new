@@ -3,6 +3,7 @@ import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
 import { Scale, ClipboardList, Dumbbell, Check, Paperclip, Plus, X } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
+import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TextField, SelectField, TextArea } from '../../components/Fields'
@@ -580,7 +581,9 @@ export function ClientHealth() {
 
       {/* Log-workout form modal */}
       {loggingBookingId !== null && (
-        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <Dialog label={t('client.workouts.logTitle')}
+          onClose={() => { setLoggingBookingId(null); setError(null) }}
+          className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-surface rounded-card w-full p-5 max-h-[85vh] overflow-y-auto">
             <p className="font-semibold text-ink-900 mb-1">{t('client.workouts.logTitle')}</p>
             <p className="text-xs text-ink-500 mb-3">
@@ -636,7 +639,7 @@ export function ClientHealth() {
               </Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   )

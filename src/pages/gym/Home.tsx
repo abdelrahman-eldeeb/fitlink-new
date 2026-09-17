@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { CalendarPlus, Plus } from 'lucide-react'
+import { CalendarPlus, Plus, ScanLine } from 'lucide-react'
 import { NotificationBell } from '../../components/NotificationBell'
 import { FLLogo } from '../../components/Logo'
 import { useAuth } from '../../context/AuthContext'
@@ -44,6 +44,7 @@ function windowLabel(p: ReportPeriod) {
 function PeriodPills({
   value, onChange,
 }: { value: ReportPeriod; onChange: (p: ReportPeriod) => void }) {
+  const { t } = useTranslation()
   return (
     <div className="flex gap-1">
       {DASHBOARD_PERIODS.map(p => (
@@ -51,7 +52,7 @@ function PeriodPills({
           className={`px-2.5 h-8 rounded-pill text-xs font-medium border ${
             value === p ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
           }`}>
-          {periodLabel(p)}
+          {t(periodLabel(p))}
         </button>
       ))}
     </div>
@@ -175,6 +176,22 @@ export function GymHome() {
         </div>
       )}
 
+      {/* The desk's main job, one tap from Home. */}
+      <div className="px-5 mt-3">
+        <Link to="/gym/scan">
+          <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
+            <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
+              <ScanLine className="w-5 h-5 text-brand" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-semibold text-ink-900 text-sm">{t('scanner.homeTitle')}</p>
+              <p className="text-xs text-ink-500">{t('scanner.homeHint')}</p>
+            </div>
+            <ChevronRightIcon />
+          </Card>
+        </Link>
+      </div>
+
       {/* Cash owed to this gym — its own classes, plus the sessions run by the
           coaches affiliated to it, since that money changes hands at the desk.
           On the dashboard rather than only inside Revenue: it is a queue with a
@@ -203,7 +220,7 @@ export function GymHome() {
           {revenue && (
             <Link to="/gym/revenue" className="block">
               <Card className="!bg-brand-fill text-on-fill">
-                <p className="text-xs font-semibold uppercase opacity-80">
+                <p className="text-xs font-semibold uppercase opacity-90">
                   {t(windowLabel(revenuePeriod))}
                 </p>
                 <p className="text-3xl font-bold mt-1">
@@ -211,7 +228,7 @@ export function GymHome() {
                 </p>
                 {/* No "EGP" on the parts — the headline above already carries
                     it, and repeating it wrapped this onto a second line. */}
-                <p className="text-xs opacity-80 mt-1">
+                <p className="text-xs opacity-90 mt-1">
                   {t('gym.home.membershipRevenue', { amount: Math.round(revenue.membershipRevenue) })}
                   {' · '}
                   {t('gym.home.classRevenue', { amount: Math.round(revenue.classRevenue) })}

@@ -187,7 +187,7 @@ export function GymMemberships() {
       <div className="px-5 space-y-4 pb-6">
         {error && <ErrorBanner message={error} />}
 
-        <CollapsibleSection title={`Cash Payments${pendingPayments.length ? ` (${pendingPayments.length})` : ''}`}>
+        <CollapsibleSection title={`${t('coach.packages.cashPayments')}${pendingPayments.length ? ` (${pendingPayments.length})` : ''}`}>
           <div className="pt-3">
             {pendingPayments.length === 0 ? (
               <p className="text-sm text-ink-500">
@@ -232,7 +232,8 @@ export function GymMemberships() {
             <TextField label={t('coach.packages.durationDays')} type="number" min={1} required
               value={durationDays} onChange={e => setDurationDays(e.target.value)} />
 
-            <TextField label={t('coach.packages.priceEgp')} type="number" min={0} step="0.01" required
+            {/* More than 1 EGP, as the server requires (owner, 2026-09-16). */}
+            <TextField label={t('coach.packages.priceEgp')} type="number" min="1.01" step="0.01" required
               value={price} onChange={e => setPrice(e.target.value)} placeholder="1500" />
 
             <TextArea label={t('gym.memberships.description')} value={description}
@@ -286,7 +287,7 @@ export function GymMemberships() {
                     <div className="text-end flex-shrink-0">
                       {tier.isActive ? (
                         <button onClick={() => handleSetTierActive(tier.id, false)} disabled={busyId === tier.id}
-                          className="text-xs text-red-600 font-semibold">
+                          className="py-2 -my-2 text-xs text-red-600 font-semibold">
                           {busyId === tier.id ? t('common.saving') : t('coach.packages.deactivate')}
                         </button>
                       ) : (

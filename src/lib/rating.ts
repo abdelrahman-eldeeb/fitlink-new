@@ -10,7 +10,23 @@
  * still asking.
  */
 
+import type { TFunction } from 'i18next'
 import type { BookingResponse, ClientPackageResponse } from '../types'
+
+/**
+ * "Your review will be posted for …", as one whole translated sentence.
+ *
+ * Both class-rating surfaces used to splice an English fragment ("the gym and
+ * Ahmed") into a translated frame, so Arabic read half in English — and the
+ * popup did not translate the frame either (English-copy finding, HANDOFF §0.0).
+ * Null when the review is spent on both sides.
+ */
+export function reviewTargetNote(t: TFunction, gym: boolean, coachName: string | null): string | null {
+  if (gym && coachName) return t('rating.reviewForGymAndCoach', { name: coachName })
+  if (gym) return t('rating.reviewForGym')
+  if (coachName) return t('rating.reviewForCoach', { name: coachName })
+  return null
+}
 
 /** A rating of 3 stars or below is also offered a chance to report a problem. */
 export const LOW_RATING_THRESHOLD = 3

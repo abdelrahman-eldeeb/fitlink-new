@@ -89,6 +89,7 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
         <select
           value={specialtyId}
           onChange={(e) => setSpecialtyId(e.target.value ? Number(e.target.value) : '')}
+          aria-label={t('coach.jobBoard.anySpecialty')}
           className="w-full h-11 px-4 mb-3 rounded-pill border border-ink-300 text-sm bg-surface
                      outline-none focus:border-border-brand"
         >
@@ -99,7 +100,7 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
         </select>
 
         <button onClick={() => setShowRefine(v => !v)}
-          className="mb-3 text-xs text-brand font-semibold inline-flex items-center gap-1">
+          className="-mt-2 mb-1 py-2 text-xs text-brand font-semibold inline-flex items-center gap-1">
           <SlidersHorizontal className="w-3.5 h-3.5" /> {t('client.explore.refine')}
         </button>
 
@@ -110,7 +111,8 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
               <input
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                placeholder="e.g. Alexandria"
+                placeholder={t('governorate.Alexandria')}
+                aria-label={t('auth.field.city')}
                 className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand"
               />
             </div>
@@ -119,11 +121,12 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
               <select
                 value={minGymRating}
                 onChange={(e) => setMinGymRating(e.target.value ? Number(e.target.value) : '')}
+                aria-label={t('coach.jobBoard.minRating')}
                 className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm bg-surface outline-none focus:border-border-brand"
               >
                 <option value="">{t('coach.jobBoard.anyRating')}</option>
                 {[3, 3.5, 4, 4.5].map(r => (
-                  <option key={r} value={r}>{r}+ stars</option>
+                  <option key={r} value={r}>{t('coach.jobBoard.ratingAtLeast', { rating: r })}</option>
                 ))}
               </select>
             </div>

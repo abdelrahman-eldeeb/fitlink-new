@@ -118,6 +118,28 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 /**
+ * An authenticated binary download, for images an `<img src>` cannot fetch.
+ *
+ * The bearer token travels in a header and a browser never adds one to an
+ * `<img>` request, so an image behind auth answers 401 there. Fetching it here
+ * sends the header; the caller turns the blob into an object URL and revokes
+ * it when done.
+ */
+async function requestBlob(path: string): Promise<Blob> {
+  const response = await fetch(`${BASE_URL}${path}`, {
+    headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+  })
+  if (response.status === 401) {
+    onUnauthorized()
+    throw new ApiError(401, 'Your session has ended. Please sign in again.', null)
+  }
+  if (!response.ok) {
+    throw new ApiError(response.status, `Request failed with status ${response.status}`, null)
+  }
+  return response.blob()
+}
+
+/**
  * A key naming one attempt at an operation, stable across retries of it.
  *
  * The server executes a given key once per user and replays the stored
@@ -157,4 +179,6 @@ export const api = {
   put: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'PUT', body: body !== undefined ? JSON.stringify(body) : undefined }),
   delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
+  /** See requestBlob. */
+  blob: (path: string) => requestBlob(path),
 }

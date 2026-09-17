@@ -36,10 +36,11 @@ function StatLine({
   sentence: string
   footnote?: string
 }) {
+  const { t } = useTranslation()
   return (
     <Card className="py-4">
       <p className="text-2xl font-bold text-ink-900">
-        {count} <span className="text-ink-400 font-semibold">of</span> {of}
+        {count} <span className="text-ink-400 font-semibold">{t('gym.attendance.of')}</span> {of}
       </p>
       <p className="text-sm text-ink-700 mt-0.5">{sentence}</p>
       {footnote && <p className="text-xs text-ink-500 mt-1">{footnote}</p>}
@@ -136,7 +137,7 @@ export function GymAttendance() {
                       <p className="font-medium text-ink-900">
                         <span className="text-ink-400 me-2">#{i + 1}</span>{c.className}
                       </p>
-                      <span className="text-sm text-brand font-semibold">{c.registrationCount} signups</span>
+                      <span className="text-sm text-brand font-semibold">{t('gym.home.signups', { count: c.registrationCount })}</span>
                     </Card>
                   ))}
                 </div>

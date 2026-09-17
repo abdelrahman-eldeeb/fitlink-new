@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
-import { Hand } from 'lucide-react'
+import { Hand, ScanLine } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 import { NotificationBell } from '../../components/NotificationBell'
@@ -162,6 +162,22 @@ export function CoachHome() {
         </div>
       )}
 
+      {/* The desk's main job, one tap from Home. */}
+      <div className="px-5 mt-3">
+        <Link to="/coach/scan">
+          <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
+            <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
+              <ScanLine className="w-5 h-5 text-brand" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-semibold text-ink-900 text-sm">{t('scanner.homeTitle')}</p>
+              <p className="text-xs text-ink-500">{t('scanner.homeHint')}</p>
+            </div>
+            <ChevronRightIcon />
+          </Card>
+        </Link>
+      </div>
+
       {/* Today's Overview — what needs the coach's attention right now, each
           line a link to the place it gets dealt with. Rows with a count of zero
           are dropped rather than shown as "0", so the list is a to-do rather
@@ -226,13 +242,13 @@ export function CoachHome() {
           {earningsSection.data && (
             <Link to="/coach/earnings" className="block">
               <Card className="!bg-brand-fill text-on-fill">
-                <p className="text-xs font-semibold uppercase opacity-80">
+                <p className="text-xs font-semibold uppercase opacity-90">
                   {t(`period.label.${period}`)}
                 </p>
                 <p className="text-3xl font-bold mt-1">
                   {fmt.egp(Number(earningsSection.data.totalEarnings))}
                 </p>
-                <p className="text-xs opacity-80 mt-1">
+                <p className="text-xs opacity-90 mt-1">
                   {t('coach.home.sessionCount', { count: earningsSection.data.sessionCount })}
                   {' · '}
                   {t('coach.home.packageCount', { count: earningsSection.data.packageCount })}

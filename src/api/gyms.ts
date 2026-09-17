@@ -1,4 +1,4 @@
-import { api, API_BASE_URL } from './client'
+import { api } from './client'
 import type {
   CoachApplicationResponse,
   CoachProfileResponse,
@@ -7,6 +7,7 @@ import type {
   GymAreaLinkResponse,
   GymAreaResponse,
   GymAttendanceChurnResponse,
+  GymDirectoryEntry,
   GymPositionResponse,
   GymResponse,
   GymRevenueResponse,
@@ -53,6 +54,14 @@ export const gymsApi = {
     if (params.city)        q.set('city', params.city)
     if (params.classTypeId) q.set('classTypeId', String(params.classTypeId))
     return api.get<GymResponse[]>(`/api/gyms/search?${q}`)
+  },
+
+  /** The public, narrow list for signed-out coach sign-up. Signed-in screens
+   *  keep search(), which is not public and carries far more. */
+  directory: (search?: string) => {
+    const q = new URLSearchParams()
+    if (search) q.set('search', search)
+    return api.get<GymDirectoryEntry[]>(`/api/gyms/directory?${q}`)
   },
 
   // ── positions ────────────────────────────────────────────────────────────
@@ -103,8 +112,9 @@ export const gymsApi = {
   getAttendanceChurn: (gymId: number, period: ReportPeriod) =>
     api.get<GymAttendanceChurnResponse>(`/api/gyms/${gymId}/attendance-churn?period=${period}`),
 
-  revenueExportUrl: (gymId: number, period: ReportPeriod) =>
-    `${API_BASE_URL}/api/gyms/${gymId}/revenue/export?period=${period}`,
+  /** The PDF itself, fetched with the bearer header — see ExportPdfButton. */
+  exportRevenue: (gymId: number, period: ReportPeriod) =>
+    api.blob(`/api/gyms/${gymId}/revenue/export?period=${period}`),
 
   // ── 360 tour ──────────────────────────────────────────────────────────────
 

@@ -77,8 +77,8 @@ export function ClientInquiries() {
                 <div className="flex justify-between items-start mb-2">
                   <div>
                     <p className="font-semibold text-ink-900">{inq.coachName}</p>
-                    <Link to={`/client/coach/${inq.coachProfileId}`} className="text-xs text-ink-500 font-medium underline">
-                      View coach profile →
+                    <Link to={`/client/coach/${inq.coachProfileId}`} className="inline-block py-1 text-xs text-ink-500 font-medium underline">
+                      {t('client.myBookings.viewCoachProfile')}
                     </Link>
                     <p className="text-xs text-ink-500">{fmt.date(inq.sentAt)}</p>
                   </div>

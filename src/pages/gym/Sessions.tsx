@@ -258,7 +258,7 @@ function SlotRow({
           {slot.startTime.slice(0, 5)} – {slot.endTime.slice(0, 5)}
         </p>
         <span className={`text-xs font-medium px-2 py-1 rounded-full ${
-          full ? 'text-ink-500 bg-ink-100' : 'text-brand bg-surface-tint-1'
+          full ? 'text-ink-700 bg-ink-100' : 'text-brand bg-surface-tint-1'
         }`}>
           {t('gym.sessions.bookedOf', { booked: slot.bookedCount, total: slot.maxClients })}
         </span>
@@ -270,17 +270,19 @@ function SlotRow({
           <button
             disabled={busy || slot.maxClients <= Math.max(1, slot.bookedCount)}
             onClick={() => onCapacity(slot.maxClients - 1)}
+            aria-label={t('gym.sessions.fewerSeats')}
             className="w-7 h-7 rounded-full border border-ink-200 flex items-center justify-center
                        text-ink-600 disabled:opacity-30">
-            <Minus className="w-3.5 h-3.5" />
+            <Minus className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
           <span className="text-sm font-semibold text-ink-900 w-4 text-center">{slot.maxClients}</span>
           <button
             disabled={busy}
             onClick={() => onCapacity(slot.maxClients + 1)}
+            aria-label={t('gym.sessions.moreSeats')}
             className="w-7 h-7 rounded-full border border-ink-200 flex items-center justify-center
                        text-ink-600 disabled:opacity-30">
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
 
@@ -293,7 +295,7 @@ function SlotRow({
           </button>
         ) : (
           <span className="text-[11px] text-ink-400">
-            Locked — within {SLOT_CANCEL_NOTICE_HOURS}h of start
+            {t('gym.sessions.lockedWithin', { hours: SLOT_CANCEL_NOTICE_HOURS })}
           </span>
         )}
       </div>

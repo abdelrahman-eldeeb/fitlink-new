@@ -5,27 +5,30 @@ type Tone = 'tile' | 'light' | 'original' | 'brand'
 interface FLLogoProps {
   size?: number
   /**
-   * `tile` (default) is the app-icon treatment — the letters on the brand cyan.
-   * It's the default because most screens here are white, where the bare
-   * two-tone mark leaves the white F with nothing to contrast against.
+   * `tile` (default) is the app icon — white letters on the brand cyan. It's
+   * the default because most screens here are white, and the bare letters are
+   * white too, so they need the tile to show up at all.
    *
    * `light` and `brand` recolour the bare letters for surfaces that supply
    * their own contrast — the hero photography uses `light`.
    *
-   * `original` paints the artwork untouched, for use on mid-tone backgrounds.
+   * `original` paints the bare letters untouched: white on transparency, so
+   * only for dark or photographic backgrounds.
    */
   tone?: Tone
   className?: string
 }
 
-/** The letters alone, background removed by `scripts/trim-logo.py`. */
+/** The letters alone, white on transparency, cut by `scripts/trim-logo.py`. */
 export const LOGO_MARK_SRC = '/img/logo-mark.png'
 /** The same letters composited on the brand cyan, rounded-square. */
 export const LOGO_TILE_SRC = '/img/logo-tile.png'
 
 const TONE_COLOR: Record<'light' | 'brand', string> = {
   light: '#FFFFFF',
-  brand: '#00C4CC',  // teal-500
+  // The token, not teal-500: bare letters are thin strokes, and #00C4CC is
+  // 2.15:1 on white. The token is 5.64:1 and lightens in dark mode.
+  brand: 'var(--color-brand)',
 }
 
 export function FLLogo({ size = 40, tone = 'tile', className = '' }: FLLogoProps) {
@@ -48,8 +51,8 @@ export function FLLogo({ size = 40, tone = 'tile', className = '' }: FLLogoProps
 }
 
 /**
- * Recoloured rendering, for surfaces the two-tone original can't survive — over
- * the hero photography the black L would disappear.
+ * Recoloured rendering, for surfaces where plain white letters would not read
+ * or should take a different colour.
  *
  * Done as a CSS mask, so the alpha channel supplies the shape and the colour
  * comes from `backgroundColor`: the silhouette stays pixel-for-pixel the

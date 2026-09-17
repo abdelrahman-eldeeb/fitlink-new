@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { buttonClass } from './Button'
+import { Dialog } from './Dialog'
 
 interface ErrorFix {
   /** What the button does, in the user's words: "Top up my credit". */
@@ -41,10 +42,10 @@ export function ErrorModal({
   if (!open) return null
 
   return (
-    <div
-      role="alertdialog"
-      aria-modal="true"
-      aria-label={title}
+    <Dialog
+      alert
+      label={title}
+      onClose={onDismiss}
       className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-6"
     >
       <div className="bg-surface rounded-card w-full max-w-sm p-5">
@@ -79,6 +80,6 @@ export function ErrorModal({
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   )
 }

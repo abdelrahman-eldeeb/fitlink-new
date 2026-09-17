@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { Hand } from 'lucide-react'
+import { Hand, QrCode } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
+import { qrApi } from '../../api/qr'
+import { isScannablePackage } from '../../lib/passes'
 import { coachesApi } from '../../api/coaches'
 import { gymsApi } from '../../api/gyms'
 import { packagesApi } from '../../api/packages'
@@ -14,7 +16,7 @@ import { useSection } from '../../lib/useSection'
 import { Card } from '../../components/Card'
 import { StatusBadge } from '../../components/Badge'
 import { EmptyState } from '../../components/EmptyState'
-import { CalendarIcon, UsersIcon } from '../../components/Icons'
+import { CalendarIcon, UsersIcon, ChevronRightIcon } from '../../components/Icons'
 import { NotificationBell } from '../../components/NotificationBell'
 import { FLLogo } from '../../components/Logo'
 import { Skeleton, SkeletonList } from '../../components/Skeleton'
@@ -23,7 +25,7 @@ import { Rail } from '../../components/Rail'
 import { VenueCard } from '../../components/VenueCard'
 import type {
   BookingResponse, CoachProfileResponse, GymResponse,
-  ClientPackageResponse, ClientMembershipResponse, ClassScheduleResponse,
+  ClientPackageResponse, ClientMembershipResponse, ClassScheduleResponse, MyQrResponse,
 } from '../../types'
 
 /** Highest rated first; unrated gyms sink rather than sorting as zero-star. */
@@ -92,6 +94,20 @@ export function ClientHome() {
   const classTo = activeMembership
     ? `/client/gym/${activeMembership.gymId}?panel=classes`
     : '/client/explore?tab=gyms&withClasses=1'
+
+  /* The passes card shows only while My passes has something on it, by that
+     screen's own rule: a live session or class code (the endpoint returns live
+     ones only), an unexpired membership, or a package that can be scanned —
+     those two passes are drawn on opening. A failed load just leaves the card
+     out; Profile still has the row. */
+  const passesSection = useSection(
+    () => (user ? qrApi.mine(user.id) : null),
+    [user?.id], [] as MyQrResponse[], t('client.passes.loadFailed'),
+  )
+  const hasPasses =
+    passesSection.data.some(p => p.purpose !== 'MEMBERSHIP' && p.purpose !== 'PACKAGE')
+    || entitlementsSection.data.memberships.some(m => new Date(m.expiresAt) > new Date())
+    || entitlementsSection.data.packages.some(isScannablePackage)
 
   /* Discovery rails. Each loads on its own so a slow recommendation query never
      holds up the schedule, and a failing one costs only its own row. */
@@ -163,13 +179,30 @@ export function ClientHome() {
         />
       </div>
 
+      {hasPasses && (
+        <div className="px-5 mb-6">
+          <Link to="/client/passes">
+            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
+              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
+                <QrCode className="w-5 h-5 text-brand" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-ink-900 text-sm">{t('client.home.passesTitle')}</p>
+                <p className="text-xs text-ink-500">{t('client.home.passesHint')}</p>
+              </div>
+              <ChevronRightIcon />
+            </Card>
+          </Link>
+        </div>
+      )}
+
       {/* Upcoming sessions — shown directly on home so tapping My Schedule
           shows them immediately rather than requiring the user to navigate away */}
       <div className="px-5">
         <div className="flex items-center justify-between mb-3">
           <p className="font-bold text-ink-900">{t('client.home.mySchedule')}</p>
           <Link to="/client/bookings"
-            className="text-xs font-semibold text-brand">
+            className="text-xs font-semibold text-brand py-2 -my-2">
             {t('common.seeAll')}
           </Link>
         </div>
@@ -196,7 +229,7 @@ export function ClientHome() {
                       {fmt.time(b.scheduledStart, {
                         hour: '2-digit', minute: '2-digit',
                       })}
-                      {coach ? ` · with ${coach.fullName}` : ''}
+                      {coach ? ` · ${t('client.home.withCoach', { name: coach.fullName })}` : ''}
                       {/* Slot's own flag first — sessionType alone labelled an
                           INDIVIDUAL session Online. Same rule as My Bookings. */}
                       {' · '}{(b.deliveryMode
@@ -211,7 +244,7 @@ export function ClientHome() {
             {upcoming.length > 3 && (
               <Link to="/client/bookings"
                 className="text-xs text-center text-brand font-semibold block pt-1">
-                +{upcoming.length - 3} more sessions →
+                {t('client.home.moreSessions', { count: upcoming.length - 3 })}
               </Link>
             )}
           </div>

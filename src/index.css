@@ -17,16 +17,19 @@
   --color-surface: #FFFFFF;
   --color-surface-tint-1: #E0FAFA;
   --color-surface-tint-2: #B3F2F4;
-  --color-brand: #009099;
+  /* Brand as a text and icon colour. teal-800, not teal-700: #009099 was 3.85:1
+     on white, short of AA's 4.5:1 for the 14px labels this colours. #007378 is
+     5.64:1 on white and 5.15:1 on the #F1F5F9 page. */
+  --color-brand: #007378;
   --color-brand-strong: #005558;
   --color-border-brand: #00ACB3;
   --color-border-brand-subtle: #B3F2F4;
 
-  /* Button fill: the original turquoise with white text, by product decision.
-     Note this is the 2.78:1 pairing the token doc flagged as failing WCAG AA —
-     the accessible dark-on-teal variant is still available via
-     [data-contrast="high"] below if you ever want to switch back. */
-  --color-brand-fill: #00ACB3;
+  /* Button fill: white labels on a darker teal, by product decision
+     (2026-09-12). The previous #00ACB3 was 2.78:1 with white text and failed
+     WCAG AA; teal-800 is 5.64:1. The logo tile and theme-color keep the bright
+     #00C4CC — only fills that carry text moved. */
+  --color-brand-fill: #007378;
   --color-text-on-fill: #FFFFFF;
 
   /* Page backdrop behind the 430px shell. Not in the token doc, which assumes
@@ -72,13 +75,19 @@
   --color-bg: #0F172A;
   --color-surface: #0F172A;
   --color-surface-tint-1: #005558;
-  --color-surface-tint-2: #007378;
+  /* Deeper than the button fill on purpose. This wash carries brand-coloured
+     text and icons (status chips, icon tiles); at #007378 — the fill itself —
+     #26D5E4 text on it was 3.15:1. #004E52 is 5.30:1. (2026-09-14) */
+  --color-surface-tint-2: #004E52;
   --color-brand: #26D5E4;
   --color-brand-strong: #4DDFEA;
   --color-border-brand: #00C4CC;
   --color-border-brand-subtle: #009099;
 
-  --color-brand-fill: #00C4CC;
+  /* Same fill as light mode. White labels need the darker teal in either theme
+     (#00C4CC was 2.15:1), and #007378 still clears 3:1 against the #0F172A
+     surface, so a selected chip stays distinguishable from its neighbours. */
+  --color-brand-fill: #007378;
   --color-text-on-fill: #FFFFFF;
 
   /* Backdrop sits below the shell so the shell still reads as a raised card. */
@@ -113,9 +122,10 @@
   --color-danger-fill: #DC2626;
 }
 
-/* Opt-in accessible fill: dark label on teal, the WCAG-passing pairing from the
-   token doc (6.42:1 light, ~9.4:1 dark). Layers on top of either theme.
-   Nothing in the UI sets this yet — it is reachable via setContrast('high'). */
+/* Opt-in dark label on bright teal, from the token doc (6.42:1 light, ~9.4:1
+   dark). Layers on top of either theme. The default fill has passed AA on its
+   own since 2026-09-12, so this is an alternative rather than the only
+   accessible option. Nothing in the UI sets it — reachable via setContrast('high'). */
 [data-contrast="high"] {
   --color-brand-fill: #00ACB3;
   --color-text-on-fill: #111827;
@@ -215,8 +225,10 @@ body {
   padding-right: env(safe-area-inset-right);
 }
 
+/* The brand token rather than teal-500: #00C4CC is 2.15:1 on white, under the
+   3:1 a focus indicator needs, and the token also lightens in dark mode. */
 :focus-visible {
-  outline: 2px solid #00C4CC;
+  outline: 2px solid var(--color-brand);
   outline-offset: 2px;
 }
 

@@ -18,7 +18,7 @@ import {
   TrainingHistoryEditor,
   trainingHistoryComplete,
 } from '../../components/TrainingHistoryEditor'
-import type { GymResponse, Specialty, TrainingHistoryEntry } from '../../types'
+import type { GymDirectoryEntry, Specialty, TrainingHistoryEntry } from '../../types'
 
 export function RegisterCoach() {
   const { t } = useTranslation()
@@ -46,13 +46,13 @@ export function RegisterCoach() {
 
   // Platform gyms for the "where you trained" picker. Loaded once — the picker
   // is a dropdown, unlike the affiliation field's debounced search.
-  const [allGyms, setAllGyms]                         = useState<GymResponse[]>([])
+  const [allGyms, setAllGyms]                         = useState<GymDirectoryEntry[]>([])
 
   // Gym affiliation
   const [isAffiliated, setIsAffiliated]               = useState<boolean | null>(null)
   const [gymSearch, setGymSearch]                     = useState('')
-  const [gymResults, setGymResults]                   = useState<GymResponse[]>([])
-  const [selectedGym, setSelectedGym]                 = useState<GymResponse | null>(null)
+  const [gymResults, setGymResults]                   = useState<GymDirectoryEntry[]>([])
+  const [selectedGym, setSelectedGym]                 = useState<GymDirectoryEntry | null>(null)
   const [isOtherGym, setIsOtherGym]                   = useState(false)
   const [otherGymName, setOtherGymName]               = useState('')
   const [searchingGyms, setSearchingGyms]             = useState(false)
@@ -89,8 +89,10 @@ export function RegisterCoach() {
     })
   }
 
+  // Nobody is signed in on this screen, so every read here has to be public —
+  // hence the gym directory rather than gymsApi.search, which 401s signed out.
   useEffect(() => {
-    gymsApi.search({}).then(setAllGyms).catch(() => setAllGyms([]))
+    gymsApi.directory().then(setAllGyms).catch(() => setAllGyms([]))
     specialtiesApi.listActive().then(setSpecialties).catch(() => setSpecialties([]))
   }, [])
 
@@ -103,7 +105,7 @@ export function RegisterCoach() {
     const t = setTimeout(async () => {
       setSearchingGyms(true)
       try {
-        const results = await gymsApi.search({ search: gymSearch.trim() })
+        const results = await gymsApi.directory(gymSearch.trim())
         setGymResults(results)
       } catch { setGymResults([]) }
       finally { setSearchingGyms(false) }
@@ -300,7 +302,7 @@ export function RegisterCoach() {
           <div>
             <p className="text-sm font-medium text-ink-700 mb-1.5">
               {t('auth.register.coach.specialtiesTitle')}
-              <span className="text-red-500 ms-0.5" aria-hidden>*</span>
+              <span className="text-red-600 ms-0.5" aria-hidden>*</span>
             </p>
             <p className="text-xs text-ink-500 mb-2">
               {t('auth.register.coach.specialtiesHint')}
@@ -325,7 +327,7 @@ export function RegisterCoach() {
         <label className="block">
           <span className="text-sm font-medium text-ink-700 mb-1.5 block">
             {t('auth.register.coach.certLabel')}
-            <span className="text-red-500 ms-0.5" aria-hidden>*</span>
+            <span className="text-red-600 ms-0.5" aria-hidden>*</span>
           </span>
           <input type="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.webp"
             onChange={e => setCertFile(e.target.files?.[0] ?? null)}

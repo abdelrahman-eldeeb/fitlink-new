@@ -198,18 +198,23 @@ export function CoachProfile() {
     }
   }
 
+  /** The profile PUT writes every field it is sent, so this sends back what is
+   *  stored with only the toggle changed. It used to send the form's state:
+   *  empty until the profile loaded, so a tap in that moment cleared bio, city
+   *  and notice and replaced training history with nothing — and afterwards it
+   *  quietly saved any edits the coach hadn't chosen to save. */
   async function handleSetBlockJobOffers(value: boolean) {
-    if (!profileId) return
+    if (!profileId || !profile) return
     setSavingJobOffers(true)
     setError(null)
     try {
       const updated = await coachesApi.updateProfile(profileId, {
-        bio: bio.trim() || null,
-        trainingHistory: history,
-        experienceDescription: experienceDescription.trim() || null,
-        city: city.trim() || null,
+        bio: profile.bio,
+        experienceDescription: profile.experienceDescription,
+        city: profile.city,
         blockJobOffers: value,
-        minNoticeHours: minNoticeHours.trim() ? Number(minNoticeHours) : null,
+        minNoticeHours: profile.minNoticeHours,
+        // trainingHistory omitted: the server leaves the stored list alone.
       })
       showToast(t('gym.profile.saved'))
       setProfile(updated)
@@ -542,14 +547,14 @@ export function CoachProfile() {
             {t('coach.profile.jobOffersHint')}
           </p>
           <div className="flex gap-3">
-            <button onClick={() => handleSetBlockJobOffers(false)} disabled={savingJobOffers}
+            <button onClick={() => handleSetBlockJobOffers(false)} disabled={savingJobOffers || !profile}
               className={`flex-1 py-3 rounded-card border-2 text-sm font-semibold transition-colors ${
                 !blockJobOffers ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
               }`}>
               {t('coach.profile.openToOffers')}
               <span className="block text-xs font-normal text-ink-500 mt-0.5">{t('coach.profile.openToOffersHint')}</span>
             </button>
-            <button onClick={() => handleSetBlockJobOffers(true)} disabled={savingJobOffers}
+            <button onClick={() => handleSetBlockJobOffers(true)} disabled={savingJobOffers || !profile}
               className={`flex-1 py-3 rounded-card border-2 text-sm font-semibold transition-colors ${
                 blockJobOffers ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
               }`}>
@@ -622,14 +627,14 @@ export function CoachProfile() {
                     {cert.pdfData && (
                       <button
                         onClick={() => setViewingCert(cert)}
-                        className="text-xs text-brand font-semibold"
+                        className="py-2 -my-2 text-xs text-brand font-semibold"
                       >
                         {t('common.view')}
                       </button>
                     )}
                     <button
                       onClick={() => handleDeleteCert(cert.id)}
-                      className="text-xs text-red-600 font-semibold"
+                      className="py-2 -my-2 text-xs text-red-600 font-semibold"
                     >
                       {t('common.remove')}
                     </button>
@@ -645,6 +650,7 @@ export function CoachProfile() {
             <input
               type="text"
               placeholder={t('coach.profile.certTitlePlaceholder')}
+              aria-label={t('coach.profile.certTitlePlaceholder')}
               value={certTitle}
               onChange={e => setCertTitle(e.target.value)}
               className="w-full h-11 px-4 rounded-xl border border-ink-300 text-sm outline-none focus:border-border-brand"
@@ -671,6 +677,7 @@ export function CoachProfile() {
               ref={certFileRef}
               type="file"
               accept=".pdf"
+              aria-label={t('coach.profile.addCert')}
               className="text-sm text-ink-700"
               onChange={e => setCertFileChosen(!!e.target.files?.length)}
             />
@@ -701,7 +708,7 @@ export function CoachProfile() {
             <div className="grid grid-cols-2 gap-2 mb-4">
               {photos.map(photo => (
                 <div key={photo.id} className="relative rounded-xl overflow-hidden border border-ink-100">
-                  <img src={photo.imageData} alt={photo.caption ?? t('coachDetail.portfolioPhoto')} className="w-full h-32 object-cover" />
+                  <img src={photo.imageData} alt={photo.caption ?? t('coachDetail.portfolioPhoto')} loading="lazy" decoding="async" className="w-full h-32 object-cover" />
                   {photo.caption && (
                     <p className="text-[11px] text-ink-600 px-2 py-1 truncate">{photo.caption}</p>
                   )}
@@ -722,6 +729,7 @@ export function CoachProfile() {
             <input
               type="text"
               placeholder={t('coach.profile.captionOptional')}
+              aria-label={t('coach.profile.captionOptional')}
               value={photoCaption}
               onChange={e => setPhotoCaption(e.target.value)}
               className="w-full h-11 px-4 rounded-xl border border-ink-300 text-sm outline-none focus:border-border-brand"
@@ -730,6 +738,7 @@ export function CoachProfile() {
               ref={photoFileRef}
               type="file"
               accept="image/*"
+              aria-label={t('coach.profile.addPhoto')}
               className="text-sm text-ink-700"
             />
             <label className="flex items-start gap-2 text-xs text-ink-700 pt-1">

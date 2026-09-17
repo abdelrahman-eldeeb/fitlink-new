@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Apple, CalendarPlus, CheckCircle2 } from 'lucide-react'
 import { useFormat } from '../../lib/format'
 import { TopHeader } from '../../components/TopHeader'
+import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Badge } from '../../components/Badge'
@@ -209,7 +210,11 @@ function MealsPanel() {
                 ) : null}
               </div>
               {!day?.eligibleClientPackageId && day?.requestBlockedReason && (
-                <p className="text-xs text-ink-500 mt-2">{day.requestBlockedReason}</p>
+                <p className="text-xs text-ink-500 mt-2">
+                  {day.requestBlockedCode
+                    ? t(`client.diet.blocked.${day.requestBlockedCode}`, { defaultValue: day.requestBlockedReason })
+                    : day.requestBlockedReason}
+                </p>
               )}
             </div>
           )}
@@ -264,7 +269,9 @@ function MealsPanel() {
 
       {/* ── Ask-my-coach sheet ───────────────────────────────────────────── */}
       {requesting && (
-        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <Dialog label={t('client.diet.requestTitle', { date: dayLabel(selectedDate) })}
+          onClose={() => setRequesting(false)}
+          className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-surface rounded-card w-full p-5">
             <p className="font-semibold text-ink-900 mb-1">
               {t('client.diet.requestTitle', { date: dayLabel(selectedDate) })}
@@ -282,7 +289,7 @@ function MealsPanel() {
               </Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   )

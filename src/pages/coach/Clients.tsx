@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { Apple, ShoppingCart, Users } from 'lucide-react'
+import { Apple, ShoppingCart, UserSearch, Users } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -87,7 +87,15 @@ export function CoachClients() {
       <div className="px-5 space-y-6 pb-8">
 
         <div>
-          <p className="font-semibold text-ink-900 mb-2">{t('coach.clients.packageClients')}</p>
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <p className="font-semibold text-ink-900">{t('coach.clients.packageClients')}</p>
+            {/* The only way in to browsing clients a coach has no package with
+                yet — the route had no link from 2026-08-09 until 2026-09-14. */}
+            <Link to="/coach/browse-clients"
+              className="py-2 -my-2 text-xs text-brand font-semibold inline-flex items-center gap-1 flex-shrink-0">
+              <UserSearch className="w-3.5 h-3.5" /> {t('coach.clients.browseAll')}
+            </Link>
+          </div>
           <SectionBody section={packageSection} rows={3}>
 
           <div className="space-y-2 mb-3">

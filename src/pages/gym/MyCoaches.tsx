@@ -97,7 +97,7 @@ export function GymMyCoaches({
                       </div>
                     )}
                     {c.specialtyNames.length > 0 && (
-                      <p className="text-xs text-ink-500 truncate">{c.specialtyNames.join(', ')}</p>
+                      <p className="text-xs text-ink-500 truncate">{c.specialtyNames.join(t('common.listSeparator'))}</p>
                     )}
                     {c.city && <p className="text-xs text-ink-400">{c.city}</p>}
                     <div className="flex gap-3 mt-2">
@@ -130,12 +130,13 @@ export function GymMyCoaches({
                           <span className="inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> {t('common.confirm')}</span>
                         )}
                       </Button>
-                      <button className="text-xs text-ink-500 font-medium" onClick={() => setConfirmingId(null)}>
+                      <button className="p-1 -m-1 text-xs text-ink-500 font-medium" aria-label={t('common.cancel')}
+                        onClick={() => setConfirmingId(null)}>
                         <X className="w-4 h-4" />
                       </button>
                     </div>
                   ) : (
-                    <button className="text-xs text-red-600 font-semibold flex-shrink-0"
+                    <button className="py-2 -my-2 text-xs text-red-600 font-semibold flex-shrink-0"
                       onClick={() => setConfirmingId(c.id)}>
                       {t('common.remove')}
                     </button>

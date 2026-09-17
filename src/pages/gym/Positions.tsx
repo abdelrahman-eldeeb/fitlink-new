@@ -241,12 +241,12 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
                         {t(expandedId === p.id ? 'gym.positions.hideApplicants' : 'gym.positions.viewApplicants')}
                       </button>
                       <button onClick={() => toggleInvitePanel(p.id)}
-                        className="text-xs text-brand font-semibold">
+                        className="py-2 -my-2 text-xs text-brand font-semibold">
                         {t(invitingForPosition === p.id ? 'gym.positions.hideBrowse' : 'gym.positions.browseCoaches')}
                       </button>
                       {p.status === 'OPEN' && (
                         <button onClick={() => setClosingPosition(p)}
-                          className="text-xs text-red-600 font-semibold">
+                          className="py-2 -my-2 text-xs text-red-600 font-semibold">
                           {t('gym.positions.close')}
                         </button>
                       )}

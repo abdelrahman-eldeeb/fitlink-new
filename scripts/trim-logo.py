@@ -1,40 +1,47 @@
 #!/usr/bin/env python3
 """
-Extracts the FitLink monogram from a source image and produces the two assets
-the app needs.
+Builds the FitLink logo assets from the source artwork.
 
-  logo-mark.png        the letters alone on transparency — the in-app mark,
-                       rendered as a CSS mask so its colour follows the surface
-  logo-tile.png        the letters in white on the brand cyan, rounded-square —
-                       the app icon look, used on the app's white screens. White
-                       rather than two-tone so the mark reads the same here as
-                       it does over the hero photography.
-  logo-favicon-*.png   the same letters flattened to a single colour, one for
-                       light browser chrome and one for dark. A favicon is a
-                       static file with no CSS to mask it, and the artwork is
-                       two-tone — a white F and a black L — so whichever tab
-                       colour you are on, one of the two letters would vanish.
-                       Two files plus a media query is the only way to keep the
-                       mark legible without inventing a background for it.
+The artwork (2026-09-12) is the app icon: a white F and a white L on the brand
+cyan rounded square, on a black field. Both letters are white. The earlier
+two-tone mark (white F, black L) is retired, so nothing here reproduces a black
+letter any more.
 
-Handles the three shapes the artwork arrives in:
+  logo-mark.png         the letters alone, white on transparency. Its alpha is
+                        the shape; FLLogo renders it as a CSS mask so the colour
+                        follows the surface (white over the hero photography).
+  logo-tile.png         the letters in white on the brand cyan, rounded-square —
+                        the app icon, used on the app's white screens.
+  logo-favicon.png      the tile at favicon size. One file: a cyan tile reads on
+                        light and dark browser chrome alike, which bare white
+                        letters could not.
+  apple-touch-icon.png  the letters on a full-bleed cyan square. iOS rounds the
+                        corners itself and fills transparency with black, so
+                        this one must not carry rounded corners of its own.
 
-  * already cut out — a transparent PNG/WebP export. Nothing to remove; it is
-    only trimmed. Checked for first, because running background removal over a
-    transparent image treats "transparent" as black and destroys it.
-  * the cyan rounded-square app icon on a black field
-  * the plain lettermark on white
+The tile is always redrawn on BRAND_CYAN rather than cropped from the source, so
+the icon is the app's teal-500 exactly instead of a JPEG's approximation of it.
+Every output is scaled to about 3x the largest size it is displayed at, rather
+than shipping the source resolution: the in-app logo is never wider than 56 CSS
+px, and the previous 832px tile weighed 71KB to draw a 32px icon.
 
-The second is the awkward one. Its F is *white*, separated from the white page
-by nothing but a hairline outline, so keying out "white" would delete the letter
-and leave a wire outline. Instead the background is removed by flood-filling
-inward from the corners: that only consumes pixels connected to the outside
-edge, and the F's interior is fenced off from it by its own outline. The letters
-therefore come through solid, exactly as drawn.
+Handles two shapes of source:
+
+  * already cut out — a transparent PNG/WebP of the letters. Only trimmed.
+    Checked for first, because keying a transparent image treats "transparent"
+    as black and destroys it.
+  * the app icon — white letters on the cyan tile, on any background. The
+    letters are keyed by lightness: the cyan's red channel sits near 20 and the
+    white letters' near 250, so red alone separates them and gives a smooth
+    anti-aliased edge. The black field (red near 0) falls out with the cyan.
+
+A plain lettermark on a white page is not handled: white letters on white have
+nothing to key against. Export that artwork with a transparent background.
 
 Usage:
     python3 scripts/trim-logo.py [source]
-    (default source: public/img/logo-source.png)
+    (default source: design-system/fitlink/logo-source.jpg — kept outside
+    public/ so the full-resolution artwork is not shipped with the app)
 """
 
 import sys
@@ -43,23 +50,34 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "public/img/logo-source.png"
-OUT_MARK = ROOT / "public/img/logo-mark.png"
-OUT_FAVICON_DARK = ROOT / "public/img/logo-favicon-dark.png"
-OUT_FAVICON_LIGHT = ROOT / "public/img/logo-favicon-light.png"
-OUT_TILE = ROOT / "public/img/logo-tile.png"
+SOURCE = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "design-system/fitlink/logo-source.jpg"
+IMG = ROOT / "public/img"
+OUT_MARK = IMG / "logo-mark.png"
+OUT_TILE = IMG / "logo-tile.png"
+OUT_FAVICON = IMG / "logo-favicon.png"
+OUT_TOUCH = IMG / "apple-touch-icon.png"
 
-BRAND_CYAN = (0, 196, 204)
+BRAND_CYAN = (0, 196, 204)  # teal-500 in tailwind.config.js
 
-# How close a pixel must be to the background colour to be swallowed by the
-# flood fill. Loose enough to cross JPEG noise and soft edges, tight enough to
-# stop at a hairline outline.
-FLOOD_THRESHOLD = 45
+# Output sizes in device pixels: 56 CSS px at 3x density, rounded up.
+MARK_PX = 192
+TILE_PX = 192
+FAVICON_PX = 64
+TOUCH_PX = 180
 
-# Alpha at or below this counts as background. A lossy WebP/JPEG export leaves a
-# faint haze of 1-20 alpha across what should be empty canvas; left in, it is
-# invisible but still counts as content, so the trim keeps the whole 1024px
-# frame instead of hugging the letters.
+# Share of the tile the letters span, measured from the previous tile so the
+# mark sits in the same place it always has.
+LETTER_SHARE = 0.56
+
+# Red channel bounds for the lightness key. At or below LOW is cyan (or the
+# black field); at or above HIGH is letter; between is the anti-aliased edge.
+KEY_LOW = 60
+KEY_HIGH = 220
+
+# Alpha at or below this counts as background. A lossy export leaves a faint
+# haze of 1-20 alpha across what should be empty canvas; left in, it is
+# invisible but still counts as content, so the trim keeps the whole frame
+# instead of hugging the letters.
 ALPHA_FLOOR = 12
 
 
@@ -69,8 +87,7 @@ def despeckle(img):
     w, h = img.size
     for y in range(h):
         for x in range(w):
-            r, g, b, a = px[x, y]
-            if a <= ALPHA_FLOOR:
+            if px[x, y][3] <= ALPHA_FLOOR:
                 px[x, y] = (0, 0, 0, 0)
     return img
 
@@ -79,13 +96,10 @@ def drop_border_artifacts(img):
     """
     Delete anything faintly opaque that reaches the edge of the canvas.
 
-    Exports often carry a hairline of the page they were cut from — in this
-    artwork, a grey line two pixels in from the left, running the full height at
-    alpha 23-45. Invisible, but it counts as content, so the trim keeps the
-    entire frame instead of hugging the letters. Raising the alpha floor high
-    enough to erase it would also eat the F's own hairline outline, so the test
-    is topological rather than tonal: the letters do not touch the edge, and
-    artifacts like this do.
+    Transparent exports often carry a hairline of the page they were cut from —
+    invisible, but it counts as content, so the trim keeps the entire frame. The
+    test is topological rather than tonal: the letters do not touch the edge,
+    and artifacts like this do.
     """
     mask = img.getchannel("A").point(lambda a: 255 if a > ALPHA_FLOOR else 0)
     w, h = mask.size
@@ -113,6 +127,17 @@ def is_cyan(rgb):
     return (g + b) - 2 * r > 120
 
 
+def key_letters(img):
+    """White letters on the cyan tile -> white letters on transparency."""
+    span = KEY_HIGH - KEY_LOW
+    alpha = img.convert("RGB").getchannel("R").point(
+        lambda r: 0 if r <= KEY_LOW else 255 if r >= KEY_HIGH else (r - KEY_LOW) * 255 // span
+    )
+    mark = Image.new("RGBA", img.size, (255, 255, 255, 255))
+    mark.putalpha(alpha)
+    return mark
+
+
 def main():
     if not SOURCE.exists():
         sys.exit(f"Source not found: {SOURCE}\nSave the logo there and re-run.")
@@ -120,98 +145,77 @@ def main():
     img = Image.open(SOURCE).convert("RGBA")
     w, h = img.size
 
-    # Already transparent? Then the background is gone and any further keying
-    # would only damage the letters. Decided from the border, since that is
-    # where a background lives.
+    # Already transparent? Decided from the border, since that is where a
+    # background lives.
     border = [img.getpixel((x, 0)) for x in range(0, w, 8)]
     border += [img.getpixel((x, h - 1)) for x in range(0, w, 8)]
     border += [img.getpixel((0, y)) for y in range(0, h, 8)]
     border += [img.getpixel((w - 1, y)) for y in range(0, h, 8)]
     if sum(1 for p in border if p[3] < 10) > len(border) * 0.9:
         print("source: already cut out (transparent background) — trimming only")
-        img = drop_border_artifacts(despeckle(img))
-        box = img.getbbox()
-        mark = img.crop(box) if box else img
-        write_outputs(mark)
-        return
-
-    # The corner tells us which artwork this is: black field means the app icon,
-    # anything light means the plain lettermark.
-    corner = img.getpixel((2, 2))[:3]
-    tile_source = sum(corner) < 120 or is_cyan(corner)
-    print(f"source: {'app icon (tile on dark field)' if tile_source else 'lettermark on light background'}")
-
-    work = img
-    if tile_source:
-        # Crop to the cyan tile first, so the black field is gone before the
-        # letters are lifted out of it.
+        mark = drop_border_artifacts(despeckle(img))
+    else:
         px = img.load()
-        left, top, right, bottom = w, h, 0, 0
-        for y in range(h):
-            for x in range(w):
-                if is_cyan(px[x, y]):
-                    left, top = min(left, x), min(top, y)
-                    right, bottom = max(right, x), max(bottom, y)
-        if right <= left:
-            sys.exit("Expected a cyan tile but could not find one.")
-        work = img.crop((left, top, right + 1, bottom + 1))
-
-    # Remove everything connected to the outside edge. Flood fill marks it with
-    # a sentinel colour that cannot occur in the artwork, so it can be matched
-    # exactly afterwards without a tolerance that might eat the letters.
-    SENTINEL = (255, 0, 255)
-    flat = work.convert("RGB")
-    fw, fh = flat.size
-    for corner_xy in ((0, 0), (fw - 1, 0), (0, fh - 1), (fw - 1, fh - 1)):
-        ImageDraw.floodfill(flat, corner_xy, SENTINEL, thresh=FLOOD_THRESHOLD)
-
-    mark = work.copy()
-    mpx, fpx = mark.load(), flat.load()
-    for y in range(fh):
-        for x in range(fw):
-            if fpx[x, y] == SENTINEL:
-                mpx[x, y] = (0, 0, 0, 0)
+        samples = [px[x, y] for y in range(0, h, 4) for x in range(0, w, 4)]
+        if sum(1 for p in samples if is_cyan(p)) < len(samples) * 0.2:
+            sys.exit("Expected the app icon (white letters on the cyan tile), but the source "
+                     "is barely cyan. Export a plain lettermark with a transparent background.")
+        print("source: app icon (white letters on the cyan tile)")
+        mark = despeckle(key_letters(img))
 
     box = mark.getbbox()
     if not box:
-        sys.exit("Nothing left after removing the background — check the source.")
-    write_outputs(mark.crop(box))
+        sys.exit("Nothing left after keying out the background — check the source.")
+    write_outputs(mark.crop(box).getchannel("A"))
 
 
-def write_outputs(mark):
-    mark.save(OUT_MARK)
-    print(f"mark  -> {OUT_MARK.relative_to(ROOT)}  {mark.size[0]}x{mark.size[1]}")
+def fit(size, longest):
+    """Scale (w, h) so its longer side is `longest`."""
+    w, h = size
+    scale = longest / max(w, h)
+    return max(1, round(w * scale)), max(1, round(h * scale))
 
-    # The tile: the extracted letters on the brand cyan, both letters white.
-    # Only alpha carries the shape, so filling it white keeps the letterforms
-    # exactly as drawn — the same treatment the hero uses, just with a
-    # background behind it, so the mark reads identically on both surfaces.
-    white_mark = Image.new("RGBA", mark.size, (255, 255, 255, 255))
-    white_mark.putalpha(mark.getchannel("A"))
 
-    side = int(max(mark.size) / 0.56)
-    tile = Image.new("RGBA", (side, side), (0, 0, 0, 0))
-    ImageDraw.Draw(tile).rounded_rectangle(
-        [0, 0, side - 1, side - 1], radius=int(side * 0.235), fill=(*BRAND_CYAN, 255)
-    )
-    tile.alpha_composite(white_mark, ((side - mark.width) // 2, (side - mark.height) // 2))
-    tile.save(OUT_TILE)
-    print(f"tile  -> {OUT_TILE.relative_to(ROOT)}  {side}x{side}  (letters on brand cyan)")
+def letters(alpha, size):
+    """
+    White letters at `size`. Only the alpha channel is resampled, so there is
+    no colour under the transparent pixels to bleed a dark fringe into the edge.
+    """
+    out = Image.new("RGBA", size, (255, 255, 255, 255))
+    out.putalpha(alpha.resize(size, Image.LANCZOS))
+    return out
 
-    # Flattened favicons. Only alpha carries the shape, so recolouring is a
-    # straight fill — the letterforms are untouched.
-    for path, rgb, label in (
-        (OUT_FAVICON_DARK, (15, 23, 42), "for light browser chrome"),
-        (OUT_FAVICON_LIGHT, (255, 255, 255), "for dark chrome + iOS home screen"),
-    ):
-        solid = Image.new("RGBA", mark.size, (*rgb, 255))
-        solid.putalpha(mark.getchannel("A"))
-        # Square it off so browsers don't stretch a non-square icon.
-        side = max(mark.size)
-        square = Image.new("RGBA", (side, side), (0, 0, 0, 0))
-        square.alpha_composite(solid, ((side - mark.width) // 2, (side - mark.height) // 2))
-        square.save(path)
-        print(f"icon  -> {path.relative_to(ROOT)}  {side}x{side}  ({label})")
+
+def icon(alpha, side, rounded):
+    """
+    The letters centred on the brand cyan. Drawn at 4x and downsampled so the
+    rounded corners come out anti-aliased; the transparent corners are cyan
+    under zero alpha, so the downsample cannot darken the edge.
+    """
+    big = side * 4
+    canvas = Image.new("RGBA", (big, big), (*BRAND_CYAN, 0))
+    draw = ImageDraw.Draw(canvas)
+    if rounded:
+        draw.rounded_rectangle([0, 0, big - 1, big - 1], radius=int(big * 0.235),
+                               fill=(*BRAND_CYAN, 255))
+    else:
+        draw.rectangle([0, 0, big - 1, big - 1], fill=(*BRAND_CYAN, 255))
+    glyph = letters(alpha, fit(alpha.size, int(big * LETTER_SHARE)))
+    canvas.alpha_composite(glyph, ((big - glyph.width) // 2, (big - glyph.height) // 2))
+    return canvas.resize((side, side), Image.LANCZOS)
+
+
+def save(img, path, note):
+    img.save(path, optimize=True)
+    kb = path.stat().st_size / 1024
+    print(f"{path.relative_to(ROOT)}  {img.size[0]}x{img.size[1]}  {kb:.1f}KB  ({note})")
+
+
+def write_outputs(alpha):
+    save(letters(alpha, fit(alpha.size, MARK_PX)), OUT_MARK, "white letters, CSS mask")
+    save(icon(alpha, TILE_PX, rounded=True), OUT_TILE, "letters on brand cyan")
+    save(icon(alpha, FAVICON_PX, rounded=True), OUT_FAVICON, "browser tab, light and dark chrome")
+    save(icon(alpha, TOUCH_PX, rounded=False), OUT_TOUCH, "iOS home screen, full-bleed")
 
 
 if __name__ == "__main__":

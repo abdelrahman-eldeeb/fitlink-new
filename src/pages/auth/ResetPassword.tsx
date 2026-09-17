@@ -48,7 +48,7 @@ export function ResetPassword() {
         <div className="flex flex-col items-center text-center mb-8">
           <FLLogo size={56} className="mb-4" />
           <div className="w-14 h-14 rounded-full bg-surface-tint-1 flex items-center justify-center mb-4">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#00C4CC"
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--color-brand)"
               strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M22 11.08V12a10 10 0 11-5.93-9.14" />
               <path d="M22 4L12 14.01l-3-3" />

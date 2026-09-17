@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Image, FileText, ClipboardList, Check, CreditCard, Banknote, User, Star, CalendarDays } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
+import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { Button } from '../../components/Button'
@@ -306,7 +307,9 @@ export function ClientCoachDetail() {
       )}
 
       {buyingPackage && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
+        <Dialog label={t('client.coachDetail.buyPackage')}
+          onClose={purchasing ? undefined : () => { setBuyingPackage(null); setPackagePromo(null) }}
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
           <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-1">{t('client.coachDetail.buyPackage')}</p>
             <p className="text-sm text-ink-500 mb-3">
@@ -366,12 +369,13 @@ export function ClientCoachDetail() {
               </Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {/* Session type selection modal */}
       {bookingSlot && (
-        <div className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <Dialog label={t('client.coachDetail.chooseSessionType')} onClose={() => setBookingSlot(null)}
+          className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-surface rounded-card w-full p-6 shadow-xl">
             <div className="flex items-center gap-3 mb-4">
               <button onClick={() => setBookingSlot(null)}
@@ -428,7 +432,7 @@ export function ClientCoachDetail() {
               })}
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       <div>
@@ -554,7 +558,7 @@ export function ClientCoachDetail() {
                   <div className="grid grid-cols-2 gap-2 pt-3">
                     {photos.map(photo => (
                       <div key={photo.id} className="rounded-xl overflow-hidden border border-ink-100">
-                        <img src={photo.imageData} alt={photo.caption ?? t('coachDetail.portfolioPhoto')} className="w-full h-32 object-cover" />
+                        <img src={photo.imageData} alt={photo.caption ?? t('coachDetail.portfolioPhoto')} loading="lazy" decoding="async" className="w-full h-32 object-cover" />
                         {photo.caption && (
                           <p className="text-[11px] text-ink-600 px-2 py-1 truncate">{photo.caption}</p>
                         )}
@@ -697,7 +701,7 @@ export function ClientCoachDetail() {
                               shouldn't have to open it to find out. */}
                           <span className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded-full mt-0.5 ${
                             slot.deliveryMode === 'ONLINE'
-                              ? 'text-indigo-700 bg-indigo-50'
+                              ? 'text-brand bg-surface-tint-1'
                               : 'text-ink-600 bg-ink-100'
                           }`}>
                             {t(slot.deliveryMode === 'ONLINE' ? 'deliveryMode.online' : 'deliveryMode.inPerson')}

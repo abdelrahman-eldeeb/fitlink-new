@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
+import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { Button } from '../../components/Button'
@@ -349,7 +350,7 @@ export function ClientGymDetail() {
           <div className="flex items-center gap-1.5">
             <StarRating value={gym.averageRating ?? 0} size={16} />
             <span className="text-sm text-ink-500">
-              {gym.averageRating?.toFixed(1)} ({gym.ratingCount} review{gym.ratingCount !== 1 ? 's' : ''})
+              {gym.averageRating?.toFixed(1)} ({t('client.gymDetail.reviewCount', { count: gym.ratingCount })})
             </span>
           </div>
         )}
@@ -626,7 +627,9 @@ export function ClientGymDetail() {
 
       {/* Membership purchase modal */}
       {buyingTier && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
+        <Dialog label={t('client.gymDetail.buyMembership')}
+          onClose={purchasing ? undefined : () => { setBuyingTier(null); setPurchasePromo(null) }}
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
           <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-1">{t('client.gymDetail.buyMembership')}</p>
             <p className="text-sm text-ink-500 mb-3">
@@ -682,12 +685,14 @@ export function ClientGymDetail() {
               </Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {/* Coach package purchase modal */}
       {buyingPackage && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
+        <Dialog label={t('client.coachDetail.buyPackage')}
+          onClose={purchasing ? undefined : () => { setBuyingPackage(null); setPurchasePromo(null) }}
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
           <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-1">{t('client.coachDetail.buyPackage')}</p>
             <p className="text-sm text-ink-500 mb-3">
@@ -747,7 +752,7 @@ export function ClientGymDetail() {
               </Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
 

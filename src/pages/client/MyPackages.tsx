@@ -116,10 +116,9 @@ export function ClientMyPackages() {
                       {t('bookings.tab.pending')}
                     </span>
                   </div>
-                  <p className="text-sm text-ink-500">with {p.coachName}</p>
+                  <p className="text-sm text-ink-500">{t('client.packages.withCoach', { name: p.coachName })}</p>
                   <p className="text-xs text-ink-500 mt-2">
-                    Pay {formatEGP(p.pricePaid)} in cash to {p.coachName}. The package activates
-                    once they confirm they've been paid.
+                    {t('client.packages.payCashHint', { amount: formatEGP(p.pricePaid), name: p.coachName })}
                   </p>
                 </Card>
               ))}
@@ -142,13 +141,13 @@ export function ClientMyPackages() {
                   <div className="flex justify-between items-start mb-1">
                     <p className="font-semibold text-ink-900">{p.packageName}</p>
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-pill ${
-                      expired || exhausted ? 'bg-ink-100 text-ink-500' : 'bg-surface-tint-2 text-brand'
+                      expired || exhausted ? 'bg-ink-100 text-ink-700' : 'bg-surface-tint-2 text-brand'
                     }`}>
                       {t(expired ? 'client.packages.expired' : exhausted ? 'client.packages.usedUp' : 'client.packages.active')}
                     </span>
                   </div>
                   <p className="text-sm text-ink-500">
-                    with {p.coachName}
+                    {t('client.packages.withCoach', { name: p.coachName })}
                     {' · '}
                     <span className={hasOnlineComponent(p.deliveryMode, p.isOnline) ? 'text-brand' : 'text-ink-500'}>
                       {t(deliveryLabelKey(p.deliveryMode, p.isOnline))}

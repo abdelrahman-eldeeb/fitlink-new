@@ -106,10 +106,7 @@ export function ClientReferrals() {
 
         <Card>
           <p className="text-sm font-semibold text-ink-900 mb-1">{t('client.referrals.yourLink')}</p>
-          <p className="text-xs text-ink-500 mb-3">
-            Share this link with a friend — when they sign up with it, you earn loyalty points
-            and they get a one-time welcome discount.
-          </p>
+          <p className="text-xs text-ink-500 mb-3">{t('client.referrals.shareHint')}</p>
           <div className="flex items-center gap-2">
             <div id="referral-link"
               className="flex-1 min-w-0 bg-ink-50 rounded-xl px-3 py-2.5 text-xs text-ink-700 truncate">

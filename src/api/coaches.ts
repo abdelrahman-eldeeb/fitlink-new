@@ -1,4 +1,4 @@
-import { api, API_BASE_URL } from './client'
+import { api } from './client'
 import type {
   TrainingHistoryEntry, CoachEarningsResponse, CoachOperationalStatsResponse, CoachProfileResponse, ReportPeriod, CoachCancellationStatusResponse, FlaggedCoachResponse } from '../types'
 
@@ -84,8 +84,9 @@ export const coachesApi = {
   getOperationalStats: (coachProfileId: number, period: ReportPeriod) =>
     api.get<CoachOperationalStatsResponse>(`/api/coaches/${coachProfileId}/operational-stats?period=${period}`),
 
-  earningsExportUrl: (coachProfileId: number, period: ReportPeriod) =>
-    `${API_BASE_URL}/api/coaches/${coachProfileId}/earnings/export?period=${period}`,
+  /** The PDF itself, fetched with the bearer header — see ExportPdfButton. */
+  exportEarnings: (coachProfileId: number, period: ReportPeriod) =>
+    api.blob(`/api/coaches/${coachProfileId}/earnings/export?period=${period}`),
 
   getCancellationStatus: (coachProfileId: number) =>
     api.get<CoachCancellationStatusResponse>(`/api/coaches/${coachProfileId}/cancellation-status`),

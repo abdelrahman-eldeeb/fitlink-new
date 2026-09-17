@@ -1,7 +1,7 @@
 import { api } from './client'
 import type {
   MyQrResponse, QrVerifyResponse, AdminQrResponse, QrDetailResponse,
-  QrScanEventResponse, QrStatsResponse, PlatformCreditResponse,
+  QrScanEventResponse, QrStatsResponse, PlatformCreditResponse, PayoutResponse,
 } from '../types'
 
 /**
@@ -27,7 +27,16 @@ export const qrApi = {
     api.post<MyQrResponse>(`/api/users/${userId}/memberships/${membershipId}/entry-pass`, {}),
 
   /**
-   * Present a scanned token.
+   * A fresh package pass, revoking the previous one — the package counterpart
+   * of entryPass. Bound to this device's session: its image is served to no
+   * other session, and the code is refused once this one signs out.
+   */
+  packagePass: (userId: number, clientPackageId: number) =>
+    api.post<MyQrResponse>(`/api/users/${userId}/packages/${clientPackageId}/pass`, {}),
+
+  /**
+   * Present what the in-app scanner read — the whole `FITLINK:REDEEM:v1:…`
+   * payload, which the server unwraps itself.
    *
    * The scanner's identity is NOT sent. It comes from the session behind the
    * request, which is the whole point of the change that added authentication:
@@ -35,11 +44,11 @@ export const qrApi = {
    *
    * A refusal comes back as a 200 with a refusing body rather than a 4xx, so the
    * caller reads `status` rather than catching. The one exception is rate
-   * limiting, which is a real 429 — `api` will throw there, and the caller
-   * treats a throw as TOO_MANY_ATTEMPTS.
+   * limiting (429) and an account that holds no scanner (403, a client or an
+   * admin) — `api` throws on both, and ScanClientQr tells them apart.
    */
-  verify: (token: string) =>
-    api.post<QrVerifyResponse>('/api/qr/verify', { token }),
+  verify: (scanned: string) =>
+    api.post<QrVerifyResponse>('/api/qr/verify', { token: scanned }),
 }
 
 export const qrAdminApi = {
@@ -58,6 +67,15 @@ export const qrAdminApi = {
     api.post<AdminQrResponse>(`/api/admin/qr/${publicId}/revoke`, { reason }),
   regenerate: (publicId: string) =>
     api.post<AdminQrResponse>(`/api/admin/qr/${publicId}/regenerate`, {}),
+  /**
+   * Send money: card/credit money held in admin credit, and sending it to the
+   * coach/gym. The server refuses a send unless the code was scanned in the app
+   * by the booked coach or gym — `readyToSend` is a hint for the button only.
+   */
+  payouts: () => api.get<PayoutResponse[]>('/api/admin/payouts'),
+  sendPayout: (p: Pick<PayoutResponse, 'source' | 'id'>) =>
+    api.post<PayoutResponse>(
+      `/api/admin/payouts/${p.source === 'MEMBERSHIP' ? 'memberships' : 'payments'}/${p.id}/send`, {}),
   /** The platform's holding account — admin's My Credit. */
   credit: () => api.get<PlatformCreditResponse>('/api/admin/credit'),
 }

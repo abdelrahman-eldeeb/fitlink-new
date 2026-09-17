@@ -11,7 +11,10 @@ interface IconProps {
   className?: string
 }
 
-const ACTIVE = '#00C4CC'
+// The brand token rather than teal-500 (#00C4CC is 2.15:1 on white, under the
+// 3:1 an active-state icon needs). var() resolves in SVG presentation
+// attributes, and the token lightens in dark mode.
+const ACTIVE = 'var(--color-brand)'
 const IDLE   = '#94A3B8'
 
 function base(active?: boolean) {
@@ -267,7 +270,7 @@ export function ChevronRightIcon({ size = 16, color = '#94A3B8' }: { size?: numb
   )
 }
 
-export function PaperclipIcon({ size = 16, color = '#00C4CC' }: { size?: number; color?: string }) {
+export function PaperclipIcon({ size = 16, color = ACTIVE }: { size?: number; color?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
       strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -276,7 +279,7 @@ export function PaperclipIcon({ size = 16, color = '#00C4CC' }: { size?: number;
   )
 }
 
-export function UploadIcon({ size = 20, color = '#00C4CC' }: { size?: number; color?: string }) {
+export function UploadIcon({ size = 20, color = ACTIVE }: { size?: number; color?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
       strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">

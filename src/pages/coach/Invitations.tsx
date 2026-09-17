@@ -90,13 +90,19 @@ export function CoachInvitations({ embedded = false }: { embedded?: boolean } = 
                 <div className="bg-ink-50 rounded-xl p-3 mb-3 text-sm">
                   <p className="text-xs font-semibold text-ink-500 uppercase mb-1">{t('coach.invitations.gymContact')}</p>
                   {inv.contactEmail && (
-                    <p className="text-ink-700 inline-flex items-center gap-1.5">
-                      <Mail className="w-3.5 h-3.5" /> {inv.contactEmail}
+                    <p>
+                      <a href={`mailto:${inv.contactEmail}`}
+                        className="font-semibold text-brand inline-flex items-center gap-1.5 break-all">
+                        <Mail className="w-3.5 h-3.5 flex-shrink-0" /> {inv.contactEmail}
+                      </a>
                     </p>
                   )}
                   {inv.contactPhone && (
-                    <p className="text-ink-700 inline-flex items-center gap-1.5">
-                      <Phone className="w-3.5 h-3.5" /> {inv.contactPhone}
+                    <p>
+                      <a href={`tel:${inv.contactPhone}`}
+                        className="font-semibold text-brand inline-flex items-center gap-1.5">
+                        <Phone className="w-3.5 h-3.5 flex-shrink-0" /> {inv.contactPhone}
+                      </a>
                     </p>
                   )}
                 </div>

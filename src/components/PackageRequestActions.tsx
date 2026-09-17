@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Apple, Dumbbell, ShoppingBasket } from 'lucide-react'
 import { useFormat } from '../lib/format'
 import { Button } from './Button'
+import { Dialog } from './Dialog'
 import { TextField, TextArea } from './Fields'
 import { useToast } from './Toast'
 import { nutritionApi } from '../api/nutrition'
@@ -135,7 +136,9 @@ export function PackageRequestActions({
       </div>
 
       {ask && (
-        <div className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <Dialog label={t(`client.packages.request.title.${ask}`, { coach: pkg.coachName })}
+          onClose={busy ? undefined : () => setAsk(null)}
+          className="fixed inset-0 bg-black/40 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-surface rounded-card w-full p-5 max-h-[85vh] overflow-y-auto">
             <p className="font-semibold text-ink-900 mb-1">
               {t(`client.packages.request.title.${ask}`, { coach: pkg.coachName })}
@@ -206,7 +209,7 @@ export function PackageRequestActions({
               )}
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </>
   )

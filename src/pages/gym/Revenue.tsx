@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { Download, Gift, AlertTriangle } from 'lucide-react'
+import { Gift, AlertTriangle } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { PendingCashPayments } from '../../components/PendingCashPayments'
 import { cashPaymentsApi } from '../../api/cashPayments'
 import { Card } from '../../components/Card'
+import { ExportPdfButton } from '../../components/ExportPdfButton'
 import { LineChart } from '../../components/LineChart'
 import { PenaltyChargesList } from '../../components/PenaltyChargesList'
 import { SkeletonStats } from '../../components/Skeleton'
@@ -114,7 +115,7 @@ export function GymRevenue() {
         {loading || !revenue ? <SkeletonStats tiles={4} /> : (
           <>
             <Card className="!bg-brand-fill text-on-fill">
-              <p className="text-xs font-semibold uppercase opacity-80">{t('gym.revenue.total')}</p>
+              <p className="text-xs font-semibold uppercase opacity-90">{t('gym.revenue.total')}</p>
               <p className="text-3xl font-bold mt-1">{fmt.egp(revenue.totalRevenue)}</p>
             </Card>
 
@@ -127,14 +128,12 @@ export function GymRevenue() {
 
             <Card>
               <p className="font-semibold text-ink-900 mb-2">{t('coach.earnings.trend')}</p>
-              <LineChart points={revenue.trend.map(t => ({ label: t.label, value: t.amount }))} unit=" EGP" />
+              <LineChart points={revenue.trend.map(p => ({ label: fmt.trendLabel(p.label), value: p.amount }))}
+                format={v => t('common.currency.egp', { amount: v })} />
             </Card>
 
-            <a href={gymsApi.revenueExportUrl(profileId!, period)} target="_blank" rel="noreferrer"
-              className="w-full h-11 rounded-pill bg-ink-900 text-surface text-sm font-semibold
-                         flex items-center justify-center gap-2">
-              <Download className="w-4 h-4" /> {t('reports.exportPdf')}
-            </a>
+            <ExportPdfButton load={() => gymsApi.exportRevenue(profileId!, period)}
+              filename={`revenue-${period.toLowerCase()}.pdf`} />
 
             {perkAnalytics.length > 0 && (
               <div>

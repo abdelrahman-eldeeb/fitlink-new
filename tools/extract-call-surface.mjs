@@ -103,7 +103,8 @@ function literalToPath(tpl, queryVars = new Set()) {
 }
 
 // ---------- api modules: xxxApi.method -> endpoints ----------
-const VERB = { get: 'GET', post: 'POST', postIdempotent: 'POST', patch: 'PATCH', put: 'PUT', delete: 'DELETE' }
+// blob is an authenticated GET that returns a file (api.blob, requestBlob).
+const VERB = { get: 'GET', post: 'POST', postIdempotent: 'POST', patch: 'PATCH', put: 'PUT', delete: 'DELETE', blob: 'GET' }
 // endpointsByFn: "objectName::fnName" -> [{method, path, href}]
 const endpointsByFn = new Map()
 
@@ -245,16 +246,31 @@ function addRole(file, role) {
   if (!rolesOfFile.has(file)) rolesOfFile.set(file, new Set())
   rolesOfFile.get(file).add(role)
 }
+// Split routes name their screen by module path instead of a static import:
+//   lazy: () => import('../pages/x/Y').then(m => ({ Component: m.Y }))
+//   lazy: () => import('../pages/x/Y').then(m => ({ element: <m.Y prop="…" /> }))
+// Since route-level code splitting only the front-door screens and the layouts
+// are imported statically, so without this nearly every screen went unseen and
+// the snapshot silently shrank to a handful of rows. The file comes straight
+// from the import() path; the name after `m.` is not needed to find it.
+const ROUTER_FILE = path.join(ROOT, 'router', 'index.tsx')
+const LAZY_ROUTE = /lazy:\s*\(\)\s*=>\s*import\(\s*['"]([^'"]+)['"]\s*\)/g
+function addLazyRoles(chunk, role) {
+  for (const m of chunk.matchAll(LAZY_ROUTE)) addRole(resolve(ROUTER_FILE, m[1]), role)
+}
+
 const blocks = [...routerSrc.matchAll(/role="(\w+)"/g)]
 for (let k = 0; k < blocks.length; k++) {
   const from = blocks[k].index
   const to = k + 1 < blocks.length ? blocks[k + 1].index : routerSrc.length
   const chunk = routerSrc.slice(from, to)
   for (const m of chunk.matchAll(/element:\s*<(\w+)/g)) addRole(importedComponent.get(m[1]), blocks[k][1])
+  addLazyRoles(chunk, blocks[k][1])
 }
 // Routes above the first ProtectedRoute are public / any-role.
 const head = routerSrc.slice(routerSrc.indexOf('createBrowserRouter'), blocks.length ? blocks[0].index : routerSrc.length)
 for (const m of head.matchAll(/element:\s*<(\w+)/g)) addRole(importedComponent.get(m[1]), 'PUBLIC')
+addLazyRoles(head, 'PUBLIC')
 
 // Two screens sit outside every ProtectedRoute but are reached *signed in*:
 // the QR scan landing (a coach or a gym manager is holding the camera) and

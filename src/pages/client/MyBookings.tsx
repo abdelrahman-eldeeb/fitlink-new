@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Check, Clock, Dumbbell } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
+import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
 import { RefundIssuedText } from '../../components/RefundIssuedText'
 import { Badge, StatusBadge } from '../../components/Badge'
@@ -12,6 +13,7 @@ import { CalendarIcon, UsersIcon } from '../../components/Icons'
 import { EmptyState } from '../../components/EmptyState'
 import { PromptModal } from '../../components/PromptModal'
 import { CardRating } from '../../components/CardRating'
+import { reviewTargetNote } from '../../lib/rating'
 import { RescheduleWidget } from '../../components/RescheduleWidget'
 import { useToast } from '../../components/Toast'
 import { SkeletonList } from '../../components/Skeleton'
@@ -64,10 +66,8 @@ function classReviewEligibility(r: ClientClassRegistration, my: MyRatingsRespons
   const coachOk = r.coachProfileId != null && !my.reviewedCoachIds.includes(r.coachProfileId)
   return {
     canWrite: gymOk || coachOk,
-    target: gymOk && coachOk ? `the gym and ${r.coachName}`
-      : gymOk ? 'the gym'
-      : coachOk ? r.coachName
-      : null,
+    gym: gymOk,
+    coachName: coachOk ? r.coachName : null,
   }
 }
 
@@ -330,7 +330,7 @@ export function ClientMyBookings() {
           {(['sessions', 'classes'] as TypeTab[]).map(tab => (
             <button key={tab} onClick={() => setTypeTab(tab)}
               className={`flex-1 py-1.5 text-sm font-semibold rounded-full transition-colors ${
-                typeTab === tab ? 'bg-surface text-ink-900 shadow-sm' : 'text-ink-500'
+                typeTab === tab ? 'bg-surface text-ink-900 shadow-sm' : 'text-ink-700'
               }`}>
               {t(tab === 'sessions' ? 'nav.sessions' : 'nav.classes')}
             </button>
@@ -611,7 +611,7 @@ export function ClientMyBookings() {
                         onReport={() => setDisputeClassReg(r)}
                         prompt={t('client.myBookings.rateClass')}
                         canWriteReview={classReview.canWrite}
-                        reviewTarget={classReview.target}
+                        reviewTargetNote={reviewTargetNote(t, classReview.gym, classReview.coachName)}
                         // Two whole sentences rather than a name spliced into one:
                         // the "and <coach>" clause lands elsewhere in Arabic.
                         reviewSpentNote={r.coachName
@@ -657,7 +657,8 @@ export function ClientMyBookings() {
         onConfirm={handleRaiseDispute} />
 
       {cancelBookingId !== null && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
+        <Dialog alert label={t('client.myBookings.cancelBookingTitle')} onClose={() => setCancelBookingId(null)}
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
           <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-2">{t('client.myBookings.cancelBookingTitle')}</p>
             <p className="text-sm text-ink-500 mb-3">{t('client.myBookings.cannotUndo')}</p>
@@ -679,11 +680,12 @@ export function ClientMyBookings() {
               </Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {cancelClassReg && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
+        <Dialog alert label={t('client.myBookings.cancelClassTitle')} onClose={() => setCancelClassReg(null)}
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
           <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-1">{t('client.myBookings.cancelClassTitle')}</p>
             <p className="text-sm text-ink-500 mb-3">
@@ -704,7 +706,7 @@ export function ClientMyBookings() {
               </Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   )

@@ -104,12 +104,12 @@ export function ClientEditProfile() {
       return
     }
     if (trainers.some(t => t.id === entry.id && t.name === entry.name)) {
-      showToast(`${entry.name} is already in your list.`, 'error')
+      showToast(t('client.editProfile.alreadyInList', { name: entry.name }), 'error')
       return
     }
     setTrainers(prev => [...prev, entry])
     setSelectedCoach(null); setCoachSearch(''); setPreviousTrainerOther('')
-    showToast(`Added ${entry.name}`)
+    showToast(t('client.editProfile.added', { name: entry.name }))
   }
 
   function addGym() {
@@ -124,12 +124,12 @@ export function ClientEditProfile() {
       return
     }
     if (trainingGyms.some(g => g.id === entry.id && g.name === entry.name)) {
-      showToast(`${entry.name} is already in your list.`, 'error')
+      showToast(t('client.editProfile.alreadyInList', { name: entry.name }), 'error')
       return
     }
     setTrainingGyms(prev => [...prev, entry])
     setSelectedGym(null); setGymSearch(''); setTrainsAtGymOther('')
-    showToast(`Added ${entry.name}`)
+    showToast(t('client.editProfile.added', { name: entry.name }))
   }
 
   function toggleGoal(id: number) {
@@ -325,14 +325,14 @@ export function ClientEditProfile() {
                 !blockCoachInquiries ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
               }`}>
               {t('client.editProfile.openToInquiries')}
-              <span className="block text-xs font-normal text-ink-500 mt-0.5">{t('client.editProfile.openToInquiriesHint')}</span>
+              <span className="block text-xs font-normal text-ink-700 mt-0.5">{t('client.editProfile.openToInquiriesHint')}</span>
             </button>
             <button onClick={() => handleSetBlockCoachInquiries(true)} disabled={savingBlock}
               className={`flex-1 py-3 rounded-card border-2 text-sm font-semibold transition-colors ${
                 blockCoachInquiries ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
               }`}>
               {t('coach.profile.blocked')}
-              <span className="block text-xs font-normal text-ink-500 mt-0.5">{t('client.editProfile.blockedHint')}</span>
+              <span className="block text-xs font-normal text-ink-700 mt-0.5">{t('client.editProfile.blockedHint')}</span>
             </button>
           </div>
         </Card>
@@ -380,6 +380,7 @@ export function ClientEditProfile() {
                   value={coachSearch}
                   onChange={(e) => setCoachSearch(e.target.value)}
                   placeholder={t('client.editProfile.searchCoach')}
+                  aria-label={t('client.editProfile.searchCoach')}
                   className="w-full h-10 px-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-border-brand mb-2"
                 />
                 <div className="space-y-1">
@@ -456,6 +457,7 @@ export function ClientEditProfile() {
                   value={gymSearch}
                   onChange={(e) => setGymSearch(e.target.value)}
                   placeholder={t('client.editProfile.searchGym')}
+                  aria-label={t('client.editProfile.searchGym')}
                   className="w-full h-10 px-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-border-brand mb-2"
                 />
                 <div className="space-y-1">

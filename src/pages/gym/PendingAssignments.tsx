@@ -3,6 +3,7 @@ import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
 import { Shuffle, Check } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
+import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { SelectField } from '../../components/Fields'
@@ -142,9 +143,11 @@ export function GymPendingAssignments() {
       </div>
 
       {assigningPackage && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
+        <Dialog label={t('gym.assignments.assignCoachFor', { name: assigningPackage.packageName })}
+          onClose={() => { setAssigningPackage(null); setPackageCoachChoice('') }}
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
           <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
-            <p className="font-bold text-ink-900 mb-3">{t('gym.assignments.assignCoach')} for {assigningPackage.packageName}</p>
+            <p className="font-bold text-ink-900 mb-3">{t('gym.assignments.assignCoachFor', { name: assigningPackage.packageName })}</p>
             <SelectField label={t('gym.assignments.coach')} value={packageCoachChoice}
               onChange={e => setPackageCoachChoice(e.target.value)}>
               <option value="">{t('gym.classes.chooseCoachOption')}</option>
@@ -163,7 +166,7 @@ export function GymPendingAssignments() {
               </Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   )
