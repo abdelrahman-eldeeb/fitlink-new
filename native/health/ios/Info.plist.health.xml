@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  FitLink HealthKit usage text — merge these keys into ios/App/App/Info.plist.
+  Without NSHealthShareUsageDescription, requesting authorization crashes the app.
+
+  NSHealthUpdateUsageDescription is not included: FitLink writes no health data
+  (requestAuthorization passes toShare: nil). Add it only if that changes.
+
+  Arabic: add the same key to ios/App/App/ar.lproj/InfoPlist.strings:
+    "NSHealthShareUsageDescription" = "يقرأ FitLink عدد خطواتك من تطبيق الصحة ليعرض خطواتك اليومية في صفحة تقدّمي. لا يقرأ أي بيانات صحية أخرى.";
+-->
+<plist version="1.0">
+<dict>
+  <key>NSHealthShareUsageDescription</key>
+  <string>FitLink reads your step count from Apple Health to show your daily steps in My Progress. It reads no other health data.</string>
+</dict>
+</plist>

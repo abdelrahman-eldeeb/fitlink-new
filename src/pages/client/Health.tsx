@@ -14,6 +14,7 @@ import { DropdownSelect } from '../../components/DropdownSelect'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { BmrSummary } from '../../components/BmrSummary'
 import { MyRuns } from '../../components/MyRuns'
+import { HealthSteps } from '../../components/HealthSteps'
 import { SectionBody } from '../../components/SectionBody'
 import { SkeletonChart, SkeletonRows } from '../../components/Skeleton'
 import { useToast } from '../../components/Toast'
@@ -571,6 +572,10 @@ export function ClientHealth() {
         })())}
           </div>
         </CollapsibleSection>
+
+        {/* Health & Steps — the phone's own step count (Apple Health / Health
+            Connect). Always rendered: in a browser it says where it works. */}
+        <HealthSteps />
 
         {/* My Runs. Last because it is the only section that depends on an
             outside service: it renders nothing at all on a deployment without

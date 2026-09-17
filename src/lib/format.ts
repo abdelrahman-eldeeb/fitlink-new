@@ -38,6 +38,10 @@ export function useFormat() {
       egp: (amount: number | null | undefined) =>
         t('common.currency.egp', { amount: (amount ?? 0).toFixed(2) }),
 
+      /** A plain count with the locale's grouping — "8,421". Not for money,
+       *  which keeps its ungrouped pattern above. */
+      count: (value: number) => value.toLocaleString(locale, { maximumFractionDigits: 0 }),
+
       /** Same as egp() but without forced decimals, for whole-pound figures. */
       egpWhole: (amount: number | null | undefined) =>
         t('common.currency.egp', { amount: String(amount ?? 0) }),

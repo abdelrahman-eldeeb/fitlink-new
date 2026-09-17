@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FitLink Health Connect — merge into android/app/src/main/AndroidManifest.xml
+  once `npx cap add android` has created it. Not a standalone manifest.
+
+  Steps only. Do not add other health permissions here without a feature that
+  needs them: each one is a line on Google Play's health declaration and a
+  toggle the user is asked about.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+  <!-- The one health permission FitLink requests. -->
+  <uses-permission android:name="android.permission.health.READ_STEPS" />
+
+  <!-- Android 11+ package visibility: lets getSdkStatus() see Health Connect
+       installed as an app on Android 9–13. -->
+  <queries>
+    <package android:name="com.google.android.apps.healthdata" />
+  </queries>
+
+  <application>
+
+    <!-- Android 13 and older: the "privacy policy" link in Health Connect's
+         permission screen opens this. Required for the permission sheet. -->
+    <activity
+      android:name=".health.HealthPermissionsRationaleActivity"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+      </intent-filter>
+    </activity>
+
+    <!-- Android 14+: the same screen, reached through the system's
+         permission-usage intent. -->
+    <activity-alias
+      android:name="ViewPermissionUsageActivity"
+      android:exported="true"
+      android:targetActivity=".health.HealthPermissionsRationaleActivity"
+      android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+        <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+      </intent-filter>
+    </activity-alias>
+
+  </application>
+</manifest>

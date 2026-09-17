@@ -907,6 +907,88 @@
         "other": "Report"
       }
     },
+    "healthSteps": {
+      "title": "Health & Steps",
+      "source": {
+        "apple_health": "Apple Health",
+        "health_connect": "Health Connect"
+      },
+      "connect": "Connect {{store}}",
+      "connecting": "Connecting…",
+      "connected": "Connected",
+      "allowAccess": "Allow access",
+      "checkAgain": "Check again",
+      "refresh": "Refresh steps",
+      "privacy": "FitLink reads only your step count, and it stays on your phone — it isn't sent to FitLink's servers or shared with your coach.",
+      "notConnectedTitle": "Track your daily steps",
+      "notConnectedHint": "Connect {{store}} and your steps show up here automatically.",
+      "permissionRequiredTitle": "Allow access to your steps",
+      "permissionRequiredHint": "{{store}} hasn't been asked on this phone yet. Allow FitLink to read your steps to see them here.",
+      "deniedTitle": "Health access is unavailable",
+      "revokedTitle": "Step access was turned off",
+      "deniedHint": "Allow FitLink to access your steps in {{store}}, then come back here.",
+      "openHcSettings": "Open Health Connect",
+      "settingsFailed": "Could not open Health Connect. Open it from your phone's settings.",
+      "iosSettingsPath": "Open the Health app → Sharing → Apps → FitLink, and turn on Steps.",
+      "iosCheckAccess": "If you have walked today, check that Steps is turned on in the Health app → Sharing → Apps → FitLink.",
+      "installHc": "Get Health Connect",
+      "updateHc": "Update Health Connect",
+      "webTitle": "Available in the FitLink mobile app",
+      "webHint": "Use FitLink on iPhone or Android to connect your health service and sync your steps automatically.",
+      "onIphone": "On iPhone",
+      "onAndroid": "On Android",
+      "mobileOnly": "Mobile app",
+      "unavailable": {
+        "unsupported_device": {
+          "title": "Health data isn't available on this device",
+          "hint": "This device can't store health data. Use FitLink on your phone to track steps."
+        },
+        "unsupported_os": {
+          "title": "Your phone's system is too old",
+          "hint": "Step tracking needs Health Connect, which isn't available on this version of Android."
+        },
+        "native_module_missing": {
+          "title": "Step tracking isn't available in this version",
+          "hint": "Update FitLink to connect your health service."
+        },
+        "not_installed": {
+          "title": "Health Connect is needed",
+          "hint": "Install Health Connect from Google Play, then come back to connect your steps."
+        },
+        "update_required": {
+          "title": "Health Connect needs an update",
+          "hint": "Update Health Connect from Google Play, then come back to connect your steps."
+        },
+        "web": {
+          "title": "Available in the FitLink mobile app",
+          "hint": "Use FitLink on iPhone or Android to connect your health service."
+        }
+      },
+      "todaysSteps": "Today's steps",
+      "nothingRecorded": "No steps recorded yet today.",
+      "lastSevenDays": "Last 7 days",
+      "noData": "no steps recorded",
+      "stepsCount_one": "{{value}} step",
+      "stepsCount_other": "{{value}} steps",
+      "notSyncedYet": "Not synced yet",
+      "syncedJustNow": "Last synced just now",
+      "syncedMinutesAgo_one": "Last synced {{count}} minute ago",
+      "syncedMinutesAgo_other": "Last synced {{count}} minutes ago",
+      "syncedAt": "Last synced {{date}}, {{time}}",
+      "error": {
+        "query_failed": "Couldn't read your steps. If your phone is locked, unlock it and try again.",
+        "bad_response": "Your steps came back in a form FitLink couldn't read.",
+        "unknown": "Something went wrong reading your steps."
+      },
+      "disconnect": "Disconnect",
+      "disconnectTitle": "Disconnect {{store}}?",
+      "disconnectBody": "FitLink will stop reading your steps on this phone. Nothing is deleted from your health data.",
+      "alsoRevoke": "Also remove FitLink's permission in {{store}}",
+      "iosRevokeNote": "Apple Health keeps FitLink's permission until you change it in the Health app → Sharing → Apps → FitLink.",
+      "disconnected": "Disconnected",
+      "disconnectedAndRevoked": "Disconnected, and Health Connect permission removed",
+      "disconnectFailed": "Could not disconnect. Please try again."
+    },
     "runs": {
       "title": "My Runs",
       "connect": "Connect Strava",

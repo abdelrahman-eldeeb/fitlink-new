@@ -947,6 +947,96 @@
         "other": "بلاغ"
       }
     },
+    "healthSteps": {
+      "title": "الصحة والخطوات",
+      "source": {
+        "apple_health": "Apple Health",
+        "health_connect": "Health Connect"
+      },
+      "connect": "ربط {{store}}",
+      "connecting": "جارٍ الربط…",
+      "connected": "متصل",
+      "allowAccess": "السماح بالوصول",
+      "checkAgain": "تحقق مرة أخرى",
+      "refresh": "تحديث الخطوات",
+      "privacy": "يقرأ FitLink عدد خطواتك فقط، ويبقى على هاتفك — لا يُرسل إلى خوادم FitLink ولا يُشارك مع مدربك.",
+      "notConnectedTitle": "تابع خطواتك اليومية",
+      "notConnectedHint": "اربط {{store}} وستظهر خطواتك هنا تلقائيًا.",
+      "permissionRequiredTitle": "اسمح بالوصول إلى خطواتك",
+      "permissionRequiredHint": "لم يُطلب إذن {{store}} على هذا الهاتف بعد. اسمح لـ FitLink بقراءة خطواتك لتظهر هنا.",
+      "deniedTitle": "الوصول إلى بيانات الصحة غير متاح",
+      "revokedTitle": "تم إيقاف الوصول إلى الخطوات",
+      "deniedHint": "اسمح لـ FitLink بالوصول إلى خطواتك من {{store}}، ثم عد إلى هنا.",
+      "openHcSettings": "فتح Health Connect",
+      "settingsFailed": "تعذر فتح Health Connect. افتحه من إعدادات هاتفك.",
+      "iosSettingsPath": "افتح تطبيق الصحة ← المشاركة ← التطبيقات ← FitLink، وفعّل الخطوات.",
+      "iosCheckAccess": "إذا كنت قد مشيت اليوم، فتأكد من تفعيل الخطوات في تطبيق الصحة ← المشاركة ← التطبيقات ← FitLink.",
+      "installHc": "تنزيل Health Connect",
+      "updateHc": "تحديث Health Connect",
+      "webTitle": "متاح في تطبيق FitLink للهاتف",
+      "webHint": "استخدم FitLink على iPhone أو Android لربط خدمة الصحة ومزامنة خطواتك تلقائيًا.",
+      "onIphone": "على iPhone",
+      "onAndroid": "على Android",
+      "mobileOnly": "تطبيق الهاتف",
+      "unavailable": {
+        "unsupported_device": {
+          "title": "بيانات الصحة غير متاحة على هذا الجهاز",
+          "hint": "لا يمكن لهذا الجهاز تخزين بيانات الصحة. استخدم FitLink على هاتفك لتتبع الخطوات."
+        },
+        "unsupported_os": {
+          "title": "نظام هاتفك قديم",
+          "hint": "يحتاج تتبع الخطوات إلى Health Connect، وهو غير متاح على هذا الإصدار من Android."
+        },
+        "native_module_missing": {
+          "title": "تتبع الخطوات غير متاح في هذا الإصدار",
+          "hint": "حدّث FitLink لربط خدمة الصحة."
+        },
+        "not_installed": {
+          "title": "يلزم تثبيت Health Connect",
+          "hint": "ثبّت Health Connect من Google Play، ثم عد لربط خطواتك."
+        },
+        "update_required": {
+          "title": "يحتاج Health Connect إلى تحديث",
+          "hint": "حدّث Health Connect من Google Play، ثم عد لربط خطواتك."
+        },
+        "web": {
+          "title": "متاح في تطبيق FitLink للهاتف",
+          "hint": "استخدم FitLink على iPhone أو Android لربط خدمة الصحة."
+        }
+      },
+      "todaysSteps": "خطوات اليوم",
+      "nothingRecorded": "لم تُسجَّل أي خطوات اليوم بعد.",
+      "lastSevenDays": "آخر 7 أيام",
+      "noData": "لا توجد خطوات مسجلة",
+      "stepsCount_zero": "{{value}} خطوة",
+      "stepsCount_one": "خطوة واحدة",
+      "stepsCount_two": "خطوتان",
+      "stepsCount_few": "{{value}} خطوات",
+      "stepsCount_many": "{{value}} خطوة",
+      "stepsCount_other": "{{value}} خطوة",
+      "notSyncedYet": "لم تتم المزامنة بعد",
+      "syncedJustNow": "آخر مزامنة الآن",
+      "syncedMinutesAgo_zero": "آخر مزامنة منذ {{count}} دقيقة",
+      "syncedMinutesAgo_one": "آخر مزامنة منذ دقيقة",
+      "syncedMinutesAgo_two": "آخر مزامنة منذ دقيقتين",
+      "syncedMinutesAgo_few": "آخر مزامنة منذ {{count}} دقائق",
+      "syncedMinutesAgo_many": "آخر مزامنة منذ {{count}} دقيقة",
+      "syncedMinutesAgo_other": "آخر مزامنة منذ {{count}} دقيقة",
+      "syncedAt": "آخر مزامنة {{date}}، {{time}}",
+      "error": {
+        "query_failed": "تعذرت قراءة خطواتك. إذا كان هاتفك مقفلًا، افتحه وحاول مرة أخرى.",
+        "bad_response": "وصلت خطواتك بصيغة لم يتمكن FitLink من قراءتها.",
+        "unknown": "حدث خطأ أثناء قراءة خطواتك."
+      },
+      "disconnect": "إلغاء الربط",
+      "disconnectTitle": "إلغاء ربط {{store}}؟",
+      "disconnectBody": "سيتوقف FitLink عن قراءة خطواتك على هذا الهاتف. لن يُحذف شيء من بيانات صحتك.",
+      "alsoRevoke": "إزالة إذن FitLink في {{store}} أيضًا",
+      "iosRevokeNote": "يحتفظ Apple Health بإذن FitLink حتى تغيّره من تطبيق الصحة ← المشاركة ← التطبيقات ← FitLink.",
+      "disconnected": "تم إلغاء الربط",
+      "disconnectedAndRevoked": "تم إلغاء الربط وإزالة إذن Health Connect",
+      "disconnectFailed": "تعذر إلغاء الربط. حاول مرة أخرى."
+    },
     "runs": {
       "title": "جرياتي",
       "connect": "ربط سترافا",
