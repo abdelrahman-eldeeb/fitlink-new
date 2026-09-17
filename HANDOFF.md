@@ -25,6 +25,30 @@ the push; `git status` is the authority from here on. **8080 was restarted at
 10:21 on 2026-09-17, after the last backend commit**, so it runs everything
 above.
 
+**Later on 2026-09-17: Health & Steps — frontend only, committed and pushed.** The
+client's daily steps from Apple Health (HealthKit) / Health Connect, in My
+Progress. No backend code change (one comment on `FitnessProviderType`): steps and the connection state stay on the phone
+(owner may revisit if coaches should see steps). This reverses the
+"Strava only, no wearables" note on `FitnessProviderType` — at the owner's
+request. Read `fitlink--frontend/native/health/README.md` first; it has the
+architecture, what was verified, and every remaining native/store step.
+- `src/lib/health/` — one `HealthService` interface; `getHealthService()` picks
+  Apple Health / Health Connect / web (always `unavailable`, never data).
+  Local-calendar-day keys, strict rejection of NaN/negative/missing days.
+- `hooks/useHealthSteps.ts` + `components/HealthSteps.tsx` (section mounts its
+  reader only when opened); en + ar strings under `client.healthSteps`.
+- `native/health/` — Swift HealthKit plugin (`HKStatisticsCollectionQuery`
+  cumulative sum), Kotlin Health Connect plugin (`aggregateGroupByPeriod`),
+  entitlements, Info.plist text, manifest, rationale activity. **No Capacitor
+  yet, so none of it has run.** `HealthStepStore.swift` type-checks against the
+  macOS SDK; the Capacitor bridge and Kotlin are uncompiled.
+- `npm test` (new, Node's built-in runner, no dependency): 23 pass in 4 zones.
+- Seen signed in as a client on `192.168.8.91:5174`: the real web state, and
+  every Android/iOS state driven by a stand-in plugin injected into the tab
+  (connect, connected, nothing recorded, read failure, bad data, denied,
+  revoked, not installed / update / unsupported, disconnect with and without
+  revoke), en + ar + dark, 320/375px. Not a device test.
+
 ### Run it
 
 | What | How |

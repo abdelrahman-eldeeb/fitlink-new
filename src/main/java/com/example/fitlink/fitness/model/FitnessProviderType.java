@@ -17,6 +17,10 @@ package com.example.fitlink.fitness.model;
  * band's daily step count is a different feature from pushing a prescribed
  * workout to it, and only the first is broadly supported by these vendors'
  * public APIs.
+ *
+ * <p>Daily steps did come back (2026-09-17), but not through this enum: they
+ * are read on the phone from Apple Health / Health Connect and never reach the
+ * server. See the frontend's {@code native/health/README.md}.
  */
 public enum FitnessProviderType {
 
