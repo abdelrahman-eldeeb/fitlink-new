@@ -1,6 +1,7 @@
 package com.example.fitlink.promo.controller;
 
 import jakarta.validation.Valid;
+import com.example.fitlink.promo.dto.PromoDtos.AudienceOption;
 import com.example.fitlink.promo.dto.PromoDtos.CreatePromoCodeRequest;
 import com.example.fitlink.promo.dto.PromoDtos.PromoCodeResponse;
 import com.example.fitlink.promo.dto.PromoDtos.UpdateMaxPerClientRequest;
@@ -38,6 +39,15 @@ public class PromoCodeController {
     @PatchMapping("/{promoCodeId}/max-per-client")
     public ResponseEntity<PromoCodeResponse> updateMaxPerClient(
             @PathVariable Long promoCodeId, @Valid @RequestBody UpdateMaxPerClientRequest request) {
-        return ResponseEntity.ok(promoCodeService.updateMaxPerClient(promoCodeId, request.maxPerClient()));
+        return ResponseEntity.ok(promoCodeService.updateMaxPerClient(promoCodeId, request.maxPerClient(),
+                Boolean.TRUE.equals(request.unlimitedPerClient())));
+    }
+
+    /** phase_ay — the create form's searchable picker for who a code is for.
+     *  type = CLIENT | COACH | GYM; q matches a name or email. */
+    @GetMapping("/audience-options")
+    public ResponseEntity<List<AudienceOption>> searchAudience(
+            @RequestParam String type, @RequestParam(defaultValue = "") String q) {
+        return ResponseEntity.ok(promoCodeService.searchAudience(type, q));
     }
 }

@@ -5,20 +5,27 @@ import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.gym.repository.GymRepository;
+import com.example.fitlink.promo.dto.PromoDtos.AudienceOption;
 import com.example.fitlink.promo.dto.PromoDtos.CreatePromoCodeRequest;
 import com.example.fitlink.promo.dto.PromoDtos.PromoCodeResponse;
 import com.example.fitlink.promo.model.DiscountType;
 import com.example.fitlink.promo.model.PromoCode;
 import com.example.fitlink.promo.model.PromoScope;
 import com.example.fitlink.promo.repository.PromoCodeRepository;
+import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
+import com.example.fitlink.user.repository.ClientProfileRepository;
 import com.example.fitlink.user.repository.CoachProfileRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -31,6 +38,7 @@ public class PromoCodeServiceImpl implements PromoCodeService {
     private final PromoCodeRepository promoCodeRepository;
     private final CoachProfileRepository coachProfileRepository;
     private final GymRepository gymRepository;
+    private final ClientProfileRepository clientProfileRepository;
 
     @Override
     @Transactional
@@ -41,18 +49,39 @@ public class PromoCodeServiceImpl implements PromoCodeService {
                 && request.discountValue().compareTo(MAX_PERCENT) > 0) {
             throw new BadRequestException("A percentage discount can be at most 100%.");
         }
+        if (Boolean.TRUE.equals(request.unlimitedPerClient()) && request.maxPerClient() != null) {
+            throw new BadRequestException("Choose a number of uses per client or no limit, not both.");
+        }
+        PromoScope scope = parseScope(request.scope());
+        List<Long> clientIds = request.clientProfileIds() == null ? List.of()
+                : request.clientProfileIds().stream().filter(Objects::nonNull).distinct().toList();
+        if (scope == PromoScope.CLIENT_LIST && clientIds.isEmpty()) {
+            throw new BadRequestException("Choose at least one client for this promo code.");
+        }
+        if (scope != PromoScope.CLIENT_LIST && !clientIds.isEmpty()) {
+            throw new BadRequestException("Only a code for specific clients can list clients.");
+        }
         if (promoCodeRepository.findByCodeIgnoreCase(request.code()).isPresent()) {
             throw new ConflictException("A promo code with this code already exists.");
         }
 
-        PromoScope scope = PromoScope.valueOf(request.scope());
         CoachProfile coach = null;
         Gym gym = null;
+        Set<ClientProfile> clients = new LinkedHashSet<>();
 
         switch (scope) {
             case PLATFORM -> {
                 if (request.coachProfileId() != null || request.gymId() != null) {
                     throw new ConflictException("A PLATFORM-scoped code cannot target a coach or gym.");
+                }
+            }
+            case CLIENT_LIST -> {
+                if (request.coachProfileId() != null || request.gymId() != null) {
+                    throw new ConflictException("A code for specific clients cannot target a coach or gym.");
+                }
+                for (Long id : clientIds) {
+                    clients.add(clientProfileRepository.findById(id)
+                            .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + id)));
                 }
             }
             case COACH -> {
@@ -69,6 +98,8 @@ public class PromoCodeServiceImpl implements PromoCodeService {
                 gym = gymRepository.findById(request.gymId())
                         .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + request.gymId()));
             }
+            // parseScope refuses it; here only so the switch covers the enum.
+            case CLIENT -> throw new BadRequestException("Personal codes are made by the referral programme.");
         }
 
         PromoCode saved = promoCodeRepository.save(PromoCode.builder()
@@ -78,10 +109,12 @@ public class PromoCodeServiceImpl implements PromoCodeService {
                 .scope(scope)
                 .coach(coach)
                 .gym(gym)
+                .allowedClients(clients)
                 .expiresAt(request.expiresAt())
-                // The admin's choice (owner decision 2026-09-18); omitted, the
-                // phase_ap default of once per client.
-                .maxPerClient(request.maxPerClient() != null ? request.maxPerClient() : 1)
+                // The admin's choice (owner decision 2026-09-18), including no
+                // limit; omitted, the phase_ap default of once per client.
+                .maxPerClient(Boolean.TRUE.equals(request.unlimitedPerClient()) ? null
+                        : request.maxPerClient() != null ? request.maxPerClient() : 1)
                 .build());
 
         return toResponse(saved);
@@ -104,14 +137,49 @@ public class PromoCodeServiceImpl implements PromoCodeService {
 
     @Override
     @Transactional
-    public PromoCodeResponse updateMaxPerClient(Long promoCodeId, int maxPerClient) {
+    public PromoCodeResponse updateMaxPerClient(Long promoCodeId, Integer maxPerClient, boolean unlimited) {
+        // Decided by the body alone, so a 400 ahead of the lookup. Null means
+        // "no limit" only when the admin said so: an empty body is a mistake.
+        if (unlimited == (maxPerClient != null)) {
+            throw new BadRequestException(unlimited
+                    ? "Choose a number of uses per client or no limit, not both."
+                    : "Enter how many times each client may use this code, or choose no limit.");
+        }
         PromoCode promoCode = promoCodeRepository.findById(promoCodeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Promo code not found: " + promoCodeId));
         promoCode.setMaxPerClient(maxPerClient);
         return toResponse(promoCodeRepository.save(promoCode));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<AudienceOption> searchAudience(String type, String query) {
+        String pattern = "%" + (query == null ? "" : query.trim().toLowerCase()) + "%";
+        PageRequest firstTwenty = PageRequest.of(0, 20);
+        return switch (type == null ? "" : type) {
+            case "CLIENT" -> promoCodeRepository.searchClientOptions(pattern, firstTwenty);
+            case "COACH" -> promoCodeRepository.searchCoachOptions(pattern, firstTwenty);
+            case "GYM" -> promoCodeRepository.searchGymOptions(pattern, firstTwenty);
+            default -> throw new BadRequestException("Search CLIENT, COACH or GYM.");
+        };
+    }
+
+    /** The scopes an admin may choose. An unknown name was a 500 (valueOf). */
+    private static PromoScope parseScope(String name) {
+        PromoScope scope;
+        try {
+            scope = PromoScope.valueOf(name);
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("Choose who the code is for: PLATFORM, CLIENT_LIST, COACH or GYM.");
+        }
+        if (scope == PromoScope.CLIENT) {
+            throw new BadRequestException("Personal codes are made by the referral programme, not here.");
+        }
+        return scope;
+    }
+
     private PromoCodeResponse toResponse(PromoCode p) {
+        List<ClientProfile> listed = List.copyOf(p.getAllowedClients());
         return new PromoCodeResponse(
                 p.getId(),
                 p.getCode(),
@@ -125,7 +193,10 @@ public class PromoCodeServiceImpl implements PromoCodeService {
                 p.getExpiresAt(),
                 p.getIsActive(),
                 p.getCreatedAt(),
-                p.getMaxPerClient()
+                p.getMaxPerClient(),
+                listed.stream().map(ClientProfile::getId).toList(),
+                listed.stream().map(c -> c.getUser().getFullName()).toList(),
+                p.getOwnerClientProfile() != null ? p.getOwnerClientProfile().getUser().getFullName() : null
         );
     }
 }

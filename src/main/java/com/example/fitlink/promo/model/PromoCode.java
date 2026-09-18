@@ -9,8 +9,11 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
-/** US-17/US-18a — admin-managed discount code, optionally scoped to one coach or gym. */
+/** US-17/US-18a — admin-managed discount code, optionally scoped to one coach,
+ *  one gym or a list of clients (phase_ay). */
 @Entity
 @Table(name = "promo_codes")
 @Getter
@@ -50,6 +53,16 @@ public class PromoCode {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "owner_client_profile_id")
     private ClientProfile ownerClientProfile;
+
+    /** phase_ay — set only for scope = CLIENT_LIST; the clients allowed to
+     *  redeem it. Fixed when the code is made. */
+    @ManyToMany(fetch = FetchType.LAZY)
+    @org.hibernate.annotations.BatchSize(size = 50)
+    @JoinTable(name = "promo_code_clients",
+            joinColumns = @JoinColumn(name = "promo_code_id"),
+            inverseJoinColumns = @JoinColumn(name = "client_profile_id"))
+    @Builder.Default
+    private Set<ClientProfile> allowedClients = new LinkedHashSet<>();
 
     /** US-47b — once true and this code has one redemption, no more are allowed.
      *  Shorthand for maxRedemptions = 1; ReferralServiceImpl sets it by name
