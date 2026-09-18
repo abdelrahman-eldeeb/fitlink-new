@@ -2,6 +2,7 @@ package com.example.fitlink.schedule.service;
 
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.util.CancellationWindow;
+import com.example.fitlink.common.util.SuspensionGate;
 import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import com.example.fitlink.schedule.model.ClassPaymentMethod;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
@@ -56,6 +57,7 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
     private final com.example.fitlink.qr.service.QrCredentialService qrCredentialService;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
     private final com.example.fitlink.common.notification.NotificationService notificationService;
+    private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
 
     @Override
     @Transactional
@@ -74,11 +76,10 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
                 : "CASH".equalsIgnoreCase(paymentMethod) ? ClassPaymentMethod.CASH
                 : ClassPaymentMethod.VISA;
 
-        // US-22b — block new registrations while a late-cancellation penalty is unpaid.
-        if (penaltyService.hasUnpaidBalance(clientProfileId)) {
-            throw new ConflictException(
-                    "You have an unpaid late-cancellation fee. Please pay it off before registering again.");
-        }
+        // US-22b — no new registrations while the client owes money (ClientDebtGuard).
+        clientDebtGuard.requireNoDebt(clientProfileId);
+        // Nor with a suspended gym (owner rule 2026-09-18).
+        SuspensionGate.requireSellable(classSchedule.getGym());
 
         Optional<ClassRegistration> existing = classRegistrationRepository
                 .findByClassScheduleIdAndClientId(classScheduleId, clientProfileId);

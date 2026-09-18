@@ -54,6 +54,7 @@ class RescheduleServiceImpl {
     private final NotificationService notificationService;
     private final com.example.fitlink.booking.service.SlotCapacityService slotCapacityService;
     private final com.example.fitlink.qr.service.QrCredentialService qrCredentialService;
+    private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
 
     /**
      * How many times one session may be moved.
@@ -86,6 +87,11 @@ class RescheduleServiceImpl {
 
         RescheduleRequester requester = RescheduleRequester.valueOf(request.requestedBy());
         requireParty(booking, requester, request.requesterProfileId());
+        // A client who owes money cannot start a move (owner rule 2026-09-18);
+        // answering a coach's proposal is left open, since the coach asked.
+        if (requester == RescheduleRequester.CLIENT) {
+            clientDebtGuard.requireNoDebt(booking.getClient().getId());
+        }
 
         // A pending proposal reserves a seat, so this is a seat-taking path and
         // takes the same row lock createBooking does. Without it two proposals

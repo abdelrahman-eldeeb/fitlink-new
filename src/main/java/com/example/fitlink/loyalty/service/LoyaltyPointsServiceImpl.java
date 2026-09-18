@@ -79,6 +79,11 @@ public class LoyaltyPointsServiceImpl implements LoyaltyPointsService {
     private void award(Long clientProfileId, int points, String reason) {
         ClientProfile client = clientProfileRepository.findById(clientProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + clientProfileId));
+        // A suspended client earns nothing (owner rule 2026-09-18). Every award
+        // above comes through here, so this one line covers scans of sessions,
+        // classes, packages, memberships and gym entries alike. The scan itself
+        // still stands; only the reward is withheld, and not paid later.
+        if (com.example.fitlink.common.util.SuspensionGate.isSuspended(client.getUser())) return;
         clientProfileRepository.addToLoyaltyPoints(clientProfileId, points);
         entityManager.refresh(client);
 

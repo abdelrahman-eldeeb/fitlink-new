@@ -33,6 +33,7 @@ public class PromoRedemptionServiceImpl implements PromoRedemptionService {
     private final PromoCodeRepository promoCodeRepository;
     private final PromoCodeRedemptionRepository redemptionRepository;
     private final ClientProfileRepository clientProfileRepository;
+    private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
     private final CoachProfileRepository coachProfileRepository;
 
     @Override
@@ -169,6 +170,8 @@ public class PromoRedemptionServiceImpl implements PromoRedemptionService {
 
     /** Null = eligible. */
     private Rejection checkEligible(PromoCode promoCode, Long coachProfileId, Long gymId, Long clientProfileId) {
+        Rejection blocked = clientBlocked(clientProfileId);
+        if (blocked != null) return blocked;
         if (!Boolean.TRUE.equals(promoCode.getIsActive())) {
             return Rejection.of("This promo code is no longer active.");
         }
@@ -225,6 +228,26 @@ public class PromoRedemptionServiceImpl implements PromoRedemptionService {
             return new Rejection(REASON_PER_CLIENT_LIMIT, promoCode.getMaxPerClient() == 1
                     ? "You have already used this promo code."
                     : "You have used this promo code the maximum number of times.");
+        }
+        return null;
+    }
+
+    /** A suspended client, or one who owes money (ClientDebtGuard) — owner
+     *  rules 2026-09-18. Neither is about the code, so both come first. */
+    static final String REASON_CLIENT_SUSPENDED = "CLIENT_SUSPENDED";
+    static final String REASON_OUTSTANDING_DEBT = com.example.fitlink.common.exception.OutstandingDebtException.CODE;
+
+    private Rejection clientBlocked(Long clientProfileId) {
+        if (clientProfileId == null) return null;
+        ClientProfile client = clientProfileRepository.findById(clientProfileId).orElse(null);
+        if (client == null) return null;
+        if (com.example.fitlink.common.util.SuspensionGate.isSuspended(client.getUser())) {
+            return new Rejection(REASON_CLIENT_SUSPENDED, "This account is suspended, so promo codes can't be used.");
+        }
+        java.math.BigDecimal owed = clientDebtGuard.amountOwed(clientProfileId);
+        if (owed.signum() > 0) {
+            return new Rejection(REASON_OUTSTANDING_DEBT, new com.example.fitlink.common.exception
+                    .OutstandingDebtException(owed).getMessage());
         }
         return null;
     }

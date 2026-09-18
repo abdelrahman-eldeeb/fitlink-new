@@ -58,9 +58,13 @@ class ReferralServiceImpl implements ReferralService {
                 .orElse(null);
         if (referrer == null || referrer.getId().equals(newClient.getId())) return;
 
-        // Atomic, like every other points award — see §0.2a 4.
-        clientProfileRepository.addToLoyaltyPoints(referrer.getId(), REFERRAL_POINTS_AWARD);
-        clientProfileRepository.save(referrer);
+        // Atomic, like every other points award — see §0.2a 4. None for a
+        // suspended referrer (owner rule 2026-09-18); the newcomer still gets
+        // their welcome code below, which is theirs, not the referrer's.
+        if (!com.example.fitlink.common.util.SuspensionGate.isSuspended(referrer.getUser())) {
+            clientProfileRepository.addToLoyaltyPoints(referrer.getId(), REFERRAL_POINTS_AWARD);
+            clientProfileRepository.save(referrer);
+        }
 
         String promoCode;
         do {

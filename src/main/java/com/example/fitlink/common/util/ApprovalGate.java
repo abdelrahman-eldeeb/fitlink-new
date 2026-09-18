@@ -51,6 +51,8 @@ public final class ApprovalGate {
             throw new ConflictException("This coach hasn't been approved by FitLink yet, "
                     + "so they can't be booked or assigned.");
         }
+        // Approved but suspended sells nothing either (owner rule 2026-09-18).
+        SuspensionGate.requireSellable(coach);
     }
 
     private static String message(String subject, ApprovalStatus status, String action) {

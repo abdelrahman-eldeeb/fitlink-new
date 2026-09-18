@@ -150,6 +150,14 @@ public interface PaymentService {
     BigDecimal refundHeldLateCancellationFee(Long registrationId);
 
     /**
+     * The group-session counterpart (owner rule 2026-09-18, round 2): the coach
+     * went on to cancel a group session other people were still booked into.
+     * Same lock, same idempotency, same "already sent is logged, not clawed
+     * back" as {@link #refundHeldLateCancellationFee(Long)}.
+     */
+    BigDecimal refundHeldLateCancellationFeeForBooking(Long bookingId);
+
+    /**
      * Moves a held payment out of the platform's holding account and into the
      * balances of whoever earned it, on the split the row already carries.
      *

@@ -239,7 +239,34 @@ public class PaymentServiceImpl implements PaymentService {
         // Locked, so a concurrent Send (claimForRelease) and a retried cancel
         // both see what this one wrote: REFUNDED, or RELEASED if Send got there
         // first.
-        return paymentRepository.findByClassRegistrationIdForUpdate(registrationId)
+        return refundHeldKeptHalf(paymentRepository.findByClassRegistrationIdForUpdate(registrationId),
+                "payment.lateCancellationFee.sentBeforeGymCancel", "registrationId", registrationId,
+                p -> {
+                    ClassSchedule schedule = p.getClassRegistration().getClassSchedule();
+                    // 100% of what is left: reverseSplit caps each side at what
+                    // the payment still carries, so this is the kept half exactly.
+                    return reverseSplit(p, schedule.getCoachProfile(), schedule.getGym(),
+                            ONE_HUNDRED, REASON_CLASS_REFUND);
+                });
+    }
+
+    @Override
+    @Transactional
+    public BigDecimal refundHeldLateCancellationFeeForBooking(Long bookingId) {
+        // The same lock as the class version, on the session's payment row.
+        return refundHeldKeptHalf(paymentRepository.findByBookingIdForUpdate(bookingId),
+                "payment.lateCancellationFee.sentBeforeCoachCancel", "bookingId", bookingId,
+                p -> reverseCoachLedSplit(p, p.getBooking().getCoach(), ONE_HUNDRED, REASON_SESSION_REFUND));
+    }
+
+    /**
+     * The shared body of both kept-half refunds. {@code locked} must come from a
+     * FOR UPDATE read; everything below is decided on that locked row.
+     */
+    private BigDecimal refundHeldKeptHalf(java.util.Optional<Payment> locked, String sentAuditEvent,
+                                          String subjectKey, Long subjectId,
+                                          java.util.function.Function<Payment, BigDecimal> reverse) {
+        return locked
                 .filter(p -> p.getStatus() == PaymentStatus.COMPLETED)
                 // A late cancel always left the split partly reversed; a whole
                 // one is not a kept half and is not this method's to refund.
@@ -247,17 +274,12 @@ public class PaymentServiceImpl implements PaymentService {
                 .map(p -> {
                     if (p.getSettlementStatus() != SettlementStatus.HELD) {
                         // Admin already sent the kept half. Taking it back off
-                        // the gym is the owner's call, not this method's.
-                        auditLog.record("payment.lateCancellationFee.sentBeforeGymCancel",
-                                "paymentId", p.getId(), "registrationId", registrationId,
+                        // the provider is the owner's call, not this method's.
+                        auditLog.record(sentAuditEvent, "paymentId", p.getId(), subjectKey, subjectId,
                                 "keptHalf", heldRemainder(p));
                         return BigDecimal.ZERO;
                     }
-                    ClassSchedule schedule = p.getClassRegistration().getClassSchedule();
-                    // 100% of what is left: reverseSplit caps each side at what
-                    // the payment still carries, so this is the kept half exactly.
-                    return reverseSplit(p, schedule.getCoachProfile(), schedule.getGym(),
-                            ONE_HUNDRED, REASON_CLASS_REFUND);
+                    return reverse.apply(p);
                 })
                 .orElse(BigDecimal.ZERO);
     }

@@ -265,6 +265,24 @@ deactivation and the gym's suspension cascade. If admin had already sent it,
 nothing is clawed back; `payment.lateCancellationFee.sentBeforeGymCancel` is
 logged for admin to decide.
 
+**A group session follows the class rule** (owner, 2026-09-18, round 2). On a
+slot seating more than one, a late canceller's kept half is refunded to them if
+the coach then cancels a booking still on that slot (CONFIRMED or COMPLETED) or
+is suspended with one still on it; with nobody else still booked it stays
+sendable. Same LateCancellationFees, same row lock, same idempotency
+(`LateCancellationFees.onCoachCancellation`,
+`PaymentService.refundHeldLateCancellationFeeForBooking`,
+`GroupSessionLateCancelIT`). A one-to-one slot is unchanged.
+
+**Nothing is sent to a suspended coach or gym** (owner, round 2). Send money is
+refused while any side that would receive money on that row is suspended —
+payments of every kind, late-cancellation halves and memberships. The money
+stays HELD; the row shows `PAYEE_SUSPENDED` to admin and to the other party's
+"Waiting to be paid out", and turns back into READY / LATE_CANCELLATION on
+reinstatement (`SuspendedPayeeSendIT`). A split payment waits whole if either
+side is suspended. Checked at Send time; a suspension committed in the same
+instant as a Send is not serialised against it (both are admin actions).
+
 **Cash** is untouched: nothing of it is ever in admin credit, so the scan still
 confirms and credits it directly.
 
