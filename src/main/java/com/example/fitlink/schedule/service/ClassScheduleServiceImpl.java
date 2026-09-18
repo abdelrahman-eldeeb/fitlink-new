@@ -154,6 +154,7 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
                 || !coach.getAffiliatedGym().getId().equals(gymId)) {
             throw new ConflictException("You can only assign classes to your own coaches.");
         }
+        ApprovalGate.requireSellable(coach);
 
         schedule.setCoachProfile(coach);
         schedule.setCoachAssignmentStatus(CoachAssignmentStatus.ACCEPTED);

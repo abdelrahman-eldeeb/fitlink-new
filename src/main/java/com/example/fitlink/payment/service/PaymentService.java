@@ -1,21 +1,18 @@
 package com.example.fitlink.payment.service;
 
 import com.example.fitlink.booking.model.Booking;
-import com.example.fitlink.payment.dto.PaymentDtos.InitiatePaymentRequest;
 import com.example.fitlink.payment.dto.PaymentDtos.PaymentResponse;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.payment.model.Payment;
 import com.example.fitlink.payment.model.SettlementStatus;
 import com.example.fitlink.pkg.model.ClientPackage;
+import com.example.fitlink.schedule.model.ClassRegistration;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.schedule.model.ClassRegistration;
 
 import java.math.BigDecimal;
 
 public interface PaymentService {
-
-    /** US-06 — charges via Paymob, automatically splitting off the platform commission. */
-    PaymentResponse pay(InitiatePaymentRequest request);
 
     PaymentResponse getByBookingId(Long bookingId);
 
@@ -120,6 +117,22 @@ public interface PaymentService {
     BigDecimal refundPortionOfClassPayment(Long registrationId, BigDecimal percentage);
 
     BigDecimal refundPortionOfPackagePayment(ClientPackage clientPackage, BigDecimal percentage);
+
+    /**
+     * A client cancelled a session they had already paid for (card or credit).
+     * More than two hours ahead the whole payment comes back; inside two hours
+     * half of it does (owner decision 2026-09-18). The refund is credited to the
+     * client here. The half that is kept stays in the payment's split, still
+     * held, for admin to send to the coach and gym like any other held payout.
+     *
+     * @return what was credited back — zero when nothing was paid up front
+     *         (cash, package, membership), which the caller treats as "owes a
+     *         fee" instead
+     */
+    BigDecimal refundClientCancellation(Booking booking);
+
+    /** The class-place counterpart of {@link #refundClientCancellation(Booking)}. */
+    BigDecimal refundClientClassCancellation(ClassRegistration registration);
 
     /**
      * Moves a held payment out of the platform's holding account and into the

@@ -17,7 +17,6 @@ public final class AdminDtos {
             Long   classRegistrationId,
             Long   clientPackageId,
             Long   clientMembershipId,
-            Long   raisedByUserId,
             String reason
     ) {}
 

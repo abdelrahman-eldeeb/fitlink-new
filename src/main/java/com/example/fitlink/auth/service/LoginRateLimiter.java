@@ -90,7 +90,7 @@ public class LoginRateLimiter {
 
     private void record(String key) {
         if (key == null) return;
-        if (failures.size() > MAX_KEYS) failures.clear();
+        if (failures.size() > MAX_KEYS) evictHarmless();
         Deque<Instant> bucket = failures.computeIfAbsent(key, k -> new ConcurrentLinkedDeque<>());
         synchronized (bucket) {
             // Pruned on write as well as read, so an abandoned bucket cannot
@@ -99,6 +99,26 @@ public class LoginRateLimiter {
                     ? ACCOUNT_WINDOW : ADDRESS_WINDOW);
             bucket.addLast(Instant.now());
         }
+    }
+
+    /**
+     * Makes room without forgetting a lockout. This used to clear the whole map,
+     * so anyone able to record ~25,000 junk failures (one per spoofed address)
+     * unlocked every account they were guessing at (audit 2026-09-18, FL-18).
+     * Now only buckets that could not refuse anything are dropped: those empty
+     * after pruning and those still below the smaller of the two limits. A
+     * bucket that is actually holding a lock stays.
+     */
+    private void evictHarmless() {
+        int keepAtLeast = Math.min(ACCOUNT_FAILURE_LIMIT, ADDRESS_FAILURE_LIMIT);
+        Duration longest = ACCOUNT_WINDOW.compareTo(ADDRESS_WINDOW) >= 0 ? ACCOUNT_WINDOW : ADDRESS_WINDOW;
+        failures.entrySet().removeIf(e -> {
+            Deque<Instant> bucket = e.getValue();
+            synchronized (bucket) {
+                prune(bucket, longest);
+                return bucket.size() < keepAtLeast;
+            }
+        });
     }
 
     private void prune(Deque<Instant> bucket, Duration window) {

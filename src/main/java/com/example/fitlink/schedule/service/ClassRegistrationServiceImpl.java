@@ -1,6 +1,7 @@
 package com.example.fitlink.schedule.service;
 
 import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.common.util.CancellationWindow;
 import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import com.example.fitlink.schedule.model.ClassPaymentMethod;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
@@ -245,17 +246,36 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
             throw new ConflictException("Registration is not in a cancellable state.");
         }
 
-        penaltyService.chargeForLateClassCancellation(registration);
+        // Paid up front: the refund is the payment — all of it, or half inside
+        // two hours, with the kept half left held for admin to send to the gym
+        // (owner decision 2026-09-18). This used to take the whole payment back
+        // off the gym and credit nobody, so the client's money vanished.
+        // Nothing paid yet (cash, or a membership place): the late fee rule
+        // applies as before.
+        BigDecimal refunded = paymentService.refundClientClassCancellation(registration);
+        if (refunded.signum() > 0) {
+            ClassSchedule cancelled = registration.getClassSchedule();
+            notificationService.notify(registration.getClient().getUser().getId(), "Credit added",
+                    "EGP " + refunded + " was added to your My Credit balance after you cancelled your class place.",
+                    "credit.added", Map.of("amount", String.valueOf(refunded),
+                            "reason", "you cancelled your class place"));
+            if (CancellationWindow.isWithinPenaltyWindow(
+                    java.time.LocalDateTime.of(cancelled.getClassDate(), cancelled.getStartTime()))) {
+                notifyGym(cancelled, "Late cancellation",
+                        "A client cancelled a class registration within 2 hours of the start time. EGP "
+                                + refunded + " of the price was kept as a late-cancellation fee and will be sent "
+                                + "to you by FitLink.",
+                        "penalty.lateCancellationHeldGym", Map.of("amount", String.valueOf(refunded)));
+            }
+        } else {
+            penaltyService.chargeForLateClassCancellation(registration);
+        }
 
         // Mark cancelled rather than deleting - keeps a record that this
         // client WAS registered and backed out, useful for attendance/
         // no-show tracking later.
         registration.setStatus(RegistrationStatus.CANCELLED);
         classRegistrationRepository.save(registration);
-        // A cancelled place stops being revenue for both sides. Revenue
-        // queries only count COMPLETED, so flipping the row is what takes it
-        // back out of the gym's and the coach's figures.
-        paymentService.refundClassPayment(registration.getId());
 
         // Give the slot back so another client can take it.
         ClassSchedule classSchedule = registration.getClassSchedule();

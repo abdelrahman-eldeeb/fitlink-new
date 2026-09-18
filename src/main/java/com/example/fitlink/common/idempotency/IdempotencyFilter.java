@@ -77,14 +77,13 @@ public class IdempotencyFilter extends OncePerRequestFilter {
      * <p>Listed rather than applied to every POST on purpose: every other POST
      * is either already idempotent by construction, or harmless to repeat, and
      * buffering the body of all of them to protect none of them is a cost with
-     * no return. A sixth endpoint is one line.
+     * no return. Another endpoint is one line.
      */
     private static final List<String> GUARDED = List.of(
             "/api/bookings",
             "/api/client-packages/purchase",
             "/api/client-memberships/purchase",
-            "/api/classes/*/registrations",
-            "/api/payments");
+            "/api/classes/*/registrations");
 
     private static final AntPathMatcher PATHS = new AntPathMatcher();
 

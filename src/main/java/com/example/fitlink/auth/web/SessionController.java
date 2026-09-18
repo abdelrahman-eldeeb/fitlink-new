@@ -86,11 +86,14 @@ public class SessionController {
     public record SessionSummary(boolean current, String issuedAt, String lastUsedAt,
                                  String expiresAt, String userAgent, String clientIp) {}
 
-    /** Best-effort caller address. Client-controllable via X-Forwarded-For, so
-     *  it is recorded as evidence and never used to decide anything. */
+    /**
+     * The caller's address, as the servlet container resolved it. The login
+     * throttle keys on this, so it must not be the leftmost X-Forwarded-For
+     * entry, which the client writes itself (audit 2026-09-18, FL-18). Behind
+     * the production proxy, Tomcat's RemoteIpValve (server.tomcat.remoteip.*)
+     * replaces the remote address with the client the trusted proxy saw.
+     */
     public static String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) return forwarded.split(",")[0].trim();
         return request.getRemoteAddr();
     }
 }

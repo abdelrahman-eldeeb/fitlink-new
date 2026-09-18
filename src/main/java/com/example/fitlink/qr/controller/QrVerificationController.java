@@ -88,10 +88,11 @@ public class QrVerificationController {
      * hop the proxy actually appended.
      */
     private String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
+        // Not the leftmost X-Forwarded-For entry: that one is whatever the
+        // client wrote, so a limiter keyed on it could be dodged per request
+        // (audit 2026-09-18, FL-18). In production Tomcat's RemoteIpValve
+        // (server.tomcat.remoteip.*) resolves the real client from the headers
+        // its trusted proxy appended and puts it here.
         return request.getRemoteAddr();
     }
 }

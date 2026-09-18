@@ -46,13 +46,17 @@ class PenaltyAppealServiceImpl implements PenaltyAppealService {
     private final CoachProfileRepository coachProfileRepository;
     private final GymRepository gymRepository;
     private final NotificationService notificationService;
+    private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
 
     @Override
     @Transactional
     public PenaltyAppealResponse submit(Long penaltyChargeId, SubmitPenaltyAppealRequest request) {
         PenaltyCharge charge = findCharge(penaltyChargeId);
-        User user = userRepository.findById(request.userId())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + request.userId()));
+        // The appellant is the signed-in account; a body user id that disagrees
+        // is refused (audit 2026-09-18, FL-42 — it used to be taken on trust).
+        Long userId = sessionOwnership.requireOwnUserId(request.userId());
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userId));
 
         if (!isPayer(charge, user)) {
             throw new ConflictException("You are not the party charged for this penalty.");

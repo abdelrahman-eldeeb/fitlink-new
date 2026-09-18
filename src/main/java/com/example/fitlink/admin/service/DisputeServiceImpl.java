@@ -59,6 +59,7 @@ public class DisputeServiceImpl implements DisputeService {
     private final NotificationService         notificationService;
     private final PaymentService              paymentService;
     private final EarningsCreditService       earningsCreditService;
+    private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
 
     /** Completes CreditNotifier's "... was taken from your My Credit balance
      *  for <reason>" on the provider's side of a granted refund. */
@@ -72,8 +73,13 @@ public class DisputeServiceImpl implements DisputeService {
         var booking = bookingRepository.findById(request.bookingId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Booking not found: " + request.bookingId()));
-        var user = userRepository.findById(request.raisedByUserId())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        var user = requireBuyer(booking.getClient());
+        boolean happened = booking.getStatus() == com.example.fitlink.booking.model.BookingStatus.COMPLETED
+                || (booking.getStatus() == com.example.fitlink.booking.model.BookingStatus.CONFIRMED
+                    && booking.getScheduledEnd().isBefore(LocalDateTime.now()));
+        if (!happened) {
+            throw new ConflictException("A problem can be reported once the session has taken place.");
+        }
         requireNoExistingDispute(
                 disputeRepository.findByBookingId(booking.getId()), "session");
         requireNotWellRated(coachRatingRepository.findByBookingId(booking.getId())
@@ -87,9 +93,13 @@ public class DisputeServiceImpl implements DisputeService {
                 .status(DisputeStatus.OPEN)
                 .build());
 
+        // Built before the report is counted: the fifth report runs the
+        // suspension cascade, which detaches entities this response reads, and
+        // building it afterwards failed every fifth report with a 500.
+        DisputeResponse response = toResponse(d);
         incrementReportsAndMaybeAutoSuspend(booking.getCoach().getUser());
 
-        return toResponse(d);
+        return response;
     }
 
     @Override
@@ -98,8 +108,14 @@ public class DisputeServiceImpl implements DisputeService {
         ClassRegistration reg = classRegistrationRepository.findById(classRegistrationId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Class registration not found: " + classRegistrationId));
-        var user = userRepository.findById(request.raisedByUserId())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        var user = requireBuyer(reg.getClient());
+        var schedule = reg.getClassSchedule();
+        boolean happened = reg.getStatus() == com.example.fitlink.schedule.model.RegistrationStatus.ATTENDED
+                || (reg.getStatus() == com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED
+                    && LocalDateTime.of(schedule.getClassDate(), schedule.getEndTime()).isBefore(LocalDateTime.now()));
+        if (!happened) {
+            throw new ConflictException("A problem can be reported once the class has taken place.");
+        }
         requireNoExistingDispute(
                 disputeRepository.findByClassRegistrationId(classRegistrationId), "class");
         requireNotWellRated(gymRatingRepository.findByClassRegistrationId(classRegistrationId)
@@ -113,9 +129,13 @@ public class DisputeServiceImpl implements DisputeService {
                 .status(DisputeStatus.OPEN)
                 .build());
 
+        // Built before the report is counted: the fifth report runs the
+        // suspension cascade, which detaches entities this response reads, and
+        // building it afterwards failed every fifth report with a 500.
+        DisputeResponse response = toResponse(d);
         incrementReportsAndMaybeAutoSuspend(reg.getClassSchedule().getGym().getManager());
 
-        return toResponse(d);
+        return response;
     }
 
     /**
@@ -131,8 +151,7 @@ public class DisputeServiceImpl implements DisputeService {
         ClientPackage cp = clientPackageRepository.findById(clientPackageId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Client package not found: " + clientPackageId));
-        var user = userRepository.findById(request.raisedByUserId())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        var user = requireBuyer(cp.getClient());
 
         requireNoExistingDispute(
                 disputeRepository.findByClientPackageId(clientPackageId), "package");
@@ -146,9 +165,13 @@ public class DisputeServiceImpl implements DisputeService {
                 .status(DisputeStatus.OPEN)
                 .build());
 
+        // Built before the report is counted: the fifth report runs the
+        // suspension cascade, which detaches entities this response reads, and
+        // building it afterwards failed every fifth report with a 500.
+        DisputeResponse response = toResponse(d);
         incrementReportsAndMaybeAutoSuspend(cp.getCoach().getUser());
 
-        return toResponse(d);
+        return response;
     }
 
     /** The membership counterpart — a gym product, so it counts against the
@@ -159,8 +182,7 @@ public class DisputeServiceImpl implements DisputeService {
         ClientMembership cm = clientMembershipRepository.findById(clientMembershipId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Membership not found: " + clientMembershipId));
-        var user = userRepository.findById(request.raisedByUserId())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        var user = requireBuyer(cm.getClient());
 
         requireNoExistingDispute(
                 disputeRepository.findByClientMembershipId(clientMembershipId), "membership");
@@ -174,9 +196,26 @@ public class DisputeServiceImpl implements DisputeService {
                 .status(DisputeStatus.OPEN)
                 .build());
 
+        // Built before the report is counted: the fifth report runs the
+        // suspension cascade, which detaches entities this response reads, and
+        // building it afterwards failed every fifth report with a 500.
+        DisputeResponse response = toResponse(d);
         incrementReportsAndMaybeAutoSuspend(cm.getGym().getManager());
 
-        return toResponse(d);
+        return response;
+    }
+
+    /**
+     * The person reporting a problem is whoever is signed in, and it has to be
+     * the client who bought the thing. It used to be a user id taken from the
+     * request body, next to a booking id nobody checked, so any client could
+     * file reports against any coach's bookings — five of them suspend the
+     * coach (audit 2026-09-18, FL-05). A different client is refused as 404,
+     * like every other ownership refusal.
+     */
+    private User requireBuyer(ClientProfile buyer) {
+        sessionOwnership.requireOwnClientProfile(buyer.getId());
+        return buyer.getUser();
     }
 
     /**

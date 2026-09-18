@@ -39,6 +39,20 @@ public final class ApprovalGate {
         }
     }
 
+    /**
+     * The other side of the same rule: nobody can book, buy from or assign a
+     * coach FitLink has not approved. Sign-up is open (owner, 2026-09-18), so
+     * a pending coach exists in the system from the first minute — this is what
+     * keeps them out of every path that sells them, not only the ones that
+     * start from the coach's own screens.
+     */
+    public static void requireSellable(CoachProfile coach) {
+        if (coach.getApprovalStatus() != ApprovalStatus.APPROVED) {
+            throw new ConflictException("This coach hasn't been approved by FitLink yet, "
+                    + "so they can't be booked or assigned.");
+        }
+    }
+
     private static String message(String subject, ApprovalStatus status, String action) {
         return status == ApprovalStatus.REJECTED
                 ? "Your " + subject + " was rejected, so you can't " + action

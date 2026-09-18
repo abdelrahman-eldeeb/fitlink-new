@@ -89,11 +89,17 @@ public class SuspensionCascadeService {
         if (booking.getClientPackage() != null) {
             clientPackageService.returnSessionIfScanned(booking);
         }
-        if (booking.getClientPackage() == null && booking.getClientMembership() == null
-                && booking.getPrice() != null && booking.getPrice().compareTo(BigDecimal.ZERO) > 0) {
-            ClientProfile client = booking.getClient();
-            // §0.2a 2 — moved in the database, not read-modify-write.
-            earningsCreditService.moveClient(client, booking.getPrice());
+        if (booking.getClientPackage() == null && booking.getClientMembership() == null) {
+            // Refund what was actually paid, by reversing the payment itself.
+            // This used to credit the list price and leave the payment HELD, so
+            // the escrow still funded a payout to the suspended coach — 1000
+            // paid out of a 500 payment (re-verification 2026-09-18, RV-01). It
+            // also credited an unpaid cash booking. Zero when nothing was paid.
+            BigDecimal refunded = paymentService.refundPortionOfSessionPayment(booking, FULL_REFUND);
+            if (refunded.signum() > 0) {
+                // §0.2a 2 — moved in the database, not read-modify-write.
+                earningsCreditService.moveClient(booking.getClient(), refunded);
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 package com.example.fitlink.inquiry.service;
 
+import com.example.fitlink.common.util.ApprovalGate;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
@@ -38,6 +39,7 @@ public class CoachInquiryService {
         ClientProfile client = clientProfileRepo.findById(req.clientProfileId())
                 .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + req.clientProfileId()));
 
+        ApprovalGate.requireApproved(coach, "send introductions");
         if (Boolean.TRUE.equals(client.getBlockCoachInquiries())) {
             throw new ConflictException("This client is not accepting coach inquiries right now.");
         }

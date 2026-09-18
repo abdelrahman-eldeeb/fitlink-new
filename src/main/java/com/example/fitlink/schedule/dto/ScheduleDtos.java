@@ -1,6 +1,7 @@
 package com.example.fitlink.schedule.dto;
 
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -18,6 +19,8 @@ public final class ScheduleDtos {
             @Positive(message = "A class needs at least 1 place.")
             int totalSlots,
             Long coachProfileId,
+            /** A negative price was accepted and would have paid the client to attend. */
+            @PositiveOrZero(message = "A class price can't be negative.")
             BigDecimal priceEgp           // ← new: set by gym at creation time
     ) {}
 

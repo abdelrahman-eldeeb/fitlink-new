@@ -48,6 +48,10 @@ import java.util.List;
  * already sent.
  *
  * <p>Cash never passes through here: nothing of it was ever in admin credit.
+ *
+ * <p>One exception to the scan rule: the kept half of a late client
+ * cancellation ({@link #LATE_CANCELLATION}) is sendable without a scan, because
+ * the visit it pays for will never happen.
  */
 @Service
 @RequiredArgsConstructor
@@ -69,6 +73,12 @@ public class QrPayoutService {
     public static final String NOT_SCANNED = "NOT_SCANNED";
     /** Scanned, but by somebody who is not (or is no longer) a party. */
     public static final String SCANNER_NOT_BOOKED_ENTITY = "SCANNER_NOT_BOOKED_ENTITY";
+    /**
+     * The client cancelled inside two hours: half came back to them, and the
+     * kept half is the coach's and gym's late-cancellation fee. There will never
+     * be a scan, so it is sendable without one (owner decision 2026-09-18).
+     */
+    public static final String LATE_CANCELLATION = "LATE_CANCELLATION";
 
     /** Everything admin credit is holding for a coach or gym, ready first. */
     @Transactional(readOnly = true)
@@ -129,8 +139,36 @@ public class QrPayoutService {
     }
 
     private PayoutResponse paymentRow(Payment payment, Target target) {
-        return row("PAYMENT", payment.getId(), target, payment.getClient().getUser().getFullName(),
+        PayoutResponse r = row("PAYMENT", payment.getId(), target, payment.getClient().getUser().getFullName(),
                 nz(payment.getCoachPayoutAmount()), nz(payment.getGymPayoutAmount()), payment.getPaidAt());
+        if (!lateCancellation(payment)) return r;
+        return new PayoutResponse(r.source(), r.id(), r.purpose(), r.clientName(), r.itemLabel(),
+                r.coachName(), r.coachAmount(), r.gymName(), r.gymAmount(), r.total(),
+                LATE_CANCELLATION, true, false, null, null, r.paidAt());
+    }
+
+    /**
+     * A held payment whose session or class place the client cancelled. Only a
+     * late cancel leaves one behind: an early cancel, a coach or gym cancel and a
+     * full dispute refund all refund 100%, which marks the payment REFUNDED and
+     * takes it out of the held queue.
+     */
+    private static boolean lateCancellation(Payment payment) {
+        boolean cancelled;
+        if (payment.getBooking() != null) {
+            cancelled = payment.getBooking().getStatus() == com.example.fitlink.booking.model.BookingStatus.CANCELLED;
+        } else if (payment.getClassRegistration() != null) {
+            cancelled = payment.getClassRegistration().getStatus()
+                    == com.example.fitlink.schedule.model.RegistrationStatus.CANCELLED;
+        } else {
+            return false;
+        }
+        // Cancelled is not enough: a cancellation that failed to reverse the
+        // payment would otherwise pay the provider on top of refunding the
+        // client (RV-01). A late cancel always leaves the split partly reversed
+        // — the client's half taken off it — so require that as well.
+        BigDecimal remaining = nz(payment.getCoachPayoutAmount()).add(nz(payment.getGymPayoutAmount()));
+        return cancelled && remaining.compareTo(nz(payment.getAmount())) < 0;
     }
 
     /** Null when a dispute refunded the whole fee: there is nothing to send. */
@@ -167,20 +205,24 @@ public class QrPayoutService {
         if (payment.getSettlementStatus() != SettlementStatus.HELD) {
             throw new ConflictException("This money has already been sent.");
         }
-        QrCredential evidence = requireScannedByBookedEntity(target);
+        boolean lateCancellation = lateCancellation(payment);
+        QrCredential evidence = lateCancellation ? null : requireScannedByBookedEntity(target);
 
-        PayoutResponse before = row("PAYMENT", payment.getId(), target,
-                payment.getClient().getUser().getFullName(),
-                nz(payment.getCoachPayoutAmount()), nz(payment.getGymPayoutAmount()), payment.getPaidAt());
+        PayoutResponse before = paymentRow(payment, target);
 
         BigDecimal sent = paymentService.releaseHeldPayment(payment, target.coach(), target.gymArgument());
         if (sent.signum() <= 0) {
             // Lost the claim: another send won, or it was refunded meanwhile.
             throw new ConflictException("This money has already been sent or refunded.");
         }
-        auditLog.record("payout.sent", "source", "PAYMENT", "paymentId", paymentId,
-                "amount", sent, "adminUserId", adminUserId,
-                "credential", evidence.getPublicId(), "scannedBy", evidence.getUsedBy().getId());
+        if (lateCancellation) {
+            auditLog.record("payout.sent", "source", "PAYMENT", "paymentId", paymentId,
+                    "amount", sent, "adminUserId", adminUserId, "basis", LATE_CANCELLATION);
+        } else {
+            auditLog.record("payout.sent", "source", "PAYMENT", "paymentId", paymentId,
+                    "amount", sent, "adminUserId", adminUserId,
+                    "credential", evidence.getPublicId(), "scannedBy", evidence.getUsedBy().getId());
+        }
         return sentCopy(before);
     }
 

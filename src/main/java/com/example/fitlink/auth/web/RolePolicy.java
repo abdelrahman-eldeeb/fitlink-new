@@ -291,7 +291,6 @@ public final class RolePolicy {
             rule("POST /api/disputes", CLIENT),
             rule("GET /api/disputes/booking/*", ANY),
             rule("PATCH /api/disputes/*/redeem", CLIENT),
-            rule("POST /api/payments", CLIENT),
             // The gateway's callback. ANY rather than a role because the caller
             // is not an account at all — it arrives unauthenticated, which
             // RoleGuard leaves to the route rules (SecurityConfig permits it),

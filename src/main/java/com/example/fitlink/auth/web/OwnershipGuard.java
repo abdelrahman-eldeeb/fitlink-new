@@ -184,7 +184,8 @@ public class OwnershipGuard implements HandlerInterceptor {
 
         boolean allowed =
                    check(vars, "userId", id -> me.userId() != null && me.userId() == id)
-                && check(vars, "clientProfileId", id -> mayReachClient(me, id))
+                && check(vars, "clientProfileId", id -> mayReachClient(me, id)
+                        || (read && isProspectRead(path) && mayBrowseProspect(me, id)))
                 && check(vars, "coachProfileId", id ->
                         (read && isPublicRead(path, "coaches", PUBLIC_COACH_READS))
                         || ownsCoachProfile(me, id)
@@ -352,7 +353,8 @@ public class OwnershipGuard implements HandlerInterceptor {
                 // second copy of it.
                 if (!under(path, "/api/health-metrics/")) return false;
                 Long clientProfileId = accessLinkRepository.healthMetricClientId(id);
-                return clientProfileId != null && mayReachClient(me, clientProfileId);
+                return clientProfileId != null && (mayReachClient(me, clientProfileId)
+                        || (get && mayBrowseProspect(me, clientProfileId)));
             }
 
             case "requestId":
@@ -467,6 +469,36 @@ public class OwnershipGuard implements HandlerInterceptor {
         }
         // Another client. Never.
         return false;
+    }
+
+    /**
+     * What a coach may read about a client they have not worked with yet
+     * (owner decision 2026-09-18): the profile — previous trainers and gyms —
+     * health notes and progress, so a coach can decide whether to introduce
+     * themselves. Reads only, these paths only, and the phone number stays
+     * locked in the response until the client buys (UserServiceImpl).
+     */
+    private static final java.util.regex.Pattern PROSPECT_READS = java.util.regex.Pattern.compile(
+            "^/api/clients/\\d+(/health/(notes|metrics))?/?$");
+
+    private static boolean isProspectRead(String path) {
+        return PROSPECT_READS.matcher(path).matches();
+    }
+
+    /**
+     * An approved coach, looking at a client who is open to coach inquiries —
+     * the existing "let coaches introduce themselves" setting. A client who
+     * turned that off is reachable only through a real booking or package.
+     */
+    private boolean mayBrowseProspect(AuthenticatedUser me, long clientProfileId) {
+        if (me.role() != UserRole.COACH) return false;
+        boolean approvedCoach = coachProfileRepository.findByUserId(me.userId())
+                .map(c -> c.getApprovalStatus() == com.example.fitlink.common.model.ApprovalStatus.APPROVED)
+                .orElse(false);
+        if (!approvedCoach) return false;
+        return clientProfileRepository.findById(clientProfileId)
+                .map(c -> !Boolean.TRUE.equals(c.getBlockCoachInquiries()))
+                .orElse(false);
     }
 
     private boolean ownsCoachProfile(AuthenticatedUser me, long coachProfileId) {

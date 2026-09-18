@@ -1,5 +1,6 @@
 package com.example.fitlink.booking.service;
 
+import com.example.fitlink.common.util.ApprovalGate;
 import com.example.fitlink.booking.dto.BookingDtos.*;
 import com.example.fitlink.booking.model.AvailabilitySlot;
 import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
@@ -157,6 +158,10 @@ public class AvailabilityServiceImpl implements AvailabilityService {
         CoachProfile coach = coachProfileRepository.findById(coachProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Coach not found: " + coachProfileId));
+
+        // Working hours were already gated; a slot added by hand was not
+        // (audit 2026-09-18, FL-10).
+        ApprovalGate.requireApproved(coach, "publish availability");
 
         // Debt stops the platform for a coach exactly as it does for a client:
         // no new availability until what they owe is cleared.

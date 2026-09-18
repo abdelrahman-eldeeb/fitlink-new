@@ -1,5 +1,8 @@
 package com.example.fitlink.user.service;
 
+import com.example.fitlink.user.model.UserRole;
+import com.example.fitlink.auth.model.AuthenticatedUser;
+import com.example.fitlink.common.util.ApprovalGate;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.gym.repository.GymRepository;
@@ -51,6 +54,8 @@ public class UserServiceImpl implements UserService {
     private final ClientPackageService clientPackageService;
     private final ClientPreviousTrainerRepository previousTrainerRepository;
     private final ClientTrainingGymRepository     trainingGymRepository;
+    private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
+    private final com.example.fitlink.auth.repository.AccessLinkRepository accessLinkRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -71,12 +76,17 @@ public class UserServiceImpl implements UserService {
     public ClientDetailResponse getClientDetail(Long clientProfileId) {
         ClientProfile profile = clientProfileRepository.findById(clientProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + clientProfileId));
+        // A coach may open a prospective client who is open to inquiries
+        // (OwnershipGuard). Contact details and birth date wait until the
+        // client has bought from them (owner, 2026-09-18).
+        boolean contactUnlocked = hasBoughtFrom(sessionOwnership.current(), profile.getId())
+                || profile.getUser().getId().equals(sessionOwnership.current().userId());
         return new ClientDetailResponse(
                 profile.getId(),
                 profile.getUser().getFullName(),
                 profile.getGender(),
-                profile.getUser().getDateOfBirth(),
-                profile.getUser().getPhoneNumber(),
+                contactUnlocked ? profile.getUser().getDateOfBirth() : null,
+                contactUnlocked ? profile.getUser().getPhoneNumber() : null,
                 trainersFor(profile.getId()),
                 gymsFor(profile.getId())
         );
@@ -119,12 +129,44 @@ public class UserServiceImpl implements UserService {
         return toClientProfileResponse(clientProfileRepository.save(profile), userId);
     }
 
+    private boolean hasBoughtFrom(AuthenticatedUser me, Long clientProfileId) {
+        if (me.isAdmin()) return true;
+        if (me.role() == UserRole.COACH) {
+            Long n = accessLinkRepository.purchasesFromCoach(me.userId(), clientProfileId);
+            return n != null && n > 0;
+        }
+        if (me.role() == UserRole.GYM_MANAGER) {
+            return accessLinkRepository.membershipsAtGym(me.userId(), clientProfileId) > 0
+                    || accessLinkRepository.classRegistrationsAtGym(me.userId(), clientProfileId) > 0
+                    || accessLinkRepository.bookingsAtGym(me.userId(), clientProfileId) > 0;
+        }
+        return false;
+    }
+
     @Override
     @Transactional(readOnly = true)
     public List<ClientDetailResponse> searchClients(String search, String gender) {
         String trimmed = search == null ? "" : search.trim();
         String namePattern = trimmed.toLowerCase() + "%";
+        AuthenticatedUser me = sessionOwnership.current();
+        if (me.role() == UserRole.COACH) {
+            coachProfileRepository.findByUserId(me.userId())
+                    .ifPresent(coach -> ApprovalGate.requireApproved(coach, "browse clients"));
+        }
+        if (me.role() == UserRole.GYM_MANAGER) {
+            // RV-03: the same gate for a gym still awaiting approval.
+            gymRepository.findByManagerId(me.userId())
+                    .ifPresent(gym -> ApprovalGate.requireApproved(gym, "browse clients"));
+        }
+        // Privacy rules for the directory (audit 2026-09-18, FL-06; owner the
+        // same day). It used to list every client with their phone number and
+        // date of birth to any coach or gym, including clients who had asked
+        // not to be approached. Now: a client who blocked introductions is not
+        // listed; date of birth is never sent; the phone number is sent only
+        // once the client has bought from this coach (a session, class place or
+        // package) or from this gym.
         return clientProfileRepository.search(trimmed, namePattern, gender).stream()
+                .filter(c -> !Boolean.TRUE.equals(c.getBlockCoachInquiries()))
                 // Browse is for finding clients to take on. Anyone already on an
                 // active package is committed to a coach, so they're not a lead —
                 // they'd only be reachable to poach.
@@ -134,8 +176,8 @@ public class UserServiceImpl implements UserService {
                         profile.getId(),
                         profile.getUser().getFullName(),
                         profile.getGender(),
-                        profile.getUser().getDateOfBirth(),
-                        profile.getUser().getPhoneNumber(),
+                        null,
+                        hasBoughtFrom(me, profile.getId()) ? profile.getUser().getPhoneNumber() : null,
                         trainersFor(profile.getId()),
                         gymsFor(profile.getId())
                 ))

@@ -1,5 +1,6 @@
 package com.example.fitlink.pkg.service;
 
+import com.example.fitlink.common.util.ApprovalGate;
 import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.common.exception.ConflictException;
@@ -63,6 +64,7 @@ public class ClientPackageServiceImpl implements ClientPackageService {
         if (!Boolean.TRUE.equals(coachPackage.getIsActive())) {
             throw new ConflictException("This package is no longer available.");
         }
+        ApprovalGate.requireSellable(coachPackage.getCoach());
 
         // A client can only have one active package per coach at a time —
         // owning ANY active package with this coach blocks buying another.
@@ -149,9 +151,16 @@ public class ClientPackageServiceImpl implements ClientPackageService {
 
     @Override
     @Transactional(readOnly = true)
-    public ClientPackage requireValidCredit(Long clientPackageId, boolean sessionIsOnline,
-                                            Long coachProfileId) {
+    public ClientPackage requireValidCredit(Long clientPackageId, Long clientProfileId,
+                                            boolean sessionIsOnline, Long coachProfileId) {
         ClientPackage cp = findClientPackage(clientPackageId);
+        // The package id arrives in the booking body, which OwnershipGuard never
+        // reads. Without this, any client could book free sessions on somebody
+        // else's package and the coach's scan would take the owner's session
+        // (re-verification 2026-09-18, RV-02). 404, like every ownership refusal.
+        if (!cp.getClient().getId().equals(clientProfileId)) {
+            throw new ResourceNotFoundException("Package not found: " + clientPackageId);
+        }
 
         // A package is bought from one specific coach, so it can only pay for
         // that coach's sessions — who trains you is fixed by the purchase. The

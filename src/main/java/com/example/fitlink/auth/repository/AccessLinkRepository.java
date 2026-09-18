@@ -55,6 +55,28 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
     long packagesBetween(@Param("coachUserId") Long coachUserId,
                          @Param("clientProfileId") Long clientProfileId);
 
+    /**
+     * Whether this client has actually bought something from this coach — a
+     * session or a class place that was not cancelled, or a package. It is what
+     * unlocks the client's phone number in the coach's client directory (owner,
+     * 2026-09-18). Deliberately narrower than {@link #bookingsBetween}, which
+     * counts cancelled bookings too.
+     */
+    @Query("""
+            SELECT (SELECT COUNT(b) FROM Booking b
+                     WHERE b.client.id = :clientProfileId AND b.coach.user.id = :coachUserId
+                       AND b.status <> com.example.fitlink.booking.model.BookingStatus.CANCELLED)
+                 + (SELECT COUNT(p) FROM ClientPackage p
+                     WHERE p.client.id = :clientProfileId AND p.coach.user.id = :coachUserId)
+                 + (SELECT COUNT(r) FROM ClassRegistration r
+                     WHERE r.client.id = :clientProfileId
+                       AND r.classSchedule.coachProfile.user.id = :coachUserId
+                       AND r.status <> com.example.fitlink.schedule.model.RegistrationStatus.CANCELLED)
+            FROM CoachProfile c WHERE c.user.id = :coachUserId
+            """)
+    Long purchasesFromCoach(@Param("coachUserId") Long coachUserId,
+                            @Param("clientProfileId") Long clientProfileId);
+
     /** A membership at a gym this person manages. */
     @Query("""
             SELECT COUNT(m) FROM ClientMembership m

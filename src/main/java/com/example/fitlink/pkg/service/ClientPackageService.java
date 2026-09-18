@@ -18,8 +18,10 @@ public interface ClientPackageService {
     /** Booking-time check only — does NOT decrement. Throws ConflictException if invalid/
      *  expired/out of sessions, or if the package's online/in-person scope doesn't match
      *  the session being booked. */
-    /** Validates the package can fund a session with this specific coach. */
-    ClientPackage requireValidCredit(Long clientPackageId, boolean sessionIsOnline, Long coachProfileId);
+    /** Validates the package can fund a session with this specific coach, for
+     *  the client who owns it — anyone else's package is "not found". */
+    ClientPackage requireValidCredit(Long clientPackageId, Long clientProfileId,
+                                     boolean sessionIsOnline, Long coachProfileId);
 
     /** US-21/US-16b — decrements sessionsRemaining; no-op for TIME_BASED packages. Called
      *  when a code is scanned — the package pass for a walk-in, or a booked session's own

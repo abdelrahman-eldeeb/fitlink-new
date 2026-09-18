@@ -1,5 +1,8 @@
 package com.example.fitlink.booking.service;
 
+import com.example.fitlink.common.util.ApprovalGate;
+import com.example.fitlink.common.util.CancellationWindow;
+
 import com.example.fitlink.booking.dto.BookingDtos.*;
 import com.example.fitlink.booking.model.AvailabilitySlot;
 import com.example.fitlink.booking.model.Booking;
@@ -98,6 +101,7 @@ public class BookingServiceImpl implements BookingService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Slot not found: " + request.availabilitySlotId()));
 
+        ApprovalGate.requireSellable(slot.getCoach());
         Long coachId  = slot.getCoach().getId();
         Long clientId = client.getId();
 
@@ -159,7 +163,7 @@ public class BookingServiceImpl implements BookingService {
         ClientPackage clientPackage = null;
         if (request.clientPackageId() != null) {
             clientPackage = clientPackageService.requireValidCredit(
-                    request.clientPackageId(), isOnline(sessionType), coachId);
+                    request.clientPackageId(), clientId, isOnline(sessionType), coachId);
         }
 
         // ── The price is the server's to decide, not the caller's ────────────
@@ -399,6 +403,7 @@ public class BookingServiceImpl implements BookingService {
         }
         CoachProfile newCoach = coachProfileRepository.findById(newCoachProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + newCoachProfileId));
+        ApprovalGate.requireSellable(newCoach);
 
         AvailabilitySlot oldSlot = booking.getAvailabilitySlot();
         AvailabilitySlot newSlot = availabilitySlotRepository.findOpenSlotForReassignment(
@@ -440,7 +445,25 @@ public class BookingServiceImpl implements BookingService {
             clientPackageService.returnSessionIfScanned(booking);
             packageCancellationService.createPendingDecisionIfApplicable(booking);
         } else {
-            penaltyService.chargeForLateBookingCancellation(booking);
+            // Paid up front (card or credit): the refund is the payment itself —
+            // all of it, or half inside two hours, with the kept half left held
+            // for admin to send to the coach (owner decision 2026-09-18). Before
+            // this, nothing came back and a late cancel added a 50% fee on top.
+            // Nothing paid yet (cash): the client owes the late fee, as before.
+            BigDecimal refunded = paymentService.refundClientCancellation(booking);
+            if (refunded.signum() > 0) {
+                creditNotifier.credited(booking.getClient().getUser().getId(), refunded,
+                        "you cancelled your session");
+                if (CancellationWindow.isWithinPenaltyWindow(booking.getScheduledStart())) {
+                    notificationService.notify(booking.getCoach().getUser().getId(), "Late cancellation",
+                            "A client cancelled a session with you within 2 hours of the start time. "
+                                    + "EGP " + refunded + " of the price was kept as a late-cancellation fee "
+                                    + "and will be sent to you by FitLink.",
+                            "penalty.lateCancellationHeldCoach", java.util.Map.of("amount", String.valueOf(refunded)));
+                }
+            } else {
+                penaltyService.chargeForLateBookingCancellation(booking);
+            }
         }
         booking.setStatus(BookingStatus.CANCELLED);
         bookingRepository.save(booking);
@@ -568,16 +591,17 @@ public class BookingServiceImpl implements BookingService {
         boolean refunds = method == null || method.refundsToCredit();
         if (!refunds) return;
 
-        BigDecimal amount = booking.getPrice();
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) return;
+        // What was actually paid comes back, by reversing the payment. This
+        // used to credit the list price, so a promo-discounted booking refunded
+        // more than the client paid (re-verification 2026-09-18).
+        BigDecimal amount = paymentService.refundPortionOfSessionPayment(booking, BigDecimal.valueOf(100));
+        if (amount.signum() <= 0) return;
 
         ClientProfile client = booking.getClient();
         // §0.2a 2 — moved in the database, not read-modify-write.
         earningsCreditService.moveClient(client, amount);
         creditNotifier.credited(client.getUser().getId(), amount,
                 "your cancelled session was refunded");
-        // The money went back, so it stops being the coach's earnings too.
-        paymentService.refundSessionPayment(booking);
     }
 
     /** How the booking was funded. The package/membership/credit paths are

@@ -157,7 +157,8 @@ public class SessionOwnership {
      * caller cannot pass the wrong one — which is the entire class of bug this
      * exists to prevent.
      */
-    private AuthenticatedUser current() {
+    /** The signed-in account; refuses (404) when there is none. */
+    public AuthenticatedUser current() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null
                 || !(authentication.getPrincipal() instanceof AuthenticatedUser me)) {

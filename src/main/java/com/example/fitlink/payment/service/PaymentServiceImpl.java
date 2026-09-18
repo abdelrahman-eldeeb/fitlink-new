@@ -1,12 +1,12 @@
 package com.example.fitlink.payment.service;
 
 import com.example.fitlink.common.audit.AuditLog;
+import com.example.fitlink.common.util.CancellationWindow;
 import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
-import com.example.fitlink.payment.dto.PaymentDtos.InitiatePaymentRequest;
 import com.example.fitlink.payment.dto.PaymentDtos.PaymentResponse;
 import com.example.fitlink.payment.model.Payment;
 import com.example.fitlink.payment.model.PaymentPurpose;
@@ -39,6 +39,8 @@ import java.time.LocalDateTime;
 public class PaymentServiceImpl implements PaymentService {
 
     private static final BigDecimal ONE_HUNDRED = BigDecimal.valueOf(100);
+    /** What a client gets back for a paid session or class cancelled late. */
+    private static final BigDecimal LATE_CANCELLATION_REFUND = BigDecimal.valueOf(50);
 
     // Completes CreditNotifier's "... was added to your My Credit balance
     // after <reason>" / "... was taken ... for <reason>".
@@ -56,52 +58,6 @@ public class PaymentServiceImpl implements PaymentService {
     private final PromoRedemptionService promoRedemptionService;
     private final EarningsCreditService earningsCreditService;
     private final AuditLog auditLog;
-
-    @Override
-    @Transactional
-    public PaymentResponse pay(InitiatePaymentRequest request) {
-        if (paymentRepository.findByBookingId(request.bookingId()).isPresent()) {
-            throw new ConflictException("This booking has already been paid for.");
-        }
-
-        Booking booking = bookingRepository.findById(request.bookingId())
-                .orElseThrow(() -> new ResourceNotFoundException("Booking not found: " + request.bookingId()));
-
-        BigDecimal amount = booking.getPrice();
-        if (request.promoCode() != null && !request.promoCode().isBlank()) {
-            amount = promoRedemptionService.redeem(request.promoCode(), booking.getClient().getId(),
-                    PromoContextType.BOOKING, booking.getId(), booking.getCoach().getId(), null, amount);
-        }
-        BigDecimal gymPayoutAmount = computeGymPayout(booking.getCoach(), amount);
-        // Coach gets whatever's left after the gym's cut - the full amount
-        // if independent (gymPayoutAmount is null, nothing to subtract).
-        BigDecimal coachPayoutAmount = gymPayoutAmount == null
-                ? amount
-                : amount.subtract(gymPayoutAmount);
-
-        // No platform commission - the platform is funded by coach/gym subscriptions.
-        // The client's full payment is divided ONLY between coach and gym, per
-        // their own verbal agreement (gymRevenueSharePercentage) - nothing ever
-        // goes to the platform from this transaction. In production this is
-        // where PaymobClient.charge(...) is called; the transaction id below
-        // is its response, persisted as-is.
-        Payment payment = paymentRepository.save(Payment.builder()
-                .booking(booking)
-                .client(booking.getClient())
-                .amount(amount)
-                .gymPayoutAmount(gymPayoutAmount)
-                .coachPayoutAmount(coachPayoutAmount)
-                .paymobTransactionId(request.paymobTransactionId())
-                .status(PaymentStatus.COMPLETED)
-                .paidAt(LocalDateTime.now())
-                .build());
-
-        // The card has settled, so each side's cut lands in their My Credit
-        // balance now rather than waiting on a payout run.
-        creditCoachLedSplit(booking.getCoach(), payment, REASON_SESSION);
-
-        return toResponse(payment);
-    }
 
     @Override
     @Transactional
@@ -255,6 +211,32 @@ public class PaymentServiceImpl implements PaymentService {
                             percentage, REASON_CLASS_REFUND);
                 })
                 .orElse(BigDecimal.ZERO);
+    }
+
+    @Override
+    @Transactional
+    public BigDecimal refundClientCancellation(Booking booking) {
+        BigDecimal refund = refundPortionOfSessionPayment(booking,
+                clientCancellationRefundPercentage(booking.getScheduledStart()));
+        if (refund.signum() > 0) earningsCreditService.moveClient(booking.getClient(), refund);
+        return refund;
+    }
+
+    @Override
+    @Transactional
+    public BigDecimal refundClientClassCancellation(ClassRegistration registration) {
+        ClassSchedule schedule = registration.getClassSchedule();
+        BigDecimal refund = refundPortionOfClassPayment(registration.getId(),
+                clientCancellationRefundPercentage(
+                        LocalDateTime.of(schedule.getClassDate(), schedule.getStartTime())));
+        if (refund.signum() > 0) earningsCreditService.moveClient(registration.getClient(), refund);
+        return refund;
+    }
+
+    /** All of it back, or — inside the late window — half; the other half is
+     *  the late-cancellation fee, kept for the coach and gym. */
+    private static BigDecimal clientCancellationRefundPercentage(LocalDateTime start) {
+        return CancellationWindow.isWithinPenaltyWindow(start) ? LATE_CANCELLATION_REFUND : ONE_HUNDRED;
     }
 
     @Override
