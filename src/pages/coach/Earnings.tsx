@@ -70,7 +70,7 @@ export function CoachEarnings() {
 
   return (
     <div>
-      <TopHeader title={t('nav.earnings')} subtitle={t('coach.earnings.subtitle')} showBack={false} />
+      <TopHeader title={t('nav.earnings')} subtitle={t('coach.earnings.subtitle')} />
       <div className="px-5 space-y-4 pb-8">
 
         {/* Cash a client said they would hand over but hasn't been confirmed

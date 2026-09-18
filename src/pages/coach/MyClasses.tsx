@@ -125,7 +125,7 @@ export function CoachMyClasses({ embedded = false }: { embedded?: boolean } = {}
   return (
     <div>
       {!embedded && (
-        <TopHeader title={tr('coach.myClasses.title')} subtitle={tr('coach.myClasses.subtitle')} showBack={false} />
+        <TopHeader title={tr('coach.myClasses.title')} subtitle={tr('coach.myClasses.subtitle')} />
       )}
       <div className={embedded ? '' : 'px-5 pb-6'}>
 

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   Ban, CameraOff, CheckCircle2, Clock, Flashlight, FlashlightOff, ShieldAlert, WifiOff, XCircle,
 } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
+import { useBack } from '../../components/BackButton'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Spinner } from '../../components/Spinner'
@@ -61,7 +61,9 @@ const LOOK: Record<Outcome, { icon: typeof CheckCircle2; tone: string; ring: str
 export function ScanClientQr({ home }: { home: string }) {
   const { t } = useTranslation()
   const fmt = useFormat()
-  const navigate = useNavigate()
+  // Done leaves the way Back does. It used to push Home, so Back from that Home
+  // reopened the scanner and its camera.
+  const back = useBack(home)
 
   const [phase, setPhase] = useState<Phase>({ kind: 'starting' })
   const [torchSupported, setTorchSupported] = useState(false)
@@ -292,7 +294,7 @@ export function ScanClientQr({ home }: { home: string }) {
             outcome={phase.outcome}
             response={phase.response}
             onScanAgain={() => void startCamera()}
-            onDone={() => navigate(home)}
+            onDone={back}
             time={(iso: string) => fmt.time(iso, { hour: '2-digit', minute: '2-digit' })}
             money={fmt.egp}
           />

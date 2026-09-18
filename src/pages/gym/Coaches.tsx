@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Search } from 'lucide-react'
@@ -36,20 +35,20 @@ function tabFrom(value: string | null): Tab {
 export function GymCoaches() {
   const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [tab, setTab] = useState<Tab>(tabFrom(searchParams.get('tab')))
-  // Set when the roster hands a coach over — the Sessions tab opens straight
-  // on that coach instead of asking which one again.
-  const [sessionCoach, setSessionCoach] = useState<CoachProfileResponse | null>(null)
+  // Read from the URL on every render, not copied into state once: a Back
+  // that pops a history entry has to move the tabs too.
+  const tab = tabFrom(searchParams.get('tab'))
 
   function selectTab(next: Tab) {
-    setTab(next)
     // Kept in the URL so returning from a coach detail lands on the same half.
+    // Replaced, not pushed: switching tabs is not a step Back should undo.
     setSearchParams(next === 'roster' ? {} : { tab: next }, { replace: true })
   }
 
+  // Pushed, with the coach in the entry's state: the Sessions tab opens on
+  // that coach, and Back returns to the roster the button was pressed on.
   function manageSessions(coach: CoachProfileResponse) {
-    setSessionCoach(coach)
-    selectTab('sessions')
+    setSearchParams({ tab: 'sessions' }, { state: { coach } })
   }
 
   return (
@@ -81,7 +80,7 @@ export function GymCoaches() {
       </div>
 
       {tab === 'roster' && <GymMyCoaches embedded onManageSessions={manageSessions} />}
-      {tab === 'sessions' && <GymSessions embedded initialCoach={sessionCoach} />}
+      {tab === 'sessions' && <GymSessions embedded />}
       {tab === 'hiring' && <GymPositions embedded />}
     </div>
   )

@@ -15,6 +15,12 @@ import { bookingsApi } from '../../api/bookings'
 import { healthApi } from '../../api/health'
 import { ApiError } from '../../api/client'
 import type { BookingResponse, ExerciseItem, HealthNoteResponse, TemplateResponse, WorkoutPlanResponse } from '../../types'
+import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard'
+
+
+const BLANK_EXERCISES: ExerciseItem[] = [
+  { name: '', sets: 3, reps: 10, restSeconds: 60, notes: null, orderIndex: 1 },
+]
 
 export function CoachBookingWorkoutPlan() {
   const { t } = useTranslation()
@@ -29,9 +35,7 @@ export function CoachBookingWorkoutPlan() {
   const [limitations, setLimitations] = useState<HealthNoteResponse[]>([])
   const [planName, setPlanName] = useState('')
   const [notes, setNotes] = useState('')
-  const [exercises, setExercises] = useState<ExerciseItem[]>([
-    { name: '', sets: 3, reps: 10, restSeconds: 60, notes: null, orderIndex: 1 },
-  ])
+  const [exercises, setExercises] = useState<ExerciseItem[]>(BLANK_EXERCISES)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -59,6 +63,15 @@ export function CoachBookingWorkoutPlan() {
   }, [bookingId, profileId])
 
   const editable = booking?.status === 'CONFIRMED'
+
+  // Unsaved = the build form differs from the plan last saved (or from the
+  // blank form when there is none yet). Applying a template saves at once.
+  const baseline = plan
+    ? { name: plan.name, notes: plan.notes ?? '', exercises: plan.exercises }
+    : { name: '', notes: '', exercises: BLANK_EXERCISES }
+  const dirty = !loading && editable
+    && JSON.stringify({ name: planName, notes, exercises }) !== JSON.stringify(baseline)
+  const { prompt: unsavedPrompt } = useUnsavedChangesGuard(dirty)
 
   // A coach with no templates saved shouldn't land on an empty list — send
   // them to the build form and let them switch back if they make one later.
@@ -123,6 +136,7 @@ export function CoachBookingWorkoutPlan() {
 
   return (
     <div>
+      {unsavedPrompt}
       <TopHeader title={t('coach.plan.title')} subtitle={booking.clientFullName} />
       <div className="px-5 space-y-4 pb-6">
         {error && <ErrorBanner message={error} />}

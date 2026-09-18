@@ -71,7 +71,7 @@ export function GymRevenue() {
 
   return (
     <div>
-      <TopHeader title={t('nav.revenue')} subtitle={t('gym.revenue.subtitle')} showBack={false} />
+      <TopHeader title={t('nav.revenue')} subtitle={t('gym.revenue.subtitle')} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 space-y-4 pb-8">
 

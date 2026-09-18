@@ -30,6 +30,7 @@ import { TrainingHistoryEditor } from '../../components/TrainingHistoryEditor'
 import { SkeletonList } from '../../components/Skeleton'
 import { useToast } from '../../components/Toast'
 import { ApiError } from '../../api/client'
+import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard'
 import type {
   CoachCancellationStatusResponse, CoachProfileResponse, PenaltyChargeResponse, PortfolioPhotoResponse, Specialty, TrainingHistoryEntry, GymResponse,
 }  from '../../types'
@@ -241,19 +242,39 @@ export function CoachProfile() {
     }
   }
 
+  /* Unsaved = the basics form or the specialty picks differ from the profile as
+     last loaded or saved (`profile` is replaced by every save's response). The
+     job-offers toggle saves on tap, and certificate / photo uploads are their
+     own actions, so none of those count. */
+  const savedSpecialtyIds = profile
+    ? allSpecialties.filter(s => profile.specialtyNames.includes(s.name)).map(s => s.id).sort((a, b) => a - b)
+    : []
+  const dirty = profile !== null && (
+    bio.trim() !== (profile.bio ?? '').trim()
+    || experienceDescription.trim() !== (profile.experienceDescription ?? '').trim()
+    || city.trim() !== (profile.city ?? '').trim()
+    || minNoticeHours.trim() !== (profile.minNoticeHours != null ? String(profile.minNoticeHours) : '')
+    || JSON.stringify(history) !== JSON.stringify(profile.trainingHistory ?? [])
+    || JSON.stringify([...selected].sort((a, b) => a - b)) !== JSON.stringify(savedSpecialtyIds))
+  const { prompt: unsavedPrompt } = useUnsavedChangesGuard(dirty)
+
   async function handleUploadCert() {
     if (!profileId || !certFileRef.current?.files?.[0]) return
     const file = certFileRef.current.files[0]
     setUploading(true)
     setError(null)
     try {
-      const base64 = await new Promise<string>((res, rej) => {
+      // The whole data URL, MIME type included — as sign-up sends it. The
+      // server has required a `data:` URL since StoredDocumentPolicy
+      // (2026-09-01); stripping the prefix got every upload from this screen
+      // refused as "must be an inline data URL" (found 2026-09-17).
+      const dataUrl = await new Promise<string>((res, rej) => {
         const r = new FileReader()
-        r.onload = () => res((r.result as string).split(',')[1])
+        r.onload = () => res(r.result as string)
         r.onerror = rej
         r.readAsDataURL(file)
       })
-      await certificationsApi.add(profileId, certTitle || file.name, base64, certKind)
+      await certificationsApi.add(profileId, certTitle || file.name, dataUrl, certKind)
       showToast(t('coach.profile.certUploaded'))
       setCertTitle('')
       setCertKind('TRAINING')
@@ -359,6 +380,7 @@ export function CoachProfile() {
 
   return (
     <div>
+      {unsavedPrompt}
       {showRejection && profile.pendingRejectionReason && (
         <RejectionModal role="coach" reason={profile.pendingRejectionReason} onAcknowledge={handleAcknowledgeRejection} />
       )}

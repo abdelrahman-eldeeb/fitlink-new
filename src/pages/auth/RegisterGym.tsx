@@ -12,6 +12,7 @@ import { clearPendingGoogleSignup, getPendingGoogleSignup } from '../../lib/goog
 import { authApi } from '../../api/auth'
 import { gymsApi } from '../../api/gyms'
 import { ApiError } from '../../api/client'
+import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard'
 
 const GOVERNORATES = [
   'Cairo','Alexandria','Giza','Qalyubia','Port Said','Suez','Ismailia',
@@ -43,6 +44,13 @@ export function RegisterGym() {
   const [googleMapsUrl, setGoogleMapsUrl] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+
+  // Anything the person typed or picked. Name and email pre-filled from Google
+  // are not their work, so they only count once changed.
+  const dirty = fullName !== (googleSignup?.profile.fullName ?? '') || email !== (googleSignup?.profile.email ?? '')
+    || [phoneNumber, password, dateOfBirth, gender, businessName, registrationNumber, buildingNumber,
+        streetName, area, city, governorate, googleMapsUrl].some(v => v !== '')
+  const { prompt: unsavedPrompt, allowLeave } = useUnsavedChangesGuard(dirty)
 
   // Every required field on the form, so the submit button stays grey until the
   // form can actually be submitted — no live-looking button, no native bubble.
@@ -92,6 +100,7 @@ export function RegisterGym() {
       }
       clearPendingGoogleSignup()
       await completeSession(user)
+      allowLeave()   // signed up: the form is done, not abandoned
       navigate('/gym/home', { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('auth.register.failed'))
@@ -102,6 +111,7 @@ export function RegisterGym() {
 
   return (
     <div className="app-page overflow-y-auto">
+      {unsavedPrompt}
       <TopHeader title={t('auth.register.gym.title')} subtitle={t('auth.register.gym.subtitle')} />
       {error && <ErrorBanner message={error} />}
       <form onSubmit={handleSubmit} className="px-5 pt-2 space-y-4 pb-10">

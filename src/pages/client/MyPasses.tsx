@@ -96,7 +96,7 @@ export function MyPasses() {
 
   if (loading) return (
     <div>
-      <TopHeader title={t('client.passes.title', 'My passes')} showBack={false} />
+      <TopHeader title={t('client.passes.title', 'My passes')} />
       <div className="px-5 pt-1"><SkeletonList rows={2} /></div>
     </div>
   )
@@ -107,8 +107,7 @@ export function MyPasses() {
     <div>
       <TopHeader
         title={t('client.passes.title', 'My passes')}
-        subtitle={t('client.passes.subtitle', 'Show these to be scanned')}
-        showBack={false} />
+        subtitle={t('client.passes.subtitle', 'Show these to be scanned')} />
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
         {/* Who scans, and with what. The code is plain text to any other

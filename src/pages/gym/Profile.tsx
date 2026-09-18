@@ -24,6 +24,7 @@ import { gymsApi } from '../../api/gyms'
 import { sessionTypesApi } from '../../api/sessionTypes'
 import { penaltyApi } from '../../api/penalty'
 import { ApiError } from '../../api/client'
+import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard'
 import { fileToScaledDataUrl, isImageFile } from '../../lib/image'
 import type {
   CoachProfileResponse, GymResponse, SessionTypeResponse, PenaltyChargeResponse,
@@ -269,8 +270,12 @@ export function GymProfile() {
     try {
       const updated = await gymsApi.updateGym(profileId, {
         businessName, buildingNumber, streetName, area, city, governorate,
-        googleMapsUrl: googleMapsUrl || null,
-        bio: bio || null,
+        // Sent as typed, blanks included. `null` means "leave unchanged" to
+        // updateGym, so the old `|| null` made clearing the bio or map link a
+        // save that said "saved" and kept the old text (found 2026-09-17 by
+        // the unsaved-changes guard, which saw the form and the gym differ).
+        googleMapsUrl,
+        bio,
       })
       showToast(t('gym.profile.saved'))
       setGym(updated)
@@ -283,6 +288,16 @@ export function GymProfile() {
     }
   }
 
+  /* Unsaved = the details form differs from the gym as last loaded or saved
+     (`gym` is replaced by the save's response). The price, coach-share and
+     assignment controls save on their own buttons or taps. */
+  const dirty = gym !== null && (
+    businessName !== gym.businessName || buildingNumber !== (gym.buildingNumber ?? '')
+    || streetName !== (gym.streetName ?? '') || area !== (gym.area ?? '') || city !== gym.city
+    || governorate !== (gym.governorate ?? '') || googleMapsUrl !== (gym.googleMapsUrl ?? '')
+    || bio !== (gym.bio ?? ''))
+  const { prompt: unsavedPrompt } = useUnsavedChangesGuard(dirty)
+
   // Header stays put while the body loads — blanking it takes the back
   // button with it, which strands the user mid-flow.
   if (!gym) return (
@@ -294,6 +309,7 @@ export function GymProfile() {
 
   return (
     <div>
+      {unsavedPrompt}
       {showRejection && gym.pendingRejectionReason && (
         <RejectionModal role="gym" reason={gym.pendingRejectionReason} onAcknowledge={handleAcknowledgeRejection} />
       )}

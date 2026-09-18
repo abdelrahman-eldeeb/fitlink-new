@@ -19,6 +19,7 @@ import {
   trainingHistoryComplete,
 } from '../../components/TrainingHistoryEditor'
 import type { GymDirectoryEntry, Specialty, TrainingHistoryEntry } from '../../types'
+import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard'
 
 export function RegisterCoach() {
   const { t } = useTranslation()
@@ -59,6 +60,14 @@ export function RegisterCoach() {
 
   const [error, setError]         = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+
+  // Anything the person typed or picked. Name and email pre-filled from Google
+  // are not their work, so they only count once changed.
+  const dirty = fullName !== (googleSignup?.profile.fullName ?? '') || email !== (googleSignup?.profile.email ?? '')
+    || [phoneNumber, password, dateOfBirth, gender, city, bio, experienceDescription, otherGymName].some(v => v !== '')
+    || trainingHistory.length > 0 || offersOnline || certFile !== null || nutritionCertFile !== null
+    || selectedSpecialties.size > 0 || isAffiliated !== null
+  const { prompt: unsavedPrompt, allowLeave } = useUnsavedChangesGuard(dirty)
 
   /* The gym question is a required choice with a conditional follow-up, so it
      belongs in the same gate as the plain fields — the submit button stays grey
@@ -168,6 +177,7 @@ export function RegisterCoach() {
       })
       clearPendingGoogleSignup()
       await completeSession(user)
+      allowLeave()   // signed up: the form is done, not abandoned
       navigate('/coach/home', { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('auth.register.failed'))
@@ -176,6 +186,7 @@ export function RegisterCoach() {
 
   return (
     <div className="app-page overflow-y-auto">
+      {unsavedPrompt}
       <TopHeader title={t('auth.register.coach.title')} subtitle={t('auth.register.gym.subtitle')} />
       {error && <ErrorBanner message={error} />}
       <form onSubmit={handleSubmit} className="px-5 pt-2 space-y-4 pb-10">

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { CalendarClock, ChevronLeft, Check, Minus, Plus } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
+import { BackButton } from '../../components/BackButton'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
@@ -24,27 +25,19 @@ import type { CoachProfileResponse, AvailabilitySlotResponse } from '../../types
  *  same window the coach's own Availability page enforces. */
 const SLOT_CANCEL_NOTICE_HOURS = 6
 
-/** `embedded` drops the page header when this renders inside the Coaches tabs.
- *  `initialCoach` is how the roster tab hands a coach straight over. */
-export function GymSessions({
-  embedded = false, initialCoach = null,
-}: { embedded?: boolean; initialCoach?: CoachProfileResponse | null } = {}) {
+/** `embedded` drops the page header when this renders inside the Coaches tabs. */
+export function GymSessions({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useTranslation()
   const fmt = useFormat()
   const { profileId } = useAuth()
   const location = useLocation()
+  const navigate = useNavigate()
   const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
-  // Arriving from the coach list's "Manage sessions" button skips straight to
-  // that coach's panel instead of the picker below.
-  const [selectedCoach, setSelectedCoach] = useState<CoachProfileResponse | null>(
-    initialCoach ?? (location.state as { coach?: CoachProfileResponse } | null)?.coach ?? null
-  )
-
-  // A later hand-over (the roster tab is still mounted behind this one) has to
-  // move the panel too, not just the first one at mount time.
-  useEffect(() => {
-    if (initialCoach) setSelectedCoach(initialCoach)
-  }, [initialCoach])
+  // The open coach lives in the history entry, as on gym Packages: picking one
+  // (here, or "Manage sessions" on the roster tab) pushes an entry, and Back —
+  // in the app or the phone's — pops to the picker instead of leaving Coaches.
+  const selectedCoach = (location.state as { coach?: CoachProfileResponse } | null)?.coach ?? null
+  const here = `${location.pathname}${location.search}`
 
   useEffect(() => {
     if (profileId) gymsApi.listAffiliatedCoaches(profileId).then(setCoaches)
@@ -55,7 +48,7 @@ export function GymSessions({
       <CoachSessionsPanel
         coach={selectedCoach}
         embedded={embedded}
-        onBack={() => setSelectedCoach(null)}
+        listPath={here}
       />
     )
   }
@@ -73,7 +66,7 @@ export function GymSessions({
         ) : (
           <div className="space-y-2">
             {coaches.map(c => (
-              <button key={c.id} onClick={() => setSelectedCoach(c)} className="w-full text-start">
+              <button key={c.id} onClick={() => navigate(here, { state: { coach: c } })} className="w-full text-start">
                 <Card className="flex items-center justify-between hover:shadow-card-md transition-shadow">
                   <div>
                     <p className="font-semibold text-ink-900">{c.fullName}</p>
@@ -91,8 +84,8 @@ export function GymSessions({
 }
 
 function CoachSessionsPanel({
-  coach, embedded, onBack,
-}: { coach: CoachProfileResponse; embedded: boolean; onBack: () => void }) {
+  coach, embedded, listPath,
+}: { coach: CoachProfileResponse; embedded: boolean; listPath: string }) {
   const { t } = useTranslation()
   const fmt = useFormat()
   const [slots, setSlots] = useState<AvailabilitySlotResponse[]>([])
@@ -162,13 +155,19 @@ function CoachSessionsPanel({
 
   return (
     <div>
-      {!embedded && <TopHeader title={coach.fullName} subtitle={t('gym.sessions.slotsSubtitle')} showBack={false} />}
+      {!embedded && <TopHeader title={coach.fullName} subtitle={t('gym.sessions.slotsSubtitle')} backFallback={listPath} />}
       <div className="px-5 space-y-4 pb-6 pt-4">
-        <button onClick={onBack} className="flex items-center gap-1 text-sm font-semibold text-brand">
-          <ChevronLeft className="w-4 h-4 rtl-mirror" /> {t('gym.sessions.allCoaches')}
-        </button>
-
-        {embedded && <p className="font-bold text-ink-900">{coach.fullName}</p>}
+        {/* Inside the Coaches tabs there is no page header to carry Back, so
+            the same button leads this panel's own title row. */}
+        {embedded && (
+          <div className="flex items-center gap-3">
+            <BackButton fallback={listPath} />
+            <div className="min-w-0">
+              <p className="font-bold text-ink-900">{coach.fullName}</p>
+              <p className="text-xs text-ink-500">{t('gym.sessions.slotsSubtitle')}</p>
+            </div>
+          </div>
+        )}
 
         {error && <ErrorBanner message={error} />}
 

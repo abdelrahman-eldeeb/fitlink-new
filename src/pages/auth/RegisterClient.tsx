@@ -13,6 +13,7 @@ import { specialtiesApi } from '../../api/specialties'
 import { ApiError } from '../../api/client'
 import { clearPendingGoogleSignup, getPendingGoogleSignup } from '../../lib/googleSignup'
 import type { Specialty } from '../../types'
+import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard'
 
 export function RegisterClient() {
   const { t } = useTranslation()
@@ -35,6 +36,12 @@ export function RegisterClient() {
   const [fitnessGoals, setFitnessGoals] = useState<Set<number>>(new Set())
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+
+  // Anything the person typed or picked. Name and email pre-filled from Google
+  // are not their work, so they only count once changed.
+  const dirty = fullName !== (googleSignup?.profile.fullName ?? '') || email !== (googleSignup?.profile.email ?? '')
+    || phoneNumber !== '' || password !== '' || dateOfBirth !== '' || gender !== '' || fitnessGoals.size > 0
+  const { prompt: unsavedPrompt, allowLeave } = useUnsavedChangesGuard(dirty)
 
   useEffect(() => {
     specialtiesApi.listActive().then(setSpecialties).catch(() => {})
@@ -73,6 +80,7 @@ export function RegisterClient() {
       })
       clearPendingGoogleSignup()
       await completeSession(user)
+      allowLeave()   // signed up: the form is done, not abandoned
       navigate('/client/home', { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('auth.register.failed'))
@@ -83,6 +91,7 @@ export function RegisterClient() {
 
   return (
     <div className="app-page overflow-y-auto">
+      {unsavedPrompt}
       <TopHeader title={t('auth.register.client.title')} showBack />
       {error && <ErrorBanner message={error} />}
       {referralCode && (

@@ -36,7 +36,13 @@
     "listSeparator": "، ",
     "back": "رجوع",
     "seeAll": "عرض الكل ←",
-    "clear": "مسح"
+    "clear": "مسح",
+    "unsaved": {
+      "title": "المغادرة دون حفظ؟",
+      "message": "ستفقد التغييرات التي لم تحفظها.",
+      "leave": "مغادرة",
+      "stay": "متابعة التعديل"
+    }
   },
   "welcome": {
     "chooseHighlight": "اختر عرضًا",

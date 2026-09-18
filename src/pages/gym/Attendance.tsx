@@ -79,7 +79,7 @@ export function GymAttendance() {
 
   return (
     <div>
-      <TopHeader title={t('gym.attendance.title')} subtitle={t('gym.attendance.subtitle')} showBack={false} />
+      <TopHeader title={t('gym.attendance.title')} subtitle={t('gym.attendance.subtitle')} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 space-y-4 pb-8">
 

@@ -16,6 +16,7 @@ import { gymsApi } from '../../api/gyms'
 import { specialtiesApi } from '../../api/specialties'
 import { ApiError } from '../../api/client'
 import type { TrainingBackgroundEntry, CoachProfileResponse, GymResponse, Specialty } from '../../types'
+import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard'
 
 function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
   const { t } = useTranslation()
@@ -54,7 +55,7 @@ export function ClientEditProfile() {
   const [specialties, setSpecialties] = useState<Specialty[]>([])
   const [fitnessGoals, setFitnessGoals] = useState<Set<number>>(new Set())
   const [savingGoals, setSavingGoals] = useState(false)
-  const [savedGoals, setSavedGoals] = useState(false)
+  const [goalsDone, setGoalsDone] = useState(false)
 
   // Trained previously with
   const [coachMode, setCoachMode] = useState<PickerMode>('app')
@@ -82,11 +83,26 @@ export function ClientEditProfile() {
       setBlockCoachInquiries(p.blockCoachInquiries)
       setFitnessGoals(new Set(p.fitnessGoalSpecialtyIds))
       setCity(p.city ?? '')
+      setSavedProfile(profileSnapshot(p.city ?? '', p.previousTrainers ?? [], p.trainingGyms ?? []))
+      setSavedGoalsSnapshot(goalsSnapshot(new Set(p.fitnessGoalSpecialtyIds)))
     }).catch((err) => {
       setError(err instanceof ApiError ? err.message : t('coach.home.profileFailed'))
     }).finally(() => setLoading(false))
     specialtiesApi.listActive().then(setSpecialties).catch(() => {})
   }, [user])
+
+  /* What was last saved, as comparable strings. The page saves in sections, so
+     "unsaved" means the city / coaches / gyms differ from the last profile save,
+     or the goals from the last goals save — or text is typed into an "other"
+     box but not added yet. Searches and the inquiry toggle (saved on tap) are
+     not unsaved work. */
+  const [savedProfile, setSavedProfile] = useState<string | null>(null)
+  const [savedGoalsSnapshot, setSavedGoalsSnapshot] = useState<string | null>(null)
+  const dirty = savedProfile !== null && (
+    profileSnapshot(city, trainers, trainingGyms) !== savedProfile
+    || goalsSnapshot(fitnessGoals) !== savedGoalsSnapshot
+    || previousTrainerOther.trim() !== '' || trainsAtGymOther.trim() !== '')
+  const { prompt: unsavedPrompt } = useUnsavedChangesGuard(dirty)
 
   /** The picker adds one entry at a time; the list below is what gets saved. */
   /* Both add buttons used to return silently when there was nothing to add or
@@ -153,6 +169,7 @@ export function ClientEditProfile() {
         city: city.trim() || null,
       })
       showToast(t('gym.profile.saved'))
+      setSavedProfile(profileSnapshot(city, trainers, trainingGyms))
       setSavedCity(true)
       setTimeout(() => setSavedCity(false), 2000)
     } catch (err) {
@@ -169,8 +186,9 @@ export function ClientEditProfile() {
     try {
       await usersApi.updateClientFitnessGoals(user.id, { specialtyIds: Array.from(fitnessGoals) })
       showToast(t('client.editProfile.goalsSaved'))
-      setSavedGoals(true)
-      setTimeout(() => setSavedGoals(false), 2000)
+      setSavedGoalsSnapshot(goalsSnapshot(fitnessGoals))
+      setGoalsDone(true)
+      setTimeout(() => setGoalsDone(false), 2000)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('client.editProfile.goalsFailed'))
     } finally {
@@ -213,6 +231,7 @@ export function ClientEditProfile() {
         city: city.trim() || null,
       })
       showToast(t('gym.profile.saved'))
+      setSavedProfile(profileSnapshot(city, trainers, trainingGyms))
       setDone(true)
       setTimeout(() => setDone(false), 2000)
     } catch (err) {
@@ -252,6 +271,7 @@ export function ClientEditProfile() {
 
   return (
     <div>
+      {unsavedPrompt}
       <TopHeader title={t('client.profile.myProfile.title')} />
       <div className="px-5 space-y-4 pb-6">
         <Card className="flex items-center gap-4">
@@ -307,7 +327,7 @@ export function ClientEditProfile() {
             ))}
           </div>
           <Button fullWidth loading={savingGoals} onClick={handleSaveFitnessGoals}>
-            {savedGoals
+            {goalsDone
               ? <span className="inline-flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> {t('gym.profile.savedLabel')}</span>
               : savingGoals ? t('common.saving') : t('client.editProfile.saveGoals')}
           </Button>
@@ -493,4 +513,12 @@ export function ClientEditProfile() {
       </div>
     </div>
   )
+}
+
+function profileSnapshot(city: string, trainers: TrainingBackgroundEntry[], gyms: TrainingBackgroundEntry[]): string {
+  return JSON.stringify([city.trim(), trainers, gyms])
+}
+
+function goalsSnapshot(goals: Set<number>): string {
+  return JSON.stringify([...goals].sort((a, b) => a - b))
 }

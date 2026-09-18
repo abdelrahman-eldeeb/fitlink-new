@@ -13,6 +13,12 @@ import { useAuth } from '../../context/AuthContext'
 import { workoutsApi } from '../../api/workouts'
 import { ApiError } from '../../api/client'
 import type { ExerciseItem, TemplateResponse } from '../../types'
+import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard'
+
+
+const BLANK_EXERCISES: ExerciseItem[] = [
+  { name: '', sets: 3, reps: 10, restSeconds: 60, notes: null, orderIndex: 1 },
+]
 
 export function CoachTemplates() {
   const { t } = useTranslation()
@@ -20,13 +26,14 @@ export function CoachTemplates() {
   const [templates, setTemplates] = useState<TemplateResponse[]>([])
   const { showToast } = useToast()
   const [name, setName] = useState('')
-  const [exercises, setExercises] = useState<ExerciseItem[]>([
-    { name: '', sets: 3, reps: 10, restSeconds: 60, notes: null, orderIndex: 1 },
-  ])
+  const [exercises, setExercises] = useState<ExerciseItem[]>(BLANK_EXERCISES)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<TemplateResponse | null>(null)
   const [deleting, setDeleting] = useState(false)
+  // The create form, once it differs from blank. It is cleared on create.
+  const dirty = name.trim() !== '' || JSON.stringify(exercises) !== JSON.stringify(BLANK_EXERCISES)
+  const { prompt: unsavedPrompt } = useUnsavedChangesGuard(dirty)
 
   function load() {
     if (profileId) workoutsApi.listTemplates(profileId).then(setTemplates)
@@ -46,7 +53,7 @@ export function CoachTemplates() {
       await workoutsApi.createTemplate(profileId, { name, exercises })
       showToast(t('coach.templates.created'))
       setName('')
-      setExercises([{ name: '', sets: 3, reps: 10, restSeconds: 60, notes: null, orderIndex: 1 }])
+      setExercises(BLANK_EXERCISES)
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('coach.templates.createFailed'))
@@ -73,6 +80,7 @@ export function CoachTemplates() {
 
   return (
     <div>
+      {unsavedPrompt}
       <TopHeader title={t('coach.templates.title')} subtitle={t('coach.templates.subtitle')} />
       <div className="px-5 space-y-4 pb-6">
         {error && <ErrorBanner message={error} />}

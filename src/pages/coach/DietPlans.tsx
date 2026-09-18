@@ -18,6 +18,7 @@ import { useAuth } from '../../context/AuthContext'
 import { nutritionApi } from '../../api/nutrition'
 import { certificationsApi } from '../../api/certifications'
 import { ApiError } from '../../api/client'
+import { useDraftDirty, useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard'
 import type {
   DietFoodItem, DietPlanRequestResponse, DietPlanResponse, DietTemplateResponse,
   NutritionEligibilityResponse,
@@ -96,6 +97,12 @@ export function CoachDietPlans() {
   const [declineReason, setDeclineReason] = useState('')
 
   const reload = useCallback(() => setReloadKey(k => k + 1), [])
+
+  // The plan and template editors are dialogs, but the tab bar and the phone's
+  // Back still leave this screen from under them — ask before a draft goes.
+  const planDirty = useDraftDirty(draft)
+  const templateDirty = useDraftDirty(templateDraft)
+  const { prompt: unsavedPrompt } = useUnsavedChangesGuard(planDirty || templateDirty)
 
   useEffect(() => {
     if (!profileId) return
@@ -310,6 +317,7 @@ export function CoachDietPlans() {
 
   return (
     <div>
+      {unsavedPrompt}
       <TopHeader title={t('coach.diet.title')} subtitle={t('coach.diet.subtitle')} />
       {loadError && (
         <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); reload() }} />

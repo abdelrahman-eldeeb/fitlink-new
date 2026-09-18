@@ -36,7 +36,7 @@ export function GymTour() {
 
   return (
     <div>
-      <TopHeader title={t('gym.tour.title')} subtitle={t('gym.tour.subtitle')} showBack={false} />
+      <TopHeader title={t('gym.tour.title')} subtitle={t('gym.tour.subtitle')} />
       <div className="px-5 space-y-3 pb-8">
         <SectionBody section={areasSection} skeleton={<SkeletonMedia />}>
           {areas.length === 0 || !current ? (

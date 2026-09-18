@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { BackButton } from '../../components/BackButton'
 import { Trans, useTranslation } from 'react-i18next'
 import { FLLogo } from '../../components/Logo'
 import { TextField } from '../../components/Fields'
@@ -176,8 +177,14 @@ export function Login() {
 
   return (
     <div className="app-shell">
+      {/* Back to Welcome, where sign-in is opened from. Only here, on the form:
+          Welcome is the entry point and has none, and signing in replaces this
+          screen in history, so Back from a home screen never returns to it. */}
+      <div className="px-5 pt-5">
+        <BackButton fallback="/welcome" />
+      </div>
       {/* Header with logo */}
-      <div className="px-6 pt-12 pb-6 flex flex-col items-center text-center">
+      <div className="px-6 pt-1 pb-6 flex flex-col items-center text-center">
         <FLLogo size={56} className="mb-4" />
         <h1 className="text-2xl font-extrabold text-ink-900">{t('auth.login.title')}</h1>
         <p className="text-sm text-ink-500 mt-1">{t('auth.login.subtitle')}</p>

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Trash2 } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -47,7 +48,11 @@ function panoramaProblem(width: number, height: number): string | null {
  *  a gym's behalf, and all three roles view the result. Gyms see their own tour
  *  read-only at Gym → 360° Tour. */
 export function AdminGymTours() {
-  const [selected, setSelected] = useState<GymResponse | null>(null)
+  const location = useLocation()
+  const navigate = useNavigate()
+  // The open gym lives in the history entry: picking one pushes, and Back —
+  // the header's or the browser's — returns to the gym list.
+  const selected = (location.state as { gym?: GymResponse } | null)?.gym ?? null
   const [search, setSearch] = useState('')
 
   const gymsSection = useSection(
@@ -58,7 +63,7 @@ export function AdminGymTours() {
   )
 
   if (selected) {
-    return <GymTourEditor gym={selected} onBack={() => setSelected(null)} />
+    return <GymTourEditor gym={selected} />
   }
 
   const term = search.trim().toLowerCase()
@@ -82,7 +87,7 @@ export function AdminGymTours() {
             <div className="space-y-2">
               {filtered.map(g => (
                 <Card key={g.id} className="flex items-center justify-between gap-3">
-                  <button className="text-start flex-1 min-w-0" onClick={() => setSelected(g)}>
+                  <button className="text-start flex-1 min-w-0" onClick={() => navigate('/admin/gym-tours', { state: { gym: g } })}>
                     <p className="font-medium text-ink-900 text-sm truncate">{g.businessName}</p>
                     <p className="text-xs text-ink-500 truncate">{g.area ?? g.city}</p>
                   </button>
@@ -97,7 +102,7 @@ export function AdminGymTours() {
   )
 }
 
-function GymTourEditor({ gym, onBack }: { gym: GymResponse; onBack: () => void }) {
+function GymTourEditor({ gym }: { gym: GymResponse }) {
   const { showToast } = useToast()
   const [areaName, setAreaName] = useState('')
   const [uploading, setUploading] = useState(false)
@@ -189,8 +194,9 @@ function GymTourEditor({ gym, onBack }: { gym: GymResponse; onBack: () => void }
 
   return (
     <div>
-      <TopHeader title={gym.businessName} subtitle="360° tour" showBack={false}
-        action={<button onClick={onBack} className="text-xs font-semibold text-brand py-2">All gyms</button>} />
+      {/* One Back, to the gym list — it replaces a separate "All gyms" link
+          that the browser's Back button skipped past. */}
+      <TopHeader title={gym.businessName} subtitle="360° tour" backFallback="/admin/gym-tours" />
       <div className="px-5 space-y-4 pb-8">
         {error && <ErrorBanner message={error} />}
 

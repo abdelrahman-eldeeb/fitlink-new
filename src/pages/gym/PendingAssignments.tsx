@@ -82,7 +82,7 @@ export function GymPendingAssignments() {
 
   return (
     <div>
-      <TopHeader title={t('gym.assignments.title')} subtitle={t('gym.assignments.subtitle')} showBack={false} />
+      <TopHeader title={t('gym.assignments.title')} subtitle={t('gym.assignments.subtitle')} />
       <div className="px-5 space-y-4 pb-6">
         {error && <ErrorBanner message={error} />}
 

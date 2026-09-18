@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { ClipboardList, ChevronLeft } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -24,13 +24,14 @@ export function GymPackages() {
   const fmt = useFormat()
   const { profileId } = useAuth()
   const location = useLocation()
+  const navigate = useNavigate()
   const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
   const { showToast } = useToast()
-  // Arriving from gym/Coaches.tsx's "Generate package" button skips straight
-  // to this coach's panel instead of the picker list below.
-  const [selectedCoach, setSelectedCoach] = useState<CoachProfileResponse | null>(
-    (location.state as { coach?: CoachProfileResponse } | null)?.coach ?? null
-  )
+  // The open coach lives in the history entry, not in component state, so the
+  // header's Back, the phone's Back and a refresh all agree: picking a coach
+  // pushes an entry, and going back pops to the picker. Arriving from the
+  // roster's "Generate package" button lands on that coach the same way.
+  const selectedCoach = (location.state as { coach?: CoachProfileResponse } | null)?.coach ?? null
 
   // Cash purchases across every coach at this gym — the gym settles those,
   // so they live on the gym-wide view rather than inside one coach's panel.
@@ -65,7 +66,6 @@ export function GymPackages() {
       <CoachPackagesPanel
         gymId={profileId}
         coach={selectedCoach}
-        onBack={() => setSelectedCoach(null)}
       />
     )
   }
@@ -113,7 +113,7 @@ export function GymPackages() {
         ) : (
           <div className="space-y-2">
             {coaches.map(c => (
-              <button key={c.id} onClick={() => setSelectedCoach(c)} className="w-full text-start">
+              <button key={c.id} onClick={() => navigate('/gym/packages', { state: { coach: c } })} className="w-full text-start">
                 <Card className="flex items-center justify-between hover:shadow-card-md transition-shadow">
                   <div>
                     <p className="font-semibold text-ink-900">{c.fullName}</p>
@@ -131,11 +131,10 @@ export function GymPackages() {
 }
 
 function CoachPackagesPanel({
-  gymId, coach, onBack,
+  gymId, coach,
 }: {
   gymId: number
   coach: CoachProfileResponse
-  onBack: () => void
 }) {
   const { t } = useTranslation()
   const fmt = useFormat()
@@ -195,12 +194,10 @@ function CoachPackagesPanel({
 
   return (
     <div>
-      <TopHeader title={coach.fullName} subtitle={t('gym.packages.inPersonPackages')} />
+      {/* Back pops to the picker; opened with no history it replaces this
+          entry with the picker rather than leaving the packages screen. */}
+      <TopHeader title={coach.fullName} subtitle={t('gym.packages.inPersonPackages')} backFallback="/gym/packages" />
       <div className="px-5 space-y-4 pb-6">
-        <button onClick={onBack} className="flex items-center gap-1 text-sm font-semibold text-brand">
-          <ChevronLeft className="w-4 h-4 rtl-mirror" /> {t('gym.sessions.allCoaches')}
-        </button>
-
         {error && <ErrorBanner message={error} />}
 
         <Card>
