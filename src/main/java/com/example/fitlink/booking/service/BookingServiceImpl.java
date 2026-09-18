@@ -71,6 +71,7 @@ public class BookingServiceImpl implements BookingService {
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
     private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
     private final com.example.fitlink.schedule.service.LateCancellationFees lateCancellationFees;
+    private final com.example.fitlink.auth.web.ClientContact clientContact;
 
     @Override
     @Transactional
@@ -361,16 +362,16 @@ public class BookingServiceImpl implements BookingService {
     @Transactional(readOnly = true)
     public List<BookingResponse> listForClient(Long clientProfileId,
             org.springframework.data.domain.Pageable pageable) {
-        return bookingRepository.findByClientIdOrderByScheduledStartDesc(clientProfileId, pageable)
-                .stream().map(this::toResponse).toList();
+        return toResponses(bookingRepository.findByClientIdOrderByScheduledStartDesc(clientProfileId, pageable)
+                .stream().toList());
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<BookingResponse> listForCoach(Long coachProfileId,
             org.springframework.data.domain.Pageable pageable) {
-        return bookingRepository.findByCoachIdOrderByScheduledStartDesc(coachProfileId, pageable)
-                .stream().map(this::toResponse).toList();
+        return toResponses(bookingRepository.findByCoachIdOrderByScheduledStartDesc(coachProfileId, pageable)
+                .stream().toList());
     }
 
     @Override
@@ -382,7 +383,7 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional(readOnly = true)
     public List<BookingResponse> listPendingAssignmentsForGym(Long gymId) {
-        return bookingRepository.findPendingAssignmentByGymId(gymId).stream().map(this::toResponse).toList();
+        return toResponses(bookingRepository.findPendingAssignmentByGymId(gymId));
     }
 
     @Override
@@ -674,6 +675,18 @@ public class BookingServiceImpl implements BookingService {
     }
 
     private BookingResponse toResponse(Booking booking) {
+        return toResponse(booking, clientContact.reachable(java.util.List.of(booking.getClient().getId())));
+    }
+
+    /** A page of bookings, asking once — not once per row — whose profile the
+     *  caller may open. */
+    private List<BookingResponse> toResponses(List<Booking> bookings) {
+        java.util.Set<Long> reachable = clientContact.reachable(
+                bookings.stream().map(b -> b.getClient().getId()).toList());
+        return bookings.stream().map(b -> toResponse(b, reachable)).toList();
+    }
+
+    private BookingResponse toResponse(Booking booking, java.util.Set<Long> reachableClients) {
         return new BookingResponse(
                 booking.getId(),
                 booking.getClient().getId(),
@@ -697,7 +710,9 @@ public class BookingServiceImpl implements BookingService {
                 booking.getCoach().getAffiliatedGym() != null
                         ? booking.getCoach().getAffiliatedGym().getId() : null,
                 booking.getCoach().getAffiliatedGym() != null
-                        ? booking.getCoach().getAffiliatedGym().getBusinessName() : null
+                        ? booking.getCoach().getAffiliatedGym().getBusinessName() : null,
+                clientContact.phoneOnBooking(booking),
+                reachableClients.contains(booking.getClient().getId())
         );
     }
 

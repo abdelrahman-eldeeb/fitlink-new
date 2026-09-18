@@ -141,9 +141,9 @@ public class UserServiceImpl implements UserService {
             return n != null && n > 0;
         }
         if (me.role() == UserRole.GYM_MANAGER) {
-            return accessLinkRepository.membershipsAtGym(me.userId(), clientProfileId) > 0
-                    || accessLinkRepository.classRegistrationsAtGym(me.userId(), clientProfileId) > 0
-                    || accessLinkRepository.bookingsAtGym(me.userId(), clientProfileId) > 0;
+            // Cancelled purchases no longer count here either (owner, 2026-09-18).
+            Long n = accessLinkRepository.purchasesAtGym(me.userId(), clientProfileId);
+            return n != null && n > 0;
         }
         return false;
     }

@@ -2334,6 +2334,16 @@ CREATE TABLE public.platform_account (
 
 
 --
+-- Name: promo_code_clients; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.promo_code_clients (
+    promo_code_id bigint NOT NULL,
+    client_profile_id bigint NOT NULL
+);
+
+
+--
 -- Name: promo_code_redemptions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2392,9 +2402,9 @@ CREATE TABLE public.promo_codes (
     max_per_client integer DEFAULT 1,
     CONSTRAINT ck_promo_codes_max_per_client CHECK (((max_per_client IS NULL) OR (max_per_client > 0))),
     CONSTRAINT ck_promo_codes_max_redemptions CHECK (((max_redemptions IS NULL) OR (max_redemptions > 0))),
-    CONSTRAINT chk_promo_codes_scope_fields CHECK (((((scope)::text = 'PLATFORM'::text) AND (coach_profile_id IS NULL) AND (gym_id IS NULL) AND (owner_client_profile_id IS NULL)) OR (((scope)::text = 'COACH'::text) AND (coach_profile_id IS NOT NULL) AND (gym_id IS NULL) AND (owner_client_profile_id IS NULL)) OR (((scope)::text = 'GYM'::text) AND (gym_id IS NOT NULL) AND (coach_profile_id IS NULL) AND (owner_client_profile_id IS NULL)) OR (((scope)::text = 'CLIENT'::text) AND (owner_client_profile_id IS NOT NULL) AND (coach_profile_id IS NULL) AND (gym_id IS NULL)))),
+    CONSTRAINT chk_promo_codes_scope_fields CHECK (((((scope)::text = ANY (ARRAY['PLATFORM'::text, 'CLIENT_LIST'::text])) AND (coach_profile_id IS NULL) AND (gym_id IS NULL) AND (owner_client_profile_id IS NULL)) OR (((scope)::text = 'COACH'::text) AND (coach_profile_id IS NOT NULL) AND (gym_id IS NULL) AND (owner_client_profile_id IS NULL)) OR (((scope)::text = 'GYM'::text) AND (gym_id IS NOT NULL) AND (coach_profile_id IS NULL) AND (owner_client_profile_id IS NULL)) OR (((scope)::text = 'CLIENT'::text) AND (owner_client_profile_id IS NOT NULL) AND (coach_profile_id IS NULL) AND (gym_id IS NULL)))),
     CONSTRAINT promo_codes_discount_type_check CHECK (((discount_type)::text = ANY ((ARRAY['PERCENTAGE'::character varying, 'FIXED_AMOUNT'::character varying])::text[]))),
-    CONSTRAINT promo_codes_scope_check CHECK (((scope)::text = ANY (ARRAY['PLATFORM'::text, 'COACH'::text, 'GYM'::text, 'CLIENT'::text])))
+    CONSTRAINT promo_codes_scope_check CHECK (((scope)::text = ANY (ARRAY['PLATFORM'::text, 'COACH'::text, 'GYM'::text, 'CLIENT'::text, 'CLIENT_LIST'::text])))
 );
 
 
@@ -3996,6 +4006,14 @@ ALTER TABLE ONLY public.platform_account
 
 
 --
+-- Name: promo_code_clients promo_code_clients_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.promo_code_clients
+    ADD CONSTRAINT promo_code_clients_pkey PRIMARY KEY (promo_code_id, client_profile_id);
+
+
+--
 -- Name: promo_code_redemptions promo_code_redemptions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4655,6 +4673,13 @@ CREATE INDEX idx_promo_redemptions_code ON public.promo_code_redemptions USING b
 --
 
 CREATE INDEX idx_promo_redemptions_code_client ON public.promo_code_redemptions USING btree (promo_code_id, client_profile_id);
+
+
+--
+-- Name: idx_promo_code_clients_client; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_promo_code_clients_client ON public.promo_code_clients USING btree (client_profile_id);
 
 
 --
@@ -5954,6 +5979,22 @@ ALTER TABLE ONLY public.penalty_charges
 
 ALTER TABLE ONLY public.penalty_charges
     ADD CONSTRAINT penalty_charges_gym_id_fkey FOREIGN KEY (gym_id) REFERENCES public.gyms(id);
+
+
+--
+-- Name: promo_code_clients promo_code_clients_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.promo_code_clients
+    ADD CONSTRAINT promo_code_clients_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: promo_code_clients promo_code_clients_promo_code_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.promo_code_clients
+    ADD CONSTRAINT promo_code_clients_promo_code_id_fkey FOREIGN KEY (promo_code_id) REFERENCES public.promo_codes(id) ON DELETE CASCADE;
 
 
 --

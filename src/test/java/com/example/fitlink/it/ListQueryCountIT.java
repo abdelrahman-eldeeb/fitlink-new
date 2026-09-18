@@ -95,6 +95,39 @@ class ListQueryCountIT extends IntegrationTestBase {
     }
 
     /**
+     * The same, signed in as the coach — the way the app calls it. Each row now
+     * says whether its client's profile will open for the caller
+     * (ClientContact), and that has to be asked once per page, not once per
+     * row: every seeded session is a different client, so a per-row check
+     * would show up here as the whole difference.
+     */
+    @Test
+    @DisplayName("the per-row 'can I open this client' flag is asked once per page")
+    void reachabilityDoesNotScaleWithRows() {
+        Long coachId = fixtures.coach();
+        Long coachUserId = jdbc.queryForObject(
+                "SELECT user_id FROM coach_profiles WHERE id = ?", Long.class, coachId);
+        var me = new com.example.fitlink.auth.model.AuthenticatedUser(
+                coachUserId, "coach@example.test", com.example.fitlink.user.model.UserRole.COACH, null);
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                        me, null, java.util.List.of()));
+        try {
+            seed(coachId, FEW, 0);
+            long few = countQueries(() -> bookingService.listForCoach(coachId, PageRequest.of(0, 200)));
+
+            seed(coachId, MANY - FEW, FEW);
+            long many = countQueries(() -> bookingService.listForCoach(coachId, PageRequest.of(0, 200)));
+
+            assertThat(many - few)
+                    .as("%d rows cost %d queries and %d rows cost %d", FEW, few, MANY, many)
+                    .isLessThanOrEqualTo(SLACK);
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+    }
+
+    /**
      * Distinct start times because two slots for one coach on one day at one
      * time are the case the schema refuses; five-minute steps keep 20 of them
      * inside a single morning.

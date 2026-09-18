@@ -77,6 +77,10 @@ public final class MembershipDtos {
             LocalDateTime startsAt,
             LocalDateTime expiresAt,
             BigDecimal pricePaid,
-            LocalDateTime purchasedAt
+            LocalDateTime purchasedAt,
+            /** Whether the gym's link to this client's profile will open — not
+             *  for a rejected cash sale or one refunded in full, unless the
+             *  client is the gym's through something else. */
+            Boolean clientProfileReachable
     ) {}
 }

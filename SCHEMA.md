@@ -649,9 +649,18 @@ only count COMPLETED.
 | owner_client_profile_id | bigint | YES | | FK -> client_profiles.id |
 | single_use | boolean | NO | false | |
 
-CHECK: `discount_type` ∈ PERCENTAGE/FIXED_AMOUNT · `scope` ∈ PLATFORM/COACH/GYM/CLIENT,
+CHECK: `discount_type` ∈ PERCENTAGE/FIXED_AMOUNT · `scope` ∈ PLATFORM/COACH/GYM/CLIENT/CLIENT_LIST,
 with exactly the matching owner column set and the others NULL
-(`chk_promo_codes_scope_fields`).
+(`chk_promo_codes_scope_fields`; PLATFORM and CLIENT_LIST set none). `max_per_client`
+NULL = no limit per client.
+
+### promo_code_clients
+phase_ay — the clients a `CLIENT_LIST` code is for.
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| promo_code_id | bigint | NO | | PK, FK -> promo_codes.id (ON DELETE CASCADE) |
+| client_profile_id | bigint | NO | | PK, FK -> client_profiles.id (ON DELETE CASCADE) |
 
 ### promo_code_redemptions
 | Column | Type | Null | Default | Key |

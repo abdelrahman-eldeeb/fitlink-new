@@ -15,6 +15,7 @@ import com.example.fitlink.promo.repository.PromoCodeRedemptionRepository;
 import com.example.fitlink.promo.repository.PromoCodeRepository;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.repository.ClientProfileRepository;
+import com.example.fitlink.user.repository.CoachProfileRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +34,7 @@ public class PromoRedemptionServiceImpl implements PromoRedemptionService {
     private final PromoCodeRedemptionRepository redemptionRepository;
     private final ClientProfileRepository clientProfileRepository;
     private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
+    private final CoachProfileRepository coachProfileRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -144,6 +146,28 @@ public class PromoRedemptionServiceImpl implements PromoRedemptionService {
     /** The client has no uses of this code left (phase_ap limit). */
     static final String REASON_PER_CLIENT_LIMIT = "PER_CLIENT_LIMIT";
 
+    /** The code is for other clients (CLIENT or CLIENT_LIST scope). */
+    static final String REASON_NOT_FOR_CLIENT = "NOT_FOR_CLIENT";
+    /** The code is for a coach this purchase does not pay. */
+    static final String REASON_WRONG_COACH = "WRONG_COACH";
+    /** The code is for a gym this purchase does not pay. */
+    static final String REASON_WRONG_GYM = "WRONG_GYM";
+
+    /**
+     * The gym a purchase pays: the one named (a class or membership), else the
+     * gym whose books the coach is on (a session or package), whose revenue
+     * share that sale carries — the same affiliation PaymentServiceImpl splits
+     * on and the one-live-purchase-per-gym rule counts. An independent coach's
+     * sale pays no gym. Null = none.
+     */
+    private Long payingGym(Long coachProfileId, Long gymId) {
+        if (gymId != null) return gymId;
+        if (coachProfileId == null) return null;
+        return coachProfileRepository.findById(coachProfileId)
+                .map(c -> c.getAffiliatedGym() != null ? c.getAffiliatedGym().getId() : null)
+                .orElse(null);
+    }
+
     /** Null = eligible. */
     private Rejection checkEligible(PromoCode promoCode, Long coachProfileId, Long gymId, Long clientProfileId) {
         Rejection blocked = clientBlocked(clientProfileId);
@@ -154,18 +178,28 @@ public class PromoRedemptionServiceImpl implements PromoRedemptionService {
         if (promoCode.getExpiresAt() != null && promoCode.getExpiresAt().isBefore(LocalDateTime.now())) {
             return Rejection.of("This promo code has expired.");
         }
+        // ── Who the code is for (owner decision 2026-09-18) ──────────────────
+        // coachProfileId / gymId name who is being paid, as each checkout
+        // passes them: a session or package names its coach, a class or
+        // membership its gym. A class never names its coach, so a coach's code
+        // does not reach a class they teach — the gym sells and prices it.
         if (promoCode.getScope() == PromoScope.COACH
                 && (coachProfileId == null || !promoCode.getCoach().getId().equals(coachProfileId))) {
-            return Rejection.of("This promo code is not valid for this coach.");
+            return new Rejection(REASON_WRONG_COACH, "This promo code is not valid for this coach.");
         }
         if (promoCode.getScope() == PromoScope.GYM
-                && (gymId == null || !promoCode.getGym().getId().equals(gymId))) {
-            return Rejection.of("This promo code is not valid for this gym.");
+                && !promoCode.getGym().getId().equals(payingGym(coachProfileId, gymId))) {
+            return new Rejection(REASON_WRONG_GYM, "This promo code is not valid for this gym.");
         }
         // US-47b — a personal welcome code only its owner can redeem.
         if (promoCode.getScope() == PromoScope.CLIENT
                 && (clientProfileId == null || !promoCode.getOwnerClientProfile().getId().equals(clientProfileId))) {
-            return Rejection.of("This promo code is not valid for your account.");
+            return new Rejection(REASON_NOT_FOR_CLIENT, "This promo code is not available to your account.");
+        }
+        // phase_ay — only the clients the admin listed.
+        if (promoCode.getScope() == PromoScope.CLIENT_LIST
+                && (clientProfileId == null || !promoCodeRepository.isAllowedClient(promoCode.getId(), clientProfileId))) {
+            return new Rejection(REASON_NOT_FOR_CLIENT, "This promo code is not available to your account.");
         }
         // ── Redemption caps ──────────────────────────────────────────────────
         // Correct only while the code row is locked, which redeem() does and

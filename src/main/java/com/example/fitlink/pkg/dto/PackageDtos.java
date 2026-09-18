@@ -112,7 +112,11 @@ public final class PackageDtos {
             Integer sessionCount,
             Integer sessionsRemaining,
             LocalDateTime expiresAt,
-            LocalDateTime purchasedAt
+            LocalDateTime purchasedAt,
+            /** Whether the coach's link to this client's profile will open —
+             *  not for a cash sale they turned down, unless the client is
+             *  theirs through something else. */
+            Boolean clientProfileReachable
     ) {}
 
     public record PackageCancellationDecisionRequest(String decision) {} // "RETURN" | "CONSUME"
