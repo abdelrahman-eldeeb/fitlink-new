@@ -77,6 +77,9 @@ public class QrPayoutService {
      * The client cancelled inside two hours: half came back to them, and the
      * kept half is the coach's and gym's late-cancellation fee. There will never
      * be a scan, so it is sendable without one (owner decision 2026-09-18).
+     * For a class the gym then cancels with somebody else still on it, the half
+     * goes back to the client instead (LateCancellationFees): the payment is
+     * REFUNDED, so it leaves this queue and a Send loses the claim.
      */
     public static final String LATE_CANCELLATION = "LATE_CANCELLATION";
 

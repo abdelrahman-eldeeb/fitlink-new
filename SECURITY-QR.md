@@ -254,6 +254,17 @@ while HELD, and Send pays only the fee less that refund
 reverted). Residual: a dispute resolved in the same instant as a send is not
 serialised against it; both are admin actions.
 
+**A late cancel's kept half, when the gym then cancels the class** (owner rule
+2026-09-18). It stays sendable to the gym only if nobody else was still on the
+class — no other REGISTERED or ATTENDED place when the gym cancelled; places
+already cancelled by their holders do not count. Otherwise it is refunded to the
+client out of admin credit, under the payment's row lock, and marked REFUNDED, so
+it leaves Send money and the gym's waiting list and a racing Send loses the
+claim (`LateCancellationFees`, `GymCancelAfterLateCancelIT`). Applies to gym
+deactivation and the gym's suspension cascade. If admin had already sent it,
+nothing is clawed back; `payment.lateCancellationFee.sentBeforeGymCancel` is
+logged for admin to decide.
+
 **Cash** is untouched: nothing of it is ever in admin credit, so the scan still
 confirms and credits it directly.
 

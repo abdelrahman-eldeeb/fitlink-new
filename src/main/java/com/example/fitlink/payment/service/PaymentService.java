@@ -135,6 +135,21 @@ public interface PaymentService {
     BigDecimal refundClientClassCancellation(ClassRegistration registration);
 
     /**
+     * Hands a late class cancellation's kept half back, because the gym went on
+     * to cancel a class other people were still on (owner rule 2026-09-18, see
+     * LateCancellationFees). Only while the half is still held: the payment is
+     * then marked REFUNDED, which takes it off admin's Send money and the gym's
+     * waiting list, and a Send that raced it loses the claim.
+     *
+     * <p>The client is not credited here; the caller credits what comes back.
+     *
+     * @return what the client is owed — zero when there is nothing held to
+     *         return: already refunded (a retry), or already sent to the gym,
+     *         which is logged for admin rather than taken back off the gym
+     */
+    BigDecimal refundHeldLateCancellationFee(Long registrationId);
+
+    /**
      * Moves a held payment out of the platform's holding account and into the
      * balances of whoever earned it, on the split the row already carries.
      *
