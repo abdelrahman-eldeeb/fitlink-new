@@ -144,7 +144,8 @@ public class ClassScheduleController {
     public ResponseEntity<List<ClassRegistrantResponse>> listRegistrants(@PathVariable Long classScheduleId) {
         var registrations = classRegistrationRepository.findByClassScheduleId(classScheduleId);
         // A place still on shows the phone; only an attended one opens the
-        // client's profile to the gym (owner, 2026-09-18).
+        // client's profile to the gym (owner, 2026-09-18). The coach teaching
+        // the class reaches a place still on as well (owner, 2026-09-19).
         var reachable = clientContact.reachable(
                 registrations.stream().map(r -> r.getClient().getId()).toList());
         List<ClassRegistrantResponse> result = registrations.stream()

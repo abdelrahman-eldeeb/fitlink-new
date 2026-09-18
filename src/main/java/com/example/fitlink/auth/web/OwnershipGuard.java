@@ -461,10 +461,12 @@ public class OwnershipGuard implements HandlerInterceptor {
      *
      * <ul>
      *   <li><b>Client:</b> themselves only.</li>
-     *   <li><b>Coach:</b> a session they have run (COMPLETED), or a package
-     *       bought from them that was not turned down or refunded in full.
-     *       Nothing reached through their gym: its memberships, classes and
-     *       colleagues' sessions are the gym's, not theirs.</li>
+     *   <li><b>Coach:</b> a session they have run (COMPLETED), a package
+     *       bought from them that was not turned down or refunded in full, or
+     *       a place (REGISTERED or ATTENDED) in a class they teach now (owner,
+     *       2026-09-19). Nothing else reached through their gym: its
+     *       memberships, other classes and colleagues' sessions are the gym's,
+     *       not theirs.</li>
      *   <li><b>Gym manager:</b> the same rule (owner, 2026-09-18) — a session
      *       with one of its coaches once COMPLETED, a class place once
      *       ATTENDED, a membership while it is a real purchase.</li>
@@ -494,6 +496,7 @@ public class OwnershipGuard implements HandlerInterceptor {
             // the client's injury notes — are reached by bookingId instead.
             reachable.addAll(accessLinkRepository.clientsWithCompletedBookings(me.userId(), ids));
             reachable.addAll(accessLinkRepository.clientsWithPackages(me.userId(), ids));
+            reachable.addAll(accessLinkRepository.clientsInClassesTaught(me.userId(), ids));
             return reachable;
         }
         if (me.role() == UserRole.GYM_MANAGER) {
