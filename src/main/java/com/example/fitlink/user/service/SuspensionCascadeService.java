@@ -75,6 +75,9 @@ public class SuspensionCascadeService {
         LocalDateTime now = LocalDateTime.now();
         for (Booking booking : bookingRepository.findByCoachIdOrderByScheduledStartDesc(coach.getId())) {
             if (booking.getStatus() == BookingStatus.CONFIRMED && booking.getScheduledStart().isAfter(now)) {
+                // The coach cancelling the session, as far as a group session's
+                // late canceller is concerned; before this booking is cancelled.
+                lateCancellationFees.onCoachCancellation(booking.getAvailabilitySlot());
                 cancelAndRefundBooking(booking);
             }
         }

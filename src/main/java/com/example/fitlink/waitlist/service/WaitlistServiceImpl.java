@@ -81,6 +81,7 @@ class WaitlistServiceImpl {
     private final BookingService bookingService;
     private final ClassRegistrationService classRegistrationService;
     private final WaitlistOfferWriter offerWriter;
+    private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
 
     // ── joining ────────────────────────────────────────────────────────────
 
@@ -92,6 +93,8 @@ class WaitlistServiceImpl {
             throw new ConflictException("This slot has an open spot — book it directly instead of waitlisting.");
         }
         ClientProfile client = findClient(clientProfileId);
+        // A waitlist place turns into a booking; not while the client owes money.
+        clientDebtGuard.requireNoDebt(clientProfileId);
         if (repo.findByClientIdAndAvailabilitySlotIdAndStatusIn(clientProfileId, slotId, ACTIVE_STATUSES).isPresent()) {
             throw new ConflictException("You're already on the waitlist for this slot.");
         }
@@ -108,6 +111,8 @@ class WaitlistServiceImpl {
             throw new ConflictException("This class has open spots — register directly instead of waitlisting.");
         }
         ClientProfile client = findClient(clientProfileId);
+        // A waitlist place turns into a booking; not while the client owes money.
+        clientDebtGuard.requireNoDebt(clientProfileId);
         if (repo.findByClientIdAndClassScheduleIdAndStatusIn(clientProfileId, classScheduleId, ACTIVE_STATUSES).isPresent()) {
             throw new ConflictException("You're already on the waitlist for this class.");
         }

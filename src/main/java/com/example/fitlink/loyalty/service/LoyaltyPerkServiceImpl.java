@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.common.util.SuspensionGate;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.gym.repository.GymRepository;
 import com.example.fitlink.loyalty.dto.LoyaltyDtos.*;
@@ -35,6 +36,7 @@ class LoyaltyPerkServiceImpl {
     private final ClientProfileRepository clientProfileRepository;
     private final CoachProfileRepository coachProfileRepository;
     private final GymRepository gymRepository;
+    private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
 
     // ── admin catalog management (US-49b) ────────────────────────────────
 
@@ -103,7 +105,15 @@ class LoyaltyPerkServiceImpl {
 
     @Transactional(readOnly = true)
     List<LoyaltyPerkResponse> listActive() {
-        return perkRepository.findActiveOrderByPointCostAsc().stream().map(this::toResponse).toList();
+        // A suspended partner's perk is off the menu while they are suspended.
+        return perkRepository.findActiveOrderByPointCostAsc().stream()
+                .filter(p -> !partnerSuspended(p))
+                .map(this::toResponse).toList();
+    }
+
+    /** The coach or gym a scoped perk is from is suspended (SuspensionGate). */
+    private static boolean partnerSuspended(LoyaltyPerk perk) {
+        return SuspensionGate.isSuspended(perk.getCoach()) || SuspensionGate.isSuspended(perk.getGym());
     }
 
     /**
@@ -137,6 +147,15 @@ class LoyaltyPerkServiceImpl {
 
         ClientProfile client = clientProfileRepository.findByIdForUpdate(clientProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + clientProfileId));
+        // Owner rules 2026-09-18: no perk for, or from, a suspended account,
+        // and nothing redeemed while the client owes money.
+        if (SuspensionGate.isSuspended(client.getUser())) {
+            throw new ConflictException("This account is suspended, so its points can't be spent.");
+        }
+        if (partnerSuspended(perk)) {
+            throw new ConflictException("This perk is not available right now.");
+        }
+        clientDebtGuard.requireNoDebt(clientProfileId);
         if (client.getLoyaltyPoints() < perk.getPointCost()) {
             throw new ConflictException("You don't have enough loyalty points for this perk.");
         }

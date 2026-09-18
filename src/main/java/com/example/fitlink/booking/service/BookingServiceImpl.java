@@ -69,6 +69,8 @@ public class BookingServiceImpl implements BookingService {
     private final com.example.fitlink.payment.service.PaymentService paymentService;
     private final com.example.fitlink.qr.service.QrCredentialService qrCredentialService;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
+    private final com.example.fitlink.schedule.service.LateCancellationFees lateCancellationFees;
 
     @Override
     @Transactional
@@ -87,11 +89,8 @@ public class BookingServiceImpl implements BookingService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Client not found: " + request.clientProfileId()));
 
-        // US-22b — block new bookings while a late-cancellation penalty is unpaid.
-        if (penaltyService.hasUnpaidBalance(client.getId())) {
-            throw new ConflictException(
-                    "You have an unpaid late-cancellation fee. Please pay it off before booking again.");
-        }
+        // US-22b — no new bookings while the client owes money (ClientDebtGuard).
+        clientDebtGuard.requireNoDebt(client.getId());
 
         // Locked, not merely loaded: the capacity check below counts seats and
         // then takes one, and two clients counting the same free seat both get
@@ -504,6 +503,10 @@ public class BookingServiceImpl implements BookingService {
         if (booking.getScheduledStart().isBefore(LocalDateTime.now()))
             throw new ConflictException("Cannot cancel a booking that has already started.");
 
+        // A group session the coach is calling off on someone still booked:
+        // a late canceller's kept half goes back to them. Before this booking
+        // is cancelled, because it is one of the people the rule counts.
+        lateCancellationFees.onCoachCancellation(booking.getAvailabilitySlot());
         refundForCoachCancellation(booking);
 
         booking.setStatus(BookingStatus.CANCELLED);

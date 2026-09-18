@@ -39,6 +39,7 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
     private final NotificationService        notificationService;
     private final LoyaltyPointsService       loyaltyPointsService;
     private final EarningsCreditService      earningsCreditService;
+    private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
 
     /** Completes CreditNotifier's "... was added to your My Credit balance
      *  after <reason>". */
@@ -59,6 +60,10 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
         if (!Boolean.TRUE.equals(tier.getIsActive())) {
             throw new ConflictException("This membership tier is no longer available.");
         }
+        // Owner rules 2026-09-18: not while the client owes money, and never
+        // from a suspended gym.
+        clientDebtGuard.requireNoDebt(client.getId());
+        com.example.fitlink.common.util.SuspensionGate.requireSellable(tier.getGym());
 
         LocalDateTime now = LocalDateTime.now();
 

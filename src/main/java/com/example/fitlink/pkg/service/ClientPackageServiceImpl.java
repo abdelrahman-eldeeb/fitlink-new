@@ -48,6 +48,7 @@ public class ClientPackageServiceImpl implements ClientPackageService {
     private final LoyaltyPointsService    loyaltyPointsService;
     private final PaymentService          paymentService;
     private final com.example.fitlink.qr.repository.QrCredentialRepository qrCredentialRepository;
+    private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
 
     @Override
     @Transactional
@@ -65,6 +66,8 @@ public class ClientPackageServiceImpl implements ClientPackageService {
             throw new ConflictException("This package is no longer available.");
         }
         ApprovalGate.requireSellable(coachPackage.getCoach());
+        // Not while the client owes money (owner rule 2026-09-18).
+        clientDebtGuard.requireNoDebt(client.getId());
 
         // A client can only have one active package per coach at a time —
         // owning ANY active package with this coach blocks buying another.

@@ -30,6 +30,14 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of(404, "NOT_FOUND", ex.getMessage()));
     }
 
+    /** Still a 409, but with its own error code: the client app keys a
+     *  translated "pay what you owe" dialog off it (OutstandingDebtException). */
+    @ExceptionHandler(OutstandingDebtException.class)
+    public ResponseEntity<ErrorResponse> handleOutstandingDebt(OutstandingDebtException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.of(409, OutstandingDebtException.CODE, ex.getMessage()));
+    }
+
     /** Any service throwing ConflictException -> HTTP 409 (valid request, but
      *  conflicts with current state - e.g. "this slot is already booked"). */
     @ExceptionHandler(ConflictException.class)

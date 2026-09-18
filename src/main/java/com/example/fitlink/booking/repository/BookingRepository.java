@@ -50,6 +50,10 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             """)
     List<Object[]> countLiveBySlotIds(@Param("slotIds") Collection<Long> slotIds);
 
+    /** Every booking a slot has ever had, cancelled ones included — a late
+     *  cancel's kept half hangs off a cancelled one (LateCancellationFees). */
+    List<Booking> findByAvailabilitySlotId(Long availabilitySlotId);
+
     /** Guards the same client taking two seats on one group slot. */
     @Query("""
             SELECT CASE WHEN COUNT(b) > 0 THEN true ELSE false END

@@ -126,6 +126,14 @@ class GymCancelAfterLateCancelIT extends IntegrationTestBase {
         assertThat(inAdminQueue(paymentId)).isTrue();
         assertThat(inGymWaiting(gym, paymentId)).isTrue();
 
+        // Not while the gym is suspended (owner rule 2026-09-18, round 2):
+        // held, not lost, and sendable again once it is reinstated.
+        assertThat(send(paymentId).status()).isEqualTo(409);
+        assertThat(gymBalance(gym)).isEqualByComparingTo(gymBefore);
+        Long managerId = jdbc.queryForObject("SELECT manager_user_id FROM gyms WHERE id = ?", Long.class, gym);
+        assertThat(patch("/api/admin/users/" + managerId + "/status", fixtures.adminToken(),
+                "{\"status\":\"ACTIVE\"}").status()).isEqualTo(200);
+
         assertThat(send(paymentId).status()).isEqualTo(200);
         assertThat(gymBalance(gym)).isEqualByComparingTo(gymBefore.add(HALF));
         assertThat(fixtures.platformBalance()).isEqualByComparingTo(escrowBefore.subtract(HALF));
