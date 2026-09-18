@@ -65,6 +65,8 @@ public class GymPositionServiceImpl implements GymPositionService {
     public List<GymPositionResponse> searchOpenPositions(String city, Long specialtyId,
                                                         BigDecimal minGymRating) {
         return gymPositionRepository.search(city, specialtyId).stream()
+                // A suspended or unapproved gym is not hiring on FitLink.
+                .filter(p -> com.example.fitlink.common.util.Discoverability.listed(p.getGym()))
                 .map(this::toResponse)
                 // Hard cutoff, matching how minRating works in coach search: an
                 // unrated gym can't clear a bar, so it drops out too.

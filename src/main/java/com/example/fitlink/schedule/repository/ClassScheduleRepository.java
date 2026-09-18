@@ -48,7 +48,8 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
      *
      * Deactivated classes are excluded here rather than filtered afterwards: a
      * cancelled class is not something to advertise, and paging a list that is
-     * later thinned client-side gives the wrong count.
+     * later thinned client-side gives the wrong count. So are an unapproved
+     * or suspended gym's (Discoverability).
      */
     @Query("""
             SELECT cs FROM ClassSchedule cs
@@ -56,6 +57,7 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
                    OR (cs.classDate = :fromDate AND cs.endTime > :fromTime))
               AND cs.isActive = true
               AND cs.gym.approvalStatus = 'APPROVED'
+              AND cs.gym.manager.status <> 'SUSPENDED'
             ORDER BY cs.classDate ASC, cs.startTime ASC
             """)
     List<ClassSchedule> findUpcomingAcrossGyms(@Param("fromDate") LocalDate fromDate,

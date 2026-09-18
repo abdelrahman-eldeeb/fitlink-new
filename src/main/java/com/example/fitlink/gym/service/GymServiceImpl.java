@@ -87,7 +87,10 @@ public class GymServiceImpl implements GymService {
     @Override
     @Transactional(readOnly = true)
     public GymResponse getGym(Long gymId) {
-        return toResponse(findGym(gymId));
+        Gym gym = findGym(gymId);
+        // A client opening a suspended or unapproved gym by link finds nothing.
+        com.example.fitlink.common.util.Discoverability.requireVisible(gym);
+        return toResponse(gym);
     }
 
     @Override

@@ -106,11 +106,19 @@ Coach or gym: Home → Scan Client QR (/coach/scan, /gym/scan)
 3. **Existence** — lookup by hash.
 4. **Revoked → used → expired** — state, cheapest and least revealing first.
 5. **Scanner authorisation** — last, because it is the most informative.
+5a. **Client in debt** (owner rule 2026-09-19) — a client whose credit balance
+   is negative uses nothing they hold: the code is refused as `CLIENT_IN_DEBT`
+   ("this client owes FitLink money", translated in the scanner app) and left
+   live, so it works once the debt is paid or an appeal against the charge is
+   approved. Asked only after step 5, so only the coach or gym the code is for
+   ever learns it. Not counted towards the lockout. The holder side refuses the
+   same client a pass or a code image (409 `OUTSTANDING_DEBT`).
 6. **Consume and settle**, in one transaction.
 7. **Audit**, in a separate transaction so it survives the rollback it describes.
 
 Everything that fails returns one of four messages: `QR CODE EXPIRED`,
-`QR CODE ALREADY USED`, `INVALID QR CODE`, `QR CODE NOT AUTHORIZED`. Revoked
+`QR CODE ALREADY USED`, `INVALID QR CODE`, `QR CODE NOT AUTHORIZED` — plus the
+debt refusal above, which only a legitimate scanner of a real code can reach. Revoked
 collapses into `INVALID` deliberately — telling somebody their token was
 "revoked" confirms it was real, which is worth knowing if you are testing stolen
 codes. The real reason is written to the audit log and never returned.

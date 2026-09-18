@@ -7,7 +7,7 @@
 -- phase_ao as well, and hand-patched to carry phase_ap (which adds two columns
 -- and two indexes and no table) and phase_aq (82 foreign-key indexes and
 -- nothing else), and later phase_au (client_profiles.block_coach_inquiries
--- defaults to true). It creates 80 tables; CI asserts the count after loading it.
+-- defaults to true) and phase_bb (qr_scan_events accepts CLIENT_IN_DEBT). It creates 80 tables; CI asserts the count after loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
 --
@@ -2514,7 +2514,7 @@ CREATE TABLE public.qr_scan_events (
     suspicious boolean DEFAULT false NOT NULL,
     suspicion_reason character varying(200),
     scanned_at timestamp without time zone DEFAULT now() NOT NULL,
-    CONSTRAINT ck_qr_scan_outcome CHECK (((outcome)::text = ANY ((ARRAY['VALID'::character varying, 'EXPIRED'::character varying, 'ALREADY_USED'::character varying, 'REVOKED'::character varying, 'INVALID'::character varying, 'NOT_AUTHORIZED'::character varying, 'RATE_LIMITED'::character varying])::text[])))
+    CONSTRAINT ck_qr_scan_outcome CHECK (((outcome)::text = ANY ((ARRAY['VALID'::character varying, 'EXPIRED'::character varying, 'ALREADY_USED'::character varying, 'REVOKED'::character varying, 'INVALID'::character varying, 'NOT_AUTHORIZED'::character varying, 'RATE_LIMITED'::character varying, 'CLIENT_IN_DEBT'::character varying])::text[])))
 );
 
 

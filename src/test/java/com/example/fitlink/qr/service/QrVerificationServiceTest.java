@@ -58,6 +58,7 @@ class QrVerificationServiceTest {
     @Mock private QrSettlementService settlementService;
     @Mock private QrAuditService auditService;
     @Mock private UserRepository userRepository;
+    @Mock private com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
 
     private QrRateLimiter rateLimiter;
     private QrVerificationService service;
@@ -73,7 +74,7 @@ class QrVerificationServiceTest {
         token = tokens.mint();
         rateLimiter = new QrRateLimiter();
         service = new QrVerificationService(credentialService, settlementService, rateLimiter,
-                auditService, userRepository, tokens);
+                auditService, userRepository, tokens, clientDebtGuard);
 
         root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
         logs = new ListAppender<>();

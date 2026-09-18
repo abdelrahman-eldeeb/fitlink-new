@@ -16,6 +16,7 @@ import java.util.List;
 public class MembershipTierController {
 
     private final MembershipTierService membershipTierService;
+    private final com.example.fitlink.common.util.Discoverability discoverability;
 
     @PostMapping("/api/gyms/{gymId}/membership-tiers")
     public ResponseEntity<MembershipTierResponse> create(
@@ -25,6 +26,7 @@ public class MembershipTierController {
 
     @GetMapping("/api/gyms/{gymId}/membership-tiers")
     public ResponseEntity<List<MembershipTierResponse>> listForGym(@PathVariable Long gymId) {
+        discoverability.requireVisibleGym(gymId);
         return ResponseEntity.ok(membershipTierService.listForGym(gymId));
     }
 

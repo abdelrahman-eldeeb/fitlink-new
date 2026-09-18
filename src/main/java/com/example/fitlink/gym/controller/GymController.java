@@ -20,9 +20,11 @@ public class GymController {
 
     private final GymService gymService;
     private final CoachService coachService;
+    private final com.example.fitlink.common.util.Discoverability discoverability;
 
     @GetMapping("/{gymId}/coaches")
     public ResponseEntity<List<CoachProfileResponse>> listAffiliatedCoaches(@PathVariable Long gymId) {
+        discoverability.requireVisibleGym(gymId);
         return ResponseEntity.ok(coachService.listByGym(gymId));
     }
 

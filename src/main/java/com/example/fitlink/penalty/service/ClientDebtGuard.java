@@ -32,10 +32,19 @@ import java.math.BigDecimal;
  * clear it: the charge stands until admin decides.
  *
  * <p>One guard, called at the top of every entry point that books, buys or
- * redeems: booking a session, registering for a class, buying a package or a
- * membership, joining a waitlist, a client-proposed reschedule, redeeming a
- * loyalty perk, and a promo code (as a refusal reason). Reads, cancelling,
- * disputes and paying the debt are deliberately not guarded.
+ * redeems: booking a session (a package or membership one included),
+ * registering for a class, buying a package or a membership, joining a
+ * waitlist, a client-proposed reschedule, redeeming a loyalty perk, and a promo
+ * code (as a refusal reason).
+ *
+ * <p>Nor can the client use what they already paid for (owner rule
+ * 2026-09-19): no membership or package pass is drawn and no session or class
+ * code's image is served (QrHolderController), the in-app scanner refuses
+ * their codes as {@code CLIENT_IN_DEBT} (QrVerificationService), and a coach's
+ * proposed new time cannot be accepted (RescheduleServiceImpl.approve).
+ *
+ * <p>Reads, cancelling, declining a reschedule, disputes, appeals and paying
+ * the debt are deliberately not guarded.
  *
  * <p>Callers that lock the client row (booking, packages, memberships) call
  * this after taking the lock, so it reads the locked row.
@@ -57,5 +66,18 @@ public class ClientDebtGuard {
     public void requireNoDebt(Long clientProfileId) {
         BigDecimal owed = amountOwed(clientProfileId);
         if (owed.signum() > 0) throw new OutstandingDebtException(owed);
+    }
+
+    /** The same, for the account behind a QR code, which knows its holder as a
+     *  user. Nothing for a user with no client profile — only clients owe. */
+    public void requireNoDebtForUser(Long userId) {
+        clientProfileRepository.findByUserId(userId).ifPresent(c -> requireNoDebt(c.getId()));
+    }
+
+    /** Whether the client behind this user account owes anything. */
+    public boolean userOwes(Long userId) {
+        return clientProfileRepository.findByUserId(userId)
+                .map(c -> c.getCreditBalance() != null && c.getCreditBalance().signum() < 0)
+                .orElse(false);
     }
 }

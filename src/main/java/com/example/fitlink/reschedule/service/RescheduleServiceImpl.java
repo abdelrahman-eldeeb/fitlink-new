@@ -87,8 +87,8 @@ class RescheduleServiceImpl {
 
         RescheduleRequester requester = RescheduleRequester.valueOf(request.requestedBy());
         requireParty(booking, requester, request.requesterProfileId());
-        // A client who owes money cannot start a move (owner rule 2026-09-18);
-        // answering a coach's proposal is left open, since the coach asked.
+        // A client who owes money cannot start a move (owner rule 2026-09-18),
+        // nor accept the coach's (approve, below); declining stays open.
         if (requester == RescheduleRequester.CLIENT) {
             clientDebtGuard.requireNoDebt(booking.getClient().getId());
         }
@@ -137,6 +137,11 @@ class RescheduleServiceImpl {
         RescheduleRequest req = requireLiveRequest(requestId);
         Booking booking = req.getBooking();
         requireOtherParty(booking, req.getRequestedBy(), RescheduleRequester.valueOf(approverRole), approverProfileId);
+        // Accepting a new time is using the booking, which a client in debt
+        // cannot do (owner rule 2026-09-19). Saying no is not.
+        if (RescheduleRequester.valueOf(approverRole) == RescheduleRequester.CLIENT) {
+            clientDebtGuard.requireNoDebt(booking.getClient().getId());
+        }
         if (CancellationWindow.isWithinPenaltyWindow(booking.getScheduledStart())) {
             req.setStatus(RescheduleStatus.REJECTED);
             req.setRespondedAt(LocalDateTime.now());
