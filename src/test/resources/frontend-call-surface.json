@@ -272,6 +272,15 @@
  {
   "role": "ADMIN",
   "method": "GET",
+  "path": "/api/admin/promo-codes/audience-options",
+  "href": false,
+  "screen": "pages/admin/PromoCodes.tsx",
+  "definedIn": "pages/admin/PromoCodes.tsx",
+  "via": "promoCodesApi.searchAudience"
+ },
+ {
+  "role": "ADMIN",
+  "method": "GET",
   "path": "/api/admin/qr",
   "href": false,
   "screen": "pages/admin/QrCodes.tsx",

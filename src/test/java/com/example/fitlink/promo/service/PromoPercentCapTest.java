@@ -40,10 +40,11 @@ class PromoPercentCapTest {
     @Mock PromoCodeRepository promoCodeRepository;
     @Mock CoachProfileRepository coachProfileRepository;
     @Mock GymRepository gymRepository;
+    @Mock com.example.fitlink.user.repository.ClientProfileRepository clientProfileRepository;
     @InjectMocks PromoCodeServiceImpl service;
 
     private static CreatePromoCodeRequest platformCode(String discountType, String value) {
-        return new CreatePromoCodeRequest("ZZCAP", discountType, new BigDecimal(value), "PLATFORM", null, null, null, null);
+        return new CreatePromoCodeRequest("ZZCAP", discountType, new BigDecimal(value), "PLATFORM", null, null, null, null, null, null);
     }
 
     private void storesWhatItIsGiven() {

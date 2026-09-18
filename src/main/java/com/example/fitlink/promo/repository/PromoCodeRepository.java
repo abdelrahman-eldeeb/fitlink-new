@@ -1,6 +1,8 @@
 package com.example.fitlink.promo.repository;
 
+import com.example.fitlink.promo.dto.PromoDtos.AudienceOption;
 import com.example.fitlink.promo.model.PromoCode;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -19,6 +21,30 @@ public interface PromoCodeRepository extends JpaRepository<PromoCode, Long> {
 
     @Query("SELECT p FROM PromoCode p WHERE p.ownerClientProfile.id = :clientProfileId ORDER BY p.createdAt DESC")
     List<PromoCode> findByOwnerClientProfileId(@Param("clientProfileId") Long clientProfileId);
+
+    /** phase_ay — whether a CLIENT_LIST code names this client. */
+    @Query("SELECT COUNT(c) > 0 FROM PromoCode p JOIN p.allowedClients c "
+            + "WHERE p.id = :promoCodeId AND c.id = :clientProfileId")
+    boolean isAllowedClient(@Param("promoCodeId") Long promoCodeId,
+                            @Param("clientProfileId") Long clientProfileId);
+
+    // ── phase_ay: the admin's audience picker ───────────────────────────────
+    // Contains-match on name or email, lower-cased pattern from the caller.
+
+    @Query("SELECT new com.example.fitlink.promo.dto.PromoDtos$AudienceOption(c.id, u.fullName, u.email) "
+            + "FROM ClientProfile c JOIN c.user u "
+            + "WHERE LOWER(u.fullName) LIKE :pattern OR LOWER(u.email) LIKE :pattern ORDER BY u.fullName")
+    List<AudienceOption> searchClientOptions(@Param("pattern") String pattern, Pageable page);
+
+    @Query("SELECT new com.example.fitlink.promo.dto.PromoDtos$AudienceOption(c.id, u.fullName, u.email) "
+            + "FROM CoachProfile c JOIN c.user u "
+            + "WHERE LOWER(u.fullName) LIKE :pattern OR LOWER(u.email) LIKE :pattern ORDER BY u.fullName")
+    List<AudienceOption> searchCoachOptions(@Param("pattern") String pattern, Pageable page);
+
+    @Query("SELECT new com.example.fitlink.promo.dto.PromoDtos$AudienceOption(g.id, g.businessName, g.city) "
+            + "FROM Gym g JOIN g.manager m "
+            + "WHERE LOWER(g.businessName) LIKE :pattern OR LOWER(m.email) LIKE :pattern ORDER BY g.businessName")
+    List<AudienceOption> searchGymOptions(@Param("pattern") String pattern, Pageable page);
 
     /**
      * The same code, locked for the duration of a redemption.
