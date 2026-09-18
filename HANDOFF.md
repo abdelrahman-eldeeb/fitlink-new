@@ -49,6 +49,51 @@ architecture, what was verified, and every remaining native/store step.
   revoked, not installed / update / unsupported, disconnect with and without
   revoke), en + ar + dark, 320/375px. Not a device test.
 
+**2026-09-17, after that: Back navigation everywhere — frontend only.** An
+app-wide audit (89 screens, 4 redirects) and its fixes. Most screens already had
+`TopHeader`'s Back; what was missing was everything around it.
+- **`src/lib/navigation.ts`** — `parentOf(path)`: where Back goes when this tab
+  has no FitLink screen behind it (deep link, notification, fresh tab). Read off
+  the app's own links, per screen, not "home" for everything. `hasInAppHistory()`
+  reads React Router's `history.state.idx`. **Before this, Back on a directly
+  opened page left the app** (a fresh tab landed on Chrome's New Tab page).
+- **`components/BackButton.tsx`** (`useBack`) — history first, else `parentOf`,
+  replacing the entry so the phone's Back does not come back to it. `TopHeader`
+  uses it and takes `backFallback`.
+- Back turned **on** for 7 screens other pages link to: client Passes, coach
+  Earnings + Classes, gym Revenue, Attendance, Tour, Pending assignments.
+- **Gym Packages / Sessions / Coaches and admin 360° Tours**: the open coach or
+  gym now lives in the history entry's `state`, not component state, so the
+  header Back, the phone's Back and a refresh agree. Their separate "All
+  coaches" / "All gyms" links are gone. Gym Coaches reads its tab from the URL.
+- **`hooks/useUnsavedChangesGuard.tsx`** (+ `useDraftDirty`) — "Leave without
+  saving?" via `useBlocker`, portalled to `<body>` so it sits above an editor
+  dialog. Compares against last-saved values, so a search box or a self-saving
+  toggle does not prompt. On: client Edit profile, coach plan editor, diet +
+  grocery editors, Templates, coach + gym Profile, the 3 sign-up forms.
+  `allowLeave()` is the after-save override.
+- Login got a Back to Welcome. The scanner's "Done" now goes back instead of
+  pushing Home (Back from that Home reopened the camera).
+- **Two unrelated bugs found while testing, both fixed here.** (1) Gym Profile
+  sent an empty bio / Maps URL as `null`, which `updateGym` reads as "leave
+  unchanged" — clearing either said "saved" and kept the old value. (2) Coach
+  Profile stripped the `data:` prefix off a certification upload, so every
+  upload from that screen was refused ("must be an inline data URL") since
+  StoredDocumentPolicy landed on 2026-09-01. Sign-up was always correct.
+- `npm test` is now 28 (5 new: every route's fallback, checked against the
+  router file itself, so a new screen without a parent is caught).
+- **Tested signed in, all four roles** (client LAN, coach + gym `127.0.0.1`,
+  admin `localhost`): history Back chains, direct entry, browser Back/Forward,
+  refresh inside a sub-view, tab-bar leaves, en + ar + dark, sign-out with
+  unsaved edits (signs out, no prompt, nothing saved), and save-then-leave on
+  gym Profile, client city + goals, coach Specialties, Templates, diet and
+  grocery templates. **Not tested:** the coach plan editor (needs a CONFIRMED
+  booking — `delivery-verify-coach` has 20/21; Ahmed Tamer has none) and the
+  sign-up success path (creating an account needs a typed password).
+  Test data created for this (nutrition cert + templates on Ahmed Tamer,
+  coach_profile 1) was deleted afterwards; his counts are back to 1 cert,
+  1 workout template, 0 specialties, null bio.
+
 ### Run it
 
 | What | How |
