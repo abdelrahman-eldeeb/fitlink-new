@@ -7,6 +7,8 @@ import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.gym.repository.GymRepository;
 import com.example.fitlink.payment.service.PaymentService;
+import com.example.fitlink.promo.model.PromoContextType;
+import com.example.fitlink.promo.service.PromoRedemptionService;
 import com.example.fitlink.schedule.model.ClassRegistration;
 import com.example.fitlink.schedule.model.ClassSchedule;
 import com.example.fitlink.schedule.model.RegistrationStatus;
@@ -51,6 +53,7 @@ public class SuspensionCascadeService {
     private final PaymentService paymentService;
     private final com.example.fitlink.auth.service.AuthSessionService authSessionService;
     private final com.example.fitlink.pkg.service.ClientPackageService clientPackageService;
+    private final PromoRedemptionService promoRedemptionService;
 
     @Transactional
     public void cascadeForUser(User user) {
@@ -80,6 +83,8 @@ public class SuspensionCascadeService {
         booking.setStatus(BookingStatus.CANCELLED);
         bookingRepository.save(booking);
         availabilitySlotRepository.unBookByBookingId(booking.getId());
+        // Cancelled on the provider's account, so any promo use comes back.
+        promoRedemptionService.providerCancelled(PromoContextType.BOOKING, booking.getId());
 
         // Package/membership-funded bookings never charged this specific
         // session (a package session comes off only when the booking's code is
@@ -119,6 +124,7 @@ public class SuspensionCascadeService {
             if (reg.getStatus() != RegistrationStatus.REGISTERED) continue;
             reg.setStatus(RegistrationStatus.CANCELLED);
             classRegistrationRepository.save(reg);
+            promoRedemptionService.providerCancelled(PromoContextType.CLASS, reg.getId());
 
             // Same rule as a gym deactivating a class by hand: reverse the
             // payment, then credit the client the sum that actually came back.

@@ -1,6 +1,7 @@
 package com.example.fitlink.promo.service;
 
 import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.common.util.CancellationWindow;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.promo.dto.PromoDtos.PromoCodeValidationResponse;
 import com.example.fitlink.promo.dto.PromoDtos.PromoUsageStatsResponse;
@@ -37,18 +38,18 @@ public class PromoRedemptionServiceImpl implements PromoRedemptionService {
     public PromoCodeValidationResponse validate(ValidatePromoCodeRequest request) {
         PromoCode promoCode = promoCodeRepository.findByCodeIgnoreCase(request.code()).orElse(null);
         if (promoCode == null) {
-            return new PromoCodeValidationResponse(false, null, null, "Promo code not found.");
+            return new PromoCodeValidationResponse(false, null, null, "Promo code not found.", null);
         }
 
-        String rejection = checkEligible(promoCode, request.coachProfileId(), request.gymId(), request.clientProfileId());
+        Rejection rejection = checkEligible(promoCode, request.coachProfileId(), request.gymId(), request.clientProfileId());
         if (rejection != null) {
-            return new PromoCodeValidationResponse(false, null, null, rejection);
+            return new PromoCodeValidationResponse(false, null, null, rejection.message(), rejection.reason());
         }
 
         BigDecimal amount = request.amount() != null ? request.amount() : BigDecimal.ZERO;
         BigDecimal discount = computeDiscount(promoCode, amount);
         BigDecimal finalAmount = amount.subtract(discount).max(BigDecimal.ZERO);
-        return new PromoCodeValidationResponse(true, discount, finalAmount, "Promo code applied.");
+        return new PromoCodeValidationResponse(true, discount, finalAmount, "Promo code applied.", null);
     }
 
     @Override
@@ -72,9 +73,9 @@ public class PromoRedemptionServiceImpl implements PromoRedemptionService {
         promoCode = promoCodeRepository.findByIdForUpdate(promoCode.getId())
                 .orElseThrow(() -> new ConflictException("Promo code not found."));
 
-        String rejection = checkEligible(promoCode, coachProfileId, gymId, clientProfileId);
+        Rejection rejection = checkEligible(promoCode, coachProfileId, gymId, clientProfileId);
         if (rejection != null) {
-            throw new ConflictException(rejection);
+            throw new ConflictException(rejection.message());
         }
 
         ClientProfile client = clientProfileRepository.findById(clientProfileId)
@@ -94,6 +95,31 @@ public class PromoRedemptionServiceImpl implements PromoRedemptionService {
     }
 
     @Override
+    @Transactional
+    public void clientCancelled(PromoContextType contextType, Long contextId, LocalDateTime scheduledStart) {
+        close(contextType, contextId, !CancellationWindow.isWithinPenaltyWindow(scheduledStart));
+    }
+
+    @Override
+    @Transactional
+    public void providerCancelled(PromoContextType contextType, Long contextId) {
+        close(contextType, contextId, true);
+    }
+
+    @Override
+    @Transactional
+    public void cancelledUnpaid(PromoContextType contextType, Long contextId) {
+        close(contextType, contextId, false);
+    }
+
+    /** No lock on the promo code: giving a use back only ever lowers a count,
+     *  so a redemption racing it can at worst still see the use as spent —
+     *  the same answer it would have had a moment earlier. */
+    private void close(PromoContextType contextType, Long contextId, boolean giveUseBack) {
+        redemptionRepository.closeOpen(contextType, contextId, giveUseBack, LocalDateTime.now());
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public PromoUsageStatsResponse getUsageStats(Long promoCodeId) {
         PromoCode promoCode = promoCodeRepository.findById(promoCodeId)
@@ -107,26 +133,36 @@ public class PromoRedemptionServiceImpl implements PromoRedemptionService {
         return promoCodeRepository.findAllOrderByCreatedAtDesc().stream().map(this::toStats).toList();
     }
 
-    /** Null = eligible; non-null = the rejection message. */
-    private String checkEligible(PromoCode promoCode, Long coachProfileId, Long gymId, Long clientProfileId) {
+    /** Why a code was refused. {@code reason} is a stable code for the client
+     *  app to translate (null where the app shows the message as it is);
+     *  {@code message} is the English text. */
+    private record Rejection(String reason, String message) {
+        static Rejection of(String message) { return new Rejection(null, message); }
+    }
+
+    /** The client has no uses of this code left (phase_ap limit). */
+    static final String REASON_PER_CLIENT_LIMIT = "PER_CLIENT_LIMIT";
+
+    /** Null = eligible. */
+    private Rejection checkEligible(PromoCode promoCode, Long coachProfileId, Long gymId, Long clientProfileId) {
         if (!Boolean.TRUE.equals(promoCode.getIsActive())) {
-            return "This promo code is no longer active.";
+            return Rejection.of("This promo code is no longer active.");
         }
         if (promoCode.getExpiresAt() != null && promoCode.getExpiresAt().isBefore(LocalDateTime.now())) {
-            return "This promo code has expired.";
+            return Rejection.of("This promo code has expired.");
         }
         if (promoCode.getScope() == PromoScope.COACH
                 && (coachProfileId == null || !promoCode.getCoach().getId().equals(coachProfileId))) {
-            return "This promo code is not valid for this coach.";
+            return Rejection.of("This promo code is not valid for this coach.");
         }
         if (promoCode.getScope() == PromoScope.GYM
                 && (gymId == null || !promoCode.getGym().getId().equals(gymId))) {
-            return "This promo code is not valid for this gym.";
+            return Rejection.of("This promo code is not valid for this gym.");
         }
         // US-47b — a personal welcome code only its owner can redeem.
         if (promoCode.getScope() == PromoScope.CLIENT
                 && (clientProfileId == null || !promoCode.getOwnerClientProfile().getId().equals(clientProfileId))) {
-            return "This promo code is not valid for your account.";
+            return Rejection.of("This promo code is not valid for your account.");
         }
         // ── Redemption caps ──────────────────────────────────────────────────
         // Correct only while the code row is locked, which redeem() does and
@@ -138,12 +174,12 @@ public class PromoRedemptionServiceImpl implements PromoRedemptionService {
         // redeems the last use a moment later.
         if (Boolean.TRUE.equals(promoCode.getSingleUse())
                 && redemptionRepository.existsByPromoCodeId(promoCode.getId())) {
-            return "This promo code has already been used.";
+            return Rejection.of("This promo code has already been used.");
         }
         if (promoCode.getMaxRedemptions() != null
                 && redemptionRepository.countByPromoCodeId(promoCode.getId())
                    >= promoCode.getMaxRedemptions()) {
-            return "This promo code has reached its redemption limit.";
+            return Rejection.of("This promo code has reached its redemption limit.");
         }
         // Before phase_ap there was no per-client cap at all, so a code that was
         // not single-use could be redeemed by the same client on every booking
@@ -152,9 +188,9 @@ public class PromoRedemptionServiceImpl implements PromoRedemptionService {
         if (clientProfileId != null && promoCode.getMaxPerClient() != null
                 && redemptionRepository.countByPromoCodeIdAndClientId(
                        promoCode.getId(), clientProfileId) >= promoCode.getMaxPerClient()) {
-            return promoCode.getMaxPerClient() == 1
+            return new Rejection(REASON_PER_CLIENT_LIMIT, promoCode.getMaxPerClient() == 1
                     ? "You have already used this promo code."
-                    : "You have used this promo code the maximum number of times.";
+                    : "You have used this promo code the maximum number of times.");
         }
         return null;
     }
@@ -171,7 +207,8 @@ public class PromoRedemptionServiceImpl implements PromoRedemptionService {
                 promoCode.getId(),
                 promoCode.getCode(),
                 redemptionRepository.countByPromoCodeId(promoCode.getId()),
-                redemptionRepository.sumDiscountByPromoCodeId(promoCode.getId())
+                redemptionRepository.sumDiscountByPromoCodeId(promoCode.getId()),
+                redemptionRepository.countReturnedByPromoCodeId(promoCode.getId())
         );
     }
 }

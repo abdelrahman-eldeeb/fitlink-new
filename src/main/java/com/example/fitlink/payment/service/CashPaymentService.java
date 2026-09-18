@@ -51,6 +51,7 @@ public class CashPaymentService {
     private final PenaltyService penaltyService;
     private final LoyaltyPointsService loyaltyPointsService;
     private final PaymentService paymentService;
+    private final com.example.fitlink.promo.service.PromoRedemptionService promoRedemptionService;
 
     /**
      * How long after a session or class ends the money can still be declared
@@ -112,6 +113,9 @@ public class CashPaymentService {
         b.setStatus(BookingStatus.CANCELLED);
         bookingRepository.save(b);
         bookingRepository.flush();
+        // The client's doing: a promo use on it stays spent.
+        promoRedemptionService.cancelledUnpaid(
+                com.example.fitlink.promo.model.PromoContextType.BOOKING, b.getId());
         slotCapacityService.refreshFullFlag(b.getAvailabilitySlot());
 
         // The slot was held and the coach's time was blocked out, so the debt
@@ -151,6 +155,10 @@ public class CashPaymentService {
         r.setPaymentConfirmationStatus(PaymentConfirmationStatus.REJECTED);
         r.setStatus(RegistrationStatus.CANCELLED);
         classRegistrationRepository.save(r);
+        // Spent, and closed, so a later re-taking of this same registration row
+        // starts with no open redemption of its own.
+        promoRedemptionService.cancelledUnpaid(
+                com.example.fitlink.promo.model.PromoContextType.CLASS, r.getId());
 
         // Hand the place back to the class, the same way a cancellation does.
         ClassSchedule schedule = r.getClassSchedule();

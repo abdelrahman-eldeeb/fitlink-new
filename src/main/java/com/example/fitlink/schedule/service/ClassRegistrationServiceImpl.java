@@ -276,6 +276,11 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         // no-show tracking later.
         registration.setStatus(RegistrationStatus.CANCELLED);
         classRegistrationRepository.save(registration);
+        // Same 2-hour boundary as the refund: an early cancel gives a promo
+        // use back, a late one does not (owner decision 2026-09-18).
+        promoRedemptionService.clientCancelled(PromoContextType.CLASS, registration.getId(),
+                java.time.LocalDateTime.of(registration.getClassSchedule().getClassDate(),
+                        registration.getClassSchedule().getStartTime()));
 
         // Give the slot back so another client can take it.
         ClassSchedule classSchedule = registration.getClassSchedule();

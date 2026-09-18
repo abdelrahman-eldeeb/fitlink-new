@@ -79,6 +79,9 @@ public class PromoCodeServiceImpl implements PromoCodeService {
                 .coach(coach)
                 .gym(gym)
                 .expiresAt(request.expiresAt())
+                // The admin's choice (owner decision 2026-09-18); omitted, the
+                // phase_ap default of once per client.
+                .maxPerClient(request.maxPerClient() != null ? request.maxPerClient() : 1)
                 .build());
 
         return toResponse(saved);
@@ -99,6 +102,15 @@ public class PromoCodeServiceImpl implements PromoCodeService {
         return toResponse(promoCodeRepository.save(promoCode));
     }
 
+    @Override
+    @Transactional
+    public PromoCodeResponse updateMaxPerClient(Long promoCodeId, int maxPerClient) {
+        PromoCode promoCode = promoCodeRepository.findById(promoCodeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Promo code not found: " + promoCodeId));
+        promoCode.setMaxPerClient(maxPerClient);
+        return toResponse(promoCodeRepository.save(promoCode));
+    }
+
     private PromoCodeResponse toResponse(PromoCode p) {
         return new PromoCodeResponse(
                 p.getId(),
@@ -112,7 +124,8 @@ public class PromoCodeServiceImpl implements PromoCodeService {
                 p.getGym() != null ? p.getGym().getBusinessName() : null,
                 p.getExpiresAt(),
                 p.getIsActive(),
-                p.getCreatedAt()
+                p.getCreatedAt(),
+                p.getMaxPerClient()
         );
     }
 }

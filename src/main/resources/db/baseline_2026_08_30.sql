@@ -2344,6 +2344,9 @@ CREATE TABLE public.promo_code_redemptions (
     context_id bigint NOT NULL,
     discount_amount numeric(10,2) NOT NULL,
     redeemed_at timestamp without time zone NOT NULL,
+    cancelled_at timestamp without time zone,
+    use_returned boolean DEFAULT false NOT NULL,
+    CONSTRAINT ck_promo_redemptions_returned_when_cancelled CHECK (((NOT use_returned) OR (cancelled_at IS NOT NULL))),
     CONSTRAINT promo_code_redemptions_context_type_check CHECK (((context_type)::text = ANY ((ARRAY['BOOKING'::character varying, 'CLASS'::character varying, 'MEMBERSHIP'::character varying, 'PACKAGE'::character varying])::text[])))
 );
 
@@ -4651,6 +4654,13 @@ CREATE INDEX idx_promo_redemptions_code ON public.promo_code_redemptions USING b
 --
 
 CREATE INDEX idx_promo_redemptions_code_client ON public.promo_code_redemptions USING btree (promo_code_id, client_profile_id);
+
+
+--
+-- Name: idx_promo_redemptions_context; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_promo_redemptions_context ON public.promo_code_redemptions USING btree (context_type, context_id);
 
 
 --

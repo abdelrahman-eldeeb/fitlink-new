@@ -43,7 +43,7 @@ class PromoPercentCapTest {
     @InjectMocks PromoCodeServiceImpl service;
 
     private static CreatePromoCodeRequest platformCode(String discountType, String value) {
-        return new CreatePromoCodeRequest("ZZCAP", discountType, new BigDecimal(value), "PLATFORM", null, null, null);
+        return new CreatePromoCodeRequest("ZZCAP", discountType, new BigDecimal(value), "PLATFORM", null, null, null, null);
     }
 
     private void storesWhatItIsGiven() {

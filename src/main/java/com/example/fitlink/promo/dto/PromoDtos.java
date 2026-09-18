@@ -22,7 +22,18 @@ public final class PromoDtos {
             @NotBlank(message = "Choose a scope.") String scope,
             Long coachProfileId,
             Long gymId,
-            LocalDateTime expiresAt
+            LocalDateTime expiresAt,
+            // How many times one client may use the code. Omitted means 1, the
+            // phase_ap default, so a caller that predates this field still makes
+            // a once-per-client code rather than an unlimited one.
+            @Min(value = 1, message = "Uses per client must be at least 1.") Integer maxPerClient
+    ) {}
+
+    /** The admin changing an existing code's per-client limit. Lowering it below
+     *  what a client has already used just stops their further uses. */
+    public record UpdateMaxPerClientRequest(
+            @NotNull(message = "Enter how many times each client may use this code.")
+            @Min(value = 1, message = "Uses per client must be at least 1.") Integer maxPerClient
     ) {}
 
     public record PromoCodeResponse(
@@ -37,7 +48,9 @@ public final class PromoDtos {
             String gymName,
             LocalDateTime expiresAt,
             Boolean isActive,
-            LocalDateTime createdAt
+            LocalDateTime createdAt,
+            // Null = unlimited (possible only for codes not made in the admin form).
+            Integer maxPerClient
     ) {}
 
     public record ValidatePromoCodeRequest(
@@ -53,13 +66,18 @@ public final class PromoDtos {
             boolean valid,
             BigDecimal discountAmount,
             BigDecimal finalAmount,
-            String message
+            String message,
+            // Set when the client app should show its own translated text rather
+            // than the English message: "PER_CLIENT_LIMIT" (no uses left).
+            String reason
     ) {}
 
     public record PromoUsageStatsResponse(
             Long promoCodeId,
             String code,
+            // Uses still spent; a use a cancellation gave back is not one.
             long redemptionCount,
-            BigDecimal totalDiscountGiven
+            BigDecimal totalDiscountGiven,
+            long usesReturned
     ) {}
 }

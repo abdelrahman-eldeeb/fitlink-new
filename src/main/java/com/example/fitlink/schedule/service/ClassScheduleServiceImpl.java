@@ -51,6 +51,7 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     private final PenaltyService penaltyService;
     private final NotificationService notificationService;
     private final CreditNotifier      creditNotifier;
+    private final com.example.fitlink.promo.service.PromoRedemptionService promoRedemptionService;
 
     @Override
     @Transactional
@@ -248,6 +249,9 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
             if (reg.getStatus() != RegistrationStatus.REGISTERED) continue;
             reg.setStatus(RegistrationStatus.CANCELLED);
             classRegistrationRepository.save(reg);
+            // The gym cancelled, so any promo use comes back (owner decision 2026-09-18).
+            promoRedemptionService.providerCancelled(
+                    com.example.fitlink.promo.model.PromoContextType.CLASS, reg.getId());
 
             // Refund what this place actually cost its holder, not the class's
             // list price. The two part company the moment a promo code, a

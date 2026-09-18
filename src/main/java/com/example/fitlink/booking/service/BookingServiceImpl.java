@@ -467,6 +467,9 @@ public class BookingServiceImpl implements BookingService {
         }
         booking.setStatus(BookingStatus.CANCELLED);
         bookingRepository.save(booking);
+        // A promo use comes back on the same 2-hour boundary as the refund
+        // (owner decision 2026-09-18): early, yes; late, it stays spent.
+        promoRedemptionService.clientCancelled(PromoContextType.BOOKING, bookingId, booking.getScheduledStart());
         Long freedSlotId = booking.getAvailabilitySlot().getId();
         availabilitySlotRepository.unBookByBookingId(bookingId);
         // US-43b — let anyone waiting for this exact slot know it's open again.
@@ -505,6 +508,8 @@ public class BookingServiceImpl implements BookingService {
 
         booking.setStatus(BookingStatus.CANCELLED);
         bookingRepository.save(booking);
+        // Not the client's doing, so any promo use comes back, however late.
+        promoRedemptionService.providerCancelled(PromoContextType.BOOKING, bookingId);
         Long freedSlotId = booking.getAvailabilitySlot().getId();
         availabilitySlotRepository.unBookByBookingId(bookingId);
         eventPublisher.publishEvent(new com.example.fitlink.booking.event.SlotFreedEvent(freedSlotId));

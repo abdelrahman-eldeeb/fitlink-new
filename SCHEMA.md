@@ -663,8 +663,12 @@ with exactly the matching owner column set and the others NULL
 | context_id | bigint | NO | | polymorphic, no FK |
 | discount_amount | numeric(10,2) | NO | | |
 | redeemed_at | timestamp | NO | | |
+| cancelled_at | timestamp | YES | | phase_av — what it paid for was cancelled |
+| use_returned | boolean | NO | false | phase_av — that cancellation gave the use back |
 
-CHECK: `context_type` ∈ BOOKING/CLASS/MEMBERSHIP/PACKAGE.
+CHECK: `context_type` ∈ BOOKING/CLASS/MEMBERSHIP/PACKAGE · `use_returned` only with
+`cancelled_at` set (`ck_promo_redemptions_returned_when_cancelled`). Every promo limit
+counts only rows with `use_returned = false`.
 
 ### loyalty_perks
 | Column | Type | Null | Default | Key |

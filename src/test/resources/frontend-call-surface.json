@@ -245,6 +245,15 @@
  {
   "role": "ADMIN",
   "method": "PATCH",
+  "path": "/api/admin/promo-codes/1/max-per-client",
+  "href": false,
+  "screen": "pages/admin/PromoCodes.tsx",
+  "definedIn": "pages/admin/PromoCodes.tsx",
+  "via": "promoCodesApi.updateMaxPerClient"
+ },
+ {
+  "role": "ADMIN",
+  "method": "PATCH",
   "path": "/api/admin/promo-codes/1/toggle",
   "href": false,
   "screen": "pages/admin/PromoCodes.tsx",
