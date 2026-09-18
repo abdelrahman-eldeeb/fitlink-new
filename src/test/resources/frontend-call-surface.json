@@ -1722,6 +1722,15 @@
  },
  {
   "role": "COACH",
+  "method": "GET",
+  "path": "/api/bookings/1/health-notes",
+  "href": false,
+  "screen": "pages/coach/BookingWorkoutPlan.tsx",
+  "definedIn": "pages/coach/BookingWorkoutPlan.tsx",
+  "via": "healthApi.listNotesForBooking"
+ },
+ {
+  "role": "COACH",
   "method": "PATCH",
   "path": "/api/bookings/1/payment/confirm",
   "href": false,
@@ -1860,8 +1869,8 @@
   "method": "GET",
   "path": "/api/clients/1/health/notes",
   "href": false,
-  "screen": "pages/coach/BookingWorkoutPlan.tsx",
-  "definedIn": "pages/coach/BookingWorkoutPlan.tsx",
+  "screen": "pages/coach/ClientDetail.tsx",
+  "definedIn": "pages/coach/ClientDetail.tsx",
   "via": "healthApi.listNotes"
  },
  {

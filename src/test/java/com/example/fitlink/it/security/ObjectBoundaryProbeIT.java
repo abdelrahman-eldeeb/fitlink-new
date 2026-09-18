@@ -187,10 +187,10 @@ class ObjectBoundaryProbeIT extends IntegrationTestBase {
         assertThat(writeAsStranger).isEqualTo(404);
     }
 
+    // FL-17, owner decision 2026-09-18: only a COMPLETED booking makes the coach
+    // one of the client's providers. See CompletedBookingAccessIT for the rest.
     @Test
-    @org.junit.jupiter.api.Disabled("FL-17 open: a cancelled booking still counts as a relationship "
-            + "(AccessLinkRepository.bookingsBetween). Needs an owner decision before changing who can reach client data.")
-    @DisplayName("PROBE: a coach whose only booking with the client was CANCELLED keeps reading their health notes")
+    @DisplayName("PROBE: a coach whose only booking with the client was CANCELLED cannot read their health notes")
     void cancelledBookingStillGrantsHealthAccess() {
         Long client = fixtures.client();
         jdbc.update("UPDATE client_profiles SET block_coach_inquiries = true WHERE id = ?", client);

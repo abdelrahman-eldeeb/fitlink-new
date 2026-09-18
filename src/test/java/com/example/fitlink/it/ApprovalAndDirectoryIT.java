@@ -25,7 +25,7 @@ class ApprovalAndDirectoryIT extends IntegrationTestBase {
     @Autowired private BookingService bookingService;
 
     private Long clientWithPhone() {
-        Long client = fixtures.client();
+        Long client = fixtures.openClient();
         jdbc.update("UPDATE users SET phone_number = ?, date_of_birth = '1990-01-01' "
                 + "WHERE id = (SELECT user_id FROM client_profiles WHERE id = ?)", PHONE, client);
         return client;
@@ -115,7 +115,7 @@ class ApprovalAndDirectoryIT extends IntegrationTestBase {
     void closedClientAndOthersStayPrivate() {
         Long closed = clientWithPhone();
         jdbc.update("UPDATE client_profiles SET block_coach_inquiries = true WHERE id = ?", closed);
-        Long open = fixtures.client();
+        Long open = fixtures.openClient();
         Long pendingCoach = fixtures.coach();
         pending(pendingCoach);
 
@@ -148,7 +148,7 @@ class ApprovalAndDirectoryIT extends IntegrationTestBase {
     void pendingCoachCannotReachClients() {
         Long coach = fixtures.coach();
         pending(coach);
-        Long client = fixtures.client();
+        Long client = fixtures.openClient();
 
         assertThat(get("/api/clients/search", fixtures.tokenForCoach(coach)).status()).isEqualTo(409);
         var intro = post("/api/coaches/" + coach + "/inquiries", fixtures.tokenForCoach(coach), null,

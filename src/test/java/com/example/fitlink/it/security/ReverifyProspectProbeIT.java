@@ -43,7 +43,7 @@ class ReverifyProspectProbeIT extends IntegrationTestBase {
     @Test
     @DisplayName("PROBE P1: only the three prospect reads open up, only for an approved coach, only GET")
     void prospectRuleIsNarrow() {
-        Long client = fixtures.client(); // block_coach_inquiries defaults to false = open
+        Long client = fixtures.openClient();
         Long userId = jdbc.queryForObject("SELECT user_id FROM client_profiles WHERE id = ?", Long.class, client);
         jdbc.update("UPDATE users SET phone_number='01011112222', date_of_birth='1991-02-03' WHERE id = ?", userId);
         String clientToken = fixtures.tokenForClient(client);

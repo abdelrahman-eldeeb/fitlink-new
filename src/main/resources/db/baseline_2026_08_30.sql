@@ -6,7 +6,8 @@
 -- only — no rows. It has since been regenerated to carry phase_am, phase_an and
 -- phase_ao as well, and hand-patched to carry phase_ap (which adds two columns
 -- and two indexes and no table) and phase_aq (82 foreign-key indexes and
--- nothing else). It creates 80 tables; CI asserts the count after loading it.
+-- nothing else), and later phase_au (client_profiles.block_coach_inquiries
+-- defaults to true). It creates 80 tables; CI asserts the count after loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
 --
@@ -516,7 +517,7 @@ CREATE TABLE public.client_profiles (
     gender character varying(10),
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     credit_balance numeric(10,2) DEFAULT 0 NOT NULL,
-    block_coach_inquiries boolean DEFAULT false NOT NULL,
+    block_coach_inquiries boolean DEFAULT true NOT NULL,
     city character varying(100),
     referral_code character varying(20),
     loyalty_points integer DEFAULT 0 NOT NULL

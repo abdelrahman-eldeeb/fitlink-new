@@ -43,7 +43,7 @@ import java.util.function.LongPredicate;
  *       actually runs — see {@link #AFFILIATED_GYM_COACH_ROUTES}.</li>
  *   <li><b>Client data is reachable by the providers who serve that client,
  *       and no others.</b> Not by role — by relationship. A coach with a
- *       booking or package for this client gets in; the same coach gets nothing
+ *       completed session or a package for this client gets in; the same coach gets nothing
  *       for a stranger. Role alone would mean one compromised coach account
  *       reads every client in the system.</li>
  * </ol>
@@ -459,7 +459,12 @@ public class OwnershipGuard implements HandlerInterceptor {
         if (owner) return true;
 
         if (me.role() == UserRole.COACH) {
-            return accessLinkRepository.bookingsBetween(me.userId(), clientProfileId) > 0
+            // A session counts once it has been run, not when it is booked
+            // (FL-17, owner 2026-09-18): otherwise booking and cancelling at
+            // once opened the client's record to that coach for good. The
+            // upcoming session's own needs — the booking, its plan, its note,
+            // the client's injury notes — are reached by bookingId instead.
+            return accessLinkRepository.completedBookingsBetween(me.userId(), clientProfileId) > 0
                 || accessLinkRepository.packagesBetween(me.userId(), clientProfileId) > 0;
         }
         if (me.role() == UserRole.GYM_MANAGER) {
@@ -487,8 +492,9 @@ public class OwnershipGuard implements HandlerInterceptor {
 
     /**
      * An approved coach, looking at a client who is open to coach inquiries —
-     * the existing "let coaches introduce themselves" setting. A client who
-     * turned that off is reachable only through a real booking or package.
+     * the existing "let coaches introduce themselves" setting. New clients
+     * start with it off (owner, 2026-09-18; phase_au), and a client who has it
+     * off is reachable only through a completed session or a package.
      */
     private boolean mayBrowseProspect(AuthenticatedUser me, long clientProfileId) {
         if (me.role() != UserRole.COACH) return false;

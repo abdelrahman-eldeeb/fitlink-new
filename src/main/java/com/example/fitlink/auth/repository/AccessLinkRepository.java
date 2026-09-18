@@ -37,13 +37,21 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
 
     // ── provider ↔ client relationships ─────────────────────────────────────
 
-    /** A session, past or present, between this coach and this client. */
+    /**
+     * A session this coach has actually run for this client (FL-17, owner
+     * decision 2026-09-18). Upcoming and cancelled bookings do not count: a
+     * booking made and cancelled a minute later used to open the client's
+     * health notes to that coach for good. What a coach needs to prepare an
+     * upcoming session is reached through the booking itself instead — see
+     * {@link #bookingHealthNotesReadableBy}.
+     */
     @Query("""
             SELECT COUNT(b) FROM Booking b
             WHERE b.client.id = :clientProfileId AND b.coach.user.id = :coachUserId
+              AND b.status = com.example.fitlink.booking.model.BookingStatus.COMPLETED
             """)
-    long bookingsBetween(@Param("coachUserId") Long coachUserId,
-                         @Param("clientProfileId") Long clientProfileId);
+    long completedBookingsBetween(@Param("coachUserId") Long coachUserId,
+                                  @Param("clientProfileId") Long clientProfileId);
 
     /** A package the client bought from this coach. Separate from bookings
      *  because a package can be bought before any session is booked, and the
@@ -59,8 +67,8 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
      * Whether this client has actually bought something from this coach — a
      * session or a class place that was not cancelled, or a package. It is what
      * unlocks the client's phone number in the coach's client directory (owner,
-     * 2026-09-18). Deliberately narrower than {@link #bookingsBetween}, which
-     * counts cancelled bookings too.
+     * 2026-09-18). Deliberately wider than {@link #completedBookingsBetween}:
+     * an upcoming booking is already a purchase.
      */
     @Query("""
             SELECT (SELECT COUNT(b) FROM Booking b
@@ -118,6 +126,22 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
                                OR manager.id = :userId)
             """)
     long bookingVisibleTo(@Param("id") Long id, @Param("userId") Long userId);
+
+    /**
+     * Whether this user is the coach of this booking, and it is not cancelled —
+     * the one thing that lets a coach read the client's health notes before a
+     * first session has been run (FL-17). Deliberately narrower than
+     * {@link #bookingVisibleTo}: the gym settles the booking's cash, which is no
+     * reason for it to read the client's medical history, and the client has
+     * their own endpoint for their own notes.
+     */
+    @Query("""
+            SELECT COUNT(b) FROM Booking b
+            WHERE b.id = :bookingId AND b.coach.user.id = :coachUserId
+              AND b.status <> com.example.fitlink.booking.model.BookingStatus.CANCELLED
+            """)
+    long bookingHealthNotesReadableBy(@Param("bookingId") Long bookingId,
+                                      @Param("coachUserId") Long coachUserId);
 
     /** Client, the class's coach, or the gym running it. Gym-led, so the gym
      *  comes off the schedule rather than off the coach's affiliation. */
