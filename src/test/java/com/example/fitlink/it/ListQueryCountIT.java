@@ -65,6 +65,7 @@ class ListQueryCountIT extends IntegrationTestBase {
     private static final long SLACK = 3;
 
     @Autowired private BookingService bookingService;
+    @Autowired private com.example.fitlink.schedule.service.ClassRegistrationService classRegistrationService;
     @Autowired private EntityManagerFactory entityManagerFactory;
 
     private Statistics statistics;
@@ -124,6 +125,57 @@ class ListQueryCountIT extends IntegrationTestBase {
                     .isLessThanOrEqualTo(SLACK);
         } finally {
             org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+    }
+
+    /**
+     * The teaching coach's class roster, over HTTP the way the app reads it.
+     * Each row's flag now also asks whether the client is in a class the
+     * caller teaches (owner, 2026-09-19) — one more query per page, never one
+     * per registrant.
+     */
+    @Test
+    @DisplayName("a class roster's 'can I open this client' flag is asked once per page")
+    void rosterReachabilityDoesNotScaleWithRows() {
+        Long gym = fixtures.gym();
+        Long coachId = fixtures.coach();
+        fixtures.affiliate(coachId, gym);
+        Long classId = fixtures.classSchedule(gym, MANY);
+        jdbc.update("UPDATE class_schedules SET coach_profile_id = ?, coach_assignment_status = 'ACCEPTED' "
+                + "WHERE id = ?", coachId, classId);
+        String token = fixtures.tokenForCoach(coachId);
+
+        register(classId, FEW);
+        long few = countQueries(() -> assertThat(getStatus("/api/classes/" + classId + "/registrations", token))
+                .isEqualTo(200));
+
+        register(classId, MANY - FEW);
+        long many = countQueries(() -> assertThat(getStatus("/api/classes/" + classId + "/registrations", token))
+                .isEqualTo(200));
+
+        // The request runs on the server's thread; the statistics are the
+        // session factory's, so they see it — this proves they did.
+        assertThat(few).isPositive();
+        assertThat(many - few)
+                .as("%d registrants cost %d queries and %d cost %d", FEW, few, MANY, many)
+                .isLessThanOrEqualTo(SLACK);
+    }
+
+    private void register(Long classId, int count) {
+        for (int i = 0; i < count; i++) {
+            Long client = fixtures.client();
+            inTransaction(() -> classRegistrationService.register(classId, client, null, "VISA", null));
+        }
+    }
+
+    private int getStatus(String path, String token) {
+        try {
+            return java.net.http.HttpClient.newHttpClient().send(java.net.http.HttpRequest.newBuilder()
+                            .uri(java.net.URI.create("http://localhost:" + port + path))
+                            .header("Authorization", "Bearer " + token).GET().build(),
+                    java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
         }
     }
 

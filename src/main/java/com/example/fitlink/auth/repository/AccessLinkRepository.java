@@ -77,6 +77,23 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
                                    @Param("clientProfileIds") Collection<Long> clientProfileIds);
 
     /**
+     * A place in a class this coach teaches — the class's coach as it stands
+     * now, so a class reassigned or unassigned stops counting at once (owner,
+     * 2026-09-19). REGISTERED counts as well as ATTENDED: the coach prepares
+     * for the people in front of them, as they do with a package. A cancelled
+     * place, or a FULL attempt that never was one, counts for nothing.
+     */
+    @Query("""
+            SELECT DISTINCT r.client.id FROM ClassRegistration r
+            WHERE r.client.id IN :clientProfileIds
+              AND r.classSchedule.coachProfile.user.id = :coachUserId
+              AND r.status IN (com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED,
+                               com.example.fitlink.schedule.model.RegistrationStatus.ATTENDED)
+            """)
+    List<Long> clientsInClassesTaught(@Param("coachUserId") Long coachUserId,
+                                      @Param("clientProfileIds") Collection<Long> clientProfileIds);
+
+    /**
      * Whether this client has actually bought something from this coach — a
      * session or a class place that was not cancelled, or a package. It is what
      * unlocks the client's phone number in the coach's client directory (owner,
@@ -95,7 +112,8 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
                  + (SELECT COUNT(r) FROM ClassRegistration r
                      WHERE r.client.id = :clientProfileId
                        AND r.classSchedule.coachProfile.user.id = :coachUserId
-                       AND r.status <> com.example.fitlink.schedule.model.RegistrationStatus.CANCELLED)
+                       AND r.status IN (com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED,
+                                        com.example.fitlink.schedule.model.RegistrationStatus.ATTENDED))
             FROM CoachProfile c WHERE c.user.id = :coachUserId
             """)
     Long purchasesFromCoach(@Param("coachUserId") Long coachUserId,
