@@ -77,7 +77,7 @@ public class SuspensionCascadeService {
             if (booking.getStatus() == BookingStatus.CONFIRMED && booking.getScheduledStart().isAfter(now)) {
                 // The coach cancelling the session, as far as a group session's
                 // late canceller is concerned; before this booking is cancelled.
-                lateCancellationFees.onCoachCancellation(booking.getAvailabilitySlot());
+                lateCancellationFees.onCoachSuspension(booking.getAvailabilitySlot());
                 cancelAndRefundBooking(booking);
             }
         }

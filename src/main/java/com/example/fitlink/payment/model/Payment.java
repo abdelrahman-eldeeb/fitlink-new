@@ -122,6 +122,29 @@ public class Payment {
     @Column(name = "released_at")
     private LocalDateTime releasedAt;
 
+    /**
+     * When the coach's / the gym's share left admin credit <b>on its own</b>,
+     * while the other side's waited (phase_ba, owner decision 2026-09-19: a
+     * suspended party's share stays held, the other party's is sendable). The
+     * payment stays HELD until every share with money in it has gone. Null on a
+     * payment sent whole — releasedAt covers both sides then.
+     */
+    @Column(name = "coach_released_at")
+    private LocalDateTime coachReleasedAt;
+
+    @Column(name = "gym_released_at")
+    private LocalDateTime gymReleasedAt;
+
+    /** The coach's share has reached the coach's credit. */
+    public boolean coachShareCredited() {
+        return settlementStatus != SettlementStatus.HELD || coachReleasedAt != null;
+    }
+
+    /** The gym's share has reached the gym's credit. */
+    public boolean gymShareCredited() {
+        return settlementStatus != SettlementStatus.HELD || gymReleasedAt != null;
+    }
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

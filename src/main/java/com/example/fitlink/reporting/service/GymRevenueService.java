@@ -106,11 +106,11 @@ public class GymRevenueService {
         List<TrendBucketUtil.Entry> entries = new ArrayList<>();
         memberships.forEach(m -> entries.add(new TrendBucketUtil.Entry(creditedAt(m), netOfRefund(m, refunded))));
         classPayments.forEach(p -> {
-            if (p.getGymPayoutAmount() != null) entries.add(new TrendBucketUtil.Entry(CoachEarningsService.creditedAt(p), p.getGymPayoutAmount()));
+            if (p.getGymPayoutAmount() != null) entries.add(new TrendBucketUtil.Entry(CoachEarningsService.gymCreditedAt(p), p.getGymPayoutAmount()));
         });
         penalties.forEach(p -> entries.add(new TrendBucketUtil.Entry(p.getPaidAt(), p.getAmount())));
         gymPayouts.forEach(p -> {
-            if (p.getGymPayoutAmount() != null) entries.add(new TrendBucketUtil.Entry(CoachEarningsService.creditedAt(p), p.getGymPayoutAmount()));
+            if (p.getGymPayoutAmount() != null) entries.add(new TrendBucketUtil.Entry(CoachEarningsService.gymCreditedAt(p), p.getGymPayoutAmount()));
         });
         List<TrendPoint> trend = TrendBucketUtil.bucket(period, entries);
 

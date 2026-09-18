@@ -36,10 +36,12 @@ import java.util.Optional;
  * (ClassSchedule's counter AND ClassRegistration's row) that must stay in
  * sync - if one save failed, we'd end up with a wrong slot count.
  *
- * There is at most ONE ClassRegistration row per (class, client) pair -
- * enforced by a DB unique constraint - so every path below looks up any
- * existing row first and reuses it instead of inserting a fresh one,
- * rather than ever having two rows for the same client/class.
+ * There is at most ONE live (not CANCELLED) ClassRegistration row per
+ * (class, client) pair - enforced by a partial unique index (phase_ba). A
+ * cancelled place is never reused: a client who takes the class again gets a
+ * new row, so the new place has its own payment, QR code and promo use, and
+ * cancelling it refunds that payment and nothing of the old one. Reusing the
+ * cancelled row is what used to record no payment for the second place.
  */
 @Service
 @RequiredArgsConstructor
@@ -81,13 +83,18 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         // Nor with a suspended gym (owner rule 2026-09-18).
         SuspensionGate.requireSellable(classSchedule.getGym());
 
+        // Only a live row can come back here: a CANCELLED place is history and
+        // is left alone (a new place is a new row). A FULL row is just a failed
+        // attempt with no money on it, so it is the one row that gets reused.
         Optional<ClassRegistration> existing = classRegistrationRepository
-                .findByClassScheduleIdAndClientId(classScheduleId, clientProfileId);
+                .findLiveByClassScheduleIdAndClientId(classScheduleId, clientProfileId);
 
-        // Only an ACTIVE registration blocks a second attempt - a client
-        // with a CANCELLED or FULL row from before is free to try again.
         if (existing.filter(r -> r.getStatus() == RegistrationStatus.REGISTERED).isPresent()) {
             throw new ConflictException("Client is already registered for this class.");
+        }
+        if (existing.filter(r -> r.getStatus() == RegistrationStatus.ATTENDED).isPresent()) {
+            // Used to flip back to REGISTERED on the paid row with no new payment.
+            throw new ConflictException("Client has already attended this class.");
         }
 
         // Can't overlap a 1-on-1 session or another class already registered for.
@@ -101,9 +108,8 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
 
         if (classSchedule.getAvailableSlots() <= 0) {
             // Record the failed attempt as FULL instead of just throwing
-            // with nothing persisted - reuse the existing row for this
-            // client+class pair if one exists (the unique constraint only
-            // allows one), otherwise create it fresh.
+            // with nothing persisted - reuse an earlier FULL attempt for this
+            // client+class pair if there is one, otherwise create it fresh.
             ClassRegistration attempt = existing.orElseGet(() -> ClassRegistration.builder()
                     .classSchedule(classSchedule)
                     .client(client)
@@ -240,7 +246,7 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
     @Transactional
     public void cancel(Long classScheduleId, Long clientProfileId) {
         ClassRegistration registration = classRegistrationRepository
-                .findByClassScheduleIdAndClientId(classScheduleId, clientProfileId)
+                .findLiveByClassScheduleIdAndClientId(classScheduleId, clientProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Registration not found."));
 
         if (registration.getStatus() != RegistrationStatus.REGISTERED) {
@@ -308,7 +314,7 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
     @Transactional
     public void markAttended(Long classScheduleId, Long clientProfileId) {
         ClassRegistration registration = classRegistrationRepository
-                .findByClassScheduleIdAndClientId(classScheduleId, clientProfileId)
+                .findLiveByClassScheduleIdAndClientId(classScheduleId, clientProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Registration not found."));
 
         if (registration.getStatus() != RegistrationStatus.REGISTERED) {

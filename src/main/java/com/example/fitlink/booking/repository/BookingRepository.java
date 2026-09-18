@@ -54,6 +54,18 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
      *  cancel's kept half hangs off a cancelled one (LateCancellationFees). */
     List<Booking> findByAvailabilitySlotId(Long availabilitySlotId);
 
+    /** How many other bookings on the slot are still on (CONFIRMED or
+     *  COMPLETED) — zero means the one being cancelled is the last
+     *  (LateCancellationFees.onCoachCancellation). A query, so it reads the
+     *  rows as committed rather than whatever this transaction has loaded. */
+    @Query("""
+            SELECT COUNT(b) FROM Booking b
+            WHERE b.availabilitySlot.id = :slotId AND b.id <> :exceptBookingId
+              AND b.status IN (com.example.fitlink.booking.model.BookingStatus.CONFIRMED,
+                               com.example.fitlink.booking.model.BookingStatus.COMPLETED)
+            """)
+    long countStillOnSlotExcept(@Param("slotId") Long slotId, @Param("exceptBookingId") Long exceptBookingId);
+
     /** Guards the same client taking two seats on one group slot. */
     @Query("""
             SELECT CASE WHEN COUNT(b) > 0 THEN true ELSE false END

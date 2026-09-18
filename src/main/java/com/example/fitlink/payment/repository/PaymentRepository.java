@@ -42,8 +42,53 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
              WHERE p.id = :id
                AND p.settlementStatus = com.example.fitlink.payment.model.SettlementStatus.HELD
                AND p.status = com.example.fitlink.payment.model.PaymentStatus.COMPLETED
+               AND p.coachReleasedAt IS NULL AND p.gymReleasedAt IS NULL
             """)
     int claimForRelease(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+    /**
+     * Claim just the coach's share of a held payment — the gym's is waiting
+     * (its gym is suspended) or already went (owner decision 2026-09-19). The
+     * same one-caller-wins guard as claimForRelease, per share: the predicate
+     * {@code coach_released_at IS NULL} is decided in the statement that sets
+     * it. If the gym has nothing left waiting, this is the last share and the
+     * payment becomes RELEASED in the same statement, so there is no moment
+     * where both shares are out and the payment still says HELD. Native because
+     * the CASE reads the other share's column as the row is updated.
+     */
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = """
+            UPDATE payments
+               SET coach_released_at = :now,
+                   settlement_status = CASE WHEN COALESCE(gym_payout_amount, 0) = 0 OR gym_released_at IS NOT NULL
+                                            THEN 'RELEASED' ELSE settlement_status END,
+                   released_at       = CASE WHEN COALESCE(gym_payout_amount, 0) = 0 OR gym_released_at IS NOT NULL
+                                            THEN :now ELSE released_at END
+             WHERE id = :id AND settlement_status = 'HELD' AND status = 'COMPLETED'
+               AND coach_released_at IS NULL
+            """, nativeQuery = true)
+    int claimCoachShareForRelease(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+    /** The gym's share on its own — the mirror of claimCoachShareForRelease. */
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = """
+            UPDATE payments
+               SET gym_released_at   = :now,
+                   settlement_status = CASE WHEN COALESCE(coach_payout_amount, 0) = 0 OR coach_released_at IS NOT NULL
+                                            THEN 'RELEASED' ELSE settlement_status END,
+                   released_at       = CASE WHEN COALESCE(coach_payout_amount, 0) = 0 OR coach_released_at IS NOT NULL
+                                            THEN :now ELSE released_at END
+             WHERE id = :id AND settlement_status = 'HELD' AND status = 'COMPLETED'
+               AND gym_released_at IS NULL
+            """, nativeQuery = true)
+    int claimGymShareForRelease(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+    /** A payment, locked for the rest of the transaction — admin's Send takes
+     *  it first, so it decides and pays on the row as it is, not as it was
+     *  before a refund that committed a moment earlier. */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Payment p WHERE p.id = :id")
+    Optional<Payment> findByIdForUpdate(@Param("id") Long id);
 
     /**
      * The three refund finders, but taking a row lock first.
@@ -102,13 +147,18 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     // it arrived — released_at, or paid_at for money that never waited (cash,
     // and payments settled before holding existed, which have no released_at).
     // The waiting money is shown on its own, by QrPayoutService.waitingFor….
+    //
+    // Per share (phase_ba): a payment still HELD can have one side's share
+    // already sent on its own, while the other side is suspended. The coach
+    // queries count the coach's share once coach_released_at is set, dated by
+    // it; the gym queries the same with gym_released_at.
 
     /** US-29a — a coach's direct (non-package) session earnings. */
     @Query("""
             SELECT p FROM Payment p
             WHERE p.booking.coach.id = :coachId AND p.status = 'COMPLETED'
-              AND p.settlementStatus <> com.example.fitlink.payment.model.SettlementStatus.HELD
-              AND COALESCE(p.releasedAt, p.paidAt) >= :since
+              AND (p.settlementStatus <> com.example.fitlink.payment.model.SettlementStatus.HELD OR p.coachReleasedAt IS NOT NULL)
+              AND COALESCE(p.coachReleasedAt, p.releasedAt, p.paidAt) >= :since
             """)
     List<Payment> findCreditedSessionPaymentsByCoachIdSince(@Param("coachId") Long coachId,
                                                             @Param("since") LocalDateTime since);
@@ -118,8 +168,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query("""
             SELECT p FROM Payment p
             WHERE p.clientPackage.coach.id = :coachId AND p.status = 'COMPLETED'
-              AND p.settlementStatus <> com.example.fitlink.payment.model.SettlementStatus.HELD
-              AND COALESCE(p.releasedAt, p.paidAt) >= :since
+              AND (p.settlementStatus <> com.example.fitlink.payment.model.SettlementStatus.HELD OR p.coachReleasedAt IS NOT NULL)
+              AND COALESCE(p.coachReleasedAt, p.releasedAt, p.paidAt) >= :since
             """)
     List<Payment> findCreditedPackagePaymentsByCoachIdSince(@Param("coachId") Long coachId,
                                                             @Param("since") LocalDateTime since);
@@ -128,8 +178,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query("""
             SELECT p FROM Payment p
             WHERE p.classRegistration.classSchedule.coachProfile.id = :coachId AND p.status = 'COMPLETED'
-              AND p.settlementStatus <> com.example.fitlink.payment.model.SettlementStatus.HELD
-              AND COALESCE(p.releasedAt, p.paidAt) >= :since
+              AND (p.settlementStatus <> com.example.fitlink.payment.model.SettlementStatus.HELD OR p.coachReleasedAt IS NOT NULL)
+              AND COALESCE(p.coachReleasedAt, p.releasedAt, p.paidAt) >= :since
             """)
     List<Payment> findCreditedClassPaymentsByCoachIdSince(@Param("coachId") Long coachId,
                                                           @Param("since") LocalDateTime since);
@@ -138,8 +188,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query("""
             SELECT p FROM Payment p
             WHERE p.booking.coach.affiliatedGym.id = :gymId AND p.status = 'COMPLETED'
-              AND p.settlementStatus <> com.example.fitlink.payment.model.SettlementStatus.HELD
-              AND COALESCE(p.releasedAt, p.paidAt) >= :since
+              AND (p.settlementStatus <> com.example.fitlink.payment.model.SettlementStatus.HELD OR p.gymReleasedAt IS NOT NULL)
+              AND COALESCE(p.gymReleasedAt, p.releasedAt, p.paidAt) >= :since
             """)
     List<Payment> findCreditedSessionPaymentsByGymIdSince(@Param("gymId") Long gymId,
                                                           @Param("since") LocalDateTime since);
@@ -148,8 +198,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query("""
             SELECT p FROM Payment p
             WHERE p.clientPackage.coach.affiliatedGym.id = :gymId AND p.status = 'COMPLETED'
-              AND p.settlementStatus <> com.example.fitlink.payment.model.SettlementStatus.HELD
-              AND COALESCE(p.releasedAt, p.paidAt) >= :since
+              AND (p.settlementStatus <> com.example.fitlink.payment.model.SettlementStatus.HELD OR p.gymReleasedAt IS NOT NULL)
+              AND COALESCE(p.gymReleasedAt, p.releasedAt, p.paidAt) >= :since
             """)
     List<Payment> findCreditedPackagePaymentsByGymIdSince(@Param("gymId") Long gymId,
                                                           @Param("since") LocalDateTime since);
@@ -158,8 +208,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query("""
             SELECT p FROM Payment p
             WHERE p.classRegistration.classSchedule.gym.id = :gymId AND p.status = 'COMPLETED'
-              AND p.settlementStatus <> com.example.fitlink.payment.model.SettlementStatus.HELD
-              AND COALESCE(p.releasedAt, p.paidAt) >= :since
+              AND (p.settlementStatus <> com.example.fitlink.payment.model.SettlementStatus.HELD OR p.gymReleasedAt IS NOT NULL)
+              AND COALESCE(p.gymReleasedAt, p.releasedAt, p.paidAt) >= :since
             """)
     List<Payment> findCreditedClassPaymentsByGymIdSince(@Param("gymId") Long gymId,
                                                         @Param("since") LocalDateTime since);
@@ -182,7 +232,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     /** The payout queue narrowed to one coach — the rows whose split
      *  QrPayoutService would credit to them: their own sessions and packages,
-     *  and classes they are staffed onto. Every join is LEFT: a payment has only
+     *  and classes they are staffed onto, while their share has not gone. Every join is LEFT: a payment has only
      *  one of the three sources, and an inner join on any of them drops the
      *  other two. */
     @Query("""
@@ -192,6 +242,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
             LEFT JOIN p.clientPackage cp      LEFT JOIN cp.coach pc
             WHERE p.settlementStatus = com.example.fitlink.payment.model.SettlementStatus.HELD
               AND p.status = com.example.fitlink.payment.model.PaymentStatus.COMPLETED
+              AND p.coachReleasedAt IS NULL
               AND (bc.id = :coachId OR sc.id = :coachId OR pc.id = :coachId)
             ORDER BY p.paidAt
             """)
@@ -207,6 +258,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
             LEFT JOIN p.clientPackage cp      LEFT JOIN cp.coach pc         LEFT JOIN pc.affiliatedGym pg
             WHERE p.settlementStatus = com.example.fitlink.payment.model.SettlementStatus.HELD
               AND p.status = com.example.fitlink.payment.model.PaymentStatus.COMPLETED
+              AND p.gymReleasedAt IS NULL
               AND (bg.id = :gymId OR sg.id = :gymId OR pg.id = :gymId)
             ORDER BY p.paidAt
             """)

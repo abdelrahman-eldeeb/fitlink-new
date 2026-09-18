@@ -142,7 +142,14 @@ public class ClassScheduleController {
     @GetMapping("/api/classes/{classScheduleId}/registrations")
     @Transactional(readOnly = true)
     public ResponseEntity<List<ClassRegistrantResponse>> listRegistrants(@PathVariable Long classScheduleId) {
-        var registrations = classRegistrationRepository.findByClassScheduleId(classScheduleId);
+        var all = classRegistrationRepository.findByClassScheduleId(classScheduleId);
+        // A client who cancelled and took the class again has a row per place
+        // (phase_ba): the roster shows their latest, not the ones given up.
+        var latest = new java.util.HashMap<Long, Long>();
+        all.forEach(r -> latest.merge(r.getClient().getId(), r.getId(), Math::max));
+        var registrations = all.stream()
+                .filter(r -> r.getId().equals(latest.get(r.getClient().getId())))
+                .toList();
         // A place still on shows the phone; only an attended one opens the
         // client's profile to the gym (owner, 2026-09-18). The coach teaching
         // the class reaches a place still on as well (owner, 2026-09-19).

@@ -7,7 +7,10 @@
 -- phase_ao as well, and hand-patched to carry phase_ap (which adds two columns
 -- and two indexes and no table) and phase_aq (82 foreign-key indexes and
 -- nothing else), and later phase_au (client_profiles.block_coach_inquiries
--- defaults to true) and phase_bb (qr_scan_events accepts CLIENT_IN_DEBT). It creates 80 tables; CI asserts the count after loading it.
+-- defaults to true), phase_ay (promo_code_clients), phase_ba (payments.coach_released_at /
+-- gym_released_at; class_registrations unique only while not CANCELLED) and
+-- phase_bb (qr_scan_events accepts CLIENT_IN_DEBT). It creates 81 tables; CI
+-- asserts the count after loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
 --
@@ -2212,6 +2215,8 @@ CREATE TABLE public.payments (
     class_registration_id bigint,
     settlement_status character varying(12) DEFAULT 'RELEASED'::character varying NOT NULL,
     released_at timestamp without time zone,
+    coach_released_at timestamp without time zone,
+    gym_released_at timestamp without time zone,
     CONSTRAINT chk_payments_coach_payout_amount CHECK ((coach_payout_amount >= (0)::numeric)),
     CONSTRAINT chk_payments_payer_type CHECK (((payer_type)::text = ANY ((ARRAY['CLIENT'::character varying, 'COACH'::character varying, 'GYM'::character varying])::text[]))),
     CONSTRAINT chk_payments_purpose CHECK (((purpose)::text = ANY ((ARRAY['BOOKING'::character varying, 'PENALTY'::character varying, 'PACKAGE'::character varying, 'CLASS'::character varying])::text[]))),
@@ -4118,14 +4123,6 @@ ALTER TABLE ONLY public.template_exercises
 
 
 --
--- Name: class_registrations uq_class_registrations_schedule_client; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.class_registrations
-    ADD CONSTRAINT uq_class_registrations_schedule_client UNIQUE (class_schedule_id, client_profile_id);
-
-
---
 -- Name: client_profiles uq_client_profiles_referral_code; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4785,6 +4782,13 @@ CREATE INDEX idx_workout_templates_coach ON public.workout_templates USING btree
 --
 
 CREATE UNIQUE INDEX uq_bookings_slot_client ON public.bookings USING btree (availability_slot_id, client_profile_id) WHERE ((status)::text <> 'CANCELLED'::text);
+
+
+--
+-- Name: uq_class_registrations_schedule_client_live; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_class_registrations_schedule_client_live ON public.class_registrations USING btree (class_schedule_id, client_profile_id) WHERE ((status)::text <> 'CANCELLED'::text);
 
 
 --
