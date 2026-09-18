@@ -39,6 +39,7 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
     private final NotificationService        notificationService;
     private final LoyaltyPointsService       loyaltyPointsService;
     private final EarningsCreditService      earningsCreditService;
+    private final com.example.fitlink.auth.web.ClientContact clientContact;
 
     /** Completes CreditNotifier's "... was added to your My Credit balance
      *  after <reason>". */
@@ -125,8 +126,7 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
     @Override
     @Transactional(readOnly = true)
     public List<GymMembershipPurchaseResponse> listPendingPaymentsForGym(Long gymId) {
-        return clientMembershipRepository.findPendingPaymentByGymId(gymId).stream()
-                .map(this::toGymResponse).toList();
+        return toGymResponses(clientMembershipRepository.findPendingPaymentByGymId(gymId));
     }
 
     @Override
@@ -200,10 +200,16 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
     @Override
     @Transactional(readOnly = true)
     public List<GymMembershipPurchaseResponse> listForGym(Long gymId) {
-        return clientMembershipRepository.findByGymId(gymId).stream().map(this::toGymResponse).toList();
+        return toGymResponses(clientMembershipRepository.findByGymId(gymId));
     }
 
-    private GymMembershipPurchaseResponse toGymResponse(ClientMembership m) {
+    /** Whose profile the gym may open is asked once for the whole list. */
+    private List<GymMembershipPurchaseResponse> toGymResponses(List<ClientMembership> memberships) {
+        var reachable = clientContact.reachable(memberships.stream().map(m -> m.getClient().getId()).toList());
+        return memberships.stream().map(m -> toGymResponse(m, reachable)).toList();
+    }
+
+    private GymMembershipPurchaseResponse toGymResponse(ClientMembership m, java.util.Set<Long> reachable) {
         return new GymMembershipPurchaseResponse(
                 m.getId(),
                 m.getClient().getId(),
@@ -213,7 +219,8 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
                 m.getStartsAt(),
                 m.getExpiresAt(),
                 m.getPricePaid(),
-                m.getPurchasedAt()
+                m.getPurchasedAt(),
+                reachable.contains(m.getClient().getId())
         );
     }
 

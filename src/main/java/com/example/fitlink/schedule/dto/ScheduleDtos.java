@@ -78,7 +78,10 @@ public final class ScheduleDtos {
             Long registrationId,
             Long clientProfileId,
             String clientFullName,
+            /** Null once the place is cancelled. */
             String clientPhoneNumber,
-            String status
+            String status,
+            /** Whether the caller's link to this client's profile will open. */
+            Boolean clientProfileReachable
     ) {}
 }

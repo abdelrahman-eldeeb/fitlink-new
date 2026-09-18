@@ -448,32 +448,61 @@ public class OwnershipGuard implements HandlerInterceptor {
     /**
      * The client themselves, or a provider who actually serves them.
      *
-     * <p>Short-circuited so the common case — a client reading their own data —
-     * costs one lookup, and a provider's costs at most a handful. The
-     * relationship queries run in the order they are most likely to hit.
+     * <p>Public because a response has to be able to say whether its client
+     * link will open ({@link ClientContact}) — the rule is this one, not a copy.
      */
-    private boolean mayReachClient(AuthenticatedUser me, long clientProfileId) {
-        boolean owner = clientProfileRepository.findById(clientProfileId)
-                .map(p -> p.getUser().getId().equals(me.userId()))
-                .orElse(false);
-        if (owner) return true;
+    public boolean mayReachClient(AuthenticatedUser me, long clientProfileId) {
+        return reachableClients(me, java.util.List.of(clientProfileId)).contains(clientProfileId);
+    }
 
+    /**
+     * Which of these clients {@code me} may reach — {@link #mayReachClient} for
+     * a whole page of rows, at a fixed number of queries however long the page.
+     *
+     * <ul>
+     *   <li><b>Client:</b> themselves only.</li>
+     *   <li><b>Coach:</b> a session they have run (COMPLETED), or a package
+     *       bought from them that was not turned down or refunded in full.
+     *       Nothing reached through their gym: its memberships, classes and
+     *       colleagues' sessions are the gym's, not theirs.</li>
+     *   <li><b>Gym manager:</b> the same rule (owner, 2026-09-18) — a session
+     *       with one of its coaches once COMPLETED, a class place once
+     *       ATTENDED, a membership while it is a real purchase.</li>
+     * </ul>
+     * Something still to come shows the phone on that booking or roster row,
+     * and nothing more; something cancelled counts for nothing.
+     */
+    public java.util.Set<Long> reachableClients(AuthenticatedUser me, java.util.Collection<Long> clientProfileIds) {
+        java.util.Set<Long> ids = new java.util.HashSet<>(clientProfileIds);
+        ids.remove(null);
+        java.util.Set<Long> reachable = new java.util.HashSet<>();
+        if (ids.isEmpty()) return reachable;
+        if (me.isAdmin()) return ids;
+
+        if (me.role() == UserRole.CLIENT) {
+            clientProfileRepository.findByUserId(me.userId())
+                    .map(p -> p.getId())
+                    .filter(ids::contains)
+                    .ifPresent(reachable::add);
+            return reachable;
+        }
         if (me.role() == UserRole.COACH) {
             // A session counts once it has been run, not when it is booked
             // (FL-17, owner 2026-09-18): otherwise booking and cancelling at
             // once opened the client's record to that coach for good. The
             // upcoming session's own needs — the booking, its plan, its note,
             // the client's injury notes — are reached by bookingId instead.
-            return accessLinkRepository.completedBookingsBetween(me.userId(), clientProfileId) > 0
-                || accessLinkRepository.packagesBetween(me.userId(), clientProfileId) > 0;
+            reachable.addAll(accessLinkRepository.clientsWithCompletedBookings(me.userId(), ids));
+            reachable.addAll(accessLinkRepository.clientsWithPackages(me.userId(), ids));
+            return reachable;
         }
         if (me.role() == UserRole.GYM_MANAGER) {
-            return accessLinkRepository.membershipsAtGym(me.userId(), clientProfileId) > 0
-                || accessLinkRepository.classRegistrationsAtGym(me.userId(), clientProfileId) > 0
-                || accessLinkRepository.bookingsAtGym(me.userId(), clientProfileId) > 0;
+            reachable.addAll(accessLinkRepository.clientsWithMembershipsAtGym(me.userId(), ids));
+            reachable.addAll(accessLinkRepository.clientsWithCompletedBookingsAtGym(me.userId(), ids));
+            reachable.addAll(accessLinkRepository.clientsWithAttendedClassesAtGym(me.userId(), ids));
         }
-        // Another client. Never.
-        return false;
+        // Another role reaches no client. Never.
+        return reachable;
     }
 
     /**
