@@ -113,6 +113,7 @@ public final class UserDtos {
      *  old singular previousCoachId/trainsAtGymId pairs were dropped in phase O. */
     public record UpdateClientProfileRequest(
             String gender,
+            /** Null leaves the client's current setting untouched. */
             Boolean blockCoachInquiries,
             String city,
             /** Replace-all: whatever is sent becomes the client's full list.

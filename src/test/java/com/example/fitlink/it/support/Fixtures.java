@@ -85,12 +85,29 @@ public class Fixtures {
                           Long coachProfileId, Long coachUserId,
                           Long slotId, Long bookingId, Long paymentId) {}
 
+    /** A client as sign-up makes one: closed to coach inquiries (phase_au). */
     @Transactional
     public Long client() {
+        return client(true);
+    }
+
+    /**
+     * A client who chose to be open to coach inquiries — the only kind that
+     * appears in the coach directory, and whose profile, health notes and
+     * progress an approved coach may read before working with them. Explicit,
+     * so a test about prospects cannot pass or fail on what the default is.
+     */
+    @Transactional
+    public Long openClient() {
+        return client(false);
+    }
+
+    private Long client(boolean blockCoachInquiries) {
         User user = userRepository.save(user(UserRole.CLIENT, "client"));
         return clientProfileRepository.save(ClientProfile.builder()
                 .user(user)
                 .creditBalance(BigDecimal.ZERO)
+                .blockCoachInquiries(blockCoachInquiries)
                 .build()).getId();
     }
 

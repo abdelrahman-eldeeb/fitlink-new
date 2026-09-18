@@ -202,6 +202,9 @@ public final class RolePolicy {
             rule("PATCH /api/bookings/*/complete", COACH),
             rule("PUT /api/bookings/*/session-note", COACH),
             rule("GET /api/bookings/*/session-note", COACH),
+            // The plan editor's injury warning for an upcoming session (FL-17);
+            // the controller narrows it to that booking's own coach.
+            rule("GET /api/bookings/*/health-notes", COACH),
             rule("GET /api/bookings/*/workout-plan", CLIENT_OR_COACH),
             rule("GET /api/bookings/*/workout-log", CLIENT_OR_COACH),
             rule("PATCH /api/bookings/*/cancel", CLIENT),

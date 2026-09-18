@@ -55,10 +55,13 @@ public class ClientProfile {
     private BigDecimal creditBalance = BigDecimal.ZERO;
 
     /** Client-side toggle — when true, coaches can no longer send this
-     *  client a CoachInquiry. */
+     *  client a CoachInquiry, and a coach who has not worked with them cannot
+     *  read their profile, health notes or progress (OwnershipGuard.
+     *  mayBrowseProspect). True for a new client: being open is the client's
+     *  choice, not a side effect of signing up (owner, 2026-09-18; phase_au). */
     @Column(name = "block_coach_inquiries", nullable = false)
     @Builder.Default
-    private Boolean blockCoachInquiries = false;
+    private Boolean blockCoachInquiries = true;
 
     /** US-25a — fitness goals picked from the same specialty list coaches
      *  are tagged with, so recommendations can match on shared specialty. */

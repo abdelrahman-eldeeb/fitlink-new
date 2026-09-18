@@ -110,7 +110,12 @@ public class UserServiceImpl implements UserService {
                 .orElseThrow(() -> new ResourceNotFoundException("Client profile not found for user " + userId));
 
         profile.setGender(request.gender());
-        profile.setBlockCoachInquiries(request.blockCoachInquiries());
+        // Null leaves the setting as it is, like the training background
+        // below. Writing it through failed the NOT NULL column with a 500 —
+        // and "open" is never a safe thing to guess.
+        if (request.blockCoachInquiries() != null) {
+            profile.setBlockCoachInquiries(request.blockCoachInquiries());
+        }
         profile.setCity(request.city());
 
         clientProfileRepository.save(profile);
