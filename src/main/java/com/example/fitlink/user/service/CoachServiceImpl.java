@@ -59,7 +59,10 @@ public class CoachServiceImpl implements CoachService {
     @Override
     @Transactional(readOnly = true)
     public CoachProfileResponse getByCoachProfileId(Long coachProfileId) {
-        return toResponse(findCoach(coachProfileId));
+        CoachProfile coach = findCoach(coachProfileId);
+        // A client opening a suspended or unapproved coach by link finds nobody.
+        com.example.fitlink.common.util.Discoverability.requireVisible(coach);
+        return toResponse(coach);
     }
 
     @Override
@@ -92,8 +95,12 @@ public class CoachServiceImpl implements CoachService {
     @Override
     @Transactional(readOnly = true)
     public List<CoachProfileResponse> listByGym(Long gymId) {
+        // The gym's own roster keeps everyone; a client's view of the gym page
+        // shows only coaches they could find anyway (Discoverability).
+        boolean listedOnly = com.example.fitlink.common.util.Discoverability.viewerSeesListedOnly();
         return coachProfileRepository.findByAffiliatedGymId(gymId)
                 .stream()
+                .filter(c -> !listedOnly || com.example.fitlink.common.util.Discoverability.listed(c))
                 .sorted(Comparator.comparing(c -> c.getUser().getFullName()))
                 .map(this::toResponse)
                 .toList();

@@ -19,10 +19,13 @@ public interface GymRepository extends JpaRepository<Gym, Long> {
      *  free-text name search (OR) - see CoachProfileRepository.search for
      *  the same split. classTypeId matches gyms that have at least one
      *  active class of that session type, the same "does this profile
-     *  offer X" EXISTS pattern used for coach specialties. */
+     *  offer X" EXISTS pattern used for coach specialties. Approved and not
+     *  suspended only (Discoverability): gym search and the public directory. */
     @Query("""
             SELECT DISTINCT g FROM Gym g
+            JOIN g.manager m
             WHERE g.approvalStatus = 'APPROVED'
+              AND m.status <> 'SUSPENDED'
               AND (:search = '' OR LOWER(g.businessName) LIKE :namePattern)
               AND (:cityPattern IS NULL OR LOWER(g.city) LIKE :cityPattern)
               AND (

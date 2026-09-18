@@ -1099,6 +1099,16 @@ doesn't own could not follow it.
 
 ---
 
+## QR scan log (outcome values)
+
+The QR tables (`qr_credentials`, `qr_scan_events`, created by phase_ai) are
+described in SECURITY-QR.md rather than here. One constraint is worth naming:
+
+- `qr_scan_events.outcome` — CHECK `ck_qr_scan_outcome`: VALID, EXPIRED,
+  ALREADY_USED, REVOKED, INVALID, NOT_AUTHORIZED, RATE_LIMITED, and (phase_bb)
+  CLIENT_IN_DEBT — a real code presented to the right coach or gym, refused
+  because the client holding it owes FitLink money. The code stays live.
+
 ## Relationship Summary
 
 - `users` is the root identity; `client_profiles` and `coach_profiles` each 1:1 extend a

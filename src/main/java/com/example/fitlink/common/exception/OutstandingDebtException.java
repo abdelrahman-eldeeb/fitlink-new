@@ -3,7 +3,7 @@ package com.example.fitlink.common.exception;
 import java.math.BigDecimal;
 
 /**
- * A client who owes money tried to book or buy something (owner rule
+ * A client who owes money tried to book, buy or use something (owner rule
  * 2026-09-18, round 2). Still a 409, but answered with the error code
  * {@code OUTSTANDING_DEBT} rather than {@code CONFLICT}, so the app can tell
  * this refusal apart from every other conflict and show its own translated
@@ -17,6 +17,6 @@ public class OutstandingDebtException extends ConflictException {
 
     public OutstandingDebtException(BigDecimal owed) {
         super("You owe FitLink EGP " + owed + " from an unpaid cash payment or a late-cancellation fee. "
-                + "Pay it off on My Credit before you book or buy anything else.");
+                + "Pay it off on My Credit before you book, buy or use anything else.");
     }
 }

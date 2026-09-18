@@ -38,6 +38,7 @@ public class QrVerificationService {
     private final QrAuditService auditService;
     private final UserRepository userRepository;
     private final QrTokenService tokenService;
+    private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
 
     /**
      * @param scanned what the in-app camera read: a {@link QrPayload}. Anything
@@ -79,6 +80,19 @@ public class QrVerificationService {
             auditService.record(verification.credential(), verification.outcome(), scannerUserId,
                     clientIp, userAgent, verification.detail());
             return refusalFor(verification.outcome());
+        }
+
+        // A client who owes FitLink money uses nothing they hold until it is
+        // paid (owner rule 2026-09-19) — membership entry, a package visit, a
+        // booked session or class place alike. Asked only now, after the code
+        // proved real and the scanner proved a party, so nobody else learns the
+        // client is in debt. Not counted towards the lockout, and the code is
+        // left live: it works again the moment the debt is cleared.
+        QrCredential presented = verification.credential();
+        if (presented.getSubject() != null && clientDebtGuard.userOwes(presented.getSubject().getId())) {
+            auditService.record(presented, QrScanOutcome.CLIENT_IN_DEBT, scannerUserId, clientIp,
+                    userAgent, "Holder has an unpaid balance");
+            return refusalFor(QrScanOutcome.CLIENT_IN_DEBT);
         }
 
         // Consumption and settlement share one transaction: if the money cannot
@@ -145,6 +159,9 @@ public class QrVerificationService {
             case NOT_AUTHORIZED -> VerifyResponse.refused("NOT_AUTHORIZED", "QR CODE NOT AUTHORIZED");
             case RATE_LIMITED   -> VerifyResponse.refused("TOO_MANY_ATTEMPTS",
                                         "Too many attempts. Wait a moment and try again.");
+            case CLIENT_IN_DEBT -> VerifyResponse.refused("CLIENT_IN_DEBT",
+                                        "This client owes FitLink money. They need to pay it in the app "
+                                        + "before this code can be used.");
             default             -> VerifyResponse.refused("INVALID", "INVALID QR CODE");
         };
     }

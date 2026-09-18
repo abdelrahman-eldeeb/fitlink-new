@@ -30,11 +30,14 @@ public interface CoachProfileRepository extends JpaRepository<CoachProfile, Long
      * Passing the pattern from Java (not inside JPQL CONCAT) avoids
      * Hibernate 6 issues with LOWER(CONCAT(...)) in LIKE expressions.
      * Explicit JOIN on user avoids implicit path traversal bugs in LIKE.
+     * Approved and not suspended only (Discoverability) — this is every
+     * client's coach search, and recommendations run on it too.
      */
     @Query("""
             SELECT DISTINCT c FROM CoachProfile c
             JOIN c.user u
             WHERE c.approvalStatus = 'APPROVED'
+              AND u.status <> 'SUSPENDED'
               AND (:search = '' OR LOWER(u.fullName) LIKE :namePattern)
               AND (:cityPattern IS NULL OR LOWER(c.city) LIKE :cityPattern)
               AND (

@@ -42,6 +42,7 @@ public class QrHolderController {
     private final ClientPackageRepository clientPackageRepository;
     private final ClientPackageService clientPackageService;
     private final AuthSessionRepository authSessionRepository;
+    private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
 
     /** Everything currently live for this user, newest first. */
     @GetMapping("/api/users/{userId}/qr")
@@ -87,6 +88,8 @@ public class QrHolderController {
         if (Boolean.FALSE.equals(membership.getMembershipTier().getIsActive())) {
             throw new ConflictException("This membership tier is no longer available.");
         }
+        // No gym entry while the client owes money (owner rule 2026-09-19).
+        clientDebtGuard.requireNoDebtForUser(userId);
 
         var issued = credentialService.issueMembershipEntry(membership, device(me));
         return ResponseEntity.ok(toResponse(issued.credential(), userId));
@@ -114,6 +117,7 @@ public class QrHolderController {
             throw new ConflictException("This package does not belong to you.");
         }
         clientPackageService.requireScannable(clientPackageId);
+        clientDebtGuard.requireNoDebtForUser(userId);
 
         var issued = credentialService.issuePackagePass(clientPackage, device(me));
         return ResponseEntity.ok(toResponse(issued.credential(), userId));
@@ -164,6 +168,9 @@ public class QrHolderController {
                 || QrCredentialService.deviceBindingBroken(credential)) {
             throw new ConflictException("This QR code is no longer valid. Refresh to get a new one.");
         }
+        // A session or class code already held is not shown while the client
+        // owes money; the scanner would refuse it anyway (QrVerificationService).
+        clientDebtGuard.requireNoDebtForUser(userId);
         byte[] png = imageService.pngFor(credentialService.rawTokenFor(credential), size);
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore().mustRevalidate())

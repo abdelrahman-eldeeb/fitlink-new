@@ -136,7 +136,12 @@ public class CoachPackageServiceImpl implements CoachPackageService {
     @Override
     @Transactional(readOnly = true)
     public List<CoachPackageResponse> listGymUsePackages(Long gymId) {
-        return coachPackageRepository.findActiveInPersonByGymId(gymId).stream().map(this::toResponse).toList();
+        // A client is not offered a suspended or unapproved coach's packages;
+        // the gym's own screens still list them (Discoverability).
+        boolean listedOnly = com.example.fitlink.common.util.Discoverability.viewerSeesListedOnly();
+        return coachPackageRepository.findActiveInPersonByGymId(gymId).stream()
+                .filter(p -> !listedOnly || com.example.fitlink.common.util.Discoverability.listed(p.getCoach()))
+                .map(this::toResponse).toList();
     }
 
     @Override

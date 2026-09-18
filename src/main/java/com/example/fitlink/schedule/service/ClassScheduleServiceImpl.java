@@ -117,6 +117,8 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
         // Today's already-finished classes are excluded by the time comparison,
         // so "upcoming" means still to come rather than merely not yesterday.
         LocalTime fromTime = fromDate.isEqual(LocalDate.now()) ? LocalTime.now() : LocalTime.MIN;
+        // A suspended or unapproved gym's timetable is not found by a client.
+        gymRepository.findById(gymId).ifPresent(com.example.fitlink.common.util.Discoverability::requireVisible);
         return classScheduleRepository
                 .findByGymIdAndClassDateGreaterThanEqualOrderByClassDateAscStartTimeAsc(
                         gymId, fromDate, fromTime)
@@ -189,7 +191,9 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     @Override
     @Transactional(readOnly = true)
     public ClassScheduleResponse getById(Long classScheduleId) {
-        return toResponse(findSchedule(classScheduleId));
+        ClassSchedule schedule = findSchedule(classScheduleId);
+        com.example.fitlink.common.util.Discoverability.requireVisible(schedule.getGym());
+        return toResponse(schedule);
     }
 
     @Override
