@@ -96,7 +96,16 @@ public final class BookingDtos {
              *  affiliated coach happens on that gym's floor, so the client gets a
              *  way through to it. Null for an independent coach. */
             Long coachGymId,
-            String coachGymName
+            String coachGymName,
+            /** The client's phone, for this booking's coach and the coach's gym
+             *  only, while the booking is CONFIRMED or COMPLETED — gone once it
+             *  is cancelled (owner, 2026-09-18). Null for everyone else. */
+            String clientPhoneNumber,
+            /** Whether the caller's link to this client's profile will open.
+             *  An upcoming booking alone does not open it — only a completed
+             *  session, a package or (for a gym) a membership or attended class
+             *  does (OwnershipGuard.reachableClients). */
+            Boolean clientProfileReachable
     ) {
     }
 

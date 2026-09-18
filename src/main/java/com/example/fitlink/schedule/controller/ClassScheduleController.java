@@ -24,6 +24,7 @@ public class ClassScheduleController {
     private final ClassRegistrationService classRegistrationService;
     private final ClassRegistrationRepository classRegistrationRepository;
     private final SessionOwnership sessionOwnership;
+    private final com.example.fitlink.auth.web.ClientContact clientContact;
 
     @PostMapping("/api/gyms/{gymId}/classes")
     public ResponseEntity<ClassScheduleResponse> createClass(
@@ -141,14 +142,19 @@ public class ClassScheduleController {
     @GetMapping("/api/classes/{classScheduleId}/registrations")
     @Transactional(readOnly = true)
     public ResponseEntity<List<ClassRegistrantResponse>> listRegistrants(@PathVariable Long classScheduleId) {
-        List<ClassRegistrantResponse> result =
-                classRegistrationRepository.findByClassScheduleId(classScheduleId).stream()
+        var registrations = classRegistrationRepository.findByClassScheduleId(classScheduleId);
+        // A place still on shows the phone; only an attended one opens the
+        // client's profile to the gym (owner, 2026-09-18).
+        var reachable = clientContact.reachable(
+                registrations.stream().map(r -> r.getClient().getId()).toList());
+        List<ClassRegistrantResponse> result = registrations.stream()
                         .map(r -> new ClassRegistrantResponse(
                                 r.getId(),
                                 r.getClient().getId(),
                                 r.getClient().getUser().getFullName(),
-                                r.getClient().getUser().getPhoneNumber(),
-                                String.valueOf(r.getStatus())
+                                clientContact.phoneOnClassPlace(r),
+                                String.valueOf(r.getStatus()),
+                                reachable.contains(r.getClient().getId())
                         ))
                         .toList();
         return ResponseEntity.ok(result);

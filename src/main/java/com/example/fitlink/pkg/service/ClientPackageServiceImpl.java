@@ -48,6 +48,7 @@ public class ClientPackageServiceImpl implements ClientPackageService {
     private final LoyaltyPointsService    loyaltyPointsService;
     private final PaymentService          paymentService;
     private final com.example.fitlink.qr.repository.QrCredentialRepository qrCredentialRepository;
+    private final com.example.fitlink.auth.web.ClientContact clientContact;
 
     @Override
     @Transactional
@@ -266,7 +267,9 @@ public class ClientPackageServiceImpl implements ClientPackageService {
     @Override
     @Transactional(readOnly = true)
     public List<CoachPackageClientResponse> listForCoach(Long coachProfileId) {
-        return clientPackageRepository.findByCoachId(coachProfileId).stream().map(p -> new CoachPackageClientResponse(
+        var sold = clientPackageRepository.findByCoachId(coachProfileId);
+        var reachable = clientContact.reachable(sold.stream().map(p -> p.getClient().getId()).toList());
+        return sold.stream().map(p -> new CoachPackageClientResponse(
                 p.getId(),
                 p.getClient().getId(),
                 p.getClient().getUser().getFullName(),
@@ -276,7 +279,8 @@ public class ClientPackageServiceImpl implements ClientPackageService {
                 p.getCoachPackage().getSessionCount(),
                 p.getSessionsRemaining(),
                 p.getExpiresAt(),
-                p.getPurchasedAt()
+                p.getPurchasedAt(),
+                reachable.contains(p.getClient().getId())
         )).toList();
     }
 

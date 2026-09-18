@@ -5,6 +5,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
+import java.util.List;
+
 /**
  * Answers the two questions OwnershipGuard cannot read off a URL.
  *
@@ -36,6 +39,11 @@ import org.springframework.data.repository.query.Param;
 public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
 
     // ── provider ↔ client relationships ─────────────────────────────────────
+    //
+    // Each of these answers for a set of clients at once, so a list that says
+    // row by row whether its client link will open asks once per page, not
+    // once per row (OwnershipGuard.reachableClients). A single check is a set
+    // of one.
 
     /**
      * A session this coach has actually run for this client (FL-17, owner
@@ -46,28 +54,33 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
      * {@link #bookingHealthNotesReadableBy}.
      */
     @Query("""
-            SELECT COUNT(b) FROM Booking b
-            WHERE b.client.id = :clientProfileId AND b.coach.user.id = :coachUserId
+            SELECT DISTINCT b.client.id FROM Booking b
+            WHERE b.client.id IN :clientProfileIds AND b.coach.user.id = :coachUserId
               AND b.status = com.example.fitlink.booking.model.BookingStatus.COMPLETED
             """)
-    long completedBookingsBetween(@Param("coachUserId") Long coachUserId,
-                                  @Param("clientProfileId") Long clientProfileId);
+    List<Long> clientsWithCompletedBookings(@Param("coachUserId") Long coachUserId,
+                                            @Param("clientProfileIds") Collection<Long> clientProfileIds);
 
     /** A package the client bought from this coach. Separate from bookings
      *  because a package can be bought before any session is booked, and the
-     *  coach needs the client's details to plan it. */
+     *  coach needs the client's details to plan it. Only a real purchase: a
+     *  cash sale the coach turned down, or one refunded in full, is no
+     *  relationship (owner, 2026-09-18 — nothing cancelled counts). */
     @Query("""
-            SELECT COUNT(p) FROM ClientPackage p
-            WHERE p.client.id = :clientProfileId AND p.coach.user.id = :coachUserId
+            SELECT DISTINCT p.client.id FROM ClientPackage p
+            WHERE p.client.id IN :clientProfileIds AND p.coach.user.id = :coachUserId
+              AND p.paymentConfirmationStatus <> com.example.fitlink.common.model.PaymentConfirmationStatus.REJECTED
+              AND NOT EXISTS (SELECT d FROM Dispute d WHERE d.clientPackage = p
+                               AND d.refundIssued = true AND d.refundAmount >= p.pricePaid)
             """)
-    long packagesBetween(@Param("coachUserId") Long coachUserId,
-                         @Param("clientProfileId") Long clientProfileId);
+    List<Long> clientsWithPackages(@Param("coachUserId") Long coachUserId,
+                                   @Param("clientProfileIds") Collection<Long> clientProfileIds);
 
     /**
      * Whether this client has actually bought something from this coach — a
      * session or a class place that was not cancelled, or a package. It is what
      * unlocks the client's phone number in the coach's client directory (owner,
-     * 2026-09-18). Deliberately wider than {@link #completedBookingsBetween}:
+     * 2026-09-18). Deliberately wider than {@link #clientsWithCompletedBookings}:
      * an upcoming booking is already a purchase.
      */
     @Query("""
@@ -75,7 +88,10 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
                      WHERE b.client.id = :clientProfileId AND b.coach.user.id = :coachUserId
                        AND b.status <> com.example.fitlink.booking.model.BookingStatus.CANCELLED)
                  + (SELECT COUNT(p) FROM ClientPackage p
-                     WHERE p.client.id = :clientProfileId AND p.coach.user.id = :coachUserId)
+                     WHERE p.client.id = :clientProfileId AND p.coach.user.id = :coachUserId
+                       AND p.paymentConfirmationStatus <> com.example.fitlink.common.model.PaymentConfirmationStatus.REJECTED
+                       AND NOT EXISTS (SELECT d FROM Dispute d WHERE d.clientPackage = p
+                                        AND d.refundIssued = true AND d.refundAmount >= p.pricePaid))
                  + (SELECT COUNT(r) FROM ClassRegistration r
                      WHERE r.client.id = :clientProfileId
                        AND r.classSchedule.coachProfile.user.id = :coachUserId
@@ -85,32 +101,73 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
     Long purchasesFromCoach(@Param("coachUserId") Long coachUserId,
                             @Param("clientProfileId") Long clientProfileId);
 
-    /** A membership at a gym this person manages. */
+    /**
+     * A membership at a gym this person manages, while it is a real purchase —
+     * not a cash sale the gym turned down, not one refunded in full through a
+     * dispute. Like a package: bought is enough, used or not.
+     */
     @Query("""
-            SELECT COUNT(m) FROM ClientMembership m
-            WHERE m.client.id = :clientProfileId AND m.gym.manager.id = :managerUserId
+            SELECT DISTINCT m.client.id FROM ClientMembership m
+            WHERE m.client.id IN :clientProfileIds AND m.gym.manager.id = :managerUserId
+              AND m.paymentConfirmationStatus <> com.example.fitlink.common.model.PaymentConfirmationStatus.REJECTED
+              AND NOT EXISTS (SELECT d FROM Dispute d WHERE d.clientMembership = m
+                               AND d.refundIssued = true AND d.refundAmount >= m.pricePaid)
             """)
-    long membershipsAtGym(@Param("managerUserId") Long managerUserId,
-                          @Param("clientProfileId") Long clientProfileId);
+    List<Long> clientsWithMembershipsAtGym(@Param("managerUserId") Long managerUserId,
+                                           @Param("clientProfileIds") Collection<Long> clientProfileIds);
 
-    /** A place in one of this gym's classes. */
+    /** A place in one of this gym's classes that the client actually attended
+     *  — the class counterpart of {@link #clientsWithCompletedBookingsAtGym} (owner,
+     *  2026-09-18). A place still to come shows the phone on the roster row
+     *  only; a cancelled one counts for nothing. */
     @Query("""
-            SELECT COUNT(r) FROM ClassRegistration r
-            WHERE r.client.id = :clientProfileId
+            SELECT DISTINCT r.client.id FROM ClassRegistration r
+            WHERE r.client.id IN :clientProfileIds
               AND r.classSchedule.gym.manager.id = :managerUserId
+              AND r.status = com.example.fitlink.schedule.model.RegistrationStatus.ATTENDED
             """)
-    long classRegistrationsAtGym(@Param("managerUserId") Long managerUserId,
-                                 @Param("clientProfileId") Long clientProfileId);
+    List<Long> clientsWithAttendedClassesAtGym(@Param("managerUserId") Long managerUserId,
+                                               @Param("clientProfileIds") Collection<Long> clientProfileIds);
 
-    /** A session run by one of this gym's affiliated coaches — the gym desk
-     *  settles those, so it has to be able to see them. */
+    /** A session one of this gym's affiliated coaches has run — the gym desk
+     *  settles those, so the gym stands where the coach does: the same
+     *  completed-only rule as {@link #clientsWithCompletedBookings} (owner,
+     *  2026-09-18). */
     @Query("""
-            SELECT COUNT(b) FROM Booking b
-            WHERE b.client.id = :clientProfileId
+            SELECT DISTINCT b.client.id FROM Booking b
+            WHERE b.client.id IN :clientProfileIds
               AND b.coach.affiliatedGym.manager.id = :managerUserId
+              AND b.status = com.example.fitlink.booking.model.BookingStatus.COMPLETED
             """)
-    long bookingsAtGym(@Param("managerUserId") Long managerUserId,
-                       @Param("clientProfileId") Long clientProfileId);
+    List<Long> clientsWithCompletedBookingsAtGym(@Param("managerUserId") Long managerUserId,
+                                                 @Param("clientProfileIds") Collection<Long> clientProfileIds);
+
+    /**
+     * Whether this client has bought something at this gym — a session with
+     * one of its coaches or a class place, either still on or already done,
+     * or a real membership. The gym's version of {@link #purchasesFromCoach}:
+     * it unlocks the phone number in the client directory, and a purchase that
+     * was cancelled takes it away again.
+     */
+    @Query("""
+            SELECT (SELECT COUNT(b) FROM Booking b
+                     WHERE b.client.id = :clientProfileId
+                       AND b.coach.affiliatedGym.manager.id = :managerUserId
+                       AND b.status <> com.example.fitlink.booking.model.BookingStatus.CANCELLED)
+                 + (SELECT COUNT(r) FROM ClassRegistration r
+                     WHERE r.client.id = :clientProfileId
+                       AND r.classSchedule.gym.manager.id = :managerUserId
+                       AND r.status IN (com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED,
+                                        com.example.fitlink.schedule.model.RegistrationStatus.ATTENDED))
+                 + (SELECT COUNT(m) FROM ClientMembership m
+                     WHERE m.client.id = :clientProfileId AND m.gym.manager.id = :managerUserId
+                       AND m.paymentConfirmationStatus <> com.example.fitlink.common.model.PaymentConfirmationStatus.REJECTED
+                       AND NOT EXISTS (SELECT d FROM Dispute d WHERE d.clientMembership = m
+                                        AND d.refundIssued = true AND d.refundAmount >= m.pricePaid))
+            FROM User u WHERE u.id = :managerUserId
+            """)
+    Long purchasesAtGym(@Param("managerUserId") Long managerUserId,
+                        @Param("clientProfileId") Long clientProfileId);
 
     // ── "is this record one of mine?" ───────────────────────────────────────
 
