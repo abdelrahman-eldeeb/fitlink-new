@@ -1,6 +1,12 @@
 package com.example.fitlink.it;
 
 import com.example.fitlink.auth.repository.AuthSessionRepository;
+import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.payment.service.PaymentService;
+import com.example.fitlink.qr.service.QrPayoutService;
+import com.example.fitlink.reporting.model.ReportPeriod;
+import com.example.fitlink.reporting.service.CoachEarningsService;
+import com.example.fitlink.reporting.service.GymRevenueService;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.gym.repository.GymRepository;
 import com.example.fitlink.it.support.Fixtures;
@@ -22,6 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -29,8 +36,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Owner rule, 2026-09-18 (round 2, decision B): no suspended coach or gym is
  * paid out of admin credit. Send money is refused while the payee is
  * suspended, the money stays HELD — not refunded, not lost — and becomes
- * sendable again the moment they are reinstated. Admin's queue and the other
- * party's "Waiting to be paid out" say why: PAYEE_SUSPENDED.
+ * sendable again the moment they are reinstated. Admin's queue and the
+ * suspended party's "Waiting to be paid out" say why: PAYEE_SUSPENDED.
+ *
+ * <p>Owner rule, 2026-09-19: a payment split between a coach and a gym is two
+ * shares. With one side suspended, Send pays the other side's share on its own;
+ * the suspended side's stays HELD and sends after reinstatement. Each share is
+ * sent exactly once, and counts as earnings/revenue from the day it is sent.
  *
  * <p>The session here is marked COMPLETED after the scan so that the coach's
  * suspension cascade, which cancels and refunds <em>upcoming</em> bookings,
@@ -48,6 +60,11 @@ class SuspendedPayeeSendIT extends IntegrationTestBase {
     @Autowired private MembershipTierRepository membershipTierRepository;
     @Autowired private ClientMembershipRepository membershipRepository;
     @Autowired private AuthSessionRepository authSessionRepository;
+    @Autowired private QrPayoutService payoutService;
+    @Autowired private com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+    @Autowired private PaymentService paymentService;
+    @Autowired private CoachEarningsService coachEarningsService;
+    @Autowired private GymRevenueService gymRevenueService;
 
     private Long gymId;
     private Long coachId;
@@ -116,6 +133,35 @@ class SuspendedPayeeSendIT extends IntegrationTestBase {
         return body.substring(at, end);
     }
 
+    /**
+     * The coach's "Waiting to be paid out", as JSON. Read through the service
+     * rather than the endpoint: a suspended account cannot sign in, and what
+     * it would see once reinstated is the point.
+     */
+    private String coachWaiting() {
+        return json(payoutService.waitingForCoach(coachId));
+    }
+
+    private String gymWaiting() {
+        return json(payoutService.waitingForGym(gymId));
+    }
+
+    private String json(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private BigDecimal coachEarnings() {
+        return inTransaction(() -> coachEarningsService.getEarnings(coachId, ReportPeriod.ALL)).totalEarnings();
+    }
+
+    private BigDecimal gymRevenue() {
+        return inTransaction(() -> gymRevenueService.getRevenue(gymId, ReportPeriod.ALL)).coachRevenueShare();
+    }
+
     private BigDecimal gymBalance() {
         return jdbc.queryForObject("SELECT credit_balance FROM gyms WHERE id = ?", BigDecimal.class, gymId);
     }
@@ -135,46 +181,137 @@ class SuspendedPayeeSendIT extends IntegrationTestBase {
     // ── session payouts ──────────────────────────────────────────────────
 
     @Test
-    @DisplayName("coach suspended: Send is refused and the money stays held; reinstated, it sends")
-    void suspendedCoachIsNotPaidUntilReinstated() {
+    @DisplayName("coach suspended: Send pays the gym its share now; the coach's waits and sends once reinstated")
+    void suspendedCoachsShareWaitsTheGymsDoesNot() {
         assertThat(queueRow()).contains("\"status\":\"READY\"");
 
         assertThat(suspend(coachUser())).isEqualTo(200);
 
-        assertThat(queueRow()).contains("\"status\":\"PAYEE_SUSPENDED\"").contains("\"readyToSend\":false");
-        HttpReply refused = sendPayment();
-        assertThat(refused.status()).isEqualTo(409);
-        assertThat(refused.body()).contains("suspended");
-        assertNothingMoved();
-        // The gym on the same payment sees why its share is waiting.
-        assertThat(getAs(fixtures.tokenForGymManager(gymId), "/api/gyms/" + gymId + "/payouts/waiting").body())
-                .contains("\"status\":\"PAYEE_SUSPENDED\"");
+        assertThat(queueRow()).contains("\"status\":\"READY\"").contains("\"readyToSend\":true")
+                .contains("\"coachStatus\":\"PAYEE_SUSPENDED\"").contains("\"gymStatus\":\"READY\"");
+        assertThat(coachWaiting()).contains("\"status\":\"PAYEE_SUSPENDED\"");
+        assertThat(gymWaiting()).contains("\"status\":\"READY\"");
+
+        HttpReply sent = sendPayment();
+        assertThat(sent.status()).isEqualTo(200);
+        assertThat(sent.body()).contains("\"total\":90.00").contains("\"gymStatus\":\"SENT\"")
+                .contains("\"coachStatus\":\"PAYEE_SUSPENDED\"");
+        assertThat(gymBalance()).isEqualByComparingTo("90.00");
+        assertThat(fixtures.coachBalance(coachId)).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(fixtures.platformBalance()).as("the coach's share is still held").isEqualByComparingTo("210.00");
+        assertThat(settlement()).isEqualTo("COMPLETED/HELD");
+
+        // What is left is the suspended coach's share, and only that.
+        assertThat(queueRow()).contains("\"status\":\"PAYEE_SUSPENDED\"").contains("\"readyToSend\":false")
+                .contains("\"total\":210.00").contains("\"gymStatus\":\"SENT\"");
+        assertThat(gymWaiting()).as("the gym has been paid").doesNotContain("\"id\":" + session.paymentId() + ",");
+        assertThat(coachWaiting()).contains("\"status\":\"PAYEE_SUSPENDED\"").contains("\"amount\":210.00");
+        HttpReply again = sendPayment();
+        assertThat(again.status()).as("nothing more to send while the coach is suspended").isEqualTo(409);
+        assertThat(again.body()).contains("suspended");
+        assertThat(gymBalance()).as("not paid twice").isEqualByComparingTo("90.00");
+        // Revenue counts the gym's share now it has arrived; earnings do not count the coach's yet.
+        assertThat(gymRevenue()).isEqualByComparingTo("90.00");
+        assertThat(coachEarnings()).isEqualByComparingTo(BigDecimal.ZERO);
 
         assertThat(reinstate(coachUser())).isEqualTo(200);
 
-        assertThat(queueRow()).contains("\"status\":\"READY\"");
-        assertThat(sendPayment().status()).isEqualTo(200);
+        assertThat(queueRow()).contains("\"status\":\"READY\"").contains("\"coachStatus\":\"READY\"");
+        HttpReply rest = sendPayment();
+        assertThat(rest.status()).isEqualTo(200);
+        assertThat(rest.body()).contains("\"total\":210.00");
         assertThat(fixtures.coachBalance(coachId)).isEqualByComparingTo("210.00");
         assertThat(gymBalance()).isEqualByComparingTo("90.00");
         assertThat(fixtures.platformBalance()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(settlement()).isEqualTo("COMPLETED/RELEASED");
+        assertThat(getAs(admin, "/api/admin/payouts").body()).doesNotContain("\"id\":" + session.paymentId() + ",");
+        assertThat(sendPayment().status()).isEqualTo(409);
+        assertThat(coachEarnings()).isEqualByComparingTo("210.00");
+        assertThat(gymRevenue()).as("the gym's share counted once").isEqualByComparingTo("90.00");
     }
 
     @Test
-    @DisplayName("gym suspended: Send is refused and the money stays held; reinstated, it sends")
-    void suspendedGymIsNotPaidUntilReinstated() {
+    @DisplayName("gym suspended: Send pays the coach now; the gym's share waits and sends once reinstated")
+    void suspendedGymsShareWaitsTheCoachsDoesNot() {
+        assertThat(suspend(gymManager())).isEqualTo(200);
+
+        assertThat(queueRow()).contains("\"readyToSend\":true").contains("\"gymStatus\":\"PAYEE_SUSPENDED\"");
+        assertThat(gymWaiting()).contains("\"status\":\"PAYEE_SUSPENDED\"");
+        assertThat(coachWaiting()).contains("\"status\":\"READY\"");
+        assertThat(sendPayment().status()).isEqualTo(200);
+        assertThat(fixtures.coachBalance(coachId)).isEqualByComparingTo("210.00");
+        assertThat(gymBalance()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(fixtures.platformBalance()).isEqualByComparingTo("90.00");
+        assertThat(sendPayment().status()).isEqualTo(409);
+        assertThat(coachEarnings()).isEqualByComparingTo("210.00");
+        assertThat(gymRevenue()).isEqualByComparingTo(BigDecimal.ZERO);
+
+        assertThat(reinstate(gymManager())).isEqualTo(200);
+
+        assertThat(sendPayment().status()).isEqualTo(200);
+        assertThat(fixtures.coachBalance(coachId)).as("the coach is not paid again").isEqualByComparingTo("210.00");
+        assertThat(gymBalance()).isEqualByComparingTo("90.00");
+        assertThat(fixtures.platformBalance()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(settlement()).isEqualTo("COMPLETED/RELEASED");
+        assertThat(gymRevenue()).isEqualByComparingTo("90.00");
+    }
+
+    @Test
+    @DisplayName("both suspended: nothing is sent")
+    void bothSuspendedSendsNothing() {
+        assertThat(suspend(coachUser())).isEqualTo(200);
         assertThat(suspend(gymManager())).isEqualTo(200);
 
         assertThat(queueRow()).contains("\"status\":\"PAYEE_SUSPENDED\"").contains("\"readyToSend\":false");
         assertThat(sendPayment().status()).isEqualTo(409);
         assertNothingMoved();
-        assertThat(getAs(fixtures.tokenForCoach(coachId), "/api/coaches/" + coachId + "/payouts/waiting").body())
-                .contains("\"status\":\"PAYEE_SUSPENDED\"");
+    }
 
-        assertThat(reinstate(gymManager())).isEqualTo(200);
+    /**
+     * Five Sends at once with the coach suspended: the gym's share goes out
+     * once. Then, reinstated, five more: the coach's goes out once. Each share
+     * is claimed by a conditional UPDATE, so exactly one caller wins it.
+     */
+    @Test
+    @DisplayName("Send pressed five times at once, before and after reinstatement: each share is paid exactly once")
+    void concurrentSendsPayEachShareOnce() {
+        assertThat(suspend(coachUser())).isEqualTo(200);
+        List<Attempt<Object>> first = race(5, () -> inTransaction(() -> payoutService.sendPayment(session.paymentId(), null)));
+        assertThat(first.stream().filter(Attempt::succeeded).count()).as("%s", first).isEqualTo(1);
+        assertThat(first.stream().filter(a -> !a.succeeded()).allMatch(a -> a.error() instanceof ConflictException))
+                .as("%s", first).isTrue();
+        assertThat(gymBalance()).isEqualByComparingTo("90.00");
+        assertThat(fixtures.platformBalance()).isEqualByComparingTo("210.00");
 
-        assertThat(sendPayment().status()).isEqualTo(200);
+        assertThat(reinstate(coachUser())).isEqualTo(200);
+        List<Attempt<Object>> second = race(5, () -> inTransaction(() -> payoutService.sendPayment(session.paymentId(), null)));
+        assertThat(second.stream().filter(Attempt::succeeded).count()).as("%s", second).isEqualTo(1);
         assertThat(fixtures.coachBalance(coachId)).isEqualByComparingTo("210.00");
         assertThat(gymBalance()).isEqualByComparingTo("90.00");
+        assertThat(fixtures.platformBalance()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(settlement()).isEqualTo("COMPLETED/RELEASED");
+    }
+
+    /**
+     * A full refund after the gym was paid its share but while the coach's
+     * still waits: each share comes back from where it actually is — the
+     * gym's off the gym, the coach's out of admin credit.
+     */
+    @Test
+    @DisplayName("a refund after one share was sent takes each share back from where it is")
+    void refundAfterOneShareSentComesFromTheRightPlaces() {
+        assertThat(suspend(coachUser())).isEqualTo(200);
+        assertThat(sendPayment().status()).isEqualTo(200);
+
+        BigDecimal refunded = inTransaction(() -> paymentService.refundPortionOfSessionPayment(
+                bookingRepository.findById(session.bookingId()).orElseThrow(), new BigDecimal("100")));
+
+        assertThat(refunded).isEqualByComparingTo(PRICE);
+        assertThat(gymBalance()).as("the gym's share came back off the gym").isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(fixtures.platformBalance()).as("the coach's share came out of escrow").isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(fixtures.coachBalance(coachId)).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(settlement()).startsWith("REFUNDED");
+        assertThat(gymRevenue()).isEqualByComparingTo(BigDecimal.ZERO);
     }
 
     @Test
@@ -189,13 +326,21 @@ class SuspendedPayeeSendIT extends IntegrationTestBase {
 
         assertThat(suspend(coachUser())).isEqualTo(200);
 
+        // The gym's part of the kept half is not the suspended coach's: it goes now.
+        assertThat(queueRow()).contains("\"status\":\"LATE_CANCELLATION\"")
+                .contains("\"coachStatus\":\"PAYEE_SUSPENDED\"").contains("\"gymStatus\":\"LATE_CANCELLATION\"");
+        assertThat(sendPayment().status()).isEqualTo(200);
+        assertThat(gymBalance()).isEqualByComparingTo("45.00");
         assertThat(queueRow()).contains("\"status\":\"PAYEE_SUSPENDED\"");
         assertThat(sendPayment().status()).isEqualTo(409);
         assertThat(settlement()).isEqualTo("COMPLETED/HELD");
+        assertThat(fixtures.coachBalance(coachId)).isEqualByComparingTo(BigDecimal.ZERO);
 
         assertThat(reinstate(coachUser())).isEqualTo(200);
         assertThat(sendPayment().status()).isEqualTo(200);
         assertThat(fixtures.coachBalance(coachId)).isEqualByComparingTo("105.00");
+        assertThat(gymBalance()).isEqualByComparingTo("45.00");
+        assertThat(fixtures.platformBalance()).isEqualByComparingTo(BigDecimal.ZERO);
     }
 
     // ── membership payouts ───────────────────────────────────────────────

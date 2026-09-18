@@ -12,12 +12,20 @@ import java.util.Optional;
 
 public interface ClassRegistrationRepository extends JpaRepository<ClassRegistration, Long> {
 
+    /**
+     * The client's place on this class that is not CANCELLED — REGISTERED,
+     * ATTENDED or a FULL attempt. At most one, by
+     * {@code uq_class_registrations_schedule_client_live} (phase_ba). A
+     * cancelled place is history and is never handed back out: taking the
+     * class again is a new row, with its own payment, code and promo use.
+     */
     @Query("""
             SELECT r FROM ClassRegistration r
             WHERE r.classSchedule.id = :classScheduleId
               AND r.client.id        = :clientProfileId
+              AND r.status <> com.example.fitlink.schedule.model.RegistrationStatus.CANCELLED
             """)
-    Optional<ClassRegistration> findByClassScheduleIdAndClientId(
+    Optional<ClassRegistration> findLiveByClassScheduleIdAndClientId(
             @Param("classScheduleId") Long classScheduleId,
             @Param("clientProfileId") Long clientProfileId);
 

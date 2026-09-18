@@ -128,6 +128,13 @@ public final class QrDtos {
      * @param readyToSend  status == READY; the server re-checks on send anyway
      * @param scannedByName who scanned the code — the booked coach or gym when
      *                     READY, the stray scanner otherwise
+     * @param total        what is still held — both shares, or the one left
+     *                     after the other was sent; on a send's reply, what
+     *                     that send paid
+     * @param coachStatus  the coach's share on its own (owner decision
+     *                     2026-09-19): SENT, PAYEE_SUSPENDED, or the row's
+     *                     scan status; null when the coach is owed nothing
+     * @param gymStatus    the same for the gym's share
      */
     public record PayoutResponse(
             String source,
@@ -145,7 +152,9 @@ public final class QrDtos {
             boolean sent,
             String scannedAt,
             String scannedByName,
-            String paidAt
+            String paidAt,
+            String coachStatus,
+            String gymStatus
     ) {}
 
     /**

@@ -265,23 +265,45 @@ deactivation and the gym's suspension cascade. If admin had already sent it,
 nothing is clawed back; `payment.lateCancellationFee.sentBeforeGymCancel` is
 logged for admin to decide.
 
-**A group session follows the class rule** (owner, 2026-09-18, round 2). On a
-slot seating more than one, a late canceller's kept half is refunded to them if
-the coach then cancels a booking still on that slot (CONFIRMED or COMPLETED) or
-is suspended with one still on it; with nobody else still booked it stays
-sendable. Same LateCancellationFees, same row lock, same idempotency
-(`LateCancellationFees.onCoachCancellation`,
+**A group session follows the class rule** (owner, 2026-09-18, round 2;
+narrowed 2026-09-19). On a slot seating more than one, a late canceller's kept
+half is refunded to them only when the coach calls the **whole** session off:
+the coach cancels the last booking still on the slot (no other CONFIRMED or
+COMPLETED booking left), or is suspended with one still on it. Cancelling one
+of several clients forfeits nothing; cancelling them one by one forfeits on the
+last; a last client who leaves on their own forfeits nothing. Two last cancels
+at once take turns on the slot's row lock (`findByIdForUpdate`), so exactly one
+of them sees nobody left. Same row lock on the payment, same idempotency
+(`LateCancellationFees.onCoachCancellation` / `onCoachSuspension`,
 `PaymentService.refundHeldLateCancellationFeeForBooking`,
 `GroupSessionLateCancelIT`). A one-to-one slot is unchanged.
 
-**Nothing is sent to a suspended coach or gym** (owner, round 2). Send money is
-refused while any side that would receive money on that row is suspended —
-payments of every kind, late-cancellation halves and memberships. The money
-stays HELD; the row shows `PAYEE_SUSPENDED` to admin and to the other party's
-"Waiting to be paid out", and turns back into READY / LATE_CANCELLATION on
-reinstatement (`SuspendedPayeeSendIT`). A split payment waits whole if either
-side is suspended. Checked at Send time; a suspension committed in the same
-instant as a Send is not serialised against it (both are admin actions).
+**Nothing is sent to a suspended coach or gym** (owner, round 2). Payments of
+every kind, late-cancellation halves and memberships: a suspended party's share
+stays HELD and turns back into READY / LATE_CANCELLATION on reinstatement
+(`SuspendedPayeeSendIT`). **A split payment is sent share by share** (owner,
+2026-09-19): with one side suspended, Send pays the other side's share now;
+the row stays in the queue for the suspended share (`coachStatus` /
+`gymStatus` = `PAYEE_SUSPENDED`, the sent one `SENT`) and is `PAYEE_SUSPENDED`
+only when every share still held is a suspended one, which is when Send is
+refused. Each share is claimed by its own conditional UPDATE
+(`claimCoachShareForRelease` / `claimGymShareForRelease`, phase_ba columns
+`coach_released_at` / `gym_released_at`), so it is paid exactly once however
+many Sends race; the last share flips the payment to RELEASED. Send also takes
+the payment's row lock first, so it decides on the row as a just-committed
+refund left it. A refund after one share went takes that share back off its
+party and the held one out of admin credit. Each party's "Waiting to be paid
+out" shows its own share's status. Checked at Send time; a suspension
+committed in the same instant as a Send is not serialised against it (both are
+admin actions).
+
+**A class place taken again is a new row** (bug fix 2026-09-19, phase_ba).
+Re-registering used to reuse the cancelled `class_registrations` row, so the
+second place recorded no payment (payments are unique per registration) and a
+second cancel refunded out of the first payment — or handed back the first
+cancel's kept half. Now a cancelled place is history with its own payment, QR
+code and promo redemption; at most one place per client per class is not
+CANCELLED (`ClassReRegistrationIT`). Session bookings already worked this way.
 
 **Cash** is untouched: nothing of it is ever in admin credit, so the scan still
 confirms and credits it directly.

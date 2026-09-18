@@ -504,10 +504,11 @@ public class BookingServiceImpl implements BookingService {
         if (booking.getScheduledStart().isBefore(LocalDateTime.now()))
             throw new ConflictException("Cannot cancel a booking that has already started.");
 
-        // A group session the coach is calling off on someone still booked:
-        // a late canceller's kept half goes back to them. Before this booking
-        // is cancelled, because it is one of the people the rule counts.
-        lateCancellationFees.onCoachCancellation(booking.getAvailabilitySlot());
+        // A group session the coach calls off — this is the last booking still
+        // on it — gives a late canceller's kept half back to them; one of
+        // several does not (owner rule 2026-09-19). Before this booking is
+        // cancelled, because it is one of the people the rule counts.
+        lateCancellationFees.onCoachCancellation(booking);
         refundForCoachCancellation(booking);
 
         booking.setStatus(BookingStatus.CANCELLED);

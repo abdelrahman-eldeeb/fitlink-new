@@ -46,7 +46,9 @@ import java.util.List;
  * UPDATE lets one caller win. Memberships have no payment row, so they get the
  * same guard on their own row (ClientMembershipRepository.claimForRelease).
  * Two admins pressing Send together pay out once; the other is told it was
- * already sent.
+ * already sent. When one side is suspended the other side's share goes on its
+ * own (PaymentService.releaseHeldShares), claimed per share the same way, so
+ * each share is paid exactly once too.
  *
  * <p>Cash never passes through here: nothing of it was ever in admin credit.
  *
@@ -88,10 +90,18 @@ public class QrPayoutService {
      * round 2). Outranks every other status: nothing is sent to a suspended
      * account, whatever else is true. The money stays HELD — not refunded, not
      * lost — and the row goes back to READY or LATE_CANCELLATION the moment
-     * they are reinstated. A payment split between a coach and a gym waits
-     * whole if either is suspended, since a Send pays both sides at once.
+     * they are reinstated.
+     *
+     * <p>Per share (owner decision 2026-09-19): a payment split between a coach
+     * and a gym is two shares. With one side suspended, the row's status is the
+     * other side's — READY or LATE_CANCELLATION — and a Send pays that share
+     * alone; the suspended side's share ({@code coachStatus}/{@code gymStatus}
+     * PAYEE_SUSPENDED) stays HELD and the row stays in the queue for it. The row
+     * is PAYEE_SUSPENDED only when every share still held is a suspended one.
      */
     public static final String PAYEE_SUSPENDED = "PAYEE_SUSPENDED";
+    /** A share already paid on its own, while the other share waits. */
+    public static final String SENT = "SENT";
 
     /** Everything admin credit is holding for a coach or gym, ready first. */
     @Transactional(readOnly = true)
@@ -117,7 +127,8 @@ public class QrPayoutService {
     // credit holding for me, and is it only waiting on admin?" — the same rows
     // and statuses the admin queue shows, so the two views cannot disagree.
 
-    /** Held money owed to one coach — their share only — ready first. */
+    /** Held money owed to one coach — their share only, with its own status —
+     *  ready first. A share already sent on its own is not waiting. */
     @Transactional(readOnly = true)
     public List<WaitingPayoutResponse> waitingForCoach(Long coachProfileId) {
         List<WaitingPayoutResponse> rows = new ArrayList<>();
@@ -126,8 +137,9 @@ public class QrPayoutService {
             if (target == null || target.coach() == null
                     || !coachProfileId.equals(target.coach().getId())) continue;
             BigDecimal share = nz(payment.getCoachPayoutAmount());
-            if (share.signum() <= 0) continue;
-            rows.add(waiting(paymentRow(payment, target), share));
+            if (share.signum() <= 0 || payment.getCoachReleasedAt() != null) continue;
+            PayoutResponse row = paymentRow(payment, target);
+            rows.add(waiting(row, share, row.coachStatus()));
         }
         return readyFirst(rows);
     }
@@ -141,23 +153,22 @@ public class QrPayoutService {
             if (target == null || target.payeeGym() == null
                     || !gymId.equals(target.payeeGym().getId())) continue;
             BigDecimal share = nz(payment.getGymPayoutAmount());
-            if (share.signum() <= 0) continue;
-            rows.add(waiting(paymentRow(payment, target), share));
+            if (share.signum() <= 0 || payment.getGymReleasedAt() != null) continue;
+            PayoutResponse row = paymentRow(payment, target);
+            rows.add(waiting(row, share, row.gymStatus()));
         }
         for (ClientMembership membership : membershipRepository.findHeldByGymId(gymId)) {
             PayoutResponse row = membershipRow(membership);
-            if (row != null) rows.add(waiting(row, row.gymAmount()));
+            if (row != null) rows.add(waiting(row, row.gymAmount(), row.status()));
         }
         return readyFirst(rows);
     }
 
     private PayoutResponse paymentRow(Payment payment, Target target) {
-        PayoutResponse r = row("PAYMENT", payment.getId(), target, payment.getClient().getUser().getFullName(),
-                nz(payment.getCoachPayoutAmount()), nz(payment.getGymPayoutAmount()), payment.getPaidAt());
-        if (!lateCancellation(payment) || PAYEE_SUSPENDED.equals(r.status())) return r;
-        return new PayoutResponse(r.source(), r.id(), r.purpose(), r.clientName(), r.itemLabel(),
-                r.coachName(), r.coachAmount(), r.gymName(), r.gymAmount(), r.total(),
-                LATE_CANCELLATION, true, false, null, null, r.paidAt());
+        return row("PAYMENT", payment.getId(), target, payment.getClient().getUser().getFullName(),
+                nz(payment.getCoachPayoutAmount()), nz(payment.getGymPayoutAmount()), payment.getPaidAt(),
+                payment.getCoachReleasedAt() != null, payment.getGymReleasedAt() != null,
+                lateCancellation(payment));
     }
 
     /**
@@ -194,12 +205,14 @@ public class QrPayoutService {
                 credentialRepository.findUsedByClientMembershipId(membership.getId()));
         return row("MEMBERSHIP", membership.getId(), target,
                 membership.getClient().getUser().getFullName(),
-                BigDecimal.ZERO, payable, membership.getPurchasedAt());
+                BigDecimal.ZERO, payable, membership.getPurchasedAt(), false, false, false);
     }
 
-    private static WaitingPayoutResponse waiting(PayoutResponse r, BigDecimal share) {
+    /** {@code status} is the viewer's own share's, not the row's: a coach
+     *  whose gym is suspended is READY, and the other way round. */
+    private static WaitingPayoutResponse waiting(PayoutResponse r, BigDecimal share, String status) {
         return new WaitingPayoutResponse(r.source(), r.id(), r.purpose(), r.clientName(), r.itemLabel(),
-                share, r.status(), r.scannedAt(), r.paidAt());
+                share, status, r.scannedAt(), r.paidAt());
     }
 
     private static List<WaitingPayoutResponse> readyFirst(List<WaitingPayoutResponse> rows) {
@@ -209,7 +222,9 @@ public class QrPayoutService {
 
     @Transactional
     public PayoutResponse sendPayment(Long paymentId, Long adminUserId) {
-        Payment payment = paymentRepository.findById(paymentId)
+        // Locked first, so everything below is decided on the row as it is — a
+        // refund or another Send that committed a moment ago is already in it.
+        Payment payment = paymentRepository.findByIdForUpdate(paymentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Payment not found: " + paymentId));
         Target target = targetFor(payment);
         if (target == null) {
@@ -218,26 +233,39 @@ public class QrPayoutService {
         if (payment.getSettlementStatus() != SettlementStatus.HELD) {
             throw new ConflictException("This money has already been sent.");
         }
-        requireNoSuspendedPayee(target, nz(payment.getCoachPayoutAmount()), nz(payment.getGymPayoutAmount()));
+        // Share by share (owner decision 2026-09-19): whatever is still held
+        // and not owed to a suspended account goes now; a suspended party's
+        // share waits for reinstatement.
+        boolean coachHeld = nz(payment.getCoachPayoutAmount()).signum() > 0 && payment.getCoachReleasedAt() == null;
+        boolean gymHeld = nz(payment.getGymPayoutAmount()).signum() > 0 && payment.getGymReleasedAt() == null;
+        boolean sendCoach = coachHeld && !SuspensionGate.isSuspended(target.coach());
+        boolean sendGym = gymHeld && !SuspensionGate.isSuspended(target.payeeGym());
+        if (!sendCoach && !sendGym) {
+            if (coachHeld || gymHeld) throw suspendedPayee();
+            throw new ConflictException("This money has already been sent.");
+        }
         boolean lateCancellation = lateCancellation(payment);
         QrCredential evidence = lateCancellation ? null : requireScannedByBookedEntity(target);
 
         PayoutResponse before = paymentRow(payment, target);
 
-        BigDecimal sent = paymentService.releaseHeldPayment(payment, target.coach(), target.gymArgument());
+        BigDecimal sent = paymentService.releaseHeldShares(payment, target.coach(), target.gymArgument(),
+                sendCoach, sendGym);
         if (sent.signum() <= 0) {
             // Lost the claim: another send won, or it was refunded meanwhile.
             throw new ConflictException("This money has already been sent or refunded.");
         }
         if (lateCancellation) {
             auditLog.record("payout.sent", "source", "PAYMENT", "paymentId", paymentId,
-                    "amount", sent, "adminUserId", adminUserId, "basis", LATE_CANCELLATION);
+                    "amount", sent, "adminUserId", adminUserId, "basis", LATE_CANCELLATION,
+                    "coachShare", sendCoach, "gymShare", sendGym);
         } else {
             auditLog.record("payout.sent", "source", "PAYMENT", "paymentId", paymentId,
                     "amount", sent, "adminUserId", adminUserId,
-                    "credential", evidence.getPublicId(), "scannedBy", evidence.getUsedBy().getId());
+                    "credential", evidence.getPublicId(), "scannedBy", evidence.getUsedBy().getId(),
+                    "coachShare", sendCoach, "gymShare", sendGym);
         }
-        return sentCopy(before);
+        return sentCopy(before, sent, sendCoach, sendGym);
     }
 
     @Transactional
@@ -250,7 +278,7 @@ public class QrPayoutService {
         Target target = new Target(QrPurpose.MEMBERSHIP, null, membership.getGym(), membership.getGym(),
                 membership.getMembershipTier().getName(),
                 credentialRepository.findUsedByClientMembershipId(membershipId));
-        requireNoSuspendedPayee(target, BigDecimal.ZERO, nz(membership.getPricePaid()));
+        if (SuspensionGate.isSuspended(membership.getGym())) throw suspendedPayee();
         QrCredential evidence = requireScannedByBookedEntity(target);
 
         BigDecimal payable = membershipPayable(membership);
@@ -259,7 +287,7 @@ public class QrPayoutService {
         }
         PayoutResponse before = row("MEMBERSHIP", membershipId, target,
                 membership.getClient().getUser().getFullName(), BigDecimal.ZERO, payable,
-                membership.getPurchasedAt());
+                membership.getPurchasedAt(), false, false, false);
 
         LocalDateTime now = LocalDateTime.now();
         if (membershipRepository.claimForRelease(membershipId, now) == 0) {
@@ -274,7 +302,7 @@ public class QrPayoutService {
         auditLog.record("payout.sent", "source", "MEMBERSHIP", "membershipId", membershipId,
                 "amount", payable, "adminUserId", adminUserId,
                 "credential", evidence.getPublicId(), "scannedBy", evidence.getUsedBy().getId());
-        return sentCopy(before);
+        return sentCopy(before, payable, false, true);
     }
 
     // ── who is paid, and the proof they may be ──────────────────────────────
@@ -328,30 +356,35 @@ public class QrPayoutService {
     }
 
     /**
-     * Whoever this payout would credit — only the sides that actually receive
-     * something — and whether any of them is suspended right now. Read at Send
-     * time, like the scan check: the status on the admin's screen decides
-     * nothing.
+     * Refused only when every share still held is owed to a suspended account.
+     * Suspension is read at Send time, like the scan check: the status on the
+     * admin's screen decides nothing.
      */
-    private static boolean payeeSuspended(Target target, BigDecimal coachAmount, BigDecimal gymAmount) {
-        return (coachAmount.signum() > 0 && SuspensionGate.isSuspended(target.coach()))
-                || (gymAmount.signum() > 0 && SuspensionGate.isSuspended(target.payeeGym()));
+    private static ConflictException suspendedPayee() {
+        return new ConflictException("The coach or gym this is paid to is suspended, so it can't be sent. "
+                + "The money stays held and can be sent once they are reinstated.");
     }
 
-    private static void requireNoSuspendedPayee(Target target, BigDecimal coachAmount, BigDecimal gymAmount) {
-        if (payeeSuspended(target, coachAmount, gymAmount)) {
-            throw new ConflictException("The coach or gym this is paid to is suspended, so it can't be sent. "
-                    + "The money stays held and can be sent once they are reinstated.");
-        }
-    }
-
+    /**
+     * One queue row, share by share. A share is SENT once it went on its own,
+     * PAYEE_SUSPENDED while its payee is suspended, and otherwise whatever the
+     * row's scan status is. The row's own status is that scan status while any
+     * share can go now, and PAYEE_SUSPENDED when only suspended shares are left.
+     */
     private PayoutResponse row(String source, Long id, Target target, String clientName,
-                               BigDecimal coachAmount, BigDecimal gymAmount, LocalDateTime paidAt) {
-        QrCredential evidence = firstValidScan(target);
-        String status = payeeSuspended(target, coachAmount, gymAmount) ? PAYEE_SUSPENDED
+                               BigDecimal coachAmount, BigDecimal gymAmount, LocalDateTime paidAt,
+                               boolean coachSent, boolean gymSent, boolean lateCancellation) {
+        QrCredential evidence = lateCancellation ? null : firstValidScan(target);
+        String scanStatus = lateCancellation ? LATE_CANCELLATION
                 : evidence != null ? READY
                 : target.scans().isEmpty() ? NOT_SCANNED : SCANNER_NOT_BOOKED_ENTITY;
-        QrCredential shown = evidence != null ? evidence
+        boolean coachHeld = coachAmount.signum() > 0 && !coachSent;
+        boolean gymHeld = gymAmount.signum() > 0 && !gymSent;
+        boolean coachSuspended = coachHeld && SuspensionGate.isSuspended(target.coach());
+        boolean gymSuspended = gymHeld && SuspensionGate.isSuspended(target.payeeGym());
+        boolean anySendable = (coachHeld && !coachSuspended) || (gymHeld && !gymSuspended);
+        String status = !anySendable && (coachSuspended || gymSuspended) ? PAYEE_SUSPENDED : scanStatus;
+        QrCredential shown = lateCancellation ? null : evidence != null ? evidence
                 : target.scans().isEmpty() ? null : target.scans().get(0);
         boolean coachPaid = target.coach() != null && coachAmount.signum() > 0;
         boolean gymPaid = target.payeeGym() != null && gymAmount.signum() > 0;
@@ -361,17 +394,22 @@ public class QrPayoutService {
                 coachPaid ? coachAmount : BigDecimal.ZERO,
                 gymPaid ? target.payeeGym().getBusinessName() : null,
                 gymPaid ? gymAmount : BigDecimal.ZERO,
-                coachAmount.add(gymAmount),
-                status, READY.equals(status), false,
+                (coachHeld ? coachAmount : BigDecimal.ZERO).add(gymHeld ? gymAmount : BigDecimal.ZERO),
+                status, READY.equals(status) || LATE_CANCELLATION.equals(status), false,
                 shown == null ? null : String.valueOf(shown.getUsedAt()),
                 shown == null || shown.getUsedBy() == null ? null : shown.getUsedBy().getFullName(),
-                paidAt == null ? null : paidAt.toString());
+                paidAt == null ? null : paidAt.toString(),
+                !coachPaid ? null : coachSent ? SENT : coachSuspended ? PAYEE_SUSPENDED : scanStatus,
+                !gymPaid ? null : gymSent ? SENT : gymSuspended ? PAYEE_SUSPENDED : scanStatus);
     }
 
-    private static PayoutResponse sentCopy(PayoutResponse r) {
+    /** The reply to a Send: what it paid, and each share as it now stands. */
+    private static PayoutResponse sentCopy(PayoutResponse r, BigDecimal sent, boolean coachSent, boolean gymSent) {
         return new PayoutResponse(r.source(), r.id(), r.purpose(), r.clientName(), r.itemLabel(),
-                r.coachName(), r.coachAmount(), r.gymName(), r.gymAmount(), r.total(),
-                "SENT", false, true, r.scannedAt(), r.scannedByName(), r.paidAt());
+                r.coachName(), r.coachAmount(), r.gymName(), r.gymAmount(), sent,
+                SENT, false, true, r.scannedAt(), r.scannedByName(), r.paidAt(),
+                coachSent && r.coachStatus() != null ? SENT : r.coachStatus(),
+                gymSent && r.gymStatus() != null ? SENT : r.gymStatus());
     }
 
     /**

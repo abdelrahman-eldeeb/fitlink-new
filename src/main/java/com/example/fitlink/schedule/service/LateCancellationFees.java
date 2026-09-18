@@ -3,6 +3,7 @@ package com.example.fitlink.schedule.service;
 import com.example.fitlink.booking.model.AvailabilitySlot;
 import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.booking.model.BookingStatus;
+import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.common.notification.CreditNotifier;
 import com.example.fitlink.payment.service.EarningsCreditService;
@@ -40,6 +41,16 @@ import java.util.List;
  * cancelled by the late cancel itself, so nothing the coach does afterwards with
  * the freed slot is "cancelling the session the fee was for".
  *
+ * <p>A group session is the coach's to have cancelled only when the <b>whole</b>
+ * session is called off (owner rule 2026-09-19): the coach cancels the last
+ * booking still on it, or is suspended with somebody still booked. Cancelling
+ * one of several clients forfeits nothing. So "one by one until none is left"
+ * forfeits on the last one — the coach's cancel that leaves no CONFIRMED or
+ * COMPLETED booking on the slot — and a last client who leaves on their own
+ * forfeits nothing, whatever the coach cancelled before. Two coach cancels at
+ * once take turns on the slot's row lock, so the second one sees the first
+ * and the answer does not depend on timing.
+ *
  * <p>Called by every path that cancels on the provider's side — class
  * deactivation, a coach cancelling a booking, and the gym's or coach's
  * suspension cascade — <b>before</b> they cancel the remaining places, since
@@ -53,6 +64,7 @@ public class LateCancellationFees {
 
     private final ClassRegistrationRepository classRegistrationRepository;
     private final BookingRepository bookingRepository;
+    private final AvailabilitySlotRepository availabilitySlotRepository;
     private final PaymentService paymentService;
     private final EarningsCreditService earningsCreditService;
     private final CreditNotifier creditNotifier;
@@ -79,21 +91,42 @@ public class LateCancellationFees {
     }
 
     /**
-     * The coach is cancelling somebody's booking on this slot, or is being
-     * suspended with this slot still booked. The group-session half of the rule;
-     * a no-op for a one-to-one slot.
+     * The coach is cancelling {@code cancelling}, which is still CONFIRMED. The
+     * group-session half of the rule; a no-op for a one-to-one slot, and for any
+     * cancel that leaves somebody else still on the session.
      */
     @Transactional
-    public void onCoachCancellation(AvailabilitySlot slot) {
-        if (slot.getMaxClients() == null || slot.getMaxClients() <= 1) return;
+    public void onCoachCancellation(Booking cancelling) {
+        AvailabilitySlot slot = cancelling.getAvailabilitySlot();
+        if (!groupSlot(slot)) return;
+        // Serialises the coach's cancels on this slot (booking a seat takes the
+        // same lock), so of two last cancels the second counts the first.
+        availabilitySlotRepository.findByIdForUpdate(slot.getId());
+        if (bookingRepository.countStillOnSlotExcept(slot.getId(), cancelling.getId()) > 0) return;
+        refundKeptHalves(slot);
+    }
 
-        List<Booking> bookings = bookingRepository.findByAvailabilitySlotId(slot.getId());
-        boolean anyoneStillOn = bookings.stream()
+    /**
+     * The coach is being suspended with this slot still booked: the session is
+     * off for everyone on it. Called before the cascade cancels the bookings,
+     * which are what "still booked" counts.
+     */
+    @Transactional
+    public void onCoachSuspension(AvailabilitySlot slot) {
+        if (!groupSlot(slot)) return;
+        boolean anyoneStillOn = bookingRepository.findByAvailabilitySlotId(slot.getId()).stream()
                 .anyMatch(b -> b.getStatus() == BookingStatus.CONFIRMED
                         || b.getStatus() == BookingStatus.COMPLETED);
         if (!anyoneStillOn) return;
+        refundKeptHalves(slot);
+    }
 
-        for (Booking booking : bookings) {
+    private static boolean groupSlot(AvailabilitySlot slot) {
+        return slot.getMaxClients() != null && slot.getMaxClients() > 1;
+    }
+
+    private void refundKeptHalves(AvailabilitySlot slot) {
+        for (Booking booking : bookingRepository.findByAvailabilitySlotId(slot.getId())) {
             if (booking.getStatus() != BookingStatus.CANCELLED) continue;
             // Zero for anything that is not a held kept half, as above.
             BigDecimal refund = paymentService.refundHeldLateCancellationFeeForBooking(booking.getId());

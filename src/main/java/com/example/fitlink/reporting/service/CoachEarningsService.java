@@ -65,9 +65,17 @@ public class CoachEarningsService {
         );
     }
 
-    /** When the money reached the earner's credit: the release, or the payment
-     *  itself for money that never waited in admin credit. */
+    /** When the coach's share reached the coach's credit: sent on its own
+     *  (phase_ba), the release, or the payment itself for money that never
+     *  waited in admin credit. */
     static java.time.LocalDateTime creditedAt(Payment p) {
+        if (p.getCoachReleasedAt() != null) return p.getCoachReleasedAt();
+        return p.getReleasedAt() != null ? p.getReleasedAt() : p.getPaidAt();
+    }
+
+    /** The same for the gym's share of a payment. */
+    static java.time.LocalDateTime gymCreditedAt(Payment p) {
+        if (p.getGymReleasedAt() != null) return p.getGymReleasedAt();
         return p.getReleasedAt() != null ? p.getReleasedAt() : p.getPaidAt();
     }
 }

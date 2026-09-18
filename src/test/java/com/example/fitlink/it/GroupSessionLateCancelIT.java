@@ -23,10 +23,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Owner rule, 2026-09-18 (round 2, decision A): a group session follows the
  * class rule. A client who cancels a paid place on a group slot (capacity above
  * one) inside two hours gets half back, and the kept half waits in admin credit
- * for the coach. If the coach then cancels the session on the people still
- * booked into it — by cancelling their bookings, or by being suspended — the
- * coach loses the kept half and it goes back to the client. If nobody else was
- * still booked, it stays sendable.
+ * for the coach. If the coach then calls the whole session off — cancels every
+ * booking still on it, or is suspended with somebody still booked — the coach
+ * loses the kept half and it goes back to the client. If nobody else was still
+ * booked, it stays sendable.
+ *
+ * <p>Owner rule, 2026-09-19: cancelling <em>one</em> of several clients is not
+ * calling the session off, and forfeits nothing. Cancelling them one by one
+ * until none is left is: the coach's cancel that leaves nobody CONFIRMED or
+ * COMPLETED on the slot is the one that forfeits (LateCancellationFees). A
+ * client who leaves on their own does not make the coach's earlier cancels
+ * count.
  *
  * <p>A one-to-one slot is unchanged: the late cancel already cancelled that
  * session, so whatever the coach does afterwards with the freed slot does not
@@ -104,8 +111,8 @@ class GroupSessionLateCancelIT extends IntegrationTestBase {
                 .anyMatch(r -> "PAYMENT".equals(r.source()) && paymentId.equals(r.id()));
     }
 
-    private void coachCancellation(Long slotId) {
-        inTransaction(() -> lateCancellationFees.onCoachCancellation(
+    private void coachSuspension(Long slotId) {
+        inTransaction(() -> lateCancellationFees.onCoachSuspension(
                 availabilitySlotRepository.findById(slotId).orElseThrow()));
     }
 
@@ -164,6 +171,147 @@ class GroupSessionLateCancelIT extends IntegrationTestBase {
         assertThat(send(paymentId).status()).isEqualTo(409);
     }
 
+    // ── one of several is not the session: nothing forfeited ─────────────
+
+    @Test
+    @DisplayName("Coach cancels one of two clients still on the group session: the kept half stays the coach's")
+    void cancellingOneOfSeveralForfeitsNothing() {
+        Long coach = fixtures.coach();
+        Long slot = fixtures.slot(coach, 4);
+        Long late = fixtures.client();
+        Long lateBooking = book(late, slot);
+        Long second = book(fixtures.client(), slot);
+        book(fixtures.client(), slot);
+        startsInAnHour(slot);
+        assertThat(clientCancels(lateBooking, late)).isEqualTo(200);
+        Long paymentId = paymentId(lateBooking);
+        BigDecimal escrowBefore = fixtures.platformBalance();
+
+        assertThat(coachCancels(second, coach)).isEqualTo(200);
+
+        assertThat(fixtures.clientBalance(late)).as("still only the half").isEqualByComparingTo(HALF);
+        assertThat(paymentState(paymentId)).isEqualTo("COMPLETED/HELD");
+        assertThat(inCoachWaiting(coach, paymentId)).isTrue();
+        assertThat(fixtures.platformBalance()).as("only the cancelled client's own payment left escrow")
+                .isEqualByComparingTo(escrowBefore.subtract(SESSION));
+        assertThat(send(paymentId).status()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("Coach cancels everyone left, one by one: the last cancel calls the session off and returns the half")
+    void cancellingEveryoneOneByOneForfeitsOnTheLast() {
+        Long coach = fixtures.coach();
+        Long slot = fixtures.slot(coach, 4);
+        Long late = fixtures.client();
+        Long lateBooking = book(late, slot);
+        Long second = book(fixtures.client(), slot);
+        Long third = book(fixtures.client(), slot);
+        startsInAnHour(slot);
+        assertThat(clientCancels(lateBooking, late)).isEqualTo(200);
+        Long paymentId = paymentId(lateBooking);
+
+        assertThat(coachCancels(second, coach)).isEqualTo(200);
+        assertThat(paymentState(paymentId)).as("somebody is still on it").isEqualTo("COMPLETED/HELD");
+
+        assertThat(coachCancels(third, coach)).isEqualTo(200);
+        assertThat(paymentState(paymentId)).as("nobody is left: called off").startsWith("REFUNDED");
+        assertThat(fixtures.clientBalance(late)).isEqualByComparingTo(SESSION);
+        assertThat(inAdminQueue(paymentId)).isFalse();
+        assertThat(send(paymentId).status()).isEqualTo(409);
+    }
+
+    @Test
+    @DisplayName("The last client leaves on their own after the coach cancelled another: not called off, the half stands")
+    void lastClientLeavingThemselvesIsNotTheCoachCallingItOff() {
+        Long coach = fixtures.coach();
+        Long slot = fixtures.slot(coach, 4);
+        Long late = fixtures.client();
+        Long leaver = fixtures.client();
+        Long lateBooking = book(late, slot);
+        Long second = book(fixtures.client(), slot);
+        Long leaversBooking = book(leaver, slot);
+        startsInAnHour(slot);
+        assertThat(clientCancels(lateBooking, late)).isEqualTo(200);
+        Long paymentId = paymentId(lateBooking);
+
+        assertThat(coachCancels(second, coach)).isEqualTo(200);
+        assertThat(clientCancels(leaversBooking, leaver)).isEqualTo(200);
+
+        assertThat(paymentState(paymentId)).isEqualTo("COMPLETED/HELD");
+        assertThat(fixtures.clientBalance(late)).isEqualByComparingTo(HALF);
+        assertThat(send(paymentId).status()).isEqualTo(200);
+    }
+
+    /**
+     * The coach's part of the kept half went out on its own while the gym was
+     * suspended (owner decision 2026-09-19); then the coach calls the session
+     * off. Only the gym's part is still held, so only that comes back — the
+     * coach's part is logged as already sent, like a half sent in full.
+     */
+    @Test
+    @DisplayName("Called off after the coach's part of the kept half was sent: only the held gym part comes back")
+    void calledOffAfterOneShareSentReturnsOnlyTheHeldShare() {
+        Long gym = fixtures.gym();
+        Long coach = fixtures.coach();
+        fixtures.affiliate(coach, gym);
+        Long slot = fixtures.slot(coach, 3);
+        Long late = fixtures.client();
+        Long lateBooking = book(late, slot);
+        Long other = book(fixtures.client(), slot);
+        startsInAnHour(slot);
+        assertThat(clientCancels(lateBooking, late)).isEqualTo(200);
+        Long paymentId = paymentId(lateBooking);
+        Long manager = jdbc.queryForObject("SELECT manager_user_id FROM gyms WHERE id = ?", Long.class, gym);
+        assertThat(patch("/api/admin/users/" + manager + "/suspend", fixtures.adminToken(),
+                "{\"reason\":\"IT\",\"durationDays\":null}").status()).isEqualTo(200);
+        BigDecimal coachBefore = fixtures.coachBalance(coach);
+        assertThat(send(paymentId).status()).isEqualTo(200);
+        assertThat(fixtures.coachBalance(coach)).as("the coach's 70% of the half")
+                .isEqualByComparingTo(coachBefore.add(new BigDecimal("175.00")));
+
+        assertThat(coachCancels(other, coach)).isEqualTo(200);
+
+        assertThat(fixtures.clientBalance(late)).as("half, plus the gym's held 75")
+                .isEqualByComparingTo(new BigDecimal("325.00"));
+        assertThat(paymentState(paymentId)).as("nothing held any more; the coach's part stays earned")
+                .isEqualTo("COMPLETED/RELEASED");
+        assertThat(fixtures.platformBalance()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(inAdminQueue(paymentId)).isFalse();
+    }
+
+    /**
+     * The coach cancels the last two bookings at the same moment. Each cancel
+     * alone sees the other still on; the slot's row lock makes them take turns,
+     * so the second one sees nobody left and calls the session off. Without it
+     * both would see the other and neither would forfeit.
+     */
+    @Test
+    @DisplayName("Coach cancels the last two bookings at once: exactly one of them calls the session off")
+    void twoLastCancelsAtOnceStillCallItOff() {
+        for (int round = 0; round < 5; round++) {
+            Long coach = fixtures.coach();
+            Long slot = fixtures.slot(coach, 4);
+            Long late = fixtures.client();
+            Long lateBooking = book(late, slot);
+            Long second = book(fixtures.client(), slot);
+            Long third = book(fixtures.client(), slot);
+            startsInAnHour(slot);
+            clientCancels(lateBooking, late);
+            Long paymentId = paymentId(lateBooking);
+
+            AtomicInteger turn = new AtomicInteger();
+            List<Attempt<Object>> attempts = race(2, () -> {
+                Long booking = turn.getAndIncrement() == 0 ? second : third;
+                return inTransaction(() -> bookingService.coachCancelBooking(booking, coach));
+            });
+
+            assertThat(attempts).as("round %d: %s", round, attempts).allMatch(Attempt::succeeded);
+            assertThat(paymentState(paymentId)).as("round %d", round).startsWith("REFUNDED");
+            assertThat(fixtures.clientBalance(late)).as("round %d: the half came back once", round)
+                    .isEqualByComparingTo(SESSION);
+        }
+    }
+
     // ── nobody else still booked: the coach keeps it ─────────────────────
 
     @Test
@@ -184,7 +332,7 @@ class GroupSessionLateCancelIT extends IntegrationTestBase {
         BigDecimal coachBefore = fixtures.coachBalance(coach);
 
         assertThat(suspendCoach(coach)).isEqualTo(200);
-        coachCancellation(slot);
+        coachSuspension(slot);
 
         assertThat(fixtures.clientBalance(late)).as("still only the half").isEqualByComparingTo(HALF);
         assertThat(paymentState(paymentId)).isEqualTo("COMPLETED/HELD");
@@ -233,9 +381,9 @@ class GroupSessionLateCancelIT extends IntegrationTestBase {
         startsInAnHour(slot);
         clientCancels(lateBooking, late);
 
-        coachCancellation(slot);
+        coachSuspension(slot);
         BigDecimal again = inTransaction(() -> paymentService.refundHeldLateCancellationFeeForBooking(lateBooking));
-        coachCancellation(slot);
+        coachSuspension(slot);
 
         assertThat(again).isEqualByComparingTo(BigDecimal.ZERO);
         assertThat(fixtures.clientBalance(late)).isEqualByComparingTo(SESSION);
@@ -265,7 +413,7 @@ class GroupSessionLateCancelIT extends IntegrationTestBase {
             List<Attempt<Object>> attempts = race(2, () -> turn.getAndIncrement() == 0
                     ? inTransaction(() -> qrPayoutService.sendPayment(paymentId, null))
                     : inTransaction(() -> {
-                        lateCancellationFees.onCoachCancellation(availabilitySlotRepository.findById(slot).orElseThrow());
+                        lateCancellationFees.onCoachSuspension(availabilitySlotRepository.findById(slot).orElseThrow());
                         return null;
                     }));
 
@@ -300,7 +448,7 @@ class GroupSessionLateCancelIT extends IntegrationTestBase {
         var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
         try {
             var cancel = pool.submit(() -> inTransaction(() -> {
-                lateCancellationFees.onCoachCancellation(availabilitySlotRepository.findById(slot).orElseThrow());
+                lateCancellationFees.onCoachSuspension(availabilitySlotRepository.findById(slot).orElseThrow());
                 refunded.countDown();
                 try {
                     commit.await(10, java.util.concurrent.TimeUnit.SECONDS);

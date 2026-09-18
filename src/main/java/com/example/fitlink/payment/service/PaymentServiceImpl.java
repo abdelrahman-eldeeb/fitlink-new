@@ -279,9 +279,39 @@ public class PaymentServiceImpl implements PaymentService {
                                 "keptHalf", heldRemainder(p));
                         return BigDecimal.ZERO;
                     }
+                    if (p.getCoachReleasedAt() != null || p.getGymReleasedAt() != null) {
+                        // One share already went on its own (its payee's
+                        // partner was suspended): that share is logged like a
+                        // sent half, and only the share still held comes back.
+                        return reverseHeldSharesOnly(p, sentAuditEvent, subjectKey, subjectId);
+                    }
                     return reverse.apply(p);
                 })
                 .orElse(BigDecimal.ZERO);
+    }
+
+    /**
+     * A kept half with one share sent and the other still held: the held share
+     * goes back to the client out of escrow, the sent one stays where it is.
+     * Nothing is held afterwards, so the payment is settled (RELEASED); it
+     * stays COMPLETED because the sent share is still earned.
+     */
+    private BigDecimal reverseHeldSharesOnly(Payment p, String sentAuditEvent, String subjectKey, Long subjectId) {
+        BigDecimal coachBack = p.getCoachReleasedAt() == null ? nullToZero(p.getCoachPayoutAmount()) : BigDecimal.ZERO;
+        BigDecimal gymBack = p.getGymReleasedAt() == null ? nullToZero(p.getGymPayoutAmount()) : BigDecimal.ZERO;
+        BigDecimal back = coachBack.add(gymBack);
+        auditLog.record(sentAuditEvent, "paymentId", p.getId(), subjectKey, subjectId,
+                "keptHalf", heldRemainder(p).subtract(back));
+        if (back.signum() <= 0) return BigDecimal.ZERO;
+        p.setCoachPayoutAmount(nullToZero(p.getCoachPayoutAmount()).subtract(coachBack));
+        if (p.getGymPayoutAmount() != null) p.setGymPayoutAmount(p.getGymPayoutAmount().subtract(gymBack));
+        p.setSettlementStatus(SettlementStatus.RELEASED);
+        p.setReleasedAt(LocalDateTime.now());
+        paymentRepository.save(p);
+        earningsCreditService.debitPlatform(back, REASON_CLASS_REFUND);
+        auditLog.record("payment.refunded", "paymentId", p.getId(), "clientRefund", back,
+                "reason", "held share of a kept half", "settlement", SettlementStatus.HELD);
+        return back;
     }
 
     /** All of it back, or — inside the late window — half; the other half is
@@ -364,6 +394,13 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     @Transactional
     public BigDecimal releaseHeldPayment(Payment payment, CoachProfile coach, Gym gym) {
+        return releaseHeldShares(payment, coach, gym, true, true);
+    }
+
+    @Override
+    @Transactional
+    public BigDecimal releaseHeldShares(Payment payment, CoachProfile coach, Gym gym,
+                                        boolean coachShare, boolean gymShare) {
         if (payment == null || payment.getSettlementStatus() != SettlementStatus.HELD) {
             return BigDecimal.ZERO;
         }
@@ -371,6 +408,18 @@ public class PaymentServiceImpl implements PaymentService {
             // Refunded before it was ever released: the money went back to the
             // client, so there is nothing to hand the provider.
             return BigDecimal.ZERO;
+        }
+        // A share is owed while it has money in it and has not gone on its own.
+        boolean coachOwed = nullToZero(payment.getCoachPayoutAmount()).signum() > 0
+                && payment.getCoachReleasedAt() == null;
+        boolean gymOwed = nullToZero(payment.getGymPayoutAmount()).signum() > 0
+                && payment.getGymReleasedAt() == null;
+        boolean sendCoach = coachShare && coachOwed;
+        boolean sendGym = gymShare && gymOwed;
+        boolean whole = sendCoach == coachOwed && sendGym == gymOwed
+                && payment.getCoachReleasedAt() == null && payment.getGymReleasedAt() == null;
+        if (!whole) {
+            return releaseShares(payment, coach, gym, sendCoach, sendGym);
         }
 
         // The two checks above are a courtesy — they answer cheaply and give a
@@ -405,6 +454,53 @@ public class PaymentServiceImpl implements PaymentService {
                 "paymentId", payment.getId(), "amount", stillHeld,
                 "coachProfileId", coach == null ? null : coach.getId());
         return stillHeld;
+    }
+
+    /**
+     * One share, or both one at a time, when the payment is not going out
+     * whole: a party is suspended, or one share already went. Each share is
+     * claimed by its own conditional UPDATE — the same one-caller-wins guard
+     * as the whole claim — and only a won share is paid. The claim that takes
+     * the last share also flips the payment to RELEASED in the database; the
+     * lines after it keep the managed copy in step.
+     */
+    private BigDecimal releaseShares(Payment payment, CoachProfile coach, Gym gym,
+                                     boolean sendCoach, boolean sendGym) {
+        LocalDateTime now = LocalDateTime.now();
+        BigDecimal sent = BigDecimal.ZERO;
+        if (sendCoach && paymentRepository.claimCoachShareForRelease(payment.getId(), now) == 1) {
+            payment.setCoachReleasedAt(now);
+            BigDecimal share = nullToZero(payment.getCoachPayoutAmount());
+            earningsCreditService.debitPlatform(share, REASON_RELEASE);
+            earningsCreditService.creditCoach(coach, share, REASON_RELEASE);
+            sent = sent.add(share);
+        }
+        if (sendGym && paymentRepository.claimGymShareForRelease(payment.getId(), now) == 1) {
+            payment.setGymReleasedAt(now);
+            BigDecimal share = nullToZero(payment.getGymPayoutAmount());
+            earningsCreditService.debitPlatform(share, REASON_RELEASE);
+            // Gym-led: the class's own gym. Coach-led: the coach's affiliation.
+            earningsCreditService.creditGym(gym != null ? gym : coach == null ? null : coach.getAffiliatedGym(),
+                    share, REASON_RELEASE);
+            sent = sent.add(share);
+        }
+        if (sent.signum() <= 0) return BigDecimal.ZERO;
+        if (nothingLeftHeld(payment)) {
+            payment.setSettlementStatus(SettlementStatus.RELEASED);
+            payment.setReleasedAt(now);
+        }
+        auditLog.record("payment.escrow.shareReleased",
+                "paymentId", payment.getId(), "amount", sent,
+                "coachShare", payment.getCoachReleasedAt() != null, "gymShare", payment.getGymReleasedAt() != null,
+                "coachProfileId", coach == null ? null : coach.getId());
+        return sent;
+    }
+
+    /** Every share with money in it has gone on its own. The same test the
+     *  share claims make in SQL when they flip the payment to RELEASED. */
+    private boolean nothingLeftHeld(Payment payment) {
+        return (nullToZero(payment.getCoachPayoutAmount()).signum() == 0 || payment.getCoachReleasedAt() != null)
+                && (nullToZero(payment.getGymPayoutAmount()).signum() == 0 || payment.getGymReleasedAt() != null);
     }
 
     /** What escrow is still holding for a payment: the un-refunded part of the
@@ -490,8 +586,17 @@ public class PaymentServiceImpl implements PaymentService {
         // were never credited, push them negative, and leave the escrow sitting
         // there funding nothing. The client's refund has to come out of the
         // escrow that is actually holding it.
+        //
+        // Per share (phase_ba): a HELD payment can have one share already sent
+        // on its own. That share is in its party's balance, so its part of the
+        // refund comes back off them; the part still held comes out of escrow.
         if (payment.getSettlementStatus() == SettlementStatus.HELD) {
-            earningsCreditService.debitPlatform(clientRefund, reason);
+            BigDecimal fromEscrow = BigDecimal.ZERO;
+            if (payment.getCoachReleasedAt() != null) earningsCreditService.debitCoach(coach, coachShare, reason);
+            else fromEscrow = fromEscrow.add(coachShare);
+            if (payment.getGymReleasedAt() != null) earningsCreditService.debitGym(gym, gymShare, reason);
+            else fromEscrow = fromEscrow.add(gymShare);
+            earningsCreditService.debitPlatform(fromEscrow, reason);
         } else {
             earningsCreditService.debitCoach(coach, coachShare, reason);
             earningsCreditService.debitGym(gym, gymShare, reason);

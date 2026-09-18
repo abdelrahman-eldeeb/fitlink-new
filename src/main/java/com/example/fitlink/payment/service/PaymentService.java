@@ -169,4 +169,18 @@ public interface PaymentService {
      *            one, where the gym comes off the coach's affiliation.
      */
     BigDecimal releaseHeldPayment(Payment payment, CoachProfile coach, Gym gym);
+
+    /**
+     * {@link #releaseHeldPayment} for chosen shares only (owner decision
+     * 2026-09-19): admin's Send pays the side that is not suspended and leaves
+     * the suspended side's share HELD for after reinstatement. Each share is
+     * claimed on its own (claimCoachShareForRelease / claimGymShareForRelease),
+     * so it is paid exactly once however many Sends race; the payment becomes
+     * RELEASED when its last share goes. With both shares chosen and neither
+     * sent before, this is exactly {@link #releaseHeldPayment}.
+     *
+     * @return what was actually sent — zero when nothing chosen was still held
+     */
+    BigDecimal releaseHeldShares(Payment payment, CoachProfile coach, Gym gym,
+                                 boolean coachShare, boolean gymShare);
 }

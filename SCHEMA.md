@@ -494,12 +494,20 @@ CHECK: `end_time > start_time` · `total_slots > 0` · `available_slots >= 0` an
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
 | id | bigint | NO | serial | PK |
-| class_schedule_id | bigint | NO | | FK -> class_schedules.id, UNIQUE (schedule, client) |
-| client_profile_id | bigint | NO | | FK -> client_profiles.id, UNIQUE (schedule, client) |
+| class_schedule_id | bigint | NO | | FK -> class_schedules.id, UNIQUE (schedule, client) WHERE status <> 'CANCELLED' |
+| client_profile_id | bigint | NO | | FK -> client_profiles.id, UNIQUE (schedule, client) WHERE status <> 'CANCELLED' |
 | status | varchar(20) | NO | 'REGISTERED' | |
 | registered_at | timestamp | NO | now() | |
 
 CHECK: `status` ∈ REGISTERED/CANCELLED/ATTENDED/FULL.
+
+`uq_class_registrations_schedule_client_live` (phase_ba) is a partial unique
+index: at most one place per client per class that is not CANCELLED. A
+cancelled place is history — it keeps its payment, QR code and promo
+redemption — and taking the class again is a **new row**, like a booking
+(`uq_bookings_slot_client`). It replaced the plain UNIQUE constraint
+`uq_class_registrations_schedule_client`, under which a re-registration reused
+the cancelled row and recorded no payment for the new place (fixed 2026-09-19).
 
 ### class_issue_reports
 Gym-reported problems with a scheduled class.
@@ -605,6 +613,19 @@ Regenerated from `pg_catalog` 2026-08-14 (phase_s and phase_y landed after the
 | gym_id | bigint | YES | | FK -> gyms.id |
 | client_package_id | bigint | YES | | FK -> client_packages.id, UNIQUE (partial) |
 | class_registration_id | bigint | YES | | FK -> class_registrations.id, UNIQUE (partial) |
+| settlement_status | varchar(12) | NO | 'RELEASED' | HELD / RELEASED |
+| released_at | timestamp | YES | | |
+| coach_released_at | timestamp | YES | | phase_ba |
+| gym_released_at | timestamp | YES | | phase_ba |
+
+`coach_released_at` / `gym_released_at` (phase_ba, owner decision 2026-09-19):
+one side's share of a HELD payment was sent on its own because the other side's
+payee is suspended. Each is claimed by a conditional UPDATE (`… IS NULL`), so a
+share is sent exactly once; the claim that takes the last share with money in
+it also sets `settlement_status = 'RELEASED'` and `released_at`. A payment sent
+whole leaves both NULL. Earnings/revenue count a side's share once it is
+credited — RELEASED or that side's column set — dated
+`COALESCE(<side>_released_at, released_at, paid_at)`.
 
 CHECK: all amounts `>= 0` · `status` ∈ PENDING/COMPLETED/FAILED/REFUNDED ·
 `payer_type` ∈ CLIENT/COACH/GYM · `purpose` ∈ BOOKING/PENALTY/PACKAGE/CLASS.
