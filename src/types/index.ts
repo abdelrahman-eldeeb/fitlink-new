@@ -496,12 +496,6 @@ export interface PaymentResponse {
   status: PaymentStatus
 }
 
-export interface InitiatePaymentRequest {
-  bookingId: number
-  paymobTransactionId: string
-  promoCode?: string | null
-}
-
 // ---------------------------------------------------------------------
 // promo code domain
 // ---------------------------------------------------------------------
@@ -809,7 +803,6 @@ export interface SetGymRevenueShareRequest {
 
 export interface RaiseDisputeRequest {
   bookingId: number
-  raisedByUserId: number
   reason: string
 }
 
@@ -1731,7 +1724,7 @@ export interface PayoutResponse {
   gymName: string | null
   gymAmount: number
   total: number
-  status: 'READY' | 'NOT_SCANNED' | 'SCANNER_NOT_BOOKED_ENTITY' | 'SENT'
+  status: 'READY' | 'NOT_SCANNED' | 'SCANNER_NOT_BOOKED_ENTITY' | 'LATE_CANCELLATION' | 'SENT'
   readyToSend: boolean
   sent: boolean
   scannedAt: string | null
@@ -1748,7 +1741,7 @@ export interface WaitingPayoutResponse {
   clientName: string
   itemLabel: string
   amount: number
-  status: 'READY' | 'NOT_SCANNED' | 'SCANNER_NOT_BOOKED_ENTITY'
+  status: 'READY' | 'NOT_SCANNED' | 'SCANNER_NOT_BOOKED_ENTITY' | 'LATE_CANCELLATION'
   scannedAt: string | null
   paidAt: string | null
 }

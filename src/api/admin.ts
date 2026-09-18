@@ -100,17 +100,16 @@ export const disputesApi = {
     api.get<DisputeResponse>(`/api/client-memberships/${clientMembershipId}/dispute`),
 
   /** One entry point for all four kinds. The target id picks the route; the
-   *  body carries only who raised it and why, since every route but the
-   *  original booking one takes its target from the path. */
+   *  body carries only why. Who raised it is the signed-in client — the server
+   *  takes it from the session and never from the body. */
   raise: (req: {
     bookingId?: number | null
     classRegistrationId?: number | null
     clientPackageId?: number | null
     clientMembershipId?: number | null
-    raisedByUserId: number
     reason: string
   }) => {
-    const body = { raisedByUserId: req.raisedByUserId, reason: req.reason }
+    const body = { reason: req.reason }
     if (req.classRegistrationId) {
       return api.post<DisputeResponse>(
         `/api/class-registrations/${req.classRegistrationId}/dispute`, body)

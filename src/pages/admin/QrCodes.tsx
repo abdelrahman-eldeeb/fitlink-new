@@ -195,7 +195,11 @@ export function AdminQrCodes() {
                     {p.gymName && <p>Gym {p.gymName}: {formatEGP(p.gymAmount)}</p>}
                   </div>
 
-                  {p.readyToSend ? (
+                  {p.status === 'LATE_CANCELLATION' ? (
+                    <p className="text-[11px] text-emerald-700 mt-2">
+                      Late cancellation — the client got half back; this is the kept half. No scan needed.
+                    </p>
+                  ) : p.readyToSend ? (
                     <p className="text-[11px] text-emerald-700 mt-2">
                       Scanned in the app {shortTime(p.scannedAt)} by {p.scannedByName ?? 'the booked entity'}
                     </p>

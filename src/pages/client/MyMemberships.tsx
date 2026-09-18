@@ -62,7 +62,7 @@ export function ClientMyMemberships() {
     const id = disputeMembershipId
     setDisputeMembershipId(null)
     try {
-      await disputesApi.raise({ clientMembershipId: id, raisedByUserId: user.id, reason })
+      await disputesApi.raise({ clientMembershipId: id, reason })
       showToast(t('rating.issueReported'))
       setReloadKey(k => k + 1)
     } catch { showToast(t('client.packages.issueFailed'), 'error') }

@@ -717,7 +717,7 @@
       "cancelBookingTitle": "Cancel this booking?",
       "cancelClassTitle": "Cancel class registration?",
       "cannotUndo": "This cannot be undone.",
-      "penaltyWarning": "Cancelling within 2 hours of the start time incurs a 50% penalty fee.",
+      "penaltyWarning": "Cancelling more than 2 hours before the start is free. Within 2 hours, 50% of the price is kept as a late-cancellation fee.",
       "keepIt": "Keep it",
       "yesCancel": "Yes, cancel",
       "redeemedToCredit": "Redeemed to My Credit",
@@ -1155,7 +1155,8 @@
     "status": {
       "READY": "Waiting for admin to send",
       "NOT_SCANNED": "Scan the client's QR in the app to unlock it",
-      "SCANNER_NOT_BOOKED_ENTITY": "Scanned by someone not on this booking — contact admin"
+      "SCANNER_NOT_BOOKED_ENTITY": "Scanned by someone not on this booking — contact admin",
+      "LATE_CANCELLATION": "Late cancellation fee — waiting for admin to send"
     },
     "scannedOn": "Scanned {{date}}",
     "paidOn": "Client paid {{date}}"
@@ -1437,7 +1438,7 @@
       "packageCount_other": "{{count}} packages",
       "seeBreakdown": "see full breakdown →",
       "cancellationsTitle": "Package Cancellations Awaiting You",
-      "cancellationBody": "Cancelled a package session within 2 hours of the start time. Return the credit, or let it be consumed?",
+      "cancellationBody": "Cancelled a package session within 4 hours of the start time. Return the credit, or let it be consumed?",
       "returnCredit": "Return credit",
       "consumeCredit": "Consume credit",
       "nextUp": "Next Up",
@@ -2092,7 +2093,7 @@
       "tourHint": "Panorama photos shown on your venue page",
       "schedulingPaused": "Scheduling classes is paused until this is settled.",
       "payNow": "Pay now",
-      "penaltyExplainer": "Deactivating a scheduled class within 2 hours of its start time incurs a flat EGP 100 penalty, deducted from this balance. If a deactivation was justified, you can appeal any charge below.",
+      "penaltyExplainer": "A scheduled class can't be deactivated within 6 hours of its start time. Unpaid penalties are deducted from this balance, and you can appeal any charge below.",
       "compensationReceived": "Compensation Received",
       "editDetails": "Edit details",
       "bioPlaceholder": "A brief introduction clients will see on your gym's profile",
@@ -2560,6 +2561,14 @@
       "lateCancellationCoach": {
         "title": "Late cancellation",
         "body": "A client cancelled a session with you within 2 hours of the start time. EGP {{amount}} has been credited to your account."
+      },
+      "lateCancellationHeldCoach": {
+        "title": "Late cancellation",
+        "body": "A client cancelled a session with you within 2 hours of the start time. EGP {{amount}} of the price was kept as a late-cancellation fee and will be sent to you by FitLink."
+      },
+      "lateCancellationHeldGym": {
+        "title": "Late cancellation",
+        "body": "A client cancelled a class registration within 2 hours of the start time. EGP {{amount}} of the price was kept as a late-cancellation fee and will be sent to you by FitLink."
       },
       "lateCancellationGym": {
         "title": "Late cancellation",

@@ -406,7 +406,7 @@ export function usePostSessionPrompt(
     markClassDone(reg.id)
     markClassRated(reg.id)
     try {
-      await disputesApi.raise({ classRegistrationId: reg.id, raisedByUserId: user.id, reason })
+      await disputesApi.raise({ classRegistrationId: reg.id, reason })
       showToast('Issue reported')
       reload()
     } catch {
@@ -421,7 +421,7 @@ export function usePostSessionPrompt(
     markDone(doneKey, id)
     if (promptBooking?.id === id) setPromptBooking(null)
     try {
-      await disputesApi.raise({ bookingId: id, raisedByUserId: user.id, reason })
+      await disputesApi.raise({ bookingId: id, reason })
       showToast('Issue reported')
       reload()
     } catch {

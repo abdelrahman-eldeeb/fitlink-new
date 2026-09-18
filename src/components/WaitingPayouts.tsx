@@ -23,8 +23,10 @@ export function WaitingPayouts({ load }: { load: () => Promise<WaitingPayoutResp
     load().then(setItems).catch(() => setFailed(true))
   }, [])
 
-  const ready = (items ?? []).filter(p => p.status === 'READY')
-  const notReady = (items ?? []).filter(p => p.status !== 'READY')
+  // A late cancellation's kept half needs no scan, so it waits only on admin.
+  const waitsOnAdmin = (p: WaitingPayoutResponse) => p.status === 'READY' || p.status === 'LATE_CANCELLATION'
+  const ready = (items ?? []).filter(waitsOnAdmin)
+  const notReady = (items ?? []).filter(p => !waitsOnAdmin(p))
   const sum = (rows: WaitingPayoutResponse[]) => rows.reduce((s, p) => s + p.amount, 0)
   const title = items?.length ? `${t('payouts.title')} (${fmt.egp(sum(items))})` : t('payouts.title')
 

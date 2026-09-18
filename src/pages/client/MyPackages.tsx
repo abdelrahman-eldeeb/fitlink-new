@@ -77,7 +77,7 @@ export function ClientMyPackages() {
     const id = disputePackageId
     setDisputePackageId(null)
     try {
-      await disputesApi.raise({ clientPackageId: id, raisedByUserId: user.id, reason })
+      await disputesApi.raise({ clientPackageId: id, reason })
       showToast(t('rating.issueReported'))
       setReloadKey(k => k + 1)
     } catch { showToast(t('client.packages.issueFailed'), 'error') }

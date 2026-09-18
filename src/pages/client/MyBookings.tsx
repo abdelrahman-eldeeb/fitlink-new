@@ -291,7 +291,7 @@ export function ClientMyBookings() {
     markClassDone(reg.id)
     markClassRated(reg.id)
     try {
-      await disputesApi.raise({ classRegistrationId: reg.id, raisedByUserId: user.id, reason })
+      await disputesApi.raise({ classRegistrationId: reg.id, reason })
       showToast(t('rating.issueReported'))
       await load()
     } catch { showToast(t('client.packages.issueFailed'), 'error') }
@@ -302,7 +302,7 @@ export function ClientMyBookings() {
     const id = disputeBookingId
     setDisputeBookingId(null)
     try {
-      await disputesApi.raise({ bookingId: id, raisedByUserId: user.id, reason })
+      await disputesApi.raise({ bookingId: id, reason })
       showToast(t('rating.issueReported')); await load()
     } catch { showToast(t('client.packages.issueFailed'), 'error') }
   }
