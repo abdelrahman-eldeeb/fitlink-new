@@ -233,6 +233,35 @@ public class PaymentServiceImpl implements PaymentService {
         return refund;
     }
 
+    @Override
+    @Transactional
+    public BigDecimal refundHeldLateCancellationFee(Long registrationId) {
+        // Locked, so a concurrent Send (claimForRelease) and a retried cancel
+        // both see what this one wrote: REFUNDED, or RELEASED if Send got there
+        // first.
+        return paymentRepository.findByClassRegistrationIdForUpdate(registrationId)
+                .filter(p -> p.getStatus() == PaymentStatus.COMPLETED)
+                // A late cancel always left the split partly reversed; a whole
+                // one is not a kept half and is not this method's to refund.
+                .filter(p -> heldRemainder(p).compareTo(nullToZero(p.getAmount())) < 0)
+                .map(p -> {
+                    if (p.getSettlementStatus() != SettlementStatus.HELD) {
+                        // Admin already sent the kept half. Taking it back off
+                        // the gym is the owner's call, not this method's.
+                        auditLog.record("payment.lateCancellationFee.sentBeforeGymCancel",
+                                "paymentId", p.getId(), "registrationId", registrationId,
+                                "keptHalf", heldRemainder(p));
+                        return BigDecimal.ZERO;
+                    }
+                    ClassSchedule schedule = p.getClassRegistration().getClassSchedule();
+                    // 100% of what is left: reverseSplit caps each side at what
+                    // the payment still carries, so this is the kept half exactly.
+                    return reverseSplit(p, schedule.getCoachProfile(), schedule.getGym(),
+                            ONE_HUNDRED, REASON_CLASS_REFUND);
+                })
+                .orElse(BigDecimal.ZERO);
+    }
+
     /** All of it back, or — inside the late window — half; the other half is
      *  the late-cancellation fee, kept for the coach and gym. */
     private static BigDecimal clientCancellationRefundPercentage(LocalDateTime start) {

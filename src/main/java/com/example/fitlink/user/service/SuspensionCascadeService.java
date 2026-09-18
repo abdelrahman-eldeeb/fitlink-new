@@ -51,6 +51,7 @@ public class SuspensionCascadeService {
     private final PaymentService paymentService;
     private final com.example.fitlink.auth.service.AuthSessionService authSessionService;
     private final com.example.fitlink.pkg.service.ClientPackageService clientPackageService;
+    private final com.example.fitlink.schedule.service.LateCancellationFees lateCancellationFees;
 
     @Transactional
     public void cascadeForUser(User user) {
@@ -115,6 +116,9 @@ public class SuspensionCascadeService {
     }
 
     private void cancelAndRefundRegistrations(ClassSchedule schedule) {
+        // The gym cancelling the class, as far as a late canceller's kept half
+        // is concerned; before the loop, which it counts.
+        lateCancellationFees.onGymCancellation(schedule);
         for (ClassRegistration reg : classRegistrationRepository.findByClassScheduleId(schedule.getId())) {
             if (reg.getStatus() != RegistrationStatus.REGISTERED) continue;
             reg.setStatus(RegistrationStatus.CANCELLED);

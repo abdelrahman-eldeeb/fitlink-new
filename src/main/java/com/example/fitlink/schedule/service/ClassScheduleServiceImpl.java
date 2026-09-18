@@ -51,6 +51,7 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     private final PenaltyService penaltyService;
     private final NotificationService notificationService;
     private final CreditNotifier      creditNotifier;
+    private final LateCancellationFees lateCancellationFees;
 
     @Override
     @Transactional
@@ -243,6 +244,9 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
                             + AvailabilityServiceImpl.CANCELLATION_NOTICE_HOURS
                             + " hours before they start.");
         }
+
+        // Before the places below are cancelled: it counts who is still on.
+        lateCancellationFees.onGymCancellation(schedule);
 
         for (ClassRegistration reg : classRegistrationRepository.findByClassScheduleId(classScheduleId)) {
             if (reg.getStatus() != RegistrationStatus.REGISTERED) continue;
