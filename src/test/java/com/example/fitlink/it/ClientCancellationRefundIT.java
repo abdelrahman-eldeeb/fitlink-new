@@ -172,7 +172,10 @@ class ClientCancellationRefundIT extends IntegrationTestBase {
         Long registrationId = cardClassPlace(client, classId);
         jdbc.update("UPDATE class_schedules SET class_date = (now() + interval '1 hour')::date, "
                 + "start_time = (now() + interval '1 hour')::time, "
-                + "end_time = (now() + interval '2 hour')::time WHERE id = ?", classId);
+                // Ends by midnight: run after 22:00, an hour-long class would end
+                // "before" it starts and break chk_class_schedules_time.
+                + "end_time = CASE WHEN (now() + interval '2 hour')::date > (now() + interval '1 hour')::date "
+                + "THEN time '23:59:59' ELSE (now() + interval '2 hour')::time END WHERE id = ?", classId);
 
         inTransaction(() -> classRegistrationService.cancel(classId, client));
 
