@@ -45,4 +45,17 @@ public class PromoCodeRedemption {
     @CreationTimestamp
     @Column(name = "redeemed_at", updatable = false)
     private LocalDateTime redeemedAt;
+
+    /** phase_av — set when the booking, class place, package or membership this
+     *  paid for was cancelled. Null while it still stands. Set once: see
+     *  PromoCodeRedemptionRepository.closeOpen. */
+    @Column(name = "cancelled_at")
+    private LocalDateTime cancelledAt;
+
+    /** phase_av — whether that cancellation gave the use back. A returned use
+     *  stops counting toward every limit on the code; the row stays as the
+     *  record that it was redeemed. */
+    @Column(name = "use_returned", nullable = false)
+    @Builder.Default
+    private Boolean useReturned = false;
 }
