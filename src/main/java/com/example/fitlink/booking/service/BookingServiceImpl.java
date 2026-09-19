@@ -713,7 +713,8 @@ public class BookingServiceImpl implements BookingService {
                 booking.getCoach().getAffiliatedGym() != null
                         ? booking.getCoach().getAffiliatedGym().getBusinessName() : null,
                 clientContact.phoneOnBooking(booking),
-                reachableClients.contains(booking.getClient().getId())
+                reachableClients.contains(booking.getClient().getId()),
+                booking.getCoach().getUser().getFullName()
         );
     }
 

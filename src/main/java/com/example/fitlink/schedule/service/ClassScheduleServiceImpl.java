@@ -117,12 +117,11 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
         // Today's already-finished classes are excluded by the time comparison,
         // so "upcoming" means still to come rather than merely not yesterday.
         LocalTime fromTime = fromDate.isEqual(LocalDate.now()) ? LocalTime.now() : LocalTime.MIN;
-        // A suspended or unapproved gym's timetable is not found by a client.
+        // A suspended or unapproved gym's timetable is not found (Discoverability).
         gymRepository.findById(gymId).ifPresent(com.example.fitlink.common.util.Discoverability::requireVisible);
-        return classScheduleRepository
+        return toClientResponses(classScheduleRepository
                 .findByGymIdAndClassDateGreaterThanEqualOrderByClassDateAscStartTimeAsc(
-                        gymId, fromDate, fromTime)
-                .stream().map(this::toResponse).toList();
+                        gymId, fromDate, fromTime));
     }
 
     /**
@@ -184,8 +183,8 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     @Transactional(readOnly = true)
     public List<ClassScheduleResponse> listUpcomingAcrossGyms(LocalDate fromDate, int limit) {
         LocalTime fromTime = fromDate.isEqual(LocalDate.now()) ? LocalTime.now() : LocalTime.MIN;
-        return classScheduleRepository.findUpcomingAcrossGyms(fromDate, fromTime)
-                .stream().limit(limit).map(this::toResponse).toList();
+        return toClientResponses(classScheduleRepository.findUpcomingAcrossGyms(fromDate, fromTime)
+                .stream().limit(limit).toList());
     }
 
     @Override
@@ -193,7 +192,7 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     public ClassScheduleResponse getById(Long classScheduleId) {
         ClassSchedule schedule = findSchedule(classScheduleId);
         com.example.fitlink.common.util.Discoverability.requireVisible(schedule.getGym());
-        return toResponse(schedule);
+        return toClientResponses(List.of(schedule)).get(0);
     }
 
     @Override
@@ -302,6 +301,29 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     }
 
     private ClassScheduleResponse toResponse(ClassSchedule s) {
+        return toResponse(s, false);
+    }
+
+    /**
+     * The classes a client browses, each saying whether the signed-in client
+     * has attended it — one query for the page, and none for anyone who is not
+     * a client.
+     */
+    private List<ClassScheduleResponse> toClientResponses(List<ClassSchedule> schedules) {
+        var authentication = org.springframework.security.core.context.SecurityContextHolder
+                .getContext().getAuthentication();
+        java.util.Set<Long> attended = java.util.Set.of();
+        if (!schedules.isEmpty() && authentication != null
+                && authentication.getPrincipal() instanceof com.example.fitlink.auth.model.AuthenticatedUser me
+                && me.role() == com.example.fitlink.user.model.UserRole.CLIENT) {
+            attended = new java.util.HashSet<>(classRegistrationRepository.findAttendedClassScheduleIds(
+                    me.userId(), schedules.stream().map(ClassSchedule::getId).toList()));
+        }
+        java.util.Set<Long> mine = attended;
+        return schedules.stream().map(s -> toResponse(s, mine.contains(s.getId()))).toList();
+    }
+
+    private ClassScheduleResponse toResponse(ClassSchedule s, boolean attendedByMe) {
         return new ClassScheduleResponse(
                 s.getId(),
                 s.getClassName(),
@@ -316,7 +338,8 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
                 s.getIsActive(),
                 s.getCoachAssignmentStatus() != null ? s.getCoachAssignmentStatus().name() : null,
                 s.getGym() != null ? s.getGym().getBusinessName() : null,
-                s.getGym() != null ? s.getGym().getId() : null
+                s.getGym() != null ? s.getGym().getId() : null,
+                attendedByMe
         );
     }
 }

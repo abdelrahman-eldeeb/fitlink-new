@@ -6,6 +6,7 @@ import com.example.fitlink.common.model.ApprovalStatus;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.gym.repository.GymRepository;
 import com.example.fitlink.user.model.CoachProfile;
+import com.example.fitlink.user.repository.CoachProfileRepository;
 import com.example.fitlink.user.model.UserRole;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -13,25 +14,36 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Who a client can find (owner rule 2026-09-19): a coach or gym FitLink has
- * approved and has not suspended. Anything else is left out of every list a
- * client or a stranger can reach, and opened by a link it is not found.
+ * Who can find a coach or gym (owner rule 2026-09-19, widened the same day):
+ * one FitLink has approved and has not suspended. Anything else is left out of
+ * every list and, opened by a link, is not found — for every viewer except
+ * admin and the account itself. Other coaches and other gyms included: nobody
+ * can do business with a suspended or unapproved account, and nobody needs its
+ * pages to.
  *
- * <p>Two halves, because lists and pages are reached differently:
+ * <p>Three halves, because lists and pages are reached differently:
  * <ul>
  *   <li>search, recommendations, the gym directory, the class feed and open
- *       positions filter in their queries, for everyone — discovery is for
- *       finding someone to do business with, and nobody can do business with
- *       a suspended or unapproved account;</li>
- *   <li>a page addressed by id — a coach, a gym, a class, a gym's classes,
- *       tiers, coaches and packages — is refused with 404 only when a client
- *       (or nobody signed in) is asking. Admin still sees everything, and a
- *       gym still sees its own roster, suspended coaches included.</li>
+ *       positions filter in their queries, for everyone;</li>
+ *   <li>a page addressed by id — a coach or gym and every read under it
+ *       (slots, packages, ratings, pricing, portfolio, certifications,
+ *       classes, tiers, positions, a gym's coaches and their packages) — is
+ *       refused with 404 by DiscoverabilityGuard, and a class by
+ *       ClassScheduleService;</li>
+ *   <li>a live gym's coach list and coach packages leave out an unlisted coach
+ *       for everyone but that gym and admin.</li>
  * </ul>
  *
- * <p>404 rather than an "unavailable" page: to a client the account is simply
- * not there, which is what search already says, and it answers the same for
- * an id that never existed. The app words it as "no longer available".
+ * <p>Who still sees an unlisted account ({@link #mayView}): admin; the account
+ * itself (in practice an unapproved one — a suspended account's sessions are
+ * refused at sign-in); and, for a coach, the gym that employs them — its own
+ * roster. A client's own bookings, packages, memberships and class places are
+ * reached through the client, not through the coach or gym, and are not
+ * touched: they carry the names they need.
+ *
+ * <p>404 rather than an "unavailable" page: the account is simply not there,
+ * which is what search already says, and it answers the same for an id that
+ * never existed. The app words it as "no longer available".
  *
  * <p>Suspension is SuspensionGate's (users.status); approval is ApprovalGate's.
  * This only decides visibility — selling is refused by those two.
@@ -41,11 +53,18 @@ import org.springframework.transaction.annotation.Transactional;
 public class Discoverability {
 
     private final GymRepository gymRepository;
+    private final CoachProfileRepository coachProfileRepository;
 
-    /** For a list addressed by gym id — its classes, tiers, coaches, packages. */
+    /** For anything addressed by gym id — DiscoverabilityGuard. */
     @Transactional(readOnly = true)
     public void requireVisibleGym(Long gymId) {
         gymRepository.findById(gymId).ifPresent(Discoverability::requireVisible);
+    }
+
+    /** For anything addressed by coach id — DiscoverabilityGuard. */
+    @Transactional(readOnly = true)
+    public void requireVisibleCoach(Long coachProfileId) {
+        coachProfileRepository.findById(coachProfileId).ifPresent(Discoverability::requireVisible);
     }
 
     public static boolean listed(CoachProfile coach) {
@@ -56,24 +75,42 @@ public class Discoverability {
         return gym.getApprovalStatus() == ApprovalStatus.APPROVED && !SuspensionGate.isSuspended(gym);
     }
 
-    /** A client, or nobody signed in — the viewers who see listed accounts only. */
-    public static boolean viewerSeesListedOnly() {
-        var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !(authentication.getPrincipal() instanceof AuthenticatedUser me)) {
-            return true;
-        }
-        return me.role() == UserRole.CLIENT;
+    /** Listed, or the viewer is admin, the coach, or the gym that employs them. */
+    public static boolean mayView(CoachProfile coach) {
+        if (listed(coach)) return true;
+        AuthenticatedUser me = viewer();
+        if (me == null) return false;
+        if (me.isAdmin() || coach.getUser().getId().equals(me.userId())) return true;
+        Gym employer = coach.getAffiliatedGym();
+        return me.role() == UserRole.GYM_MANAGER && employer != null && managedBy(employer, me);
+    }
+
+    /** Listed, or the viewer is admin or the gym itself. */
+    public static boolean mayView(Gym gym) {
+        if (listed(gym)) return true;
+        AuthenticatedUser me = viewer();
+        return me != null && (me.isAdmin() || managedBy(gym, me));
     }
 
     public static void requireVisible(CoachProfile coach) {
-        if (viewerSeesListedOnly() && !listed(coach)) {
+        if (!mayView(coach)) {
             throw new ResourceNotFoundException("This coach isn't available on FitLink.");
         }
     }
 
     public static void requireVisible(Gym gym) {
-        if (viewerSeesListedOnly() && !listed(gym)) {
+        if (!mayView(gym)) {
             throw new ResourceNotFoundException("This gym isn't available on FitLink.");
         }
+    }
+
+    private static boolean managedBy(Gym gym, AuthenticatedUser me) {
+        return gym.getManager() != null && gym.getManager().getId().equals(me.userId());
+    }
+
+    /** Who is asking; null for nobody signed in. */
+    private static AuthenticatedUser viewer() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.getPrincipal() instanceof AuthenticatedUser me ? me : null;
     }
 }

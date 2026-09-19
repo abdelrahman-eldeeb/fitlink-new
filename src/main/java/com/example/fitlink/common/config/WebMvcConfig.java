@@ -1,5 +1,6 @@
 package com.example.fitlink.common.config;
 
+import com.example.fitlink.auth.web.DiscoverabilityGuard;
 import com.example.fitlink.auth.web.OwnershipGuard;
 import com.example.fitlink.auth.web.RoleGuard;
 import lombok.RequiredArgsConstructor;
@@ -8,7 +9,7 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * Puts the two authorisation guards in front of every API request.
+ * Puts the authorisation guards in front of every API request.
  *
  * <p>Registered across {@code /api/**} rather than on chosen routes on purpose:
  * the guard's whole value is that it applies to endpoints nobody remembered to
@@ -20,6 +21,9 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * caller of the wrong kind never reaches the queries OwnershipGuard would run
  * to load the record. The two are complementary and neither replaces the
  * other; see {@link RolePolicy}.
+ *
+ * <p>DiscoverabilityGuard runs last: it is not authorisation but visibility —
+ * a suspended or unapproved coach or gym is not found by anyone else.
  */
 @Configuration
 @RequiredArgsConstructor
@@ -27,10 +31,12 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     private final RoleGuard roleGuard;
     private final OwnershipGuard ownershipGuard;
+    private final DiscoverabilityGuard discoverabilityGuard;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(roleGuard).addPathPatterns("/api/**");
         registry.addInterceptor(ownershipGuard).addPathPatterns("/api/**");
+        registry.addInterceptor(discoverabilityGuard).addPathPatterns("/api/**");
     }
 }

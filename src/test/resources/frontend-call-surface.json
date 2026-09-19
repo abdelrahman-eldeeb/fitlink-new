@@ -1147,8 +1147,8 @@
   "method": "GET",
   "path": "/api/coaches/1",
   "href": false,
-  "screen": "pages/client/Home.tsx",
-  "definedIn": "pages/client/Home.tsx",
+  "screen": "pages/client/CoachDetail.tsx",
+  "definedIn": "pages/client/CoachDetail.tsx",
   "via": "coachesApi.getById"
  },
  {

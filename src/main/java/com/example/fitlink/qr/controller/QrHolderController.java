@@ -44,10 +44,13 @@ public class QrHolderController {
     private final AuthSessionRepository authSessionRepository;
     private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
 
-    /** Everything currently live for this user, newest first. */
+    /** Everything currently live for this user, newest first. Refused while a
+     *  client owes money (owner, 2026-09-19): the app shows the debt instead of
+     *  codes the scanner would turn away. */
     @GetMapping("/api/users/{userId}/qr")
     @Transactional(readOnly = true)
     public ResponseEntity<List<MyQrResponse>> mine(@PathVariable Long userId) {
+        clientDebtGuard.requireNoDebtForUser(userId);
         return ResponseEntity.ok(credentialRepository.findBySubjectUserId(userId).stream()
                 // A cancelled booking's code is refused at the scanner, so it
                 // is not offered to the client either. Rotating passes are not

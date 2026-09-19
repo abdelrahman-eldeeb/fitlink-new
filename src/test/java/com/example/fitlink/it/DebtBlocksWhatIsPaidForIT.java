@@ -28,9 +28,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * draw a pass (membership entry, package visit), to serve a session or class
  * code's image, and to redeem any of their codes at the in-app scanner — the
  * coach or gym is told why, as {@code CLIENT_IN_DEBT}, and the code is left
- * live so it works again once the debt is paid. Booking a session from an
- * owned package and accepting a coach's reschedule are refused as well.
- * Reading, cancelling and declining stay open.
+ * live so it works again once the debt is paid. The list of passes is
+ * refused too, so the app shows what is owed instead of codes it cannot use.
+ * Booking a session from an owned package and accepting a coach's
+ * reschedule are refused as well. Cancelling and declining stay open.
  *
  * <p>Only an approved appeal lifts it. A pending appeal leaves the charge
  * standing, and so does a rejected one.
@@ -154,8 +155,9 @@ class DebtBlocksWhatIsPaidForIT extends IntegrationTestBase {
         assertDebtRefusal(post("/api/users/" + user + "/packages/" + clientPackage + "/pass",
                 token, null, "{}"));
         assertDebtRefusal(get("/api/users/" + user + "/qr/" + sessionCodeId + "/image", token));
-        // Reading what they hold is still fine.
-        assertThat(get("/api/users/" + user + "/qr", token).status()).isEqualTo(200);
+        // Nor the list of passes itself (owner, 2026-09-19): the app shows the
+        // debt notice in its place.
+        assertDebtRefusal(get("/api/users/" + user + "/qr", token));
 
         // The scanner refuses both codes and says why; neither is spent.
         assertScanRefusedForDebt(scan(fixtures.tokenForCoach(coach), sessionPayload));
@@ -170,6 +172,7 @@ class DebtBlocksWhatIsPaidForIT extends IntegrationTestBase {
         var redeemed = scan(fixtures.tokenForCoach(coach), sessionPayload);
         assertThat(redeemed.body()).contains("\"status\":\"VALID\"");
         assertThat(sessionCodeStatus(bookingId)).isEqualTo("USED");
+        assertThat(get("/api/users/" + user + "/qr", token).status()).isEqualTo(200);
     }
 
     @Test
