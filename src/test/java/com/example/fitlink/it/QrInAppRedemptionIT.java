@@ -201,12 +201,15 @@ class QrInAppRedemptionIT extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("a suspended coach's session stops working at once")
+    @DisplayName("a suspended coach's session stops redeeming this code at once")
     void suspendedCoachIsRefused() {
         String bearer = fixtures.tokenForCoach(session.coachProfileId());
         jdbc.update("UPDATE users SET status = 'SUSPENDED' WHERE id = ?", session.coachUserId());
 
-        assertThat(scan(bearer, scannedPayload).status()).isEqualTo(401);
+        // Owner decision 2026-09-19: the session survives for the scanner, but a
+        // suspended coach serves only existing packages, and this coach has none
+        // — so the scanner is off. SuspendedStaffScannerOnlyIT has the rest.
+        assertThat(scan(bearer, scannedPayload).body()).contains("\"status\":\"SCANNER_DISABLED\"");
         assertThat(status()).isEqualTo("ACTIVE");
     }
 

@@ -3,6 +3,7 @@ package com.example.fitlink.common.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import com.example.fitlink.auth.web.SuspendedAccountAccess;
 import com.example.fitlink.auth.web.TokenAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -243,7 +244,11 @@ public class SecurityConfig {
                                 "/api/disputes/*/resolve").hasRole("ADMIN")
                         .requestMatchers(org.springframework.http.HttpMethod.GET,
                                 "/api/disputes/open").hasRole("ADMIN")
-                        .anyRequest().authenticated())
+                        // authenticated() — and a suspended coach or gym, who
+                        // signs in only to keep the QR scanner, reaches the
+                        // short allowlist in SuspendedAccountAccess and nothing
+                        // else (owner decision 2026-09-19).
+                        .anyRequest().access(SuspendedAccountAccess.manager()))
                 // 401 with an empty body. The default is a redirect to a login
                 // form, which an API client can only interpret as a confusing
                 // 200 of HTML.

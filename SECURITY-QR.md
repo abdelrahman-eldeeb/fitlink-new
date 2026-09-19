@@ -90,6 +90,27 @@ Coach or gym: Home → Scan Client QR (/coach/scan, /gym/scan)
   to scan client QR codes for secure redemption." Android needs
   `android.permission.CAMERA`. Nothing on the server changes.
 
+### Suspended coach or gym: the scanner and nothing else
+
+Owner decision 2026-09-19. A suspended **coach or gym manager** still signs in
+(a suspended client or admin does not — `AuthSessionService`), but the
+principal is marked suspended and `SecurityConfig`'s last rule
+(`SuspendedAccountAccess`) holds it to an allowlist, 403 for everything else:
+`GET /api/auth/me`, `GET /api/auth/account-status`, `POST /api/auth/logout`,
+`POST /api/auth/logout-all`, `GET /api/auth/sessions`, `POST /api/qr/verify`.
+Enforced in the filter chain, not RoleGuard, so the report mode cannot open it.
+
+At the scanner (`SuspendedScannerPolicy`) a suspended coach redeems only passes
+for their own **live packages**, and a suspended gym only entry passes for its
+own **live memberships** — live meaning paid (confirmed), not run out, a session
+left, a coach assigned. Session and class codes, a gym scanning its coaches'
+packages, and a pending cash purchase are refused (`SUSPENDED_PASSES_ONLY`) and
+left live. With no live package/membership at all the scanner is off
+(`SCANNER_DISABLED`; `account-status.scannerEnabled` false). A redeemed pass
+settles as usual: the client's points are the client's, and the money stays
+HELD, unsendable as `PAYEE_SUSPENDED` until reinstatement. Reinstating needs no
+new sign-in. `SuspendedStaffScannerOnlyIT`.
+
 ## Verification order, and why it is that order
 
 0. **Scanner role** — a client or admin session is refused with 403 in the
@@ -113,6 +134,11 @@ Coach or gym: Home → Scan Client QR (/coach/scan, /gym/scan)
    approved. Asked only after step 5, so only the coach or gym the code is for
    ever learns it. Not counted towards the lockout. The holder side refuses the
    same client a pass or a code image (409 `OUTSTANDING_DEBT`).
+5b. **Suspended scanner** (owner decision 2026-09-19) — see below. Before the
+   envelope is read, a suspended scanner with no live package/membership client
+   is refused `SCANNER_DISABLED`; after step 5, anything but such a pass is
+   refused `SUSPENDED_PASSES_ONLY`. Both are audited `SCANNER_SUSPENDED`, leave
+   the code live and do not count towards the lockout.
 6. **Consume and settle**, in one transaction.
 7. **Audit**, in a separate transaction so it survives the rollback it describes.
 
@@ -216,7 +242,8 @@ second settlement attempt from a different route.
 16 cases, 2026-09-16), plus `QrPayloadTest` (15) and `QrVerificationServiceTest`
 (8): the image decodes to the payload and no URL (500 tokens); an external
 reader's anonymous request is 401; a client and an admin are 403; a suspended
-coach's session is 401; another gym and another coach are refused and the code
+coach with no package clients is refused `SCANNER_DISABLED` (401 until
+2026-09-19, see "Suspended coach or gym" above); another gym and another coach are refused and the code
 survives; body fields naming the right gym/coach/role change nothing; replay
 is ALREADY_USED; ten guesses lock a scanner out with one uniform refusal body,
 per scanner, while honest EXPIRED/ALREADY_USED do not; the coach and the gym

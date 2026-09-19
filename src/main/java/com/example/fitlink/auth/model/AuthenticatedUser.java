@@ -17,9 +17,20 @@ import java.security.Principal;
  * <p>Reach it in a controller with {@code @AuthenticationPrincipal
  * AuthenticatedUser me}. Never accept an id from the request when this can
  * answer the same question.
+ *
+ * <p>{@code suspended} is true only for a suspended coach or gym manager, the
+ * one kind of suspended account that is signed in at all (owner decision
+ * 2026-09-19): such a session reaches the short list in
+ * {@code SuspendedAccountAccess} and nothing else.
  */
-public record AuthenticatedUser(Long userId, String email, UserRole role, Long sessionId)
+public record AuthenticatedUser(Long userId, String email, UserRole role, Long sessionId,
+                                boolean suspended)
         implements Principal {
+
+    /** An account in good standing — every principal but a suspended coach's or gym's. */
+    public AuthenticatedUser(Long userId, String email, UserRole role, Long sessionId) {
+        this(userId, email, role, sessionId, false);
+    }
 
     @Override
     public String getName() {

@@ -110,6 +110,20 @@ local `deeebb` / `fitlink_it` needs `phase_ar`, `phase_as` and `phase_at`
 
 ### What was built last (read these before touching QR or money)
 
+- **Suspended coach or gym: the scanner and nothing else** (owner decision
+  2026-09-19). A suspended COACH / GYM_MANAGER signs in (client and admin still
+  do not); the principal is marked suspended and `SecurityConfig`'s last rule
+  (`SuspendedAccountAccess`) allows only `GET /api/auth/me`,
+  `GET /api/auth/account-status` (new), `POST /api/auth/logout`,
+  `POST /api/auth/logout-all`, `GET /api/auth/sessions`, `POST /api/qr/verify`
+  — 403 for the rest. The scanner (`SuspendedScannerPolicy`) redeems only the
+  coach's live package passes / the gym's live membership entry passes;
+  anything else is `SUSPENDED_PASSES_ONLY`, and with no such client it is off
+  (`SCANNER_DISABLED`). Money stays HELD (PAYEE_SUSPENDED), points go to the
+  client. Front: its own tiny router (`router/suspendedStaff.tsx`,
+  `pages/auth/SuspendedStaffHome.tsx`). **`phase_bh`** (qr_scan_events accepts
+  SCANNER_SUSPENDED) — applied to `deeebb` and `fitlink_it`.
+  `SuspendedStaffScannerOnlyIT`; SECURITY-QR.md "Suspended coach or gym".
 - **In-app QR redemption** (2026-09-16). The QR is text
   `FITLINK:REDEEM:v1:<token>` (`QrPayload`), never a link — the old
   `/qr/<token>` browser page is gone. Only **Scan Client QR**

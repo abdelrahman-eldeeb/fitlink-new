@@ -10,8 +10,9 @@
 -- defaults to true), phase_ay (promo_code_clients), phase_ba (payments.coach_released_at /
 -- gym_released_at; class_registrations unique only while not CANCELLED) and
 -- phase_bb (qr_scan_events accepts CLIENT_IN_DEBT), phase_be
--- (class_schedules.needs_new_coach) and phase_bj (gym_invitations and
--- coach_applications accept WITHDRAWN). It creates 81 tables; CI
+-- (class_schedules.needs_new_coach), phase_bh (qr_scan_events accepts
+-- SCANNER_SUSPENDED) and phase_bj (gym_invitations and coach_applications
+-- accept WITHDRAWN). It creates 81 tables; CI
 -- asserts the count after loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
@@ -2523,7 +2524,7 @@ CREATE TABLE public.qr_scan_events (
     suspicious boolean DEFAULT false NOT NULL,
     suspicion_reason character varying(200),
     scanned_at timestamp without time zone DEFAULT now() NOT NULL,
-    CONSTRAINT ck_qr_scan_outcome CHECK (((outcome)::text = ANY ((ARRAY['VALID'::character varying, 'EXPIRED'::character varying, 'ALREADY_USED'::character varying, 'REVOKED'::character varying, 'INVALID'::character varying, 'NOT_AUTHORIZED'::character varying, 'RATE_LIMITED'::character varying, 'CLIENT_IN_DEBT'::character varying])::text[])))
+    CONSTRAINT ck_qr_scan_outcome CHECK (((outcome)::text = ANY ((ARRAY['VALID'::character varying, 'EXPIRED'::character varying, 'ALREADY_USED'::character varying, 'REVOKED'::character varying, 'INVALID'::character varying, 'NOT_AUTHORIZED'::character varying, 'RATE_LIMITED'::character varying, 'CLIENT_IN_DEBT'::character varying, 'SCANNER_SUSPENDED'::character varying])::text[])))
 );
 
 
