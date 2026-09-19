@@ -35,8 +35,8 @@ public class SuspensionExpiryScheduler {
                 user.setAutoSuspended(false);
                 user.setReportCount(0);
                 userRepository.save(user);
-                // A gym's coaches hear in-person training is back, as when an
-                // admin lifts it.
+                // Everything the suspension took that can come back does, as
+                // when an admin lifts it (hiring, classes; coaches told).
                 suspensionCascadeService.onReinstated(user);
                 log.info("Auto-reactivated user {} (suspension expired)", user.getId());
             }

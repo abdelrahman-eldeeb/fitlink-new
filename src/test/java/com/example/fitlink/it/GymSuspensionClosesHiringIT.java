@@ -23,7 +23,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * and the pending applications to its positions are WITHDRAWN, and every coach
  * with one of those is told. Nothing already decided (an accepted invitation or
  * application) is touched, and a withdrawn one can no longer be answered or
- * reviewed. Reinstatement reopens none of it: the gym posts and invites again.
+ * reviewed while the suspension lasts. Reinstatement gives it back
+ * (owner decision 2026-09-20): {@link GymReinstatementRestoresHiringIT}.
  *
  * <p><b>Reinstating a gym tells its coaches in-person training is back.</b>
  * Every affiliated coach is notified, whether an admin lifted the suspension or
@@ -118,15 +119,14 @@ class GymSuspensionClosesHiringIT extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("a withdrawn invitation cannot be accepted, nor a withdrawn application reviewed — not even after reinstatement")
-    void withdrawnIsFinal() {
+    @DisplayName("while the gym is suspended, a withdrawn invitation cannot be accepted, nor a withdrawn application reviewed")
+    void withdrawnCannotBeAnswered() {
         Long open = position("OPEN");
         Long applicant = fixtures.coach();
         Long app = application(open, applicant, "PENDING");
         Long invited = fixtures.coach();
         Long inv = invitation(invited, "PENDING");
         suspendGym();
-        reinstateGym();
 
         assertThatThrownBy(() -> inTransaction(() -> gymInvitationService.respond(inv,
                 new RespondInvitationRequest("ACCEPTED"))))
@@ -136,7 +136,6 @@ class GymSuspensionClosesHiringIT extends IntegrationTestBase {
                 .isInstanceOf(ConflictException.class);
         assertThat(status("gym_invitations", inv)).isEqualTo("WITHDRAWN");
         assertThat(status("coach_applications", app)).isEqualTo("WITHDRAWN");
-        assertThat(status("gym_positions", open)).isEqualTo("CLOSED");
         assertThat(jdbc.queryForObject("SELECT affiliated_gym_id FROM coach_profiles WHERE id = ?",
                 Long.class, applicant)).isNull();
     }

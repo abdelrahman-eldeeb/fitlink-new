@@ -43,6 +43,12 @@ public class GymInvitation {
     @Builder.Default
     private InvitationStatus status = InvitationStatus.PENDING;
 
+    /** WITHDRAWN by its gym's suspension (phase_bm): reinstating the gym makes
+     *  it PENDING again where that still makes sense, and clears this. */
+    @Column(name = "withdrawn_by_suspension", nullable = false)
+    @Builder.Default
+    private Boolean withdrawnBySuspension = false;
+
     @CreationTimestamp
     @Column(name = "sent_at", updatable = false)
     private LocalDateTime sentAt;

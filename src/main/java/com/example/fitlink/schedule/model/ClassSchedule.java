@@ -78,6 +78,12 @@ public class ClassSchedule {
     @Builder.Default
     private Boolean needsNewCoach = false;
 
+    /** Whose suspension set needsNewCoach (phase_bm). Reinstating that coach
+     *  hands the class back if it is still waiting; only meaningful while
+     *  needsNewCoach is true. */
+    @Column(name = "unassigned_suspended_coach_id")
+    private Long unassignedSuspendedCoachId;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
