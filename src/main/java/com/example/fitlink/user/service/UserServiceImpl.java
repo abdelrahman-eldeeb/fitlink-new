@@ -56,6 +56,7 @@ public class UserServiceImpl implements UserService {
     private final ClientTrainingGymRepository     trainingGymRepository;
     private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
     private final com.example.fitlink.auth.repository.AccessLinkRepository accessLinkRepository;
+    private final com.example.fitlink.auth.web.ClientContact clientContact;
 
     @Override
     @Transactional(readOnly = true)
@@ -88,7 +89,8 @@ public class UserServiceImpl implements UserService {
                 contactUnlocked ? profile.getUser().getDateOfBirth() : null,
                 contactUnlocked ? profile.getUser().getPhoneNumber() : null,
                 trainersFor(profile.getId()),
-                gymsFor(profile.getId())
+                gymsFor(profile.getId()),
+                clientContact.readOnly(profile.getId())
         );
     }
 
@@ -184,7 +186,8 @@ public class UserServiceImpl implements UserService {
                         null,
                         hasBoughtFrom(me, profile.getId()) ? profile.getUser().getPhoneNumber() : null,
                         trainersFor(profile.getId()),
-                        gymsFor(profile.getId())
+                        gymsFor(profile.getId()),
+                        null
                 ))
                 .toList();
     }

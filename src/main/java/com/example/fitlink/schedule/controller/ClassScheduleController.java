@@ -152,7 +152,8 @@ public class ClassScheduleController {
                 .toList();
         // A place still on shows the phone; only an attended one opens the
         // client's profile to the gym (owner, 2026-09-18). The coach teaching
-        // the class reaches a place still on as well (owner, 2026-09-19).
+        // the class reaches a place still on as well, to read and only until
+        // the class ends (owner, 2026-09-19).
         var reachable = clientContact.reachable(
                 registrations.stream().map(r -> r.getClient().getId()).toList());
         List<ClassRegistrantResponse> result = registrations.stream()

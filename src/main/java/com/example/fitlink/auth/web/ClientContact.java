@@ -43,6 +43,17 @@ public class ClientContact {
     }
 
     /**
+     * Whether the caller may open this client's record but not write to it —
+     * a coach whose only tie is a class they teach, or a prospect they are
+     * reading (owner, 2026-09-19). The profile screen hides its write actions
+     * on it; the guard refuses them regardless. False with no caller.
+     */
+    public boolean readOnly(Long clientProfileId) {
+        AuthenticatedUser me = viewer();
+        return me != null && !ownershipGuard.mayWriteClient(me, clientProfileId);
+    }
+
+    /**
      * The client's phone on a booking, for that booking's coach or the gym the
      * coach works for, while the booking is CONFIRMED or COMPLETED. Null for a
      * cancelled booking, for anybody else, and for the client themselves —
@@ -64,12 +75,24 @@ public class ClientContact {
      * The client's phone on a class roster row — the roster is already the
      * class staff's alone (OwnershipGuard) — while the place is still on or
      * was attended. A cancelled place shows no number.
+     *
+     * <p>The teaching coach sees it only until the class ends, the same window
+     * the class gives them on the client's record (owner, 2026-09-19): past
+     * that, the class is no tie of theirs. The gym keeps it — the roster is
+     * the gym's record of who came.
      */
     public String phoneOnClassPlace(ClassRegistration registration) {
         RegistrationStatus status = registration.getStatus();
-        return status == RegistrationStatus.REGISTERED || status == RegistrationStatus.ATTENDED
-                ? registration.getClient().getUser().getPhoneNumber()
-                : null;
+        if (status != RegistrationStatus.REGISTERED && status != RegistrationStatus.ATTENDED) return null;
+        AuthenticatedUser me = viewer();
+        if (me != null && me.role() == UserRole.COACH && hasEnded(registration.getClassSchedule())) return null;
+        return registration.getClient().getUser().getPhoneNumber();
+    }
+
+    /** class_date + end_time is past, on the deployment's clock. */
+    private static boolean hasEnded(com.example.fitlink.schedule.model.ClassSchedule c) {
+        return !java.time.LocalDateTime.of(c.getClassDate(), c.getEndTime())
+                .isAfter(java.time.LocalDateTime.now());
     }
 
     private static AuthenticatedUser viewer() {

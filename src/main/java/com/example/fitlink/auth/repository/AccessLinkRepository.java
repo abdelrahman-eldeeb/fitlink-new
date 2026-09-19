@@ -82,6 +82,13 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
      * 2026-09-19). REGISTERED counts as well as ATTENDED: the coach prepares
      * for the people in front of them, as they do with a package. A cancelled
      * place, or a FULL attempt that never was one, counts for nothing.
+     *
+     * <p>Only until the class ends — class_date + end_time, compared with
+     * {@code today}/{@code timeNow} in the deployment's zone (owner, same
+     * day). After that the class counts for nothing, ATTENDED included; a
+     * completed session or a package is what lasts. And what it gives is
+     * read-only — {@link com.example.fitlink.auth.web.OwnershipGuard} never
+     * counts it for a write.
      */
     @Query("""
             SELECT DISTINCT r.client.id FROM ClassRegistration r
@@ -89,9 +96,13 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
               AND r.classSchedule.coachProfile.user.id = :coachUserId
               AND r.status IN (com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED,
                                com.example.fitlink.schedule.model.RegistrationStatus.ATTENDED)
+              AND (r.classSchedule.classDate > :today
+                   OR (r.classSchedule.classDate = :today AND r.classSchedule.endTime > :timeNow))
             """)
     List<Long> clientsInClassesTaught(@Param("coachUserId") Long coachUserId,
-                                      @Param("clientProfileIds") Collection<Long> clientProfileIds);
+                                      @Param("clientProfileIds") Collection<Long> clientProfileIds,
+                                      @Param("today") java.time.LocalDate today,
+                                      @Param("timeNow") java.time.LocalTime timeNow);
 
     /**
      * Whether this client has actually bought something from this coach — a
