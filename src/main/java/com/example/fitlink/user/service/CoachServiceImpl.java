@@ -435,7 +435,8 @@ public class CoachServiceImpl implements CoachService {
                 coach.getIsVerifiedTopCoach(),
                 coach.getAffiliatedGym() != null ? coach.getAffiliatedGym().getId() : null,
                 coach.getBlockJobOffers(),
-                coach.getMinNoticeHours()
+                coach.getMinNoticeHours(),
+                com.example.fitlink.common.util.SuspensionGate.inPersonPaused(coach)
         );
     }
 }

@@ -67,6 +67,11 @@ public class ClientPackageServiceImpl implements ClientPackageService {
             throw new ConflictException("This package is no longer available.");
         }
         ApprovalGate.requireSellable(coachPackage.getCoach());
+        // An in-person package is the gym's floor, paused with a suspended gym
+        // (owner decision 2026-09-19). An affiliated coach sells no BOTH.
+        if (coachPackage.getDeliveryMode() != com.example.fitlink.pkg.model.PackageDelivery.ONLINE) {
+            com.example.fitlink.common.util.SuspensionGate.requireInPersonSellable(coachPackage.getCoach());
+        }
         // Not while the client owes money (owner rule 2026-09-18).
         clientDebtGuard.requireNoDebt(client.getId());
 

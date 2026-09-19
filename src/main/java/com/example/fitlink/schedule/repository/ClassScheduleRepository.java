@@ -49,7 +49,8 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
      * Deactivated classes are excluded here rather than filtered afterwards: a
      * cancelled class is not something to advertise, and paging a list that is
      * later thinned client-side gives the wrong count. So are an unapproved
-     * or suspended gym's (Discoverability).
+     * or suspended gym's (Discoverability), and a class taken off a suspended
+     * coach that still waits for a new one (phase_be).
      */
     @Query("""
             SELECT cs FROM ClassSchedule cs
@@ -58,6 +59,7 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
               AND cs.isActive = true
               AND cs.gym.approvalStatus = 'APPROVED'
               AND cs.gym.manager.status <> 'SUSPENDED'
+              AND cs.needsNewCoach = false
             ORDER BY cs.classDate ASC, cs.startTime ASC
             """)
     List<ClassSchedule> findUpcomingAcrossGyms(@Param("fromDate") LocalDate fromDate,
@@ -71,4 +73,17 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
             ORDER BY cs.classDate DESC, cs.startTime DESC
             """)
     List<ClassSchedule> findByCoachProfileId(@Param("coachProfileId") Long coachProfileId);
+
+    /** A coach's classes that have not started yet, soonest first — what a
+     *  suspension takes off them. */
+    @Query("""
+            SELECT cs FROM ClassSchedule cs
+            WHERE cs.coachProfile.id = :coachProfileId
+              AND (cs.classDate > :fromDate
+                   OR (cs.classDate = :fromDate AND cs.startTime > :fromTime))
+            ORDER BY cs.classDate ASC, cs.startTime ASC
+            """)
+    List<ClassSchedule> findNotStartedForCoach(@Param("coachProfileId") Long coachProfileId,
+                                               @Param("fromDate") LocalDate fromDate,
+                                               @Param("fromTime") LocalTime fromTime);
 }

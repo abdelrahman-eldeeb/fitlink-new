@@ -9,7 +9,8 @@
 -- nothing else), and later phase_au (client_profiles.block_coach_inquiries
 -- defaults to true), phase_ay (promo_code_clients), phase_ba (payments.coach_released_at /
 -- gym_released_at; class_registrations unique only while not CANCELLED) and
--- phase_bb (qr_scan_events accepts CLIENT_IN_DEBT). It creates 81 tables; CI
+-- phase_bb (qr_scan_events accepts CLIENT_IN_DEBT) and phase_be
+-- (class_schedules.needs_new_coach). It creates 81 tables; CI
 -- asserts the count after loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
@@ -358,9 +359,11 @@ CREATE TABLE public.class_schedules (
     price_egp numeric(10,2) DEFAULT 0 NOT NULL,
     is_active boolean DEFAULT true NOT NULL,
     coach_assignment_status character varying(10),
+    needs_new_coach boolean DEFAULT false NOT NULL,
     CONSTRAINT chk_class_schedules_slots CHECK ((available_slots <= total_slots)),
     CONSTRAINT chk_class_schedules_time CHECK ((end_time > start_time)),
     CONSTRAINT ck_class_schedules_assignment_pairing CHECK ((((coach_profile_id IS NULL) AND (coach_assignment_status IS NULL)) OR ((coach_profile_id IS NOT NULL) AND (coach_assignment_status IS NOT NULL)))),
+    CONSTRAINT ck_class_schedules_needs_new_coach CHECK (((NOT needs_new_coach) OR (coach_profile_id IS NULL))),
     CONSTRAINT ck_class_schedules_assignment_status CHECK (((coach_assignment_status IS NULL) OR ((coach_assignment_status)::text = ANY ((ARRAY['PENDING'::character varying, 'ACCEPTED'::character varying])::text[])))),
     CONSTRAINT class_schedules_available_slots_check CHECK ((available_slots >= 0)),
     CONSTRAINT class_schedules_total_slots_check CHECK ((total_slots > 0))

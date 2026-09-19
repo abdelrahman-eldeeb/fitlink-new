@@ -71,6 +71,13 @@ public class ClassSchedule {
     @Builder.Default
     private Boolean isActive = true;
 
+    /** The coach was suspended and the class taken off them (phase_be). Hidden
+     *  from clients and closed to registration until the gym assigns a coach,
+     *  which clears it. A class scheduled with no coach is not this. */
+    @Column(name = "needs_new_coach", nullable = false)
+    @Builder.Default
+    private Boolean needsNewCoach = false;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

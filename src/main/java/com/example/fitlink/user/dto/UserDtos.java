@@ -173,7 +173,11 @@ public final class UserDtos {
             Boolean isVerifiedTopCoach,
             Long    affiliatedGymId,        // null unless affiliated with a platform gym (not free-text "Other")
             Boolean blockJobOffers,
-            Integer minNoticeHours          // US-44 — null means no minimum notice required
+            Integer minNoticeHours,         // US-44 — null means no minimum notice required
+            /** The coach's gym is suspended, so their in-person slots and
+             *  packages can't be booked or bought; online still can (owner
+             *  decision 2026-09-19). False for an independent coach. */
+            boolean inPersonPaused
     ) {}
 
     /**

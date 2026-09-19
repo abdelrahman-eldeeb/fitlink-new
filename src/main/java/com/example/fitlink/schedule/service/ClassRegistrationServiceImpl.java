@@ -82,6 +82,8 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         clientDebtGuard.requireNoDebt(clientProfileId);
         // Nor with a suspended gym (owner rule 2026-09-18).
         SuspensionGate.requireSellable(classSchedule.getGym());
+        // Nor while it waits for a new coach after its own was suspended.
+        SuspensionGate.requireStaffed(classSchedule);
 
         // Only a live row can come back here: a CANCELLED place is history and
         // is left alone (a new place is a new row). A FULL row is just a failed
