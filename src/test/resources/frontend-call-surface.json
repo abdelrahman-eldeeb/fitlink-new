@@ -1653,8 +1653,8 @@
   "method": "POST",
   "path": "/api/waitlist/classes/1",
   "href": false,
-  "screen": "pages/client/GymDetail.tsx",
-  "definedIn": "pages/client/GymDetail.tsx",
+  "screen": "pages/client/ClassPay.tsx",
+  "definedIn": "pages/client/ClassPay.tsx",
   "via": "waitlistApi.joinClassWaitlist"
  },
  {

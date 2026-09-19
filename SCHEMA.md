@@ -259,7 +259,11 @@ applications are ACCEPTED. Closed rows are retained but no longer listed to the 
 | responded_at | timestamp | YES | | |
 
 UNIQUE (`gym_id`, `coach_profile_id`, `position_id`) via `uq_gym_invitation` ·
-CHECK: `status` ∈ PENDING/ACCEPTED/DECLINED.
+CHECK: `status` ∈ PENDING/ACCEPTED/DECLINED/WITHDRAWN.
+
+WITHDRAWN (phase_bj, owner decision 2026-09-19): a PENDING invitation of a gym
+that was suspended — nobody answered, the gym left. Final: it can no longer be
+answered, and reinstating the gym does not revive it.
 
 ### coach_applications
 | Column | Type | Null | Default | Key |
@@ -271,7 +275,12 @@ CHECK: `status` ∈ PENDING/ACCEPTED/DECLINED.
 | applied_at | timestamp | NO | now() | |
 | responded_at | timestamp | YES | | |
 
-CHECK: `status` ∈ PENDING/ACCEPTED/REJECTED.
+CHECK: `status` ∈ PENDING/ACCEPTED/REJECTED/WITHDRAWN.
+
+WITHDRAWN (phase_bj): a PENDING application to a position of a gym that was
+suspended; the position itself is CLOSED at the same moment. Final, like the
+invitation's. (A REJECTED application is deleted, not kept — see
+CoachApplicationServiceImpl.)
 
 ### coach_inquiries
 Client-initiated messages to a coach before booking.

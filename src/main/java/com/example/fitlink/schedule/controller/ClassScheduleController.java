@@ -92,8 +92,9 @@ public class ClassScheduleController {
     }
 
     /** US-13b — client confirms they attended, unlocking the gym rating step.
-     *  The gym marks its roster here too, and the coach teaching the class
-     *  does, inside the class's window (owner, 2026-09-19). */
+     *  The gym marks its roster here too, once the class has ended, and the
+     *  coach teaching the class does, inside the class's window (owner,
+     *  2026-09-19). */
     @PatchMapping("/api/classes/{classScheduleId}/registrations/{clientProfileId}/attend")
     public ResponseEntity<Void> markAttended(
             @PathVariable Long classScheduleId,
@@ -101,6 +102,9 @@ public class ClassScheduleController {
         var me = sessionOwnership.current();
         if (me.role() == com.example.fitlink.user.model.UserRole.COACH) {
             classRegistrationService.markAttendedAsCoach(classScheduleId, clientProfileId, me.userId());
+        } else if (me.role() == com.example.fitlink.user.model.UserRole.GYM_MANAGER) {
+            // Only once the class has ended (owner, 2026-09-19).
+            classRegistrationService.markAttendedAsGym(classScheduleId, clientProfileId);
         } else {
             classRegistrationService.markAttended(classScheduleId, clientProfileId);
         }
@@ -137,7 +141,8 @@ public class ClassScheduleController {
     }
 
     /** Gym-side "mark as completed" — bulk-attends every still-REGISTERED
-     *  registrant, mirroring a coach completing a session. */
+     *  registrant, mirroring a coach completing a session. Only once the class
+     *  has ended (owner, 2026-09-19). */
     @PatchMapping("/api/gyms/{gymId}/classes/{classScheduleId}/complete")
     public ResponseEntity<Void> markCompleted(
             @PathVariable Long gymId, @PathVariable Long classScheduleId) {

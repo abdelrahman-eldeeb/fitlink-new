@@ -22,6 +22,11 @@ public interface ClassScheduleService {
 
     ClassScheduleResponse getById(Long classScheduleId);
 
+    /** Not found, for the signed-in caller, when the class finished while still
+     *  waiting for a new coach and they held no place in it (gym and admin
+     *  excepted). Anything else passes. */
+    void requireOpenable(com.example.fitlink.schedule.model.ClassSchedule schedule);
+
     /** Gym/coach edits capacity after the class is created. */
     ClassScheduleResponse updateTotalSlots(Long classScheduleId, int totalSlots);
 

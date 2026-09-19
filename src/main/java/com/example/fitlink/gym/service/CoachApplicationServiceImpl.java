@@ -74,8 +74,13 @@ public class CoachApplicationServiceImpl implements CoachApplicationService {
         } catch (IllegalArgumentException ex) {
             throw new BadRequestException("Decision must be ACCEPTED or REJECTED.");
         }
-        if (decision == ApplicationStatus.PENDING) {
+        if (decision != ApplicationStatus.ACCEPTED && decision != ApplicationStatus.REJECTED) {
             throw new BadRequestException("Decision must be ACCEPTED or REJECTED.");
+        }
+        // A WITHDRAWN one (its gym was suspended, phase_bj) is over, and stays
+        // over after the gym is reinstated.
+        if (application.getStatus() == ApplicationStatus.WITHDRAWN) {
+            throw new ConflictException("This application was withdrawn when the gym was suspended.");
         }
 
         return decision == ApplicationStatus.ACCEPTED

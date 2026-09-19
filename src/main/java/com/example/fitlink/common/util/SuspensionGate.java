@@ -84,11 +84,13 @@ public final class SuspensionGate {
     }
 
     /** A class taken off a suspended coach takes no places until the gym
-     *  assigns another one (ClassSchedule.needsNewCoach). */
+     *  assigns another one (ClassSchedule.needsNewCoach). Its waitlist stays
+     *  open (owner decision 2026-09-19; WaitlistServiceImpl). */
     public static void requireStaffed(ClassSchedule schedule) {
         if (Boolean.TRUE.equals(schedule.getNeedsNewCoach())) {
             throw new ConflictException("This class is waiting for the gym to assign a new coach, so it "
-                    + "isn't taking registrations right now.");
+                    + "isn't taking registrations right now. Join the waitlist to be offered a place "
+                    + "once it has one.");
         }
     }
 

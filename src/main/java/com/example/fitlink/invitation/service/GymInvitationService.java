@@ -75,7 +75,18 @@ public class GymInvitationService {
     public InvitationResponse respond(Long invitationId, RespondInvitationRequest req) {
         GymInvitation inv = invitationRepo.findById(invitationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Invitation not found: " + invitationId));
-        inv.setStatus(InvitationStatus.valueOf(req.decision().toUpperCase()));
+        // A WITHDRAWN one (its gym was suspended, phase_bj) is over, and stays
+        // over after the gym is reinstated.
+        if (inv.getStatus() == InvitationStatus.WITHDRAWN) {
+            throw new ConflictException("This invitation was withdrawn when the gym was suspended, "
+                    + "so it can no longer be answered.");
+        }
+        InvitationStatus decision = InvitationStatus.valueOf(req.decision().toUpperCase());
+        if (decision != InvitationStatus.ACCEPTED && decision != InvitationStatus.DECLINED) {
+            throw new com.example.fitlink.common.exception.BadRequestException(
+                    "Decision must be ACCEPTED or DECLINED.");
+        }
+        inv.setStatus(decision);
         inv.setRespondedAt(LocalDateTime.now());
         return toResponse(invitationRepo.save(inv));
     }

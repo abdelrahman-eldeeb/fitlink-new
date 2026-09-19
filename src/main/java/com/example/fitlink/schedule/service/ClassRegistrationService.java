@@ -19,8 +19,12 @@ public interface ClassRegistrationService {
      *  auto-completion grace after its end. */
     void markAttendedAsCoach(Long classScheduleId, Long clientProfileId, Long coachUserId);
 
+    /** The gym marks one place attended (owner, 2026-09-19): only once the
+     *  class has ended, and then at any time. */
+    void markAttendedAsGym(Long classScheduleId, Long clientProfileId);
+
     /** Gym-side "mark as completed" — bulk-attends every still-REGISTERED
      *  registrant for the class in one action, mirroring a coach completing
-     *  a single booking. */
+     *  a single booking. Only once the class has ended, like markAttendedAsGym. */
     void markAllAttendedForClass(Long classScheduleId, Long gymId);
 }

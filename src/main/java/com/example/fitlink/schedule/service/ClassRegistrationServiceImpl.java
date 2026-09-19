@@ -340,7 +340,7 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
      * <p>From the class's start until {@link
      * ClassAttendanceAutoCompletionScheduler#GRACE_PERIOD_MINUTES} after its end
      * — before, nobody has turned up yet; after, the job has marked whoever is
-     * left. The gym's own marking keeps no window, as before.
+     * left. The gym's own marking has a window of its own (markAttendedAsGym).
      *
      * <p>Like every other way to ATTENDED, this moves no money and earns no
      * points: the class's QR scan does both, and still can afterwards.
@@ -367,6 +367,28 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         markAttended(classScheduleId, clientProfileId);
     }
 
+    /**
+     * The gym running the class marks a place attended only once the class
+     * has ended, and then at any time — no cut-off (owner, 2026-09-19). Before
+     * the end the room is still the coach's to take (markAttendedAsCoach).
+     * The same rule holds for the whole class at once (markAllAttendedForClass).
+     */
+    @Override
+    @Transactional
+    public void markAttendedAsGym(Long classScheduleId, Long clientProfileId) {
+        ClassSchedule classSchedule = classScheduleRepository.findById(classScheduleId)
+                .orElseThrow(() -> new ResourceNotFoundException("Class schedule not found: " + classScheduleId));
+        requireEnded(classSchedule);
+        markAttended(classScheduleId, clientProfileId);
+    }
+
+    private static void requireEnded(ClassSchedule classSchedule) {
+        if (java.time.LocalDateTime.now().isBefore(
+                classSchedule.getClassDate().atTime(classSchedule.getEndTime()))) {
+            throw new ConflictException("Attendance can be marked once the class has ended.");
+        }
+    }
+
     @Override
     @Transactional
     public void markAllAttendedForClass(Long classScheduleId, Long gymId) {
@@ -375,6 +397,7 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         if (!classSchedule.getGym().getId().equals(gymId)) {
             throw new ConflictException("This class doesn't belong to this gym.");
         }
+        requireEnded(classSchedule);
         for (ClassRegistration registration : classRegistrationRepository.findByClassScheduleId(classScheduleId)) {
             if (registration.getStatus() == RegistrationStatus.REGISTERED) {
                 markAttended(classScheduleId, registration.getClient().getId());

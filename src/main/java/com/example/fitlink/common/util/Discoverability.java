@@ -129,6 +129,16 @@ public class Discoverability {
         return me != null && (me.isAdmin() || managedBy(schedule.getGym(), me));
     }
 
+    /** A class that finished still waiting for a new coach opens only to the
+     *  gym, admin, and a client who held a place in it (owner decision
+     *  2026-09-19). {@code heldPlace} is asked with the viewer's user id. */
+    public static boolean mayOpenFinished(ClassSchedule schedule, java.util.function.Predicate<Long> heldPlace) {
+        AuthenticatedUser me = viewer();
+        if (me == null) return false;
+        if (me.isAdmin() || managedBy(schedule.getGym(), me)) return true;
+        return me.role() == UserRole.CLIENT && heldPlace.test(me.userId());
+    }
+
     public static void requireVisible(CoachProfile coach) {
         if (!mayView(coach)) {
             throw UnavailableAccountException.coach();
