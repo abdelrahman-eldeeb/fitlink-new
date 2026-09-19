@@ -91,12 +91,19 @@ public class ClassScheduleController {
         return ResponseEntity.noContent().build();
     }
 
-    /** US-13b — client confirms they attended, unlocking the gym rating step. */
+    /** US-13b — client confirms they attended, unlocking the gym rating step.
+     *  The gym marks its roster here too, and the coach teaching the class
+     *  does, inside the class's window (owner, 2026-09-19). */
     @PatchMapping("/api/classes/{classScheduleId}/registrations/{clientProfileId}/attend")
     public ResponseEntity<Void> markAttended(
             @PathVariable Long classScheduleId,
             @PathVariable Long clientProfileId) {
-        classRegistrationService.markAttended(classScheduleId, clientProfileId);
+        var me = sessionOwnership.current();
+        if (me.role() == com.example.fitlink.user.model.UserRole.COACH) {
+            classRegistrationService.markAttendedAsCoach(classScheduleId, clientProfileId, me.userId());
+        } else {
+            classRegistrationService.markAttended(classScheduleId, clientProfileId);
+        }
         return ResponseEntity.noContent().build();
     }
 

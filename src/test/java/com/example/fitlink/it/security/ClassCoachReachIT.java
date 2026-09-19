@@ -30,9 +30,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Narrowed by the owner later the same day: what a class gives is
  * <b>read-only</b>, and it <b>ends when the class does</b> (class_date +
- * end_time). A write keyed on the client — annotating a reading, marking the
- * place attended — needs a completed session or a package, as before the
- * class rule existed; the guard refuses it with its usual 404. Once the class
+ * end_time). A write keyed on the client — annotating a reading — needs a
+ * completed session or a package, as before the class rule existed; the guard
+ * refuses it with its usual 404. Marking the place attended is the one
+ * exception, and it is the class's, not the client's: see
+ * {@link ClassCoachMarksAttendanceIT}. Once the class
  * has ended it gives nothing at all, ATTENDED included, and the roster stops
  * showing the teaching coach the phone.
  *
@@ -318,7 +320,7 @@ class ClassCoachReachIT extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("Class only: every write keyed on the client is refused - annotating a reading, marking attendance")
+    @DisplayName("Class only: every write keyed on the client is refused - annotating a reading, a health note")
     void classAloneGrantsNoWrite() {
         Long client = (Long) clientWithPhone(false)[0];
         String metric = metricOf(client);
@@ -333,7 +335,10 @@ class ClassCoachReachIT extends IntegrationTestBase {
         assertThat(get("/api/health-metrics/" + metric + "/annotations", asCoach).status()).isEqualTo(200);
         // ... writing is not, with the guard's 404 rather than the service's say.
         assertThat(annotate(metric, coach).status()).isEqualTo(404);
-        assertThat(markAttended(classId, client, coach).status()).isEqualTo(404);
+        // Attendance is the class's to mark, not a write on the client
+        // (ClassCoachMarksAttendanceIT): past the guard, and a month before the
+        // class its window refuses it.
+        assertThat(markAttended(classId, client, coach).status()).isEqualTo(409);
         // Writes under /api/clients/** were never a coach's: RoleGuard's 403.
         assertThat(send("POST", "/api/clients/" + client + "/health/notes", asCoach,
                 "{\"noteType\":\"INJURY\",\"description\":\"x\"}").status()).isEqualTo(403);
@@ -354,7 +359,6 @@ class ClassCoachReachIT extends IntegrationTestBase {
         String asCoach = fixtures.tokenForCoach(coach);
 
         assertThat(get("/api/clients/" + client, asCoach).body()).contains("\"readOnly\":false");
-        assertThat(markAttended(classId, client, coach).status()).isEqualTo(204);
         // Past the guard: the annotation service's own rule (an active
         // package) is what answers now, not a 404.
         assertThat(annotate(metric, coach).status()).isEqualTo(409);

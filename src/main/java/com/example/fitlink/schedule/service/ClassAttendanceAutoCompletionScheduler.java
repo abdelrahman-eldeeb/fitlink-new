@@ -22,7 +22,9 @@ import java.time.LocalDateTime;
 @Slf4j
 public class ClassAttendanceAutoCompletionScheduler {
 
-    private static final int GRACE_PERIOD_MINUTES = 30;
+    /** Also where the teaching coach's own marking window closes
+     *  (ClassRegistrationServiceImpl.markAttendedAsCoach). */
+    static final int GRACE_PERIOD_MINUTES = 30;
 
     private final ClassRegistrationRepository classRegistrationRepository;
     private final ClassRegistrationService    classRegistrationService;

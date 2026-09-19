@@ -187,7 +187,8 @@ public class OwnershipGuard implements HandlerInterceptor {
         boolean allowed =
                    check(vars, "userId", id -> me.userId() != null && me.userId() == id)
                 && check(vars, "clientProfileId", id -> (read ? mayReachClient(me, id) : mayWriteClient(me, id))
-                        || (read && isProspectRead(path) && mayBrowseProspect(me, id)))
+                        || (read && isProspectRead(path) && mayBrowseProspect(me, id))
+                        || staffMarksAttendance(me, vars, path, request.getMethod()))
                 && check(vars, "coachProfileId", id ->
                         (read && isPublicRead(path, "coaches", PUBLIC_COACH_READS))
                         || ownsCoachProfile(me, id)
@@ -567,6 +568,28 @@ public class OwnershipGuard implements HandlerInterceptor {
         return clientProfileRepository.findById(clientProfileId)
                 .map(c -> !Boolean.TRUE.equals(c.getBlockCoachInquiries()))
                 .orElse(false);
+    }
+
+    private static final java.util.regex.Pattern CLASS_ATTEND =
+            java.util.regex.Pattern.compile("^/api/classes/\\d+/registrations/\\d+/attend/?$");
+
+    /**
+     * The class's own staff marking a place attended: the gym running it, or
+     * the coach teaching it now (owner, 2026-09-19). Scoped to the class, not
+     * to the client — it lets this one route through and widens nothing in
+     * {@link #mayWriteClient}. Whether the client holds a place in the class,
+     * and the coach's time window, are the service's to say.
+     */
+    private boolean staffMarksAttendance(AuthenticatedUser me, Map<String, String> vars,
+                                         String path, String method) {
+        if (!"PATCH".equalsIgnoreCase(method) || !CLASS_ATTEND.matcher(path).matches()) return false;
+        if (me.role() != UserRole.COACH && me.role() != UserRole.GYM_MANAGER) return false;
+        try {
+            long classScheduleId = Long.parseLong(vars.get("classScheduleId"));
+            return accessLinkRepository.classScheduleStaffedBy(classScheduleId, me.userId()) > 0;
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 
     private boolean ownsCoachProfile(AuthenticatedUser me, long coachProfileId) {

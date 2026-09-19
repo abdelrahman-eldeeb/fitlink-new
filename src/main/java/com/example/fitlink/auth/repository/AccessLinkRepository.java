@@ -110,6 +110,11 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
      * unlocks the client's phone number in the coach's client directory (owner,
      * 2026-09-18). Deliberately wider than {@link #clientsWithCompletedBookings}:
      * an upcoming booking is already a purchase.
+     *
+     * <p>A class place counts only until the class ends (owner, 2026-09-19),
+     * compared as in {@link #clientsInClassesTaught}: after that a class-only
+     * coach sees no number. Sessions and packages are unchanged, and so is the
+     * gym's {@link #purchasesAtGym}.
      */
     @Query("""
             SELECT (SELECT COUNT(b) FROM Booking b
@@ -124,11 +129,15 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
                      WHERE r.client.id = :clientProfileId
                        AND r.classSchedule.coachProfile.user.id = :coachUserId
                        AND r.status IN (com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED,
-                                        com.example.fitlink.schedule.model.RegistrationStatus.ATTENDED))
+                                        com.example.fitlink.schedule.model.RegistrationStatus.ATTENDED)
+                       AND (r.classSchedule.classDate > :today
+                            OR (r.classSchedule.classDate = :today AND r.classSchedule.endTime > :timeNow)))
             FROM CoachProfile c WHERE c.user.id = :coachUserId
             """)
     Long purchasesFromCoach(@Param("coachUserId") Long coachUserId,
-                            @Param("clientProfileId") Long clientProfileId);
+                            @Param("clientProfileId") Long clientProfileId,
+                            @Param("today") java.time.LocalDate today,
+                            @Param("timeNow") java.time.LocalTime timeNow);
 
     /**
      * A membership at a gym this person manages, while it is a real purchase —

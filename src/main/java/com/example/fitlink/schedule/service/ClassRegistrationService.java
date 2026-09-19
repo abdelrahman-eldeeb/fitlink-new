@@ -14,6 +14,11 @@ public interface ClassRegistrationService {
     /** US-13b — server-verified attendance, gates gym rating eligibility. */
     void markAttended(Long classScheduleId, Long clientProfileId);
 
+    /** The coach teaching the class marks a place attended (owner, 2026-09-19):
+     *  only the class's current coach, and only from its start until the
+     *  auto-completion grace after its end. */
+    void markAttendedAsCoach(Long classScheduleId, Long clientProfileId, Long coachUserId);
+
     /** Gym-side "mark as completed" — bulk-attends every still-REGISTERED
      *  registrant for the class in one action, mirroring a coach completing
      *  a single booking. */
