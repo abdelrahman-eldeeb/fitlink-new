@@ -348,6 +348,21 @@ cancel's kept half. Now a cancelled place is history with its own payment, QR
 code and promo redemption; at most one place per client per class is not
 CANCELLED (`ClassReRegistrationIT`). Session bookings already worked this way.
 
+**A class without its coach pays nobody** (owner decision 2026-09-20,
+phase_bl). While a class taken off a suspended coach waits for a new one
+(`needs_new_coach`), its held payments are out of Send money and the parties'
+waiting lists, and Send refuses them — scanned or not. Still coachless at
+start − 2h, `ClassNoCoachCancellationScheduler` cancels the class (places
+cancelled, waitlist closed, promo uses returned) and **moves no money**: the
+payments stay HELD and appear in Admin → **Classes cancelled for no coach**
+(`/api/admin/classes/no-coach-cancellations`), where admin refunds one place or
+all through `refundPortionOfClassPayment` at 100% (out of escrow into My
+Credit). Only a payment still wholly held is refundable there; one already sent
+or confirmed as cash before the cancellation shows PAID_OUT and is a dispute's.
+The job, a Send and a refund all take the payment's row lock, and Send reads the
+class after it, so a Send racing the cancellation either finished first or is
+refused; eight concurrent refunds pay once (`ClassCancelledForNoCoachIT`).
+
 **Cash** is untouched: nothing of it is ever in admin credit, so the scan still
 confirms and credits it directly.
 

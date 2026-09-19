@@ -109,7 +109,7 @@ public class QrPayoutService {
         List<PayoutResponse> rows = new ArrayList<>();
         for (Payment payment : paymentRepository.findHeldCompleted()) {
             Target target = targetFor(payment);
-            if (target == null) continue;
+            if (target == null || classWithoutItsCoach(payment)) continue;
             rows.add(paymentRow(payment, target));
         }
         for (ClientMembership membership : membershipRepository.findHeld()) {
@@ -134,7 +134,7 @@ public class QrPayoutService {
         List<WaitingPayoutResponse> rows = new ArrayList<>();
         for (Payment payment : paymentRepository.findHeldCompletedForCoach(coachProfileId)) {
             Target target = targetFor(payment);
-            if (target == null || target.coach() == null
+            if (target == null || target.coach() == null || classWithoutItsCoach(payment)
                     || !coachProfileId.equals(target.coach().getId())) continue;
             BigDecimal share = nz(payment.getCoachPayoutAmount());
             if (share.signum() <= 0 || payment.getCoachReleasedAt() != null) continue;
@@ -150,7 +150,7 @@ public class QrPayoutService {
         List<WaitingPayoutResponse> rows = new ArrayList<>();
         for (Payment payment : paymentRepository.findHeldCompletedForGym(gymId)) {
             Target target = targetFor(payment);
-            if (target == null || target.payeeGym() == null
+            if (target == null || target.payeeGym() == null || classWithoutItsCoach(payment)
                     || !gymId.equals(target.payeeGym().getId())) continue;
             BigDecimal share = nz(payment.getGymPayoutAmount());
             if (share.signum() <= 0 || payment.getGymReleasedAt() != null) continue;
@@ -232,6 +232,14 @@ public class QrPayoutService {
         }
         if (payment.getSettlementStatus() != SettlementStatus.HELD) {
             throw new ConflictException("This money has already been sent.");
+        }
+        // Read after the lock, so a class the no-coach job cancelled a moment
+        // ago (it locks this row too) is seen as cancelled.
+        if (classWithoutItsCoach(payment)) {
+            throw new ConflictException(payment.getClassRegistration().getClassSchedule().getCancelledNoCoachAt() != null
+                    ? "This class was cancelled because it had no coach, so its money can't be sent. "
+                        + "Refund it from Classes cancelled for no coach."
+                    : "This class is waiting for the gym to assign a new coach, so its money can't be sent yet.");
         }
         // Share by share (owner decision 2026-09-19): whatever is still held
         // and not owed to a suspended account goes now; a suspended party's
@@ -341,6 +349,18 @@ public class QrPayoutService {
                     credentialRepository.findUsedByClientPackageId(clientPackage.getId()));
         }
         return null;
+    }
+
+    /**
+     * A class taken off a suspended coach (needs_new_coach) pays nobody: until
+     * the gym assigns a coach there is nobody to pay the coach's share to and
+     * no class yet, and once the job cancelled it for having no coach its money
+     * is admin's to refund, never to send (owner decision 2026-09-20; phase_bl,
+     * ClassNoCoachRefundService). A cancelled one keeps the flag for good.
+     */
+    private static boolean classWithoutItsCoach(Payment payment) {
+        return payment.getClassRegistration() != null
+                && Boolean.TRUE.equals(payment.getClassRegistration().getClassSchedule().getNeedsNewCoach());
     }
 
     private QrCredential firstValidScan(Target target) {

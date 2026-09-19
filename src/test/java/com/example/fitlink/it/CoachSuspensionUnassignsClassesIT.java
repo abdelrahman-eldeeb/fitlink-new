@@ -13,21 +13,23 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Owner decision 2026-09-19: when a coach is suspended, their classes are taken
- * off them and hidden until the gym assigns somebody else.
+ * off them until the gym assigns somebody else.
  *
  * <ul>
  *   <li>Every upcoming class they teach loses its coach and is marked as
  *       needing a new one; the places already taken are kept.</li>
  *   <li>The gym is told, per class, to assign another coach.</li>
- *   <li>A class waiting for a new coach is left out of the client's class feed
- *       and the gym's public timetable, and takes no registrations (its
- *       waitlist stays open: {@link NeedsNewCoachWaitlistIT}). The gym itself
- *       still sees it, flagged.</li>
+ *   <li>A class waiting for a new coach stays in the client's class feed and
+ *       the gym's public timetable, marked {@code needsNewCoach} ("coach being
+ *       replaced", owner decision 2026-09-20), and takes no registrations (its
+ *       waitlist stays open: {@link NeedsNewCoachWaitlistIT}; still coachless
+ *       two hours before the start, it is cancelled:
+ *       {@link ClassCancelledForNoCoachIT}).</li>
  *   <li>Assigning a coach puts it back. Reinstating the suspended coach does
  *       not.</li>
  * </ul>
  *
- * <p>Only classes pulled off a suspended coach are hidden. A class scheduled
+ * <p>Only classes pulled off a suspended coach are marked. A class scheduled
  * with no coach is a state the gym chose (an unstaffed class is the gym's
  * alone) and stays on sale.
  */
@@ -117,8 +119,8 @@ class CoachSuspensionUnassignsClassesIT extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("a class waiting for a new coach is hidden from clients and takes no places; the gym still sees it")
-    void hiddenUntilReassigned() {
+    @DisplayName("a class waiting for a new coach is listed to clients, marked, and takes no places")
+    void listedMarkedUntilReassigned() {
         // Scheduled with no coach on purpose: not the suspension's business.
         Long unstaffed = fixtures.classSchedule(gym, 5);
         suspendCoach();
@@ -126,9 +128,10 @@ class CoachSuspensionUnassignsClassesIT extends IntegrationTestBase {
         String clientToken = fixtures.tokenForClient(fixtures.client());
         var feed = get("/api/classes", clientToken);
         assertThat(feed.status()).isEqualTo(200);
-        assertThat(feed.body()).doesNotContain(id(classId)).contains(id(unstaffed));
+        assertThat(feed.body()).contains(id(classId)).contains(id(unstaffed));
         var timetable = get("/api/gyms/" + gym + "/classes", clientToken);
-        assertThat(timetable.body()).doesNotContain(id(classId)).contains(id(unstaffed));
+        assertThat(timetable.body()).contains(id(classId)).contains(id(unstaffed))
+                .contains("\"needsNewCoach\":true");
 
         assertThatThrownBy(() -> register(classId, fixtures.client()))
                 .isInstanceOf(ConflictException.class)

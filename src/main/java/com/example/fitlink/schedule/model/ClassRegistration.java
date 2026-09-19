@@ -71,6 +71,11 @@ public class ClassRegistration {
     @Column(name = "price_egp", precision = 10, scale = 2)
     private BigDecimal priceEgp;
 
+    /** Admin refunded this place from "Classes cancelled for no coach"
+     *  (phase_bl, ClassNoCoachRefundService). */
+    @Column(name = "no_coach_refunded_at")
+    private LocalDateTime noCoachRefundedAt;
+
     @CreationTimestamp
     @Column(name = "registered_at", updatable = false)
     private LocalDateTime registeredAt;

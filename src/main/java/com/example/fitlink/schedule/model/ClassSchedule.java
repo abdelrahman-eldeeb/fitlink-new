@@ -71,12 +71,19 @@ public class ClassSchedule {
     @Builder.Default
     private Boolean isActive = true;
 
-    /** The coach was suspended and the class taken off them (phase_be). Hidden
-     *  from clients and closed to registration until the gym assigns a coach,
-     *  which clears it. A class scheduled with no coach is not this. */
+    /** The coach was suspended and the class taken off them (phase_be). Listed
+     *  to clients as "coach being replaced" and closed to registration (waitlist
+     *  only) until the gym assigns a coach, which clears it; cancelled if still
+     *  set at start − 2h (phase_bl). A class scheduled with no coach is not this. */
     @Column(name = "needs_new_coach", nullable = false)
     @Builder.Default
     private Boolean needsNewCoach = false;
+
+    /** Still waiting for a new coach at start − 2h, so the job cancelled it
+     *  (phase_bl, ClassNoCoachCancellationScheduler). Set once; the row stays
+     *  inactive and flagged, so it can never take a coach again. */
+    @Column(name = "cancelled_no_coach_at")
+    private LocalDateTime cancelledNoCoachAt;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

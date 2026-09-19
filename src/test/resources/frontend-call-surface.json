@@ -37,6 +37,33 @@
  },
  {
   "role": "ADMIN",
+  "method": "GET",
+  "path": "/api/admin/classes/no-coach-cancellations",
+  "href": false,
+  "screen": "pages/admin/NoCoachCancellations.tsx",
+  "definedIn": "pages/admin/NoCoachCancellations.tsx",
+  "via": "noCoachCancellationsApi.list"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/classes/no-coach-cancellations/1/refund-all",
+  "href": false,
+  "screen": "pages/admin/NoCoachCancellations.tsx",
+  "definedIn": "pages/admin/NoCoachCancellations.tsx",
+  "via": "noCoachCancellationsApi.refundAll"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/classes/no-coach-cancellations/registrations/1/refund",
+  "href": false,
+  "screen": "pages/admin/NoCoachCancellations.tsx",
+  "definedIn": "pages/admin/NoCoachCancellations.tsx",
+  "via": "noCoachCancellationsApi.refundOne"
+ },
+ {
+  "role": "ADMIN",
   "method": "PATCH",
   "path": "/api/admin/coaches/1/approve",
   "href": false,

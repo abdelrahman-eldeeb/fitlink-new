@@ -136,8 +136,9 @@ public class SuspensionCascadeService {
             if (manager == null) continue;
             notificationService.notify(manager.getId(), "Class needs a new coach",
                     coachName + " was suspended, so \"" + schedule.getClassName() + "\" on "
-                            + schedule.getClassDate() + " has no coach. It's hidden from clients until "
-                            + "you assign another one; the places already taken are kept.",
+                            + schedule.getClassDate() + " has no coach. Clients see it as \"coach being "
+                            + "replaced\" and can only join its waitlist; the places already taken are kept. "
+                            + "If it still has no coach 2 hours before it starts, it is cancelled automatically.",
                     "class.coachSuspended", Map.of(
                             "coach", String.valueOf(coachName),
                             "class", String.valueOf(schedule.getClassName()),

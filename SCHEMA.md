@@ -495,17 +495,29 @@ by `SlotCapacityService`, not a record of whether anyone booked.
 | is_active | boolean | NO | true | |
 | coach_assignment_status | varchar(10) | YES | | |
 | needs_new_coach | boolean | NO | false | phase_be |
+| cancelled_no_coach_at | timestamp | YES | | phase_bl |
 
 CHECK: `end_time > start_time` · `total_slots > 0` · `available_slots >= 0` and
 `<= total_slots` · `coach_assignment_status` ∈ PENDING/ACCEPTED · assignment pairing —
 `coach_profile_id` and `coach_assignment_status` are both NULL or both set ·
-`needs_new_coach` only with `coach_profile_id` NULL.
+`needs_new_coach` only with `coach_profile_id` NULL · `cancelled_no_coach_at` only
+with `is_active` false and `needs_new_coach` true (phase_bl).
 
 `needs_new_coach` (phase_be, owner decision 2026-09-19): set when the class's coach
-is suspended and the cascade takes the upcoming class off them. Such a class is left
-out of the client feed and the gym's public timetable and takes no registrations until
-the gym assigns a coach, which clears it. A class the gym scheduled with no coach is
-not flagged and stays on sale.
+is suspended and the cascade takes the upcoming class off them. Such a class takes
+no registrations — only waitlist sign-ups — until the gym assigns a coach, which
+clears it. Since 2026-09-20 (owner decision) it stays in the client feed and the
+gym's public timetable, marked "coach being replaced". A class the gym scheduled
+with no coach is not flagged and stays on sale.
+
+`cancelled_no_coach_at` (phase_bl, owner decision 2026-09-20): still flagged at
+start − 2h, the class is cancelled by `ClassNoCoachCancellationScheduler` (every
+5 min; flagged later than that, on the next run; not once it has ended). Places
+cancelled, waitlist closed, no money moved — held payments wait in admin's
+"Classes cancelled for no coach" for a refund. Set once; the CHECK keeps the row
+inactive and flagged, so it can never take a coach again. Partial index
+`ix_class_schedules_awaiting_coach` (class_date, start_time) WHERE needs_new_coach
+AND is_active serves the job.
 
 ### class_registrations
 | Column | Type | Null | Default | Key |
@@ -515,8 +527,13 @@ not flagged and stays on sale.
 | client_profile_id | bigint | NO | | FK -> client_profiles.id, UNIQUE (schedule, client) WHERE status <> 'CANCELLED' |
 | status | varchar(20) | NO | 'REGISTERED' | |
 | registered_at | timestamp | NO | now() | |
+| no_coach_refunded_at | timestamp | YES | | phase_bl |
 
 CHECK: `status` ∈ REGISTERED/CANCELLED/ATTENDED/FULL.
+
+`no_coach_refunded_at` (phase_bl): admin refunded this place from "Classes
+cancelled for no coach". Tells a place refunded there from one refunded some
+other way, which that queue leaves out.
 
 `uq_class_registrations_schedule_client_live` (phase_ba) is a partial unique
 index: at most one place per client per class that is not CANCELLED. A

@@ -110,10 +110,15 @@ class WaitlistServiceImpl {
 
     @Transactional
     WaitlistEntryResponse joinClassWaitlist(Long classScheduleId, Long clientProfileId) {
-        ClassSchedule classSchedule = classScheduleRepository.findById(classScheduleId)
+        // Locked, so a join cannot slip in behind the no-coach cancellation
+        // closing this waitlist (phase_bl).
+        ClassSchedule classSchedule = classScheduleRepository.findByIdForUpdate(classScheduleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Class not found: " + classScheduleId));
         // Finished while waiting for a new coach: not found for an outsider.
         classScheduleService.requireOpenable(classSchedule);
+        if (!Boolean.TRUE.equals(classSchedule.getIsActive())) {
+            throw new ConflictException("This class was cancelled, so it has no waitlist.");
+        }
         // A class waiting for a new coach takes no registrations, so its
         // waitlist is the way in, free places or not (owner decision
         // 2026-09-19). Nobody is offered anything until it has a coach again.

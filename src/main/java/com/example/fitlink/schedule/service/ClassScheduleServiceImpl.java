@@ -121,12 +121,11 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
         LocalTime fromTime = fromDate.isEqual(LocalDate.now()) ? LocalTime.now() : LocalTime.MIN;
         // A suspended or unapproved gym's timetable is not found (Discoverability).
         gymRepository.findById(gymId).ifPresent(com.example.fitlink.common.util.Discoverability::requireVisible);
-        // A class taken off a suspended coach is the gym's and admin's to see
-        // until it has a coach again (Discoverability.mayList).
+        // A class taken off a suspended coach is listed, marked needsNewCoach
+        // (owner decision 2026-09-20).
         return toClientResponses(classScheduleRepository
                 .findByGymIdAndClassDateGreaterThanEqualOrderByClassDateAscStartTimeAsc(
-                        gymId, fromDate, fromTime)
-                .stream().filter(com.example.fitlink.common.util.Discoverability::mayList).toList());
+                        gymId, fromDate, fromTime));
     }
 
     /**
@@ -144,9 +143,18 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     @Override
     @Transactional
     public ClassScheduleResponse assignCoach(Long gymId, Long classScheduleId, Long coachProfileId) {
-        ClassSchedule schedule = findSchedule(classScheduleId);
+        // Locked: the no-coach cancellation takes the same lock, so a coach
+        // assigned at start − 2h either lands first (the class is kept) or
+        // finds it cancelled (phase_bl).
+        ClassSchedule schedule = classScheduleRepository.findByIdForUpdate(classScheduleId)
+                .orElseThrow(() -> new ResourceNotFoundException("Class schedule not found: " + classScheduleId));
         if (!schedule.getGym().getId().equals(gymId)) {
             throw new ConflictException("This class doesn't belong to this gym.");
+        }
+        if (schedule.getCancelledNoCoachAt() != null) {
+            throw new ConflictException("This class was cancelled because it still had no coach "
+                    + ClassNoCoachCancellationService.HOURS_BEFORE_START + " hours before it started, "
+                    + "so it can't be given a coach.");
         }
 
         // Whoever has a place or waits for one hears of any change of coach
