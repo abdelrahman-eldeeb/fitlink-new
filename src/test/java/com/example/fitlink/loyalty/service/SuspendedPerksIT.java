@@ -152,8 +152,10 @@ class SuspendedPerksIT extends IntegrationTestBase {
         assertThat(suspend(managerOf(gym))).isEqualTo(200);
 
         String token = fixtures.tokenForClient(client);
-        assertThat(post("/api/loyalty-perks/" + coachPerk + "/redeem", token, null, "{}").status()).isEqualTo(409);
-        assertThat(post("/api/loyalty-perks/" + gymPerk + "/redeem", token, null, "{}").status()).isEqualTo(409);
+        // Not found, like everything else about a suspended account (owner
+        // rule 2026-09-19, interactions); was 409 from the service's own gate.
+        assertThat(post("/api/loyalty-perks/" + coachPerk + "/redeem", token, null, "{}").status()).isEqualTo(404);
+        assertThat(post("/api/loyalty-perks/" + gymPerk + "/redeem", token, null, "{}").status()).isEqualTo(404);
         assertThat(fixtures.loyaltyPoints(client)).isEqualTo(100);
         assertThat(inTransaction(() -> loyaltyPerkService.listActive()).stream()
                 .map(p -> p.id()).toList()).doesNotContain(coachPerk, gymPerk);
@@ -193,15 +195,17 @@ class SuspendedPerksIT extends IntegrationTestBase {
         assertThat(suspend(userOfCoach(coach))).isEqualTo(200);
         assertThat(suspend(managerOf(gym))).isEqualTo(200);
 
+        // 404 since the interactions rule (2026-09-19), which refuses these
+        // before SuspensionGate's 409 is reached; the gate stays behind it.
         var booking = post("/api/bookings", token, null, "{\"clientProfileId\":" + client
                 + ",\"availabilitySlotId\":" + slot + ",\"sessionType\":\"IN_PERSON\",\"paymentMethod\":\"VISA\"}");
-        assertThat(booking.status()).as(booking.body()).isEqualTo(409);
+        assertThat(booking.status()).as(booking.body()).isEqualTo(404);
         var place = post("/api/classes/" + classId + "/registrations", token, null,
                 "{\"clientProfileId\":" + client + ",\"paymentMethod\":\"VISA\"}");
-        assertThat(place.status()).as(place.body()).isEqualTo(409);
+        assertThat(place.status()).as(place.body()).isEqualTo(404);
         var membership = post("/api/client-memberships/purchase", token, null,
                 "{\"clientProfileId\":" + client + ",\"membershipTierId\":" + tier + ",\"paymentMethod\":\"VISA\"}");
-        assertThat(membership.status()).as(membership.body()).isEqualTo(409);
+        assertThat(membership.status()).as(membership.body()).isEqualTo(404);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM bookings WHERE client_profile_id = ?", Integer.class, client)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM class_registrations WHERE client_profile_id = ?", Integer.class, client)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM client_memberships WHERE client_profile_id = ?", Integer.class, client)).isZero();

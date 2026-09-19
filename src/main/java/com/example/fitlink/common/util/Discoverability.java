@@ -1,12 +1,14 @@
 package com.example.fitlink.common.util;
 
 import com.example.fitlink.auth.model.AuthenticatedUser;
-import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.common.exception.UnavailableAccountException;
 import com.example.fitlink.common.model.ApprovalStatus;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.gym.repository.GymRepository;
 import com.example.fitlink.schedule.model.ClassSchedule;
+import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
+import com.example.fitlink.user.repository.ClientProfileRepository;
 import com.example.fitlink.user.repository.CoachProfileRepository;
 import com.example.fitlink.user.model.UserRole;
 import lombok.RequiredArgsConstructor;
@@ -48,6 +50,13 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Suspension is SuspensionGate's (users.status); approval is ApprovalGate's.
  * This only decides visibility — selling is refused by those two.
+ *
+ * <p>Since the interactions rule (owner, 2026-09-19) the same applies to every
+ * write addressed by coach or gym id, and a suspended <em>client</em> addressed
+ * by id is not found either, for anyone but admin and themselves
+ * ({@link #requireVisibleClient}). Writes that name a record a suspended
+ * account is party to are SuspendedParties'. The 404 carries a code naming the
+ * kind of account (UnavailableAccountException).
  */
 @Component
 @RequiredArgsConstructor
@@ -55,6 +64,7 @@ public class Discoverability {
 
     private final GymRepository gymRepository;
     private final CoachProfileRepository coachProfileRepository;
+    private final ClientProfileRepository clientProfileRepository;
 
     /** For anything addressed by gym id — DiscoverabilityGuard. */
     @Transactional(readOnly = true)
@@ -66,6 +76,24 @@ public class Discoverability {
     @Transactional(readOnly = true)
     public void requireVisibleCoach(Long coachProfileId) {
         coachProfileRepository.findById(coachProfileId).ifPresent(Discoverability::requireVisible);
+    }
+
+    /**
+     * For anything addressed by client id — DiscoverabilityGuard. A client has
+     * no approval, only suspension, and nobody browses clients, so this is the
+     * one rule: a suspended client is there for admin and themselves only
+     * (owner rule 2026-09-19, interactions).
+     */
+    @Transactional(readOnly = true)
+    public void requireVisibleClient(Long clientProfileId) {
+        clientProfileRepository.findById(clientProfileId).ifPresent(Discoverability::requireVisible);
+    }
+
+    public static void requireVisible(ClientProfile client) {
+        if (!SuspensionGate.isSuspended(client.getUser())) return;
+        AuthenticatedUser me = viewer();
+        if (me != null && (me.isAdmin() || client.getUser().getId().equals(me.userId()))) return;
+        throw UnavailableAccountException.client();
     }
 
     public static boolean listed(CoachProfile coach) {
@@ -103,13 +131,13 @@ public class Discoverability {
 
     public static void requireVisible(CoachProfile coach) {
         if (!mayView(coach)) {
-            throw new ResourceNotFoundException("This coach isn't available on FitLink.");
+            throw UnavailableAccountException.coach();
         }
     }
 
     public static void requireVisible(Gym gym) {
         if (!mayView(gym)) {
-            throw new ResourceNotFoundException("This gym isn't available on FitLink.");
+            throw UnavailableAccountException.gym();
         }
     }
 

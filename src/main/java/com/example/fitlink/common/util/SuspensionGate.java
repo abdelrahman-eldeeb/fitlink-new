@@ -26,6 +26,12 @@ import com.example.fitlink.workinghours.model.DeliveryMode;
  * themselves is refused at the door (AuthSessionService). This gate is for
  * what <em>other</em> people's actions would hand them: being booked or bought
  * from, being paid out, points, perks, referral bonuses.
+ *
+ * <p>Over HTTP, most of those are now refused before they get here, as not
+ * found (DiscoverabilityGuard and SuspendedParties, owner rule 2026-09-19:
+ * no interaction with a suspended account). These checks stay behind that —
+ * for the paths that reach a service without a request, and in case a route
+ * is ever exempted by mistake.
  */
 public final class SuspensionGate {
 

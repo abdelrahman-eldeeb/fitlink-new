@@ -30,6 +30,14 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of(404, "NOT_FOUND", ex.getMessage()));
     }
 
+    /** Still a 404, but naming the kind of account that is not available, so
+     *  the app can word it in the user's language (UnavailableAccountException). */
+    @ExceptionHandler(UnavailableAccountException.class)
+    public ResponseEntity<ErrorResponse> handleUnavailableAccount(UnavailableAccountException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ErrorResponse.of(404, ex.code(), ex.getMessage()));
+    }
+
     /** Still a 409, but with its own error code: the client app keys a
      *  translated "pay what you owe" dialog off it (OutstandingDebtException). */
     @ExceptionHandler(OutstandingDebtException.class)

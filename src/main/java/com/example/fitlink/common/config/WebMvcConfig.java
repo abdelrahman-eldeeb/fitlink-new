@@ -23,7 +23,9 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * other; see {@link RolePolicy}.
  *
  * <p>DiscoverabilityGuard runs last: it is not authorisation but visibility —
- * a suspended or unapproved coach or gym is not found by anyone else.
+ * a suspended or unapproved coach or gym is not found by anyone else, and
+ * nothing is done with a suspended account or a record it is party to. Its
+ * body half is SuspendedPartyBodyAdvice, which Spring applies by itself.
  */
 @Configuration
 @RequiredArgsConstructor
