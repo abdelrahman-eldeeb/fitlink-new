@@ -302,8 +302,8 @@ class PackageSessionReservationIT extends IntegrationTestBase {
         }
 
         @Test
-        @DisplayName("the coach is suspended after the scan: the cascade hands the session back")
-        void suspensionCascadeAfterScanHandsSessionBack() {
+        @DisplayName("the coach is suspended after the scan: the package session carries on, taken once")
+        void suspensionCascadeAfterScanKeepsSession() {
             Long pkg = sessionPackage(2);
             Long booked = booking(pkg, BookingStatus.CONFIRMED);
             markUsed(issueCode(booked));
@@ -313,9 +313,11 @@ class PackageSessionReservationIT extends IntegrationTestBase {
                     coachProfileRepository.findById(coachId).orElseThrow().getUser().getId());
             suspensionCascadeService.cascadeForUser(userRepository.findById(coachUserId).orElseThrow());
 
+            // Owner decision 2026-09-20: a package session is not cancelled by
+            // the coach's suspension, so the scan that took it stands.
             assertThat(bookingRepository.findById(booked).orElseThrow().getStatus())
-                    .isEqualTo(BookingStatus.CANCELLED);
-            assertThat(sessionsRemaining(pkg)).isEqualTo(3);
+                    .isEqualTo(BookingStatus.CONFIRMED);
+            assertThat(sessionsRemaining(pkg)).isEqualTo(2);
         }
 
         @Test

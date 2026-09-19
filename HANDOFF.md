@@ -124,6 +124,15 @@ local `deeebb` / `fitlink_it` needs `phase_ar`, `phase_as` and `phase_at`
   `pages/auth/SuspendedStaffHome.tsx`). **`phase_bh`** (qr_scan_events accepts
   SCANNER_SUSPENDED) — applied to `deeebb` and `fitlink_it`.
   `SuspendedStaffScannerOnlyIT`; SECURITY-QR.md "Suspended coach or gym".
+  **Widened 2026-09-20 (owner): a paid package gets finished.** A suspended
+  gym's scanner also redeems its affiliated coaches' package passes (coach's
+  share sendable, the gym's waits); suspending a coach keeps booked package
+  sessions (one-off paid ones still cancelled + refunded) and their session
+  codes redeem on the suspended scanner; a suspended gym assigns package
+  sessions awaiting a coach (pending list / reassign / confirm / coach list
+  allowlisted for GYM_MANAGER, package sessions only, 409 otherwise) — UI in
+  `SuspendedGymPackageSessions.tsx` on the suspended screen.
+  `SuspendedPackageWorkCarriesOnIT`.
 - **In-app QR redemption** (2026-09-16). The QR is text
   `FITLINK:REDEEM:v1:<token>` (`QrPayload`), never a link — the old
   `/qr/<token>` browser page is gone. Only **Scan Client QR**

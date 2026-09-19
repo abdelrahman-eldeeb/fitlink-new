@@ -108,7 +108,8 @@ public class QrVerificationService {
         QrCredential presented = verification.credential();
 
         // Suspended: a real code, for this scanner — but only an existing
-        // package (coach) or membership (gym) pass is served. Anything else is
+        // package (its pass, or a session booked from it) or, for a gym, a
+        // membership pass is served (SuspendedScannerPolicy). Anything else is
         // refused and left live for when they are reinstated; not counted
         // towards the lockout, since the code was genuine and theirs.
         if (suspendedScanner && !suspendedScannerPolicy.passAllowed(presented.getId(), scanner)) {

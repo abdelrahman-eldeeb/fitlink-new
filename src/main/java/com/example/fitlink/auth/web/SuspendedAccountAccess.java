@@ -1,6 +1,7 @@
 package com.example.fitlink.auth.web;
 
 import com.example.fitlink.auth.model.AuthenticatedUser;
+import com.example.fitlink.user.model.UserRole;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authorization.AuthorizationDecision;
@@ -25,8 +26,9 @@ import java.util.function.Supplier;
  * traffic first. 403, since it says nothing about any record.
  *
  * <p>Which scans the scanner then accepts is QrVerificationService's question
- * (SuspendedScannerPolicy): passes for an existing package (coach) or
- * membership (gym), and nothing while there are none.
+ * (SuspendedScannerPolicy): existing packages and, for a gym, memberships,
+ * and nothing while there are none. A suspended gym also keeps the few calls
+ * that assign a package session to a coach ({@link #ALLOWED_GYM}).
  */
 public final class SuspendedAccountAccess {
 
@@ -47,8 +49,32 @@ public final class SuspendedAccountAccess {
             // The scanner.
             new String[] {"POST", "/api/qr/verify"});
 
+    /**
+     * A suspended gym also assigns the package sessions waiting for a coach
+     * (owner decision 2026-09-20: a paid package gets finished) — its
+     * pending-assignment list, the move and the confirm, and its own coach
+     * list to choose from. These take ids, so OwnershipGuard still pins them
+     * to the gym's own; BookingController narrows them to package sessions for
+     * a suspended caller, and the move is still refused into a slot nobody may
+     * sell except to a package (SuspensionGate).
+     */
+    private static final List<String[]> ALLOWED_GYM = List.of(
+            new String[] {"GET", "/api/bookings/gym/*/pending-assignments"},
+            new String[] {"PATCH", "/api/bookings/*/reassign-coach"},
+            new String[] {"PATCH", "/api/bookings/*/confirm-assignment"},
+            new String[] {"GET", "/api/gyms/*/coaches"});
+
     public static boolean allows(String method, String path) {
-        for (String[] rule : ALLOWED) {
+        return matches(ALLOWED, method, path);
+    }
+
+    /** What a suspended account in this role may reach. */
+    public static boolean allows(UserRole role, String method, String path) {
+        return allows(method, path) || (role == UserRole.GYM_MANAGER && matches(ALLOWED_GYM, method, path));
+    }
+
+    private static boolean matches(List<String[]> rules, String method, String path) {
+        for (String[] rule : rules) {
             if (rule[0].equals(method) && MATCHER.match(rule[1], path)) return true;
         }
         return false;
@@ -74,7 +100,8 @@ public final class SuspendedAccountAccess {
             }
             if (!isSuspended(a)) return new AuthorizationDecision(true);
             HttpServletRequest request = context.getRequest();
-            return new AuthorizationDecision(allows(request.getMethod(), request.getRequestURI()));
+            UserRole role = ((AuthenticatedUser) a.getPrincipal()).role();
+            return new AuthorizationDecision(allows(role, request.getMethod(), request.getRequestURI()));
         };
     }
 }
