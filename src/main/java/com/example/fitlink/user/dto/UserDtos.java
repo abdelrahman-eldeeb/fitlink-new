@@ -102,7 +102,11 @@ public final class UserDtos {
             Long id, String fullName, String gender, LocalDate dateOfBirth, String phoneNumber,
             /** Training Background, shown under About on the coach's view. */
             List<TrainingBackgroundEntry> previousTrainers,
-            List<TrainingBackgroundEntry> trainingGyms
+            List<TrainingBackgroundEntry> trainingGyms,
+            /** GET /api/clients/{id} only: the caller may read this record but
+             *  not write to it (ClientContact.readOnly) — a coach whose tie is
+             *  a class they teach, or a prospect. Null on directory rows. */
+            Boolean readOnly
     ) {}
 
     /** PATCH /api/users/{id}/profile — any role can update their DOB */

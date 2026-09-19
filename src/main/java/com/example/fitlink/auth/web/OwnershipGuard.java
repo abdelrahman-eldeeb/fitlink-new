@@ -45,7 +45,9 @@ import java.util.function.LongPredicate;
  *       and no others.</b> Not by role — by relationship. A coach with a
  *       completed session or a package for this client gets in; the same coach gets nothing
  *       for a stranger. Role alone would mean one compromised coach account
- *       reads every client in the system.</li>
+ *       reads every client in the system. One relationship reads without
+ *       writing: a place in a class the coach teaches, until the class
+ *       ends — see {@link #reachableClients}.</li>
  * </ol>
  *
  * <h2>Resource ids, not just owner ids</h2>
@@ -184,7 +186,7 @@ public class OwnershipGuard implements HandlerInterceptor {
 
         boolean allowed =
                    check(vars, "userId", id -> me.userId() != null && me.userId() == id)
-                && check(vars, "clientProfileId", id -> mayReachClient(me, id)
+                && check(vars, "clientProfileId", id -> (read ? mayReachClient(me, id) : mayWriteClient(me, id))
                         || (read && isProspectRead(path) && mayBrowseProspect(me, id)))
                 && check(vars, "coachProfileId", id ->
                         (read && isPublicRead(path, "coaches", PUBLIC_COACH_READS))
@@ -350,11 +352,13 @@ public class OwnershipGuard implements HandlerInterceptor {
             case "healthMetricId": {
                 // Annotating a client's reading is client data reached by
                 // relationship, so it goes through that rule rather than a
-                // second copy of it.
+                // second copy of it — its write half for a write, so a class
+                // the coach teaches reads the annotations but adds none.
                 if (!under(path, "/api/health-metrics/")) return false;
                 Long clientProfileId = accessLinkRepository.healthMetricClientId(id);
-                return clientProfileId != null && (mayReachClient(me, clientProfileId)
-                        || (get && mayBrowseProspect(me, clientProfileId)));
+                return clientProfileId != null
+                        && ((get ? mayReachClient(me, clientProfileId) : mayWriteClient(me, clientProfileId))
+                            || (get && mayBrowseProspect(me, clientProfileId)));
             }
 
             case "requestId":
@@ -446,7 +450,7 @@ public class OwnershipGuard implements HandlerInterceptor {
     }
 
     /**
-     * The client themselves, or a provider who actually serves them.
+     * The client themselves, or a provider who actually serves them — to read.
      *
      * <p>Public because a response has to be able to say whether its client
      * link will open ({@link ClientContact}) — the rule is this one, not a copy.
@@ -456,17 +460,28 @@ public class OwnershipGuard implements HandlerInterceptor {
     }
 
     /**
+     * The same, to write: every relationship but the read-only one, a class
+     * the coach teaches (owner, 2026-09-19). Every non-GET that names a client
+     * comes through here, so a write added later is covered the day it exists.
+     */
+    public boolean mayWriteClient(AuthenticatedUser me, long clientProfileId) {
+        return reach(me, java.util.List.of(clientProfileId), false).contains(clientProfileId);
+    }
+
+    /**
      * Which of these clients {@code me} may reach — {@link #mayReachClient} for
      * a whole page of rows, at a fixed number of queries however long the page.
      *
      * <ul>
      *   <li><b>Client:</b> themselves only.</li>
-     *   <li><b>Coach:</b> a session they have run (COMPLETED), a package
-     *       bought from them that was not turned down or refunded in full, or
-     *       a place (REGISTERED or ATTENDED) in a class they teach now (owner,
-     *       2026-09-19). Nothing else reached through their gym: its
-     *       memberships, other classes and colleagues' sessions are the gym's,
-     *       not theirs.</li>
+     *   <li><b>Coach:</b> a session they have run (COMPLETED), or a package
+     *       bought from them that was not turned down or refunded in full —
+     *       both to read and to write. And, <em>read-only</em>, a place
+     *       (REGISTERED or ATTENDED) in a class they teach now, until the class
+     *       ends (owner, 2026-09-19): once class_date + end_time has passed it
+     *       gives nothing, attended or not. Nothing else reached through their
+     *       gym: its memberships, other classes and colleagues' sessions are
+     *       the gym's, not theirs.</li>
      *   <li><b>Gym manager:</b> the same rule (owner, 2026-09-18) — a session
      *       with one of its coaches once COMPLETED, a class place once
      *       ATTENDED, a membership while it is a real purchase.</li>
@@ -475,6 +490,15 @@ public class OwnershipGuard implements HandlerInterceptor {
      * and nothing more; something cancelled counts for nothing.
      */
     public java.util.Set<Long> reachableClients(AuthenticatedUser me, java.util.Collection<Long> clientProfileIds) {
+        return reach(me, clientProfileIds, true);
+    }
+
+    /**
+     * @param toRead true includes the read-only relationship; a write leaves
+     *               it out, and skips its query.
+     */
+    private java.util.Set<Long> reach(AuthenticatedUser me, java.util.Collection<Long> clientProfileIds,
+                                      boolean toRead) {
         java.util.Set<Long> ids = new java.util.HashSet<>(clientProfileIds);
         ids.remove(null);
         java.util.Set<Long> reachable = new java.util.HashSet<>();
@@ -496,7 +520,13 @@ public class OwnershipGuard implements HandlerInterceptor {
             // the client's injury notes — are reached by bookingId instead.
             reachable.addAll(accessLinkRepository.clientsWithCompletedBookings(me.userId(), ids));
             reachable.addAll(accessLinkRepository.clientsWithPackages(me.userId(), ids));
-            reachable.addAll(accessLinkRepository.clientsInClassesTaught(me.userId(), ids));
+            if (toRead) {
+                // The deployment's own clock and zone (Africa/Cairo, pinned by
+                // ProductionSafetyCheck) — the one class times are stored in.
+                java.time.LocalDateTime now = java.time.LocalDateTime.now();
+                reachable.addAll(accessLinkRepository.clientsInClassesTaught(
+                        me.userId(), ids, now.toLocalDate(), now.toLocalTime()));
+            }
             return reachable;
         }
         if (me.role() == UserRole.GYM_MANAGER) {
