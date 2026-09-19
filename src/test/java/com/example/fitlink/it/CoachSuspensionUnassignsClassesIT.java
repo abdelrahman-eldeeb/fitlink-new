@@ -23,8 +23,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *       and the gym's public timetable, and takes no registrations (its
  *       waitlist stays open: {@link NeedsNewCoachWaitlistIT}). The gym itself
  *       still sees it, flagged.</li>
- *   <li>Assigning a coach puts it back. Reinstating the suspended coach does
- *       not.</li>
+ *   <li>Assigning a coach puts it back. So does reinstating the suspended
+ *       coach while it still waits (owner decision 2026-09-20):
+ *       {@link CoachReinstatementRestoresClassesIT}.</li>
  * </ul>
  *
  * <p>Only classes pulled off a suspended coach are hidden. A class scheduled
@@ -139,15 +140,9 @@ class CoachSuspensionUnassignsClassesIT extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("the gym assigns another coach: the class is listed and bookable again; reinstating the old coach reassigns nothing")
+    @DisplayName("the gym assigns another coach: the class is listed and bookable again")
     void reassignmentRelists() {
         suspendCoach();
-        // Reinstated first: that alone must not hand the class back.
-        var reinstated = patch("/api/admin/users/" + userOf(coach) + "/status", fixtures.adminToken(),
-                "{\"status\":\"ACTIVE\"}");
-        assertThat(reinstated.status()).as(reinstated.body()).isEqualTo(200);
-        assertThat(jdbc.queryForObject("SELECT coach_profile_id FROM class_schedules WHERE id = ?",
-                Long.class, classId)).isNull();
 
         Long replacement = fixtures.coach();
         fixtures.affiliate(replacement, gym);

@@ -47,6 +47,12 @@ public class GymPosition {
     @Builder.Default
     private PositionStatus status = PositionStatus.OPEN;
 
+    /** Closed by its gym's suspension, not by the gym (phase_bm): reinstating
+     *  the gym reopens it and clears this. */
+    @Column(name = "closed_by_suspension", nullable = false)
+    @Builder.Default
+    private Boolean closedBySuspension = false;
+
     /**
      * How many coaches this position actually needs (e.g. a gym wanting
      * 4 S&C trainers posts ONE GymPosition with requiredCount=4, not four

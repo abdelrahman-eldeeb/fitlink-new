@@ -47,6 +47,12 @@ public class GymInvitationService {
         GymPosition position = req.positionId() == null ? null
                 : gymPositionRepo.findById(req.positionId())
                 .orElseThrow(() -> new ResourceNotFoundException("Position not found: " + req.positionId()));
+        // One live invitation per position; a WITHDRAWN one does not count
+        // (phase_bm), so the gym can invite the coach again. Checked here so
+        // the answer is a 409, not the unique index's 500.
+        if (position != null && invitationRepo.existsLive(gymId, coach.getId(), position.getId())) {
+            throw new ConflictException("This coach has already been invited to this position.");
+        }
 
         GymInvitation inv = invitationRepo.save(GymInvitation.builder()
                 .gym(gym)
@@ -75,8 +81,9 @@ public class GymInvitationService {
     public InvitationResponse respond(Long invitationId, RespondInvitationRequest req) {
         GymInvitation inv = invitationRepo.findById(invitationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Invitation not found: " + invitationId));
-        // A WITHDRAWN one (its gym was suspended, phase_bj) is over, and stays
-        // over after the gym is reinstated.
+        // A WITHDRAWN one (its gym was suspended, phase_bj) cannot be answered.
+        // Reinstating the gym makes it PENDING again where that still makes
+        // sense (phase_bm); one it did not give back is over.
         if (inv.getStatus() == InvitationStatus.WITHDRAWN) {
             throw new ConflictException("This invitation was withdrawn when the gym was suspended, "
                     + "so it can no longer be answered.");

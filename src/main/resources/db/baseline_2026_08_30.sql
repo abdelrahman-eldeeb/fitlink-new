@@ -11,8 +11,10 @@
 -- gym_released_at; class_registrations unique only while not CANCELLED) and
 -- phase_bb (qr_scan_events accepts CLIENT_IN_DEBT), phase_be
 -- (class_schedules.needs_new_coach), phase_bh (qr_scan_events accepts
--- SCANNER_SUSPENDED) and phase_bj (gym_invitations and coach_applications
--- accept WITHDRAWN). It creates 81 tables; CI
+-- SCANNER_SUSPENDED), phase_bj (gym_invitations and coach_applications
+-- accept WITHDRAWN) and phase_bm (suspension restore markers on gym_positions,
+-- gym_invitations, coach_applications, class_schedules; uq_gym_invitation a
+-- partial unique index ignoring WITHDRAWN). It creates 81 tables; CI
 -- asserts the count after loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
@@ -362,6 +364,7 @@ CREATE TABLE public.class_schedules (
     is_active boolean DEFAULT true NOT NULL,
     coach_assignment_status character varying(10),
     needs_new_coach boolean DEFAULT false NOT NULL,
+    unassigned_suspended_coach_id bigint,
     CONSTRAINT chk_class_schedules_slots CHECK ((available_slots <= total_slots)),
     CONSTRAINT chk_class_schedules_time CHECK ((end_time > start_time)),
     CONSTRAINT ck_class_schedules_assignment_pairing CHECK ((((coach_profile_id IS NULL) AND (coach_assignment_status IS NULL)) OR ((coach_profile_id IS NOT NULL) AND (coach_assignment_status IS NOT NULL)))),
@@ -594,6 +597,7 @@ CREATE TABLE public.coach_applications (
     status character varying(20) DEFAULT 'PENDING'::character varying NOT NULL,
     applied_at timestamp without time zone DEFAULT now() NOT NULL,
     responded_at timestamp without time zone,
+    withdrawn_by_suspension boolean DEFAULT false NOT NULL,
     CONSTRAINT coach_applications_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'ACCEPTED'::character varying, 'REJECTED'::character varying, 'WITHDRAWN'::character varying])::text[])))
 );
 
@@ -1510,6 +1514,7 @@ CREATE TABLE public.gym_invitations (
     status character varying(10) DEFAULT 'PENDING'::character varying NOT NULL,
     sent_at timestamp without time zone DEFAULT now() NOT NULL,
     responded_at timestamp without time zone,
+    withdrawn_by_suspension boolean DEFAULT false NOT NULL,
     CONSTRAINT gym_invitations_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'ACCEPTED'::character varying, 'DECLINED'::character varying, 'WITHDRAWN'::character varying])::text[])))
 );
 
@@ -1546,6 +1551,7 @@ CREATE TABLE public.gym_positions (
     status character varying(20) DEFAULT 'OPEN'::character varying NOT NULL,
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     required_count integer DEFAULT 1 NOT NULL,
+    closed_by_suspension boolean DEFAULT false NOT NULL,
     CONSTRAINT gym_positions_required_count_check CHECK ((required_count >= 1)),
     CONSTRAINT gym_positions_status_check CHECK (((status)::text = ANY ((ARRAY['OPEN'::character varying, 'CLOSED'::character varying])::text[])))
 );
@@ -4168,14 +4174,6 @@ ALTER TABLE ONLY public.coach_ratings
 
 
 --
--- Name: gym_invitations uq_gym_invitation; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.gym_invitations
-    ADD CONSTRAINT uq_gym_invitation UNIQUE (gym_id, coach_profile_id, position_id);
-
-
---
 -- Name: gym_ratings uq_gym_ratings_class_reg; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4416,6 +4414,20 @@ CREATE INDEX idx_class_schedules_coach ON public.class_schedules USING btree (co
 --
 
 CREATE INDEX idx_class_schedules_gym_date ON public.class_schedules USING btree (gym_id, class_date);
+
+
+--
+-- Name: idx_class_schedules_unassigned_suspended_coach_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_class_schedules_unassigned_suspended_coach_id ON public.class_schedules USING btree (unassigned_suspended_coach_id);
+
+
+--
+-- Name: uq_gym_invitation; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_gym_invitation ON public.gym_invitations USING btree (gym_id, coach_profile_id, position_id) WHERE ((status)::text <> 'WITHDRAWN'::text);
 
 
 --
@@ -5356,6 +5368,14 @@ ALTER TABLE ONLY public.class_schedules
 
 ALTER TABLE ONLY public.class_schedules
     ADD CONSTRAINT fk_class_schedules_gym FOREIGN KEY (gym_id) REFERENCES public.gyms(id) ON DELETE CASCADE;
+
+
+--
+-- Name: class_schedules fk_class_schedules_unassigned_suspended_coach; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.class_schedules
+    ADD CONSTRAINT fk_class_schedules_unassigned_suspended_coach FOREIGN KEY (unassigned_suspended_coach_id) REFERENCES public.coach_profiles(id) ON DELETE SET NULL;
 
 
 --

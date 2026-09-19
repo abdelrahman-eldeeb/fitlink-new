@@ -11,6 +11,10 @@ import java.util.List;
 
 public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Long> {
 
+    /** Classes this coach's suspension took off them (phase_bm), whatever
+     *  has happened to them since; the reinstatement decides. */
+    List<ClassSchedule> findByUnassignedSuspendedCoachId(Long coachProfileId);
+
     /**
      * Upcoming classes for one gym.
      *

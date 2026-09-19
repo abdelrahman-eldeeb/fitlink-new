@@ -238,11 +238,16 @@ CHECK: no self-link.
 | status | varchar(20) | NO | 'OPEN' | |
 | created_at | timestamp | NO | now() | |
 | required_count | integer | NO | 1 | |
+| closed_by_suspension | boolean | NO | false | phase_bm |
 
 CHECK: `status` ∈ OPEN/CLOSED · `required_count >= 1`.
 
 A position closes explicitly (gym action) or automatically once `required_count`
 applications are ACCEPTED. Closed rows are retained but no longer listed to the gym.
+
+`closed_by_suspension` (phase_bm, owner decision 2026-09-20): an OPEN position its
+gym's suspension closed. Reinstating the gym reopens it and clears the flag; a
+position the gym closed itself is never flagged and stays closed.
 
 ### gym_invitations
 | Column | Type | Null | Default | Key |
@@ -257,13 +262,21 @@ applications are ACCEPTED. Closed rows are retained but no longer listed to the 
 | status | varchar(10) | NO | 'PENDING' | |
 | sent_at | timestamp | NO | now() | |
 | responded_at | timestamp | YES | | |
+| withdrawn_by_suspension | boolean | NO | false | phase_bm |
 
-UNIQUE (`gym_id`, `coach_profile_id`, `position_id`) via `uq_gym_invitation` ·
-CHECK: `status` ∈ PENDING/ACCEPTED/DECLINED/WITHDRAWN.
+UNIQUE (`gym_id`, `coach_profile_id`, `position_id`) WHERE `status` <> WITHDRAWN,
+via the partial unique index `uq_gym_invitation` (phase_bm; a plain constraint
+before) · CHECK: `status` ∈ PENDING/ACCEPTED/DECLINED/WITHDRAWN.
 
 WITHDRAWN (phase_bj, owner decision 2026-09-19): a PENDING invitation of a gym
-that was suspended — nobody answered, the gym left. Final: it can no longer be
-answered, and reinstating the gym does not revive it.
+that was suspended — nobody answered, the gym left. It cannot be answered while
+it is WITHDRAWN, and it does not stop the gym inviting the coach again.
+
+`withdrawn_by_suspension` (phase_bm, owner decision 2026-09-20): set with
+WITHDRAWN by the suspension. Reinstating the gym makes the invitation PENDING
+again (coach told) unless the coach has since joined a gym or blocked job
+offers, its position is not open, or a live invitation for that position
+exists; the flag is cleared either way.
 
 ### coach_applications
 | Column | Type | Null | Default | Key |
@@ -274,12 +287,15 @@ answered, and reinstating the gym does not revive it.
 | status | varchar(20) | NO | 'PENDING' | |
 | applied_at | timestamp | NO | now() | |
 | responded_at | timestamp | YES | | |
+| withdrawn_by_suspension | boolean | NO | false | phase_bm |
 
 CHECK: `status` ∈ PENDING/ACCEPTED/REJECTED/WITHDRAWN.
 
 WITHDRAWN (phase_bj): a PENDING application to a position of a gym that was
-suspended; the position itself is CLOSED at the same moment. Final, like the
-invitation's. (A REJECTED application is deleted, not kept — see
+suspended; the position itself is CLOSED at the same moment. It cannot be
+reviewed while WITHDRAWN. `withdrawn_by_suspension` (phase_bm) marks it;
+reinstating the gym makes it PENDING again (coach told) when its position is
+open again and the coach has not joined a gym, and clears the flag either way. (A REJECTED application is deleted, not kept — see
 CoachApplicationServiceImpl.)
 
 ### coach_inquiries
@@ -495,6 +511,7 @@ by `SlotCapacityService`, not a record of whether anyone booked.
 | is_active | boolean | NO | true | |
 | coach_assignment_status | varchar(10) | YES | | |
 | needs_new_coach | boolean | NO | false | phase_be |
+| unassigned_suspended_coach_id | bigint | YES | | FK -> coach_profiles.id (SET NULL), phase_bm |
 
 CHECK: `end_time > start_time` · `total_slots > 0` · `available_slots >= 0` and
 `<= total_slots` · `coach_assignment_status` ∈ PENDING/ACCEPTED · assignment pairing —
@@ -506,6 +523,13 @@ is suspended and the cascade takes the upcoming class off them. Such a class is 
 out of the client feed and the gym's public timetable and takes no registrations until
 the gym assigns a coach, which clears it. A class the gym scheduled with no coach is
 not flagged and stays on sale.
+
+`unassigned_suspended_coach_id` (phase_bm, owner decision 2026-09-20): the coach whose
+suspension set `needs_new_coach`. Reinstating that coach hands the class back
+(coach set, ACCEPTED, flag cleared; clients, gym and coach told) while it still
+waits for a coach, is active, has not started, and the coach is still affiliated
+with its gym. The column is cleared either way. A class the gym reassigned has
+`needs_new_coach` false and is not handed back.
 
 ### class_registrations
 | Column | Type | Null | Default | Key |
