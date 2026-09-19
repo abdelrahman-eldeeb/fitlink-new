@@ -28,9 +28,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * <ul>
  *   <li>Nobody books an in-person slot, or buys an in-person package, from a
  *       coach whose gym is suspended. Online slots and packages still sell.</li>
- *   <li>At the moment of suspension, every upcoming in-person booking with those
- *       coaches is cancelled and refunded like a coach cancellation — promo use
- *       back — and their online bookings are left alone.</li>
+ *   <li>At the moment of suspension, every upcoming one-off paid in-person
+ *       booking with those coaches is cancelled and refunded like a coach
+ *       cancellation — promo use back — and their online bookings are left
+ *       alone. Sessions drawn from a package or membership already held carry
+ *       on (ExistingPurchasesCarryOnIT).</li>
  *   <li>The coach is not suspended, and reinstating the gym re-opens in-person
  *       selling. What was cancelled stays cancelled.</li>
  * </ul>

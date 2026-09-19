@@ -51,6 +51,10 @@ import java.util.Map;
  * </ul>
  * Neither is undone by reinstatement: cancelled stays cancelled, and the gym
  * decides who teaches.
+ *
+ * <p>Packages and memberships themselves are never touched here: whatever a
+ * client already holds with a suspended coach or gym carries on, and expires
+ * when it would have (owner decision 2026-09-19). Only new sales are refused.
  */
 @Service
 @RequiredArgsConstructor
@@ -174,10 +178,13 @@ public class SuspensionCascadeService {
 
     /**
      * The gym's floor is what in-person means for its coaches, so their
-     * upcoming in-person sessions are off — cancelled on the provider's side
-     * exactly as a coach suspension cancels them (full refund, promo use back,
-     * a group session's late cancellers' kept halves returned). In person is
-     * the slot's delivery mode: anything but ONLINE. Online bookings stay.
+     * upcoming one-off in-person sessions are off — cancelled on the
+     * provider's side exactly as a coach suspension cancels them (full refund,
+     * promo use back, a group session's late cancellers' kept halves
+     * returned). In person is the slot's delivery mode: anything but ONLINE.
+     * Online bookings stay, and so do sessions drawn from a package or
+     * membership the client already holds: those purchases carry on (owner
+     * decision 2026-09-19), and the package books new ones (SuspensionGate).
      */
     private void pauseCoachesInPersonTraining(Gym gym, LocalDateTime now) {
         for (CoachProfile coach : coachProfileRepository.findByAffiliatedGymId(gym.getId())) {
@@ -185,7 +192,9 @@ public class SuspensionCascadeService {
             for (Booking booking : bookingRepository.findByCoachIdOrderByScheduledStartDesc(coach.getId())) {
                 if (booking.getStatus() != BookingStatus.CONFIRMED
                         || !booking.getScheduledStart().isAfter(now)
-                        || booking.getAvailabilitySlot().getDeliveryMode() == DeliveryMode.ONLINE) continue;
+                        || booking.getAvailabilitySlot().getDeliveryMode() == DeliveryMode.ONLINE
+                        || booking.getClientPackage() != null
+                        || booking.getClientMembership() != null) continue;
                 lateCancellationFees.onCoachSuspension(booking.getAvailabilitySlot());
                 cancelAndRefundBooking(booking);
                 notificationService.notify(booking.getClient().getUser().getId(), "Session cancelled",
@@ -200,7 +209,8 @@ public class SuspensionCascadeService {
             // selling has stopped, and the app says why.
             notificationService.notify(coach.getUser().getId(), "In-person training paused",
                     gym.getBusinessName() + " is suspended, so your in-person training is paused and your "
-                            + "upcoming in-person sessions were cancelled and refunded. Online training "
+                            + "upcoming paid in-person sessions were cancelled and refunded. Sessions from "
+                            + "packages and memberships clients already hold carry on, and online training "
                             + "carries on as normal.",
                     "account.gymSuspendedInPersonPaused", Map.of("gym", String.valueOf(gym.getBusinessName())));
         }
