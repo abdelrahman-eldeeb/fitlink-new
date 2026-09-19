@@ -1849,6 +1849,15 @@
  {
   "role": "COACH",
   "method": "PATCH",
+  "path": "/api/classes/1/registrations/1/attend",
+  "href": false,
+  "screen": "pages/coach/MyClasses.tsx",
+  "definedIn": "pages/coach/MyClasses.tsx",
+  "via": "ratingsApi.markClassAttended"
+ },
+ {
+  "role": "COACH",
+  "method": "PATCH",
   "path": "/api/client-packages/1/payment/confirm",
   "href": false,
   "screen": "pages/coach/Packages.tsx",

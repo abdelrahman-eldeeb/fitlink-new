@@ -330,6 +330,41 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         }
     }
 
+    /**
+     * The coach teaching the class, at the door (owner, 2026-09-19). A
+     * class-scoped permission: it needs no session or package with the client,
+     * and gives no other write on them.
+     *
+     * <p>From the class's start until {@link
+     * ClassAttendanceAutoCompletionScheduler#GRACE_PERIOD_MINUTES} after its end
+     * — before, nobody has turned up yet; after, the job has marked whoever is
+     * left. The gym's own marking keeps no window, as before.
+     *
+     * <p>Like every other way to ATTENDED, this moves no money and earns no
+     * points: the class's QR scan does both, and still can afterwards.
+     */
+    @Override
+    @Transactional
+    public void markAttendedAsCoach(Long classScheduleId, Long clientProfileId, Long coachUserId) {
+        ClassSchedule classSchedule = classScheduleRepository.findById(classScheduleId)
+                .orElseThrow(() -> new ResourceNotFoundException("Class schedule not found: " + classScheduleId));
+        if (classSchedule.getCoachProfile() == null
+                || !classSchedule.getCoachProfile().getUser().getId().equals(coachUserId)) {
+            throw new ResourceNotFoundException("Registration not found.");
+        }
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        java.time.LocalDateTime start = classSchedule.getClassDate().atTime(classSchedule.getStartTime());
+        java.time.LocalDateTime closes = classSchedule.getClassDate().atTime(classSchedule.getEndTime())
+                .plusMinutes(ClassAttendanceAutoCompletionScheduler.GRACE_PERIOD_MINUTES);
+        if (now.isBefore(start)) {
+            throw new ConflictException("Attendance can be marked once the class has started.");
+        }
+        if (now.isAfter(closes)) {
+            throw new ConflictException("Attendance for this class can no longer be marked.");
+        }
+        markAttended(classScheduleId, clientProfileId);
+    }
+
     @Override
     @Transactional
     public void markAllAttendedForClass(Long classScheduleId, Long gymId) {

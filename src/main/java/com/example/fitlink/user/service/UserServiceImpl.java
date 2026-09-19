@@ -139,7 +139,10 @@ public class UserServiceImpl implements UserService {
     private boolean hasBoughtFrom(AuthenticatedUser me, Long clientProfileId) {
         if (me.isAdmin()) return true;
         if (me.role() == UserRole.COACH) {
-            Long n = accessLinkRepository.purchasesFromCoach(me.userId(), clientProfileId);
+            // A class place only until the class ends (owner, 2026-09-19).
+            java.time.LocalDateTime now = java.time.LocalDateTime.now();
+            Long n = accessLinkRepository.purchasesFromCoach(me.userId(), clientProfileId,
+                    now.toLocalDate(), now.toLocalTime());
             return n != null && n > 0;
         }
         if (me.role() == UserRole.GYM_MANAGER) {
