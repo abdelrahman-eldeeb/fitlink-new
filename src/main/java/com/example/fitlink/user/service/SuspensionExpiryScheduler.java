@@ -20,6 +20,7 @@ public class SuspensionExpiryScheduler {
 
     private final UserRepository userRepository;
     private final com.example.fitlink.common.scheduling.SchedulerLock schedulerLock;
+    private final SuspensionCascadeService suspensionCascadeService;
 
     @Scheduled(fixedRate = 5 * 60 * 1000)
     @Transactional
@@ -34,6 +35,9 @@ public class SuspensionExpiryScheduler {
                 user.setAutoSuspended(false);
                 user.setReportCount(0);
                 userRepository.save(user);
+                // A gym's coaches hear in-person training is back, as when an
+                // admin lifts it.
+                suspensionCascadeService.onReinstated(user);
                 log.info("Auto-reactivated user {} (suspension expired)", user.getId());
             }
         });

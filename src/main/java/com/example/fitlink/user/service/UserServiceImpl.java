@@ -251,6 +251,7 @@ public class UserServiceImpl implements UserService {
     public UserResponse setUserStatus(Long userId, String status) {
         User user = findUser(userId);
         UserStatus newStatus = UserStatus.valueOf(status.toUpperCase());
+        boolean reinstated = user.getStatus() == UserStatus.SUSPENDED && newStatus == UserStatus.ACTIVE;
         user.setStatus(newStatus);
         if (newStatus == UserStatus.ACTIVE) {
             // Reactivating clears the suspension record and resets the report
@@ -269,6 +270,9 @@ public class UserServiceImpl implements UserService {
         // different things in the database. One suspension, one behaviour.
         if (newStatus == UserStatus.SUSPENDED) {
             suspensionCascadeService.cascadeForUser(saved);
+        }
+        if (reinstated) {
+            suspensionCascadeService.onReinstated(saved);
         }
         return toUserResponse(saved);
     }

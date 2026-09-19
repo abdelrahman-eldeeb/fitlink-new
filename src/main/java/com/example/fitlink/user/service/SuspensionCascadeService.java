@@ -47,8 +47,11 @@ import java.util.Map;
  *       the coaches are not suspended;</li>
  *   <li>a suspended <b>coach</b> loses their upcoming classes: each is
  *       unassigned and marked as needing a new coach, which hides it from
- *       clients until the gym assigns one. Places already taken are kept.</li>
+ *       clients until the gym assigns one. Places already taken are kept, and
+ *       their holders and its waitlist are told.</li>
  * </ul>
+ * A suspended gym's hiring is withdrawn too (positions, invitations,
+ * applications), and reinstating a gym tells its coaches (onReinstated).
  * Neither is undone by reinstatement: cancelled stays cancelled, and the gym
  * decides who teaches.
  *
@@ -77,6 +80,10 @@ public class SuspensionCascadeService {
     private final PromoRedemptionService promoRedemptionService;
     private final com.example.fitlink.schedule.service.LateCancellationFees lateCancellationFees;
     private final NotificationService notificationService;
+    private final com.example.fitlink.schedule.service.ClassCoachChangeNotifier classCoachChangeNotifier;
+    private final com.example.fitlink.gym.repository.GymPositionRepository gymPositionRepository;
+    private final com.example.fitlink.gym.repository.CoachApplicationRepository coachApplicationRepository;
+    private final com.example.fitlink.invitation.repository.GymInvitationRepository gymInvitationRepository;
 
     @Transactional
     public void cascadeForUser(User user) {
@@ -117,6 +124,9 @@ public class SuspensionCascadeService {
         for (ClassSchedule schedule : classScheduleRepository.findNotStartedForCoach(
                 coach.getId(), LocalDate.now(), LocalTime.now())) {
             if (!Boolean.TRUE.equals(schedule.getIsActive())) continue;
+            // Its clients, and anyone waiting for a place, are told the coach
+            // is being replaced (owner decision 2026-09-19).
+            classCoachChangeNotifier.beingReplaced(schedule, coach);
             schedule.setCoachProfile(null);
             schedule.setCoachAssignmentStatus(null);
             schedule.setNeedsNewCoach(true);
@@ -167,6 +177,7 @@ public class SuspensionCascadeService {
     private void cascadeForGym(Gym gym) {
         LocalDateTime now = LocalDateTime.now();
         pauseCoachesInPersonTraining(gym, now);
+        withdrawHiring(gym);
         for (ClassSchedule schedule : classScheduleRepository
                 .findByGymIdAndClassDateGreaterThanEqualOrderByClassDateAscStartTimeAsc(
                         gym.getId(), LocalDate.now(), java.time.LocalTime.MIN)) {
@@ -214,6 +225,68 @@ public class SuspensionCascadeService {
                             + "carries on as normal.",
                     "account.gymSuspendedInPersonPaused", Map.of("gym", String.valueOf(gym.getBusinessName())));
         }
+    }
+
+    /**
+     * A suspended gym interacts with no one (owner decision 2026-09-19), so
+     * nothing of its hiring is left open for a coach to wait on: its open
+     * positions close, and its pending invitations and the pending applications
+     * to its positions are WITHDRAWN (phase_bj), each coach told. Accepted and
+     * declined ones are history and stay. Reinstatement reopens none of it.
+     */
+    private void withdrawHiring(Gym gym) {
+        String gymName = String.valueOf(gym.getBusinessName());
+        LocalDateTime now = LocalDateTime.now();
+        for (com.example.fitlink.gym.model.GymPosition position : gymPositionRepository.findByGymId(gym.getId())) {
+            for (com.example.fitlink.gym.model.CoachApplication application : coachApplicationRepository
+                    .findByGymPositionIdAndStatus(position.getId(),
+                            com.example.fitlink.gym.model.ApplicationStatus.PENDING)) {
+                application.setStatus(com.example.fitlink.gym.model.ApplicationStatus.WITHDRAWN);
+                application.setRespondedAt(now);
+                coachApplicationRepository.save(application);
+                notificationService.notify(application.getCoach().getUser().getId(), "Application withdrawn",
+                        "Your application for '" + position.getTitle() + "' at " + gymName + " was withdrawn "
+                                + "because the gym is suspended.",
+                        "hiring.applicationWithdrawnGymSuspended",
+                        Map.of("position", String.valueOf(position.getTitle()), "gym", gymName));
+            }
+            if (position.getStatus() == com.example.fitlink.gym.model.PositionStatus.OPEN) {
+                position.setStatus(com.example.fitlink.gym.model.PositionStatus.CLOSED);
+                gymPositionRepository.save(position);
+            }
+        }
+        for (com.example.fitlink.invitation.model.GymInvitation invitation
+                : gymInvitationRepository.findByGymId(gym.getId())) {
+            if (invitation.getStatus() != com.example.fitlink.invitation.model.InvitationStatus.PENDING) continue;
+            invitation.setStatus(com.example.fitlink.invitation.model.InvitationStatus.WITHDRAWN);
+            invitation.setRespondedAt(now);
+            gymInvitationRepository.save(invitation);
+            notificationService.notify(invitation.getCoach().getUser().getId(), "Invitation withdrawn",
+                    gymName + "'s invitation to join them was withdrawn because the gym is suspended.",
+                    "invitation.withdrawnGymSuspended", Map.of("gym", gymName));
+        }
+    }
+
+    /**
+     * The counterpart for reinstatement, called by whatever lifts a suspension
+     * (admin, or the expiry job) — only when the account really was suspended.
+     * A reinstated gym's coaches are told in-person training is back (owner
+     * decision 2026-09-19): SuspensionGate derives the pause from the gym's
+     * status, so there is nothing to undo, only to say. Nothing else is
+     * restored — cancelled stays cancelled, withdrawn stays withdrawn.
+     */
+    @Transactional
+    public void onReinstated(User user) {
+        if (user.getRole() != UserRole.GYM_MANAGER) return;
+        gymRepository.findByManagerId(user.getId()).ifPresent(gym -> {
+            for (CoachProfile coach : coachProfileRepository.findByAffiliatedGymId(gym.getId())) {
+                notificationService.notify(coach.getUser().getId(), "In-person training is back",
+                        gym.getBusinessName() + " is no longer suspended, so you can sell and run in-person "
+                                + "training again. Sessions cancelled during the suspension stay cancelled.",
+                        "account.gymReinstatedInPersonResumed",
+                        Map.of("gym", String.valueOf(gym.getBusinessName())));
+            }
+        });
     }
 
     private void cancelAndRefundRegistrations(ClassSchedule schedule) {

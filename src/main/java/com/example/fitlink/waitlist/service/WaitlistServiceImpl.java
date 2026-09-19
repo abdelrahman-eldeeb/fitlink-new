@@ -82,6 +82,8 @@ class WaitlistServiceImpl {
     private final ClassRegistrationService classRegistrationService;
     private final WaitlistOfferWriter offerWriter;
     private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
+    private final com.example.fitlink.schedule.service.ClassScheduleService classScheduleService;
+    private final com.example.fitlink.schedule.repository.ClassRegistrationRepository classRegistrationRepository;
 
     // ── joining ────────────────────────────────────────────────────────────
 
@@ -110,10 +112,20 @@ class WaitlistServiceImpl {
     WaitlistEntryResponse joinClassWaitlist(Long classScheduleId, Long clientProfileId) {
         ClassSchedule classSchedule = classScheduleRepository.findById(classScheduleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Class not found: " + classScheduleId));
-        // A class waiting for a new coach is closed, waitlist included.
-        com.example.fitlink.common.util.SuspensionGate.requireStaffed(classSchedule);
-        if (classSchedule.getAvailableSlots() > 0) {
+        // Finished while waiting for a new coach: not found for an outsider.
+        classScheduleService.requireOpenable(classSchedule);
+        // A class waiting for a new coach takes no registrations, so its
+        // waitlist is the way in, free places or not (owner decision
+        // 2026-09-19). Nobody is offered anything until it has a coach again.
+        boolean waitingForCoach = Boolean.TRUE.equals(classSchedule.getNeedsNewCoach());
+        if (!waitingForCoach && classSchedule.getAvailableSlots() > 0) {
             throw new ConflictException("This class has open spots — register directly instead of waitlisting.");
+        }
+        if (classRegistrationRepository.findLiveByClassScheduleIdAndClientId(classScheduleId, clientProfileId)
+                .filter(r -> r.getStatus() == com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED
+                        || r.getStatus() == com.example.fitlink.schedule.model.RegistrationStatus.ATTENDED)
+                .isPresent()) {
+            throw new ConflictException("You already have a place in this class.");
         }
         ClientProfile client = findClient(clientProfileId);
         // A waitlist place turns into a booking; not while the client owes money.
@@ -156,6 +168,13 @@ class WaitlistServiceImpl {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onClassSpotFreed(ClassSpotFreedEvent event) {
+        // No offer a client could not take: a class waiting for a new coach
+        // refuses the registration an offer turns into, so its waitlist is
+        // held until the gym assigns one (ClassScheduleServiceImpl.assignCoach
+        // offers then).
+        boolean waitingForCoach = classScheduleRepository.findById(event.classScheduleId())
+                .map(s -> Boolean.TRUE.equals(s.getNeedsNewCoach())).orElse(false);
+        if (waitingForCoach) return;
         offerWriter.offerToAll(repo.findByClassScheduleIdAndStatus(event.classScheduleId(), WaitlistStatus.WAITING));
     }
 

@@ -53,6 +53,8 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     private final CreditNotifier      creditNotifier;
     private final com.example.fitlink.promo.service.PromoRedemptionService promoRedemptionService;
     private final LateCancellationFees lateCancellationFees;
+    private final ClassCoachChangeNotifier classCoachChangeNotifier;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
@@ -147,10 +149,15 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
             throw new ConflictException("This class doesn't belong to this gym.");
         }
 
+        // Whoever has a place or waits for one hears of any change of coach
+        // (owner decision 2026-09-19; ClassCoachChangeNotifier).
+        CoachProfile previous = schedule.getCoachProfile();
         if (coachProfileId == null) {
             schedule.setCoachProfile(null);
             schedule.setCoachAssignmentStatus(null);
-            return toResponse(classScheduleRepository.save(schedule));
+            ClassScheduleResponse unassigned = toResponse(classScheduleRepository.save(schedule));
+            classCoachChangeNotifier.changed(schedule, previous, null);
+            return unassigned;
         }
 
         CoachProfile coach = coachProfileRepository.findById(coachProfileId)
@@ -166,8 +173,16 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
         schedule.setCoachAssignmentStatus(CoachAssignmentStatus.ACCEPTED);
         // A class waiting for a new coach after a suspension has one again,
         // and is back on sale. Unassigning (above) leaves the flag as it was.
+        boolean wasWaiting = Boolean.TRUE.equals(schedule.getNeedsNewCoach());
         schedule.setNeedsNewCoach(false);
         ClassScheduleResponse saved = toResponse(classScheduleRepository.save(schedule));
+        classCoachChangeNotifier.changed(schedule, previous, coach);
+        // Its waitlist was held while it had no coach (WaitlistServiceImpl
+        // offers nothing then); with a coach, a free place is offered the
+        // ordinary way — to everyone waiting, first to confirm wins.
+        if (wasWaiting && schedule.getAvailableSlots() > 0) {
+            eventPublisher.publishEvent(new com.example.fitlink.schedule.event.ClassSpotFreedEvent(schedule.getId()));
+        }
 
         notificationService.notify(coach.getUser().getId(), "New class assigned",
                 "Your gym assigned you \"" + schedule.getClassName() + "\" on "
@@ -198,6 +213,7 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     public ClassScheduleResponse getById(Long classScheduleId) {
         ClassSchedule schedule = findSchedule(classScheduleId);
         com.example.fitlink.common.util.Discoverability.requireVisible(schedule.getGym());
+        requireOpenable(schedule);
         return toClientResponses(List.of(schedule)).get(0);
     }
 
@@ -298,6 +314,25 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
         // but no longer called from here.
 
         return toResponse(saved);
+    }
+
+    /**
+     * A class that finished while still waiting for a new coach (owner
+     * decision 2026-09-19) is not found for anyone who did not hold a place in
+     * it — the gym and admin excepted (Discoverability.mayOpen). Until it
+     * finishes it opens for anyone, so a client can join its waitlist.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public void requireOpenable(ClassSchedule schedule) {
+        if (!Boolean.TRUE.equals(schedule.getNeedsNewCoach())
+                || LocalDateTime.of(schedule.getClassDate(), schedule.getEndTime()).isAfter(LocalDateTime.now())) {
+            return;
+        }
+        if (!com.example.fitlink.common.util.Discoverability.mayOpenFinished(schedule,
+                userId -> classRegistrationRepository.userHeldPlace(schedule.getId(), userId))) {
+            throw new ResourceNotFoundException("Class schedule not found: " + schedule.getId());
+        }
     }
 
     ClassSchedule findSchedule(Long classScheduleId) {

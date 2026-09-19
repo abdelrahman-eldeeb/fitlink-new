@@ -20,8 +20,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *       needing a new one; the places already taken are kept.</li>
  *   <li>The gym is told, per class, to assign another coach.</li>
  *   <li>A class waiting for a new coach is left out of the client's class feed
- *       and the gym's public timetable, and takes no registrations or
- *       waitlist places. The gym itself still sees it, flagged.</li>
+ *       and the gym's public timetable, and takes no registrations (its
+ *       waitlist stays open: {@link NeedsNewCoachWaitlistIT}). The gym itself
+ *       still sees it, flagged.</li>
  *   <li>Assigning a coach puts it back. Reinstating the suspended coach does
  *       not.</li>
  * </ul>

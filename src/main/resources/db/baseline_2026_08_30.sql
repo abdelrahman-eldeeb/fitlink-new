@@ -9,8 +9,9 @@
 -- nothing else), and later phase_au (client_profiles.block_coach_inquiries
 -- defaults to true), phase_ay (promo_code_clients), phase_ba (payments.coach_released_at /
 -- gym_released_at; class_registrations unique only while not CANCELLED) and
--- phase_bb (qr_scan_events accepts CLIENT_IN_DEBT) and phase_be
--- (class_schedules.needs_new_coach). It creates 81 tables; CI
+-- phase_bb (qr_scan_events accepts CLIENT_IN_DEBT), phase_be
+-- (class_schedules.needs_new_coach) and phase_bj (gym_invitations and
+-- coach_applications accept WITHDRAWN). It creates 81 tables; CI
 -- asserts the count after loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
@@ -592,7 +593,7 @@ CREATE TABLE public.coach_applications (
     status character varying(20) DEFAULT 'PENDING'::character varying NOT NULL,
     applied_at timestamp without time zone DEFAULT now() NOT NULL,
     responded_at timestamp without time zone,
-    CONSTRAINT coach_applications_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'ACCEPTED'::character varying, 'REJECTED'::character varying])::text[])))
+    CONSTRAINT coach_applications_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'ACCEPTED'::character varying, 'REJECTED'::character varying, 'WITHDRAWN'::character varying])::text[])))
 );
 
 
@@ -1508,7 +1509,7 @@ CREATE TABLE public.gym_invitations (
     status character varying(10) DEFAULT 'PENDING'::character varying NOT NULL,
     sent_at timestamp without time zone DEFAULT now() NOT NULL,
     responded_at timestamp without time zone,
-    CONSTRAINT gym_invitations_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'ACCEPTED'::character varying, 'DECLINED'::character varying])::text[])))
+    CONSTRAINT gym_invitations_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'ACCEPTED'::character varying, 'DECLINED'::character varying, 'WITHDRAWN'::character varying])::text[])))
 );
 
 

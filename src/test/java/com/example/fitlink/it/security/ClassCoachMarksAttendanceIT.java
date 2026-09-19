@@ -24,8 +24,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code PATCH /api/classes/{id}/registrations/{client}/attend} with no
  * session or package with the client — a class-scoped permission, not write
  * access to the client. Only from the class's start until 30 minutes after it
- * ends, when the auto-completion job marks whoever is left. The gym keeps what
- * it had: no window. Marking moves no money and earns no points; the class's
+ * ends, when the auto-completion job marks whoever is left. The gym marks a
+ * place, or the whole class, only once the class has ended, and then at any
+ * time (owner, 2026-09-19). Marking moves no money and earns no points; the class's
  * QR scan stays the one thing that does, and still can afterwards.
  *
  * <p><b>A class place stops unlocking the client's phone once the class has
@@ -200,8 +201,8 @@ class ClassCoachMarksAttendanceIT extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("The gym still marks places attended, one at a time or the whole class, with no window")
-    void gymStillCan() {
+    @DisplayName("The gym marks places attended, one at a time or the whole class, only once the class has ended — then any time")
+    void gymOnlyAfterTheClassEnds() {
         Long one = (Long) clientWithPhone(false)[0];
         Long rest = (Long) clientWithPhone(false)[0];
         Long gym = fixtures.gym();
@@ -210,12 +211,25 @@ class ClassCoachMarksAttendanceIT extends IntegrationTestBase {
         registerForClass(one, classId);
         registerForClass(rest, classId);
         String asGym = fixtures.tokenForGymManager(gym);
+        String bulk = "/api/gyms/" + gym + "/classes/" + classId + "/complete";
 
-        // 30 days out: the gym is not held to the coach's window.
+        // 30 days out: nobody has turned up yet (owner, 2026-09-19).
+        var early = attend(classId, one, asGym);
+        assertThat(early.status()).isEqualTo(409);
+        assertThat(early.body()).contains("once the class has ended");
+        assertThat(patch(bulk, asGym, null).status()).isEqualTo(409);
+        // On now: still not over.
+        inProgress(classId);
+        assertThat(attend(classId, one, asGym).status()).isEqualTo(409);
+        assertThat(patch(bulk, asGym, null).status()).isEqualTo(409);
+        assertThat(status(classId, one)).isEqualTo("REGISTERED");
+        assertThat(status(classId, rest)).isEqualTo("REGISTERED");
+
+        // Over, and long past the coach's 30-minute grace: the gym has no cut-off.
+        endedYesterday(classId);
         assertThat(attend(classId, one, asGym).status()).isEqualTo(204);
         assertThat(status(classId, one)).isEqualTo("ATTENDED");
-        assertThat(patch("/api/gyms/" + gym + "/classes/" + classId + "/complete", asGym, null).status())
-                .isEqualTo(204);
+        assertThat(patch(bulk, asGym, null).status()).isEqualTo(204);
         assertThat(status(classId, rest)).isEqualTo("ATTENDED");
         // Another gym's manager gets nowhere.
         assertThat(attend(classId, one, fixtures.tokenForGymManager(fixtures.gym())).status()).isEqualTo(404);

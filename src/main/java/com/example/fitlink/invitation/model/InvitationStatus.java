@@ -1,2 +1,4 @@
 package com.example.fitlink.invitation.model;
-public enum InvitationStatus { PENDING, ACCEPTED, DECLINED }
+
+/** WITHDRAWN (phase_bj): still PENDING when the gym was suspended. Final. */
+public enum InvitationStatus { PENDING, ACCEPTED, DECLINED, WITHDRAWN }
