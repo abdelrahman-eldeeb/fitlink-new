@@ -4,6 +4,7 @@ import com.example.fitlink.auth.model.AuthSession;
 import com.example.fitlink.auth.model.AuthenticatedUser;
 import com.example.fitlink.auth.repository.AuthSessionRepository;
 import com.example.fitlink.user.model.User;
+import com.example.fitlink.user.model.UserRole;
 import com.example.fitlink.user.model.UserStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -19,6 +20,7 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Issues, authenticates and revokes sessions.
@@ -67,6 +69,15 @@ public class AuthSessionService {
      */
     private static final long SLIDE_AFTER_HOURS = 24;
 
+    /**
+     * The suspended accounts that still sign in (owner decision 2026-09-19): a
+     * coach or gym keeps the QR scanner so their clients' existing packages and
+     * memberships can still be used. Their principal is marked suspended, and
+     * SecurityConfig holds it to {@code SuspendedAccountAccess}'s short list. A
+     * suspended client or admin is refused here, as before.
+     */
+    private static final Set<UserRole> SCANNER_WHILE_SUSPENDED = Set.of(UserRole.COACH, UserRole.GYM_MANAGER);
+
     private final AuthSessionRepository sessionRepository;
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -96,7 +107,7 @@ public class AuthSessionService {
      * Turns a bearer token into a principal, or nothing.
      *
      * <p>Returns empty for every failure — no token, unknown token, revoked,
-     * expired, suspended account — and says nothing about which. A caller that
+     * expired, suspended client or admin — and says nothing about which. A caller that
      * could tell those apart could use this to work out which tokens exist.
      *
      * <p>The account's status is re-read on every request rather than baked into
@@ -118,7 +129,8 @@ public class AuthSessionService {
         if (!session.isLive()) return Optional.empty();
 
         User user = session.getUser();
-        if (user.getStatus() == UserStatus.SUSPENDED) {
+        boolean suspended = user.getStatus() == UserStatus.SUSPENDED;
+        if (suspended && !SCANNER_WHILE_SUSPENDED.contains(user.getRole())) {
             // Belt and braces: the suspension cascade already revokes sessions,
             // but a status check here means a suspension applied by any route —
             // including straight SQL — is still enforced.
@@ -155,7 +167,7 @@ public class AuthSessionService {
         }
 
         return Optional.of(new AuthenticatedUser(
-                user.getId(), user.getEmail(), user.getRole(), session.getId()));
+                user.getId(), user.getEmail(), user.getRole(), session.getId(), suspended));
     }
 
     /**

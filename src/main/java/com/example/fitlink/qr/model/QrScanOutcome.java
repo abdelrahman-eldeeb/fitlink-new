@@ -25,5 +25,11 @@ public enum QrScanOutcome {
      *  it is paid. Checked last, once the scanner is known to be a party — the
      *  only people told a client is in debt are the coach or gym in front of
      *  them. The code is left live. */
-    CLIENT_IN_DEBT
+    CLIENT_IN_DEBT,
+    /** The scanner's own account is suspended (owner decision 2026-09-19). A
+     *  suspended coach or gym redeems only an existing package (coach) or
+     *  membership (gym) pass, and nothing at all while they have none — see
+     *  SuspendedScannerPolicy. Not a stranger's scan, so not NOT_AUTHORIZED,
+     *  which the dashboard flags. The code is left live. phase_bh. */
+    SCANNER_SUSPENDED
 }

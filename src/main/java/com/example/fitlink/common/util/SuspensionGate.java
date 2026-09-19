@@ -22,8 +22,10 @@ import com.example.fitlink.workinghours.model.DeliveryMode;
  * client's debt (ClientDebtGuard), which blocks spending but is not a
  * suspension.
  *
- * <p>A suspended person cannot sign in at all, so what they would do
- * themselves is refused at the door (AuthSessionService). This gate is for
+ * <p>A suspended person cannot sign in, so what they would do themselves is
+ * refused at the door (AuthSessionService) — except a suspended coach or gym,
+ * who signs in to the QR scanner alone (SuspendedAccountAccess,
+ * SuspendedScannerPolicy; owner decision 2026-09-19). This gate is for
  * what <em>other</em> people's actions would hand them: being booked or bought
  * from, being paid out, points, perks, referral bonuses.
  *

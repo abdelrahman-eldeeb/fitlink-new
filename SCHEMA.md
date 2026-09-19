@@ -1137,6 +1137,9 @@ described in SECURITY-QR.md rather than here. One constraint is worth naming:
   ALREADY_USED, REVOKED, INVALID, NOT_AUTHORIZED, RATE_LIMITED, and (phase_bb)
   CLIENT_IN_DEBT — a real code presented to the right coach or gym, refused
   because the client holding it owes FitLink money. The code stays live.
+  (phase_bh) SCANNER_SUSPENDED — the scanner's own account is suspended, and a
+  suspended coach or gym may redeem only an existing package (coach) or
+  membership (gym) pass, and nothing while they have none. The code stays live.
 
 ## Relationship Summary
 

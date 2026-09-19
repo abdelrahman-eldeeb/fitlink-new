@@ -6,6 +6,7 @@ import com.example.fitlink.qr.model.QrScanOutcome;
 import com.example.fitlink.qr.service.QrCredentialService.Verification;
 import com.example.fitlink.qr.service.QrSettlementService.LostRaceException;
 import com.example.fitlink.qr.service.QrSettlementService.SettlementResult;
+import com.example.fitlink.common.util.SuspensionGate;
 import com.example.fitlink.user.model.User;
 import com.example.fitlink.user.model.UserRole;
 import com.example.fitlink.user.repository.UserRepository;
@@ -39,6 +40,7 @@ public class QrVerificationService {
     private final UserRepository userRepository;
     private final QrTokenService tokenService;
     private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
+    private final SuspendedScannerPolicy suspendedScannerPolicy;
 
     /**
      * @param scanned what the in-app camera read: a {@link QrPayload}. Anything
@@ -57,6 +59,21 @@ public class QrVerificationService {
                     userAgent, "Rate limit exceeded before verification");
             return VerifyResponse.refused("TOO_MANY_ATTEMPTS",
                     "Too many attempts. Wait a moment and try again.");
+        }
+
+        // A suspended coach or gym keeps the scanner only for their clients'
+        // live packages or memberships (owner decision 2026-09-19). With none,
+        // it is off: refused before anything is read, so it is not a guess and
+        // does not count towards the lockout.
+        User scanner = scannerUserId == null ? null
+                : userRepository.findById(scannerUserId).orElse(null);
+        boolean suspendedScanner = SuspensionGate.isSuspended(scanner);
+        if (suspendedScanner && !suspendedScannerPolicy.scannerEnabled(scanner)) {
+            auditService.record(null, QrScanOutcome.SCANNER_SUSPENDED, scannerUserId, clientIp, userAgent,
+                    "Scanner suspended with no live package or membership clients");
+            return VerifyResponse.refused("SCANNER_DISABLED",
+                    "Your account is suspended and none of your clients has an active package or "
+                    + "membership, so the scanner is off.");
         }
 
         String token = QrPayload.tokenFrom(scanned);
@@ -89,6 +106,17 @@ public class QrVerificationService {
         // client is in debt. Not counted towards the lockout, and the code is
         // left live: it works again the moment the debt is cleared.
         QrCredential presented = verification.credential();
+
+        // Suspended: a real code, for this scanner — but only an existing
+        // package (coach) or membership (gym) pass is served. Anything else is
+        // refused and left live for when they are reinstated; not counted
+        // towards the lockout, since the code was genuine and theirs.
+        if (suspendedScanner && !suspendedScannerPolicy.passAllowed(presented.getId(), scanner)) {
+            auditService.record(presented, QrScanOutcome.SCANNER_SUSPENDED, scannerUserId, clientIp,
+                    userAgent, "Scanner suspended: only existing package or membership passes");
+            return refusalFor(QrScanOutcome.SCANNER_SUSPENDED);
+        }
+
         if (presented.getSubject() != null && clientDebtGuard.userOwes(presented.getSubject().getId())) {
             auditService.record(presented, QrScanOutcome.CLIENT_IN_DEBT, scannerUserId, clientIp,
                     userAgent, "Holder has an unpaid balance");
@@ -99,8 +127,6 @@ public class QrVerificationService {
         // move, the credential is not spent, and the client is not left holding
         // a dead code for something that never happened.
         SettlementResult settled;
-        User scanner = scannerUserId == null ? null
-                : userRepository.findById(scannerUserId).orElse(null);
         try {
             settled = settlementService.consumeAndSettle(verification.credential().getId(), scanner);
         } catch (LostRaceException e) {
@@ -162,6 +188,9 @@ public class QrVerificationService {
             case CLIENT_IN_DEBT -> VerifyResponse.refused("CLIENT_IN_DEBT",
                                         "This client owes FitLink money. They need to pay it in the app "
                                         + "before this code can be used.");
+            case SCANNER_SUSPENDED -> VerifyResponse.refused("SUSPENDED_PASSES_ONLY",
+                                        "Your account is suspended. You can only scan passes for your "
+                                        + "clients' existing packages or memberships.");
             default             -> VerifyResponse.refused("INVALID", "INVALID QR CODE");
         };
     }
