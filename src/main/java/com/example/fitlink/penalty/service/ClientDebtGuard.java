@@ -39,11 +39,12 @@ import java.math.BigDecimal;
  *
  * <p>Nor can the client use what they already paid for (owner rule
  * 2026-09-19): no membership or package pass is drawn and no session or class
- * code's image is served (QrHolderController), the in-app scanner refuses
- * their codes as {@code CLIENT_IN_DEBT} (QrVerificationService), and a coach's
- * proposed new time cannot be accepted (RescheduleServiceImpl.approve).
+ * code's image is served, the list of passes itself is refused
+ * (QrHolderController), the in-app scanner refuses their codes as
+ * {@code CLIENT_IN_DEBT} (QrVerificationService), and a coach's proposed new
+ * time cannot be accepted (RescheduleServiceImpl.approve).
  *
- * <p>Reads, cancelling, declining a reschedule, disputes, appeals and paying
+ * <p>Other reads, cancelling, declining a reschedule, disputes, appeals and paying
  * the debt are deliberately not guarded.
  *
  * <p>Callers that lock the client row (booking, packages, memberships) call

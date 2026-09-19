@@ -95,12 +95,11 @@ public class CoachServiceImpl implements CoachService {
     @Override
     @Transactional(readOnly = true)
     public List<CoachProfileResponse> listByGym(Long gymId) {
-        // The gym's own roster keeps everyone; a client's view of the gym page
-        // shows only coaches they could find anyway (Discoverability).
-        boolean listedOnly = com.example.fitlink.common.util.Discoverability.viewerSeesListedOnly();
+        // The gym's own roster keeps everyone; anyone else sees only coaches
+        // they could find anyway (Discoverability).
         return coachProfileRepository.findByAffiliatedGymId(gymId)
                 .stream()
-                .filter(c -> !listedOnly || com.example.fitlink.common.util.Discoverability.listed(c))
+                .filter(com.example.fitlink.common.util.Discoverability::mayView)
                 .sorted(Comparator.comparing(c -> c.getUser().getFullName()))
                 .map(this::toResponse)
                 .toList();

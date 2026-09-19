@@ -29,6 +29,17 @@ public interface ClassRegistrationRepository extends JpaRepository<ClassRegistra
             @Param("classScheduleId") Long classScheduleId,
             @Param("clientProfileId") Long clientProfileId);
 
+    /** Which of these classes this user, as a client, has attended — a whole
+     *  page of classes in one query (ClassScheduleResponse.attendedByMe). */
+    @Query("""
+            SELECT DISTINCT r.classSchedule.id FROM ClassRegistration r
+            WHERE r.client.user.id = :userId
+              AND r.status = com.example.fitlink.schedule.model.RegistrationStatus.ATTENDED
+              AND r.classSchedule.id IN :classScheduleIds
+            """)
+    List<Long> findAttendedClassScheduleIds(@Param("userId") Long userId,
+                                            @Param("classScheduleIds") java.util.Collection<Long> classScheduleIds);
+
     @Query("""
             SELECT r FROM ClassRegistration r
             WHERE r.client.id = :clientProfileId

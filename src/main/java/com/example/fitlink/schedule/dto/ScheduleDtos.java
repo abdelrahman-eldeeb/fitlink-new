@@ -38,7 +38,11 @@ public final class ScheduleDtos {
             Boolean isActive,             // US-62a — false once the gym deactivates it
             String coachAssignmentStatus, // US-57d — "PENDING" | "ACCEPTED", null if unassigned
             String gymName,               // shown on the coach's own My Classes list
-            Long gymId                    // needed to link a browse card to its gym
+            Long gymId,                   // needed to link a browse card to its gym
+            /** Whether the signed-in client has attended this class — then it is
+             *  not offered to them again (owner, 2026-09-19; the server refuses
+             *  the registration anyway). False for anyone who is not a client. */
+            boolean attendedByMe
     ) {}
 
     /** paymentMethod is "VISA" | "CASH"; null means VISA. A CASH registration is

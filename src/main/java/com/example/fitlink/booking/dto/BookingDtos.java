@@ -105,7 +105,11 @@ public final class BookingDtos {
              *  An upcoming booking alone does not open it — only a completed
              *  session, a package or (for a gym) a membership or attended class
              *  does (OwnershipGuard.reachableClients). */
-            Boolean clientProfileReachable
+            Boolean clientProfileReachable,
+            /** The coach's name, carried on the booking so a client's own
+             *  history still names a coach whose profile is no longer found
+             *  (suspended or unapproved — Discoverability). */
+            String coachFullName
     ) {
     }
 

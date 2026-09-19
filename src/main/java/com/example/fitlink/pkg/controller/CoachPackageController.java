@@ -16,7 +16,6 @@ import java.util.List;
 public class CoachPackageController {
 
     private final CoachPackageService coachPackageService;
-    private final com.example.fitlink.common.util.Discoverability discoverability;
 
     /** US-16a */
     @PostMapping("/api/coaches/{coachProfileId}/packages")
@@ -61,7 +60,6 @@ public class CoachPackageController {
      *  from any of this gym's affiliated coaches, combined. */
     @GetMapping("/api/gyms/{gymId}/coach-packages")
     public ResponseEntity<List<CoachPackageResponse>> listGymUsePackages(@PathVariable Long gymId) {
-        discoverability.requireVisibleGym(gymId);
         return ResponseEntity.ok(coachPackageService.listGymUsePackages(gymId));
     }
 }
