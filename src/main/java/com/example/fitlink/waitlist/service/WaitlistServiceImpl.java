@@ -89,6 +89,9 @@ class WaitlistServiceImpl {
     WaitlistEntryResponse joinSlotWaitlist(Long slotId, Long clientProfileId) {
         AvailabilitySlot slot = availabilitySlotRepository.findById(slotId)
                 .orElseThrow(() -> new ResourceNotFoundException("Slot not found: " + slotId));
+        // In person, not while the coach's gym is suspended — the booking it
+        // would turn into is refused anyway.
+        com.example.fitlink.common.util.SuspensionGate.requireSellable(slot);
         if (!Boolean.TRUE.equals(slot.getIsBooked())) {
             throw new ConflictException("This slot has an open spot — book it directly instead of waitlisting.");
         }
@@ -107,6 +110,8 @@ class WaitlistServiceImpl {
     WaitlistEntryResponse joinClassWaitlist(Long classScheduleId, Long clientProfileId) {
         ClassSchedule classSchedule = classScheduleRepository.findById(classScheduleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Class not found: " + classScheduleId));
+        // A class waiting for a new coach is closed, waitlist included.
+        com.example.fitlink.common.util.SuspensionGate.requireStaffed(classSchedule);
         if (classSchedule.getAvailableSlots() > 0) {
             throw new ConflictException("This class has open spots — register directly instead of waitlisting.");
         }

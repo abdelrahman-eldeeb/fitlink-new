@@ -102,6 +102,8 @@ public class BookingServiceImpl implements BookingService {
                         "Slot not found: " + request.availabilitySlotId()));
 
         ApprovalGate.requireSellable(slot.getCoach());
+        // In person, not while the coach's gym is suspended (owner decision 2026-09-19).
+        com.example.fitlink.common.util.SuspensionGate.requireSellable(slot);
         Long coachId  = slot.getCoach().getId();
         Long clientId = client.getId();
 
@@ -410,6 +412,7 @@ public class BookingServiceImpl implements BookingService {
                 newCoachProfileId, oldSlot.getSlotDate(), oldSlot.getStartTime(), oldSlot.getEndTime())
                 .orElseThrow(() -> new ConflictException(
                         "This coach doesn't have an open slot at this time."));
+        com.example.fitlink.common.util.SuspensionGate.requireSellable(newSlot);
 
         try {
             booking.setCoach(newCoach);

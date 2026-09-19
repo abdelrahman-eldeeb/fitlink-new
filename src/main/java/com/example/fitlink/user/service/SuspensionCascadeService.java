@@ -4,6 +4,7 @@ import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.booking.model.BookingStatus;
 import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
 import com.example.fitlink.booking.repository.BookingRepository;
+import com.example.fitlink.common.notification.NotificationService;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.gym.repository.GymRepository;
 import com.example.fitlink.payment.service.PaymentService;
@@ -20,6 +21,7 @@ import com.example.fitlink.user.model.User;
 import com.example.fitlink.user.model.UserRole;
 import com.example.fitlink.user.repository.ClientProfileRepository;
 import com.example.fitlink.user.repository.CoachProfileRepository;
+import com.example.fitlink.workinghours.model.DeliveryMode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.Map;
 
 /**
  * US-35b — when a coach or gym is suspended (manually by an admin, or
@@ -34,6 +38,19 @@ import java.time.LocalDateTime;
  * bookings/class registrations shouldn't just sit there unresolved. This
  * cancels them and refunds affected clients so they aren't left financially
  * impacted by a provider who can no longer serve them.
+ *
+ * <p>Two owner decisions (2026-09-19) reach past the suspended account itself:
+ * <ul>
+ *   <li>a suspended <b>gym</b> takes its coaches' in-person training with it —
+ *       their upcoming in-person bookings are cancelled and refunded here, and
+ *       SuspensionGate refuses new ones while it lasts. Online is untouched and
+ *       the coaches are not suspended;</li>
+ *   <li>a suspended <b>coach</b> loses their upcoming classes: each is
+ *       unassigned and marked as needing a new coach, which hides it from
+ *       clients until the gym assigns one. Places already taken are kept.</li>
+ * </ul>
+ * Neither is undone by reinstatement: cancelled stays cancelled, and the gym
+ * decides who teaches.
  */
 @Service
 @RequiredArgsConstructor
@@ -55,6 +72,7 @@ public class SuspensionCascadeService {
     private final com.example.fitlink.pkg.service.ClientPackageService clientPackageService;
     private final PromoRedemptionService promoRedemptionService;
     private final com.example.fitlink.schedule.service.LateCancellationFees lateCancellationFees;
+    private final NotificationService notificationService;
 
     @Transactional
     public void cascadeForUser(User user) {
@@ -80,6 +98,36 @@ public class SuspensionCascadeService {
                 lateCancellationFees.onCoachSuspension(booking.getAvailabilitySlot());
                 cancelAndRefundBooking(booking);
             }
+        }
+        unassignUpcomingClasses(coach);
+    }
+
+    /**
+     * Their classes are the gym's to restaff. Unassigned the way the gym's own
+     * unassign does it — coach and assignment status cleared — plus the flag
+     * that keeps the class off sale meanwhile. A class already started or
+     * taught stays theirs: that is history.
+     */
+    private void unassignUpcomingClasses(CoachProfile coach) {
+        String coachName = coach.getUser().getFullName();
+        for (ClassSchedule schedule : classScheduleRepository.findNotStartedForCoach(
+                coach.getId(), LocalDate.now(), LocalTime.now())) {
+            if (!Boolean.TRUE.equals(schedule.getIsActive())) continue;
+            schedule.setCoachProfile(null);
+            schedule.setCoachAssignmentStatus(null);
+            schedule.setNeedsNewCoach(true);
+            classScheduleRepository.save(schedule);
+
+            User manager = schedule.getGym().getManager();
+            if (manager == null) continue;
+            notificationService.notify(manager.getId(), "Class needs a new coach",
+                    coachName + " was suspended, so \"" + schedule.getClassName() + "\" on "
+                            + schedule.getClassDate() + " has no coach. It's hidden from clients until "
+                            + "you assign another one; the places already taken are kept.",
+                    "class.coachSuspended", Map.of(
+                            "coach", String.valueOf(coachName),
+                            "class", String.valueOf(schedule.getClassName()),
+                            "date", String.valueOf(schedule.getClassDate())));
         }
     }
 
@@ -114,12 +162,47 @@ public class SuspensionCascadeService {
 
     private void cascadeForGym(Gym gym) {
         LocalDateTime now = LocalDateTime.now();
+        pauseCoachesInPersonTraining(gym, now);
         for (ClassSchedule schedule : classScheduleRepository
                 .findByGymIdAndClassDateGreaterThanEqualOrderByClassDateAscStartTimeAsc(
                         gym.getId(), LocalDate.now(), java.time.LocalTime.MIN)) {
             if (LocalDateTime.of(schedule.getClassDate(), schedule.getStartTime()).isAfter(now)) {
                 cancelAndRefundRegistrations(schedule);
             }
+        }
+    }
+
+    /**
+     * The gym's floor is what in-person means for its coaches, so their
+     * upcoming in-person sessions are off — cancelled on the provider's side
+     * exactly as a coach suspension cancels them (full refund, promo use back,
+     * a group session's late cancellers' kept halves returned). In person is
+     * the slot's delivery mode: anything but ONLINE. Online bookings stay.
+     */
+    private void pauseCoachesInPersonTraining(Gym gym, LocalDateTime now) {
+        for (CoachProfile coach : coachProfileRepository.findByAffiliatedGymId(gym.getId())) {
+            String coachName = coach.getUser().getFullName();
+            for (Booking booking : bookingRepository.findByCoachIdOrderByScheduledStartDesc(coach.getId())) {
+                if (booking.getStatus() != BookingStatus.CONFIRMED
+                        || !booking.getScheduledStart().isAfter(now)
+                        || booking.getAvailabilitySlot().getDeliveryMode() == DeliveryMode.ONLINE) continue;
+                lateCancellationFees.onCoachSuspension(booking.getAvailabilitySlot());
+                cancelAndRefundBooking(booking);
+                notificationService.notify(booking.getClient().getUser().getId(), "Session cancelled",
+                        "Your in-person session with " + coachName + " on "
+                                + booking.getScheduledStart().toLocalDate() + " was cancelled because "
+                                + "their gym is suspended. Anything you paid for it has been refunded.",
+                        "booking.cancelledGymSuspended", Map.of(
+                                "coach", String.valueOf(coachName),
+                                "date", String.valueOf(booking.getScheduledStart().toLocalDate())));
+            }
+            // Told whether or not anything was cancelled: their in-person
+            // selling has stopped, and the app says why.
+            notificationService.notify(coach.getUser().getId(), "In-person training paused",
+                    gym.getBusinessName() + " is suspended, so your in-person training is paused and your "
+                            + "upcoming in-person sessions were cancelled and refunded. Online training "
+                            + "carries on as normal.",
+                    "account.gymSuspendedInPersonPaused", Map.of("gym", String.valueOf(gym.getBusinessName())));
         }
     }
 

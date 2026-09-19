@@ -1,10 +1,13 @@
 package com.example.fitlink.common.util;
 
+import com.example.fitlink.booking.model.AvailabilitySlot;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.gym.model.Gym;
+import com.example.fitlink.schedule.model.ClassSchedule;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.model.User;
 import com.example.fitlink.user.model.UserStatus;
+import com.example.fitlink.workinghours.model.DeliveryMode;
 
 /**
  * No suspended account gets anything out of the app (owner rule 2026-09-18,
@@ -46,6 +49,40 @@ public final class SuspensionGate {
         if (isSuspended(coach)) {
             throw new ConflictException("This coach's account is suspended, so they can't be booked "
                     + "or bought from right now.");
+        }
+    }
+
+    /**
+     * A suspended gym takes its coaches' in-person training with it (owner
+     * decision 2026-09-19): the gym's floor is what in-person means for an
+     * affiliated coach. Their online training is theirs and carries on, and the
+     * coach is not suspended. Derived from the gym's status every time, so
+     * reinstating the gym re-opens it with nothing to undo.
+     */
+    public static boolean inPersonPaused(CoachProfile coach) {
+        return coach != null && isSuspended(coach.getAffiliatedGym());
+    }
+
+    /** An in-person slot — its delivery mode — is not booked, or moved into,
+     *  while the coach's gym is suspended. An online one is. */
+    public static void requireSellable(AvailabilitySlot slot) {
+        if (slot.getDeliveryMode() != DeliveryMode.ONLINE) requireInPersonSellable(slot.getCoach());
+    }
+
+    /** For an in-person package, and for the slot check above. */
+    public static void requireInPersonSellable(CoachProfile coach) {
+        if (inPersonPaused(coach)) {
+            throw new ConflictException("This coach's gym is suspended, so in-person training with them is "
+                    + "paused. Online sessions and packages are still available.");
+        }
+    }
+
+    /** A class taken off a suspended coach takes no places until the gym
+     *  assigns another one (ClassSchedule.needsNewCoach). */
+    public static void requireStaffed(ClassSchedule schedule) {
+        if (Boolean.TRUE.equals(schedule.getNeedsNewCoach())) {
+            throw new ConflictException("This class is waiting for the gym to assign a new coach, so it "
+                    + "isn't taking registrations right now.");
         }
     }
 

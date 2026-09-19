@@ -143,7 +143,8 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
                 c.getIsVerifiedTopCoach(),
                 c.getAffiliatedGym() != null ? c.getAffiliatedGym().getId() : null,
                 c.getBlockJobOffers(),
-                c.getMinNoticeHours()
+                c.getMinNoticeHours(),
+                com.example.fitlink.common.util.SuspensionGate.inPersonPaused(c)
         );
     }
 

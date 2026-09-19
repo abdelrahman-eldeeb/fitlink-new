@@ -485,10 +485,18 @@ by `SlotCapacityService`, not a record of whether anyone booked.
 | price_egp | numeric(10,2) | NO | 0 | |
 | is_active | boolean | NO | true | |
 | coach_assignment_status | varchar(10) | YES | | |
+| needs_new_coach | boolean | NO | false | phase_be |
 
 CHECK: `end_time > start_time` · `total_slots > 0` · `available_slots >= 0` and
 `<= total_slots` · `coach_assignment_status` ∈ PENDING/ACCEPTED · assignment pairing —
-`coach_profile_id` and `coach_assignment_status` are both NULL or both set.
+`coach_profile_id` and `coach_assignment_status` are both NULL or both set ·
+`needs_new_coach` only with `coach_profile_id` NULL.
+
+`needs_new_coach` (phase_be, owner decision 2026-09-19): set when the class's coach
+is suspended and the cascade takes the upcoming class off them. Such a class is left
+out of the client feed and the gym's public timetable and takes no registrations until
+the gym assigns a coach, which clears it. A class the gym scheduled with no coach is
+not flagged and stays on sale.
 
 ### class_registrations
 | Column | Type | Null | Default | Key |

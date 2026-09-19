@@ -119,9 +119,12 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
         LocalTime fromTime = fromDate.isEqual(LocalDate.now()) ? LocalTime.now() : LocalTime.MIN;
         // A suspended or unapproved gym's timetable is not found (Discoverability).
         gymRepository.findById(gymId).ifPresent(com.example.fitlink.common.util.Discoverability::requireVisible);
+        // A class taken off a suspended coach is the gym's and admin's to see
+        // until it has a coach again (Discoverability.mayList).
         return toClientResponses(classScheduleRepository
                 .findByGymIdAndClassDateGreaterThanEqualOrderByClassDateAscStartTimeAsc(
-                        gymId, fromDate, fromTime));
+                        gymId, fromDate, fromTime)
+                .stream().filter(com.example.fitlink.common.util.Discoverability::mayList).toList());
     }
 
     /**
@@ -161,6 +164,9 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
 
         schedule.setCoachProfile(coach);
         schedule.setCoachAssignmentStatus(CoachAssignmentStatus.ACCEPTED);
+        // A class waiting for a new coach after a suspension has one again,
+        // and is back on sale. Unassigning (above) leaves the flag as it was.
+        schedule.setNeedsNewCoach(false);
         ClassScheduleResponse saved = toResponse(classScheduleRepository.save(schedule));
 
         notificationService.notify(coach.getUser().getId(), "New class assigned",
@@ -339,7 +345,8 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
                 s.getCoachAssignmentStatus() != null ? s.getCoachAssignmentStatus().name() : null,
                 s.getGym() != null ? s.getGym().getBusinessName() : null,
                 s.getGym() != null ? s.getGym().getId() : null,
-                attendedByMe
+                attendedByMe,
+                Boolean.TRUE.equals(s.getNeedsNewCoach())
         );
     }
 }

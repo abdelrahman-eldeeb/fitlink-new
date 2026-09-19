@@ -42,7 +42,11 @@ public final class ScheduleDtos {
             /** Whether the signed-in client has attended this class — then it is
              *  not offered to them again (owner, 2026-09-19; the server refuses
              *  the registration anyway). False for anyone who is not a client. */
-            boolean attendedByMe
+            boolean attendedByMe,
+            /** Its coach was suspended and the gym has not assigned another
+             *  (phase_be). Only the gym and admin are ever sent one that is
+             *  true — clients' lists leave it out. */
+            boolean needsNewCoach
     ) {}
 
     /** paymentMethod is "VISA" | "CASH"; null means VISA. A CASH registration is

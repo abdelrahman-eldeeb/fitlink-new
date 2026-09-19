@@ -5,6 +5,7 @@ import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.model.ApprovalStatus;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.gym.repository.GymRepository;
+import com.example.fitlink.schedule.model.ClassSchedule;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.CoachProfileRepository;
 import com.example.fitlink.user.model.UserRole;
@@ -90,6 +91,14 @@ public class Discoverability {
         if (listed(gym)) return true;
         AuthenticatedUser me = viewer();
         return me != null && (me.isAdmin() || managedBy(gym, me));
+    }
+
+    /** A class taken off a suspended coach (ClassSchedule.needsNewCoach) is
+     *  listed only to its gym and admin until the gym assigns another. */
+    public static boolean mayList(ClassSchedule schedule) {
+        if (!Boolean.TRUE.equals(schedule.getNeedsNewCoach())) return true;
+        AuthenticatedUser me = viewer();
+        return me != null && (me.isAdmin() || managedBy(schedule.getGym(), me));
     }
 
     public static void requireVisible(CoachProfile coach) {

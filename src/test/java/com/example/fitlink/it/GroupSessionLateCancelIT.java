@@ -60,6 +60,11 @@ class GroupSessionLateCancelIT extends IntegrationTestBase {
                 clientId, slotId, "IN_PERSON", null, null, null, null, false, false, "VISA"))).id();
     }
 
+    private Long bookOnline(Long clientId, Long slotId) {
+        return inTransaction(() -> bookingService.createBooking(new CreateBookingRequest(
+                clientId, slotId, "ONLINE", null, null, null, null, false, false, "VISA"))).id();
+    }
+
     /** Every booking on the slot now starts in an hour, so a cancel is late. */
     private void startsInAnHour(Long slotId) {
         jdbc.update("UPDATE bookings SET scheduled_start = now() + interval '1 hour', "
@@ -247,6 +252,10 @@ class GroupSessionLateCancelIT extends IntegrationTestBase {
      * suspended (owner decision 2026-09-19); then the coach calls the session
      * off. Only the gym's part is still held, so only that comes back — the
      * coach's part is logged as already sent, like a half sent in full.
+     *
+     * <p>An online session: a suspended gym takes its coaches' in-person
+     * sessions with it at the moment of suspension (SuspensionCascadeService),
+     * so only an online one is still there for the coach to call off.
      */
     @Test
     @DisplayName("Called off after the coach's part of the kept half was sent: only the held gym part comes back")
@@ -254,10 +263,15 @@ class GroupSessionLateCancelIT extends IntegrationTestBase {
         Long gym = fixtures.gym();
         Long coach = fixtures.coach();
         fixtures.affiliate(coach, gym);
-        Long slot = fixtures.slot(coach, 3);
+        Long online = jdbc.queryForObject("INSERT INTO session_types (name, category, is_active) "
+                + "VALUES ('Online Session', 'COACH', true) RETURNING id", Long.class);
+        jdbc.update("INSERT INTO coach_session_pricing (coach_profile_id, session_type_id, price_egp) "
+                + "VALUES (?, ?, 500.00)", coach, online);
+        Long slot = fixtures.slot(coach, 3, com.example.fitlink.workinghours.model.DeliveryMode.ONLINE,
+                java.time.LocalTime.of(10, 0));
         Long late = fixtures.client();
-        Long lateBooking = book(late, slot);
-        Long other = book(fixtures.client(), slot);
+        Long lateBooking = bookOnline(late, slot);
+        Long other = bookOnline(fixtures.client(), slot);
         startsInAnHour(slot);
         assertThat(clientCancels(lateBooking, late)).isEqualTo(200);
         Long paymentId = paymentId(lateBooking);
