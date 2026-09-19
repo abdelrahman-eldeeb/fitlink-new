@@ -8,7 +8,10 @@ import com.example.fitlink.booking.dto.BookingDtos.CreateBookingRequest;
 import com.example.fitlink.booking.dto.BookingDtos.ReassignCoachRequest;
 import com.example.fitlink.booking.dto.BookingDtos.SaveSessionNoteRequest;
 import com.example.fitlink.booking.dto.BookingDtos.SessionNoteResponse;
+import com.example.fitlink.auth.model.AuthenticatedUser;
 import com.example.fitlink.auth.service.SessionOwnership;
+import com.example.fitlink.common.exception.ConflictException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import com.example.fitlink.booking.service.BookingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -146,20 +149,44 @@ public class BookingController {
                 bookingId, sessionOwnership.requireOwnCoachProfile(coachProfileId)));
     }
 
-    /** "Random coach" gym-generated bookings awaiting the gym's confirmation. */
+    /** "Random coach" gym-generated bookings awaiting the gym's confirmation.
+     *  A suspended gym sees only the package sessions among them. */
     @GetMapping("/gym/{gymId}/pending-assignments")
-    public ResponseEntity<List<BookingResponse>> listPendingAssignments(@PathVariable Long gymId) {
-        return ResponseEntity.ok(bookingService.listPendingAssignmentsForGym(gymId));
+    public ResponseEntity<List<BookingResponse>> listPendingAssignments(
+            @PathVariable Long gymId, @AuthenticationPrincipal AuthenticatedUser me) {
+        List<BookingResponse> pending = bookingService.listPendingAssignmentsForGym(gymId);
+        if (me != null && me.suspended()) {
+            pending = pending.stream().filter(b -> b.clientPackageId() != null).toList();
+        }
+        return ResponseEntity.ok(pending);
     }
 
     @PatchMapping("/{bookingId}/confirm-assignment")
-    public ResponseEntity<BookingResponse> confirmAssignment(@PathVariable Long bookingId) {
+    public ResponseEntity<BookingResponse> confirmAssignment(
+            @PathVariable Long bookingId, @AuthenticationPrincipal AuthenticatedUser me) {
+        requirePackageSessionIfSuspended(bookingId, me);
         return ResponseEntity.ok(bookingService.confirmAssignment(bookingId));
     }
 
     @PatchMapping("/{bookingId}/reassign-coach")
     public ResponseEntity<BookingResponse> reassignCoach(
-            @PathVariable Long bookingId, @Valid @RequestBody ReassignCoachRequest request) {
+            @PathVariable Long bookingId, @Valid @RequestBody ReassignCoachRequest request,
+            @AuthenticationPrincipal AuthenticatedUser me) {
+        requirePackageSessionIfSuspended(bookingId, me);
         return ResponseEntity.ok(bookingService.reassignCoach(bookingId, request.coachProfileId()));
+    }
+
+    /**
+     * A suspended gym reaches the two calls above (SuspendedAccountAccess) only
+     * to finish a package a client already paid for (owner decision
+     * 2026-09-20). Anything else it assigns is new business, which suspension
+     * stops.
+     */
+    private void requirePackageSessionIfSuspended(Long bookingId, AuthenticatedUser me) {
+        if (me == null || !me.suspended()) return;
+        if (bookingService.getById(bookingId).clientPackageId() == null) {
+            throw new ConflictException("Your account is suspended, so you can only assign sessions booked "
+                    + "from a package a client already holds.");
+        }
     }
 }

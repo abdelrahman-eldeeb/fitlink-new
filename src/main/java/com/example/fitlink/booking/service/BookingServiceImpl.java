@@ -413,7 +413,11 @@ public class BookingServiceImpl implements BookingService {
                 newCoachProfileId, oldSlot.getSlotDate(), oldSlot.getStartTime(), oldSlot.getEndTime())
                 .orElseThrow(() -> new ConflictException(
                         "This coach doesn't have an open slot at this time."));
-        com.example.fitlink.common.util.SuspensionGate.requireSellable(newSlot);
+        // A session drawn from a package the client already holds is not a
+        // sale, so it moves into an in-person slot even while the gym is
+        // suspended — the paid package gets finished (owner decision
+        // 2026-09-20). Anything else stays refused.
+        com.example.fitlink.common.util.SuspensionGate.requireSellable(newSlot, booking.getClientPackage() != null);
 
         try {
             booking.setCoach(newCoach);

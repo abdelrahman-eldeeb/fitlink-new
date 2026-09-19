@@ -37,7 +37,8 @@ import java.util.Map;
  * automatically via the report threshold), their upcoming confirmed
  * bookings/class registrations shouldn't just sit there unresolved. This
  * cancels them and refunds affected clients so they aren't left financially
- * impacted by a provider who can no longer serve them.
+ * impacted by a provider who can no longer serve them — except sessions booked
+ * from a package, which carry on (owner decision 2026-09-20).
  *
  * <p>Two owner decisions (2026-09-19) reach past the suspended account itself:
  * <ul>
@@ -100,17 +101,34 @@ public class SuspensionCascadeService {
         }
     }
 
+    /**
+     * The coach's upcoming one-off paid sessions are cancelled and refunded.
+     * Sessions booked from a package carry on (owner decision 2026-09-20): the
+     * package was bought before the suspension, and the suspended coach serves
+     * them at the scanner, where a package session's own code is still
+     * redeemed (SuspendedScannerPolicy).
+     */
     private void cascadeForCoach(CoachProfile coach) {
         LocalDateTime now = LocalDateTime.now();
         for (Booking booking : bookingRepository.findByCoachIdOrderByScheduledStartDesc(coach.getId())) {
-            if (booking.getStatus() == BookingStatus.CONFIRMED && booking.getScheduledStart().isAfter(now)) {
+            if (booking.getStatus() == BookingStatus.CONFIRMED && booking.getScheduledStart().isAfter(now)
+                    && booking.getClientPackage() == null) {
                 // The coach cancelling the session, as far as a group session's
                 // late canceller is concerned; before this booking is cancelled.
-                lateCancellationFees.onCoachSuspension(booking.getAvailabilitySlot());
+                // Not while a package session keeps it running.
+                if (!packageSessionOn(booking)) {
+                    lateCancellationFees.onCoachSuspension(booking.getAvailabilitySlot());
+                }
                 cancelAndRefundBooking(booking);
             }
         }
         unassignUpcomingClasses(coach);
+    }
+
+    /** Whether a package session kept by the coach's suspension is on this booking's slot. */
+    private boolean packageSessionOn(Booking booking) {
+        return bookingRepository.findByAvailabilitySlotId(booking.getAvailabilitySlot().getId()).stream()
+                .anyMatch(b -> b.getStatus() == BookingStatus.CONFIRMED && b.getClientPackage() != null);
     }
 
     /**

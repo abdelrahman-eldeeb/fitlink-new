@@ -51,6 +51,26 @@ class SuspendedAccountAccessTest {
     }
 
     @Test
+    void suspendedGymAlsoAssignsPackageSessions() {
+        Authentication gym = signedIn(UserRole.GYM_MANAGER, true);
+        Authentication coach = signedIn(UserRole.COACH, true);
+        for (String[] gymOnly : List.of(new String[] {"GET", "/api/bookings/gym/3/pending-assignments"},
+                new String[] {"PATCH", "/api/bookings/55/reassign-coach"},
+                new String[] {"PATCH", "/api/bookings/55/confirm-assignment"},
+                new String[] {"GET", "/api/gyms/3/coaches"})) {
+            assertThat(decide(gym, gymOnly[0], gymOnly[1])).as("gym " + gymOnly[0] + " " + gymOnly[1]).isTrue();
+            assertThat(decide(coach, gymOnly[0], gymOnly[1])).as("coach " + gymOnly[0] + " " + gymOnly[1])
+                    .isFalse();
+        }
+        for (String[] no : List.of(new String[] {"GET", "/api/gyms/3"},
+                new String[] {"GET", "/api/gyms/3/coaches/4/packages"},
+                new String[] {"POST", "/api/bookings/55/reassign-coach"},
+                new String[] {"GET", "/api/client-packages/gym/3/pending-assignments"})) {
+            assertThat(decide(gym, no[0], no[1])).as(no[0] + " " + no[1]).isFalse();
+        }
+    }
+
+    @Test
     void accountsInGoodStandingAreNotRestricted() {
         assertThat(decide(signedIn(UserRole.COACH, false), "GET", "/api/coaches/1")).isTrue();
         assertThat(decide(signedIn(UserRole.CLIENT, false), "GET", "/api/clients/1")).isTrue();

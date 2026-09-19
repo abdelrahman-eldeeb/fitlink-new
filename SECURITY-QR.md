@@ -103,13 +103,34 @@ Enforced in the filter chain, not RoleGuard, so the report mode cannot open it.
 At the scanner (`SuspendedScannerPolicy`) a suspended coach redeems only passes
 for their own **live packages**, and a suspended gym only entry passes for its
 own **live memberships** — live meaning paid (confirmed), not run out, a session
-left, a coach assigned. Session and class codes, a gym scanning its coaches'
-packages, and a pending cash purchase are refused (`SUSPENDED_PASSES_ONLY`) and
-left live. With no live package/membership at all the scanner is off
-(`SCANNER_DISABLED`; `account-status.scannerEnabled` false). A redeemed pass
+left, a coach assigned. Class codes, one-off session codes and a pending cash
+purchase are refused (`SUSPENDED_PASSES_ONLY`) and left live. A redeemed pass
 settles as usual: the client's points are the client's, and the money stays
 HELD, unsendable as `PAYEE_SUSPENDED` until reinstatement. Reinstating needs no
 new sign-in. `SuspendedStaffScannerOnlyIT`.
+
+Owner decisions 2026-09-20 widen "package" (`SuspendedPackageWorkCarriesOnIT`):
+- **A suspended gym also redeems its affiliated coaches' packages** — their
+  package passes, on the same affiliation that lets any gym scan them. Money is
+  paid per the stored split share by share: a coach in good standing can be sent
+  their share, only the suspended gym's waits.
+- **A package session's own code redeems too** — a booking drawn from a paid
+  package, still CONFIRMED and not over, with the suspended coach (or, for a
+  gym, a coach on its books). Suspending a coach no longer cancels those
+  bookings (`SuspensionCascadeService`); one-off paid ones are still cancelled
+  and refunded.
+- The scanner is on (`scannerEnabled`) while any of the above exists: a live
+  package or package booking (coach); a live membership, a live package of one
+  of its coaches, or such a package booking (gym). Otherwise it is off
+  (`SCANNER_DISABLED`).
+- **A suspended gym assigns package sessions awaiting a coach.** Its session
+  also reaches `GET /api/bookings/gym/*/pending-assignments`,
+  `PATCH /api/bookings/*/reassign-coach`, `PATCH /api/bookings/*/confirm-assignment`
+  and `GET /api/gyms/*/coaches` (gym only; OwnershipGuard still pins them). For
+  a suspended caller the list shows package sessions only and the two writes
+  refuse anything else (409); a package session may move into another coach's
+  in-person slot even though in-person selling is paused
+  (`SuspensionGate.requireSellable(slot, fromHeldPackage)`).
 
 ## Verification order, and why it is that order
 
