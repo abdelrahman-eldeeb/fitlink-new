@@ -102,8 +102,9 @@ public class BookingServiceImpl implements BookingService {
                         "Slot not found: " + request.availabilitySlotId()));
 
         ApprovalGate.requireSellable(slot.getCoach());
-        // In person, not while the coach's gym is suspended (owner decision 2026-09-19).
-        com.example.fitlink.common.util.SuspensionGate.requireSellable(slot);
+        // In person, not while the coach's gym is suspended (owner decision
+        // 2026-09-19) — unless drawn from a package already held, which carries on.
+        com.example.fitlink.common.util.SuspensionGate.requireSellable(slot, request.clientPackageId() != null);
         Long coachId  = slot.getCoach().getId();
         Long clientId = client.getId();
 

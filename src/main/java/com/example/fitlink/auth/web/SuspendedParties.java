@@ -42,7 +42,7 @@ import java.util.Map;
  *   <li>a gym acting on a suspended coach it employs — its own roster;</li>
  *   <li>the routes in {@link #EXEMPT}: the ways out of an existing
  *       relationship that protect somebody's money or record what already
- *       happened.</li>
+ *       happened, and the pass for a package or membership already held.</li>
  * </ul>
  */
 @Component
@@ -97,6 +97,13 @@ public class SuspendedParties {
             // workout log, the calendar entry on their own phone.
             Map.entry("PUT /api/clients/{clientProfileId}/bookings/{bookingId}/workout-log", Exemption.EXIT),
             Map.entry("PATCH /api/bookings/{bookingId}/calendar-event", Exemption.EXIT),
+            // Showing the pass for a package or membership the client already
+            // holds: what was bought before the suspension carries on (owner
+            // decision 2026-09-19). Only the holder's own and still-live one —
+            // OwnershipGuard and QrHolderController check both — and nothing
+            // new is sold: the purchase routes stay checked.
+            Map.entry("POST /api/users/{userId}/packages/{clientPackageId}/pass", Exemption.EXIT),
+            Map.entry("POST /api/users/{userId}/memberships/{membershipId}/entry-pass", Exemption.EXIT),
             // A gym moving a suspended coach's work to someone else.
             Map.entry("PATCH /api/bookings/{bookingId}/reassign-coach", Exemption.ROSTER),
             Map.entry("PATCH /api/client-packages/{clientPackageId}/assign-coach", Exemption.ROSTER));

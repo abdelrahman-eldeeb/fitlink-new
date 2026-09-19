@@ -108,8 +108,10 @@ class RescheduleServiceImpl {
             throw new ConflictException("That's already the current time for this session.");
         }
         requireModePayable(booking, proposedSlot);
-        // Not into an in-person slot while the coach's gym is suspended.
-        com.example.fitlink.common.util.SuspensionGate.requireSellable(proposedSlot);
+        // Not into an in-person slot while the coach's gym is suspended —
+        // unless the session is drawn from a package, which carries on.
+        com.example.fitlink.common.util.SuspensionGate.requireSellable(proposedSlot,
+                booking.getClientPackage() != null);
 
         // Saving the request is what reserves the seat — a pending proposal
         // counts toward the slot's capacity, so nobody else can take the last
@@ -156,7 +158,7 @@ class RescheduleServiceImpl {
         AvailabilitySlot newSlot = req.getProposedSlot();
 
         requireModePayable(booking, newSlot);
-        com.example.fitlink.common.util.SuspensionGate.requireSellable(newSlot);
+        com.example.fitlink.common.util.SuspensionGate.requireSellable(newSlot, booking.getClientPackage() != null);
         settleModeChange(booking, oldSlot, newSlot, paymentMethod);
 
         // The booking's session type has to follow the slot it now sits in — a

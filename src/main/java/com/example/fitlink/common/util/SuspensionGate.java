@@ -75,11 +75,22 @@ public final class SuspensionGate {
         if (slot.getDeliveryMode() != DeliveryMode.ONLINE) requireInPersonSellable(slot.getCoach());
     }
 
+    /**
+     * The same, except for a session drawn from a package the client already
+     * holds: that is not a sale, and what was bought before the suspension
+     * carries on (owner decision 2026-09-19). Whether the package really is
+     * theirs and covers the slot stays ClientPackageService.requireValidCredit's.
+     */
+    public static void requireSellable(AvailabilitySlot slot, boolean fromHeldPackage) {
+        if (!fromHeldPackage) requireSellable(slot);
+    }
+
     /** For an in-person package, and for the slot check above. */
     public static void requireInPersonSellable(CoachProfile coach) {
         if (inPersonPaused(coach)) {
             throw new ConflictException("This coach's gym is suspended, so in-person training with them is "
-                    + "paused. Online sessions and packages are still available.");
+                    + "paused. Online sessions and packages are still available, and a package you "
+                    + "already hold can still be used.");
         }
     }
 

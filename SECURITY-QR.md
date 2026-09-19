@@ -224,6 +224,14 @@ racing six requests redeem exactly once (`use_count` 1); the raw token appears
 in no log line and no audit field. The admin 403 was seen failing before the
 controller check was added.
 
+**A pass for what was bought before a suspension still draws** (owner,
+2026-09-19: existing packages and memberships carry on). The package pass and
+the gym-entry pass are listed in `SuspendedParties.EXEMPT`, so a client draws
+and shows them for a package with a suspended coach or a membership with a
+suspended gym. Only their own and still-live one — OwnershipGuard pins the
+user, QrHolderController checks the holder and expiry — and nobody buys
+anything new: the purchase routes stay checked (`ExistingPurchasesCarryOnIT`).
+
 ## Money: the scan makes it sendable, admin sends it
 
 Owner decision, 2026-09-16. Until then a verified scan of a card/credit code
