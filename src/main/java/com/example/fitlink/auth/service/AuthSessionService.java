@@ -70,13 +70,15 @@ public class AuthSessionService {
     private static final long SLIDE_AFTER_HOURS = 24;
 
     /**
-     * The suspended accounts that still sign in (owner decision 2026-09-19): a
-     * coach or gym keeps the QR scanner so their clients' existing packages and
-     * memberships can still be used. Their principal is marked suspended, and
-     * SecurityConfig holds it to {@code SuspendedAccountAccess}'s short list. A
-     * suspended client or admin is refused here, as before.
+     * The suspended accounts that still sign in. A coach or gym keeps the QR
+     * scanner so their clients' existing packages and memberships can still be
+     * used (owner decision 2026-09-19); all three may appeal their suspension
+     * (2026-09-20), so a client signs in too. Their principal is marked
+     * suspended, and SecurityConfig holds it to {@code SuspendedAccountAccess}'s
+     * short list for its role. A suspended admin is refused here, as before.
      */
-    private static final Set<UserRole> SCANNER_WHILE_SUSPENDED = Set.of(UserRole.COACH, UserRole.GYM_MANAGER);
+    private static final Set<UserRole> SIGNED_IN_WHILE_SUSPENDED =
+            Set.of(UserRole.CLIENT, UserRole.COACH, UserRole.GYM_MANAGER);
 
     private final AuthSessionRepository sessionRepository;
     private final SecureRandom secureRandom = new SecureRandom();
@@ -107,7 +109,7 @@ public class AuthSessionService {
      * Turns a bearer token into a principal, or nothing.
      *
      * <p>Returns empty for every failure — no token, unknown token, revoked,
-     * expired, suspended client or admin — and says nothing about which. A caller that
+     * expired, suspended admin — and says nothing about which. A caller that
      * could tell those apart could use this to work out which tokens exist.
      *
      * <p>The account's status is re-read on every request rather than baked into
@@ -130,7 +132,7 @@ public class AuthSessionService {
 
         User user = session.getUser();
         boolean suspended = user.getStatus() == UserStatus.SUSPENDED;
-        if (suspended && !SCANNER_WHILE_SUSPENDED.contains(user.getRole())) {
+        if (suspended && !SIGNED_IN_WHILE_SUSPENDED.contains(user.getRole())) {
             // Belt and braces: the suspension cascade already revokes sessions,
             // but a status check here means a suspension applied by any route —
             // including straight SQL — is still enforced.

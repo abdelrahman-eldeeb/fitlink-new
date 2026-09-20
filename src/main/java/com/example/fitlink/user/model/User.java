@@ -99,6 +99,11 @@ public class User {
     @Column(name = "suspended_until")
     private LocalDateTime suspendedUntil;
 
+    /** When the current suspension began — "suspended since" on the appeal
+     *  screen (phase_bn). Null while ACTIVE, and on suspensions older than it. */
+    @Column(name = "suspended_at")
+    private LocalDateTime suspendedAt;
+
     /** US-33b — true when the system (not an admin) applied this suspension
      *  after the report threshold was hit, so admins can tell auto- from
      *  manual suspensions in the review queue. */

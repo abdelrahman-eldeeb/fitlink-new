@@ -57,6 +57,7 @@ public class UserServiceImpl implements UserService {
     private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
     private final com.example.fitlink.auth.repository.AccessLinkRepository accessLinkRepository;
     private final com.example.fitlink.auth.web.ClientContact clientContact;
+    private final com.example.fitlink.appeal.repository.AppealRepository appealRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -251,6 +252,13 @@ public class UserServiceImpl implements UserService {
     public UserResponse setUserStatus(Long userId, String status) {
         User user = findUser(userId);
         UserStatus newStatus = UserStatus.valueOf(status.toUpperCase());
+        // Every suspension carries a reason — it is what the account sees and
+        // appeals against (owner decision 2026-09-20) — and this route has
+        // nowhere to take one. Suspending goes through suspendUser().
+        if (newStatus == UserStatus.SUSPENDED && user.getStatus() != UserStatus.SUSPENDED) {
+            throw new com.example.fitlink.common.exception.BadRequestException(
+                    "Suspend an account with a reason, through the suspend action.");
+        }
         boolean reinstated = user.getStatus() == UserStatus.SUSPENDED && newStatus == UserStatus.ACTIVE;
         user.setStatus(newStatus);
         if (newStatus == UserStatus.ACTIVE) {
@@ -258,10 +266,15 @@ public class UserServiceImpl implements UserService {
             // count - a clean slate rather than carrying old reports forward.
             user.setSuspensionReason(null);
             user.setSuspendedUntil(null);
+            user.setSuspendedAt(null);
             user.setAutoSuspended(false);
             user.setReportCount(0);
         }
         User saved = userRepository.save(user);
+        // An appeal still open is moot once the suspension is over — an appeal
+        // being approved is marked APPROVED before it calls this, so only one
+        // that nobody decided is closed here.
+        if (reinstated) appealRepository.closePendingForUser(saved.getId(), LocalDateTime.now());
         // suspendUser() cascades but this route did not, so the same admin
         // action left every session row alive depending on which endpoint was
         // used. Not exploitable — authenticate() re-checks status on every
@@ -281,8 +294,17 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public UserResponse suspendUser(Long userId, SuspendUserRequest request) {
         User user = findUser(userId);
+        if (request.reason() == null || request.reason().isBlank()) {
+            throw new com.example.fitlink.common.exception.BadRequestException(
+                    "Say why the account is being suspended — the account sees this and can appeal it.");
+        }
+        if (request.reason().trim().length() > 500) {
+            throw new com.example.fitlink.common.exception.BadRequestException(
+                    "A suspension reason can be at most 500 characters.");
+        }
+        if (user.getStatus() != UserStatus.SUSPENDED) user.setSuspendedAt(LocalDateTime.now());
         user.setStatus(UserStatus.SUSPENDED);
-        user.setSuspensionReason(request.reason());
+        user.setSuspensionReason(request.reason().trim());
         user.setSuspendedUntil(request.durationDays() == null
                 ? null : LocalDateTime.now().plusDays(request.durationDays()));
         user.setAutoSuspended(false);

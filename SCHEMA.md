@@ -54,8 +54,16 @@ Everything below was generated from the live catalog, so it supersedes any older
 | suspended_until | timestamp | YES | | |
 | auto_suspended | boolean | NO | false | |
 | report_count | integer | NO | 0 | |
+| suspended_at | timestamp | YES | | |
 
 CHECK: `role` ∈ CLIENT/COACH/GYM_MANAGER/ADMIN · `status` ∈ ACTIVE/SUSPENDED · `gender` ∈ male/female.
+
+Every suspension carries a `suspension_reason` (owner decision 2026-09-20): the
+admin's suspend action requires one, the automatic suspension after too many
+reports writes its own, and the plain status toggle can no longer suspend.
+`suspended_at` (phase_bn) is when the current suspension began — "suspended
+since" on the appeal screen; null while ACTIVE and on older suspensions. All
+three suspension columns are cleared on reinstatement.
 
 ### client_profiles
 | Column | Type | Null | Default | Key |
@@ -821,7 +829,10 @@ CHECK `chk_penalty_charges_one_source`: exactly one of `booking_id` /
 CHECK: `status` ∈ PENDING/APPROVED/REJECTED.
 
 ### appeals
-General account/decision appeals (broader than penalties).
+Suspension appeals (US-36; owner decision 2026-09-20): a suspended client, coach
+or gym appeals the reason it was suspended, and an admin reinstates or rejects.
+Not penalty appeals — `penalty_appeals` above contest one penalty charge and
+move money; the two tables and queues are separate.
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
 | id | bigint | NO | serial | PK |
@@ -831,6 +842,16 @@ General account/decision appeals (broader than penalties).
 | admin_notes | varchar(500) | YES | | |
 | submitted_at | timestamp | NO | now() | |
 | responded_at | timestamp | YES | | |
+| suspension_reason | varchar(500) | YES | | |
+
+CHECK: `status` ∈ PENDING/APPROVED/REJECTED/CLOSED (phase_bn). UNIQUE
+`uq_appeals_one_pending_per_user` (user_id) WHERE status = 'PENDING' — one open
+appeal per account. `reason` is the appeal's text (the API calls it `text`);
+`suspension_reason` is the account's suspension reason copied at submission, so
+the history still says what each appeal was against. APPROVED reinstates through
+the ordinary reinstatement path; REJECTED carries the admin's reply in
+`admin_notes`, and the account may appeal again; CLOSED means the suspension
+ended some other way (lifted from the user list, or timed out) while it was open.
 
 ### disputes
 | Column | Type | Null | Default | Key |

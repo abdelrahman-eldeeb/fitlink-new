@@ -71,6 +71,29 @@ class SuspendedAccountAccessTest {
     }
 
     @Test
+    void everySuspendedAccountMayAppeal() {
+        for (UserRole role : new UserRole[] {UserRole.CLIENT, UserRole.COACH, UserRole.GYM_MANAGER}) {
+            Authentication a = signedIn(role, true);
+            assertThat(decide(a, "GET", "/api/auth/suspension-appeals")).as(role.name()).isTrue();
+            assertThat(decide(a, "POST", "/api/auth/suspension-appeals")).as(role.name()).isTrue();
+            assertThat(decide(a, "DELETE", "/api/auth/suspension-appeals")).as(role.name()).isFalse();
+        }
+    }
+
+    @Test
+    void suspendedClientAppealsButHasNoScanner() {
+        Authentication client = signedIn(UserRole.CLIENT, true);
+        assertThat(decide(client, "GET", "/api/auth/me")).isTrue();
+        assertThat(decide(client, "GET", "/api/auth/account-status")).isTrue();
+        assertThat(decide(client, "POST", "/api/auth/logout")).isTrue();
+        assertThat(decide(client, "POST", "/api/qr/verify")).isFalse();
+        assertThat(decide(client, "GET", "/api/users/7/client-profile")).isFalse();
+        assertThat(decide(client, "GET", "/api/notifications")).isFalse();
+        // Never signed in while suspended; were one to get here, nothing.
+        assertThat(decide(signedIn(UserRole.ADMIN, true), "GET", "/api/auth/me")).isFalse();
+    }
+
+    @Test
     void accountsInGoodStandingAreNotRestricted() {
         assertThat(decide(signedIn(UserRole.COACH, false), "GET", "/api/coaches/1")).isTrue();
         assertThat(decide(signedIn(UserRole.CLIENT, false), "GET", "/api/clients/1")).isTrue();

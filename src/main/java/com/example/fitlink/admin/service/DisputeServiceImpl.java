@@ -263,9 +263,11 @@ public class DisputeServiceImpl implements DisputeService {
         if (target.getReportCount() >= AUTO_SUSPEND_THRESHOLD) {
             target.setStatus(UserStatus.SUSPENDED);
             target.setAutoSuspended(true);
-            target.setSuspensionReason("Automatically suspended pending admin review after accumulating "
-                    + AUTO_SUSPEND_THRESHOLD + " reports.");
+            // What the account reads on its appeal screen, so it says who and how many.
+            target.setSuspensionReason("Automatically suspended pending admin review: reported by clients "
+                    + AUTO_SUSPEND_THRESHOLD + " times.");
             target.setSuspendedUntil(null);
+            target.setSuspendedAt(java.time.LocalDateTime.now());
         }
         User saved = userRepository.save(target);
         if (saved.getStatus() == UserStatus.SUSPENDED && Boolean.TRUE.equals(saved.getAutoSuspended())) {

@@ -36,8 +36,8 @@ whatever the service checks, and are the ones worth re-reading first.
 
 | Method | Path | Roles | Ownership | Source |
 |---|---|---|---|---|
-| GET | `/api/admin/appeals` | ADMIN only | — (role only) | [AppealController.java:31](src/main/java/com/example/fitlink/appeal/controller/AppealController.java:31) |
-| PATCH | `/api/admin/appeals/{appealId}/respond` | ADMIN only | — (role only) | [AppealController.java:36](src/main/java/com/example/fitlink/appeal/controller/AppealController.java:36) |
+| GET | `/api/admin/appeals` | ADMIN only | — (role only) | [AppealController.java:43](src/main/java/com/example/fitlink/appeal/controller/AppealController.java:43) |
+| PATCH | `/api/admin/appeals/{appealId}/respond` | ADMIN only | — (role only) | [AppealController.java:48](src/main/java/com/example/fitlink/appeal/controller/AppealController.java:48) |
 | GET | `/api/admin/class-issues/open` | ADMIN only | — (role only) | [ClassIssueReportController.java:30](src/main/java/com/example/fitlink/classissue/controller/ClassIssueReportController.java:30) |
 | PATCH | `/api/admin/class-issues/{issueId}/resolve` | ADMIN only | — (role only) | [ClassIssueReportController.java:35](src/main/java/com/example/fitlink/classissue/controller/ClassIssueReportController.java:35) |
 | GET | `/api/admin/coaches/flagged` | ADMIN only | — (role only) | [CoachCancellationStatusServiceImpl.java:67](src/main/java/com/example/fitlink/user/service/CoachCancellationStatusServiceImpl.java:67) |
@@ -486,8 +486,8 @@ whatever the service checks, and are the ones worth re-reading first.
 | Method | Path | Roles | Ownership | Source |
 |---|---|---|---|---|
 | GET | `/api/users/{userId}` | CLIENT + COACH + GYM | session user | [UserController.java:21](src/main/java/com/example/fitlink/user/controller/UserController.java:21) |
-| POST | `/api/users/{userId}/appeals` | CLIENT + COACH + GYM | session user | [AppealController.java:18](src/main/java/com/example/fitlink/appeal/controller/AppealController.java:18) |
-| GET | `/api/users/{userId}/appeals/latest` | CLIENT + COACH + GYM | session user | [AppealController.java:24](src/main/java/com/example/fitlink/appeal/controller/AppealController.java:24) |
+| POST | `/api/auth/suspension-appeals` | CLIENT + COACH + GYM (incl. suspended) | session user (no id) | [AppealController.java:31](src/main/java/com/example/fitlink/appeal/controller/AppealController.java:31) |
+| GET | `/api/auth/suspension-appeals` | CLIENT + COACH + GYM (incl. suspended) | session user (no id) | [AppealController.java:38](src/main/java/com/example/fitlink/appeal/controller/AppealController.java:38) |
 | GET | `/api/users/{userId}/client-profile` | CLIENT + COACH + GYM | session user | [UserController.java:29](src/main/java/com/example/fitlink/user/controller/UserController.java:29) |
 | PATCH | `/api/users/{userId}/client-profile` | CLIENT + COACH + GYM | session user | [UserController.java:47](src/main/java/com/example/fitlink/user/controller/UserController.java:47) |
 | PUT | `/api/users/{userId}/client-profile/fitness-goals` | CLIENT | session user | [UserController.java:56](src/main/java/com/example/fitlink/user/controller/UserController.java:56) |

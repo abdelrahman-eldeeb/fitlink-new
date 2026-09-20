@@ -5329,6 +5329,50 @@ matters.
 
 ---
 
+### 6ac. Suspension appeals (2026-09-20) — owner decision
+
+*A suspended account can appeal the reason it was suspended, and admin decides.*
+
+- **A suspended client signs in now**, to an appeal-only session: `GET
+  /api/auth/me`, `GET /api/auth/account-status`, the two suspension-appeal
+  calls, its sessions and sign-out. A suspended coach or gym keeps its
+  scanner-only list (§6-2026-09-19) and gains the same two appeal calls.
+  **A suspended admin is still refused at the door** (`AuthSessionService`) —
+  ask another admin. All of it is one allowlist,
+  `SuspendedAccountAccess`, now per role.
+- **Every suspension has a reason**: the admin suspend action requires one
+  (blank → 400), the automatic one after too many reports writes its own, and
+  `PATCH /api/admin/users/{id}/status` can no longer suspend at all (it has
+  nowhere to take a reason). `users.suspended_at` (phase_bn) records when, for
+  "suspended since".
+- **The appeal**: `POST`/`GET /api/auth/suspension-appeals` — caller-scoped, no
+  id in the path, because the allowlist names exact paths. Up to 1,000
+  characters, one open at a time (a partial unique index, not just a check).
+  It stores the suspension reason it was written against, so a history still
+  reads correctly after a reinstatement and a second suspension.
+- **Admin**: `GET /api/admin/appeals` is the queue — account, role, suspension
+  reason, since/until, auto-suspended, the appeal, and that account's earlier
+  appeals. `PATCH /api/admin/appeals/{id}/respond` is one-shot: APPROVED calls
+  the ordinary reinstatement path (`UserService.setUserStatus("ACTIVE")`, so
+  whatever reinstatement restores is restored), REJECTED needs a reply and
+  leaves the account suspended and free to appeal again. Both notify.
+- **CLOSED** is the fourth appeal status: the suspension ended some other way —
+  lifted from the user list, or timed out — while the appeal was open.
+- Frontend: `components/SuspensionAppeal.tsx` (reason card + appeal + history),
+  used by `AccountSuspended` (client) and `SuspendedStaffHome` (coach/gym);
+  both **replaced the support-email pointer**. en + ar; admin's queue is English.
+- Penalty-charge appeals are a different table and a different queue
+  (`penalty_appeals`, `/api/penalty-charges/*/appeals`) and are untouched.
+
+| Check | Result |
+|---|---|
+| `SuspensionAppealIT`, 9 tests — written first, 8 of 9 failing on the old code | pass |
+| `SuspendedAccountAccessTest` — two new tests for the client's list and the admin's empty one | pass |
+| `SuspendedStaffScannerOnlyIT` — its "a suspended client cannot sign in" case now asserts the appeal-only session | pass |
+| Frontend `npx tsc --noEmit`, `npx vite build`, `npm test` | pass |
+
+---
+
 ## 7. How this work was verified
 
 386 backend unit tests cover identity rules, Google linking, token crypto,

@@ -24,8 +24,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * (coach) or memberships (gym). With none of those left, the scanner is off
  * too.
  *
- * <p>So a suspended coach or gym manager signs in — a suspended client still
- * does not — into a session that reaches sign-out, its own sessions, its
+ * <p>So a suspended coach or gym manager signs in — a suspended client does
+ * too since 2026-09-20, to appeal only (SuspensionAppealIT) — into a session that reaches sign-out, its own sessions, its
  * account status and {@code POST /api/qr/verify}, and nothing else. At the
  * scanner a package or membership pass redeems as usual: the client's points
  * are the client's, and the money stays held for admin as PAYEE_SUSPENDED.
@@ -176,7 +176,7 @@ class SuspendedStaffScannerOnlyIT extends IntegrationTestBase {
     // ── signing in ───────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("a suspended coach or gym signs in; a suspended client still cannot")
+    @DisplayName("a suspended coach or gym signs in; a suspended client signs in without the scanner")
     void suspendedStaffSignIn() {
         Long coach = fixtures.coach();
         Long gym = fixtures.gym();
@@ -190,14 +190,14 @@ class SuspendedStaffScannerOnlyIT extends IntegrationTestBase {
             assertThat(me.body()).contains("\"status\":\"SUSPENDED\"");
         }
 
+        // A suspended client signs in too since 2026-09-20, but only to appeal —
+        // no scanner (SuspensionAppealIT).
         suspend(clientUser(client));
         HttpReply clientSignIn = signIn(clientUser(client));
-        // The sign-in answers with the account so the app can show why; the
-        // session it hands back reaches nothing, not even "who am I".
-        if (clientSignIn.status() == 200) {
-            assertThat(get("/api/auth/me", field(clientSignIn.body(), "token")).status()).isEqualTo(401);
-        }
-        assertThat(get("/api/auth/me", fixtures.tokenForClient(client)).status()).isEqualTo(401);
+        assertThat(clientSignIn.status()).as(clientSignIn.body()).isEqualTo(200);
+        String clientToken = field(clientSignIn.body(), "token");
+        assertThat(get("/api/auth/me", clientToken).status()).isEqualTo(200);
+        assertThat(scan(clientToken, QrPayload.PREFIX + "v1.junk.junk").status()).isEqualTo(403);
     }
 
     // ── nothing else ─────────────────────────────────────────────────────

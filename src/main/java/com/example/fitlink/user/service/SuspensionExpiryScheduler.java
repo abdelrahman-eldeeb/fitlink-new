@@ -21,6 +21,7 @@ public class SuspensionExpiryScheduler {
     private final UserRepository userRepository;
     private final com.example.fitlink.common.scheduling.SchedulerLock schedulerLock;
     private final SuspensionCascadeService suspensionCascadeService;
+    private final com.example.fitlink.appeal.repository.AppealRepository appealRepository;
 
     @Scheduled(fixedRate = 5 * 60 * 1000)
     @Transactional
@@ -32,9 +33,12 @@ public class SuspensionExpiryScheduler {
                 user.setStatus(UserStatus.ACTIVE);
                 user.setSuspensionReason(null);
                 user.setSuspendedUntil(null);
+                user.setSuspendedAt(null);
                 user.setAutoSuspended(false);
                 user.setReportCount(0);
                 userRepository.save(user);
+                // Served its time: an appeal still open has nothing left to decide.
+                appealRepository.closePendingForUser(user.getId(), now);
                 // Everything the suspension took that can come back does, as
                 // when an admin lifts it (hiring, classes; coaches told).
                 suspensionCascadeService.onReinstated(user);
