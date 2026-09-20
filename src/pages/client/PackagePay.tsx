@@ -12,9 +12,12 @@ import { SkeletonList } from '../../components/Skeleton'
 import { useAuth } from '../../context/AuthContext'
 import { packagesApi } from '../../api/packages'
 import { ApiError } from '../../api/client'
+import { unavailableMessage } from '../../lib/unavailable'
 import type { CoachPackageResponse } from '../../types'
 import { deliveryLabelKey } from '../../lib/packageDelivery'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
+import { OutstandingDebtModal } from '../../components/OutstandingDebtModal'
+import { isUnpaidFeeError } from '../../lib/blockingErrors'
 
 export function ClientPackagePay() {
   const { t } = useTranslation()
@@ -25,7 +28,10 @@ export function ClientPackagePay() {
   const { profileId } = useAuth()
 
   const [pkg, setPkg]         = useState<CoachPackageResponse | null>(null)
+  const [feeBlocked, setFeeBlocked] = useState(false)
   const [notFound, setNotFound] = useState(false)
+  // The coach is suspended or no longer approved (a 404 from the server).
+  const [unavailable, setUnavailable] = useState<string | null>(null)
   const [paying, setPaying]   = useState(false)
   const [error, setError]     = useState<string | null>(null)
   const [promo, setPromo]     = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
@@ -38,7 +44,10 @@ export function ClientPackagePay() {
         const match = list.find(p => p.id === Number(coachPackageId))
         if (match) setPkg(match); else setNotFound(true)
       })
-      .catch(() => setNotFound(true))
+      .catch((err: unknown) => {
+        const reason = unavailableMessage(err, 'coach', t)
+        if (reason) setUnavailable(reason); else setNotFound(true)
+      })
   }, [coachProfileId, coachPackageId])
 
   async function handlePay() {
@@ -57,12 +66,14 @@ export function ClientPackagePay() {
       // retry that changes anything — card to cash, a promo code added —
       // would reuse a key whose body no longer matches.
       idempotency.reset()
+      if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
       setError(err instanceof ApiError ? err.message : t('payment.failed'))
     } finally {
       setPaying(false)
     }
   }
 
+  if (unavailable) return <ErrorBanner message={unavailable} />
   if (notFound) return <ErrorBanner message={t('client.packagePay.notFound')} />
   // Header stays put while the body loads — blanking it takes the back
   // button with it, which strands the user mid-flow.
@@ -136,6 +147,7 @@ export function ClientPackagePay() {
             : t('payment.pay', { amount: fmt.egp(finalPrice) })}
         </Button>
       </div>
+      <OutstandingDebtModal open={feeBlocked} onDismiss={() => setFeeBlocked(false)} />
     </div>
   )
 }

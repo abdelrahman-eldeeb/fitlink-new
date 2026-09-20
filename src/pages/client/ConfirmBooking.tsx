@@ -16,8 +16,8 @@ import { membershipsApi } from '../../api/memberships'
 import { coachesApi } from '../../api/coaches'
 import { usersApi } from '../../api/users'
 import { ApiError } from '../../api/client'
-import { ErrorModal } from '../../components/ErrorModal'
-import { isUnpaidFeeError, UNPAID_FEE_MODAL } from '../../lib/blockingErrors'
+import { OutstandingDebtModal } from '../../components/OutstandingDebtModal'
+import { isUnpaidFeeError } from '../../lib/blockingErrors'
 import type { AvailabilitySlotResponse, ClientPackageResponse, ClientMembershipResponse } from '../../types'
 import type { PricingResponse } from '../../api/sessionTypes'
 import { coversSession } from '../../lib/packageDelivery'
@@ -77,6 +77,9 @@ export function ClientConfirmBooking() {
   const [creditBalance, setCreditBalance] = useState<number | null>(null)
   const [coachChoice, setCoachChoice] = useState<'RANDOM' | 'SPECIFIC' | null>(null)
   const [coachDropdownOpen, setCoachDropdownOpen] = useState(false)
+  // The coach's gym is suspended: an in-person session is sold no other way,
+  // but a package the client already holds still books it (owner, 2026-09-19).
+  const [inPersonPaused, setInPersonPaused] = useState(false)
 
   useEffect(() => {
     if (!coachProfileId) return
@@ -125,6 +128,7 @@ export function ClientConfirmBooking() {
       coachesApi.getById(Number(coachProfileId)),
       membershipsApi.listForClient(profileId),
     ]).then(([coach, memberships]) => {
+      setInPersonPaused(!!coach.inPersonPaused)
       if (coach.affiliatedGymId == null) { setUsableMemberships([]); return }
       const now = new Date()
       setUsableMemberships(memberships.filter(m =>
@@ -153,6 +157,15 @@ export function ClientConfirmBooking() {
       setCoachDropdownOpen(false)
     }
   }, [coachFixed])
+
+  // Paused in person: the held package is the only way to pay, so it is chosen.
+  const pausedToPackage = inPersonPaused && !sessionIsOnline && !state?.requireCoachChoice
+  useEffect(() => {
+    if (!pausedToPackage || usablePackages.length === 0) return
+    setPayMethod('PACKAGE')
+    setPromo(null)
+    setSelectedPackageId(id => id ?? usablePackages[0].id)
+  }, [pausedToPackage, usablePackages])
 
   if (!slot || !profileId || !coachProfileId || !sessionType) {
     return <ErrorBanner message={t('client.confirmBooking.missingDetails')} />
@@ -357,7 +370,7 @@ export function ClientConfirmBooking() {
         <Card>
           <p className="text-xs font-medium text-ink-600 mb-3">{t('payment.method')}</p>
           <div className="flex flex-wrap gap-3">
-            {(['VISA', 'CASH'] as PayMethod[]).map(m => (
+            {(pausedToPackage ? [] : ['VISA', 'CASH'] as PayMethod[]).map(m => (
               <button key={m} onClick={() => setPayMethod(m)}
                 className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
                             transition-colors ${
@@ -391,7 +404,7 @@ export function ClientConfirmBooking() {
                 <span className="text-xs text-ink-500">{t('client.confirmBooking.useCredit')}</span>
               </button>
             )}
-            {(creditBalance ?? 0) > 0 && (
+            {!pausedToPackage && (creditBalance ?? 0) > 0 && (
               <button onClick={() => { setPayMethod('CREDIT'); setPromo(null) }}
                 className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
                             transition-colors ${
@@ -487,13 +500,7 @@ export function ClientConfirmBooking() {
         </Button>
       </div>
 
-      <ErrorModal
-        open={feeBlocked}
-        title={UNPAID_FEE_MODAL.title}
-        message={UNPAID_FEE_MODAL.message}
-        fix={UNPAID_FEE_MODAL.fix}
-        onDismiss={() => setFeeBlocked(false)}
-      />
+      <OutstandingDebtModal open={feeBlocked} onDismiss={() => setFeeBlocked(false)} />
     </div>
   )
 }

@@ -5,6 +5,19 @@ import { Button } from './Button'
 import { promoCodesApi } from '../api/promoCodes'
 import { ApiError } from '../api/client'
 
+/** The reasons the server names, each with the client's own text. */
+const REASON_KEYS = {
+  PER_CLIENT_LIMIT: 'promo.perClientLimit',
+  NOT_FOR_CLIENT:   'promo.notForClient',
+  WRONG_COACH:      'promo.wrongCoach',
+  WRONG_GYM:        'promo.wrongGym',
+  // Not about the code: the client owes money (ClientDebtGuard), or is
+  // suspended — which in practice never reaches here, a suspended account
+  // being signed out.
+  OUTSTANDING_DEBT: 'client.debt.promoBlocked',
+  CLIENT_SUSPENDED: 'promo.invalid',
+} as const
+
 interface PromoCodeFieldProps {
   coachProfileId?: number | null
   gymId?: number | null
@@ -36,7 +49,9 @@ export function PromoCodeField({ coachProfileId, gymId, amount, onApplied, onCle
         setApplied({ code: input.trim(), discountAmount: result.discountAmount })
         onApplied(input.trim(), result.discountAmount, result.finalAmount)
       } else {
-        setError(result.message || t('promo.invalid'))
+        // The server's message is English; a reason it names is shown in the
+        // client's own language instead.
+        setError(result.reason ? t(REASON_KEYS[result.reason]) : result.message || t('promo.invalid'))
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('promo.validateFailed'))

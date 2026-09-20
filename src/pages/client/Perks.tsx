@@ -16,6 +16,8 @@ import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { useToast } from '../../components/Toast'
 import { ErrorBanner } from '../../components/Spinner'
 import { SectionBody } from '../../components/SectionBody'
+import { OutstandingDebtModal } from '../../components/OutstandingDebtModal'
+import { isUnpaidFeeError } from '../../lib/blockingErrors'
 import { Skeleton } from '../../components/Skeleton'
 import type { LoyaltyPerkResponse, LoyaltyPerkRedemptionResponse } from '../../types'
 
@@ -32,6 +34,7 @@ export function ClientPerks() {
   const fmt = useFormat()
   const { profileId } = useAuth()
   const [busyId, setBusyId] = useState<number | null>(null)
+  const [feeBlocked, setFeeBlocked] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { showToast } = useToast()
 
@@ -70,6 +73,7 @@ export function ClientPerks() {
       showToast(`Redeemed "${perk.name}"`)
       load()
     } catch (err) {
+      if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
       setError(err instanceof ApiError ? err.message : t('client.perks.redeemFailed'))
     } finally {
       setBusyId(null)
@@ -161,6 +165,7 @@ export function ClientPerks() {
           </CollapsibleSection>
         )}
       </div>
+      <OutstandingDebtModal open={feeBlocked} onDismiss={() => setFeeBlocked(false)} />
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import { api } from './client'
 import type {
   CoachProfileResponse, GymResponse, DisputeResponse, UserResponse,
-  SuspendUserRequest, ModeratedReviewResponse, ReviewType, AppealResponse, RespondAppealRequest,
+  SuspendUserRequest, ModeratedReviewResponse, ReviewType, AdminAppealResponse, AppealResponse, RespondAppealRequest,
   AdminPlatformMetricsResponse, TopPerformersResponse, ReportPeriod,
 } from '../types'
 
@@ -62,17 +62,13 @@ export const reviewModerationApi = {
     api.patch<void>(`/api/admin/reviews/${reviewType}/${id}/reject`),
 }
 
-// ── Appeals (US-36) ─────────────────────────────────────────────────────────
+// ── Suspension appeals (US-36) ──────────────────────────────────────────────
+// The account side (sending one, reading the reply) is authApi's — it is called
+// from a suspended session, which reaches only /api/auth calls.
 
 export const appealsApi = {
-  submit: (userId: number, reason: string) =>
-    api.post<AppealResponse>(`/api/users/${userId}/appeals`, { reason }),
-
-  getLatest: (userId: number) =>
-    api.get<AppealResponse>(`/api/users/${userId}/appeals/latest`),
-
   listPending: () =>
-    api.get<AppealResponse[]>('/api/admin/appeals'),
+    api.get<AdminAppealResponse[]>('/api/admin/appeals'),
 
   respond: (appealId: number, req: RespondAppealRequest) =>
     api.patch<AppealResponse>(`/api/admin/appeals/${appealId}/respond`, req),

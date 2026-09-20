@@ -37,6 +37,7 @@ import type { QrVerifyResponse } from '../../types'
 
 type Outcome =
   | 'VALID' | 'EXPIRED' | 'ALREADY_USED' | 'INVALID' | 'NOT_AUTHORIZED'
+  | 'CLIENT_IN_DEBT' | 'SUSPENDED_PASSES_ONLY' | 'SCANNER_DISABLED'
   | 'TOO_MANY_ATTEMPTS' | 'FORBIDDEN' | 'NETWORK'
 
 type Phase =
@@ -53,6 +54,13 @@ const LOOK: Record<Outcome, { icon: typeof CheckCircle2; tone: string; ring: str
   ALREADY_USED:      { icon: Ban,          tone: 'text-amber-700',   ring: 'border-amber-200 !bg-amber-50' },
   INVALID:           { icon: XCircle,      tone: 'text-red-700',     ring: 'border-red-200 !bg-red-50' },
   NOT_AUTHORIZED:    { icon: ShieldAlert,  tone: 'text-red-700',     ring: 'border-red-200 !bg-red-50' },
+  // The code is real and for this desk; the client owes FitLink money and has
+  // to pay it in their app first. Nothing was used — they can be scanned again.
+  CLIENT_IN_DEBT:    { icon: Ban,          tone: 'text-amber-700',   ring: 'border-amber-200 !bg-amber-50' },
+  // This account is suspended: only existing package (coach) or membership
+  // (gym) passes redeem, and with none left nothing does. The code is untouched.
+  SUSPENDED_PASSES_ONLY: { icon: Ban,      tone: 'text-amber-700',   ring: 'border-amber-200 !bg-amber-50' },
+  SCANNER_DISABLED:  { icon: Ban,          tone: 'text-amber-700',   ring: 'border-amber-200 !bg-amber-50' },
   TOO_MANY_ATTEMPTS: { icon: ShieldAlert,  tone: 'text-red-700',     ring: 'border-red-200 !bg-red-50' },
   FORBIDDEN:         { icon: ShieldAlert,  tone: 'text-red-700',     ring: 'border-red-200 !bg-red-50' },
   NETWORK:           { icon: WifiOff,      tone: 'text-amber-700',   ring: 'border-amber-200 !bg-amber-50' },
@@ -96,7 +104,8 @@ export function ScanClientQr({ home }: { home: string }) {
     try {
       const response = await qrApi.verify(payload)
       if (!mountedRef.current) return
-      const known: Outcome[] = ['VALID', 'EXPIRED', 'ALREADY_USED', 'INVALID', 'NOT_AUTHORIZED', 'TOO_MANY_ATTEMPTS']
+      const known: Outcome[] = ['VALID', 'EXPIRED', 'ALREADY_USED', 'INVALID', 'NOT_AUTHORIZED', 'CLIENT_IN_DEBT',
+        'SUSPENDED_PASSES_ONLY', 'SCANNER_DISABLED', 'TOO_MANY_ATTEMPTS']
       const outcome = known.includes(response.status as Outcome) ? response.status as Outcome : 'INVALID'
       setPhase({ kind: 'result', outcome, response })
     } catch (err) {

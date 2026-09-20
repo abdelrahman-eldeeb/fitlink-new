@@ -21,6 +21,12 @@ export const healthApi = {
   listNotes: (clientProfileId: number) =>
     api.get<HealthNoteResponse[]>(`/api/clients/${clientProfileId}/health/notes`),
 
+  /** The same notes, for the coach of one upcoming or completed booking. Only a
+      completed session opens the client's whole record to a coach (FL-17), so
+      the plan editor reads the injury warning through the booking instead. */
+  listNotesForBooking: (bookingId: number) =>
+    api.get<HealthNoteResponse[]>(`/api/bookings/${bookingId}/health-notes`),
+
   addMetricAnnotation: (healthMetricId: number, req: AddHealthMetricAnnotationRequest) =>
     api.post<HealthMetricAnnotationResponse>(`/api/health-metrics/${healthMetricId}/annotations`, req),
 

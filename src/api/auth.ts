@@ -1,6 +1,6 @@
 import { api, setAuthToken } from './client'
 import type {
-  AuthenticatedResponse, GoogleSignInResponse, LinkGoogleRequest, PasswordLoginRequest,
+  AccountStatusResponse, AppealResponse, AuthenticatedResponse, GoogleSignInResponse, LinkGoogleRequest, PasswordLoginRequest,
   RegisterClientRequest, RegisterCoachRequest, SessionSummaryResponse, UserResponse,
 } from '../types'
 
@@ -61,6 +61,18 @@ export const authApi = {
   me: () => api.get<UserResponse>('/api/auth/me'),
 
   logout: () => api.post<void>('/api/auth/logout', {}),
+
+  /** Suspended or not, until when, why, and whether the QR scanner is on. One
+   *  of the few calls a suspended coach's or gym's session may make. */
+  accountStatus: () => api.get<AccountStatusResponse>('/api/auth/account-status'),
+
+  /** This account's suspension appeals, newest first — status and admin's reply
+   *  included (owner decision 2026-09-20). Reachable from a suspended session. */
+  suspensionAppeals: () => api.get<AppealResponse[]>('/api/auth/suspension-appeals'),
+
+  /** Appeal the suspension. One open at a time; up to 1,000 characters. */
+  submitSuspensionAppeal: (text: string) =>
+    api.post<AppealResponse>('/api/auth/suspension-appeals', { text }),
 
   /** Everywhere this account is signed in. Carries no tokens — only when, and
    *  roughly from where, which is what makes an entry you do not recognise

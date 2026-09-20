@@ -9,6 +9,7 @@ import { Button } from '../../components/Button'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { WorkingHoursEditor } from '../../components/WorkingHoursEditor'
 import { ErrorBanner } from '../../components/Spinner'
+import { InPersonPausedNotice } from '../../components/InPersonPausedNotice'
 import { useToast } from '../../components/Toast'
 import { SkeletonList } from '../../components/Skeleton'
 import { useSection } from '../../lib/useSection'
@@ -190,6 +191,7 @@ export function CoachAvailability() {
       <div className="px-5 space-y-4 pb-8">
 
         {error && <ErrorBanner message={error} />}
+        <InPersonPausedNotice />
 
         {/* Packages had a route but no link anywhere, so a coach could set
             per-session prices and never find the page where they sell blocks

@@ -15,6 +15,8 @@ import { useAuth } from '../../context/AuthContext'
 import { waitlistApi } from '../../api/waitlist'
 import { sessionTypesApi } from '../../api/sessionTypes'
 import { ApiError } from '../../api/client'
+import { OutstandingDebtModal } from '../../components/OutstandingDebtModal'
+import { isUnpaidFeeError } from '../../lib/blockingErrors'
 import type { WaitlistEntryResponse } from '../../types'
 
 function formatDate(fmt: ReturnType<typeof useFormat>, d: string | null) {
@@ -49,6 +51,7 @@ export function ClientWaitlist() {
   const [entries, setEntries] = useState<WaitlistEntryResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [feeBlocked, setFeeBlocked] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmingSlotEntry, setConfirmingSlotEntry] = useState<WaitlistEntryResponse | null>(null)
   const [sessionType, setSessionType] = useState<'INDIVIDUAL' | 'ONLINE'>('INDIVIDUAL')
@@ -104,6 +107,7 @@ export function ClientWaitlist() {
       load()
       navigate('/client/bookings')
     } catch (err) {
+      if (isUnpaidFeeError(err)) { setConfirmingSlotEntry(null); setFeeBlocked(true); return }
       setError(err instanceof ApiError ? err.message : tr('client.waitlist.confirmFailed'))
       setConfirmingSlotEntry(null)
       load()
@@ -121,6 +125,7 @@ export function ClientWaitlist() {
       load()
       navigate('/client/bookings')
     } catch (err) {
+      if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
       setError(err instanceof ApiError ? err.message : tr('client.waitlist.confirmFailed'))
       load()
     } finally {
@@ -248,6 +253,7 @@ export function ClientWaitlist() {
           )}
         </div>
       </div>
+      <OutstandingDebtModal open={feeBlocked} onDismiss={() => setFeeBlocked(false)} />
     </div>
   )
 }

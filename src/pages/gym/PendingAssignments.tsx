@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { Shuffle, Check } from 'lucide-react'
+import { Shuffle, Check, Phone } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
@@ -117,6 +117,15 @@ export function GymPendingAssignments() {
               {bookings.map(b => (
                 <Card key={b.id}>
                   <p className="font-semibold text-ink-900">{b.clientFullName}</p>
+                  {/* The gym settles this session, so it gets the client's
+                      number while the booking is on (never once cancelled). */}
+                  {b.clientPhoneNumber && (
+                    <a href={`tel:${b.clientPhoneNumber}`}
+                      aria-label={t('coach.bookings.callClient', { name: b.clientFullName })}
+                      className="py-1 -my-1 text-xs text-brand font-medium inline-flex items-center gap-1">
+                      <Phone className="w-3.5 h-3.5" /> <span dir="ltr">{b.clientPhoneNumber}</span>
+                    </a>
+                  )}
                   <p className="text-xs text-ink-500 mb-2">
                     Currently {coachName(b.coachProfileId)} ·{' '}
                     {fmt.date(b.scheduledStart, {

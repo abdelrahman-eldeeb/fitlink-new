@@ -211,6 +211,11 @@ export function CoachClientDetail() {
     (a, b) => new Date(b.recordedAt).getTime() - new Date(a.recordedAt).getTime()
   )[0] ?? null
 
+  // The server's word on whether this coach may write here (a class they
+  // teach reads only, and only until it ends); the guard refuses regardless.
+  const readOnly = client.readOnly === true
+  const canAnnotate = isPackagedClient && !readOnly
+
   return (
     <div>
       <TopHeader title={client.fullName} />
@@ -225,6 +230,13 @@ export function CoachClientDetail() {
             <p className="font-bold text-ink-900 text-lg">{client.fullName}</p>
           </div>
         </Card>
+
+        {readOnly && (
+          <Card>
+            <p className="font-semibold text-ink-900">{t('coach.clientDetail.viewOnly')}</p>
+            <p className="text-xs text-ink-500 mt-0.5">{t('coach.clientDetail.viewOnlyHint')}</p>
+          </Card>
+        )}
 
         {inquiryError && (
           <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3">
@@ -332,7 +344,7 @@ export function CoachClientDetail() {
                           </div>
                         )}
 
-                        {isPackagedClient && (
+                        {canAnnotate && (
                           adding ? (
                             <div className="mt-2 pt-2 border-t border-ink-100">
                               <textarea

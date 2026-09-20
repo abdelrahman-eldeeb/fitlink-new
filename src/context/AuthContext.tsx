@@ -87,6 +87,29 @@ function clearSavedSession() {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+/**
+ * A suspended coach or gym keeps a signed-in session for the QR scanner alone
+ * (owner decision 2026-09-19): the server answers it on sign-out, its sessions,
+ * its account status and the scanner, and refuses everything else. So its token
+ * is kept — unlike a suspended client's, which reaches nothing — and the router
+ * shows the restricted screen instead of the app. No profile id: resolving one
+ * is a call the restricted session may not make, and nothing there needs it.
+ */
+export function keepsScanner(user: UserResponse | null): boolean {
+  return !!user && user.status === 'SUSPENDED' && (user.role === 'COACH' || user.role === 'GYM_MANAGER')
+}
+
+/**
+ * A suspended account that keeps a (restricted) signed-in session: the coach's
+ * and gym's scanner-only one above, and since the owner decision of 2026-09-20
+ * a client's too — it signs in to see why it is suspended and to appeal, and
+ * the server answers it on that and sign-out alone. A suspended admin's session
+ * reaches nothing, so its token is dropped.
+ */
+export function keepsSession(user: UserResponse | null): boolean {
+  return !!user && user.status === 'SUSPENDED' && user.role !== 'ADMIN'
+}
+
 async function resolveProfileId(user: UserResponse): Promise<number | null> {
   switch (user.role) {
     case 'CLIENT': {
@@ -132,18 +155,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // is also where a session revoked while the tab was closed — by a
         // suspension, a password change, or signing out elsewhere — surfaces.
         const fresh = await authApi.me()
+        if (keepsSession(fresh)) {
+          saveSession(fresh, null)
+          setState({ user: fresh, profileId: null, loading: false, suspended: true })
+          return null
+        }
         if (fresh.status === 'SUSPENDED') {
-          // Keep the (suspended) user in state rather than nulling it out -
-          // AccountSuspended.tsx needs the id/reason to show why and let the
-          // user submit an appeal. Session storage is cleared so a plain
-          // page refresh doesn't silently restore access if reactivated
-          // elsewhere without a fresh status check.
+          // Only a suspended admin could land here, and the server refuses its
+          // session (so in practice /me answers 401 first). Keep the user in
+          // state so AccountSuspended can say so; drop the useless token.
           clearSavedSession()
           setState({ user: fresh, profileId: saved.profileId, loading: false, suspended: true })
           return null
         }
-        saveSession(fresh, saved.profileId)
-        setState({ user: fresh, profileId: saved.profileId, loading: false, suspended: false })
+        // Signed in while suspended there was no profile id to keep; reinstated,
+        // this is the first chance to look it up.
+        const profileId = saved.profileId ?? (fresh.role === 'ADMIN' ? null : await resolveProfileId(fresh))
+        saveSession(fresh, profileId)
+        setState({ user: fresh, profileId, loading: false, suspended: false })
         return fresh
       } catch (err) {
         // A 401 is the server saying this session is over, and falling back to
@@ -171,6 +200,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   function setSession(user: UserResponse, profileId: number | null) {
     if (user.status === 'SUSPENDED') {
+      if (keepsSession(user)) saveSession(user, null)
+      else clearSavedSession()
       setState({ user, profileId: null, loading: false, suspended: true })
       return
     }
@@ -180,6 +211,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function completeSession(user: UserResponse) {
     if (user.status === 'SUSPENDED') {
+      if (keepsSession(user)) saveSession(user, null)
+      else clearSavedSession()
       setState((s) => ({ ...s, user, profileId: null, loading: false, suspended: true }))
       return
     }

@@ -214,14 +214,43 @@
       "titlePermanent": "Your account has been disabled",
       "reason": "Reason",
       "liftsOn": "Lifts automatically on {{date}}",
-      "mistakeHint": "If you believe this is a mistake, you can submit an appeal below, or get in touch directly.",
+      "mistakeHint": "If you believe this is a mistake, appeal it below. An admin will review it and reply here.",
       "yourAppeal": "Your appeal",
       "previousAppeal": "Previous appeal",
       "submittedAwaiting": "Submitted {{date}} — awaiting admin review.",
       "adminResponse": "Admin response: {{notes}}",
       "appealPlaceholder": "Explain why you believe this suspension should be reconsidered…",
       "submitAppeal": "Submit Appeal",
-      "appealFailed": "Could not submit your appeal."
+      "appealFailed": "Could not submit your appeal.",
+      "staff": {
+        "scannerOnlyCoach": "While your account is suspended, the only thing you can do is scan your clients' existing packages: their package pass, or the code of a session booked from one.",
+        "scannerOnlyGym": "While your account is suspended, you can only scan passes for existing memberships and for your coaches' existing packages, and assign package sessions waiting for a coach.",
+        "scan": "Scan client pass",
+        "scannerOffCoach": "None of your clients has an active package, so the scanner is off.",
+        "scannerOffGym": "None of your members has an active membership, and none of your coaches' clients an active package, so the scanner is off.",
+        "statusFailed": "Couldn't load your account status.",
+        "packageSessions": "Package sessions waiting for a coach",
+        "packageSessionsHint": "These clients booked from a package they already hold, so you can still pick their coach.",
+        "packageSessionsFailed": "Couldn't load the package sessions waiting for a coach.",
+        "keepCoach": "Keep this coach",
+        "moveToCoach": "Move to this coach",
+        "sessionAssigned": "Coach assigned"
+      },
+      "since": "Suspended since {{date}}",
+      "appealTitle": "Appeal this suspension",
+      "appealHint": "Tell an admin why the suspension should be lifted. You can have one appeal open at a time.",
+      "submittedOn": "Submitted {{date}}",
+      "appealDecided": "Admin has reviewed your appeal. Their decision is final for this suspension.",
+      "appealsFailed": "Couldn't load your appeals.",
+      "charCount": "{{count}}/{{max}}",
+      "earlierAppeals": "Earlier appeals ({{count}})",
+      "appealStatus": {
+        "PENDING": "Awaiting review",
+        "APPROVED": "Accepted",
+        "REJECTED": "Rejected",
+        "CLOSED": "Closed"
+      },
+      "adminLocked": "A suspended admin account can't sign in or appeal here. Ask another admin to reinstate it."
     },
     "register": {
       "failed": "Registration failed. Try again.",
@@ -369,6 +398,12 @@
       "moreSessions_one": "+{{count}} more session →",
       "moreSessions_other": "+{{count}} more sessions →"
     },
+    "debt": {
+      "title": "You owe money",
+      "message": "You have an unpaid cash payment or late-cancellation fee. Until it is paid off you can't book, buy, join a waitlist, use a promo code or redeem a perk — or use what you already have: gym entry, package visits, booked sessions and classes. Pay it on My Credit and everything opens up again straight away.",
+      "pay": "Pay what I owe",
+      "promoBlocked": "Pay what you owe on My Credit before using a promo code."
+    },
     "credit": {
       "balanceFailed": "Could not load your balance.",
       "historyFailed": "Could not load your penalty history.",
@@ -379,7 +414,7 @@
       "availableBalance": "Available Balance",
       "redeem": "Redeem",
       "redeeming": "Redeeming…",
-      "explainerOwed": "Cancelling a session or class within 2 hours of the start time incurs a 50% penalty fee. While you owe a fee, you can't make new bookings or class registrations until it's paid off.",
+      "explainerOwed": "You owe this because a cash payment for a session or class was never handed over (charged in full), or because you cancelled a cash booking within 2 hours of the start (a 50% fee). Until it is paid off you can't book, register for classes, buy packages or memberships, join waitlists, use promo codes or redeem perks. Pay it here, or appeal a charge below if it was a mistake.",
       "explainerCredit": "When an admin resolves a reported problem with a refund, you can redeem it here from My Bookings — it's added to this balance instead of being sent back to your original payment method. A late-cancellation penalty fee also shows up here as a negative balance."
     },
     "pay": {
@@ -409,7 +444,7 @@
       "title": "Coach Inquiries",
       "subtitle": "Coaches interested in working with you",
       "empty": "No inquiries yet",
-      "emptyHint": "Coaches can reach out to you directly to introduce their services.",
+      "emptyHint": "Open your profile to coach inquiries and coaches can introduce their services here.",
       "accept": "Accept",
       "decline": "Decline",
       "loadFailed": "Could not load your inquiries.",
@@ -525,7 +560,10 @@
       "bookWithMembership": "Book with Membership",
       "bookCash": "Book (Pay by Cash)",
       "proceed": "Proceed to Payment",
-      "gym": "Gym"
+      "gym": "Gym",
+      "coachBeingReplaced": "Coach being replaced",
+      "coachBeingReplacedHint": "This class's coach is being replaced, so it isn't taking registrations. Join the waitlist and you'll be offered a place once the gym assigns a new coach.",
+      "coachBeingReplacedShort": "Coach being replaced — join the waitlist"
     },
     "waitlist": {
       "expired": "Expired",
@@ -673,7 +711,9 @@
       "joinWaitlist": "Join Waitlist",
       "book": "Book",
       "firstTimeOnly": "Only available for first-time clients",
-      "onlineAvailable": "Online available"
+      "onlineAvailable": "Online available",
+      "inPersonPausedNote": "This coach's gym is temporarily unavailable, so in-person sessions and packages are paused. Online sessions and packages are still available, and a package you already hold can still be used.",
+      "unavailable": "Unavailable"
     },
     "gymDetail": {
       "membershipPurchased": "Membership purchased",
@@ -776,10 +816,10 @@
       "fitnessGoalsHint": "Used to recommend coaches who specialize in your areas of interest.",
       "saveGoals": "Save Fitness Goals",
       "coachInquiries": "Coach Inquiries",
-      "coachInquiriesHint": "Control whether coaches can reach out to you directly with an inquiry.",
+      "coachInquiriesHint": "Choose whether coaches you haven't trained with can message you and see your profile, health notes and progress. New accounts start closed.",
       "openToInquiries": "Open to inquiries",
-      "openToInquiriesHint": "Coaches can contact you",
-      "blockedHint": "No new inquiries",
+      "openToInquiriesHint": "Coaches can message you and see your health notes and progress",
+      "blockedHint": "Only coaches you train with see your details",
       "trainedWith": "Trained previously with",
       "trainsIn": "Trains in",
       "addAsMany": "Add as many as you like.",
@@ -1045,7 +1085,17 @@
       "packageSessionsLeft_other": "Each scan uses a session · {{count}} left",
       "packageUntil": "Scanned each visit · until {{date}}",
       "instruction": "Show this QR code to the gym or coach. They must scan it using the FitLink app.",
-      "inAppOnly": "Only FitLink’s in-app scanner can redeem this QR."
+      "inAppOnly": "Only FitLink’s in-app scanner can redeem this QR.",
+      "debtBlocked": "Your passes are paused until you pay what you owe. Nothing is lost — they come back as soon as it is paid, and a coach or gym can't scan them until then."
+    },
+    "unavailable": {
+      "coach": "This coach isn't available on FitLink right now.",
+      "gym": "This gym isn't available on FitLink right now.",
+      "client": "This client isn't available on FitLink right now."
+    },
+    "classAttended": {
+      "label": "Attended",
+      "note": "You've already attended this class."
     }
   },
   "status": {
@@ -1068,7 +1118,8 @@
     "EXPIRED": "EXPIRED",
     "REGISTERED": "REGISTERED",
     "FULL": "FULL",
-    "DECLINED": "DECLINED"
+    "DECLINED": "DECLINED",
+    "WITHDRAWN": "WITHDRAWN"
   },
   "notifications": {
     "title": "Notifications",
@@ -1156,8 +1207,10 @@
       "READY": "Waiting for admin to send",
       "NOT_SCANNED": "Scan the client's QR in the app to unlock it",
       "SCANNER_NOT_BOOKED_ENTITY": "Scanned by someone not on this booking — contact admin",
-      "LATE_CANCELLATION": "Late cancellation fee — waiting for admin to send"
+      "LATE_CANCELLATION": "Late cancellation fee — waiting for admin to send",
+      "PAYEE_SUSPENDED": "On hold while your account is suspended. It stays held and is sent once your account is reinstated"
     },
+    "suspendedGroup": "On hold",
     "scannedOn": "Scanned {{date}}",
     "paidOn": "Client paid {{date}}"
   },
@@ -1407,7 +1460,13 @@
         "upcoming": "Classes your gym assigns you will show up here.",
         "pending": "A class you are in the middle of running shows here until it ends.",
         "completed": "Classes you have run will be listed here."
-      }
+      },
+      "showParticipants": "Participants ({{count}})",
+      "hideParticipants": "Hide participants",
+      "noParticipants": "No one is in this class yet.",
+      "markAttended": "Mark attended",
+      "markedAttended": "Marked as attended",
+      "markAttendedFailed": "Could not mark attendance."
     },
     "home": {
       "title": "Coach Dashboard",
@@ -1560,6 +1619,7 @@
       "keepSession": "Keep session",
       "cancelSession": "Cancel session",
       "yourShare": "(your {{percent}}%)",
+      "callClient": "Call {{name}}",
       "planRequested": "Requested",
       "manageWorkoutPlan": "Manage workout plan",
       "viewWorkoutPlan": "View workout plan"
@@ -1640,6 +1700,8 @@
       "noteFailed": "Could not save note.",
       "annotationAdded": "Note added",
       "annotationFailed": "Could not save annotation.",
+      "viewOnly": "View only",
+      "viewOnlyHint": "You can see this client's profile, but adding notes needs a completed session or a package with them. Access through a class you teach ends when the class does.",
       "introduce": "Introduce your services",
       "introduceHint": "Send a short inquiry message to this client.",
       "sendInquiry": "Send Inquiry",
@@ -1812,12 +1874,19 @@
       "emptyTemplatesHint": "Save a list you write often, then start from it next time instead of retyping it.",
       "startFromTemplate": "Start from a template",
       "saveAsTemplate": "Save this as a template"
+    },
+    "inPersonPaused": {
+      "title": "In-person training is paused",
+      "body": "Your gym, {{gym}}, is suspended, so clients can't book in-person sessions or buy in-person packages with you, and your upcoming paid in-person sessions were cancelled and refunded. Sessions from packages and memberships clients already hold carry on, and so does your online training."
     }
   },
   "gym": {
     "classPrompt": {
       "title": "How did this class go?",
-      "reportIssue": "Report a class issue"
+      "reportIssue": "Report a class issue",
+      "notEnded": "Attendance can be marked once the class has ended.",
+      "completed": "Class marked as completed",
+      "completeFailed": "Could not mark as completed."
     },
     "coachBookings": {
       "subtitle": "In-person sessions · view only",
@@ -2003,7 +2072,8 @@
       "deactivateTitle": "Deactivate this class?",
       "deactivateBody": "Registered clients will be refunded in full and notified.",
       "keepClass": "Keep class",
-      "deactivating": "Deactivating…"
+      "deactivating": "Deactivating…",
+      "needsNewCoach": "Its coach was suspended. Clients see it as \"coach being replaced\" and can only join the waitlist; places already taken are kept. Assign another coach — if it still has none 2 hours before it starts, it is cancelled automatically."
     },
     "memberships": {
       "subtitle": "Sell time-based access to your gym",
@@ -2179,7 +2249,11 @@
     "code": "Promo code",
     "apply": "Apply",
     "invalid": "Invalid promo code.",
-    "validateFailed": "Could not validate promo code."
+    "validateFailed": "Could not validate promo code.",
+    "perClientLimit": "You've used this code the maximum number of times.",
+    "notForClient": "This code isn't available to your account.",
+    "wrongCoach": "This code only works with a different coach.",
+    "wrongGym": "This code only works at a different gym."
   },
   "reports": {
     "exportPdf": "Export PDF",
@@ -2345,6 +2419,22 @@
       "suspendedUntil": {
         "title": "Your account is suspended",
         "body": "An admin suspended your account until {{date}}: {{reason}}"
+      },
+      "gymSuspendedInPersonPaused": {
+        "title": "In-person training paused",
+        "body": "{{gym}} is suspended, so your in-person training is paused and your upcoming paid in-person sessions were cancelled and refunded. Sessions from packages and memberships clients already hold carry on, and online training carries on as normal."
+      },
+      "gymReinstatedInPersonResumed": {
+        "title": "In-person training is back",
+        "body": "{{gym}} is no longer suspended, so you can sell and run in-person training again. Sessions cancelled during the suspension stay cancelled."
+      },
+      "appealApproved": {
+        "title": "Your account is active again",
+        "body": "An admin reviewed your appeal and lifted your suspension. {{notes}}"
+      },
+      "appealRejected": {
+        "title": "Your appeal was rejected",
+        "body": "An admin reviewed your appeal and kept your suspension: {{notes}}"
       }
     },
     "appeal": {
@@ -2377,6 +2467,10 @@
       "reminderCoach": {
         "title": "Session reminder",
         "body": "Your session with {{client}} starts at {{time}}."
+      },
+      "cancelledGymSuspended": {
+        "title": "Session cancelled",
+        "body": "Your in-person session with {{coach}} on {{date}} was cancelled because their gym is suspended. Anything you paid for it has been refunded."
       }
     },
     "cash": {
@@ -2431,6 +2525,50 @@
       "registrationCancelled": {
         "title": "Class registration cancelled",
         "body": "{{client}} cancelled their place in \"{{class}}\" on {{date}}."
+      },
+      "coachSuspended": {
+        "title": "Class needs a new coach",
+        "body": "{{coach}} was suspended, so \"{{class}}\" on {{date}} has no coach. Clients see it as \"coach being replaced\" and can only join its waitlist; the places already taken are kept. If it still has no coach 2 hours before it starts, it is cancelled automatically."
+      },
+      "cancelledNoCoach": {
+        "title": "Class cancelled",
+        "body": "\"{{class}}\" on {{date}} was cancelled because the gym had no coach for it. Anything you paid for it is held by FitLink and has not gone to the gym; a refund to your My Credit is being reviewed."
+      },
+      "cancelledNoCoachWaitlist": {
+        "title": "Class cancelled",
+        "body": "\"{{class}}\" on {{date}} was cancelled because the gym had no coach for it, so its waitlist is closed."
+      },
+      "cancelledNoCoachGym": {
+        "title": "Class cancelled: no coach",
+        "body": "\"{{class}}\" on {{date}} still had no coach 2 hours before it started, so it was cancelled automatically. Its clients were told. Money they paid stays with FitLink for admin to refund."
+      },
+      "noCoachRefunded": {
+        "title": "Refund for a cancelled class",
+        "body": "EGP {{amount}} for \"{{class}}\" on {{date}}, cancelled because the gym had no coach for it, was added to your My Credit."
+      },
+      "coachBeingReplaced": {
+        "title": "Coach being replaced",
+        "body": "{{coach}} can't teach \"{{class}}\" on {{date}} any more. The gym is finding a new coach; your place is kept."
+      },
+      "coachReplaced": {
+        "title": "New coach for your class",
+        "body": "\"{{class}}\" on {{date}} will now be taught by {{newCoach}} instead of {{oldCoach}}."
+      },
+      "coachAssigned": {
+        "title": "Coach assigned to your class",
+        "body": "\"{{class}}\" on {{date}} will be taught by {{coach}}."
+      },
+      "coachRemoved": {
+        "title": "Coach changed for your class",
+        "body": "{{coach}} is no longer teaching \"{{class}}\" on {{date}}. The gym will say who takes it; your place is kept."
+      },
+      "coachReinstated": {
+        "title": "Class has its coach back",
+        "body": "{{coach}} is no longer suspended, so \"{{class}}\" on {{date}} is theirs again and back on sale."
+      },
+      "returnedAfterReinstatement": {
+        "title": "Class back in your schedule",
+        "body": "\"{{class}}\" on {{date}} is yours again now your account is reinstated. It's in your upcoming classes."
       }
     },
     "credit": {
@@ -2493,6 +2631,14 @@
       "applicationUpdated": {
         "title": "Application update",
         "body": "Your application for '{{position}}' at {{gym}} was updated."
+      },
+      "applicationWithdrawnGymSuspended": {
+        "title": "Application withdrawn",
+        "body": "Your application for '{{position}}' at {{gym}} was withdrawn because the gym is suspended."
+      },
+      "applicationRestoredGymReinstated": {
+        "title": "Application pending again",
+        "body": "Your application for '{{position}}' at {{gym}} is pending again: the gym is no longer suspended."
       }
     },
     "inquiry": {
@@ -2505,6 +2651,14 @@
       "received": {
         "title": "Gym invitation",
         "body": "{{gym}} has invited you to join them. Open Hiring to accept or decline."
+      },
+      "withdrawnGymSuspended": {
+        "title": "Invitation withdrawn",
+        "body": "{{gym}}'s invitation to join them was withdrawn because the gym is suspended."
+      },
+      "restoredGymReinstated": {
+        "title": "Invitation open again",
+        "body": "{{gym}} is no longer suspended, so its invitation to join them is open again. Open Hiring to accept or decline."
       }
     },
     "loyalty": {
@@ -2735,6 +2889,10 @@
         "title": "QR Cannot Be Redeemed Here",
         "body": "This QR is not valid for this gym or coach."
       },
+      "CLIENT_IN_DEBT": {
+        "title": "Client Has an Unpaid Balance",
+        "body": "This client owes FitLink money, so this can't be used yet. Ask them to pay it in the FitLink app, then scan again."
+      },
       "TOO_MANY_ATTEMPTS": {
         "title": "Too Many Attempts",
         "body": "Scanning is paused for a few minutes. Please wait and try again."
@@ -2746,6 +2904,14 @@
       "NETWORK": {
         "title": "Connection Problem",
         "body": "We couldn’t verify the QR. Please try again."
+      },
+      "SUSPENDED_PASSES_ONLY": {
+        "title": "Not While Suspended",
+        "body": "Your account is suspended, so you can only scan passes for your clients' existing packages or memberships. This code is still valid for the client."
+      },
+      "SCANNER_DISABLED": {
+        "title": "Scanner Is Off",
+        "body": "Your account is suspended and none of your clients has an active package or membership, so there is nothing to scan."
       }
     }
   }

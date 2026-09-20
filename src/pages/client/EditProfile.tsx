@@ -47,8 +47,9 @@ export function ClientEditProfile() {
   const [savingGym, setSavingGym] = useState(false)
   const [savedGym, setSavedGym] = useState(false)
 
-  // Block coach inquiries
-  const [blockCoachInquiries, setBlockCoachInquiries] = useState(false)
+  // Block coach inquiries — closed until the profile says otherwise, which is
+  // also where every new client starts (backend phase_au).
+  const [blockCoachInquiries, setBlockCoachInquiries] = useState(true)
   const [savingBlock, setSavingBlock] = useState(false)
 
   // Fitness goals

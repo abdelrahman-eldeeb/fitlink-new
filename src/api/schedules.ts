@@ -23,8 +23,14 @@ export interface ClassRegistrantResponse {
   registrationId: number
   clientProfileId: number
   clientFullName: string
+  /** Null once the place is cancelled. */
   clientPhoneNumber: string | null
-  status: string      // "REGISTERED" | "CANCELLED"
+  status: string      // "REGISTERED" | "ATTENDED" | "CANCELLED"
+  /** Whether the caller's link to this client's profile will open. For the
+   *  gym, once the client attended (or is the gym's through something else);
+   *  for the coach teaching the class, while the place is REGISTERED or
+   *  ATTENDED. */
+  clientProfileReachable?: boolean | null
 }
 
 export const schedulesApi = {

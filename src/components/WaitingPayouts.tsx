@@ -25,8 +25,12 @@ export function WaitingPayouts({ load }: { load: () => Promise<WaitingPayoutResp
 
   // A late cancellation's kept half needs no scan, so it waits only on admin.
   const waitsOnAdmin = (p: WaitingPayoutResponse) => p.status === 'READY' || p.status === 'LATE_CANCELLATION'
+  // A suspended payee's money is neither waiting on admin nor on a scan: it
+  // is held until the account is reinstated, so it gets a group of its own.
+  const suspended = (p: WaitingPayoutResponse) => p.status === 'PAYEE_SUSPENDED'
   const ready = (items ?? []).filter(waitsOnAdmin)
-  const notReady = (items ?? []).filter(p => !waitsOnAdmin(p))
+  const onHold = (items ?? []).filter(suspended)
+  const notReady = (items ?? []).filter(p => !waitsOnAdmin(p) && !suspended(p))
   const sum = (rows: WaitingPayoutResponse[]) => rows.reduce((s, p) => s + p.amount, 0)
   const title = items?.length ? `${t('payouts.title')} (${fmt.egp(sum(items))})` : t('payouts.title')
 
@@ -57,7 +61,7 @@ export function WaitingPayouts({ load }: { load: () => Promise<WaitingPayoutResp
                   ? t('payouts.scannedOn', { date: fmt.date(p.scannedAt, { month: 'short', day: 'numeric' }) })
                   : p.paidAt && t('payouts.paidOn', { date: fmt.date(p.paidAt, { month: 'short', day: 'numeric' }) })}
               </p>
-              <p className={`text-[11px] mt-1 font-medium ${p.status === 'SCANNER_NOT_BOOKED_ENTITY' ? 'text-red-600' : 'text-ink-600'}`}>
+              <p className={`text-[11px] mt-1 font-medium ${p.status === 'SCANNER_NOT_BOOKED_ENTITY' || p.status === 'PAYEE_SUSPENDED' ? 'text-red-600' : 'text-ink-600'}`}>
                 {t(`payouts.status.${p.status}`)}
               </p>
             </Card>
@@ -78,6 +82,7 @@ export function WaitingPayouts({ load }: { load: () => Promise<WaitingPayoutResp
           <p className="text-xs text-ink-500">{t('payouts.intro')}</p>
           {group(t('payouts.readyGroup'), ready)}
           {group(t('payouts.notScannedGroup'), notReady)}
+          {group(t('payouts.suspendedGroup'), onHold)}
         </div>
       )}
     </CollapsibleSection>

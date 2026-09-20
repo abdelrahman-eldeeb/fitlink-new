@@ -1,7 +1,9 @@
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom'
 import { NotFound, RouteError } from '../pages/RouteFallback'
 import { ProtectedRoute } from '../components/ProtectedRoute'
-import { useAuth } from '../context/AuthContext'
+import { useMemo } from 'react'
+import { keepsScanner, useAuth } from '../context/AuthContext'
+import { createSuspendedStaffRouter } from './suspendedStaff'
 
 /*
  * Only what a visitor can hit before anything else is imported up front: the
@@ -275,6 +277,8 @@ const router = createBrowserRouter([
         lazy: () => import('../pages/admin/PenaltyAppeals').then(m => ({ Component: m.AdminPenaltyAppeals })) },
       { path: 'class-issues',
         lazy: () => import('../pages/admin/ClassIssues').then(m => ({ Component: m.AdminClassIssues })) },
+      { path: 'no-coach-cancellations',
+        lazy: () => import('../pages/admin/NoCoachCancellations').then(m => ({ Component: m.AdminNoCoachCancellations })) },
       { path: 'top-performers',
         lazy: () => import('../pages/admin/TopPerformers').then(m => ({ Component: m.AdminTopPerformers })) },
       { path: 'hero-slides',
@@ -296,7 +300,13 @@ const router = createBrowserRouter([
 ])
 
 export function AppRouter() {
-  const { suspended } = useAuth()
+  const { suspended, user } = useAuth()
+  const scannerOnly = suspended && keepsScanner(user)
+  // Built the first time it is needed, and only then.
+  const suspendedStaffRouter = useMemo(() => scannerOnly ? createSuspendedStaffRouter() : null, [scannerOnly])
+  // A suspended coach or gym keeps the QR scanner and nothing else (owner
+  // decision 2026-09-19) — a router with just that in it.
+  if (suspendedStaffRouter) return <RouterProvider router={suspendedStaffRouter} />
   // Takes priority over every route - a disabled account shouldn't be able
   // to reach any page (including ones already open) until re-enabled.
   if (suspended) return <AccountSuspended />

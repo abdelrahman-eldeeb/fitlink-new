@@ -7,6 +7,8 @@ import { Dialog } from './Dialog'
 import { bookingsApi } from '../api/bookings'
 import { rescheduleApi } from '../api/reschedule'
 import { ApiError } from '../api/client'
+import { OutstandingDebtModal } from './OutstandingDebtModal'
+import { isUnpaidFeeError } from '../lib/blockingErrors'
 import type { AvailabilitySlotResponse, BookingResponse, RescheduleRequestResponse, RescheduleRequester } from '../types'
 
 /* Takes the locale-bound formatter rather than reaching for the browser's
@@ -27,6 +29,7 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
   const { t } = useTranslation()
   const fmt = useFormat()
   const [pending, setPending] = useState<RescheduleRequestResponse | null>(null)
+  const [feeBlocked, setFeeBlocked] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [slots, setSlots] = useState<AvailabilitySlotResponse[]>([])
   const [busy, setBusy] = useState(false)
@@ -60,6 +63,8 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
       load()
       onChanged?.()
     } catch (err) {
+      // Only a client can be refused for owing money.
+      if (isUnpaidFeeError(err)) { setPickerOpen(false); setFeeBlocked(true); return }
       setError(err instanceof ApiError ? err.message : t('reschedule.requestFailed'))
     } finally {
       setBusy(false)
@@ -75,6 +80,8 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
       load()
       onChanged?.()
     } catch (err) {
+      // A client in debt can't accept a new time either (ClientDebtGuard).
+      if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
       setError(err instanceof ApiError ? err.message : t('reschedule.approveFailed'))
     } finally {
       setBusy(false)
@@ -169,6 +176,7 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
           </div>
         </Dialog>
       )}
+      <OutstandingDebtModal open={feeBlocked} onDismiss={() => setFeeBlocked(false)} />
     </div>
   )
 }

@@ -26,8 +26,8 @@ import { packagesApi } from '../../api/packages'
 import { bookingsApi } from '../../api/bookings'
 import { waitlistApi } from '../../api/waitlist'
 import { ApiError } from '../../api/client'
-import { ErrorModal } from '../../components/ErrorModal'
-import { isUnpaidFeeError, UNPAID_FEE_MODAL } from '../../lib/blockingErrors'
+import { OutstandingDebtModal } from '../../components/OutstandingDebtModal'
+import { isUnpaidFeeError } from '../../lib/blockingErrors'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 import type {
   ClassScheduleResponse, GymResponse, GymRatingResponse, MembershipTierResponse,
@@ -62,6 +62,8 @@ export function ClientGymDetail() {
   const { profileId } = useAuth()
 
   const [gym,     setGym]     = useState<GymResponse | null>(null)
+  // A suspended or unapproved gym answers a client 404 (Discoverability).
+  const [unavailable, setUnavailable] = useState(false)
   const [classes, setClasses] = useState<ClassScheduleResponse[]>([])
   const [reviews, setReviews] = useState<GymRatingResponse[]>([])
   const [tiers,   setTiers]   = useState<MembershipTierResponse[]>([])
@@ -122,7 +124,9 @@ export function ClientGymDetail() {
   useEffect(() => {
     if (!gymId) return
     const id = Number(gymId)
+    setUnavailable(false)
     gymsApi.getById(id).then(setGym)
+      .catch((err: unknown) => { if (err instanceof ApiError && err.status === 404) setUnavailable(true) })
     loadClasses()
     ratingsApi.listGymRatings(id).then(setReviews).catch(() => {})
     membershipsApi.listForGym(id).then(list => setTiers(list.filter(t => t.isActive))).catch(() => {})
@@ -175,6 +179,8 @@ export function ClientGymDetail() {
       // retry that changes anything — card to cash, a promo code added —
       // would reuse a key whose body no longer matches.
       idempotency.reset()
+      // Owing money blocks every purchase: close the sheet, show the way to pay.
+      if (isUnpaidFeeError(err)) { setBuyingTier(null); setFeeBlocked(true); return }
       setPurchaseError(err instanceof ApiError ? err.message : t('client.coachDetail.purchaseFailed'))
     } finally {
       setPurchasing(false)
@@ -201,6 +207,7 @@ export function ClientGymDetail() {
       // retry that changes anything — card to cash, a promo code added —
       // would reuse a key whose body no longer matches.
       idempotency.reset()
+      if (isUnpaidFeeError(err)) { setBuyingPackage(null); setFeeBlocked(true); return }
       setPurchaseError(err instanceof ApiError ? err.message : t('client.coachDetail.purchaseFailed'))
     } finally {
       setPurchasing(false)
@@ -257,6 +264,7 @@ export function ClientGymDetail() {
       setWaitlistedClassIds(prev => new Set(prev).add(classScheduleId))
       showToast(t('client.gymDetail.onWaitlist'))
     } catch (err) {
+      if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
       setError(err instanceof ApiError ? err.message : t('client.coachDetail.waitlistFailed'))
     } finally {
       setJoiningWaitlistId(null)
@@ -275,6 +283,14 @@ export function ClientGymDetail() {
 
   // Header stays put while the body loads — blanking it takes the back
   // button with it, which strands the user mid-flow.
+  if (unavailable) return (
+    <div>
+      <TopHeader title="" showBack />
+      <div className="px-5 pt-1">
+        <EmptyState icon={<MapPin className="w-6 h-6 text-brand" />} title={t('client.unavailable.gym')} />
+      </div>
+    </div>
+  )
   if (!gym) return (
     <div>
       <TopHeader title="" showBack />
@@ -524,7 +540,9 @@ export function ClientGymDetail() {
               <div className="space-y-3">
                 {classes.map(c => {
                   const price = c.priceEgp != null ? parseFloat(String(c.priceEgp)) : 0
-                  const isFull = c.availableSlots <= 0
+                  // A class whose coach is being replaced takes no
+                  // registrations, only waitlist sign-ups (owner, 2026-09-20).
+                  const isFull = c.availableSlots <= 0 || c.needsNewCoach === true
                   return (
                     <Card key={c.id}>
                       <div className="flex justify-between items-start mb-1">
@@ -544,7 +562,19 @@ export function ClientGymDetail() {
                           {fmt.egp(price)}
                         </p>
                       )}
-                      {isFull ? (
+                      {c.needsNewCoach && (
+                        <p className="text-xs font-medium text-amber-700 bg-amber-50 rounded-lg px-2 py-1 mt-2">
+                          {t('client.classPay.coachBeingReplacedShort')}
+                        </p>
+                      )}
+                      {/* A class the client already attended is not offered
+                          again — no register, pay or waitlist button (owner,
+                          2026-09-19; the server refuses it anyway). */}
+                      {c.attendedByMe ? (
+                        <p className="mt-3 text-sm font-medium text-brand">
+                          {t('client.classAttended.note')}
+                        </p>
+                      ) : isFull ? (
                         <Button
                           fullWidth
                           variant="outline"
@@ -756,13 +786,7 @@ export function ClientGymDetail() {
       )}
 
 
-      <ErrorModal
-        open={feeBlocked}
-        title={UNPAID_FEE_MODAL.title}
-        message={UNPAID_FEE_MODAL.message}
-        fix={UNPAID_FEE_MODAL.fix}
-        onDismiss={() => setFeeBlocked(false)}
-      />
+      <OutstandingDebtModal open={feeBlocked} onDismiss={() => setFeeBlocked(false)} />
     </div>
   )
 }

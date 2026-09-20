@@ -1,3 +1,5 @@
+import i18n from '../i18n'
+
 // Single place that knows the backend's base URL and how to talk HTTP to
 // it. Every other file in src/api/ calls through this instead of using
 // fetch() directly - if auth headers or error handling ever need to
@@ -61,6 +63,24 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * A suspended coach, gym or client is not there for anyone else — nothing can
+ * be booked, bought, sent, rated or requested with them, and their pages are
+ * not found (owner rules 2026-09-19). The server answers 404 with a code naming
+ * the kind of account; this swaps its English message for the user's language,
+ * so every screen that shows the error says "not available on FitLink"
+ * without each one having to know.
+ */
+const UNAVAILABLE_KEYS: Record<string, string> = {
+  COACH_UNAVAILABLE: 'client.unavailable.coach',
+  GYM_UNAVAILABLE: 'client.unavailable.gym',
+  CLIENT_UNAVAILABLE: 'client.unavailable.client',
+}
+
+function unavailableText(code: unknown): string | null {
+  return typeof code === 'string' && code in UNAVAILABLE_KEYS ? i18n.t(UNAVAILABLE_KEYS[code]) : null
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${BASE_URL}${path}`, {
     ...options,
@@ -110,7 +130,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     // { status, error, message, timestamp }. When the body wasn't JSON there
     // is no message to show, so fall back to the status and keep the raw
     // text on .body for debugging.
-    const message = data?.message || `Request failed with status ${response.status}`
+    const message = unavailableText(data?.error) || data?.message || `Request failed with status ${response.status}`
     throw new ApiError(response.status, message, data ?? text)
   }
 
@@ -134,7 +154,10 @@ async function requestBlob(path: string): Promise<Blob> {
     throw new ApiError(401, 'Your session has ended. Please sign in again.', null)
   }
   if (!response.ok) {
-    throw new ApiError(response.status, `Request failed with status ${response.status}`, null)
+    // A refusal is JSON even on an image route — a client in debt is refused
+    // a pass image as OUTSTANDING_DEBT — so keep the body for callers to read.
+    const data = await response.json().catch(() => null)
+    throw new ApiError(response.status, data?.message || `Request failed with status ${response.status}`, data)
   }
   return response.blob()
 }

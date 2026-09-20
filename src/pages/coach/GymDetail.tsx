@@ -10,6 +10,7 @@ import { Skeleton, SkeletonList } from '../../components/Skeleton'
 import { ErrorBanner } from '../../components/Spinner'
 import { gymsApi } from '../../api/gyms'
 import { ApiError } from '../../api/client'
+import { unavailableMessage } from '../../lib/unavailable'
 import type { GymResponse, GymAreaResponse } from '../../types'
 
 function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
@@ -36,7 +37,8 @@ export function CoachGymDetail() {
     if (!gymId) return
     const id = Number(gymId)
     gymsApi.getById(id).then(setGym)
-      .catch(err => setLoadError(err instanceof ApiError ? err.message : t('gym.detail.loadFailed')))
+      .catch(err => setLoadError(unavailableMessage(err, 'gym', t)
+        ?? (err instanceof ApiError ? err.message : t('gym.detail.loadFailed'))))
       .finally(() => setLoading(false))
     gymsApi.listAreas(id).then(setTourAreas).catch(() => {})
   }, [gymId, reloadKey])
@@ -49,7 +51,13 @@ export function CoachGymDetail() {
       <div className="px-5 pt-1 space-y-4"><Skeleton className="h-5 w-40 rounded-full" /><SkeletonList rows={3} /></div>
     </div>
   )
-  if (!gym) return null
+  // Nothing loaded: the reason, under a header that keeps the back button.
+  if (!gym) return (
+    <div>
+      <TopHeader title="" showBack />
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
+    </div>
+  )
 
   return (
     <div>

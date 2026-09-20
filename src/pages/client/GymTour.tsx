@@ -8,6 +8,7 @@ import { ErrorBanner } from '../../components/Spinner'
 import { Skeleton, SkeletonList } from '../../components/Skeleton'
 import { gymsApi } from '../../api/gyms'
 import { ApiError } from '../../api/client'
+import { unavailableMessage } from '../../lib/unavailable'
 import type { GymAreaResponse, GymResponse } from '../../types'
 
 /** Full-screen walkthrough: tapping a directional arrow inside the panorama
@@ -33,7 +34,8 @@ export function ClientGymTour() {
         setAreas(areaList)
         setCurrentAreaId(areaList[0]?.id ?? null)
       })
-      .catch(err => setLoadError(err instanceof ApiError ? err.message : t('client.gymTour.loadFailed')))
+      .catch(err => setLoadError(unavailableMessage(err, 'gym', t)
+        ?? (err instanceof ApiError ? err.message : t('client.gymTour.loadFailed'))))
       .finally(() => setLoading(false))
   }, [gymId, reloadKey])
 
@@ -45,7 +47,13 @@ export function ClientGymTour() {
       <div className="px-5 pt-1 space-y-4"><Skeleton className="h-5 w-40 rounded-full" /><SkeletonList rows={3} /></div>
     </div>
   )
-  if (!gym) return null
+  // Nothing loaded: the reason, under a header that keeps the back button.
+  if (!gym) return (
+    <div>
+      <TopHeader title="" showBack />
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
+    </div>
+  )
 
   const current = areas.find(a => a.id === currentAreaId) ?? null
 

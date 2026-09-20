@@ -20,6 +20,21 @@ import type {
 const PAYOUT_BLOCKED: Record<string, string> = {
   NOT_SCANNED: 'Waiting for the client’s QR to be scanned in the app.',
   SCANNER_NOT_BOOKED_ENTITY: 'Scanned by someone who is not the coach or gym this is booked with.',
+  PAYEE_SUSPENDED: 'The coach or gym this is paid to is suspended. It stays held and can be sent once they are reinstated.',
+}
+
+/** One side of a split payment, when it is not simply waiting with the row
+ *  (owner decision 2026-09-19: a suspended side's share waits on its own). */
+function shareNote(status: PayoutResponse['coachStatus']): string {
+  if (status === 'SENT') return ' — sent'
+  if (status === 'PAYEE_SUSPENDED') return ' — suspended, held'
+  return ''
+}
+
+/** What in `total` is owed to a suspended side, and so will not go on Send. */
+function heldForSuspended(p: PayoutResponse): number {
+  return (p.coachStatus === 'PAYEE_SUSPENDED' ? p.coachAmount : 0)
+    + (p.gymStatus === 'PAYEE_SUSPENDED' ? p.gymAmount : 0)
 }
 
 /** Admin screens are English-only — same local helper as Dashboard and PenaltyAppeals. */
@@ -191,9 +206,14 @@ export function AdminQrCodes() {
 
                   {/* Exactly where the money goes, before anyone presses Send. */}
                   <div className="mt-2 space-y-0.5 text-xs text-ink-700">
-                    {p.coachName && <p>Coach {p.coachName}: {formatEGP(p.coachAmount)}</p>}
-                    {p.gymName && <p>Gym {p.gymName}: {formatEGP(p.gymAmount)}</p>}
+                    {p.coachName && <p>Coach {p.coachName}: {formatEGP(p.coachAmount)}{shareNote(p.coachStatus)}</p>}
+                    {p.gymName && <p>Gym {p.gymName}: {formatEGP(p.gymAmount)}{shareNote(p.gymStatus)}</p>}
                   </div>
+                  {p.readyToSend && (p.coachStatus === 'PAYEE_SUSPENDED' || p.gymStatus === 'PAYEE_SUSPENDED') && (
+                    <p className="text-[11px] text-amber-700 mt-1">
+                      Send pays {formatEGP(p.total - heldForSuspended(p))} now. The suspended side’s share stays held until they are reinstated.
+                    </p>
+                  )}
 
                   {p.status === 'LATE_CANCELLATION' ? (
                     <p className="text-[11px] text-emerald-700 mt-2">
@@ -353,9 +373,13 @@ export function AdminQrCodes() {
         open={sending !== null}
         title="Send this money?"
         message={sending ? [
-          `${formatEGP(sending.total)} from My Credit for ${sending.clientName}’s ${sending.itemLabel}.`,
-          sending.coachName ? `Coach ${sending.coachName} receives ${formatEGP(sending.coachAmount)}.` : '',
-          sending.gymName ? `Gym ${sending.gymName} receives ${formatEGP(sending.gymAmount)}.` : '',
+          `${formatEGP(sending.total - heldForSuspended(sending))} from My Credit for ${sending.clientName}’s ${sending.itemLabel}.`,
+          // Only the shares this Send pays: not one already sent, not a suspended side's.
+          sending.coachName && !sending.coachStatus?.match(/^(SENT|PAYEE_SUSPENDED)$/)
+            ? `Coach ${sending.coachName} receives ${formatEGP(sending.coachAmount)}.` : '',
+          sending.gymName && !sending.gymStatus?.match(/^(SENT|PAYEE_SUSPENDED)$/)
+            ? `Gym ${sending.gymName} receives ${formatEGP(sending.gymAmount)}.` : '',
+          heldForSuspended(sending) > 0 ? `${formatEGP(heldForSuspended(sending))} stays held for the suspended side.` : '',
           'This cannot be undone here.',
         ].filter(Boolean).join(' ') : ''}
         confirmLabel="Send money"

@@ -18,6 +18,7 @@ import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Badge, StatusBadge } from '../../components/Badge'
 import { SectionBody } from '../../components/SectionBody'
+import { InPersonPausedNotice } from '../../components/InPersonPausedNotice'
 import { Skeleton, SkeletonStats } from '../../components/Skeleton'
 import {
   BriefcaseIcon,
@@ -159,6 +160,12 @@ export function CoachHome() {
               {t('coach.home.approvalHint')}
             </p>
           </Card>
+        </div>
+      )}
+
+      {profile?.inPersonPaused && (
+        <div className="px-5 mt-2">
+          <InPersonPausedNotice profile={profile} />
         </div>
       )}
 

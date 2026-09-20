@@ -18,11 +18,15 @@ import type { MyQrResponse } from '../types'
  * `onRefresh` is what mints a replacement. A card with no `onRefresh` (a
  * settlement code, which lives for fifteen minutes and is not rotated) simply
  * counts down and then asks the holder to reopen it.
+ *
+ * `onError` hears a refused draw or image — the screen holding the card decides
+ * what a refusal means (a client in debt is refused both).
  */
-export function QrPassCard({ pass, onRefresh, caption }: {
+export function QrPassCard({ pass, onRefresh, caption, onError }: {
   pass: MyQrResponse
   onRefresh?: () => Promise<MyQrResponse>
   caption?: string
+  onError?: (err: unknown) => void
 }) {
   const { t } = useTranslation()
   const fmt = useFormat()
@@ -31,6 +35,8 @@ export function QrPassCard({ pass, onRefresh, caption }: {
   const [refreshing, setRefreshing] = useState(false)
   const refreshRef = useRef(onRefresh)
   refreshRef.current = onRefresh
+  const errorRef = useRef(onError)
+  errorRef.current = onError
   const remainingRef = useRef(remaining)
   remainingRef.current = remaining
   // One draw at a time. A ref, not the `refreshing` state: two calls in the same
@@ -54,9 +60,10 @@ export function QrPassCard({ pass, onRefresh, caption }: {
       const next = await refreshRef.current()
       setCurrent(next)
       setRemaining(next.secondsRemaining)
-    } catch {
+    } catch (err) {
       // The code on screen stays until it runs out; "New code" still works.
       retryAt.current = Date.now() + 5000
+      errorRef.current?.(err)
     } finally {
       inFlight.current = false
       setRefreshing(false)
@@ -93,7 +100,11 @@ export function QrPassCard({ pass, onRefresh, caption }: {
         objectUrl = URL.createObjectURL(blob)
         setImageSrc(objectUrl)
       })
-      .catch(() => { if (!cancelled) setImageSrc(null) })
+      .catch(err => {
+        if (cancelled) return
+        setImageSrc(null)
+        errorRef.current?.(err)
+      })
     return () => {
       cancelled = true
       if (objectUrl) URL.revokeObjectURL(objectUrl)

@@ -55,7 +55,7 @@ export function CoachBookingWorkoutPlan() {
         setExercises(p.exercises)
       }
       // US-25b — surface injury/medical notes before the coach builds a plan.
-      healthApi.listNotes(b.clientProfileId)
+      healthApi.listNotesForBooking(b.id)
         .then(notes => setLimitations(notes.filter(n => n.noteType === 'INJURY' || n.noteType === 'MEDICAL')))
         .catch(() => {})
     }).finally(() => setLoading(false))

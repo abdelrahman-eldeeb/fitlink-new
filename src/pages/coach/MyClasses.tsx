@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { CalendarDays } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { CalendarDays, Phone } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
+import { StatusBadge } from '../../components/Badge'
 import { EmptyState } from '../../components/EmptyState'
 import { SkeletonList } from '../../components/Skeleton'
 import { ClientSearchField, DayFilter, ALL_DAYS } from '../../components/ListFilters'
@@ -12,7 +14,9 @@ import { matchesName } from '../../lib/lifecycle'
 import { coachShareOf, coachSharePercentage, isSharedRevenue } from '../../lib/revenueShare'
 import { coachesApi } from '../../api/coaches'
 import { useAuth } from '../../context/AuthContext'
-import { schedulesApi } from '../../api/schedules'
+import { schedulesApi, type ClassRegistrantResponse } from '../../api/schedules'
+import { ratingsApi } from '../../api/ratings'
+import { useToast } from '../../components/Toast'
 import type { ClassScheduleResponse } from '../../types'
 
 type Tab = 'upcoming' | 'pending' | 'completed'
@@ -25,6 +29,14 @@ function isPast(c: ClassScheduleResponse)     { return classEnd(c) < new Date() 
 function isOngoing(c: ClassScheduleResponse) {
   const now = new Date()
   return classStart(c) <= now && classEnd(c) > now
+}
+/** When the coach teaching it may mark places attended: from the start until
+ *  30 minutes after the end, when the server's auto-completion takes over.
+ *  The server enforces the same window; this only hides a button it would refuse. */
+const ATTENDANCE_GRACE_MS = 30 * 60 * 1000
+function canMarkAttendance(c: ClassScheduleResponse) {
+  const now = Date.now()
+  return classStart(c).getTime() <= now && now <= classEnd(c).getTime() + ATTENDANCE_GRACE_MS
 }
 
 /* Both take the locale-bound formatter, so a class card follows the language
@@ -58,10 +70,14 @@ export function CoachMyClasses({ embedded = false }: { embedded?: boolean } = {}
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [day, setDay] = useState<string>(ALL_DAYS)
-  /* Who is in each class. A class carries no client names of its own, so
-     searching one by client means holding its roster — fetched once alongside
-     the classes rather than on each keystroke. */
-  const [namesByClass, setNamesByClass] = useState<Record<number, string[]>>({})
+  /* Who is in each class — the people with a place, REGISTERED or ATTENDED.
+     A class carries no client names of its own, so searching one by client
+     means holding its roster — fetched once alongside the classes rather than
+     on each keystroke — and the same roster is what the card lists. */
+  const [rosterByClass, setRosterByClass] = useState<Record<number, ClassRegistrantResponse[]>>({})
+  const [expandedId, setExpandedId] = useState<number | null>(null)
+  const [markingId, setMarkingId] = useState<number | null>(null)
+  const { showToast } = useToast()
   /* The GYM's cut — every class here belongs to a gym, so prices are shown net
      of it, matching the coach's Bookings page. */
   const [gymSharePct, setGymSharePct] = useState<number | null>(null)
@@ -91,17 +107,35 @@ export function CoachMyClasses({ embedded = false }: { embedded?: boolean } = {}
       schedulesApi.listRegistrants(c.id).then(rs => ({ id: c.id, rs }))))
       .then(results => {
         if (cancelled) return
-        const map: Record<number, string[]> = {}
+        const map: Record<number, ClassRegistrantResponse[]> = {}
         results.forEach(r => {
           if (r.status !== 'fulfilled') return
           map[r.value.id] = r.value.rs
-            .filter(x => x.status !== 'CANCELLED')
-            .map(x => x.clientFullName)
+            .filter(x => x.status === 'REGISTERED' || x.status === 'ATTENDED')
         })
-        setNamesByClass(map)
+        setRosterByClass(map)
       })
     return () => { cancelled = true }
   }, [classes])
+
+  /* The coach running the class marks who turned up (owner, 2026-09-19). It
+     moves no money and earns no points — the client's QR scan still does. */
+  async function markAttended(classId: number, r: ClassRegistrantResponse) {
+    setMarkingId(r.registrationId)
+    try {
+      await ratingsApi.markClassAttended(classId, r.clientProfileId)
+      setRosterByClass(prev => ({
+        ...prev,
+        [classId]: (prev[classId] ?? []).map(x =>
+          x.registrationId === r.registrationId ? { ...x, status: 'ATTENDED' } : x),
+      }))
+      showToast(tr('coach.myClasses.markedAttended'))
+    } catch (e: any) {
+      showToast(e?.message || tr('coach.myClasses.markAttendedFailed'), 'error')
+    } finally {
+      setMarkingId(null)
+    }
+  }
 
   /* A deactivated class is dead to the coach either way, so it never shows.
      The three tabs partition the rest by the clock: not started, running now,
@@ -120,7 +154,7 @@ export function CoachMyClasses({ embedded = false }: { embedded?: boolean } = {}
   const shown = inTab.filter(c =>
     (day === ALL_DAYS || c.classDate === day)
     // A class matches a name search when someone in it does.
-    && (!query.trim() || (namesByClass[c.id] ?? []).some(n => matchesName(n, query))))
+    && (!query.trim() || (rosterByClass[c.id] ?? []).some(r => matchesName(r.clientFullName, query))))
 
   return (
     <div>
@@ -197,6 +231,57 @@ export function CoachMyClasses({ embedded = false }: { embedded?: boolean } = {}
                     </span>
                   </div>
 
+                  {rosterByClass[c.id] && (
+                    <button onClick={() => setExpandedId(expandedId === c.id ? null : c.id)}
+                      className="py-2 -my-2 mt-1 text-xs text-brand font-semibold">
+                      {expandedId === c.id
+                        ? tr('coach.myClasses.hideParticipants')
+                        : tr('coach.myClasses.showParticipants', { count: rosterByClass[c.id].length })}
+                    </button>
+                  )}
+
+                  {expandedId === c.id && rosterByClass[c.id] && (
+                    <div className="mt-3 pt-3 border-t border-ink-100 space-y-2">
+                      {rosterByClass[c.id].length === 0 ? (
+                        <p className="text-xs text-ink-500">{tr('coach.myClasses.noParticipants')}</p>
+                      ) : rosterByClass[c.id].map(r => (
+                        <div key={r.registrationId} className="py-2 border-b border-ink-100 last:border-0">
+                          <div className="flex justify-between items-center gap-2">
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-ink-900 truncate">{r.clientFullName}</p>
+                              {r.clientPhoneNumber && (
+                                <a href={`tel:${r.clientPhoneNumber}`}
+                                  className="text-xs text-brand font-medium inline-flex items-center gap-1">
+                                  <Phone className="w-3.5 h-3.5" /> {r.clientPhoneNumber}
+                                </a>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              {r.status === 'REGISTERED' && canMarkAttendance(c) && (
+                                <button onClick={() => markAttended(c.id, r)}
+                                  disabled={markingId === r.registrationId}
+                                  className="h-9 px-3 rounded-pill text-xs font-semibold bg-brand-fill
+                                             text-on-fill disabled:opacity-60">
+                                  {markingId === r.registrationId
+                                    ? tr('common.saving') : tr('coach.myClasses.markAttended')}
+                                </button>
+                              )}
+                              <StatusBadge status={r.status} />
+                            </div>
+                          </div>
+                          {/* The coach teaching the class may open the profile
+                              of anyone with a place in it (owner, 2026-09-19);
+                              follow the server's answer rather than the status. */}
+                          {r.clientProfileReachable && (
+                            <Link to={`/coach/clients/${r.clientProfileId}/profile`}
+                              className="text-xs text-ink-500 font-medium mt-1 inline-block">
+                              {tr('coach.clients.viewProfile')}
+                            </Link>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </Card>
               )
             })}

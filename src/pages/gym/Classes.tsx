@@ -391,6 +391,13 @@ export function GymClasses() {
                   {c.coachFullName && (
                     <p className="text-xs text-ink-500">{t('gym.classes.coachNamed', { name: c.coachFullName })}</p>
                   )}
+                  {/* Its coach was suspended (owner decision 2026-09-19): hidden
+                      from clients until a coach is assigned below. */}
+                  {c.needsNewCoach && (
+                    <p className="text-xs font-medium text-amber-700 bg-amber-50 rounded-lg px-2 py-1 mt-1">
+                      {t('gym.classes.needsNewCoach')}
+                    </p>
+                  )}
                   {c.priceEgp != null && parseFloat(String(c.priceEgp)) > 0 && (
                     <p className="text-sm font-semibold text-brand mt-1">
                       {fmt.egp(parseFloat(String(c.priceEgp)))}
@@ -446,7 +453,10 @@ export function GymClasses() {
                               </div>
                               <StatusBadge status={r.status} />
                             </div>
-                            {r.status !== 'CANCELLED' && (
+                            {/* A place still to come shows the phone above, not
+                                the profile: that opens once the client attended
+                                (owner, 2026-09-18), so follow the server's answer. */}
+                            {r.status !== 'CANCELLED' && r.clientProfileReachable && (
                               <Link to={`/gym/clients/${r.clientProfileId}/profile`}
                                 className="text-xs text-ink-500 font-medium mt-1 inline-block">
                                 {t('coach.clients.viewProfile')}

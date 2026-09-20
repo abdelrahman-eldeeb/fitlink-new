@@ -57,6 +57,10 @@ export interface ClientDetailResponse {
   phoneNumber: string | null
   previousTrainers: TrainingBackgroundEntry[]
   trainingGyms: TrainingBackgroundEntry[]
+  /** GET /api/clients/{id} only: the caller may read but not write — a coach
+   *  whose tie is a class they teach (until it ends), or a prospect. Null on
+   *  directory rows. */
+  readOnly?: boolean | null
 }
 
 /** One place a coach trained clients. `gymId` is set when they picked a gym off
@@ -99,6 +103,9 @@ export interface CoachProfileResponse {
   affiliatedGymId: number | null   // null unless affiliated with a platform gym (not free-text "Other")
   blockJobOffers: boolean
   minNoticeHours: number | null   // US-44 — null means no minimum notice required
+  /** The coach's gym is suspended, so their in-person slots and packages can't
+   *  be booked or bought; online still can (owner decision 2026-09-19). */
+  inPersonPaused?: boolean
 }
 
 // ---------------------------------------------------------------------
@@ -453,6 +460,15 @@ export interface BookingResponse {
    *  affiliated coach happens on that gym's floor. Null if independent. */
   coachGymId: number | null
   coachGymName: string | null
+  /** The client's phone — sent only to this booking's coach and the coach's
+   *  gym, and only while it is CONFIRMED or COMPLETED. Null once cancelled. */
+  clientPhoneNumber?: string | null
+  /** Whether the caller's link to this client's profile will open. An
+   *  upcoming booking alone does not open it; a completed one does. */
+  clientProfileReachable?: boolean | null
+  /** The coach's name, on the booking itself — so a client's history still
+   *  names a coach whose profile is no longer on FitLink. */
+  coachFullName?: string | null
 }
 
 export interface SessionNoteResponse {
@@ -500,7 +516,10 @@ export interface PaymentResponse {
 // promo code domain
 // ---------------------------------------------------------------------
 export type DiscountType = 'PERCENTAGE' | 'FIXED_AMOUNT'
-export type PromoScope = 'PLATFORM' | 'COACH' | 'GYM'
+/** Who a code is for. CLIENT_LIST = only the listed clients (phase_ay).
+ *  CLIENT = one client's own referral code: minted by the referral flow,
+ *  shown in the admin list, never chosen in the create form. */
+export type PromoScope = 'PLATFORM' | 'CLIENT_LIST' | 'COACH' | 'GYM' | 'CLIENT'
 
 export interface CreatePromoCodeRequest {
   code: string
@@ -510,6 +529,25 @@ export interface CreatePromoCodeRequest {
   coachProfileId?: number | null
   gymId?: number | null
   expiresAt?: string | null
+  /** How many times one client may use the code, at least 1. Omitted = 1. */
+  maxPerClient?: number | null
+  /** true = no per-client limit; then maxPerClient must be left out. */
+  unlimitedPerClient?: boolean
+  /** The clients a CLIENT_LIST code is for; required there, refused elsewhere. */
+  clientProfileIds?: number[]
+}
+
+/** Exactly one of the two: a number, or unlimitedPerClient: true. */
+export interface UpdateMaxPerClientRequest {
+  maxPerClient?: number | null
+  unlimitedPerClient?: boolean
+}
+
+/** One row of the admin's audience picker. `detail` is an email, or a gym's city. */
+export interface PromoAudienceOption {
+  id: number
+  name: string
+  detail: string | null
 }
 
 export interface PromoCodeResponse {
@@ -525,6 +563,13 @@ export interface PromoCodeResponse {
   expiresAt: string | null
   isActive: boolean
   createdAt: string
+  /** Uses allowed per client. Null or absent = no limit. */
+  maxPerClient?: number | null
+  /** CLIENT_LIST: the listed clients, ids and names in the same order. */
+  clientProfileIds?: number[]
+  clientNames?: string[]
+  /** CLIENT: whose referral code it is. */
+  ownerClientName?: string | null
 }
 
 export interface ValidatePromoCodeRequest {
@@ -540,13 +585,20 @@ export interface PromoCodeValidationResponse {
   discountAmount: number | null
   finalAmount: number | null
   message: string
+  /** A stable code to translate instead of showing `message` (English only).
+   *  'PER_CLIENT_LIMIT' = this client has no uses of the code left;
+   *  'NOT_FOR_CLIENT' = the code is for other clients;
+   *  'WRONG_COACH' / 'WRONG_GYM' = the code is for a coach / gym this purchase is not. */
+  reason?: 'PER_CLIENT_LIMIT' | 'NOT_FOR_CLIENT' | 'WRONG_COACH' | 'WRONG_GYM' | 'OUTSTANDING_DEBT' | 'CLIENT_SUSPENDED' | null
 }
 
 export interface PromoUsageStatsResponse {
   promoCodeId: number
   code: string
+  /** Uses still spent — a use a cancellation gave back is not counted. */
   redemptionCount: number
   totalDiscountGiven: number
+  usesReturned: number
 }
 
 // ---------------------------------------------------------------------
@@ -705,6 +757,13 @@ export interface ClassScheduleResponse {
   /** Null only for a class whose gym row is missing — a browse card needs it
    *  to link anywhere. */
   gymId: number | null
+  /** The signed-in client has already attended this class — it is shown as
+   *  attended and not offered again (the server refuses it too). Always false
+   *  for anyone but a client. */
+  attendedByMe?: boolean
+  /** Its coach was suspended and the gym has not assigned another yet. Only the
+   *  gym (and admin) ever see one — it is hidden from clients until then. */
+  needsNewCoach?: boolean
 }
 
 export interface CreateClassScheduleRequest {
@@ -962,16 +1021,39 @@ export interface RespondAppealRequest {
   adminNotes: string | null
 }
 
+/** A suspension appeal as the account that sent it sees it (owner decision
+ *  2026-09-20). CLOSED: the suspension ended some other way while it was open. */
+export type AppealStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CLOSED'
+
 export interface AppealResponse {
+  id: number
+  /** What the account wrote. */
+  text: string
+  /** What it was appealing against, as recorded when it was sent. */
+  suspensionReason: string | null
+  status: AppealStatus
+  /** The admin's reply. */
+  adminNotes: string | null
+  submittedAt: string
+  respondedAt: string | null
+}
+
+/** A row of admin's suspension-appeal queue: the appeal, the account's
+ *  suspension as it stands, and its earlier appeals (newest first). */
+export interface AdminAppealResponse {
   id: number
   userId: number
   userFullName: string
   userEmail: string
-  reason: string
-  status: 'PENDING' | 'APPROVED' | 'REJECTED'
-  adminNotes: string | null
+  role: UserRole
+  text: string
+  suspensionReason: string | null
+  suspendedAt: string | null
+  suspendedUntil: string | null
+  autoSuspended: boolean
+  status: AppealStatus
   submittedAt: string
-  respondedAt: string | null
+  history: AppealResponse[]
 }
 
 // ---------------------------------------------------------------------
@@ -1131,6 +1213,8 @@ export interface CoachPackageClientResponse {
   sessionsRemaining: number | null
   expiresAt: string | null
   purchasedAt: string
+  /** Whether the coach's link to this client's profile will open. */
+  clientProfileReachable?: boolean | null
 }
 
 export interface PackageCancellationDecisionResponse {
@@ -1201,6 +1285,9 @@ export interface GymMembershipPurchaseResponse {
   expiresAt: string
   pricePaid: number
   purchasedAt: string
+  /** Whether the gym's link to this client's profile will open — not for a
+   *  rejected cash sale or a membership refunded in full. */
+  clientProfileReachable?: boolean | null
 }
 
 // ---------------------------------------------------------------------
@@ -1639,6 +1726,9 @@ export type QrSettlementMode = 'RELEASE_HELD' | 'CONFIRM_CASH'
  *  existed both come back INVALID. */
 export type QrVerifyStatus =
   | 'VALID' | 'EXPIRED' | 'ALREADY_USED' | 'INVALID' | 'NOT_AUTHORIZED' | 'TOO_MANY_ATTEMPTS'
+  /** The scanner's own account is suspended: only existing package (coach) or
+   *  membership (gym) passes, or — with none left — nothing at all. */
+  | 'SUSPENDED_PASSES_ONLY' | 'SCANNER_DISABLED'
 
 /** The holder's own credential. Carries no token — `imageUrl` is the only way
  *  to see one, and it renders server-side. */
@@ -1724,13 +1814,21 @@ export interface PayoutResponse {
   gymName: string | null
   gymAmount: number
   total: number
-  status: 'READY' | 'NOT_SCANNED' | 'SCANNER_NOT_BOOKED_ENTITY' | 'LATE_CANCELLATION' | 'SENT'
+  status: 'READY' | 'NOT_SCANNED' | 'SCANNER_NOT_BOOKED_ENTITY' | 'LATE_CANCELLATION' | 'PAYEE_SUSPENDED' | 'SENT'
   readyToSend: boolean
   sent: boolean
   scannedAt: string | null
   scannedByName: string | null
   paidAt: string | null
+  /** Each side's share on its own (owner decision 2026-09-19): with one side
+   *  suspended, Send pays the other side's share and this one stays held.
+   *  SENT = already paid on its own. Null when that side is owed nothing. */
+  coachStatus: PayoutShareStatus | null
+  gymStatus: PayoutShareStatus | null
 }
+
+export type PayoutShareStatus =
+  'READY' | 'NOT_SCANNED' | 'SCANNER_NOT_BOOKED_ENTITY' | 'LATE_CANCELLATION' | 'PAYEE_SUSPENDED' | 'SENT'
 
 /** A held payment as the coach or gym it is owed to sees it — their share
  *  only. READY = scanned, waiting for admin to send. */
@@ -1741,7 +1839,7 @@ export interface WaitingPayoutResponse {
   clientName: string
   itemLabel: string
   amount: number
-  status: 'READY' | 'NOT_SCANNED' | 'SCANNER_NOT_BOOKED_ENTITY' | 'LATE_CANCELLATION'
+  status: 'READY' | 'NOT_SCANNED' | 'SCANNER_NOT_BOOKED_ENTITY' | 'LATE_CANCELLATION' | 'PAYEE_SUSPENDED'
   scannedAt: string | null
   paidAt: string | null
 }
@@ -1828,6 +1926,21 @@ export interface FitnessActivityResponse {
  * deciding anything on it; both are here so an unfamiliar row looks unfamiliar,
  * and neither should ever be presented as proof of where someone was.
  */
+/**
+ * GET /api/auth/account-status — what a suspended coach's or gym's restricted
+ * screen is drawn from (owner decision 2026-09-19). `scannerEnabled` is true
+ * for a coach or gym in good standing, and for a suspended one only while a
+ * client still has a live package (coach) or membership (gym).
+ */
+export interface AccountStatusResponse {
+  suspended: boolean
+  /** When the suspension began; null on suspensions recorded before this was. */
+  suspendedAt: string | null
+  suspendedUntil: string | null
+  reason: string | null
+  scannerEnabled: boolean
+}
+
 export interface SessionSummaryResponse {
   current: boolean
   issuedAt: string | null

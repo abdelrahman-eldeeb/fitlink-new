@@ -58,7 +58,6 @@ export function ClientHome() {
   const fmt = useFormat()
   const { user, profileId } = useAuth()
   const [upcoming, setUpcoming]   = useState<BookingResponse[]>([])
-  const [coaches, setCoaches]     = useState<Record<number, CoachProfileResponse>>({})
   const [loading, setLoading]     = useState(true)
 
   /* What the two primary buttons should do depends on what the client already
@@ -126,22 +125,13 @@ export function ClientHome() {
 
   useEffect(() => {
     if (!profileId) return
+    // The coach's name comes on the booking: a coach FitLink has since
+    // suspended has no profile to fetch, and the session still names them.
     bookingsApi.listForClient(profileId)
-      .then(async (bookings) => {
-        const upcomingSessions = bookings.filter(
+      .then((bookings) => {
+        setUpcoming(bookings.filter(
           b => b.status === 'CONFIRMED' && new Date(b.scheduledStart) > new Date()
-        )
-        setUpcoming(upcomingSessions)
-
-        // Fetch coach names for the upcoming sessions
-        const coachIds = [...new Set(upcomingSessions.map(b => b.coachProfileId))]
-        const fetched: Record<number, CoachProfileResponse> = {}
-        await Promise.all(
-          coachIds.map(id =>
-            coachesApi.getById(id).then(c => { fetched[id] = c }).catch(() => {})
-          )
-        )
-        setCoaches(fetched)
+        ))
       })
       .finally(() => setLoading(false))
   }, [profileId])
@@ -216,7 +206,7 @@ export function ClientHome() {
         ) : (
           <div className="space-y-2">
             {upcoming.slice(0, 3).map(b => {
-              const coach = coaches[b.coachProfileId]
+              const coachName = b.coachFullName
               return (
                 <Card key={b.id} className="flex justify-between items-start">
                   <div>
@@ -229,7 +219,7 @@ export function ClientHome() {
                       {fmt.time(b.scheduledStart, {
                         hour: '2-digit', minute: '2-digit',
                       })}
-                      {coach ? ` · ${t('client.home.withCoach', { name: coach.fullName })}` : ''}
+                      {coachName ? ` · ${t('client.home.withCoach', { name: coachName })}` : ''}
                       {/* Slot's own flag first — sessionType alone labelled an
                           INDIVIDUAL session Online. Same rule as My Bookings. */}
                       {' · '}{(b.deliveryMode
@@ -337,9 +327,19 @@ function ClassCard({ cls }: { cls: ClassScheduleResponse }) {
         {cls.coachFullName && (
           <p className="text-xs text-ink-400 truncate">{t('client.home.withCoach', { name: cls.coachFullName })}</p>
         )}
-        <p className={`text-xs font-medium mt-auto pt-1 ${full ? 'text-red-600' : 'text-ink-500'}`}>
-          {full ? t('client.home.classFull') : t('client.home.spotsLeft', { available: cls.availableSlots, total: cls.totalSlots })}
-        </p>
+        {/* Its coach was suspended and a new one is being found (owner,
+            2026-09-20): it takes waitlist sign-ups, not registrations. */}
+        {cls.needsNewCoach ? (
+          <p className="text-xs font-medium mt-auto pt-1 text-amber-700">
+            {t('client.classPay.coachBeingReplacedShort')}
+          </p>
+        ) : cls.attendedByMe ? (
+          <p className="text-xs font-medium mt-auto pt-1 text-brand">{t('client.classAttended.label')}</p>
+        ) : (
+          <p className={`text-xs font-medium mt-auto pt-1 ${full ? 'text-red-600' : 'text-ink-500'}`}>
+            {full ? t('client.home.classFull') : t('client.home.spotsLeft', { available: cls.availableSlots, total: cls.totalSlots })}
+          </p>
+        )}
       </div>
     </Link>
   )

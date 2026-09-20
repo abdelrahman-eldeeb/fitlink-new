@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { QrCode, ShieldCheck } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -7,6 +8,8 @@ import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { SkeletonList } from '../../components/Skeleton'
 import { QrPassCard } from '../../components/QrPassCard'
+import { OutstandingDebtModal } from '../../components/OutstandingDebtModal'
+import { isUnpaidFeeError } from '../../lib/blockingErrors'
 import { qrApi } from '../../api/qr'
 import { membershipsApi } from '../../api/memberships'
 import { packagesApi } from '../../api/packages'
@@ -37,6 +40,17 @@ export function MyPasses() {
   const [packagePasses, setPackagePasses] = useState<Record<number, MyQrResponse>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  // A client who owes money is refused every pass and code (ClientDebtGuard):
+  // the codes come off the screen and the debt dialog explains where to pay.
+  const [owes, setOwes] = useState(false)
+  const [debtDialog, setDebtDialog] = useState(false)
+  const onPassError = useCallback((err: unknown) => {
+    if (!isUnpaidFeeError(err)) return
+    setOwes(prev => {
+      if (!prev) setDebtDialog(true)
+      return true
+    })
+  }, [])
 
   // Draws already on their way. StrictMode runs each effect twice on mount, and
   // two draws for one pass revoke each other's code — the second answered 500.
@@ -44,8 +58,8 @@ export function MyPasses() {
   const drawOnce = useCallback((key: string, draw: () => Promise<unknown>) => {
     if (drawing.current.has(key)) return
     drawing.current.add(key)
-    void draw().catch(() => {}).finally(() => { drawing.current.delete(key) })
-  }, [])
+    void draw().catch(onPassError).finally(() => { drawing.current.delete(key) })
+  }, [onPassError])
 
   useEffect(() => {
     if (!user || profileId == null) return
@@ -62,9 +76,14 @@ export function MyPasses() {
         setMemberships(ms.filter(m => new Date(m.expiresAt) > new Date()))
         setPackages(pk.filter(isScannablePackage))
       })
-      .catch(err => setError(err instanceof ApiError ? err.message : t('client.passes.loadFailed')))
+      .catch(err => {
+        // In debt the list itself is refused (owner, 2026-09-19): the notice
+        // and the debt dialog take its place, not a load error.
+        if (isUnpaidFeeError(err)) { onPassError(err); return }
+        setError(err instanceof ApiError ? err.message : t('client.passes.loadFailed'))
+      })
       .finally(() => setLoading(false))
-  }, [user, profileId])
+  }, [user, profileId, onPassError])
 
   const mintEntry = useCallback(async (membershipId: number) => {
     if (!user) throw new Error('not signed in')
@@ -110,9 +129,19 @@ export function MyPasses() {
         subtitle={t('client.passes.subtitle', 'Show these to be scanned')} />
       <div className="px-5">
         {error && <ErrorBanner message={error} />}
+        <OutstandingDebtModal open={debtDialog} onDismiss={() => setDebtDialog(false)} />
+        {owes && (
+          <div role="alert" className="rounded-card border border-amber-200 bg-amber-50 px-4 py-3 mt-1">
+            <p className="text-sm font-semibold text-ink-900">{t('client.debt.title')}</p>
+            <p className="text-xs text-ink-700 mt-1">{t('client.passes.debtBlocked')}</p>
+            <Link to="/client/credit" className="inline-block mt-2 text-xs font-semibold text-brand">
+              {t('client.debt.pay')}
+            </Link>
+          </div>
+        )}
         {/* Who scans, and with what. The code is plain text to any other
             camera, so this is the whole of what a client needs to know. */}
-        {!nothing && (
+        {!nothing && !owes && (
           <div className="flex items-start gap-2.5 rounded-card bg-surface-tint-1 px-4 py-3 mt-1">
             <ShieldCheck className="w-4 h-4 text-brand flex-shrink-0 mt-0.5" />
             <div>
@@ -121,7 +150,7 @@ export function MyPasses() {
             </div>
           </div>
         )}
-        {nothing ? (
+        {owes ? null : nothing ? (
           <EmptyState icon={<QrCode className="w-6 h-6 text-brand" />}
                       title={t('client.passes.empty', 'Nothing to show yet')} />
         ) : (
@@ -134,7 +163,7 @@ export function MyPasses() {
                     {t('client.passes.gymEntry', 'Gym entry')}
                   </p>
                   {pass
-                    ? <QrPassCard pass={pass} onRefresh={() => mintEntry(m.id)}
+                    ? <QrPassCard pass={pass} onRefresh={() => mintEntry(m.id)} onError={onPassError}
                         caption={t('client.passes.entryCaption', 'Scanned at the door · +10 points each visit')} />
                     : <div className="py-8"><SkeletonList rows={1} /></div>}
                 </Card>
@@ -148,7 +177,7 @@ export function MyPasses() {
                     {t('client.passes.packageVisit')}
                   </p>
                   {pass
-                    ? <QrPassCard pass={pass} onRefresh={() => mintPackage(p.id)}
+                    ? <QrPassCard pass={pass} onRefresh={() => mintPackage(p.id)} onError={onPassError}
                         caption={p.sessionsRemaining != null
                           ? t('client.passes.packageSessionsLeft', { count: p.sessionsRemaining })
                           : p.expiresAt
@@ -165,7 +194,7 @@ export function MyPasses() {
                     ? t('client.passes.payAtDesk', 'Pay at the desk')
                     : t('client.passes.checkIn', 'Check in')}
                 </p>
-                <QrPassCard pass={p} />
+                <QrPassCard pass={p} onError={onPassError} />
               </Card>
             ))}
           </div>

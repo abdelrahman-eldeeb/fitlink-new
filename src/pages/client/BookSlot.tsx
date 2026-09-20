@@ -9,7 +9,12 @@ import { EmptyState } from '../../components/EmptyState'
 import { ErrorBanner } from '../../components/Spinner'
 import { SkeletonList } from '../../components/Skeleton'
 import { bookingsApi } from '../../api/bookings'
+import { coachesApi } from '../../api/coaches'
 import { ApiError } from '../../api/client'
+import { unavailableMessage } from '../../lib/unavailable'
+import { packagesApi } from '../../api/packages'
+import { holdsInPersonPackage } from '../../lib/passes'
+import { useAuth } from '../../context/AuthContext'
 import type { AvailabilitySlotResponse } from '../../types'
 
 export function ClientBookSlot() {
@@ -17,18 +22,34 @@ export function ClientBookSlot() {
   const fmt = useFormat()
   const { coachProfileId } = useParams()
   const navigate = useNavigate()
+  const { profileId } = useAuth()
   const [slots, setSlots] = useState<AvailabilitySlotResponse[]>([])
   const [selected, setSelected] = useState<AvailabilitySlotResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  // The coach's gym is suspended: in-person slots are shown but not offered
+  // (owner decision 2026-09-19; the server refuses them anyway) — unless the
+  // client already holds a package that books them, which carries on.
+  const [inPersonPaused, setInPersonPaused] = useState(false)
+
+  useEffect(() => {
+    if (!coachProfileId) return
+    const coachId = Number(coachProfileId)
+    coachesApi.getById(coachId).then(async c => {
+      if (!c.inPersonPaused || profileId == null) { setInPersonPaused(!!c.inPersonPaused); return }
+      const held = await packagesApi.listForClient(profileId).catch(() => [])
+      setInPersonPaused(!holdsInPersonPackage(held, coachId))
+    }).catch(() => {})
+  }, [coachProfileId, profileId])
 
   useEffect(() => {
     if (!coachProfileId) return
     bookingsApi
       .listOpenSlots(Number(coachProfileId))
       .then(setSlots)
-      .catch(err => setLoadError(err instanceof ApiError ? err.message : t('reschedule.loadFailed')))
+      .catch(err => setLoadError(unavailableMessage(err, 'coach', t)
+        ?? (err instanceof ApiError ? err.message : t('reschedule.loadFailed'))))
       .finally(() => setLoading(false))
   }, [coachProfileId, reloadKey])
 
@@ -44,6 +65,11 @@ export function ClientBookSlot() {
       <TopHeader title={t('client.bookSlot.title')} subtitle={t('client.bookSlot.subtitle')} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 flex-1">
+        {inPersonPaused && (
+          <p className="text-xs text-amber-700 bg-amber-50 rounded-xl px-3 py-2 mb-3">
+            {t('client.coachDetail.inPersonPausedNote')}
+          </p>
+        )}
         {loading ? (
           <SkeletonList rows={3} />
         ) : slots.length === 0 ? (
@@ -61,7 +87,8 @@ export function ClientBookSlot() {
                   <button
                     key={slot.id}
                     onClick={() => setSelected(slot)}
-                    className={`h-12 rounded-2xl text-sm font-medium border ${
+                    disabled={inPersonPaused && slot.deliveryMode !== 'ONLINE'}
+                    className={`h-12 rounded-2xl text-sm font-medium border disabled:opacity-40 ${
                       selected?.id === slot.id
                         ? 'bg-brand-fill text-on-fill border-border-brand'
                         : 'border-ink-300 text-ink-700'

@@ -46,6 +46,18 @@ function keepMostRecentPerClient<T extends { clientProfileId: number; purchasedA
   )
 }
 
+/** A row that opens the client's profile — or stays put when the server says
+ *  the profile would not open (a cash sale the coach turned down is no
+ *  relationship), rather than leading to "not found". */
+function ProfileCardLink({ clientProfileId, reachable, children }: {
+  clientProfileId: number
+  reachable: boolean | null | undefined
+  children: React.ReactNode
+}) {
+  if (!reachable) return <div>{children}</div>
+  return <Link to={`/coach/clients/${clientProfileId}/profile`}>{children}</Link>
+}
+
 export function CoachClients() {
   const { t } = useTranslation()
   const fmt = useFormat()
@@ -116,7 +128,7 @@ export function CoachClients() {
           ) : (
             <div className="space-y-2">
               {shownActive.map(p => (
-                <Link key={p.id} to={`/coach/clients/${p.clientProfileId}/profile`}>
+                <ProfileCardLink key={p.id} clientProfileId={p.clientProfileId} reachable={p.clientProfileReachable}>
                   <Card className="hover:shadow-card-md transition-shadow">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -164,7 +176,7 @@ export function CoachClients() {
                       </Button>
                     </div>
                   </Card>
-                </Link>
+                </ProfileCardLink>
               ))}
             </div>
           )
@@ -178,12 +190,13 @@ export function CoachClients() {
                   const client = group[0]
                   if (group.length === 1) {
                     return (
-                      <Link key={client.id} to={`/coach/clients/${client.clientProfileId}/profile`}>
+                      <ProfileCardLink key={client.id} clientProfileId={client.clientProfileId}
+                        reachable={client.clientProfileReachable}>
                         <Card className="hover:shadow-card-md transition-shadow">
                           <p className="font-semibold text-ink-900">{client.clientFullName}</p>
                           <p className="text-xs text-ink-500">{client.packageName}</p>
                         </Card>
-                      </Link>
+                      </ProfileCardLink>
                     )
                   }
                   const selectedId = selectedPackageByClient[client.clientProfileId] ?? group[0].id
@@ -192,10 +205,12 @@ export function CoachClients() {
                     <Card key={client.clientProfileId}>
                       <div className="flex justify-between items-center gap-3 mb-2">
                         <p className="font-semibold text-ink-900">{client.clientFullName}</p>
-                        <Link to={`/coach/clients/${client.clientProfileId}/profile`}
-                          className="text-xs text-brand font-semibold flex-shrink-0">
-                          {t('coach.clients.viewProfile')}
-                        </Link>
+                        {group.some(g => g.clientProfileReachable) && (
+                          <Link to={`/coach/clients/${client.clientProfileId}/profile`}
+                            className="text-xs text-brand font-semibold flex-shrink-0">
+                            {t('coach.clients.viewProfile')}
+                          </Link>
+                        )}
                       </div>
                       <select value={selectedId}
                         onChange={e => setSelectedPackageByClient(prev => ({

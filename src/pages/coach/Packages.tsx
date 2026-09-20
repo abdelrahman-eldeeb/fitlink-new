@@ -7,6 +7,7 @@ import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TextField } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
+import { InPersonPausedNotice } from '../../components/InPersonPausedNotice'
 import { EmptyState } from '../../components/EmptyState'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { PackageClientsList } from '../../components/PackageClientsList'
@@ -153,6 +154,7 @@ export function CoachPackages() {
       <TopHeader title={t('coach.availability.packages')} subtitle={t('coach.packages.subtitle')} />
       <div className="px-5 space-y-4 pb-6">
         {error && <ErrorBanner message={error} />}
+        <InPersonPausedNotice />
 
         {isGymAffiliated && (
           <Card className="bg-surface-tint-1 border border-border-brand-subtle">

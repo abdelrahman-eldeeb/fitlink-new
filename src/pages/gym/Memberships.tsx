@@ -26,11 +26,15 @@ function isMembershipPending(m: GymMembershipPurchaseResponse) {
 
 /** Anyone who bought a membership here is a client of this gym, so their
  *  name doubles as a way into their profile — same page the gym reaches
- *  from Attendance. */
-function ClientProfileLink({ clientProfileId, children }: {
+ *  from Attendance. Not when the server says it would not open: a cash sale
+ *  the gym turned down, or a membership refunded in full, is no purchase
+ *  (owner, 2026-09-18), and the link would only lead to "not found". */
+function ClientProfileLink({ clientProfileId, reachable, children }: {
   clientProfileId: number
+  reachable: boolean | null | undefined
   children: React.ReactNode
 }) {
+  if (!reachable) return <span className="font-semibold text-ink-900">{children}</span>
   return (
     <Link to={`/gym/clients/${clientProfileId}/profile`}
       className="font-semibold text-ink-900 hover:text-brand">
@@ -200,7 +204,7 @@ export function GymMemberships() {
                   <Card key={p.id} className="border-amber-200 bg-amber-50">
                     <p className="font-semibold text-ink-900">{p.tierName}</p>
                     <p className="text-xs text-ink-500 mt-0.5">
-                      <ClientProfileLink clientProfileId={p.clientProfileId}>
+                      <ClientProfileLink clientProfileId={p.clientProfileId} reachable={p.clientProfileReachable}>
                         {p.clientFullName}
                       </ClientProfileLink>
                       {' · '}{fmt.egp(p.pricePaid)} in cash
@@ -339,7 +343,7 @@ export function GymMemberships() {
               {shownActive.map(p => (
                 <Card key={p.id} className="flex justify-between items-center">
                   <div>
-                    <ClientProfileLink clientProfileId={p.clientProfileId}>
+                    <ClientProfileLink clientProfileId={p.clientProfileId} reachable={p.clientProfileReachable}>
                       {p.clientFullName}
                     </ClientProfileLink>
                     <p className="text-xs text-ink-500">
@@ -375,7 +379,8 @@ export function GymMemberships() {
                     return (
                       <Card key={client.id} className="flex justify-between items-center">
                         <div>
-                          <ClientProfileLink clientProfileId={client.clientProfileId}>
+                          <ClientProfileLink clientProfileId={client.clientProfileId}
+                            reachable={client.clientProfileReachable}>
                             {client.clientFullName}
                           </ClientProfileLink>
                           <p className="text-xs text-ink-500">{client.tierName}</p>
@@ -389,7 +394,8 @@ export function GymMemberships() {
                   return (
                     <Card key={client.clientProfileId}>
                       <p className="mb-2">
-                        <ClientProfileLink clientProfileId={client.clientProfileId}>
+                        <ClientProfileLink clientProfileId={client.clientProfileId}
+                          reachable={group.some(g => g.clientProfileReachable)}>
                           {client.clientFullName}
                         </ClientProfileLink>
                       </p>

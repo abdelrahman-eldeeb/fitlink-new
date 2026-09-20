@@ -25,11 +25,14 @@ import { portfolioApi } from '../../api/portfolio'
 import { waitlistApi } from '../../api/waitlist'
 import { ApiError } from '../../api/client'
 import { CertModal } from '../../components/CertModal'
+import { OutstandingDebtModal } from '../../components/OutstandingDebtModal'
+import { isUnpaidFeeError } from '../../lib/blockingErrors'
 import type {
   CoachProfileResponse, AvailabilitySlotResponse, CoachRatingResponse,
   CoachPackageResponse, ClientPackageResponse, PackageRatingResponse, PortfolioPhotoResponse,
 } from '../../types'
 import { deliveryLabelKey, hasOnlineComponent } from '../../lib/packageDelivery'
+import { holdsInPersonPackage } from '../../lib/passes'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 
 type Panel = 'PROFILE' | 'REVIEWS' | 'PACKAGES' | 'BOOK'
@@ -69,6 +72,7 @@ export function ClientCoachDetail() {
   const [buyingPackage, setBuyingPackage] = useState<CoachPackageResponse | null>(null)
   const [packagePayMethod, setPackagePayMethod] = useState<PackagePayMethod>('VISA')
   const [purchasing, setPurchasing] = useState(false)
+  const [feeBlocked, setFeeBlocked] = useState(false)
   const [purchaseError, setPurchaseError] = useState<string | null>(null)
   const [purchaseToast, setPurchaseToast] = useState<string | null>(null)
   const [packagePromo, setPackagePromo] = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
@@ -91,7 +95,12 @@ export function ClientCoachDetail() {
      slot calendar, the portfolio, both review lists and the package catalogue.
      Each region now loads on its own. */
   const coachSection = useSection(
-    () => (coachProfileId ? coachesApi.getById(Number(coachProfileId)) : null),
+    // A suspended or unapproved coach answers a client 404 (Discoverability on
+    // the server), whether the link is old or was never good — worded as such.
+    () => (coachProfileId ? coachesApi.getById(Number(coachProfileId)).catch((err: unknown) => {
+      throw err instanceof ApiError && err.status === 404
+        ? new ApiError(404, t('client.unavailable.coach'), null) : err
+    }) : null),
     [coachProfileId], null as CoachProfileResponse | null, t('gym.coachBookings.loadFailed'),
   )
   const slotsSection = useSection(
@@ -201,6 +210,7 @@ export function ClientCoachDetail() {
       await waitlistApi.joinSlotWaitlist(slot.id, profileId)
       setWaitlistedSlotIds(prev => new Set(prev).add(slot.id))
     } catch (err) {
+      if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
       setSameDayError(err instanceof ApiError ? err.message : t('client.coachDetail.waitlistFailed'))
     } finally {
       setJoiningSlotWaitlistId(null)
@@ -232,6 +242,7 @@ export function ClientCoachDetail() {
       // retry that changes anything — card to cash, a promo code added —
       // would reuse a key whose body no longer matches.
       idempotency.reset()
+      if (isUnpaidFeeError(err)) { setBuyingPackage(null); setFeeBlocked(true); return }
       setPurchaseError(err instanceof ApiError ? err.message : t('client.coachDetail.purchaseFailed'))
     } finally {
       setPurchasing(false)
@@ -276,6 +287,8 @@ export function ClientCoachDetail() {
     p.coachProfileId === id
     && (p.expiresAt == null || new Date(p.expiresAt) > now)
     && (p.sessionsRemaining == null || p.sessionsRemaining > 0))
+  // In person is paused with a suspended gym, except from a package already held.
+  const inPersonClosed = !!coach?.inPersonPaused && !holdsInPersonPackage(ownedPackages, id)
 
   // Combines session and package reviews — both count toward this coach's
   // rating aggregate, so both should be visible here too.
@@ -602,6 +615,13 @@ export function ClientCoachDetail() {
               <p className="font-semibold text-ink-900 mb-3 inline-flex items-center gap-1.5">
                 <ClipboardList className="w-4 h-4 text-brand" /> {t('coach.availability.packages')}
               </p>
+              {/* Owner decision 2026-09-19: the coach's gym is suspended, so
+                  in-person is paused (the server refuses it); online is not. */}
+              {coach.inPersonPaused && (
+                <p className="text-xs text-amber-700 bg-amber-50 rounded-xl px-3 py-2 mb-3">
+                  {t('client.coachDetail.inPersonPausedNote')}
+                </p>
+              )}
               <SectionBody section={packagesSection} rows={2}>
               {packages.length === 0 ? (
                 <p className="text-sm text-ink-500">{t('client.coachDetail.noPackages')}</p>
@@ -609,6 +629,7 @@ export function ClientCoachDetail() {
                 <div className="space-y-2">
                   {packages.map(p => {
                     const alreadyActive = hasActivePackageWithCoach
+                    const paused = !!coach.inPersonPaused && p.deliveryMode !== 'ONLINE'
                     return (
                       <div key={p.id} className="flex justify-between items-center p-3 rounded-xl border border-ink-100">
                         <div>
@@ -628,9 +649,10 @@ export function ClientCoachDetail() {
                             {' · '}{fmt.egp(p.price)}
                           </p>
                         </div>
-                        <Button className="h-11 px-4 text-sm" disabled={alreadyActive}
+                        <Button className="h-11 px-4 text-sm" disabled={alreadyActive || paused}
                           onClick={() => setBuyingPackage(p)}>
-                          {t(alreadyActive ? 'client.packages.active' : 'client.coachDetail.buy')}
+                          {t(alreadyActive ? 'client.packages.active'
+                            : paused ? 'client.coachDetail.unavailable' : 'client.coachDetail.buy')}
                         </Button>
                       </div>
                     )
@@ -649,6 +671,12 @@ export function ClientCoachDetail() {
                 <p className="text-xs text-ink-500 mb-3">
                   This coach requires at least {coach.minNoticeHours} hour{coach.minNoticeHours !== 1 ? 's' : ''} of
                   advance notice for bookings.
+                </p>
+              )}
+
+              {coach.inPersonPaused && (
+                <p className="text-xs text-amber-700 bg-amber-50 rounded-xl px-3 py-2 mb-3">
+                  {t('client.coachDetail.inPersonPausedNote')}
                 </p>
               )}
 
@@ -708,7 +736,11 @@ export function ClientCoachDetail() {
                           </span>
                           {slot.isBooked && <p className="text-xs text-ink-400">{t('client.coachDetail.booked')}</p>}
                         </div>
-                        {slot.isBooked ? (
+                        {inPersonClosed && slot.deliveryMode !== 'ONLINE' ? (
+                          <Button variant="outline" className="h-11 px-4 text-sm" disabled>
+                            {t('client.coachDetail.unavailable')}
+                          </Button>
+                        ) : slot.isBooked ? (
                           <Button variant="outline" className="h-11 px-4 text-sm"
                             disabled={waitlistedSlotIds.has(slot.id) || joiningSlotWaitlistId === slot.id}
                             onClick={() => handleJoinSlotWaitlist(slot)}>
@@ -733,6 +765,7 @@ export function ClientCoachDetail() {
 
         </div>
       </div>
+      <OutstandingDebtModal open={feeBlocked} onDismiss={() => setFeeBlocked(false)} />
     </>
   )
 }

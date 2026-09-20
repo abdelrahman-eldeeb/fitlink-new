@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { ApiError } from '../api/client'
 import { useToast } from '../components/Toast'
 import { schedulesApi } from '../api/schedules'
 import { classIssuesApi } from '../api/classIssues'
@@ -33,6 +35,7 @@ export function useGymClassPrompt(gymId: number | null) {
   const [issueClass, setIssueClass] = useState<ClassScheduleResponse | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const { showToast } = useToast()
+  const { t } = useTranslation()
 
   function reload() {
     if (!gymId) return
@@ -54,10 +57,15 @@ export function useGymClassPrompt(gymId: number | null) {
       await schedulesApi.markCompleted(gymId, classScheduleId)
       markDone(classScheduleId)
       setPromptClass(null)
-      showToast('Class marked as completed')
+      showToast(t('gym.classPrompt.completed'))
       reload()
     } catch (e: any) {
-      showToast(e?.message || 'Could not mark as completed.', 'error')
+      // The gym marks attendance only once the class has ended (owner,
+      // 2026-09-19); the prompt only appears after that, so this is a clock
+      // disagreement between phone and server, said in the user's language.
+      showToast(e instanceof ApiError && e.status === 409 && e.message.startsWith('Attendance can be marked once')
+        ? t('gym.classPrompt.notEnded')
+        : e?.message || t('gym.classPrompt.completeFailed'), 'error')
     } finally {
       setBusyId(null)
     }

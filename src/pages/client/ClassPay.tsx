@@ -8,13 +8,15 @@ import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { PromoCodeField } from '../../components/PromoCodeField'
 import { SkeletonList } from '../../components/Skeleton'
+import { ErrorBanner } from '../../components/Spinner'
 import { useAuth } from '../../context/AuthContext'
 import { schedulesApi } from '../../api/schedules'
 import { gymsApi } from '../../api/gyms'
 import { membershipsApi } from '../../api/memberships'
+import { waitlistApi } from '../../api/waitlist'
 import { ApiError } from '../../api/client'
-import { ErrorModal } from '../../components/ErrorModal'
-import { isUnpaidFeeError, UNPAID_FEE_MODAL } from '../../lib/blockingErrors'
+import { OutstandingDebtModal } from '../../components/OutstandingDebtModal'
+import { isUnpaidFeeError } from '../../lib/blockingErrors'
 import type { ClassScheduleResponse, ClientMembershipResponse, GymResponse } from '../../types'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 
@@ -51,12 +53,20 @@ export function ClientClassPay() {
   const [promo, setPromo]     = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
   /* A live membership at this gym whose tier covers classes. */
   const [membership, setMembership] = useState<ClientMembershipResponse | null>(null)
+  /* Joining the waitlist of a class waiting for a new coach. */
+  const [waitlist, setWaitlist] = useState<'idle' | 'joining' | 'joined'>('idle')
 
   useEffect(() => {
     if (!classScheduleId) return
     schedulesApi.getById(Number(classScheduleId))
       .then(setClassSchedule)
-      .catch(() => setError(t('client.classPay.notFound')))
+      // A class at a suspended or unapproved gym is not found (Discoverability
+      // on the server) — worded as the gym no longer being on FitLink.
+      // A class that finished while waiting for a new coach is plain not found
+      // to anyone who held no place in it (owner, 2026-09-19).
+      .catch((err: unknown) => setError(err instanceof ApiError && err.status === 404
+        && !err.message.startsWith('Class schedule not found')
+        ? t('client.unavailable.gym') : t('client.classPay.notFound')))
     if (gymId) {
       gymsApi.getById(gymId).then(setGym).catch(() => {})
     }
@@ -121,12 +131,74 @@ export function ClientClassPay() {
     }
   }
 
+  async function handleJoinWaitlist() {
+    if (!profileId || !classScheduleId) return
+    setWaitlist('joining'); setError(null)
+    try {
+      await waitlistApi.joinClassWaitlist(Number(classScheduleId), profileId)
+      setWaitlist('joined')
+    } catch (err) {
+      setWaitlist('idle')
+      if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
+      setError(err instanceof ApiError ? err.message : t('client.coachDetail.waitlistFailed'))
+    }
+  }
+
   // Header stays put while the body loads — blanking it takes the back
   // button with it, which strands the user mid-flow.
   if (!classSchedule) return (
     <div>
       <TopHeader title={t('client.classPay.title')} />
-      <div className="px-5 pt-1"><SkeletonList rows={2} /></div>
+      {error
+        ? <div className="px-5 pt-1"><ErrorBanner message={error} /></div>
+        : <div className="px-5 pt-1"><SkeletonList rows={2} /></div>}
+    </div>
+  )
+
+  // Already attended: shown as such, with nothing to pay (owner, 2026-09-19).
+  if (classSchedule.attendedByMe) return (
+    <div>
+      <TopHeader title={t('client.classPay.title')} />
+      <div className="px-5 pt-1 space-y-4">
+        <Card>
+          <Row label={t('penalty.classFallback')} value={classSchedule.className} />
+          <Row label={t('client.classPay.date')} value={fmt.date(classSchedule.classDate, {
+            weekday: 'short', month: 'short', day: 'numeric',
+          })} />
+        </Card>
+        <p className="text-sm font-medium text-brand">{t('client.classAttended.note')}</p>
+      </div>
+    </div>
+  )
+
+  // Its coach was suspended and the gym has not assigned another yet: no
+  // registrations, but its waitlist is open (owner, 2026-09-19). Whoever is on
+  // it is offered a place once it has a coach again.
+  if (classSchedule.needsNewCoach) return (
+    <div>
+      <TopHeader title={t('client.classPay.title')} />
+      <div className="px-5 pt-1 space-y-4">
+        {error && <ErrorBanner message={error} />}
+        <Card>
+          <Row label={t('penalty.classFallback')} value={classSchedule.className} />
+          <Row label={t('client.classPay.date')} value={fmt.date(classSchedule.classDate, {
+            weekday: 'short', month: 'short', day: 'numeric',
+          })} />
+          <Row label={t('client.classPay.time')} value={`${String(classSchedule.startTime).slice(0, 5)} – ${String(classSchedule.endTime).slice(0, 5)}`} />
+          {gym && <Row label={t('client.classPay.gym')} value={gym.businessName} />}
+        </Card>
+        <Card>
+          <p className="font-semibold text-ink-900">{t('client.classPay.coachBeingReplaced')}</p>
+          <p className="text-sm text-ink-600 mt-1">{t('client.classPay.coachBeingReplacedHint')}</p>
+        </Card>
+        <Button fullWidth variant="outline" loading={waitlist === 'joining'}
+          disabled={waitlist !== 'idle'} onClick={handleJoinWaitlist}>
+          {waitlist === 'joined' ? t('client.coachDetail.onWaitlist')
+            : waitlist === 'joining' ? t('client.coachDetail.joining')
+            : t('client.coachDetail.joinWaitlist')}
+        </Button>
+      </div>
+      <OutstandingDebtModal open={feeBlocked} onDismiss={() => setFeeBlocked(false)} />
     </div>
   )
 
@@ -227,13 +299,7 @@ export function ClientClassPay() {
         </Button>
       </div>
 
-      <ErrorModal
-        open={feeBlocked}
-        title={UNPAID_FEE_MODAL.title}
-        message={UNPAID_FEE_MODAL.message}
-        fix={UNPAID_FEE_MODAL.fix}
-        onDismiss={() => setFeeBlocked(false)}
-      />
+      <OutstandingDebtModal open={feeBlocked} onDismiss={() => setFeeBlocked(false)} />
     </div>
   )
 }

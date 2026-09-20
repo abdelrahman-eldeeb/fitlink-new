@@ -11,6 +11,8 @@ import { Skeleton, SkeletonList } from '../../components/Skeleton'
 import { SectionBody } from '../../components/SectionBody'
 import { useSection } from '../../lib/useSection'
 import { coachesApi } from '../../api/coaches'
+import { ApiError } from '../../api/client'
+import { unavailableMessage } from '../../lib/unavailable'
 import { certificationsApi, CertificationResponse } from '../../api/certifications'
 import { portfolioApi } from '../../api/portfolio'
 import { ratingsApi } from '../../api/ratings'
@@ -38,7 +40,12 @@ export function GymCoachDetail() {
      extra round trips, so the identity card now lands on its own and the rest
      fill in behind it. */
   const coachSection = useSection(
-    () => (coachProfileId ? coachesApi.getById(Number(coachProfileId)) : null),
+    // Another gym's coach who is suspended or unapproved is not found; the
+    // gym's own coaches always open (Discoverability).
+    () => (coachProfileId ? coachesApi.getById(Number(coachProfileId)).catch((err: unknown) => {
+      const reason = unavailableMessage(err, 'coach', t)
+      throw reason ? new ApiError(404, reason, null) : err
+    }) : null),
     [coachProfileId], null as CoachProfileResponse | null, t('gym.coachBookings.loadFailed'),
   )
   const certsSection = useSection(

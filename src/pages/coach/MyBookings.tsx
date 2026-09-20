@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { Calendar, Check, Clock } from 'lucide-react'
+import { Calendar, Check, Clock, Phone } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Dialog } from '../../components/Dialog'
@@ -23,6 +23,7 @@ import { coachesApi } from '../../api/coaches'
 import { disputesApi } from '../../api/admin'
 import { CoachMyClasses } from './MyClasses'
 import type { BookingResponse, DisputeResponse } from '../../types'
+import { InPersonPausedNotice } from '../../components/InPersonPausedNotice'
 
 function isPast(str: string)   { return new Date(str) < new Date() }
 function isFuture(str: string) { return new Date(str) > new Date() }
@@ -171,6 +172,7 @@ export function CoachMyBookings() {
   return (
     <div>
       <TopHeader title={t('client.profile.myBookings.title')} showBack={false} />
+      <div className="px-5 mt-3 empty:hidden"><InPersonPausedNotice /></div>
       {/* Make the narrowed view obvious and easy to leave — otherwise an empty
           tab looks like the coach has no bookings at all. */}
       {slotFilterId != null && (
@@ -313,7 +315,12 @@ export function CoachMyBookings() {
                   </p>
                   <p className="text-sm text-ink-700 mt-1">
                     {b.clientFullName}
-                    {b.status !== 'COMPLETED' && b.status !== 'CANCELLED' && !dispute && (
+                    {/* The profile opens once the coach has run a session with
+                        the client or sold them a package — an upcoming booking
+                        alone does not open it (owner, 2026-09-18), so the link
+                        follows the server's answer instead of the status and
+                        never lands on "not found". */}
+                    {b.clientProfileReachable && b.status !== 'CANCELLED' && !dispute && (
                       <>
                         {' · '}
                         <Link to={`/coach/clients/${b.clientProfileId}/profile`} className="text-brand font-semibold">
@@ -322,6 +329,14 @@ export function CoachMyBookings() {
                       </>
                     )}
                   </p>
+                  {/* Sent while the booking is on or done, gone once cancelled. */}
+                  {b.clientPhoneNumber && (
+                    <a href={`tel:${b.clientPhoneNumber}`}
+                      aria-label={t('coach.bookings.callClient', { name: b.clientFullName })}
+                      className="py-1 -my-1 text-xs text-brand font-medium inline-flex items-center gap-1">
+                      <Phone className="w-3.5 h-3.5" /> <span dir="ltr">{b.clientPhoneNumber}</span>
+                    </a>
+                  )}
 
                   {dispute?.resolvedAt && (
                     <div className={`mt-2 rounded-xl p-3 text-xs ${
