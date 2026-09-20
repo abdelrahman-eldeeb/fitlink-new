@@ -1,6 +1,7 @@
 package com.example.fitlink.auth.web;
 
 import com.example.fitlink.auth.model.AuthenticatedUser;
+import com.example.fitlink.user.model.UserRole;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authorization.AuthorizationDecision;
@@ -13,9 +14,12 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * What a suspended coach or gym may still reach (owner decision 2026-09-19):
- * the QR scanner, so their clients' existing packages and memberships can be
- * used, and the handful of calls that make a signed-in screen possible at all.
+ * What a suspended account may still reach. A coach or gym (owner decision
+ * 2026-09-19): the QR scanner, so their clients' existing packages and
+ * memberships can be used, and the handful of calls that make a signed-in
+ * screen possible at all. Every suspended client, coach and gym (2026-09-20):
+ * its suspension appeals. A client gets those calls and no scanner; a
+ * suspended admin is not signed in at all (AuthSessionService).
  *
  * <p>Allowlisted, not blocklisted. SecurityConfig applies {@link #manager()} as
  * its last rule, so every endpoint — including ones written after this — is
@@ -47,14 +51,50 @@ public final class SuspendedAccountAccess {
             // The scanner.
             new String[] {"POST", "/api/qr/verify"});
 
+    /**
+     * Appealing the suspension (owner decision 2026-09-20): every suspended
+     * account that signs in — coach, gym and client — may read its appeals and
+     * their replies, and send one. The reason itself is on account-status.
+     */
+    private static final List<String[]> APPEAL = List.of(
+            new String[] {"GET", "/api/auth/suspension-appeals"},
+            new String[] {"POST", "/api/auth/suspension-appeals"});
+
+    /**
+     * A suspended client signs in only to appeal (owner decision 2026-09-20).
+     * Spelled out rather than derived from {@link #ALLOWED}: that list is the
+     * scanner's, and whatever is added to it for the scanner is not a
+     * client's.
+     */
+    private static final List<String[]> CLIENT_ALLOWED = List.of(
+            new String[] {"GET", "/api/auth/me"},
+            new String[] {"GET", "/api/auth/account-status"},
+            new String[] {"POST", "/api/auth/logout"},
+            new String[] {"POST", "/api/auth/logout-all"},
+            new String[] {"GET", "/api/auth/sessions"});
+
+    /** The coach's and gym's list: {@link #ALLOWED} and {@link #APPEAL}. */
     public static boolean allows(String method, String path) {
-        for (String[] rule : ALLOWED) {
+        return matches(ALLOWED, method, path) || matches(APPEAL, method, path);
+    }
+
+    /** The list for a suspended account of this role. A suspended admin never signs in; nothing for it. */
+    public static boolean allows(UserRole role, String method, String path) {
+        return switch (role) {
+            case COACH, GYM_MANAGER -> allows(method, path);
+            case CLIENT -> matches(CLIENT_ALLOWED, method, path) || matches(APPEAL, method, path);
+            case ADMIN -> false;
+        };
+    }
+
+    private static boolean matches(List<String[]> rules, String method, String path) {
+        for (String[] rule : rules) {
             if (rule[0].equals(method) && MATCHER.match(rule[1], path)) return true;
         }
         return false;
     }
 
-    /** A signed-in account whose status is SUSPENDED (only coaches and gyms get this far). */
+    /** A signed-in account whose status is SUSPENDED (a client, coach or gym — never an admin). */
     public static boolean isSuspended(Authentication authentication) {
         return authentication != null
                 && authentication.getPrincipal() instanceof AuthenticatedUser me
@@ -74,7 +114,8 @@ public final class SuspendedAccountAccess {
             }
             if (!isSuspended(a)) return new AuthorizationDecision(true);
             HttpServletRequest request = context.getRequest();
-            return new AuthorizationDecision(allows(request.getMethod(), request.getRequestURI()));
+            UserRole role = ((AuthenticatedUser) a.getPrincipal()).role();
+            return new AuthorizationDecision(allows(role, request.getMethod(), request.getRequestURI()));
         };
     }
 }

@@ -11,8 +11,9 @@
 -- gym_released_at; class_registrations unique only while not CANCELLED) and
 -- phase_bb (qr_scan_events accepts CLIENT_IN_DEBT), phase_be
 -- (class_schedules.needs_new_coach), phase_bh (qr_scan_events accepts
--- SCANNER_SUSPENDED) and phase_bj (gym_invitations and coach_applications
--- accept WITHDRAWN). It creates 81 tables; CI
+-- SCANNER_SUSPENDED), phase_bj (gym_invitations and coach_applications
+-- accept WITHDRAWN) and phase_bn (users.suspended_at; appeals.suspension_reason,
+-- CLOSED, one PENDING per user). It creates 81 tables; CI
 -- asserts the count after loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
@@ -114,7 +115,9 @@ CREATE TABLE public.appeals (
     status character varying(10) DEFAULT 'PENDING'::character varying NOT NULL,
     admin_notes character varying(500),
     submitted_at timestamp without time zone DEFAULT now() NOT NULL,
-    responded_at timestamp without time zone
+    responded_at timestamp without time zone,
+    suspension_reason character varying(500),
+    CONSTRAINT appeals_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying, 'CLOSED'::character varying])::text[])))
 );
 
 
@@ -2766,6 +2769,7 @@ CREATE TABLE public.users (
     suspended_until timestamp without time zone,
     auto_suspended boolean DEFAULT false NOT NULL,
     report_count integer DEFAULT 0 NOT NULL,
+    suspended_at timestamp without time zone,
     CONSTRAINT users_gender_check CHECK (((gender)::text = ANY ((ARRAY['male'::character varying, 'female'::character varying])::text[]))),
     CONSTRAINT users_role_check CHECK (((role)::text = ANY ((ARRAY['CLIENT'::character varying, 'COACH'::character varying, 'GYM_MANAGER'::character varying, 'ADMIN'::character varying])::text[]))),
     CONSTRAINT users_status_check CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'SUSPENDED'::character varying])::text[])))
@@ -6294,6 +6298,13 @@ CREATE INDEX idx_provider_events_received_at ON public.provider_events USING btr
 --
 
 CREATE INDEX idx_appeals_user_id ON public.appeals USING btree (user_id);
+
+
+--
+-- Name: uq_appeals_one_pending_per_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_appeals_one_pending_per_user ON public.appeals USING btree (user_id) WHERE ((status)::text = 'PENDING'::text);
 
 CREATE INDEX idx_bookings_client_membership_id ON public.bookings USING btree (client_membership_id);
 

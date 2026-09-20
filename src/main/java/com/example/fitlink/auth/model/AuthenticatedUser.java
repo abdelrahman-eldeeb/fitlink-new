@@ -18,16 +18,16 @@ import java.security.Principal;
  * AuthenticatedUser me}. Never accept an id from the request when this can
  * answer the same question.
  *
- * <p>{@code suspended} is true only for a suspended coach or gym manager, the
- * one kind of suspended account that is signed in at all (owner decision
- * 2026-09-19): such a session reaches the short list in
+ * <p>{@code suspended} is true for a suspended client, coach or gym manager —
+ * a suspended admin is not signed in at all (owner decisions 2026-09-19 and
+ * 2026-09-20): such a session reaches the short list for its role in
  * {@code SuspendedAccountAccess} and nothing else.
  */
 public record AuthenticatedUser(Long userId, String email, UserRole role, Long sessionId,
                                 boolean suspended)
         implements Principal {
 
-    /** An account in good standing — every principal but a suspended coach's or gym's. */
+    /** An account in good standing — every principal but a suspended one. */
     public AuthenticatedUser(Long userId, String email, UserRole role, Long sessionId) {
         this(userId, email, role, sessionId, false);
     }

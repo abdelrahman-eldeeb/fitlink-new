@@ -332,16 +332,22 @@ class ObjectBoundaryProbeIT extends IntegrationTestBase {
     // ── suspension ───────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("PROBE: a suspended account's live token stops working immediately")
+    @DisplayName("PROBE: a suspended account's live token loses the app immediately")
     void suspendedTokenDies() {
         Long client = fixtures.client();
         String token = fixtures.tokenForClient(client);
-        int before = get("/api/auth/me", token).status();
+        String app = "/api/users/" + userIdOfClient(client) + "/client-profile";
+        int before = get(app, token).status();
         jdbc.update("UPDATE users SET status='SUSPENDED' WHERE id = ?", userIdOfClient(client));
-        int after = get("/api/auth/me", token).status();
-        System.out.println("PROBE suspended me before " + before + " after " + after);
+        int after = get(app, token).status();
+        // Since 2026-09-20 the token still answers "who am I" and the appeal
+        // calls — that is the whole of a suspended client's session
+        // (SuspensionAppealIT). Everything the app does is gone at once.
+        int me = get("/api/auth/me", token).status();
+        System.out.println("PROBE suspended profile before " + before + " after " + after + " | me " + me);
         assertThat(before).isEqualTo(200);
-        assertThat(after).isEqualTo(401);
+        assertThat(after).isEqualTo(403);
+        assertThat(me).isEqualTo(200);
     }
 
     // ── client directory privacy ─────────────────────────────────────────────
