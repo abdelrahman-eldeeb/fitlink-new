@@ -324,4 +324,33 @@ class SuspendedPackageWorkCarriesOnIT extends IntegrationTestBase {
         // And the rest of the gym's app stays shut.
         assertThat(get("/api/gyms/" + gym, token).status()).isEqualTo(403);
     }
+
+    @Test
+    @DisplayName("a session booked before the package expired still redeems, and takes the session it reserved")
+    void sessionBookedInTimeSurvivesThePackageExpiring() {
+        Long gym = fixtures.gym();
+        Long coach = fixtures.coach();
+        fixtures.affiliate(coach, gym);
+        Long client = fixtures.client();
+        Long clientPackage = buyPackage(client, fixtures.coachPackage(coach, PRICE, PackageDelivery.IN_PERSON));
+        Long booking = book(client, fixtures.slot(coach, 1, DeliveryMode.IN_PERSON, LocalTime.of(9, 0)),
+                "IN_PERSON", clientPackage, null, false);
+        String code = sessionCode(booking);
+        // A counted package, so "took the session it reserved" is observable.
+        jdbc.update("UPDATE client_packages SET sessions_remaining = 4 WHERE id = ?", clientPackage);
+
+        // The package runs out between the booking and the session.
+        jdbc.update("UPDATE client_packages SET expires_at = now() - interval '1 day' WHERE id = ?", clientPackage);
+
+        assertThat(scan(fixtures.tokenForCoach(coach), payloadOf(code)).body())
+                .as("a session the client booked while the package was live is honoured")
+                .contains("\"status\":\"VALID\"");
+        assertThat(credentialStatus(code)).isEqualTo("USED");
+        assertThat(jdbc.queryForObject("SELECT sessions_remaining FROM client_packages WHERE id = ?",
+                Integer.class, clientPackage)).as("and takes the session it had reserved").isEqualTo(3);
+
+        // What the expiry does stop: taking another one on the same package.
+        assertThat(post("/api/users/" + clientUser(client) + "/packages/" + clientPackage + "/pass",
+                fixtures.tokenForClient(client), null, "{}").body()).contains("expired");
+    }
 }
