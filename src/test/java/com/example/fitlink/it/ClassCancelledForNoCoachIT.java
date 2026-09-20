@@ -364,6 +364,46 @@ class ClassCancelledForNoCoachIT extends IntegrationTestBase {
     }
 
     @Test
+    @DisplayName("money sent before the cancellation is refundable too: it comes back off the gym (owner decision 2026-09-20)")
+    void moneyAlreadySentIsClawedBack() throws Exception {
+        Long client = fixtures.client();
+        Long reg = register(client, "VISA");
+        Long payment = paymentOf(reg);
+        // Scanned and sent while the class still had its coach.
+        gymScanned(reg);
+        assertThat(send(payment).status()).as("sent before anything went wrong").isEqualTo(200);
+        BigDecimal gymAfterSend = jdbc.queryForObject(
+                "SELECT credit_balance FROM gyms WHERE id = ?", BigDecimal.class, gym);
+        BigDecimal coachAfterSend = jdbc.queryForObject(
+                "SELECT credit_balance FROM coach_profiles WHERE id = ?", BigDecimal.class, coach);
+        assertThat(gymAfterSend.add(coachAfterSend)).as("both sides were paid, between them the price")
+                .isEqualByComparingTo(PRICE);
+
+        suspendCoach();
+        job.cancelDue(at(8, 0));
+
+        JsonNode row = queueRowFor(reg);
+        assertThat(row).isNotNull();
+        assertThat(row.get("status").asText()).as("admin can see where the money went").isEqualTo("PAID_OUT");
+        assertThat(row.get("refundable").decimalValue()).isEqualByComparingTo(PRICE);
+
+        var refund = refundOne(reg);
+        assertThat(refund.status()).as(refund.body()).isEqualTo(200);
+        assertThat(fixtures.clientBalance(client)).as("the client is made whole").isEqualByComparingTo(PRICE);
+        BigDecimal gymAfterRefund = jdbc.queryForObject(
+                "SELECT credit_balance FROM gyms WHERE id = ?", BigDecimal.class, gym);
+        BigDecimal coachAfterRefund = jdbc.queryForObject(
+                "SELECT credit_balance FROM coach_profiles WHERE id = ?", BigDecimal.class, coach);
+        assertThat(gymAfterRefund.add(coachAfterRefund))
+                .as("taken back off the two who were paid, each its own share")
+                .isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(gymAfterRefund).isEqualByComparingTo(gymAfterSend.subtract(gymAfterSend));
+        assertThat(coachAfterRefund).isEqualByComparingTo(coachAfterSend.subtract(coachAfterSend));
+        assertThat(queueRowFor(reg).get("status").asText()).isEqualTo("REFUNDED");
+        assertThat(refundOne(reg).status()).as("once").isEqualTo(409);
+    }
+
+    @Test
     @DisplayName("a place of a class not cancelled for no coach is not this queue's to refund")
     void onlyNoCoachCancellations() {
         Long reg = register(fixtures.client(), "VISA");

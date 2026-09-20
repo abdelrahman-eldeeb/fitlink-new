@@ -86,13 +86,13 @@ public class ClassNoCoachRefundService {
                 participantRow(reg, paymentRepository.findByClassRegistrationId(reg.getId()))
                         .ifPresent(participants::add);
             }
-            List<ParticipantRefundResponse> held = participants.stream()
-                    .filter(p -> HELD.equals(p.status())).toList();
+            List<ParticipantRefundResponse> owed = participants.stream()
+                    .filter(p -> !REFUNDED.equals(p.status()) && p.refundable().signum() > 0).toList();
             rows.add(new CancelledClassResponse(schedule.getId(), schedule.getClassName(),
                     schedule.getClassDate(), schedule.getStartTime(), schedule.getEndTime(),
                     schedule.getGym().getId(), schedule.getGym().getBusinessName(),
-                    schedule.getCancelledNoCoachAt(), held.size(),
-                    held.stream().map(ParticipantRefundResponse::refundable).reduce(BigDecimal.ZERO, BigDecimal::add),
+                    schedule.getCancelledNoCoachAt(), owed.size(),
+                    owed.stream().map(ParticipantRefundResponse::refundable).reduce(BigDecimal.ZERO, BigDecimal::add),
                     participants));
         }
         rows.sort(Comparator.comparing((CancelledClassResponse r) -> r.refundableCount() == 0));
@@ -112,8 +112,7 @@ public class ClassNoCoachRefundService {
             throw new ConflictException("This place has already been refunded.");
         }
         if (!refundable(payment)) {
-            throw new ConflictException("This money already left admin credit before the class was cancelled, "
-                    + "so it can't be refunded here. Use a dispute.");
+            throw new ConflictException("Nothing on this place can be refunded.");
         }
         refundLocked(reg, adminUserId);
         return participantRow(reg, Optional.of(payment)).orElseThrow();
@@ -162,22 +161,32 @@ public class ClassNoCoachRefundService {
         return refund;
     }
 
-    /** Still wholly in admin credit: nothing sent, nothing refunded. */
+    /**
+     * Anything still standing on the payment can come back (owner decision
+     * 2026-09-20: all of it goes through admin). Where it comes from is
+     * reverseSplit's business — escrow for a share still held, the coach's or
+     * the gym's own credit for one already sent or handed over in cash.
+     */
     private static boolean refundable(Payment p) {
-        return p.getStatus() == PaymentStatus.COMPLETED
-                && p.getSettlementStatus() == SettlementStatus.HELD
-                && p.getCoachReleasedAt() == null
-                && p.getGymReleasedAt() == null
-                && held(p).signum() > 0;
+        return p.getStatus() == PaymentStatus.COMPLETED && shares(p).signum() > 0;
     }
 
-    private static BigDecimal held(Payment p) {
+    /** Still in admin credit rather than in a party's balance. */
+    private static boolean stillHeld(Payment p) {
+        return p.getSettlementStatus() == SettlementStatus.HELD
+                && p.getCoachReleasedAt() == null
+                && p.getGymReleasedAt() == null;
+    }
+
+    /** What the two sides hold between them — what a full refund gives back. */
+    private static BigDecimal shares(Payment p) {
         return nz(p.getCoachPayoutAmount()).add(nz(p.getGymPayoutAmount()));
     }
 
     /**
      * A place is shown when it has money on it that concerns this queue:
-     * held (refundable), refunded here, or paid out before the cancellation.
+     * held, refunded here, or paid out before the cancellation — the last two
+     * both refundable.
      * A place with no payment, or refunded some other way (an early client
      * cancel), is not shown.
      */
@@ -186,12 +195,12 @@ public class ClassNoCoachRefundService {
         Payment p = payment.get();
         String status;
         if (reg.getNoCoachRefundedAt() != null) status = REFUNDED;
-        else if (refundable(p)) status = HELD;
+        else if (refundable(p)) status = stillHeld(p) ? HELD : PAID_OUT;
         else if (p.getStatus() == PaymentStatus.COMPLETED) status = PAID_OUT;
         else return Optional.empty();
         return Optional.of(new ParticipantRefundResponse(reg.getId(), p.getId(), reg.getClient().getId(),
                 reg.getClient().getUser().getFullName(), reg.getPaymentMethod().name(), nz(p.getAmount()),
-                HELD.equals(status) ? held(p) : BigDecimal.ZERO, status, reg.getNoCoachRefundedAt()));
+                REFUNDED.equals(status) ? BigDecimal.ZERO : shares(p), status, reg.getNoCoachRefundedAt()));
     }
 
     private List<ClassRegistration> registrations(Long classScheduleId) {

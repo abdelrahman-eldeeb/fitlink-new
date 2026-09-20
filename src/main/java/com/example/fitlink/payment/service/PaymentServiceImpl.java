@@ -57,6 +57,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final BookingRepository bookingRepository;
     private final PromoRedemptionService promoRedemptionService;
     private final EarningsCreditService earningsCreditService;
+    private final com.example.fitlink.user.repository.CoachProfileRepository coachProfileRepository;
     private final AuditLog auditLog;
 
     @Override
@@ -207,7 +208,7 @@ public class PaymentServiceImpl implements PaymentService {
                     // the coach's affiliation — the same asymmetry the credit
                     // side has.
                     ClassSchedule schedule = p.getClassRegistration().getClassSchedule();
-                    return reverseSplit(p, schedule.getCoachProfile(), schedule.getGym(),
+                    return reverseSplit(p, coachToRefund(schedule), schedule.getGym(),
                             percentage, REASON_CLASS_REFUND);
                 })
                 .orElse(BigDecimal.ZERO);
@@ -606,6 +607,18 @@ public class PaymentServiceImpl implements PaymentService {
                 "percentage", percentage, "reason", reason,
                 "settlement", payment.getSettlementStatus());
         return clientRefund;
+    }
+
+    /**
+     * Who the coach's share comes back off. Normally the class's coach, but a
+     * suspension takes a coach off their classes (phase_bm), and a share
+     * already sent is in that coach's balance however the class stands now —
+     * so the marker the suspension left is the payee when the seat is empty.
+     */
+    private CoachProfile coachToRefund(ClassSchedule schedule) {
+        if (schedule.getCoachProfile() != null) return schedule.getCoachProfile();
+        if (schedule.getUnassignedSuspendedCoachId() == null) return null;
+        return coachProfileRepository.findById(schedule.getUnassignedSuspendedCoachId()).orElse(null);
     }
 
     /** {@code percentage}% of an amount, to the piastre. */

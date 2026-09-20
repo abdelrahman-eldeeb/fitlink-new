@@ -29,11 +29,12 @@ public final class NoCoachCancellationDtos {
     /**
      * One place with money on it.
      *
-     * <p>{@code status}: {@code HELD} — in admin credit, refundable here, for
-     * {@code refundable}; {@code REFUNDED} — refunded from this queue at
-     * {@code refundedAt}; {@code PAID_OUT} — the money already left admin
-     * credit before the class was cancelled (sent, or cash handed to the gym),
-     * so it is not this queue's to take back: a dispute is.
+     * <p>{@code status}: {@code HELD} — still in admin credit; {@code PAID_OUT}
+     * — already left it before the class was cancelled (sent, or cash handed to
+     * the gym), so refunding it takes the money back off the coach and the gym
+     * (owner decision 2026-09-20: admin may refund either way); {@code REFUNDED}
+     * — refunded from this queue at {@code refundedAt}. {@code refundable} is
+     * what a refund would put back in the client's credit, whichever it is.
      */
     public record ParticipantRefundResponse(
             Long registrationId,
