@@ -15,6 +15,8 @@
 -- accept WITHDRAWN) and phase_bm (suspension restore markers on gym_positions,
 -- gym_invitations, coach_applications, class_schedules; uq_gym_invitation a
 -- partial unique index ignoring WITHDRAWN). It creates 81 tables; CI
+-- accept WITHDRAWN) and phase_bl (class_schedules.cancelled_no_coach_at,
+-- class_registrations.no_coach_refunded_at). It creates 81 tables; CI
 -- asserts the count after loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
@@ -317,6 +319,7 @@ CREATE TABLE public.class_registrations (
     payment_confirmation_status character varying(10) DEFAULT 'CONFIRMED'::character varying NOT NULL,
     client_membership_id bigint,
     price_egp numeric(10,2),
+    no_coach_refunded_at timestamp without time zone,
     CONSTRAINT chk_class_reg_membership_shape CHECK ((((payment_method)::text = 'MEMBERSHIP'::text) = (client_membership_id IS NOT NULL))),
     CONSTRAINT chk_class_reg_payment_confirmation CHECK (((payment_confirmation_status)::text = ANY ((ARRAY['PENDING'::character varying, 'CONFIRMED'::character varying, 'REJECTED'::character varying])::text[]))),
     CONSTRAINT chk_class_reg_payment_method CHECK (((payment_method)::text = ANY ((ARRAY['VISA'::character varying, 'CASH'::character varying, 'MEMBERSHIP'::character varying])::text[]))),
@@ -365,10 +368,12 @@ CREATE TABLE public.class_schedules (
     coach_assignment_status character varying(10),
     needs_new_coach boolean DEFAULT false NOT NULL,
     unassigned_suspended_coach_id bigint,
+    cancelled_no_coach_at timestamp without time zone,
     CONSTRAINT chk_class_schedules_slots CHECK ((available_slots <= total_slots)),
     CONSTRAINT chk_class_schedules_time CHECK ((end_time > start_time)),
     CONSTRAINT ck_class_schedules_assignment_pairing CHECK ((((coach_profile_id IS NULL) AND (coach_assignment_status IS NULL)) OR ((coach_profile_id IS NOT NULL) AND (coach_assignment_status IS NOT NULL)))),
     CONSTRAINT ck_class_schedules_needs_new_coach CHECK (((NOT needs_new_coach) OR (coach_profile_id IS NULL))),
+    CONSTRAINT ck_class_schedules_cancelled_no_coach CHECK (((cancelled_no_coach_at IS NULL) OR ((NOT is_active) AND needs_new_coach))),
     CONSTRAINT ck_class_schedules_assignment_status CHECK (((coach_assignment_status IS NULL) OR ((coach_assignment_status)::text = ANY ((ARRAY['PENDING'::character varying, 'ACCEPTED'::character varying])::text[])))),
     CONSTRAINT class_schedules_available_slots_check CHECK ((available_slots >= 0)),
     CONSTRAINT class_schedules_total_slots_check CHECK ((total_slots > 0))
@@ -4428,6 +4433,10 @@ CREATE INDEX idx_class_schedules_unassigned_suspended_coach_id ON public.class_s
 --
 
 CREATE UNIQUE INDEX uq_gym_invitation ON public.gym_invitations USING btree (gym_id, coach_profile_id, position_id) WHERE ((status)::text <> 'WITHDRAWN'::text);
+-- Name: ix_class_schedules_awaiting_coach; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_class_schedules_awaiting_coach ON public.class_schedules USING btree (class_date, start_time) WHERE (needs_new_coach AND is_active);
 
 
 --

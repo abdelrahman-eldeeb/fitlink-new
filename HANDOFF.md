@@ -110,6 +110,18 @@ local `deeebb` / `fitlink_it` needs `phase_ar`, `phase_as` and `phase_at`
 
 ### What was built last (read these before touching QR or money)
 
+- **A class waiting for a new coach is listed; still coachless at start − 2h
+  it is cancelled** (owner decision 2026-09-20). Client feed and gym
+  timetable show it marked "coach being replaced" (waitlist only).
+  `ClassNoCoachCancellationScheduler` (5 min, SchedulerLock) cancels it at
+  start − 2h — or on the next run if flagged later, even once started; not
+  once ended; not if reassigned — closes the waitlist, tells clients, waitlist
+  and gym, and **moves no money**: held payments are unsendable and wait in
+  Admin → **Classes cancelled for no coach** for a per-place or bulk refund
+  (`ClassNoCoachRefundService`). A cancelled class can never take a coach.
+  **`phase_bl`** — applied to `deeebb` and `fitlink_it`.
+  `ClassCancelledForNoCoachIT`; SECURITY-QR.md "A class without its coach
+  pays nobody".
 - **Suspended coach or gym: the scanner and nothing else** (owner decision
   2026-09-19). A suspended COACH / GYM_MANAGER signs in (client and admin still
   do not); the principal is marked suspended and `SecurityConfig`'s last rule

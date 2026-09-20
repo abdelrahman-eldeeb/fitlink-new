@@ -100,6 +100,9 @@ public final class SuspensionGate {
      *  assigns another one (ClassSchedule.needsNewCoach). Its waitlist stays
      *  open (owner decision 2026-09-19; WaitlistServiceImpl). */
     public static void requireStaffed(ClassSchedule schedule) {
+        if (schedule.getCancelledNoCoachAt() != null) {
+            throw new ConflictException("This class was cancelled because the gym had no coach for it.");
+        }
         if (Boolean.TRUE.equals(schedule.getNeedsNewCoach())) {
             throw new ConflictException("This class is waiting for the gym to assign a new coach, so it "
                     + "isn't taking registrations right now. Join the waitlist to be offered a place "

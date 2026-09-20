@@ -53,8 +53,8 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
      * Deactivated classes are excluded here rather than filtered afterwards: a
      * cancelled class is not something to advertise, and paging a list that is
      * later thinned client-side gives the wrong count. So are an unapproved
-     * or suspended gym's (Discoverability), and a class taken off a suspended
-     * coach that still waits for a new one (phase_be).
+     * or suspended gym's (Discoverability). A class taken off a suspended
+     * coach is listed, marked needsNewCoach (owner decision 2026-09-20).
      */
     @Query("""
             SELECT cs FROM ClassSchedule cs
@@ -63,7 +63,6 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
               AND cs.isActive = true
               AND cs.gym.approvalStatus = 'APPROVED'
               AND cs.gym.manager.status <> 'SUSPENDED'
-              AND cs.needsNewCoach = false
             ORDER BY cs.classDate ASC, cs.startTime ASC
             """)
     List<ClassSchedule> findUpcomingAcrossGyms(@Param("fromDate") LocalDate fromDate,
@@ -77,6 +76,42 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
             ORDER BY cs.classDate DESC, cs.startTime DESC
             """)
     List<ClassSchedule> findByCoachProfileId(@Param("coachProfileId") Long coachProfileId);
+
+    /** The class row, locked: the no-coach cancellation and a gym assigning a
+     *  coach decide on it one at a time (phase_bl). */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT cs FROM ClassSchedule cs WHERE cs.id = :id")
+    java.util.Optional<ClassSchedule> findByIdForUpdate(@Param("id") Long id);
+
+    /**
+     * Classes still waiting for a new coach whose start is at or before
+     * {@code cutoff} (start − 2h has come) and that have not ended by
+     * {@code now} — what ClassNoCoachCancellationScheduler cancels. A class
+     * that already ended is history and is left alone.
+     */
+    @Query("""
+            SELECT cs.id FROM ClassSchedule cs
+            WHERE cs.needsNewCoach = true
+              AND cs.isActive = true
+              AND cs.cancelledNoCoachAt IS NULL
+              AND (cs.classDate < :cutoffDate
+                   OR (cs.classDate = :cutoffDate AND cs.startTime <= :cutoffTime))
+              AND (cs.classDate > :nowDate
+                   OR (cs.classDate = :nowDate AND cs.endTime > :nowTime))
+            ORDER BY cs.classDate ASC, cs.startTime ASC
+            """)
+    List<Long> findIdsStillWithoutCoachStartingBy(@Param("cutoffDate") LocalDate cutoffDate,
+                                                  @Param("cutoffTime") LocalTime cutoffTime,
+                                                  @Param("nowDate") LocalDate nowDate,
+                                                  @Param("nowTime") LocalTime nowTime);
+
+    /** Every class the job cancelled for having no coach, latest first. */
+    @Query("""
+            SELECT cs FROM ClassSchedule cs JOIN FETCH cs.gym
+            WHERE cs.cancelledNoCoachAt IS NOT NULL
+            ORDER BY cs.cancelledNoCoachAt DESC
+            """)
+    List<ClassSchedule> findCancelledForNoCoach();
 
     /** A coach's classes that have not started yet, soonest first — what a
      *  suspension takes off them. */
