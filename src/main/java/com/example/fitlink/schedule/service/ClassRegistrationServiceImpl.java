@@ -84,6 +84,11 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         SuspensionGate.requireSellable(classSchedule.getGym());
         // Nor while it waits for a new coach after its own was suspended.
         SuspensionGate.requireStaffed(classSchedule);
+        // Nor once the gym has called the class off: the waitlist has refused a
+        // cancelled class all along, and this path never did.
+        if (!Boolean.TRUE.equals(classSchedule.getIsActive())) {
+            throw new ConflictException("This class was cancelled.");
+        }
 
         // Only a live row can come back here: a CANCELLED place is history and
         // is left alone (a new place is a new row). A FULL row is just a failed

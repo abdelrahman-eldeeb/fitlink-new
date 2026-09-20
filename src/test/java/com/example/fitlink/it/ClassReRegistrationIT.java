@@ -203,4 +203,19 @@ class ClassReRegistrationIT extends IntegrationTestBase {
                 String.class, first, second)).containsExactly("REFUNDED", "REFUNDED");
         assertThat(fixtures.platformBalance()).isEqualByComparingTo(BigDecimal.ZERO);
     }
+
+    @Test
+    @DisplayName("A class the gym called off takes no new registrations")
+    void aCancelledClassTakesNoRegistrations() {
+        Long gym = fixtures.gym();
+        Long classId = fixtures.classSchedule(gym, 5);
+        Long client = fixtures.client();
+
+        jdbc.update("UPDATE class_schedules SET is_active = false WHERE id = ?", classId);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> register(classId, client, null))
+                .hasMessageContaining("cancelled");
+        assertThat(payments(classId, client)).as("no money taken for a cancelled class").isEmpty();
+        assertThat(availableSlots(classId)).isEqualTo(5);
+    }
 }
