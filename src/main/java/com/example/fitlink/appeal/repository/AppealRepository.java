@@ -21,6 +21,16 @@ public interface AppealRepository extends JpaRepository<Appeal, Long> {
             + "AND a.status = com.example.fitlink.appeal.model.AppealStatus.PENDING")
     Optional<Appeal> findPendingByUserId(@Param("userId") Long userId);
 
+    /**
+     * Has this account already appealed the suspension it is serving now? One
+     * appeal per suspension (owner decision 2026-09-20), so a rejection is the
+     * end of it — until a later suspension, which is a new {@code since}. The
+     * caller passes the epoch for an account suspended before suspendedAt was
+     * recorded: any appeal it ever sent was against that suspension.
+     */
+    @Query("SELECT COUNT(a) > 0 FROM Appeal a WHERE a.user.id = :userId AND a.submittedAt >= :since")
+    boolean existsForUserSince(@Param("userId") Long userId, @Param("since") LocalDateTime since);
+
     /** The admin queue, oldest first, with the account it concerns. */
     @Query("SELECT a FROM Appeal a JOIN FETCH a.user "
             + "WHERE a.status = com.example.fitlink.appeal.model.AppealStatus.PENDING "

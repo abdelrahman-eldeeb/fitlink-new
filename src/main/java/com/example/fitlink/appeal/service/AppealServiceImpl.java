@@ -45,6 +45,15 @@ public class AppealServiceImpl implements AppealService {
         if (appealRepository.findPendingByUserId(userId).isPresent()) {
             throw new ConflictException("You already have an appeal waiting for review.");
         }
+        // One appeal per suspension (owner decision 2026-09-20): a decided
+        // appeal ends it, and only a later suspension — with a later
+        // suspendedAt — opens another. Suspensions from before suspendedAt
+        // existed have none, so any earlier appeal at all counts as theirs.
+        LocalDateTime since = user.getSuspendedAt() == null
+                ? LocalDateTime.of(1970, 1, 1, 0, 0) : user.getSuspendedAt();
+        if (appealRepository.existsForUserSince(userId, since)) {
+            throw new ConflictException("You have already appealed this suspension, and it was reviewed.");
+        }
         try {
             Appeal appeal = appealRepository.saveAndFlush(Appeal.builder()
                     .user(user)

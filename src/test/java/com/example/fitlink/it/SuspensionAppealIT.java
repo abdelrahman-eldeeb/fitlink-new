@@ -272,11 +272,37 @@ class SuspensionAppealIT extends IntegrationTestBase {
         assertThat(mine.body()).contains("\"status\":\"REJECTED\"")
                 .contains("\"adminNotes\":\"The reports were verified\"");
 
+        // One appeal per suspension (owner decision 2026-09-20): rejected is the
+        // end of it.
         HttpReply again = appeal(token, "New evidence");
-        assertThat(again.status()).as(again.body()).isEqualTo(201);
-        // The queue shows the earlier one as history.
+        assertThat(again.status()).as(again.body()).isEqualTo(409);
+        assertThat(again.body()).contains("already appealed");
+    }
+
+    @Test
+    @DisplayName("one appeal per suspension: a later suspension may be appealed again, and the queue shows the earlier one")
+    void aLaterSuspensionMayBeAppealed() {
+        String admin = fixtures.adminToken();
+        Long coach = fixtures.coach();
+        Long user = coachUser(coach);
+        suspend(admin, user, "First reason");
+        String token = fixtures.tokenForCoach(coach);
+        long first = id(appeal(token, "Please, the first time").body());
+        assertThat(patch(QUEUE + "/" + first + "/respond", admin,
+                "{\"decision\":\"REJECTED\",\"adminNotes\":\"The reports were verified\"}").status()).isEqualTo(200);
+
+        // Serve it out, then be suspended again: a new suspension, a new appeal.
+        assertThat(patch("/api/admin/users/" + user + "/status", admin,
+                "{\"status\":\"ACTIVE\"}").status()).isEqualTo(200);
+        suspend(admin, user, "Second reason");
+        String after = fixtures.tokenForCoach(coach);
+
+        HttpReply second = appeal(after, "This one is different");
+        assertThat(second.status()).as(second.body()).isEqualTo(201);
+        assertThat(second.body()).contains("Second reason");
+
         HttpReply queue = get(QUEUE, admin);
-        assertThat(queue.body()).contains("\"text\":\"New evidence\"").contains("\"history\":[{")
+        assertThat(queue.body()).contains("\"text\":\"This one is different\"").contains("\"history\":[{")
                 .contains("The reports were verified");
     }
 
