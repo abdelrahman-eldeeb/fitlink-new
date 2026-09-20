@@ -593,12 +593,18 @@ public class PaymentServiceImpl implements PaymentService {
         // refund comes back off them; the part still held comes out of escrow.
         if (payment.getSettlementStatus() == SettlementStatus.HELD) {
             BigDecimal fromEscrow = BigDecimal.ZERO;
-            if (payment.getCoachReleasedAt() != null) earningsCreditService.debitCoach(coach, coachShare, reason);
-            else fromEscrow = fromEscrow.add(coachShare);
-            if (payment.getGymReleasedAt() != null) earningsCreditService.debitGym(gym, gymShare, reason);
-            else fromEscrow = fromEscrow.add(gymShare);
+            if (payment.getCoachReleasedAt() != null) {
+                requirePayee(coach, coachShare, "coach", payment);
+                earningsCreditService.debitCoach(coach, coachShare, reason);
+            } else fromEscrow = fromEscrow.add(coachShare);
+            if (payment.getGymReleasedAt() != null) {
+                requirePayee(gym, gymShare, "gym", payment);
+                earningsCreditService.debitGym(gym, gymShare, reason);
+            } else fromEscrow = fromEscrow.add(gymShare);
             earningsCreditService.debitPlatform(fromEscrow, reason);
         } else {
+            requirePayee(coach, coachShare, "coach", payment);
+            requirePayee(gym, gymShare, "gym", payment);
             earningsCreditService.debitCoach(coach, coachShare, reason);
             earningsCreditService.debitGym(gym, gymShare, reason);
         }
@@ -607,6 +613,19 @@ public class PaymentServiceImpl implements PaymentService {
                 "percentage", percentage, "reason", reason,
                 "settlement", payment.getSettlementStatus());
         return clientRefund;
+    }
+
+    /**
+     * A share that already left escrow is in somebody's balance, so a refund of
+     * it has to come back off them. debitCoach/debitGym treat a null party as
+     * "nobody was owed anything" and quietly do nothing, which for money
+     * already paid out would credit the client out of thin air — so a payee we
+     * cannot name is a refusal, not a no-op.
+     */
+    private static void requirePayee(Object payee, BigDecimal share, String who, Payment payment) {
+        if (payee != null || share == null || share.signum() <= 0) return;
+        throw new ConflictException("This payment's " + who + " share was already paid out and the "
+                + who + " it went to can no longer be identified, so it cannot be refunded here.");
     }
 
     /**

@@ -338,13 +338,22 @@ public class SuspensionCascadeService {
      * (active, not started) and at a gym they still coach for, which is what
      * assigning it would require. Otherwise the gym stays in charge and the
      * class keeps waiting. Either way the marker is cleared: decided once, per
-     * suspension.
+     * suspension — unless the class was cancelled for having no coach, where
+     * it stays as the record of who holds its money.
      */
     private void restoreClasses(CoachProfile coach) {
         LocalDateTime now = LocalDateTime.now();
         String coachName = String.valueOf(coach.getUser().getFullName());
         for (ClassSchedule schedule : classScheduleRepository.findByUnassignedSuspendedCoachId(coach.getId())) {
-            schedule.setUnassignedSuspendedCoachId(null);
+            // A class already cancelled for having no coach can never be given
+            // back (inactive, and assignCoach refuses it), so the marker has no
+            // restoring left to do — but it is the only record of the coach
+            // whose share was paid out, which admin may still refund off them
+            // (PaymentServiceImpl.coachToRefund). Clearing it would refund the
+            // client off nobody.
+            if (schedule.getCancelledNoCoachAt() == null) {
+                schedule.setUnassignedSuspendedCoachId(null);
+            }
             boolean giveBack = Boolean.TRUE.equals(schedule.getNeedsNewCoach())
                     && schedule.getCoachProfile() == null
                     && Boolean.TRUE.equals(schedule.getIsActive())

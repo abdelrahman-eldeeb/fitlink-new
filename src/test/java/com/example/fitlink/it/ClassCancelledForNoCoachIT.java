@@ -404,6 +404,42 @@ class ClassCancelledForNoCoachIT extends IntegrationTestBase {
     }
 
     @Test
+    @DisplayName("sent, then the coach is reinstated: the refund still comes off the coach, and no money is invented")
+    void clawBackSurvivesReinstatement() throws Exception {
+        Long client = fixtures.client();
+        Long reg = register(client, "VISA");
+        Long payment = paymentOf(reg);
+        gymScanned(reg);
+        assertThat(send(payment).status()).isEqualTo(200);
+        suspendCoach();
+        job.cancelDue(at(8, 0));
+
+        // The coach serves their suspension and comes back; the class stays
+        // cancelled, but their share of it is still in their balance.
+        Long coachUser = jdbc.queryForObject(
+                "SELECT user_id FROM coach_profiles WHERE id = ?", Long.class, coach);
+        assertThat(patch("/api/admin/users/" + coachUser + "/status", fixtures.adminToken(),
+                "{\"status\":\"ACTIVE\"}").status()).isEqualTo(200);
+
+        BigDecimal before = ledger();
+        var refund = refundOne(reg);
+        assertThat(refund.status()).as(refund.body()).isEqualTo(200);
+        assertThat(fixtures.clientBalance(client)).isEqualByComparingTo(PRICE);
+        assertThat(ledger()).as("every piastre the client got came off somebody")
+                .isEqualByComparingTo(before);
+    }
+
+    /** Client + coach + gym + escrow. A refund moves money between them; it never makes any. */
+    private BigDecimal ledger() {
+        BigDecimal parties = jdbc.queryForObject("""
+                SELECT (SELECT COALESCE(SUM(credit_balance), 0) FROM client_profiles)
+                     + (SELECT COALESCE(SUM(credit_balance), 0) FROM coach_profiles)
+                     + (SELECT COALESCE(SUM(credit_balance), 0) FROM gyms)
+                """, BigDecimal.class);
+        return parties.add(fixtures.platformBalance());
+    }
+
+    @Test
     @DisplayName("a place of a class not cancelled for no coach is not this queue's to refund")
     void onlyNoCoachCancellations() {
         Long reg = register(fixtures.client(), "VISA");
