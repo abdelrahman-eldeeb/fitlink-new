@@ -245,8 +245,11 @@ public class QrCredentialService {
         // six cancel paths revokes it — and that code now lives until the session
         // would have ended. Refused here, once, for all of them.
         if (subjectCancelled(credential)) {
-            return new Verification(QrScanOutcome.REVOKED, credential,
-                    "The " + credential.getPurpose().name().toLowerCase() + " was cancelled");
+            boolean noShow = credential.getBooking() != null
+                    && credential.getBooking().getStatus() == com.example.fitlink.booking.model.BookingStatus.NO_SHOW;
+            return new Verification(QrScanOutcome.REVOKED, credential, noShow
+                    ? "The session was marked as a no-show"
+                    : "The " + credential.getPurpose().name().toLowerCase() + " was cancelled");
         }
         // A rotating pass works only while the device that drew it is still
         // signed in. A copy forwarded anywhere is refused the moment that
@@ -511,14 +514,18 @@ public class QrCredentialService {
     }
 
     /**
-     * Whether the booking or class place this code settles has been cancelled.
-     * Reads lazy associations, so call it inside a transaction.
+     * Whether the booking or class place this code settles has been cancelled —
+     * or, for a session, marked a no-show, which is just as final: neither may
+     * become ATTENDED by a scan (BookingLifecycleStatus). Reads lazy
+     * associations, so call it inside a transaction.
      */
     public static boolean subjectCancelled(QrCredential credential) {
         return switch (credential.getPurpose()) {
             case SESSION -> credential.getBooking() != null
-                    && credential.getBooking().getStatus()
-                            == com.example.fitlink.booking.model.BookingStatus.CANCELLED;
+                    && (credential.getBooking().getStatus()
+                            == com.example.fitlink.booking.model.BookingStatus.CANCELLED
+                        || credential.getBooking().getStatus()
+                            == com.example.fitlink.booking.model.BookingStatus.NO_SHOW);
             case CLASS -> credential.getClassRegistration() != null
                     && credential.getClassRegistration().getStatus()
                             == com.example.fitlink.schedule.model.RegistrationStatus.CANCELLED;

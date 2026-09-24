@@ -89,6 +89,13 @@ public class ClientProfile {
     @Builder.Default
     private Integer loyaltyPoints = 0;
 
+    /** One per booking an admin marked NO_SHOW — the client counterpart of
+     *  CoachProfile.cancellationStrikes (owner decision 2026-09-23). Taken back
+     *  if the admin corrects that booking out of NO_SHOW. */
+    @Column(name = "no_show_strikes", nullable = false)
+    @Builder.Default
+    private Integer noShowStrikes = 0;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

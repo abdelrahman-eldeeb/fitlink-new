@@ -103,15 +103,15 @@ public class BookingController {
     }
 
     /**
-     * Marks a session done. Coach-only — clients no longer self-complete.
+     * The coach's "Mark as completed": ATTENDED -> COMPLETED. Coach-only —
+     * clients never complete — and only for a session whose QR was scanned
+     * (BookingServiceImpl.completeBookingAsCoach). Pressed twice, the second
+     * answers with the completed booking and changes nothing.
      *
      * <p>This had no ownership check at all, and completion is not a neutral
-     * act: it consumes a package credit and can charge the coach for a missing
-     * online plan. {@code completedBy} was a free string from the body, so a
-     * caller could also stamp "SYSTEM" on a manual completion and make it read
-     * as the auto-completion sweep. Nothing legitimate does that over HTTP —
-     * {@code BookingAutoCompletionScheduler} calls the service directly — so
-     * the value is pinned here rather than accepted.
+     * act: it can charge the coach for a missing online plan.
+     * {@code completedBy} was a free string from the body, so it is pinned
+     * here rather than accepted.
      */
     @PatchMapping("/{bookingId}/complete")
     public ResponseEntity<BookingResponse> complete(
@@ -119,9 +119,10 @@ public class BookingController {
             @Valid @RequestBody(required = false) CompleteBookingRequest request) {
         Long actingCoach = sessionOwnership.requireOwnCoachProfile(null);
         // null only for an admin, who has no coach profile to act as and keeps
-        // the explicit-addressing bypass they have everywhere else.
+        // the explicit-addressing bypass they have everywhere else. Stamped as
+        // theirs; the admin booking screen is the usual way (AdminBookingService).
         return ResponseEntity.ok(actingCoach == null
-                ? bookingService.completeBooking(bookingId, "COACH")
+                ? bookingService.completeBooking(bookingId, "ADMIN")
                 : bookingService.completeBookingAsCoach(bookingId, actingCoach));
     }
 

@@ -11,11 +11,14 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * Same logic as BookingAutoCompletionScheduler, applied to class
- * registrations: a client who never confirms attendance shouldn't block
+ * Class registrations only: a client who never confirms attendance shouldn't block
  * the gym's own rating step forever - if a registration is still
  * REGISTERED 30 minutes after the class ended, the system marks it
  * attended on the client's behalf.
+ *
+ * <p>Session bookings no longer have a counterpart. Their end time completes
+ * nothing — a session is COMPLETED only when its coach marks it (owner
+ * decision 2026-09-23, BookingLifecycleStatus).
  */
 @Component
 @RequiredArgsConstructor

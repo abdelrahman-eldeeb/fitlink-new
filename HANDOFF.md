@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-23** — **start at §0.00**, which is short and current.
+updated **2026-09-23** — **start at §0.00000** (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -13,6 +13,93 @@ updated **2026-09-23** — **start at §0.00**, which is short and current.
 > see §9.
 
 ---
+
+## 0.00000 2026-09-23 — booking lifecycle + Admin → Bookings, NOT committed
+
+The owner asked for a complete booking lifecycle. **Session bookings only**
+(the `bookings` table: pay-per-session, package-funded, membership-funded,
+in-person and online). Class registrations keep their own REGISTERED/ATTENDED
+model; extending this to classes is open.
+
+**State machine.** `UPCOMING → ACTIVE` (start time reached) `→ ATTENDED` (the
+booking's QR scanned; a scan before the start skips ACTIVE) `→ COMPLETED`
+(coach's Mark as completed, only from ATTENDED). Admin: `UPCOMING/ACTIVE/
+ATTENDED → CANCELLED`, `UPCOMING/ACTIVE → NO_SHOW`. **The end time completes
+nothing** — `BookingAutoCompletionScheduler` (and its test) is deleted.
+- Stored: `bookings.status` stays CONFIRMED/COMPLETED/CANCELLED + new
+  `NO_SHOW`. UPCOMING/ACTIVE/ATTENDED are CONFIRMED rows told apart by
+  `BookingLifecycleStatus.of(booking, now)` from `scheduled_start` and the new
+  `attended_at` — no job. Every `BookingResponse` carries `lifecycleStatus`;
+  screens split on it, not on the device clock.
+- `attended_at` is set in `QrSettlementService.settleSession`, which now locks
+  the booking row (`BookingRepository.findByIdForUpdate`) and refuses a
+  CANCELLED/NO_SHOW booking. `subjectCancelled` treats NO_SHOW like CANCELLED.
+- Client, coach and gym lists (`/api/bookings/client|coach/{id}`) return
+  CONFIRMED + COMPLETED only (`findVisibleBy…`). Client/coach/gym UIs have
+  **two** tabs for sessions: Upcoming (UPCOMING/ACTIVE/ATTENDED) and Completed.
+  The coach's device-local "marked done" set is gone.
+
+**Owner decisions (2026-09-23, asked this session):**
+1. Admin cancel **moves no money** — no refund, fee or strike. Seat freed,
+   client + coach notified.
+2. No-show = **one client strike** (`client_profiles.no_show_strikes`),
+   **no money moves**; an unscanned package booking forfeits the session it
+   reserved (`package_session_forfeited`).
+3. For both: the admin **refunds by hand**, once — Admin → Bookings → Refund
+   (`AdminBookingService.refund`: `refundPortionOfSessionPayment` 100% into My
+   Credit, package session back, promo use back). Held money on such a
+   booking is out of Send money (`QrPayoutService.bookingClosedByAdmin`).
+4. Client self-cancel and coach-cancel are **kept** unchanged (they now stamp
+   `cancelled_by` CLIENT/COACH; cash reject + suspension cascade stamp SYSTEM).
+
+**2026-09-24 follow-up (owner): admin can toggle any booking between any of
+the five states** (Upcoming/Active — whichever the clock says — Attended,
+Completed, Cancelled, No-show), from a status row on every card; filter chips
+wrap and show counts (`AdminBookingPage.counts`). Leaving CANCELLED takes the
+seat back if free; leaving NO_SHOW removes the strike and returns a forfeited
+package session. Money is never reversed by a toggle — a client's/coach's own
+cancellation refund stays, an admin refund stays (a second refund is refused).
+Later the same day: **all six buttons are always clickable** (Upcoming and
+Active both mean "live, not checked in"; the server shows whichever the start
+time says — `allowedTransitions` now returns everything), and each card shows a
+one-line reason for its status (`statusReason` in `pages/admin/Bookings.tsx`).
+**Bug found by the new toggle test:** `bookings_completed_by_check` allowed only
+COACH/CLIENT/SYSTEM, so any admin completion 500'd — `phase_bo` now widens it
+(re-applied to `deeebb` and `fitlink_it`). `BookingLifecycleIT` is 15 tests;
+479 unit / 415 IT green.
+
+**Admin → Bookings** (`/admin/bookings`, `AdminBookingController` under
+`/api/admin/bookings`): list with status/date/search filters and paging;
+detail with payment, QR scan, strikes, history; actions come from the server's
+`allowedTransitions` (now: any other state). Corrections change the record
+only — no package session, points, payout evidence or completion charges.
+History:
+`booking_status_changes` table + `AuditLog` events `booking.adminStatus` /
+`booking.adminRefund`. Admin double-taps are no-ops (row lock + same-status).
+
+**A real money bug fixed on the way:** a cancelled *cash* booking kept
+`payment_confirmation_status = PENDING` and the auto-confirm sweep confirmed
+it an hour after the session would have ended — recording a payment and
+crediting the coach for cash that never came. `findAllPendingPayment` and the
+coach/gym pending-cash lists now take live bookings only, and confirm/reject
+refuse a cancelled or no-show booking.
+
+**Also:** the coach's completion runs `chargeCoachForMissingOnlinePlan` only if
+an admin never reopened the booking (it isn't idempotent). Admin's
+`/complete` bypass now stamps `completed_by = ADMIN`.
+
+**Migration `phase_bo_booking_lifecycle.sql`** — applied to `deeebb` and
+`fitlink_it`. Backfills `attended_at` from used QR codes.
+
+**Tests:** `BookingLifecycleStatusTest` (7), `BookingLifecycleIT` (14).
+479 unit / 414 IT green, 1 skip. Frontend tsc, vite build, `npm test` 28/28;
+call surface regenerated.
+
+**Not verified signed in** — Claude can't type passwords. On 8081 (new code)
++ 5175: admin Bookings list/filters/actions/refund; coach Upcoming shows
+Active/Attended badges and Mark as completed only after a scan; client and gym
+lists lose cancelled bookings. The owner's 8080 still runs the old code until
+restarted.
 
 ## 0.0000 2026-09-23 — owner decision: FL-09 (deployment) is the LAST blocker
 

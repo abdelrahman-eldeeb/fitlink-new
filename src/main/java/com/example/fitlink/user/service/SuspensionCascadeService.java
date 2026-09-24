@@ -169,6 +169,8 @@ public class SuspensionCascadeService {
 
     private void cancelAndRefundBooking(Booking booking) {
         booking.setStatus(BookingStatus.CANCELLED);
+        booking.setCancelledAt(java.time.LocalDateTime.now());
+        booking.setCancelledBy("SYSTEM");
         bookingRepository.save(booking);
         availabilitySlotRepository.unBookByBookingId(booking.getId());
         // Cancelled on the provider's account, so any promo use comes back.

@@ -19,6 +19,42 @@
  },
  {
   "role": "ADMIN",
+  "method": "GET",
+  "path": "/api/admin/bookings",
+  "href": false,
+  "screen": "pages/admin/Bookings.tsx",
+  "definedIn": "pages/admin/Bookings.tsx",
+  "via": "adminBookingsApi.list"
+ },
+ {
+  "role": "ADMIN",
+  "method": "GET",
+  "path": "/api/admin/bookings/1",
+  "href": false,
+  "screen": "pages/admin/Bookings.tsx",
+  "definedIn": "pages/admin/Bookings.tsx",
+  "via": "adminBookingsApi.detail"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/bookings/1/refund",
+  "href": false,
+  "screen": "pages/admin/Bookings.tsx",
+  "definedIn": "pages/admin/Bookings.tsx",
+  "via": "adminBookingsApi.refund"
+ },
+ {
+  "role": "ADMIN",
+  "method": "PATCH",
+  "path": "/api/admin/bookings/1/status",
+  "href": false,
+  "screen": "pages/admin/Bookings.tsx",
+  "definedIn": "pages/admin/Bookings.tsx",
+  "via": "adminBookingsApi.setStatus"
+ },
+ {
+  "role": "ADMIN",
   "method": "PATCH",
   "path": "/api/admin/class-issues/1/resolve",
   "href": false,

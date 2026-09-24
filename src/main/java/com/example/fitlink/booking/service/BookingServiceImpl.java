@@ -6,6 +6,7 @@ import com.example.fitlink.common.util.CancellationWindow;
 import com.example.fitlink.booking.dto.BookingDtos.*;
 import com.example.fitlink.booking.model.AvailabilitySlot;
 import com.example.fitlink.booking.model.Booking;
+import com.example.fitlink.booking.model.BookingLifecycleStatus;
 import com.example.fitlink.booking.model.BookingPaymentMethod;
 import com.example.fitlink.booking.model.BookingStatus;
 import com.example.fitlink.booking.model.SessionNote;
@@ -72,6 +73,7 @@ public class BookingServiceImpl implements BookingService {
     private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
     private final com.example.fitlink.schedule.service.LateCancellationFees lateCancellationFees;
     private final com.example.fitlink.auth.web.ClientContact clientContact;
+    private final com.example.fitlink.booking.repository.BookingStatusChangeRepository statusChangeRepository;
 
     @Override
     @Transactional
@@ -365,16 +367,16 @@ public class BookingServiceImpl implements BookingService {
     @Transactional(readOnly = true)
     public List<BookingResponse> listForClient(Long clientProfileId,
             org.springframework.data.domain.Pageable pageable) {
-        return toResponses(bookingRepository.findByClientIdOrderByScheduledStartDesc(clientProfileId, pageable)
-                .stream().toList());
+        // Live and completed only — a cancelled or no-show booking is the
+        // admin's to see (owner decision 2026-09-23).
+        return toResponses(bookingRepository.findVisibleByClientId(clientProfileId, pageable));
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<BookingResponse> listForCoach(Long coachProfileId,
             org.springframework.data.domain.Pageable pageable) {
-        return toResponses(bookingRepository.findByCoachIdOrderByScheduledStartDesc(coachProfileId, pageable)
-                .stream().toList());
+        return toResponses(bookingRepository.findVisibleByCoachId(coachProfileId, pageable));
     }
 
     @Override
@@ -439,7 +441,7 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public BookingResponse cancelBooking(Long bookingId) {
-        Booking booking = findBooking(bookingId);
+        Booking booking = findBookingForUpdate(bookingId);
         if (booking.getStatus() != BookingStatus.CONFIRMED)
             throw new ConflictException("Only confirmed bookings can be cancelled.");
         if (booking.getScheduledStart().isBefore(LocalDateTime.now()))
@@ -474,6 +476,8 @@ public class BookingServiceImpl implements BookingService {
             }
         }
         booking.setStatus(BookingStatus.CANCELLED);
+        booking.setCancelledAt(LocalDateTime.now());
+        booking.setCancelledBy("CLIENT");
         bookingRepository.save(booking);
         // A promo use comes back on the same 2-hour boundary as the refund
         // (owner decision 2026-09-18): early, yes; late, it stays spent.
@@ -503,7 +507,7 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public BookingResponse coachCancelBooking(Long bookingId, Long coachProfileId) {
-        Booking booking = findBooking(bookingId);
+        Booking booking = findBookingForUpdate(bookingId);
         if (!booking.getCoach().getId().equals(coachProfileId)) {
             throw new ConflictException("This booking doesn't belong to this coach.");
         }
@@ -520,6 +524,8 @@ public class BookingServiceImpl implements BookingService {
         refundForCoachCancellation(booking);
 
         booking.setStatus(BookingStatus.CANCELLED);
+        booking.setCancelledAt(LocalDateTime.now());
+        booking.setCancelledBy("COACH");
         bookingRepository.save(booking);
         // Not the client's doing, so any promo use comes back, however late.
         promoRedemptionService.providerCancelled(PromoContextType.BOOKING, bookingId);
@@ -544,9 +550,28 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public BookingResponse completeBookingAsCoach(Long bookingId, Long coachProfileId) {
-        Booking booking = findBooking(bookingId);
+        // Locked: a second tap of "Mark as completed" waits for the first and
+        // then finds it COMPLETED, instead of both passing the check below.
+        Booking booking = findBookingForUpdate(bookingId);
         if (!booking.getCoach().getId().equals(coachProfileId)) {
             throw new ConflictException("This booking doesn't belong to this coach.");
+        }
+        BookingLifecycleStatus lifecycle = BookingLifecycleStatus.of(booking);
+        // Already done — by this coach a moment ago, or a retried request.
+        // Answer with the booking as it is rather than an error, and run none
+        // of the completion side effects a second time.
+        if (lifecycle == BookingLifecycleStatus.COMPLETED) return toResponse(booking);
+        // ATTENDED -> COMPLETED is the only way a coach completes a session
+        // (owner decision 2026-09-23). The scan is the proof the client came;
+        // the end time passing proves nothing.
+        if (lifecycle != BookingLifecycleStatus.ATTENDED) {
+            throw new ConflictException(switch (lifecycle) {
+                case UPCOMING, ACTIVE -> "The client's QR code hasn't been scanned yet. Scan it to check them in, "
+                        + "then mark the session completed.";
+                case CANCELLED -> "This booking was cancelled.";
+                case NO_SHOW -> "This booking was marked as a no-show.";
+                default -> "This booking can't be marked as completed.";
+            });
         }
         // Self-invocation, so the @Transactional on completeBooking is ignored —
         // deliberately harmless here, because this method's own annotation is
@@ -558,11 +583,12 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public BookingResponse completeBooking(Long bookingId, String completedBy) {
-        Booking booking = findBooking(bookingId);
+        Booking booking = findBookingForUpdate(bookingId);
         if (booking.getStatus() != BookingStatus.CONFIRMED)
             throw new ConflictException("Only confirmed bookings can be marked as completed.");
         booking.setStatus(BookingStatus.COMPLETED);
         booking.setCompletedBy(completedBy);
+        booking.setCompletedAt(LocalDateTime.now());
         Booking saved = bookingRepository.save(booking);
 
         // Completing no longer takes a package session. A session comes off a
@@ -571,8 +597,11 @@ public class BookingServiceImpl implements BookingService {
         // completed unscanned simply stops reserving its credit.
 
         // A plan-less online session hands its session back, but only one the
-        // scan actually took — see chargeCoachForMissingOnlinePlan.
-        penaltyService.chargeCoachForMissingOnlinePlan(saved);
+        // scan actually took — see chargeCoachForMissingOnlinePlan. Once per
+        // booking: one an admin reopened already paid it the first time.
+        if (!statusChangeRepository.wasReopened(bookingId)) {
+            penaltyService.chargeCoachForMissingOnlinePlan(saved);
+        }
 
         // US-48 — completing a session earns the client loyalty points, but only
         // if it was actually paid for. A session whose cash never arrived is
@@ -683,6 +712,12 @@ public class BookingServiceImpl implements BookingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found: " + bookingId));
     }
 
+    /** For every status change — see BookingRepository.findByIdForUpdate. */
+    private Booking findBookingForUpdate(Long bookingId) {
+        return bookingRepository.findByIdForUpdate(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found: " + bookingId));
+    }
+
     private BookingResponse toResponse(Booking booking) {
         return toResponse(booking, clientContact.reachable(java.util.List.of(booking.getClient().getId())));
     }
@@ -722,7 +757,10 @@ public class BookingServiceImpl implements BookingService {
                         ? booking.getCoach().getAffiliatedGym().getBusinessName() : null,
                 clientContact.phoneOnBooking(booking),
                 reachableClients.contains(booking.getClient().getId()),
-                booking.getCoach().getUser().getFullName()
+                booking.getCoach().getUser().getFullName(),
+                BookingLifecycleStatus.of(booking).name(),
+                booking.getAttendedAt(),
+                booking.getCompletedAt()
         );
     }
 

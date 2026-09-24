@@ -200,8 +200,9 @@ class BookingActionOwnershipTest {
 
         verify(bookingService).coachCancelBooking(BOOKING, THE_COACH_PROFILE);
         // No coach profile to act as, so completion falls back to the plain
-        // path rather than being checked against a coach the admin isn't.
-        verify(bookingService).completeBooking(BOOKING, "COACH");
+        // path rather than being checked against a coach the admin isn't —
+        // and is stamped as the admin's, not passed off as the coach's.
+        verify(bookingService).completeBooking(BOOKING, "ADMIN");
         verify(bookingService, never()).completeBookingAsCoach(anyLong(), any());
     }
 

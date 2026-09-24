@@ -74,6 +74,7 @@ class QrPackageSettlementTest {
     @Mock private ClientMembershipRepository clientMembershipRepository;
     @Mock private EarningsCreditService earningsCreditService;
     @Mock private LoyaltyPointsService loyaltyPointsService;
+    @Mock private com.example.fitlink.booking.repository.BookingRepository bookingRepository;
 
     @InjectMocks private QrSettlementService settlement;
 
@@ -190,6 +191,9 @@ class QrPackageSettlementTest {
         private QrCredential sessionCode(ClientPackage pkg) {
             Booking booking = Booking.builder().id(21L).client(client()).coach(coach())
                     .clientPackage(pkg).price(BigDecimal.ZERO).build();
+            // Settlement re-reads the booking under its row lock.
+            org.mockito.Mockito.when(bookingRepository.findByIdForUpdate(21L))
+                    .thenReturn(java.util.Optional.of(booking));
             return QrCredential.builder().purpose(QrPurpose.SESSION).booking(booking)
                     .settlementMode(QrSettlementMode.RELEASE_HELD).build();
         }

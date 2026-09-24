@@ -81,7 +81,7 @@ public final class BookingDtos {
             LocalDateTime scheduledEnd,
             java.math.BigDecimal price,
             String googleCalendarEventId,
-            String completedBy,   // "COACH" | "SYSTEM" | null
+            String completedBy,   // "COACH" | "ADMIN" | "SYSTEM" (before 2026-09-23) | null
             Long clientPackageId, // US-16a — null for a regular paid booking
             Boolean coachAssignmentPending,
             Long clientMembershipId, // null unless this session was covered by a gym membership
@@ -109,7 +109,16 @@ public final class BookingDtos {
             /** The coach's name, carried on the booking so a client's own
              *  history still names a coach whose profile is no longer found
              *  (suspended or unapproved — Discoverability). */
-            String coachFullName
+            String coachFullName,
+            /** UPCOMING | ACTIVE | ATTENDED | COMPLETED — worked out on the
+             *  server (BookingLifecycleStatus), so every screen shows the same
+             *  thing. Screens split Upcoming / Completed on this, not on
+             *  {@code status} and the device clock. CANCELLED and NO_SHOW appear
+             *  only on the admin's booking screen. */
+            String lifecycleStatus,
+            /** When the QR was scanned; null until then. */
+            LocalDateTime attendedAt,
+            LocalDateTime completedAt
     ) {
     }
 

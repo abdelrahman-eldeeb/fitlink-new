@@ -58,6 +58,7 @@ public class QrSettlementService {
     private final ClientPackageService clientPackageService;
     private final ClientMembershipService clientMembershipService;
     private final LoyaltyPointsService loyaltyPointsService;
+    private final com.example.fitlink.booking.repository.BookingRepository bookingRepository;
 
     /**
      * The outcome of a scan, in terms a person can be shown.
@@ -139,8 +140,25 @@ public class QrSettlementService {
     // ── sessions ─────────────────────────────────────────────────────────────
 
     private SettlementResult settleSession(QrCredential credential) {
-        Booking booking = credential.getBooking();
+        // Locked and re-read: an admin marking this booking CANCELLED or NO_SHOW
+        // at the same moment holds the same row lock, so whichever is second
+        // sees the first's status instead of writing a stale one back over it.
+        Booking booking = bookingRepository.findByIdForUpdate(credential.getBooking().getId())
+                .orElseThrow(LostRaceException::new);
+        if (booking.getStatus() == com.example.fitlink.booking.model.BookingStatus.CANCELLED
+                || booking.getStatus() == com.example.fitlink.booking.model.BookingStatus.NO_SHOW) {
+            throw new LostRaceException();
+        }
         BigDecimal settled = BigDecimal.ZERO;
+
+        // The scan is the attendance event: UPCOMING or ACTIVE becomes ATTENDED
+        // (BookingLifecycleStatus). It never completes the session — only the
+        // coach does that. The credential is single-use and consumed in this
+        // transaction, so a second scan never gets here to move it again.
+        if (booking.getAttendedAt() == null) {
+            booking.setAttendedAt(credential.getUsedAt() != null
+                    ? credential.getUsedAt() : java.time.LocalDateTime.now());
+        }
 
         if (credential.getSettlementMode() == QrSettlementMode.CONFIRM_CASH) {
             // Guarded rather than assumed: the same booking can also be

@@ -111,6 +111,8 @@ public class CashPaymentService {
         b.setPaymentConfirmationStatus(PaymentConfirmationStatus.REJECTED);
         // The seat goes back: money never came, so the booking never stood.
         b.setStatus(BookingStatus.CANCELLED);
+        b.setCancelledAt(LocalDateTime.now());
+        b.setCancelledBy("SYSTEM");
         bookingRepository.save(b);
         bookingRepository.flush();
         // The client's doing: a promo use on it stays spent.
@@ -262,6 +264,11 @@ public class CashPaymentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found: " + bookingId));
         if (b.getPaymentConfirmationStatus() != PaymentConfirmationStatus.PENDING) {
             throw new ConflictException("This payment has already been settled.");
+        }
+        // Cancelled or no-show: the session is over as far as money goes, and
+        // rejecting would also overwrite a NO_SHOW with CANCELLED.
+        if (b.getStatus() != BookingStatus.CONFIRMED && b.getStatus() != BookingStatus.COMPLETED) {
+            throw new ConflictException("This booking is no longer active, so there is no cash to settle.");
         }
         return b;
     }

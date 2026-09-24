@@ -58,12 +58,48 @@ public class Booking {
     @Column(name = "google_calendar_event_id", length = 255)
     private String googleCalendarEventId;
 
-    /** Who completed the session: "COACH" (manual) or "SYSTEM" (auto-completed
-     *  once the 30-minute grace period after scheduledEnd has passed without
-     *  the coach marking it). Clients can no longer self-complete. Null until
+    /** Who completed the session: "COACH", or "ADMIN" correcting it by hand.
+     *  "SYSTEM" only on bookings the removed end-time auto-completion finished
+     *  before phase_bo — a session's end no longer completes it. Null until
      *  completed. */
     @Column(name = "completed_by", length = 10)
     private String completedBy;
+
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
+
+    /** When the booking's own QR was scanned — what makes a live booking
+     *  ATTENDED (BookingLifecycleStatus). Also set by an admin correcting a
+     *  scan that failed. Null until then. */
+    @Column(name = "attended_at")
+    private LocalDateTime attendedAt;
+
+    @Column(name = "cancelled_at")
+    private LocalDateTime cancelledAt;
+
+    /** "CLIENT" | "COACH" | "ADMIN" | "SYSTEM" — null on cancellations from
+     *  before phase_bo. Only an ADMIN cancellation can be undone by an admin:
+     *  the others already moved money by their own rules. */
+    @Column(name = "cancelled_by", length = 10)
+    private String cancelledBy;
+
+    @Column(name = "no_show_at")
+    private LocalDateTime noShowAt;
+
+    /** A no-show on a package booking whose code was never scanned takes the
+     *  session it had reserved; true says this booking did, so a refund or a
+     *  correction gives exactly that one back. */
+    @Column(name = "package_session_forfeited", nullable = false)
+    @Builder.Default
+    private Boolean packageSessionForfeited = false;
+
+    /** Admin's manual refund of a CANCELLED or NO_SHOW booking (owner decision
+     *  2026-09-23: neither refunds by itself). Once only. */
+    @Column(name = "admin_refunded_at")
+    private LocalDateTime adminRefundedAt;
+
+    @Column(name = "admin_refund_amount", precision = 10, scale = 2)
+    private BigDecimal adminRefundAmount;
 
     /** US-16a — null means a regular paid booking; non-null means this
      *  booking was paid for via a package (skips Payment creation entirely,

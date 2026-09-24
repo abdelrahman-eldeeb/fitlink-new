@@ -109,7 +109,7 @@ public class QrPayoutService {
         List<PayoutResponse> rows = new ArrayList<>();
         for (Payment payment : paymentRepository.findHeldCompleted()) {
             Target target = targetFor(payment);
-            if (target == null || classWithoutItsCoach(payment)) continue;
+            if (target == null || classWithoutItsCoach(payment) || bookingClosedByAdmin(payment)) continue;
             rows.add(paymentRow(payment, target));
         }
         for (ClientMembership membership : membershipRepository.findHeld()) {
@@ -134,7 +134,7 @@ public class QrPayoutService {
         List<WaitingPayoutResponse> rows = new ArrayList<>();
         for (Payment payment : paymentRepository.findHeldCompletedForCoach(coachProfileId)) {
             Target target = targetFor(payment);
-            if (target == null || target.coach() == null || classWithoutItsCoach(payment)
+            if (target == null || target.coach() == null || classWithoutItsCoach(payment) || bookingClosedByAdmin(payment)
                     || !coachProfileId.equals(target.coach().getId())) continue;
             BigDecimal share = nz(payment.getCoachPayoutAmount());
             if (share.signum() <= 0 || payment.getCoachReleasedAt() != null) continue;
@@ -150,7 +150,7 @@ public class QrPayoutService {
         List<WaitingPayoutResponse> rows = new ArrayList<>();
         for (Payment payment : paymentRepository.findHeldCompletedForGym(gymId)) {
             Target target = targetFor(payment);
-            if (target == null || target.payeeGym() == null || classWithoutItsCoach(payment)
+            if (target == null || target.payeeGym() == null || classWithoutItsCoach(payment) || bookingClosedByAdmin(payment)
                     || !gymId.equals(target.payeeGym().getId())) continue;
             BigDecimal share = nz(payment.getGymPayoutAmount());
             if (share.signum() <= 0 || payment.getGymReleasedAt() != null) continue;
@@ -169,6 +169,20 @@ public class QrPayoutService {
                 nz(payment.getCoachPayoutAmount()), nz(payment.getGymPayoutAmount()), payment.getPaidAt(),
                 payment.getCoachReleasedAt() != null, payment.getGymReleasedAt() != null,
                 lateCancellation(payment));
+    }
+
+    /**
+     * A session an admin marked NO_SHOW or cancelled. Neither moves money by
+     * itself (owner decision 2026-09-23): the money stays held until the admin
+     * refunds it from the booking, and it is never the coach's to be sent —
+     * even when the booking was scanned before it was cancelled.
+     */
+    private static boolean bookingClosedByAdmin(Payment payment) {
+        var booking = payment.getBooking();
+        if (booking == null) return false;
+        return booking.getStatus() == com.example.fitlink.booking.model.BookingStatus.NO_SHOW
+                || (booking.getStatus() == com.example.fitlink.booking.model.BookingStatus.CANCELLED
+                    && "ADMIN".equals(booking.getCancelledBy()));
     }
 
     /**
@@ -240,6 +254,12 @@ public class QrPayoutService {
                     ? "This class was cancelled because it had no coach, so its money can't be sent. "
                         + "Refund it from Classes cancelled for no coach."
                     : "This class is waiting for the gym to assign a new coach, so its money can't be sent yet.");
+        }
+        if (bookingClosedByAdmin(payment)) {
+            throw new ConflictException("This booking was marked "
+                    + (payment.getBooking().getStatus() == com.example.fitlink.booking.model.BookingStatus.NO_SHOW
+                        ? "as a no-show" : "cancelled by an admin")
+                    + ", so its money can't be sent. Refund it from Bookings if the client is owed it.");
         }
         // Share by share (owner decision 2026-09-19): whatever is still held
         // and not owed to a suspended account goes now; a suspended party's

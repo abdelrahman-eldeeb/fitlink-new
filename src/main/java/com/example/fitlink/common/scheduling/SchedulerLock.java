@@ -20,8 +20,8 @@ import java.util.zip.CRC32;
  * twice, and bookings auto-complete twice. Several of the jobs are idempotent
  * and survive it — {@code SlotGenerationScheduler} skips slots that exist,
  * {@code WaitlistExpiryScheduler} sets a status that is already set — but
- * {@code CashPaymentAutoConfirmScheduler} and {@code BookingAutoCompletionScheduler}
- * reach the money paths, and "mostly idempotent" is not a property anybody
+ * {@code CashPaymentAutoConfirmScheduler} (and, until 2026-09-23, a booking
+ * auto-completion job) reach the money paths, and "mostly idempotent" is not a property anybody
  * should have to re-verify per job on the day a second instance appears.
  *
  * <h2>Why a Postgres advisory lock rather than a lock table</h2>

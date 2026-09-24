@@ -11,7 +11,37 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
-public interface BookingRepository extends JpaRepository<Booking, Long> {
+public interface BookingRepository extends JpaRepository<Booking, Long>,
+        org.springframework.data.jpa.repository.JpaSpecificationExecutor<Booking> {
+
+    /** Held to commit by every status change, so two taps of one button, a
+     *  scan and a completion, or an admin and a coach, apply one at a time and
+     *  the second sees what the first wrote. */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Booking b WHERE b.id = :id")
+    java.util.Optional<Booking> findByIdForUpdate(@Param("id") Long id);
+
+    /** A client's own list: live and completed only. CANCELLED and NO_SHOW are
+     *  the admin's to see (owner decision 2026-09-23). */
+    @Query("""
+            SELECT b FROM Booking b WHERE b.client.id = :clientId
+              AND b.status IN (com.example.fitlink.booking.model.BookingStatus.CONFIRMED,
+                               com.example.fitlink.booking.model.BookingStatus.COMPLETED)
+            ORDER BY b.scheduledStart DESC
+            """)
+    List<Booking> findVisibleByClientId(@Param("clientId") Long clientId,
+            org.springframework.data.domain.Pageable pageable);
+
+    /** The same for a coach's list, which is also what the coach's gym reads. */
+    @Query("""
+            SELECT b FROM Booking b WHERE b.coach.id = :coachId
+              AND b.status IN (com.example.fitlink.booking.model.BookingStatus.CONFIRMED,
+                               com.example.fitlink.booking.model.BookingStatus.COMPLETED)
+            ORDER BY b.scheduledStart DESC
+            """)
+    List<Booking> findVisibleByCoachId(@Param("coachId") Long coachId,
+            org.springframework.data.domain.Pageable pageable);
+
 
     @Query("SELECT b FROM Booking b WHERE b.client.id = :clientId ORDER BY b.scheduledStart DESC")
     List<Booking> findByClientIdOrderByScheduledStartDesc(@Param("clientId") Long clientId);
@@ -54,15 +84,16 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
      *  cancel's kept half hangs off a cancelled one (LateCancellationFees). */
     List<Booking> findByAvailabilitySlotId(Long availabilitySlotId);
 
-    /** How many other bookings on the slot are still on (CONFIRMED or
-     *  COMPLETED) — zero means the one being cancelled is the last
+    /** How many other bookings on the slot are still on (CONFIRMED,
+     *  COMPLETED, or a NO_SHOW that kept its seat) — zero means the one being cancelled is the last
      *  (LateCancellationFees.onCoachCancellation). A query, so it reads the
      *  rows as committed rather than whatever this transaction has loaded. */
     @Query("""
             SELECT COUNT(b) FROM Booking b
             WHERE b.availabilitySlot.id = :slotId AND b.id <> :exceptBookingId
               AND b.status IN (com.example.fitlink.booking.model.BookingStatus.CONFIRMED,
-                               com.example.fitlink.booking.model.BookingStatus.COMPLETED)
+                               com.example.fitlink.booking.model.BookingStatus.COMPLETED,
+                               com.example.fitlink.booking.model.BookingStatus.NO_SHOW)
             """)
     long countStillOnSlotExcept(@Param("slotId") Long slotId, @Param("exceptBookingId") Long exceptBookingId);
 
@@ -149,9 +180,6 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             + "AND b.coachAssignmentPending = true ORDER BY b.scheduledStart")
     List<Booking> findPendingAssignmentByGymId(@Param("gymId") Long gymId);
 
-    /** Auto-completion timeout: sessions still CONFIRMED well past their end time. */
-    List<Booking> findByStatusAndScheduledEndBefore(BookingStatus status, LocalDateTime cutoff);
-
     /** Confirmed sessions starting inside the reminder window that haven't
      *  been reminded yet. The sent-marker is what makes this exactly-once. */
     @Query("""
@@ -187,18 +215,27 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             @Param("start")    LocalDateTime start,
             @Param("end")      LocalDateTime end);
 
-    /** Cash sessions with this coach awaiting their confirmation of receipt. */
+    /** Cash sessions with this coach awaiting their confirmation of receipt.
+     *
+     *  <p>Live bookings only, here and in the two below. A cancelled or
+     *  no-show booking keeps its PENDING flag — no cancel path clears it — and
+     *  the auto-confirm sweep used to confirm those too, an hour after the
+     *  session would have ended: a payment recorded and the coach credited for
+     *  cash that never changed hands. */
     @Query("SELECT b FROM Booking b WHERE b.availabilitySlot.coach.id = :coachId "
+            + "AND b.status IN (com.example.fitlink.booking.model.BookingStatus.CONFIRMED, com.example.fitlink.booking.model.BookingStatus.COMPLETED) "
             + "AND b.paymentConfirmationStatus = 'PENDING' ORDER BY b.availabilitySlot.slotDate, b.availabilitySlot.startTime")
     List<Booking> findPendingPaymentByCoachId(@Param("coachId") Long coachId);
 
     /** Same, for every coach at a gym — the gym settles cash for its own coaches. */
     @Query("SELECT b FROM Booking b WHERE b.availabilitySlot.coach.affiliatedGym.id = :gymId "
+            + "AND b.status IN (com.example.fitlink.booking.model.BookingStatus.CONFIRMED, com.example.fitlink.booking.model.BookingStatus.COMPLETED) "
             + "AND b.paymentConfirmationStatus = 'PENDING' ORDER BY b.availabilitySlot.slotDate, b.availabilitySlot.startTime")
     List<Booking> findPendingPaymentByGymId(@Param("gymId") Long gymId);
 
     /** Every cash session still awaiting a decision, for the auto-confirm sweep. */
-    @Query("SELECT b FROM Booking b WHERE b.paymentConfirmationStatus = 'PENDING'")
+    @Query("SELECT b FROM Booking b WHERE b.paymentConfirmationStatus = 'PENDING' "
+            + "AND b.status IN (com.example.fitlink.booking.model.BookingStatus.CONFIRMED, com.example.fitlink.booking.model.BookingStatus.COMPLETED)")
     List<Booking> findAllPendingPayment();
 
     /** A session bought with this package that still lies ahead, or has happened
