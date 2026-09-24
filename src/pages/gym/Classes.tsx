@@ -539,18 +539,20 @@ export function GymClasses() {
                                 at any time — no refund or fee, nothing was paid
                                 through FitLink. */}
                             {r.bookingSource === 'EXTERNAL' && r.status === 'REGISTERED' && (
-                              <div className="flex items-center gap-4 mt-1">
-                                <span className="text-[11px] text-ink-500">
+                              <div className="mt-1">
+                                <p className="text-[11px] text-ink-500">
                                   {t('external.payment')}: {t('external.paymentNotApplicable')}
-                                </span>
-                                <button onClick={() => setEditingExternal({ classId: c.id, r })}
-                                  className="text-xs text-brand font-semibold ms-auto">
-                                  {t('external.edit')}
-                                </button>
-                                <button onClick={() => setCancelExternal({ classId: c.id, r })}
-                                  className="text-xs text-red-600 font-semibold">
-                                  {t('external.cancel')}
-                                </button>
+                                </p>
+                                <div className="flex items-center justify-between gap-3 mt-1">
+                                  <button onClick={() => setEditingExternal({ classId: c.id, r })}
+                                    className="text-xs text-brand font-semibold">
+                                    {t('external.edit')}
+                                  </button>
+                                  <button onClick={() => setCancelExternal({ classId: c.id, r })}
+                                    className="text-xs text-red-600 font-semibold">
+                                    {t('external.cancel')}
+                                  </button>
+                                </div>
                               </div>
                             )}
                           </div>
