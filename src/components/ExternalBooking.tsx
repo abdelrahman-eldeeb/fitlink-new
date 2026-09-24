@@ -65,9 +65,11 @@ export function ExternalClientDialog({ title, submitLabel, initial, onSubmit, on
   }
 
   return (
+    /* Centred and above the tab bar (z-[60]): a bottom sheet at z-50 sat under
+       the fixed nav, which covered its buttons. Phone-shell wide at most. */
     <Dialog label={title} onClose={saving ? undefined : onClose}
-      className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-      <form onSubmit={submit} noValidate className="bg-surface rounded-card w-full p-6 shadow-xl space-y-3">
+      className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] px-4">
+      <form onSubmit={submit} noValidate className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl space-y-3">
         <div>
           <p className="font-bold text-ink-900">{title}</p>
           <p className="text-xs text-ink-500 mt-1">{t('external.explainer')}</p>

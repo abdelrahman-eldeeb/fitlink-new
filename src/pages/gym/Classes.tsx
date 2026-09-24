@@ -665,8 +665,8 @@ export function GymClasses() {
       {cancelExternal && (
         <Dialog alert label={t('external.cancelTitle')}
           onClose={cancellingExternal ? undefined : () => setCancelExternal(null)}
-          className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <div className="bg-surface rounded-card w-full p-6 shadow-xl">
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] px-4">
+          <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-1">{t('external.cancelTitle')}</p>
             <p className="text-sm text-ink-700 mb-1">{cancelExternal.r.clientFullName}</p>
             <p className="text-sm text-ink-500 mb-4">{t('external.cancelBody')}</p>

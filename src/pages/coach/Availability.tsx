@@ -435,7 +435,7 @@ export function CoachAvailability() {
                       {s.bookedCount > 0 && (
                         <Link
                           to={`/coach/bookings?slotId=${s.id}`}
-                          className="text-xs font-semibold text-brand mt-2 inline-block">
+                          className="text-xs font-semibold text-brand mt-2 me-4 inline-block">
                           {t('coach.availability.viewBookings', { count: s.bookedCount })}
                         </Link>
                       )}
