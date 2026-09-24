@@ -83,6 +83,9 @@ export function Dialog({ label, onClose, alert = false, className, onClick, chil
     }
   }, [])
 
+  /* A bottom sheet's card is w-full of the viewport; on a desktop that ran
+     the full window width instead of the 430px phone shell. */
+  const sheet = /\bitems-end\b/.test(className)
   return (
     <div
       ref={ref}
@@ -91,7 +94,12 @@ export function Dialog({ label, onClose, alert = false, className, onClick, chil
       aria-label={label}
       tabIndex={-1}
       onClick={onClick}
-      className={`${className} outline-none`}
+      className={`${className} outline-none${sheet ? ' *:max-w-[430px] *:mx-auto' : ''}`}
+      /* Above the fixed tab bar (z-50) — every overlay used to share its z-50,
+         and the nav, later in the DOM, sat over a bottom sheet's buttons — and
+         below the toast (z-[60]), so a message about the dialog stays visible.
+         Inline, so it wins over whatever z-* the caller's classes carry. */
+      style={{ zIndex: 55 }}
     >
       {children}
     </div>
