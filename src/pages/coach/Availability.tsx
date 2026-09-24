@@ -10,6 +10,7 @@ import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { WorkingHoursEditor } from '../../components/WorkingHoursEditor'
 import { ErrorBanner } from '../../components/Spinner'
 import { InPersonPausedNotice } from '../../components/InPersonPausedNotice'
+import { ExternalClientDialog } from '../../components/ExternalBooking'
 import { useToast } from '../../components/Toast'
 import { SkeletonList } from '../../components/Skeleton'
 import { useSection } from '../../lib/useSection'
@@ -57,6 +58,8 @@ export function CoachAvailability() {
   const [slotMaxClients, setSlotMaxClients] = useState('1')
   const [addingSlot, setAddingSlot] = useState(false)
   const [cancellingId, setCancellingId] = useState<number | null>(null)
+  /* The slot an external booking is being added to (phase_bq). */
+  const [externalSlot, setExternalSlot] = useState<AvailabilitySlotResponse | null>(null)
 
   const [sessionTypes, setSessionTypes]   = useState<SessionTypeResponse[]>([])
   const [prices, setPrices]               = useState<Record<number, string>>({})
@@ -96,7 +99,9 @@ export function CoachAvailability() {
     if (!profileId) return
     setLoading(true)
     try {
-      const slotList = await bookingsApi.listOpenSlots(profileId)
+      /* Full slots too: a slot filled by external bookings is still the
+         coach's to see, to open and to free a place in. */
+      const slotList = await bookingsApi.listUpcomingSlots(profileId)
       setSlots(slotList)
     } finally { setLoading(false) }
   }
@@ -139,6 +144,14 @@ export function CoachAvailability() {
     } finally {
       setCancellingId(null)
     }
+  }
+
+  async function handleAddExternal(req: { clientName: string; clientPhone: string }) {
+    if (!profileId || !externalSlot) return
+    await bookingsApi.createExternal(profileId, externalSlot.id, req)
+    setExternalSlot(null)
+    showToast(t('external.added'))
+    await loadAll()
   }
 
   async function handleAddSlot() {
@@ -376,6 +389,8 @@ export function CoachAvailability() {
               <div className="space-y-2">
                 {slotsForUpcomingDate.map(s => {
                   const cancellable = isSlotCancellable(s)
+                  const free = Math.max(0, s.maxClients - s.bookedCount)
+                  const ended = new Date(`${s.slotDate}T${s.endTime}`) <= new Date()
                   return (
                     <Card key={s.id} className="py-3">
                       <div className="flex justify-between items-center gap-2">
@@ -403,6 +418,18 @@ export function CoachAvailability() {
                           </span>
                         </div>
                       </div>
+
+                      {/* FitLink and external bookings take seats from the one
+                          count, so this is what a client sees too. */}
+                      <p className="text-xs text-ink-500 mt-1">
+                        {t('external.capacity', { total: s.maxClients, taken: s.bookedCount, free })}
+                      </p>
+                      {free > 0 && !ended && (
+                        <button onClick={() => setExternalSlot(s)}
+                          className="text-xs font-semibold text-brand mt-2 me-4 inline-block">
+                          + {t('external.add')}
+                        </button>
+                      )}
 
                       {/* Only worth offering when somebody is actually in it. */}
                       {s.bookedCount > 0 && (
@@ -433,6 +460,14 @@ export function CoachAvailability() {
           </div>
         </CollapsibleSection>
       </div>
+
+      {externalSlot && (
+        <ExternalClientDialog
+          title={`${t('external.add')} · ${externalSlot.startTime.slice(0, 5)} – ${externalSlot.endTime.slice(0, 5)}`}
+          submitLabel={t('external.confirm')}
+          onSubmit={handleAddExternal}
+          onClose={() => setExternalSlot(null)} />
+      )}
     </div>
   )
 }

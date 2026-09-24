@@ -442,9 +442,16 @@ export interface UpdateAvailabilitySlotRequest {
   maxClients?: number
 }
 
+/** Who a booking or class place is for (phase_bq). EXTERNAL: someone the coach
+ *  or gym booked directly, outside FitLink — a name and a phone holding one
+ *  place, with no account, payment, QR code or FitLink privileges. */
+export type BookingSource = 'FITLINK' | 'EXTERNAL'
+
 export interface BookingResponse {
   id: number
-  clientProfileId: number
+  /** Null for an EXTERNAL booking: there is no FitLink client behind it. */
+  clientProfileId: number | null
+  /** The FitLink client's name, or the name the coach typed. */
   clientFullName: string
   coachProfileId: number
   sessionType: SessionType
@@ -460,7 +467,7 @@ export interface BookingResponse {
   /** Slot this booking sits in — lets a coach jump from a slot to its bookings. */
   availabilitySlotId: number | null
   /** Unconfirmed payments can't be rated. */
-  paymentConfirmationStatus: 'PENDING' | 'CONFIRMED' | 'REJECTED' | null
+  paymentConfirmationStatus: 'PENDING' | 'CONFIRMED' | 'REJECTED' | 'NOT_APPLICABLE' | null
   /** Authoritative in-person/online flag, from the slot. */
   deliveryMode: 'IN_PERSON' | 'ONLINE' | null
   /** The coach's gym, when they have one. An in-person session with an
@@ -481,6 +488,16 @@ export interface BookingResponse {
   /** When the QR was scanned; null until then. */
   attendedAt?: string | null
   completedAt?: string | null
+  /** FITLINK, or EXTERNAL: booked by the coach outside FitLink. */
+  bookingSource?: BookingSource
+  clientType?: BookingSource
+}
+
+/** An external booking's client: a name and an Egyptian mobile number — all
+ *  a coach or gym enters (phase_bq). */
+export interface ExternalClientRequest {
+  clientName: string
+  clientPhone: string
 }
 
 export interface SessionNoteResponse {

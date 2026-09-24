@@ -12,6 +12,7 @@ import {
 } from '../../api/adminBookings'
 import { ApiError } from '../../api/client'
 import type { BookingLifecycleStatus } from '../../types'
+import { ExternalBadge } from '../../components/ExternalBooking'
 
 /* Admin is English-only (see project notes), like every other admin screen. */
 
@@ -364,11 +365,13 @@ export function AdminBookings() {
                             {hhmm(r.scheduledStart)} – {hhmm(r.scheduledEnd)}
                             {r.kind === 'CLASS' ? <>{' · '}{r.sessionType}</> : <>
                               {' · '}{r.deliveryMode === 'ONLINE' ? 'Online' : 'In person'}
-                              {' · '}{r.kind === 'PACKAGE' ? 'Package' : r.kind === 'MEMBERSHIP' ? 'Membership' : 'Session'}
+                              {' · '}{r.kind === 'PACKAGE' ? 'Package' : r.kind === 'MEMBERSHIP' ? 'Membership'
+                                : r.kind === 'EXTERNAL' ? 'External session' : 'Session'}
                             </>}
                           </p>
                         </div>
                         <div className="flex items-center gap-1 flex-shrink-0">
+                          {r.bookingSource === 'EXTERNAL' && <ExternalBadge />}
                           <BookingStatusBadge status={r.lifecycleStatus} />
                           {open ? <ChevronUp className="w-4 h-4 text-ink-400" /> : <ChevronDown className="w-4 h-4 text-ink-400" />}
                         </div>
@@ -377,10 +380,19 @@ export function AdminBookings() {
                         {r.clientName} <span className="text-ink-400">with</span> {r.coachName ?? 'no coach'}
                         {r.gymName && <span className="text-ink-500"> · {r.gymName}</span>}
                       </p>
-                      <p className="text-xs text-ink-500 mt-0.5">
-                        {egp(r.price)}{r.paymentMethod && ` · ${r.paymentMethod}`}
-                        {r.paymentConfirmationStatus === 'PENDING' && ' · cash not yet confirmed'}
-                      </p>
+                      {r.bookingSource === 'EXTERNAL' ? (
+                        /* Booked by the coach or gym outside FitLink: a name, a
+                           phone and one place. FitLink took no payment. */
+                        <p className="text-xs text-ink-500 mt-0.5">
+                          Source: External · Client type: External · Payment: Not applicable
+                          {r.externalClientPhone && <> · <span dir="ltr">{r.externalClientPhone}</span></>}
+                        </p>
+                      ) : (
+                        <p className="text-xs text-ink-500 mt-0.5">
+                          {egp(r.price)}{r.paymentMethod && ` · ${r.paymentMethod}`}
+                          {r.paymentConfirmationStatus === 'PENDING' && ' · cash not yet confirmed'}
+                        </p>
+                      )}
                       <p className="text-xs text-ink-600 mt-1.5">{statusReason(r)}</p>
                     </button>
 
@@ -390,7 +402,10 @@ export function AdminBookings() {
                     <div className="mt-3" role="group" aria-label={`Set status of booking #${r.id}`}>
                       <p className="text-[11px] font-semibold text-ink-500 mb-1.5">Status</p>
                       <div className="flex flex-wrap gap-1.5">
-                        {TOGGLES.map(target => {
+                        {/* An external booking offers no Attended or Completed:
+                            it has no QR, and completion would clear money
+                            FitLink never took (the server refuses both). */}
+                        {TOGGLES.filter(target => r.allowedTransitions.includes(target)).map(target => {
                           const current = r.lifecycleStatus === target
                           return (
                             <button key={target} type="button" aria-pressed={current}
@@ -467,7 +482,8 @@ function DetailPanel({ detail }: { detail: AdminBookingDetail }) {
         </dd>
         <dt className="text-ink-500">Payment</dt>
         <dd className="text-ink-900">
-          {detail.paymentId
+          {b.bookingSource === 'EXTERNAL' ? 'Not applicable — booked outside FitLink'
+            : detail.paymentId
             ? `${egp(detail.paymentAmount)} · ${detail.paymentStatus?.toLowerCase()}${detail.settlementStatus ? ` · ${detail.settlementStatus.toLowerCase()}` : ''}`
             : b.kind === 'PACKAGE' ? `From package #${detail.clientPackageId}`
             : b.kind === 'MEMBERSHIP' || b.paymentMethod === 'MEMBERSHIP'

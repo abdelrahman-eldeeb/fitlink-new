@@ -26,6 +26,7 @@ import { disputesApi } from '../../api/admin'
 import { CoachMyClasses } from './MyClasses'
 import type { BookingResponse, DisputeResponse } from '../../types'
 import { InPersonPausedNotice } from '../../components/InPersonPausedNotice'
+import { ExternalBadge, ExternalClientDialog } from '../../components/ExternalBooking'
 
 function isFuture(str: string) { return new Date(str) > new Date() }
 
@@ -68,6 +69,9 @@ export function CoachMyBookings() {
   // Modals
   const [cancelBookingId, setCancelBookingId] = useState<number | null>(null)
   const [cancelling, setCancelling] = useState(false)
+  /* An external booking whose name or phone is being corrected (phase_bq). */
+  const [editingExternal, setEditingExternal] = useState<BookingResponse | null>(null)
+  const cancellingExternal = bookings.find(b => b.id === cancelBookingId)?.bookingSource === 'EXTERNAL'
 
 
   async function load() {
@@ -82,7 +86,8 @@ export function CoachMyBookings() {
         .catch(() => {})
 
       const settled = await Promise.allSettled(
-        list.filter(b => b.status === 'CONFIRMED')
+        // An external booking has no client to raise a dispute.
+        list.filter(b => b.status === 'CONFIRMED' && b.bookingSource !== 'EXTERNAL')
           .map(b => disputesApi.getByBookingId(b.id).then(d => ({ id: b.id, dispute: d })))
       )
       const map: Record<number, DisputeResponse> = {}
@@ -139,13 +144,21 @@ export function CoachMyBookings() {
     try {
       await bookingsApi.coachCancel(cancelBookingId, profileId)
       setCancelBookingId(null)
-      showToast(t('coach.bookings.cancelled'))
+      showToast(t(cancellingExternal ? 'external.cancelled' : 'coach.bookings.cancelled'))
       await load()
     } catch (e: any) {
-      showToast(e?.message || t('coach.bookings.cancelFailed'), 'error')
+      showToast(e?.message || t(cancellingExternal ? 'external.cancelFailed' : 'coach.bookings.cancelFailed'), 'error')
     } finally {
       setCancelling(false)
     }
+  }
+
+  async function handleEditExternal(req: { clientName: string; clientPhone: string }) {
+    if (!profileId || !editingExternal) return
+    await bookingsApi.updateExternal(profileId, editingExternal.id, req)
+    setEditingExternal(null)
+    showToast(t('external.updated'))
+    await load()
   }
 
   return (
@@ -253,6 +266,12 @@ export function CoachMyBookings() {
           <div className="space-y-3">
             {filtered.map((b) => {
               const dispute = bookingDisputes[b.id]
+              /* Booked by the coach outside FitLink (phase_bq): a name and a
+                 phone holding one seat. No payment, plan, reschedule or scan —
+                 the coach edits it and cancels it at any time. Never completed
+                 (owner, 2026-09-24): completion clears money for admin to send,
+                 and FitLink holds none for it. */
+              const external = b.bookingSource === 'EXTERNAL'
               return (
                 <Card key={b.id}>
                   <div className="flex justify-between items-start mb-1">
@@ -261,10 +280,13 @@ export function CoachMyBookings() {
                         weekday: 'short', month: 'short', day: 'numeric',
                       })}
                     </p>
-                    {dispute && dispute.status === 'OPEN'
-                      ? <Badge tone="amber">{t('coach.bookings.awaitingReview')}</Badge>
-                      : <BookingStatusBadge status={b.lifecycleStatus} />
-                    }
+                    <div className="flex items-center gap-1.5">
+                      {external && <ExternalBadge />}
+                      {dispute && dispute.status === 'OPEN'
+                        ? <Badge tone="amber">{t('coach.bookings.awaitingReview')}</Badge>
+                        : <BookingStatusBadge status={b.lifecycleStatus} />
+                      }
+                    </div>
                   </div>
                   <p className="text-sm text-ink-500">
                     {fmt.time(b.scheduledStart, {
@@ -282,8 +304,9 @@ export function CoachMyBookings() {
                     {/* An affiliated coach sees what they keep, not what the
                         client paid — the gym's cut never reaches them, so the
                         gross figure was never their number. */}
-                    {fmt.egp(coachShareOf(b.price, gymSharePct))}
-                    {isSharedRevenue(gymSharePct) && (
+                    {external ? `${t('external.payment')}: ${t('external.paymentNotApplicable')}`
+                      : fmt.egp(coachShareOf(b.price, gymSharePct))}
+                    {!external && isSharedRevenue(gymSharePct) && (
                       <span className="text-ink-400">
                         {' '}{t('coach.bookings.yourShare', { percent: coachSharePercentage(gymSharePct) })}
                       </span>
@@ -338,7 +361,20 @@ export function CoachMyBookings() {
                     </p>
                   )}
 
-                  {b.status === 'CONFIRMED' && isFuture(b.scheduledEnd) && (
+                  {external && b.status === 'CONFIRMED' && (
+                    <div className="flex items-center justify-between gap-3 mt-2">
+                      <button onClick={() => setEditingExternal(b)}
+                        className="text-xs text-brand font-semibold">
+                        {t('external.edit')}
+                      </button>
+                      {/* No window: the coach frees the seat whenever they like. */}
+                      <button onClick={() => setCancelBookingId(b.id)}
+                        className="text-xs text-red-600 font-semibold">
+                        {t('external.cancel')}
+                      </button>
+                    </div>
+                  )}
+                  {!external && b.status === 'CONFIRMED' && isFuture(b.scheduledEnd) && (
                     <div className="flex items-center justify-between mt-2">
                       <Link
                         to={`/coach/bookings/${b.id}/plan`}
@@ -362,10 +398,10 @@ export function CoachMyBookings() {
                       )}
                     </div>
                   )}
-                  {b.lifecycleStatus === 'UPCOMING' && profileId && (
+                  {!external && b.lifecycleStatus === 'UPCOMING' && profileId && (
                     <RescheduleWidget booking={b} myRole="COACH" myProfileId={profileId} onChanged={load} />
                   )}
-                  {b.status === 'COMPLETED' && (
+                  {!external && b.status === 'COMPLETED' && (
                     <Link
                       to={`/coach/bookings/${b.id}/plan`}
                       className="text-xs text-brand font-semibold mt-2 inline-block"
@@ -394,7 +430,7 @@ export function CoachMyBookings() {
                       </button>
                     </div>
                   )}
-                  {b.lifecycleStatus === 'ACTIVE' && (
+                  {!external && b.lifecycleStatus === 'ACTIVE' && (
                     <p className="text-xs text-ink-500 mt-2">
                       {t('coach.bookings.scanToCheckIn')}{' '}
                       <Link to="/coach/scan" className="text-brand font-semibold">{t('coach.bookings.openScanner')} →</Link>
@@ -414,24 +450,36 @@ export function CoachMyBookings() {
           onClose={cancelling ? undefined : () => setCancelBookingId(null)}
           className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="bg-surface rounded-card w-full p-6 shadow-xl">
-            <p className="font-bold text-ink-900 mb-1">{t('coach.bookings.cancelTitle')}</p>
+            <p className="font-bold text-ink-900 mb-1">
+              {t(cancellingExternal ? 'external.cancelTitle' : 'coach.bookings.cancelTitle')}
+            </p>
             <p className="text-sm text-ink-500 mb-4">
-              {t('coach.bookings.cancelBody')}
+              {t(cancellingExternal ? 'external.cancelBody' : 'coach.bookings.cancelBody')}
             </p>
             <div className="flex gap-3">
               <button
                 className="flex-1 h-11 rounded-pill border border-ink-200 text-ink-700 text-sm font-semibold"
                 onClick={() => setCancelBookingId(null)}>
-                {t('coach.bookings.keepSession')}
+                {t(cancellingExternal ? 'external.keep' : 'coach.bookings.keepSession')}
               </button>
               <button
                 className="flex-1 h-11 rounded-pill bg-danger-fill text-white text-sm font-semibold disabled:opacity-60"
                 disabled={cancelling} onClick={handleCoachCancel}>
-                {cancelling ? t('coach.availability.cancelling') : t('coach.bookings.cancelSession')}
+                {cancelling ? t('coach.availability.cancelling')
+                  : t(cancellingExternal ? 'external.cancel' : 'coach.bookings.cancelSession')}
               </button>
             </div>
           </div>
         </Dialog>
+      )}
+
+      {editingExternal && (
+        <ExternalClientDialog
+          title={t('external.edit')}
+          submitLabel={t('common.save')}
+          initial={{ clientName: editingExternal.clientFullName, clientPhone: editingExternal.clientPhoneNumber ?? '' }}
+          onSubmit={handleEditExternal}
+          onClose={() => setEditingExternal(null)} />
       )}
     </div>
   )

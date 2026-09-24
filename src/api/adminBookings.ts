@@ -4,15 +4,17 @@ import type { BookingLifecycleStatus } from '../types'
 /** One booking on Admin → Bookings — every status, the admin's whole view. */
 export interface AdminBookingRow {
   id: number
-  clientProfileId: number
+  /** Null for an EXTERNAL booking — no FitLink client behind it. */
+  clientProfileId: number | null
   clientName: string
   /** Null for a class with no coach. */
   coachProfileId: number | null
   coachName: string | null
   gymId: number | null
   gymName: string | null
-  /** How the session was funded, or CLASS for a class place. */
-  kind: 'SESSION' | 'PACKAGE' | 'MEMBERSHIP' | 'CLASS'
+  /** How the session was funded, or CLASS for a class place. EXTERNAL: a
+   *  session the coach booked outside FitLink, never paid through it. */
+  kind: 'SESSION' | 'PACKAGE' | 'MEMBERSHIP' | 'CLASS' | 'EXTERNAL'
   /** The session type — or, for a class place, the class's name. */
   sessionType: string
   deliveryMode: 'IN_PERSON' | 'ONLINE' | null
@@ -33,6 +35,11 @@ export interface AdminBookingRow {
   /** What the server will accept as the next status, right now. */
   allowedTransitions: BookingLifecycleStatus[]
   refundable: boolean
+  /** FITLINK, or EXTERNAL: booked by the coach or gym outside FitLink (phase_bq). */
+  bookingSource?: 'FITLINK' | 'EXTERNAL'
+  clientType?: 'FITLINK' | 'EXTERNAL'
+  /** The phone the coach or gym typed, for an EXTERNAL booking only. */
+  externalClientPhone?: string | null
 }
 
 export interface AdminBookingPage {

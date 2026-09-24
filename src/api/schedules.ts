@@ -1,6 +1,7 @@
 import { api } from './client'
 import type {
-  BookingLifecycleStatus, ClassScheduleResponse, CreateClassScheduleRequest, RegisterForClassRequest,
+  BookingLifecycleStatus, ClassScheduleResponse, CreateClassScheduleRequest, ExternalClientRequest,
+  RegisterForClassRequest,
 } from '../types'
 
 export interface ClientClassRegistration {
@@ -28,7 +29,9 @@ export interface ClientClassRegistration {
 
 export interface ClassRegistrantResponse {
   registrationId: number
-  clientProfileId: number
+  /** Null for an EXTERNAL attendee, who has no FitLink account. */
+  clientProfileId: number | null
+  /** The FitLink client's name, or the name the gym typed. */
   clientFullName: string
   /** Null once the place is cancelled. */
   clientPhoneNumber: string | null
@@ -42,6 +45,9 @@ export interface ClassRegistrantResponse {
    *  on ATTENDED only. Cancelled and no-show places are never sent. */
   lifecycleStatus: BookingLifecycleStatus
   attendedAt?: string | null
+  /** FITLINK, or EXTERNAL: added by the gym for someone who booked directly. */
+  bookingSource?: 'FITLINK' | 'EXTERNAL'
+  clientType?: 'FITLINK' | 'EXTERNAL'
 }
 
 export const schedulesApi = {
@@ -94,4 +100,20 @@ export const schedulesApi = {
 
   listRegistrants: (classScheduleId: number) =>
     api.get<ClassRegistrantResponse[]>(`/api/classes/${classScheduleId}/registrations`),
+
+  /** phase_bq — the gym gives a place to someone who booked with it directly:
+   *  a name and a phone, nothing else. Takes one place from the class. */
+  addExternalAttendee: (gymId: number, classScheduleId: number, req: ExternalClientRequest) =>
+    api.post<{ registrationId: number }>(
+      `/api/gyms/${gymId}/classes/${classScheduleId}/external-registrations`, req),
+
+  updateExternalAttendee: (gymId: number, classScheduleId: number, registrationId: number,
+                           req: ExternalClientRequest) =>
+    api.patch<void>(
+      `/api/gyms/${gymId}/classes/${classScheduleId}/external-registrations/${registrationId}`, req),
+
+  /** Any time, no fee or refund: the place goes back to the class. */
+  cancelExternalAttendee: (gymId: number, classScheduleId: number, registrationId: number) =>
+    api.patch<void>(
+      `/api/gyms/${gymId}/classes/${classScheduleId}/external-registrations/${registrationId}/cancel`),
 }

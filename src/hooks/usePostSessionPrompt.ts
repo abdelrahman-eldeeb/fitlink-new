@@ -111,7 +111,9 @@ export function usePostSessionPrompt(
     if (role === 'COACH') {
       const done = getDone(doneKey)
       const needsPrompt = bookings.find(
-        (b) => b.status === 'CONFIRMED' && isPast(b.scheduledEnd) && !done.has(b.id)
+        // Never an external booking: it is not marked completed (phase_bq).
+        (b) => b.status === 'CONFIRMED' && b.bookingSource !== 'EXTERNAL'
+          && isPast(b.scheduledEnd) && !done.has(b.id)
       )
       setPromptBooking(needsPrompt ?? null)
     }

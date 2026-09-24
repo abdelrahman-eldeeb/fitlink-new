@@ -23,6 +23,7 @@ import { ClientSearchField, DayFilter, ALL_DAYS } from '../../components/ListFil
 import { matchesName } from '../../lib/lifecycle'
 import { ApiError } from '../../api/client'
 import type { ClassScheduleResponse, CoachProfileResponse } from '../../types'
+import { ExternalBadge, ExternalClientDialog } from '../../components/ExternalBooking'
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -58,6 +59,12 @@ export function GymClasses() {
   const [expandedId, setExpandedId] = useState<number | null>(null)
   const [registrantsByClass, setRegistrantsByClass] = useState<Record<number, ClassRegistrantResponse[]>>({})
   const [deactivateId, setDeactivateId] = useState<number | null>(null)
+  /* External attendees (phase_bq): the class a place is being added to, and
+     the place being corrected or cancelled. */
+  const [externalClass, setExternalClass] = useState<ClassScheduleResponse | null>(null)
+  const [editingExternal, setEditingExternal] = useState<{ classId: number; r: ClassRegistrantResponse } | null>(null)
+  const [cancelExternal, setCancelExternal] = useState<{ classId: number; r: ClassRegistrantResponse } | null>(null)
+  const [cancellingExternal, setCancellingExternal] = useState(false)
   const [deactivating, setDeactivating] = useState(false)
 
   const [editingCapacityId, setEditingCapacityId] = useState<number | null>(null)
@@ -133,6 +140,48 @@ export function GymClasses() {
       showToast(e?.message || t('gym.classes.capacityFailed'), 'error')
     } finally {
       setSavingCapacity(false)
+    }
+  }
+
+  /** Re-reads the class list (its free places) and this class's roster. */
+  async function refreshClass(classScheduleId: number) {
+    await load()
+    const regs = await schedulesApi.listRegistrants(classScheduleId)
+    setRegistrantsByClass(prev => ({ ...prev, [classScheduleId]: regs }))
+  }
+
+  async function handleAddExternal(req: { clientName: string; clientPhone: string }) {
+    if (!profileId || !externalClass) return
+    const classId = externalClass.id
+    await schedulesApi.addExternalAttendee(profileId, classId, req)
+    setExternalClass(null)
+    setExpandedId(classId)
+    showToast(t('external.added'))
+    await refreshClass(classId)
+  }
+
+  async function handleEditExternal(req: { clientName: string; clientPhone: string }) {
+    if (!profileId || !editingExternal) return
+    const { classId, r } = editingExternal
+    await schedulesApi.updateExternalAttendee(profileId, classId, r.registrationId, req)
+    setEditingExternal(null)
+    showToast(t('external.updated'))
+    await refreshClass(classId)
+  }
+
+  async function handleCancelExternal() {
+    if (!profileId || !cancelExternal) return
+    const { classId, r } = cancelExternal
+    setCancellingExternal(true)
+    try {
+      await schedulesApi.cancelExternalAttendee(profileId, classId, r.registrationId)
+      setCancelExternal(null)
+      showToast(t('external.cancelled'))
+      await refreshClass(classId)
+    } catch (e: any) {
+      showToast(e?.message || t('external.cancelFailed'), 'error')
+    } finally {
+      setCancellingExternal(false)
     }
   }
 
@@ -428,6 +477,20 @@ export function GymClasses() {
                     )}
                   </div>
 
+                  {/* FitLink and external places share the one count; this is
+                      what clients see as free. */}
+                  <p className="text-xs text-ink-500 mt-2">
+                    {t('external.capacity', {
+                      total: c.totalSlots, taken: c.totalSlots - c.availableSlots, free: c.availableSlots,
+                    })}
+                  </p>
+                  {c.availableSlots > 0 && new Date(`${c.classDate}T${c.endTime}`) > new Date() && (
+                    <button onClick={() => setExternalClass(c)}
+                      className="py-2 -my-1 text-xs text-brand font-semibold">
+                      + {t('external.add')}
+                    </button>
+                  )}
+
                   <div className="flex items-center justify-between mt-2">
                     <button onClick={() => toggleRegistrants(c.id)}
                       className="py-2 -my-2 text-xs text-brand font-semibold">
@@ -450,7 +513,10 @@ export function GymClasses() {
                           <div key={r.registrationId} className="py-2 border-b border-ink-100 last:border-0">
                             <div className="flex justify-between items-center">
                               <div>
-                                <p className="text-sm font-medium text-ink-900">{r.clientFullName}</p>
+                                <p className="text-sm font-medium text-ink-900">
+                                  {r.clientFullName}
+                                  {r.bookingSource === 'EXTERNAL' && <span className="ms-2"><ExternalBadge /></span>}
+                                </p>
                                 {r.clientPhoneNumber && (
                                   <a href={`tel:${r.clientPhoneNumber}`}
                                     className="text-xs text-brand font-medium inline-flex items-center gap-1">
@@ -468,6 +534,24 @@ export function GymClasses() {
                                 className="text-xs text-ink-500 font-medium mt-1 inline-block">
                                 {t('coach.clients.viewProfile')}
                               </Link>
+                            )}
+                            {/* The gym's own entry: correct it, or free the place
+                                at any time — no refund or fee, nothing was paid
+                                through FitLink. */}
+                            {r.bookingSource === 'EXTERNAL' && r.status === 'REGISTERED' && (
+                              <div className="flex items-center gap-4 mt-1">
+                                <span className="text-[11px] text-ink-500">
+                                  {t('external.payment')}: {t('external.paymentNotApplicable')}
+                                </span>
+                                <button onClick={() => setEditingExternal({ classId: c.id, r })}
+                                  className="text-xs text-brand font-semibold ms-auto">
+                                  {t('external.edit')}
+                                </button>
+                                <button onClick={() => setCancelExternal({ classId: c.id, r })}
+                                  className="text-xs text-red-600 font-semibold">
+                                  {t('external.cancel')}
+                                </button>
+                              </div>
                             )}
                           </div>
                         ))
@@ -522,8 +606,9 @@ export function GymClasses() {
                         <p className="text-xs text-ink-400">{t('gym.classes.nobodyRegistered')}</p>
                       ) : (
                         (registrantsByClass[c.id] ?? []).map(r => (
-                          <p key={r.clientProfileId} className="text-xs text-ink-700">
+                          <p key={r.registrationId} className="text-xs text-ink-700">
                             {r.clientFullName}
+                            {r.bookingSource === 'EXTERNAL' && <span className="ms-2"><ExternalBadge /></span>}
                           </p>
                         ))
                       )}
@@ -555,6 +640,46 @@ export function GymClasses() {
                 className="flex-1 h-11 rounded-pill bg-danger-fill text-white text-sm font-semibold disabled:opacity-60"
                 disabled={deactivating} onClick={handleDeactivate}>
                 {deactivating ? t('gym.classes.deactivating') : t('coach.packages.deactivate')}
+              </button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+
+      {externalClass && (
+        <ExternalClientDialog
+          title={`${t('external.add')} · ${externalClass.className}`}
+          submitLabel={t('external.confirm')}
+          onSubmit={handleAddExternal}
+          onClose={() => setExternalClass(null)} />
+      )}
+      {editingExternal && (
+        <ExternalClientDialog
+          title={t('external.edit')}
+          submitLabel={t('common.save')}
+          initial={{ clientName: editingExternal.r.clientFullName,
+                     clientPhone: editingExternal.r.clientPhoneNumber ?? '' }}
+          onSubmit={handleEditExternal}
+          onClose={() => setEditingExternal(null)} />
+      )}
+      {cancelExternal && (
+        <Dialog alert label={t('external.cancelTitle')}
+          onClose={cancellingExternal ? undefined : () => setCancelExternal(null)}
+          className="fixed inset-0 bg-black/50 flex items-end z-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <div className="bg-surface rounded-card w-full p-6 shadow-xl">
+            <p className="font-bold text-ink-900 mb-1">{t('external.cancelTitle')}</p>
+            <p className="text-sm text-ink-700 mb-1">{cancelExternal.r.clientFullName}</p>
+            <p className="text-sm text-ink-500 mb-4">{t('external.cancelBody')}</p>
+            <div className="flex gap-3">
+              <button
+                className="flex-1 h-11 rounded-pill border border-ink-200 text-ink-700 text-sm font-semibold"
+                onClick={() => setCancelExternal(null)}>
+                {t('external.keep')}
+              </button>
+              <button
+                className="flex-1 h-11 rounded-pill bg-danger-fill text-white text-sm font-semibold disabled:opacity-60"
+                disabled={cancellingExternal} onClick={handleCancelExternal}>
+                {cancellingExternal ? t('coach.availability.cancelling') : t('external.cancel')}
               </button>
             </div>
           </div>

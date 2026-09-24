@@ -5,6 +5,7 @@ import type {
   BookingResponse,
   CreateAvailabilitySlotRequest,
   CreateBookingRequest,
+  ExternalClientRequest,
   SessionNoteResponse,
   UpdateAvailabilitySlotRequest,
 } from '../types'
@@ -33,6 +34,17 @@ export const bookingsApi = {
     api.get<AvailabilitySlotResponse[]>(
       `/api/coaches/${coachProfileId}/availability/all${fromDate ? `?fromDate=${fromDate}` : ''}`
     ),
+
+  /** phase_bq — the coach books someone who booked with them directly into
+   *  one of their own slots. One seat; no payment, account or QR code. */
+  createExternal: (coachProfileId: number, availabilitySlotId: number, req: ExternalClientRequest) =>
+    api.post<BookingResponse>(`/api/coaches/${coachProfileId}/external-bookings`,
+      { availabilitySlotId, ...req }),
+
+  /** Name and phone only. Cancelling goes through coachCancel, which for an
+   *  external booking has no window, fee or refund. */
+  updateExternal: (coachProfileId: number, bookingId: number, req: ExternalClientRequest) =>
+    api.patch<BookingResponse>(`/api/coaches/${coachProfileId}/external-bookings/${bookingId}`, req),
 
   createBooking: (req: CreateBookingRequest, idempotencyKey: string) =>
     api.postIdempotent<BookingResponse>('/api/bookings', idempotencyKey, req),

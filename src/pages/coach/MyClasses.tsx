@@ -18,6 +18,7 @@ import { schedulesApi, type ClassRegistrantResponse } from '../../api/schedules'
 import { ratingsApi } from '../../api/ratings'
 import { useToast } from '../../components/Toast'
 import type { ClassScheduleResponse } from '../../types'
+import { ExternalBadge } from '../../components/ExternalBooking'
 
 type Tab = 'upcoming' | 'pending' | 'completed'
 
@@ -114,6 +115,8 @@ export function CoachMyClasses({ embedded = false }: { embedded?: boolean } = {}
      moves no money and earns no points; the scan did those. The roster is
      re-read afterwards, so the badge is the server's answer, not a guess. */
   async function markCompleted(classId: number, r: ClassRegistrantResponse) {
+    // An external attendee has no QR to scan, so never reaches ATTENDED.
+    if (r.clientProfileId == null) return
     setMarkingId(r.registrationId)
     try {
       await ratingsApi.markClassAttended(classId, r.clientProfileId)
@@ -238,7 +241,10 @@ export function CoachMyClasses({ embedded = false }: { embedded?: boolean } = {}
                         <div key={r.registrationId} className="py-2 border-b border-ink-100 last:border-0">
                           <div className="flex justify-between items-center gap-2">
                             <div className="min-w-0">
-                              <p className="text-sm font-medium text-ink-900 truncate">{r.clientFullName}</p>
+                              <p className="text-sm font-medium text-ink-900 truncate">
+                                {r.clientFullName}
+                                {r.bookingSource === 'EXTERNAL' && <span className="ms-2"><ExternalBadge /></span>}
+                              </p>
                               {r.clientPhoneNumber && (
                                 <a href={`tel:${r.clientPhoneNumber}`}
                                   className="text-xs text-brand font-medium inline-flex items-center gap-1">
@@ -259,7 +265,7 @@ export function CoachMyClasses({ embedded = false }: { embedded?: boolean } = {}
                               <BookingStatusBadge status={r.lifecycleStatus} />
                             </div>
                           </div>
-                          {r.lifecycleStatus === 'ACTIVE' && (
+                          {r.lifecycleStatus === 'ACTIVE' && r.bookingSource !== 'EXTERNAL' && (
                             <p className="text-xs text-ink-500 mt-1">
                               {tr('coach.myClasses.scanToCheckIn')}{' '}
                               <Link to="/coach/scan" className="text-brand font-semibold">

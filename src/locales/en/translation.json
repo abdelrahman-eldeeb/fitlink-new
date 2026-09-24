@@ -2958,5 +2958,28 @@
     "COMPLETED": "Completed",
     "CANCELLED": "Cancelled",
     "NO_SHOW": "No-show"
+  },
+  "external": {
+    "badge": "External",
+    "add": "Add external booking",
+    "edit": "Edit external booking",
+    "confirm": "Confirm booking",
+    "explainer": "For someone who booked with you directly. They hold one place and nothing else — no FitLink account, payment or QR code.",
+    "clientName": "Client name",
+    "clientPhone": "Phone number",
+    "nameRequired": "Enter the client's name.",
+    "phoneInvalid": "Enter a valid Egyptian mobile number (e.g. 01012345678).",
+    "saveFailed": "Couldn't save the external booking.",
+    "added": "External booking added.",
+    "updated": "External booking updated.",
+    "cancel": "Cancel external booking",
+    "cancelTitle": "Cancel this external booking?",
+    "cancelBody": "The place is freed straight away. There's no refund, fee or message — FitLink never handled this booking.",
+    "keep": "Keep booking",
+    "cancelled": "External booking cancelled. The place is free again.",
+    "cancelFailed": "Couldn't cancel the external booking.",
+    "payment": "Payment",
+    "paymentNotApplicable": "Not applicable",
+    "capacity": "Capacity {{total}} · Occupied {{taken}} · Available {{free}}"
   }
 }

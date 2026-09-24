@@ -11,6 +11,7 @@ import { ClientSearchField, DayFilter, ALL_DAYS } from './ListFilters'
 import { matchesName, dayKey } from '../lib/lifecycle'
 import { bookingsApi } from '../api/bookings'
 import type { BookingResponse } from '../types'
+import { ExternalBadge } from './ExternalBooking'
 
 function formatEGP(price: number | string): string {
   return `EGP ${parseFloat(String(price)).toFixed(2)}`
@@ -127,9 +128,13 @@ export function CoachBookingsList({ coachProfileId }: { coachProfileId: number }
                 })}
                 {/* No mode label — every row here is in person by definition. */}
                 {' · In Person · '}
-                {formatEGP(b.price)}
+                {/* An external booking went through no FitLink payment. */}
+                {b.bookingSource === 'EXTERNAL' ? t('external.paymentNotApplicable') : formatEGP(b.price)}
               </p>
-              <p className="text-sm text-ink-700 mt-1">{b.clientFullName}</p>
+              <p className="text-sm text-ink-700 mt-1">
+                {b.clientFullName}
+                {b.bookingSource === 'EXTERNAL' && <span className="ms-2"><ExternalBadge /></span>}
+              </p>
               {b.paymentConfirmationStatus === 'PENDING' && (
                 <p className="text-xs text-amber-700 mt-1">{t('cash.notConfirmedYet')}</p>
               )}
