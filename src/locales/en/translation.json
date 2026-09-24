@@ -1623,7 +1623,9 @@
       "callClient": "Call {{name}}",
       "planRequested": "Requested",
       "manageWorkoutPlan": "Manage workout plan",
-      "viewWorkoutPlan": "View workout plan"
+      "viewWorkoutPlan": "View workout plan",
+      "scanToCheckIn": "The session has started. Scan the client's QR code to check them in — then you can mark it completed.",
+      "openScanner": "Open scanner"
     },
     "plan": {
       "title": "Workout Plan",
@@ -2472,6 +2474,22 @@
       "cancelledGymSuspended": {
         "title": "Session cancelled",
         "body": "Your in-person session with {{coach}} on {{date}} was cancelled because their gym is suspended. Anything you paid for it has been refunded."
+      },
+      "cancelledByAdminClient": {
+        "title": "Booking cancelled",
+        "body": "FitLink cancelled your session with {{coach}} on {{date}}."
+      },
+      "cancelledByAdminCoach": {
+        "title": "Booking cancelled",
+        "body": "FitLink cancelled {{client}}'s session on {{date}}."
+      },
+      "noShowClient": {
+        "title": "Marked as a no-show",
+        "body": "Your session with {{coach}} on {{date}} was marked as a no-show."
+      },
+      "adminPackageSessionReturned": {
+        "title": "Session returned",
+        "body": "The package session for your booking on {{date}} was returned to your package."
       }
     },
     "cash": {
@@ -2915,5 +2933,13 @@
         "body": "Your account is suspended and none of your clients has an active package or membership, so there is nothing to scan."
       }
     }
+  },
+  "bookingStatus": {
+    "UPCOMING": "Upcoming",
+    "ACTIVE": "Active",
+    "ATTENDED": "Attended",
+    "COMPLETED": "Completed",
+    "CANCELLED": "Cancelled",
+    "NO_SHOW": "No-show"
   }
 }

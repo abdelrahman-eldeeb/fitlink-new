@@ -8,6 +8,8 @@ import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
 import { RefundIssuedText } from '../../components/RefundIssuedText'
 import { Badge, StatusBadge } from '../../components/Badge'
+import { BookingStatusBadge } from '../../components/BookingStatusBadge'
+import { isCompletedBooking, isUpcomingBooking } from '../../lib/bookingLifecycle'
 import { Button } from '../../components/Button'
 import { CalendarIcon, UsersIcon } from '../../components/Icons'
 import { EmptyState } from '../../components/EmptyState'
@@ -205,36 +207,16 @@ export function ClientMyBookings() {
 
   // ── Filter logic ───────────────────────────────────────────────────────────
 
-  const filteredSessions = bookings.filter(b => {
-    const dispute = bookingDisputes[b.id]
-    const awaitingReview = !!dispute && dispute.status === 'OPEN'
-    const disputeResolved = !!dispute && !!dispute.resolvedAt
-    // A move the client asked for that the coach hasn't answered yet. The
-    // session is still on at its original time, but it isn't settled either, so
-    // it reads as pending rather than upcoming.
-    const awaitingCoachReschedule = !!bookingReschedules[b.id]
-    if (statusTab === 'upcoming') {
-      return b.status === 'CONFIRMED' && isFuture(b.scheduledStart) && !awaitingCoachReschedule
-    } else if (statusTab === 'pending') {
-      // Ongoing (started but not ended), past-but-unfinalized, or waiting on a
-      // coach's answer to a reschedule.
-      //
-      // Reported sessions used to sit here too. They now have their own page
-      // under the profile — an open report waits on an admin, often for days,
-      // and burying it in a tab that also holds "your session is running right
-      // now" meant the client had nowhere to watch it. See client/Reports.tsx.
-      return awaitingCoachReschedule
-        || (b.status === 'CONFIRMED' && isPast(b.scheduledStart) && !disputeResolved && !awaitingReview)
-    } else {
-      // A resolved dispute (refund or not) always counts as completed
-      return !awaitingReview && (
-        b.status === 'COMPLETED' ||
-        b.status === 'CANCELLED' ||
-        disputeResolved ||
-        (b.status === 'CONFIRMED' && isPast(b.scheduledEnd) && getSessionDone().has(b.id))
-      )
-    }
-  })
+  /* Sessions split on the server's lifecycleStatus (owner decision
+     2026-09-23): Upcoming holds UPCOMING, ACTIVE and ATTENDED — a session the
+     client checked in to stays here until the coach marks it completed —
+     and Completed holds COMPLETED. Cancelled and no-show bookings are never
+     sent. A reschedule waiting on the coach stays in Upcoming with its note
+     below; an open report still has its own page (client/Reports.tsx). */
+  const filteredSessions = bookings.filter(b =>
+    statusTab === 'completed' ? isCompletedBooking(b)
+      : statusTab === 'upcoming' ? isUpcomingBooking(b)
+      : false)
 
   const filteredClasses = classRegs.filter(r => {
     const classDispute = classDisputes[r.id]
@@ -328,7 +310,11 @@ export function ClientMyBookings() {
         <div className="flex gap-2 bg-ink-100 p-1 rounded-full mb-3">
           {/* `tab`, not `t` — the loop variable used to shadow the translator. */}
           {(['sessions', 'classes'] as TypeTab[]).map(tab => (
-            <button key={tab} onClick={() => setTypeTab(tab)}
+            <button key={tab} onClick={() => {
+              setTypeTab(tab)
+              // Sessions have no Pending tab; don't land on an empty one.
+              if (tab === 'sessions' && statusTab === 'pending') setStatusTab('upcoming')
+            }}
               className={`flex-1 py-1.5 text-sm font-semibold rounded-full transition-colors ${
                 typeTab === tab ? 'bg-surface text-ink-900 shadow-sm' : 'text-ink-700'
               }`}>
@@ -339,7 +325,9 @@ export function ClientMyBookings() {
 
         {/* Status toggle: Upcoming | Completed */}
         <div className="flex gap-2 mb-4">
-          {(['upcoming', 'pending', 'completed'] as StatusTab[]).map(s => (
+          {(typeTab === 'sessions'
+            ? ['upcoming', 'completed'] as StatusTab[]
+            : ['upcoming', 'pending', 'completed'] as StatusTab[]).map(s => (
             <button key={s} onClick={() => setStatusTab(s)}
               className={`flex-1 h-11 rounded-pill text-xs font-medium border transition-colors ${
                 statusTab === s
@@ -365,7 +353,6 @@ export function ClientMyBookings() {
               {filteredSessions.map(b => {
                 const dispute = bookingDisputes[b.id]
                 const past    = isPast(b.scheduledEnd)
-                const future  = isFuture(b.scheduledStart)
                 const done    = getSessionDone()
                 const finalized = b.status !== 'CONFIRMED' || done.has(b.id)
                 const rated   = myRatings.sessionStars[b.id] ?? null
@@ -379,7 +366,7 @@ export function ClientMyBookings() {
                       </p>
                       {dispute && dispute.status === 'OPEN'
                         ? <Badge tone="amber">{t('coach.bookings.awaitingReview')}</Badge>
-                        : <StatusBadge status={b.status} />
+                        : <BookingStatusBadge status={b.lifecycleStatus} />
                       }
                     </div>
                     <p className="text-sm text-ink-500">
@@ -499,7 +486,7 @@ export function ClientMyBookings() {
 
                     {!finalized && (
                       <div className="flex gap-3 mt-2">
-                        {future && (
+                        {b.lifecycleStatus === 'UPCOMING' && (
                           <button onClick={() => setCancelBookingId(b.id)}
                             className="text-xs text-red-600 font-semibold">
                             {t('common.cancel')}
@@ -522,7 +509,7 @@ export function ClientMyBookings() {
                         {t('client.myBookings.awaitingCoachReschedule')}
                       </p>
                     )}
-                    {!finalized && future && profileId && (
+                    {b.lifecycleStatus === 'UPCOMING' && profileId && (
                       <RescheduleWidget booking={b} myRole="CLIENT" myProfileId={profileId} onChanged={load} />
                     )}
                   </Card>

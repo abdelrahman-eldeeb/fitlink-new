@@ -1726,7 +1726,9 @@
       "callClient": "اتصل بـ {{name}}",
       "planRequested": "مطلوبة",
       "manageWorkoutPlan": "إدارة خطة التمارين",
-      "viewWorkoutPlan": "عرض خطة التمارين"
+      "viewWorkoutPlan": "عرض خطة التمارين",
+      "scanToCheckIn": "بدأت الجلسة. امسح رمز QR الخاص بالعميل لتسجيل حضوره، ثم يمكنك تحديدها كمكتملة.",
+      "openScanner": "فتح الماسح"
     },
     "plan": {
       "title": "خطة التمرين",
@@ -2587,6 +2589,22 @@
       "cancelledGymSuspended": {
         "title": "تم إلغاء الجلسة",
         "body": "تم إلغاء جلستك الحضورية مع {{coach}} يوم {{date}} لأن النادي التابع له موقوف. تم استرداد أي مبلغ دفعته لها."
+      },
+      "cancelledByAdminClient": {
+        "title": "تم إلغاء الحجز",
+        "body": "ألغت FitLink جلستك مع {{coach}} بتاريخ {{date}}."
+      },
+      "cancelledByAdminCoach": {
+        "title": "تم إلغاء الحجز",
+        "body": "ألغت FitLink جلسة {{client}} بتاريخ {{date}}."
+      },
+      "noShowClient": {
+        "title": "تم تسجيل عدم الحضور",
+        "body": "تم تسجيل عدم حضورك لجلستك مع {{coach}} بتاريخ {{date}}."
+      },
+      "adminPackageSessionReturned": {
+        "title": "تمت إعادة الجلسة",
+        "body": "تمت إعادة جلسة الباقة الخاصة بحجزك بتاريخ {{date}} إلى باقتك."
       }
     },
     "cash": {
@@ -3034,5 +3052,13 @@
         "body": "حسابك موقوف ولا يوجد لدى أي من عملائك باقة أو اشتراك ساري، لذا لا يوجد ما يمكن مسحه."
       }
     }
+  },
+  "bookingStatus": {
+    "UPCOMING": "قادمة",
+    "ACTIVE": "جارية",
+    "ATTENDED": "تم الحضور",
+    "COMPLETED": "مكتملة",
+    "CANCELLED": "ملغاة",
+    "NO_SHOW": "لم يحضر"
   }
 }

@@ -277,6 +277,8 @@ const router = createBrowserRouter([
         lazy: () => import('../pages/admin/PenaltyAppeals').then(m => ({ Component: m.AdminPenaltyAppeals })) },
       { path: 'class-issues',
         lazy: () => import('../pages/admin/ClassIssues').then(m => ({ Component: m.AdminClassIssues })) },
+      { path: 'bookings',
+        lazy: () => import('../pages/admin/Bookings').then(m => ({ Component: m.AdminBookings })) },
       { path: 'no-coach-cancellations',
         lazy: () => import('../pages/admin/NoCoachCancellations').then(m => ({ Component: m.AdminNoCoachCancellations })) },
       { path: 'top-performers',

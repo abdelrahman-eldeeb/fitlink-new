@@ -3,7 +3,8 @@ import { useFormat } from '../lib/format'
 import { useTranslation } from 'react-i18next'
 import { Calendar } from 'lucide-react'
 import { Card } from './Card'
-import { StatusBadge } from './Badge'
+import { BookingStatusBadge } from './BookingStatusBadge'
+import { isCompletedBooking, isUpcomingBooking } from '../lib/bookingLifecycle'
 import { EmptyState } from './EmptyState'
 import { SkeletonList } from './Skeleton'
 import { ClientSearchField, DayFilter, ALL_DAYS } from './ListFilters'
@@ -15,8 +16,6 @@ function formatEGP(price: number | string): string {
   return `EGP ${parseFloat(String(price)).toFixed(2)}`
 }
 
-function isPast(str: string) { return new Date(str) < new Date() }
-
 /** deliveryMode is the slot's own flag; sessionType is the fallback for
  *  bookings taken before it existed, where only the legacy IN_PERSON value
  *  is in-person. Same rule the coach's and client's lists use. */
@@ -24,13 +23,13 @@ function isOnline(b: BookingResponse) {
   return b.deliveryMode ? b.deliveryMode === 'ONLINE' : b.sessionType.includes('ONLINE')
 }
 
-type StatusTab = 'upcoming' | 'pending' | 'completed'
+type StatusTab = 'upcoming' | 'completed'
 
-const TABS: StatusTab[] = ['upcoming', 'pending', 'completed']
+const TABS: StatusTab[] = ['upcoming', 'completed']
 
 /**
  * One coach's in-person sessions, laid out the way the coach's own Bookings
- * page lays them out — same three tabs, same card.
+ * page lays them out — same two tabs, same card.
  *
  * In-person only: those are the ones that happen on the gym's floor, using its
  * room and its equipment. An online session is between the coach and the client
@@ -59,19 +58,12 @@ export function CoachBookingsList({ coachProfileId }: { coachProfileId: number }
     return () => { live = false }
   }, [coachProfileId])
 
-  /* Same split the coach sees: still to come, started but not wrapped up, and
-     everything finished. Without the coach's own "marked done" flag — that is
-     local to their device, so from here a past confirmed session simply reads
-     as still pending. */
+  /* The split the coach sees, from the server's lifecycleStatus: Upcoming
+     holds upcoming, active and attended sessions; Completed only what the
+     coach marked completed. Cancelled and no-show bookings never arrive. */
   const inTab = bookings.filter(b => {
     if (isOnline(b)) return false
-    if (statusTab === 'upcoming') {
-      return b.status === 'CONFIRMED' && !isPast(b.scheduledStart)
-    }
-    if (statusTab === 'pending') {
-      return b.status === 'CONFIRMED' && isPast(b.scheduledStart)
-    }
-    return b.status === 'COMPLETED' || b.status === 'CANCELLED'
+    return statusTab === 'upcoming' ? isUpcomingBooking(b) : isCompletedBooking(b)
   })
 
   const days = [...new Set(inTab.map(b => dayKey(b.scheduledStart)).filter(Boolean))].sort()
@@ -127,7 +119,7 @@ export function CoachBookingsList({ coachProfileId }: { coachProfileId: number }
                     weekday: 'short', month: 'short', day: 'numeric',
                   })}
                 </p>
-                <StatusBadge status={b.status} />
+                <BookingStatusBadge status={b.lifecycleStatus} />
               </div>
               <p className="text-sm text-ink-500">
                 {fmt.time(b.scheduledStart, {

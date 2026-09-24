@@ -355,7 +355,14 @@ export interface ReviewApplicationRequest {
 // booking domain
 // ---------------------------------------------------------------------
 export type SessionType = 'IN_PERSON' | 'ONLINE' | 'INDIVIDUAL' | 'ASSESSMENT_IN_PERSON' | 'ASSESSMENT_ONLINE'
-export type BookingStatus = 'CONFIRMED' | 'CANCELLED' | 'COMPLETED'
+export type BookingStatus = 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW'
+
+/** Where a booking is in its life, worked out by the server — never by the
+ *  device clock. UPCOMING until the start time, ACTIVE from it, ATTENDED once
+ *  the QR is scanned (a scan before the start skips ACTIVE), COMPLETED only
+ *  when the coach marks it. CANCELLED and NO_SHOW reach the admin only. */
+export type BookingLifecycleStatus =
+  'UPCOMING' | 'ACTIVE' | 'ATTENDED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW'
 
 export interface AvailabilitySlotResponse {
   id: number
@@ -446,7 +453,7 @@ export interface BookingResponse {
   scheduledEnd: string
   price: number
   googleCalendarEventId: string | null
-  completedBy: 'COACH' | 'SYSTEM' | null
+  completedBy: 'COACH' | 'ADMIN' | 'SYSTEM' | null
   clientPackageId: number | null
   coachAssignmentPending: boolean
   clientMembershipId: number | null
@@ -469,6 +476,11 @@ export interface BookingResponse {
   /** The coach's name, on the booking itself — so a client's history still
    *  names a coach whose profile is no longer on FitLink. */
   coachFullName?: string | null
+  /** The server's lifecycle status — split Upcoming / Completed on this. */
+  lifecycleStatus: BookingLifecycleStatus
+  /** When the QR was scanned; null until then. */
+  attendedAt?: string | null
+  completedAt?: string | null
 }
 
 export interface SessionNoteResponse {

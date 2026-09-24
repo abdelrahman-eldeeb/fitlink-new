@@ -8,7 +8,9 @@ import { Dialog } from '../../components/Dialog'
 import { PendingCashPayments } from '../../components/PendingCashPayments'
 import { cashPaymentsApi } from '../../api/cashPayments'
 import { Card } from '../../components/Card'
-import { Badge, StatusBadge } from '../../components/Badge'
+import { Badge } from '../../components/Badge'
+import { BookingStatusBadge } from '../../components/BookingStatusBadge'
+import { isCompletedBooking, isUpcomingBooking } from '../../lib/bookingLifecycle'
 import { EmptyState } from '../../components/EmptyState'
 import { RescheduleWidget } from '../../components/RescheduleWidget'
 import { useToast } from '../../components/Toast'
@@ -25,21 +27,14 @@ import { CoachMyClasses } from './MyClasses'
 import type { BookingResponse, DisputeResponse } from '../../types'
 import { InPersonPausedNotice } from '../../components/InPersonPausedNotice'
 
-function isPast(str: string)   { return new Date(str) < new Date() }
 function isFuture(str: string) { return new Date(str) > new Date() }
 
-const DONE_KEY = 'fitlink_coach_session_done'
-
-function getDone(): Set<number> {
-  try { return new Set(JSON.parse(localStorage.getItem(DONE_KEY) ?? '[]')) }
-  catch { return new Set() }
-}
-function markDone(id: number) {
-  const s = getDone(); s.add(id)
-  localStorage.setItem(DONE_KEY, JSON.stringify([...s]))
-}
-
-type StatusTab = 'upcoming' | 'pending' | 'completed'
+/* Upcoming holds UPCOMING, ACTIVE and ATTENDED; Completed holds COMPLETED —
+   the server's lifecycleStatus, not this device's clock (owner decision
+   2026-09-23). The old "Pending" tab and the device-local "marked done" set
+   are gone: a session is done when the server says COMPLETED, and only the
+   coach's Mark as completed, after a scan, makes it so. */
+type StatusTab = 'upcoming' | 'completed'
 type TypeTab   = 'sessions' | 'classes'
 
 export function CoachMyBookings() {
@@ -115,23 +110,7 @@ export function CoachMyBookings() {
 
   const inTab = bookings.filter(b => {
     if (slotFilterId != null && b.availabilitySlotId !== slotFilterId) return false
-    const dispute = bookingDisputes[b.id]
-    const awaitingReview = !!dispute && dispute.status === 'OPEN'
-    const disputeResolved = !!dispute && !!dispute.resolvedAt
-    if (statusTab === 'upcoming') {
-      return b.status === 'CONFIRMED' && isFuture(b.scheduledStart)
-    } else if (statusTab === 'pending') {
-      // Ongoing (started but not ended), past-but-unfinalized, or awaiting admin review
-      return awaitingReview || (b.status === 'CONFIRMED' && isPast(b.scheduledStart) && !disputeResolved)
-    } else {
-      // A resolved dispute (refund or not) always counts as completed
-      return !awaitingReview && (
-        b.status === 'COMPLETED' ||
-        b.status === 'CANCELLED' ||
-        disputeResolved ||
-        (b.status === 'CONFIRMED' && isPast(b.scheduledEnd) && getDone().has(b.id))
-      )
-    }
+    return statusTab === 'upcoming' ? isUpcomingBooking(b) : isCompletedBooking(b)
   })
 
   /* The day dropdown offers the days this tab actually holds, so picking one
@@ -146,8 +125,8 @@ export function CoachMyBookings() {
   async function handleComplete(bookingId: number) {
     setBusyId(`complete-${bookingId}`)
     try {
+      // Shown completed only once the server has said so — load() re-reads it.
       await bookingsApi.complete(bookingId)
-      markDone(bookingId)
       showToast(t('coach.bookings.markedCompleted'))
       await load()
     } catch (e: any) { showToast(e?.message || t('coach.bookings.markFailed'), 'error') }
@@ -223,9 +202,9 @@ export function CoachMyBookings() {
             actions, so the session status toggle below steps aside for them. */}
         {typeTab === 'classes' ? <CoachMyClasses embedded /> : (
         <>
-        {/* Status toggle: Upcoming | Pending | Completed */}
+        {/* Status toggle: Upcoming | Completed */}
         <div className="flex gap-2 mb-4">
-          {(['upcoming', 'pending', 'completed'] as StatusTab[]).map(s => (
+          {(['upcoming', 'completed'] as StatusTab[]).map(s => (
             /* Day resets with the tab: a day that exists among upcoming
                sessions usually doesn't among completed ones, and carrying the
                selection over would open the new tab on an empty list. */
@@ -274,9 +253,6 @@ export function CoachMyBookings() {
           <div className="space-y-3">
             {filtered.map((b) => {
               const dispute = bookingDisputes[b.id]
-              const past      = isPast(b.scheduledEnd)
-              const done      = getDone()
-              const finalized = b.status !== 'CONFIRMED' || done.has(b.id)
               return (
                 <Card key={b.id}>
                   <div className="flex justify-between items-start mb-1">
@@ -287,7 +263,7 @@ export function CoachMyBookings() {
                     </p>
                     {dispute && dispute.status === 'OPEN'
                       ? <Badge tone="amber">{t('coach.bookings.awaitingReview')}</Badge>
-                      : <StatusBadge status={b.status} />
+                      : <BookingStatusBadge status={b.lifecycleStatus} />
                     }
                   </div>
                   <p className="text-sm text-ink-500">
@@ -378,7 +354,7 @@ export function CoachMyBookings() {
                         )}
                         {t('coach.bookings.manageWorkoutPlan')} →
                       </Link>
-                      {isFuture(b.scheduledStart) && (
+                      {b.lifecycleStatus === 'UPCOMING' && (
                         <button onClick={() => setCancelBookingId(b.id)}
                           className="text-xs text-red-600 font-semibold">
                           {t('coach.bookings.cancelSession')}
@@ -386,7 +362,7 @@ export function CoachMyBookings() {
                       )}
                     </div>
                   )}
-                  {b.status === 'CONFIRMED' && isFuture(b.scheduledStart) && profileId && (
+                  {b.lifecycleStatus === 'UPCOMING' && profileId && (
                     <RescheduleWidget booking={b} myRole="COACH" myProfileId={profileId} onChanged={load} />
                   )}
                   {b.status === 'COMPLETED' && (
@@ -405,14 +381,24 @@ export function CoachMyBookings() {
                       account and moved them toward auto-suspension. The
                       client's dispute is still shown above; raising one is
                       theirs. */}
-                  {!finalized && past && !dispute && (
+                  {/* ATTENDED -> COMPLETED is the coach's to do, and only after the
+                      client's QR was scanned; the server refuses anything else.
+                      A session that has started without a scan says how to get
+                      there instead of offering a button that would be refused. */}
+                  {b.lifecycleStatus === 'ATTENDED' && !dispute && (
                     <div className="flex gap-3 mt-2">
                       <button onClick={() => handleComplete(b.id)}
                         disabled={busyId === `complete-${b.id}`}
-                        className="text-xs text-brand font-semibold">
+                        className="h-9 px-4 rounded-pill bg-brand-fill text-on-fill text-xs font-semibold disabled:opacity-60">
                         {busyId === `complete-${b.id}` ? t('common.saving') : t('coach.sessionPrompt.markCompleted')}
                       </button>
                     </div>
+                  )}
+                  {b.lifecycleStatus === 'ACTIVE' && (
+                    <p className="text-xs text-ink-500 mt-2">
+                      {t('coach.bookings.scanToCheckIn')}{' '}
+                      <Link to="/coach/scan" className="text-brand font-semibold">{t('coach.bookings.openScanner')} →</Link>
+                    </p>
                   )}
                 </Card>
               )

@@ -98,6 +98,7 @@ export function AdminDashboard() {
             { to: '/admin/coaches',   label: 'Review Coaches',     desc: 'Approve or reject pending coach applications' },
             { to: '/admin/gyms',      label: 'Review Gyms',        desc: 'Approve or reject gym registrations' },
             { to: '/admin/documents', label: 'Review Documents',   desc: 'Approve certifications and health note PDFs' },
+            { to: '/admin/bookings',  label: 'Bookings',           desc: 'Every booking and its status — cancel, mark no-shows, refund, correct' },
             { to: '/admin/disputes',  label: 'Manage Disputes',    desc: 'Review and resolve client disputes' },
             { to: '/admin/reviews',   label: 'Flagged Reviews',    desc: 'Approve or reject reviews hidden by the content filter' },
             { to: '/admin/appeals',   label: 'Suspension Appeals', desc: 'Review appeals from suspended accounts' },
