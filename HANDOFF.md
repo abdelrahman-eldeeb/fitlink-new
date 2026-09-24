@@ -66,8 +66,20 @@ and `fitlink_it`.
   editing, admin, deactivation, a FitLink-vs-external race for the last seat and
   last class place). 479 unit / 446 IT green (2 skips: the old probe, and a
   clock guard in `ClassWithoutCoachCancelledIT` near midnight). Frontend tsc,
-  build, 28/28, call surface regenerated. **Not seen signed in.** 8080 needs a
-  restart to serve it.
+  build, 28/28, call surface regenerated.
+- **Seen signed in 2026-09-24** (owner's Chrome, `localhost:5173`, 8080
+  restarted): coach Ahmed Tamer added / edited / cancelled an external booking
+  (slot 480, booking #22: 0/5 → 1/5 → 0/5, no payment/QR/notification/strike);
+  gym Gold's Gym (id 7) added / cancelled external places on test class #17,
+  then deactivated it (its external place closed, nobody told); admin saw both
+  with the External badge, "Payment: Not applicable", no Attended/Completed.
+  Fixed on the way (frontend b1703fc, 84d4c77, cf90147): the add/edit dialog sat
+  under the tab bar (now centred, z-[60]); the gym roster's actions wrapped; the
+  admin copy spoke of a client and a refund for external rows. **Still open:**
+  the 19 older bottom-sheet dialogs share the tab-bar overlap (e.g. the coach's
+  cancel-session sheet). Test data left in `deeebb`: booking #22, class #17
+  (inactive) with places #16/#17, and Patrick Jane's "New class assigned"
+  notification from the auto-assign.
 
 ## 0.000000 2026-09-24 — classes on the same lifecycle, NOT committed
 
