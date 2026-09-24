@@ -1,7 +1,18 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
+  /**
+   * Origin of the Spring backend, e.g. https://api.fitlink.com — no /api
+   * suffix. Empty in browser dev, where Vite's proxy serves /api on the page's
+   * own origin. Required for the iOS app (`npm run build:ios` checks it).
+   */
   readonly VITE_API_BASE_URL: string
+  /**
+   * The deployed web frontend's origin, for links meant for other people
+   * (referral links). Optional: a browser falls back to its own origin; the
+   * iOS app, whose origin is capacitor://localhost, shows no link without it.
+   */
+  readonly VITE_PUBLIC_WEB_URL?: string
   /**
    * Google OAuth 2.0 Web-application client ID, used by Google Identity
    * Services to mint the ID token our backend verifies.

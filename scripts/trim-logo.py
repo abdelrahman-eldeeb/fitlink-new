@@ -19,6 +19,18 @@ letter any more.
                         corners itself and fills transparency with black, so
                         this one must not carry rounded corners of its own.
 
+and, once the Capacitor iOS project exists (ios/), the native app's own:
+
+  AppIcon-512@2x.png    the full-bleed tile at 1024px, the one size Xcode needs
+                        (it derives the rest). Opaque RGB: the App Store
+                        rejects an icon with an alpha channel.
+  splash-2732x2732.png  the launch screen: the rounded tile centred on the
+                        app's white surface. LaunchScreen.storyboard aspect-
+                        fills it, so it is square and the mark sits well inside
+                        the part every screen shape keeps. White rather than a
+                        dark variant because FitLink opens in light mode
+                        whatever the phone's setting (ThemeContext).
+
 The tile is always redrawn on BRAND_CYAN rather than cropped from the source, so
 the icon is the app's teal-500 exactly instead of a JPEG's approximation of it.
 Every output is scaled to about 3x the largest size it is displayed at, rather
@@ -56,6 +68,9 @@ OUT_MARK = IMG / "logo-mark.png"
 OUT_TILE = IMG / "logo-tile.png"
 OUT_FAVICON = IMG / "logo-favicon.png"
 OUT_TOUCH = IMG / "apple-touch-icon.png"
+IOS_ASSETS = ROOT / "ios/App/App/Assets.xcassets"
+OUT_IOS_ICON = IOS_ASSETS / "AppIcon.appiconset/AppIcon-512@2x.png"
+OUT_IOS_SPLASH = IOS_ASSETS / "Splash.imageset/splash-2732x2732.png"
 
 BRAND_CYAN = (0, 196, 204)  # teal-500 in tailwind.config.js
 
@@ -64,6 +79,12 @@ MARK_PX = 192
 TILE_PX = 192
 FAVICON_PX = 64
 TOUCH_PX = 180
+IOS_ICON_PX = 1024
+IOS_SPLASH_PX = 2732
+# The splash tile's side as a share of the square image. Aspect-filled onto an
+# iPhone, 2732px spans the screen's height (~850pt), so this is a ~100pt mark.
+IOS_SPLASH_TILE_SHARE = 0.11
+SURFACE = (255, 255, 255)  # --color-surface in index.css (light)
 
 # Share of the tile the letters span, measured from the previous tile so the
 # mark sits in the same place it always has.
@@ -216,6 +237,16 @@ def write_outputs(alpha):
     save(icon(alpha, TILE_PX, rounded=True), OUT_TILE, "letters on brand cyan")
     save(icon(alpha, FAVICON_PX, rounded=True), OUT_FAVICON, "browser tab, light and dark chrome")
     save(icon(alpha, TOUCH_PX, rounded=False), OUT_TOUCH, "iOS home screen, full-bleed")
+
+    if not IOS_ASSETS.exists():
+        print("ios/ not generated yet (npx cap add ios) — skipping the native app icon")
+        return
+    save(icon(alpha, IOS_ICON_PX, rounded=False).convert("RGB"), OUT_IOS_ICON,
+         "iOS app icon, opaque")
+    splash = Image.new("RGBA", (IOS_SPLASH_PX, IOS_SPLASH_PX), (*SURFACE, 255))
+    tile = icon(alpha, int(IOS_SPLASH_PX * IOS_SPLASH_TILE_SHARE), rounded=True)
+    splash.alpha_composite(tile, ((IOS_SPLASH_PX - tile.width) // 2, (IOS_SPLASH_PX - tile.height) // 2))
+    save(splash.convert("RGB"), OUT_IOS_SPLASH, "iOS launch screen")
 
 
 if __name__ == "__main__":

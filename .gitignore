@@ -12,6 +12,18 @@ dist
 dist-ssr
 *.local
 
+# Environment files. *.local above already covers .env.local and
+# .env.ios.local; this also catches a plain .env or .env.ios, which Vite reads
+# just the same. Only the documented template is tracked. (VITE_* values are
+# public anyway, but a copied backend secret would not be.)
+.env
+.env.*
+!.env.example
+
+# Build/tool caches: tsc -p tsconfig.node.json (composite) and scripts/*.py.
+*.tsbuildinfo
+__pycache__/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

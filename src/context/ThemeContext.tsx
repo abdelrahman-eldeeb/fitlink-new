@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { setStatusBarTheme } from '../lib/statusBar'
 
 export type Theme = 'light' | 'dark'
 export type Contrast = 'high' | 'soft'
@@ -43,6 +44,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
+    // The iOS status bar follows this theme, not the phone's — see statusBar.ts.
+    setStatusBarTheme(theme === 'dark')
   }, [theme])
 
   useEffect(() => {

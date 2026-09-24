@@ -1,4 +1,5 @@
 import i18n from '../i18n'
+import { isNativeApp } from '../lib/platform'
 
 // Single place that knows the backend's base URL and how to talk HTTP to
 // it. Every other file in src/api/ calls through this instead of using
@@ -13,8 +14,13 @@ import i18n from '../i18n'
 // forwards /api to the real backend, so there is one origin and no CORS.
 //
 // Set VITE_API_BASE_URL to talk to a backend on a different origin — the
-// frontend-verify launch config uses it to reach port 8081.
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
+// frontend-verify launch config uses it to reach port 8081, and the iOS app
+// needs it: its page is served from capacitor://localhost, where a relative
+// /api path reaches no backend at all. `npm run build:ios` refuses to build
+// without an https value (vite.config.ts); MISCONFIGURED_NATIVE below catches
+// an iOS build made some other way. Trailing slashes are dropped so
+// "https://host/" and "https://host" both work with the /api/... paths.
+const BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '')
 
 // Exported for the few call sites (PDF export links) that need a direct URL
 // rather than a fetch() call - e.g. an <a href> download link.
@@ -81,7 +87,22 @@ function unavailableText(code: unknown): string | null {
   return typeof code === 'string' && code in UNAVAILABLE_KEYS ? i18n.t(UNAVAILABLE_KEYS[code]) : null
 }
 
+/**
+ * An iOS build with no absolute API address. Every request would be answered
+ * by the app's own bundle (index.html, status 200) rather than failing, so
+ * screens would render nulls instead of an error. Refusing up front says what
+ * is actually wrong. English only: this is a build mistake, never a user state.
+ */
+const MISCONFIGURED_NATIVE = isNativeApp() && !/^https?:\/\//.test(BASE_URL)
+
+function assertConfigured() {
+  if (MISCONFIGURED_NATIVE) {
+    throw new ApiError(0, 'This FitLink build has no API address. Set VITE_API_BASE_URL and rebuild with npm run build:ios.', null)
+  }
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  assertConfigured()
   const response = await fetch(`${BASE_URL}${path}`, {
     ...options,
     headers: {
@@ -146,6 +167,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
  * it when done.
  */
 async function requestBlob(path: string): Promise<Blob> {
+  assertConfigured()
   const response = await fetch(`${BASE_URL}${path}`, {
     headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
   })

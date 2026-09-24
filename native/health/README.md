@@ -61,6 +61,11 @@ string values listed there.
 
 ## When Capacitor is added
 
+> **2026-09-22:** iOS is done — Capacitor 8, `ios/`, bundle ID
+> `com.fitlink.app` (see `docs/IOS.md`). The plugin below is **not** in it yet,
+> by decision: no health permission is requested until this is wired and
+> tested on a device. Android is not set up.
+
 1. `npm i @capacitor/core @capacitor/cli @capacitor/ios @capacitor/android`,
    `npx cap init` (app name, **real** bundle ID / applicationId — decided by the
    owner, not invented here), `npx cap add ios`, `npx cap add android`.

@@ -9,14 +9,22 @@
  * browser to "read the email" would be reading an unverified assertion.
  */
 
+import { isNativeApp } from './platform'
+
 const GIS_SRC = 'https://accounts.google.com/gsi/client'
 
 export const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
 
 /** False when no client id is configured, so callers can hide the button
- *  rather than render one that can only fail. */
+ *  rather than render one that can only fail.
+ *
+ *  Also false inside the iOS app. Google refuses OAuth from an embedded web
+ *  view (`disallowed_useragent`), and the app's `capacitor://localhost` origin
+ *  cannot be listed as an authorised JavaScript origin anyway, so the button
+ *  there could only fail. Sign-in with Google in the app needs a native SDK
+ *  flow — not built. */
 export function isGoogleConfigured(): boolean {
-  return GOOGLE_CLIENT_ID.length > 0
+  return GOOGLE_CLIENT_ID.length > 0 && !isNativeApp()
 }
 
 let loader: Promise<void> | null = null

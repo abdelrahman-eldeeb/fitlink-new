@@ -1,9 +1,9 @@
 /**
  * The contract between FitLink's JavaScript and its native health plugin.
  *
- * FitLink has no native shell yet (owner decision 2026-09-16: no Capacitor
- * until the store build). When it is wrapped, the plugin in
- * `native/health/ios` and `native/health/android` registers under the name
+ * FitLink's iOS shell exists (Capacitor, `ios/`, 2026-09-22) but does not
+ * include this plugin yet, so the app reports `native_module_missing`. When
+ * the plugin in `native/health/ios` is added it registers under the name
  * {@link PLUGIN_NAME} and implements exactly {@link FitLinkHealthPlugin}. The
  * two adapters are the only callers; screens never see this file.
  *
@@ -16,10 +16,10 @@
  *
  * <h2>Finding the plugin</h2>
  * Capacitor's native runtime injects `window.Capacitor` before any page script
- * runs. It is read here instead of importing `@capacitor/core`, which the app
- * does not depend on yet. When `@capacitor/core` is added, replace the body of
- * {@link getNativeHealthPlugin} with
- * `registerPlugin<FitLinkHealthPlugin>(PLUGIN_NAME)` — see
+ * runs. It is read here instead of importing `@capacitor/core` (now installed)
+ * so this folder still runs under `npm test` in plain Node. Switching the body
+ * of {@link getNativeHealthPlugin} to
+ * `registerPlugin<FitLinkHealthPlugin>(PLUGIN_NAME)` stays an option — see
  * `native/health/README.md`. Neither path has been exercised on a device.
  */
 

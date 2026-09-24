@@ -6,11 +6,18 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:ios": "tsc && vite build --mode ios",
     "preview": "vite preview",
     "test": "node --test \"tests/**/*.test.ts\"",
-    "call-surface": "node tools/extract-call-surface.mjs ../IdeaProjects/fitlink/src/test/resources/frontend-call-surface.json"
+    "call-surface": "node tools/extract-call-surface.mjs ../IdeaProjects/fitlink/src/test/resources/frontend-call-surface.json",
+    "cap:sync": "cap sync ios",
+    "ios:build": "npm run build:ios && cap sync ios",
+    "ios:open": "cap open ios"
   },
   "dependencies": {
+    "@capacitor/core": "^8.5.2",
+    "@capacitor/ios": "^8.5.2",
+    "@capacitor/status-bar": "^8.0.3",
     "@photo-sphere-viewer/core": "^5.15.0",
     "@photo-sphere-viewer/markers-plugin": "^5.15.0",
     "i18next": "^23.16.8",
@@ -23,6 +30,7 @@
     "react-router-dom": "^6.26.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.5.2",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",

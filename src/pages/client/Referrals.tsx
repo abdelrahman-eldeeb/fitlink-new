@@ -14,6 +14,7 @@ import { useAuth } from '../../context/AuthContext'
 import { referralApi } from '../../api/referral'
 import { ApiError } from '../../api/client'
 import type { ReferralSummaryResponse } from '../../types'
+import { publicWebOrigin } from '../../lib/platform'
 
 function formatDiscount(discountType: string, discountValue: number, t: TFunction, fmt: ReturnType<typeof useFormat>) {
   return discountType === 'PERCENTAGE'
@@ -49,7 +50,10 @@ export function ClientReferrals() {
   )
   if (!summary) return null
 
-  const referralLink = `${window.location.origin}/register/client?ref=${summary.referralCode}`
+  // Not window.location.origin: inside the iOS app that is capacitor://localhost,
+  // a link no friend can open. null there until a public web address exists.
+  const origin = publicWebOrigin()
+  const referralLink = origin && `${origin}/register/client?ref=${summary.referralCode}`
 
   /**
    * The success path flips the button to "Copied", but the failure path had no
@@ -61,6 +65,7 @@ export function ClientReferrals() {
    * the copy still happens, by hand, instead of the page pretending it did.
    */
   function handleCopy() {
+    if (!referralLink) return
     navigator.clipboard?.writeText(referralLink).then(() => {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
@@ -107,17 +112,21 @@ export function ClientReferrals() {
         <Card>
           <p className="text-sm font-semibold text-ink-900 mb-1">{t('client.referrals.yourLink')}</p>
           <p className="text-xs text-ink-500 mb-3">{t('client.referrals.shareHint')}</p>
-          <div className="flex items-center gap-2">
-            <div id="referral-link"
-              className="flex-1 min-w-0 bg-ink-50 rounded-xl px-3 py-2.5 text-xs text-ink-700 truncate">
-              {referralLink}
+          {!referralLink ? (
+            <p className="text-xs text-ink-500">{t('client.referrals.linkUnavailable')}</p>
+          ) : (
+            <div className="flex items-center gap-2">
+              <div id="referral-link"
+                className="flex-1 min-w-0 bg-ink-50 rounded-xl px-3 py-2.5 text-xs text-ink-700 truncate">
+                {referralLink}
+              </div>
+              <Button className="h-11 px-3 flex-shrink-0" onClick={handleCopy}>
+                {copied
+                  ? <span className="inline-flex items-center gap-1.5"><Check className="w-4 h-4" /> {t('client.referrals.copied')}</span>
+                  : <span className="inline-flex items-center gap-1.5"><Copy className="w-4 h-4" /> {t('client.referrals.copy')}</span>}
+              </Button>
             </div>
-            <Button className="h-11 px-3 flex-shrink-0" onClick={handleCopy}>
-              {copied
-                ? <span className="inline-flex items-center gap-1.5"><Check className="w-4 h-4" /> {t('client.referrals.copied')}</span>
-                : <span className="inline-flex items-center gap-1.5"><Copy className="w-4 h-4" /> {t('client.referrals.copy')}</span>}
-            </Button>
-          </div>
+          )}
         </Card>
 
         {summary.promoCodes.length > 0 && (

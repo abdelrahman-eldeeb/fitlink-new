@@ -7,6 +7,7 @@ import { heroSlidesApi } from '../../api/heroSlides'
 import type { HeroSlot } from '../../api/heroSlides'
 import { Spinner } from '../../components/Spinner'
 import { FLLogo } from '../../components/Logo'
+import { useLightStatusBarText } from '../../lib/statusBar'
 import { ProfileIcon, BuildingIcon, BriefcaseIcon } from '../../components/Icons'
 import type { UserRole } from '../../types'
 
@@ -147,6 +148,10 @@ export function Welcome() {
     const timer = setTimeout(() => step(1), SLIDE_MS)
     return () => clearTimeout(timer)
   }, [rolesOpen, dragging, index, step])
+
+  // The hero is dark photography in both themes, and it runs under the iOS
+  // status bar — dark clock text there is unreadable.
+  useLightStatusBarText()
 
   // Session restore hits the backend, so it can outrun a bare ring; the
   // 300ms delay keeps a fast restore from flashing one at all.

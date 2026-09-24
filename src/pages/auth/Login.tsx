@@ -12,6 +12,7 @@ import { authApi } from '../../api/auth'
 import { ApiError } from '../../api/client'
 import { GoogleSignInButton } from '../../components/GoogleSignInButton'
 import { isGoogleConfigured } from '../../lib/googleIdentity'
+import { isNativeApp } from '../../lib/platform'
 import { setPendingGoogleSignup } from '../../lib/googleSignup'
 import type { UserRole } from '../../types'
 
@@ -212,7 +213,9 @@ export function Login() {
         ) : (
           <div className="w-full rounded-2xl border border-ink-100 bg-surface-tint-1 px-4 py-3 text-center">
             <p className="text-xs text-ink-500 leading-relaxed">
-              {t('auth.login.googleNotConfigured')}
+              {/* In the iOS app Google is off by design, not unconfigured —
+                  "not set up on this server" would be untrue there. */}
+              {t(isNativeApp() ? 'auth.login.googleUnavailable' : 'auth.login.googleNotConfigured')}
             </p>
           </div>
         )}
