@@ -167,23 +167,18 @@ export function usePostSessionPrompt(
        * moment the client navigated away. Both followed from it being outside
        * the queue, so it joined the queue.
        */
-      const classDone = getDone(CLASS_DONE_KEY)
       /*
-       * Same two conditions a session has to meet: over, and paid for.
-       *
-       * The end time is checked on both status branches — a gym can bulk-mark a
-       * whole class attended before it has finished, and that shouldn't bring
-       * the question forward. Card and membership places are CONFIRMED on
-       * registration; a cash one waits for the gym to confirm it at the desk.
+       * The same conditions a session has to meet: the coach marked the place
+       * completed (owner, 2026-09-24 — a client no longer confirms their own
+       * class), and it was paid for. A cash place waits for the gym to confirm
+       * it at the desk.
        */
       const needsClassRating = !needsRating
         ? classRegs.find(
             (r) => !isClassRated(r.id)
               && rated.classStars[r.id] == null
-              && isPast(classEnd(r))
-              && r.paymentConfirmationStatus === 'CONFIRMED'
-              && (r.status === 'ATTENDED'
-                  || (r.status === 'REGISTERED' && !classDone.has(r.id))))
+              && r.lifecycleStatus === 'COMPLETED'
+              && r.paymentConfirmationStatus === 'CONFIRMED')
         : undefined
       setRatingClass(needsClassRating ?? null)
 
@@ -305,22 +300,11 @@ export function usePostSessionPrompt(
     advanceQueue()
   }
 
-  /** The server only rates an ATTENDED class, so answering confirms attendance
-   *  first — that is what the client is telling us by rating it. */
-  async function confirmClassAttendance(reg: ClientClassRegistration) {
-    if (reg.status === 'ATTENDED') return
-    try {
-      await ratingsApi.markClassAttended(reg.classScheduleId, profileId!)
-    } catch { /* already attended, or the gym got there first — either is fine */ }
-    markClassDone(reg.id)
-  }
-
   async function submitClassRating(stars: number, reviewText: string) {
     if (!ratingClass || !profileId) return
     const reg = ratingClass
     setBusyId(`rate-class-${reg.id}`)
     try {
-      await confirmClassAttendance(reg)
       await ratingsApi.submitGymRating(reg.id, {
         clientProfileId: profileId, stars, reviewText: reviewText || null,
       })
@@ -342,7 +326,6 @@ export function usePostSessionPrompt(
     const reg = ratingClass
     setBusyId(`rate-class-${reg.id}`)
     try {
-      await confirmClassAttendance(reg)
       await ratingsApi.submitGymRating(reg.id, {
         clientProfileId: profileId, stars, reviewText: reviewText || null,
       })

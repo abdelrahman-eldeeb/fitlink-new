@@ -8,7 +8,7 @@ import { ConfirmModal } from '../../components/ConfirmModal'
 import { SkeletonList } from '../../components/Skeleton'
 import { BookingStatusBadge } from '../../components/BookingStatusBadge'
 import {
-  adminBookingsApi, AdminBookingDetail, AdminBookingPage, AdminBookingRow,
+  adminBookingsApi, AdminBookingDetail, AdminBookingPage, AdminBookingRow, AdminBookingType,
 } from '../../api/adminBookings'
 import { ApiError } from '../../api/client'
 import type { BookingLifecycleStatus } from '../../types'
@@ -86,12 +86,13 @@ function confirmText(target: BookingLifecycleStatus, row: AdminBookingRow): {
   const parts: string[] = []
   switch (target) {
     case 'CANCELLED':
-      parts.push('It disappears from the client’s, coach’s and gym’s lists and its seat is freed. '
+      parts.push(`It disappears from the client’s, coach’s and gym’s lists and its ${row.kind === 'CLASS' ? 'place goes back to the class' : 'seat is freed'}. `
         + 'No money is refunded automatically — use Refund afterwards if the client is owed.')
       break
     case 'NO_SHOW':
       parts.push('The client gets one no-show strike and the booking disappears from everyone’s lists. '
-        + 'An unscanned package session is used up. No money is refunded automatically.')
+        + (row.kind === 'PACKAGE' ? 'An unscanned package session is used up. ' : '')
+        + 'No money is refunded automatically.')
       break
     case 'ATTENDED':
       parts.push('Use this when the QR scan failed to record a check-in. It changes the status only — it takes '
@@ -138,6 +139,8 @@ function confirmText(target: BookingLifecycleStatus, row: AdminBookingRow): {
  * comes from the server; nothing here decides what a booking is.
  */
 export function AdminBookings() {
+  /* Sessions and class places: the same lifecycle and actions (owner, 2026-09-24). */
+  const [type, setType] = useState<AdminBookingType>('sessions')
   const [status, setStatus] = useState<BookingLifecycleStatus | 'ALL'>('ALL')
   const [query, setQuery] = useState('')
   const [appliedQuery, setAppliedQuery] = useState('')
@@ -166,7 +169,7 @@ export function AdminBookings() {
     const seq = ++requestSeq.current
     if (nextPage === 0) setLoading(true); else setLoadingMore(true)
     setError(null)
-    return adminBookingsApi.list({
+    return (type === 'classes' ? adminBookingsApi.listClasses : adminBookingsApi.listSessions)({
       status: status === 'ALL' ? undefined : status,
       from: from || undefined, to: to || undefined,
       q: appliedQuery || undefined, page: nextPage, size: PAGE_SIZE,
@@ -184,7 +187,7 @@ export function AdminBookings() {
       })
   }
 
-  useEffect(() => { load(0) }, [status, from, to, appliedQuery])
+  useEffect(() => { load(0) }, [type, status, from, to, appliedQuery])
 
   /* Search as the admin types, a moment after they stop. */
   useEffect(() => {
@@ -195,7 +198,9 @@ export function AdminBookings() {
   function toggle(row: AdminBookingRow) {
     if (openId === row.id) { setOpenId(null); setDetail(null); return }
     setOpenId(row.id); setDetail(null); setDetailLoading(true)
-    adminBookingsApi.detail(row.id)
+    const request = type === 'classes'
+      ? adminBookingsApi.classDetail(row.id) : adminBookingsApi.sessionDetail(row.id)
+    request
       .then(setDetail)
       .catch(err => setError(err instanceof ApiError ? err.message : 'Could not load the booking.'))
       .finally(() => setDetailLoading(false))
@@ -229,23 +234,30 @@ export function AdminBookings() {
     setBusy(true); setError(null); setNotice(null)
     try {
       if ('refund' in pending) {
-        const d = await adminBookingsApi.refund(pending.row.id)
+        const d = type === 'classes'
+          ? await adminBookingsApi.refundClass(pending.row.id)
+          : await adminBookingsApi.refundSession(pending.row.id)
         setNotice(`Booking #${d.booking.id} refunded${d.booking.adminRefundAmount
           ? ` — ${egp(d.booking.adminRefundAmount)} to the client’s My Credit` : ''}.`)
         applyServerRow(d)
       } else {
-        const d = await adminBookingsApi.setStatus(pending.row.id, pending.target)
+        const d = type === 'classes'
+          ? await adminBookingsApi.setClassStatus(pending.row.id, pending.target)
+          : await adminBookingsApi.setSessionStatus(pending.row.id, pending.target)
         setNotice(`Booking #${d.booking.id} is now ${LABEL[d.booking.lifecycleStatus].toLowerCase()}.`)
         applyServerRow(d)
         // The counts on the filter chips moved too.
-        adminBookingsApi.list({ status: status === 'ALL' ? undefined : status, from: from || undefined,
+        const recount = type === 'classes' ? adminBookingsApi.listClasses : adminBookingsApi.listSessions
+        recount({
+          status: status === 'ALL' ? undefined : status, from: from || undefined,
           to: to || undefined, q: appliedQuery || undefined, page: 0, size: 1 })
           .then(p => { setCounts(p.counts ?? {}); setTotal(t => status === 'ALL' ? p.total : t) }).catch(() => {})
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not update the booking.')
       // Whatever happened, show the server's state rather than a guess.
-      if (openId) adminBookingsApi.detail(openId).then(applyServerRow).catch(() => {})
+      if (openId) (type === 'classes' ? adminBookingsApi.classDetail(openId) : adminBookingsApi.sessionDetail(openId))
+        .then(applyServerRow).catch(() => {})
     } finally {
       setBusy(false)
       setPending(null)
@@ -273,12 +285,24 @@ export function AdminBookings() {
           <p role="status" className="text-sm text-ink-700 bg-surface rounded-xl px-3 py-2 mb-3 shadow-card">{notice}</p>
         )}
 
+        <div className="flex gap-2 bg-ink-100 p-1 rounded-full mb-3" role="tablist" aria-label="Booking type">
+          {(['sessions', 'classes'] as AdminBookingType[]).map(tab => (
+            <button key={tab} role="tab" aria-selected={type === tab}
+              onClick={() => { setType(tab); setOpenId(null); setDetail(null); setRows([]); setNotice(null) }}
+              className={`flex-1 py-1.5 text-sm font-semibold rounded-full transition-colors ${
+                type === tab ? 'bg-surface text-ink-900 shadow-sm' : 'text-ink-700'
+              }`}>
+              {tab === 'sessions' ? 'Sessions' : 'Classes'}
+            </button>
+          ))}
+        </div>
+
         <label className="relative block mb-2">
           <span className="sr-only">Search bookings</span>
           <Search className="w-4 h-4 text-ink-400 absolute start-3 top-1/2 -translate-y-1/2" aria-hidden />
           <input
             type="search" value={query} onChange={e => setQuery(e.target.value)}
-            placeholder="Client, coach, gym or #booking id"
+            placeholder={type === 'classes' ? 'Client, coach, gym, class or #place id' : 'Client, coach, gym or #booking id'}
             className="w-full h-11 rounded-pill border border-ink-200 bg-surface ps-9 pe-3 text-sm text-ink-900
                        placeholder:text-ink-400 focus:outline-none focus:border-border-brand"
           />
@@ -338,8 +362,10 @@ export function AdminBookings() {
                           </p>
                           <p className="text-xs text-ink-500">
                             {hhmm(r.scheduledStart)} – {hhmm(r.scheduledEnd)}
-                            {' · '}{r.deliveryMode === 'ONLINE' ? 'Online' : 'In person'}
-                            {' · '}{r.kind === 'PACKAGE' ? 'Package' : r.kind === 'MEMBERSHIP' ? 'Membership' : 'Session'}
+                            {r.kind === 'CLASS' ? <>{' · '}{r.sessionType}</> : <>
+                              {' · '}{r.deliveryMode === 'ONLINE' ? 'Online' : 'In person'}
+                              {' · '}{r.kind === 'PACKAGE' ? 'Package' : r.kind === 'MEMBERSHIP' ? 'Membership' : 'Session'}
+                            </>}
                           </p>
                         </div>
                         <div className="flex items-center gap-1 flex-shrink-0">
@@ -348,7 +374,7 @@ export function AdminBookings() {
                         </div>
                       </div>
                       <p className="text-sm text-ink-700 mt-1 truncate">
-                        {r.clientName} <span className="text-ink-400">with</span> {r.coachName}
+                        {r.clientName} <span className="text-ink-400">with</span> {r.coachName ?? 'no coach'}
                         {r.gymName && <span className="text-ink-500"> · {r.gymName}</span>}
                       </p>
                       <p className="text-xs text-ink-500 mt-0.5">
@@ -444,7 +470,8 @@ function DetailPanel({ detail }: { detail: AdminBookingDetail }) {
           {detail.paymentId
             ? `${egp(detail.paymentAmount)} · ${detail.paymentStatus?.toLowerCase()}${detail.settlementStatus ? ` · ${detail.settlementStatus.toLowerCase()}` : ''}`
             : b.kind === 'PACKAGE' ? `From package #${detail.clientPackageId}`
-            : b.kind === 'MEMBERSHIP' ? `Covered by membership #${detail.clientMembershipId}`
+            : b.kind === 'MEMBERSHIP' || b.paymentMethod === 'MEMBERSHIP'
+              ? `Covered by membership #${detail.clientMembershipId}`
             : b.paymentConfirmationStatus === 'PENDING' ? 'Cash, not yet confirmed' : 'No payment recorded'}
         </dd>
         {detail.refundableAmount > 0 && (<>

@@ -98,18 +98,13 @@ export function useMyRatings(profileId: number | null) {
       SESSION_RATED_KEY)
   }
 
-  /** The server only rates an ATTENDED class, so answering confirms attendance
-   *  first — that is what the client is telling us by rating it. Mirrors
-   *  usePostSessionPrompt's confirmClassAttendance. */
+  /** A class is rated once its coach has marked the place completed — the
+   *  same rule as a session (owner, 2026-09-24). The client no longer confirms
+   *  their own attendance; callers only offer this on a COMPLETED place. */
   function rateClass(reg: ClientClassRegistration, stars: number, reviewText = '') {
     return submit(
       `rate-class-${reg.id}`, 'classStars', reg.id, stars,
       async () => {
-        if (reg.status !== 'ATTENDED') {
-          await ratingsApi.markClassAttended(reg.classScheduleId, profileId!)
-            .catch(() => { /* already attended, or the gym got there first */ })
-          markDone(CLASS_DONE_KEY, reg.id)
-        }
         await ratingsApi.submitGymRating(reg.id, {
           clientProfileId: profileId!, stars, reviewText: prose(reviewText),
         })

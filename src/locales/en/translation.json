@@ -1467,7 +1467,9 @@
       "noParticipants": "No one is in this class yet.",
       "markAttended": "Mark attended",
       "markedAttended": "Marked as attended",
-      "markAttendedFailed": "Could not mark attendance."
+      "markAttendedFailed": "Could not mark attendance.",
+      "markedCompleted": "Marked as completed",
+      "scanToCheckIn": "The class has started. Scan this client's QR code to check them in — then you can mark their place completed."
     },
     "home": {
       "title": "Coach Dashboard",
@@ -1889,7 +1891,9 @@
       "reportIssue": "Report a class issue",
       "notEnded": "Attendance can be marked once the class has ended.",
       "completed": "Class marked as completed",
-      "completeFailed": "Could not mark as completed."
+      "completeFailed": "Could not mark as completed.",
+      "coachCompletes": "This class's coach marks each client's place completed after scanning their QR code.",
+      "gotIt": "Got it"
     },
     "coachBookings": {
       "subtitle": "In-person sessions · view only",
@@ -2076,7 +2080,8 @@
       "deactivateBody": "Registered clients will be refunded in full and notified.",
       "keepClass": "Keep class",
       "deactivating": "Deactivating…",
-      "needsNewCoach": "Its coach was suspended. Clients see it as \"coach being replaced\" and can only join the waitlist; places already taken are kept. Assign another coach — if it still has none 2 hours before it starts, it is cancelled automatically."
+      "needsNewCoach": "Its coach was suspended. Clients see it as \"coach being replaced\" and can only join the waitlist; places already taken are kept. Assign another coach — if it still has none 2 hours before it starts, it is cancelled automatically.",
+      "noCoachWarning": "No coach — this class is cancelled automatically 2 hours before it starts unless you assign one."
     },
     "memberships": {
       "subtitle": "Sell time-based access to your gym",
@@ -2588,6 +2593,18 @@
       "returnedAfterReinstatement": {
         "title": "Class back in your schedule",
         "body": "\"{{class}}\" on {{date}} is yours again now your account is reinstated. It's in your upcoming classes."
+      },
+      "cancelledByAdminClient": {
+        "title": "Class place cancelled",
+        "body": "FitLink cancelled your place in \"{{class}}\" on {{date}}."
+      },
+      "cancelledByAdminGym": {
+        "title": "Class place cancelled",
+        "body": "FitLink cancelled {{client}}'s place in \"{{class}}\" on {{date}}."
+      },
+      "noShowClient": {
+        "title": "Marked as a no-show",
+        "body": "Your place in \"{{class}}\" on {{date}} was marked as a no-show."
       }
     },
     "credit": {

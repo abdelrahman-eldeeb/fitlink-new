@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import { CalendarDays, Phone } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
-import { StatusBadge } from '../../components/Badge'
+import { BookingStatusBadge } from '../../components/BookingStatusBadge'
 import { EmptyState } from '../../components/EmptyState'
 import { SkeletonList } from '../../components/Skeleton'
 import { ClientSearchField, DayFilter, ALL_DAYS } from '../../components/ListFilters'
@@ -30,15 +30,6 @@ function isOngoing(c: ClassScheduleResponse) {
   const now = new Date()
   return classStart(c) <= now && classEnd(c) > now
 }
-/** When the coach teaching it may mark places attended: from the start until
- *  30 minutes after the end, when the server's auto-completion takes over.
- *  The server enforces the same window; this only hides a button it would refuse. */
-const ATTENDANCE_GRACE_MS = 30 * 60 * 1000
-function canMarkAttendance(c: ClassScheduleResponse) {
-  const now = Date.now()
-  return classStart(c).getTime() <= now && now <= classEnd(c).getTime() + ATTENDANCE_GRACE_MS
-}
-
 /* Both take the locale-bound formatter, so a class card follows the language
    the coach picked rather than the browser's. */
 function formatEGP(
@@ -110,26 +101,25 @@ export function CoachMyClasses({ embedded = false }: { embedded?: boolean } = {}
         const map: Record<number, ClassRegistrantResponse[]> = {}
         results.forEach(r => {
           if (r.status !== 'fulfilled') return
+          // The server already leaves out cancelled and no-show places.
           map[r.value.id] = r.value.rs
-            .filter(x => x.status === 'REGISTERED' || x.status === 'ATTENDED')
         })
         setRosterByClass(map)
       })
     return () => { cancelled = true }
   }, [classes])
 
-  /* The coach running the class marks who turned up (owner, 2026-09-19). It
-     moves no money and earns no points — the client's QR scan still does. */
-  async function markAttended(classId: number, r: ClassRegistrantResponse) {
+  /* The coach running the class completes a place once its QR was scanned —
+     ATTENDED -> COMPLETED, the same rule as a session (owner, 2026-09-24). It
+     moves no money and earns no points; the scan did those. The roster is
+     re-read afterwards, so the badge is the server's answer, not a guess. */
+  async function markCompleted(classId: number, r: ClassRegistrantResponse) {
     setMarkingId(r.registrationId)
     try {
       await ratingsApi.markClassAttended(classId, r.clientProfileId)
-      setRosterByClass(prev => ({
-        ...prev,
-        [classId]: (prev[classId] ?? []).map(x =>
-          x.registrationId === r.registrationId ? { ...x, status: 'ATTENDED' } : x),
-      }))
-      showToast(tr('coach.myClasses.markedAttended'))
+      const fresh = await schedulesApi.listRegistrants(classId)
+      setRosterByClass(prev => ({ ...prev, [classId]: fresh }))
+      showToast(tr('coach.myClasses.markedCompleted'))
     } catch (e: any) {
       showToast(e?.message || tr('coach.myClasses.markAttendedFailed'), 'error')
     } finally {
@@ -257,18 +247,26 @@ export function CoachMyClasses({ embedded = false }: { embedded?: boolean } = {}
                               )}
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
-                              {r.status === 'REGISTERED' && canMarkAttendance(c) && (
-                                <button onClick={() => markAttended(c.id, r)}
+                              {r.lifecycleStatus === 'ATTENDED' && (
+                                <button onClick={() => markCompleted(c.id, r)}
                                   disabled={markingId === r.registrationId}
                                   className="h-9 px-3 rounded-pill text-xs font-semibold bg-brand-fill
                                              text-on-fill disabled:opacity-60">
                                   {markingId === r.registrationId
-                                    ? tr('common.saving') : tr('coach.myClasses.markAttended')}
+                                    ? tr('common.saving') : tr('coach.sessionPrompt.markCompleted')}
                                 </button>
                               )}
-                              <StatusBadge status={r.status} />
+                              <BookingStatusBadge status={r.lifecycleStatus} />
                             </div>
                           </div>
+                          {r.lifecycleStatus === 'ACTIVE' && (
+                            <p className="text-xs text-ink-500 mt-1">
+                              {tr('coach.myClasses.scanToCheckIn')}{' '}
+                              <Link to="/coach/scan" className="text-brand font-semibold">
+                                {tr('coach.bookings.openScanner')} →
+                              </Link>
+                            </p>
+                          )}
                           {/* The coach teaching the class may open the profile
                               of anyone with a place in it (owner, 2026-09-19);
                               follow the server's answer rather than the status. */}

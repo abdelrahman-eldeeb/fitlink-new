@@ -16,7 +16,7 @@ export function GymClassPrompt({
   promptClass, setPromptClass,
   issueClass, setIssueClass,
   busyId,
-  handleMarkCompleted, handleReportIssue,
+  handleMarkCompleted, handleReportIssue, dismiss,
 }: Hook) {
   const { t } = useTranslation()
   const fmt = useFormat()
@@ -33,14 +33,23 @@ export function GymClassPrompt({
               })}
             </p>
             <div className="space-y-3">
-              <Button fullWidth disabled={busyId === `complete-${promptClass.id}`}
-                onClick={() => handleMarkCompleted(promptClass.id)}>
-                {busyId === `complete-${promptClass.id}` ? t('common.saving') : (
-                  <span className="inline-flex items-center justify-center gap-1.5">
-                    <Check className="w-4 h-4" /> {t('coach.sessionPrompt.markCompleted')}
-                  </span>
-                )}
-              </Button>
+              {/* A class with a coach is theirs to complete, place by place,
+                  after each QR scan; the gym completes only a coachless one. */}
+              {promptClass.coachProfileId == null ? (
+                <Button fullWidth disabled={busyId === `complete-${promptClass.id}`}
+                  onClick={() => handleMarkCompleted(promptClass.id)}>
+                  {busyId === `complete-${promptClass.id}` ? t('common.saving') : (
+                    <span className="inline-flex items-center justify-center gap-1.5">
+                      <Check className="w-4 h-4" /> {t('coach.sessionPrompt.markCompleted')}
+                    </span>
+                  )}
+                </Button>
+              ) : (
+                <>
+                  <p className="text-sm text-ink-600 text-center">{t('gym.classPrompt.coachCompletes')}</p>
+                  <Button fullWidth onClick={() => dismiss(promptClass.id)}>{t('gym.classPrompt.gotIt')}</Button>
+                </>
+              )}
               <Button fullWidth variant="outline" onClick={() => {
                 setPromptClass(null)
                 setIssueClass(promptClass)

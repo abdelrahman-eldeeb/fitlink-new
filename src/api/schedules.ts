@@ -1,5 +1,7 @@
 import { api } from './client'
-import type { ClassScheduleResponse, CreateClassScheduleRequest, RegisterForClassRequest } from '../types'
+import type {
+  BookingLifecycleStatus, ClassScheduleResponse, CreateClassScheduleRequest, RegisterForClassRequest,
+} from '../types'
 
 export interface ClientClassRegistration {
   id: number
@@ -9,7 +11,7 @@ export interface ClientClassRegistration {
   startTime: string   // "HH:mm"
   endTime: string     // "HH:mm"
   gymName: string
-  status: string      // "REGISTERED" | "CANCELLED"
+  status: string      // stored: "REGISTERED" | "COMPLETED"
   /** Coach who ran the class — the class rating credits them too. Null if unassigned. */
   coachProfileId: number | null
   coachName: string | null
@@ -17,6 +19,11 @@ export interface ClientClassRegistration {
   /** "PENDING" | "CONFIRMED" | "REJECTED" — an unconfirmed cash place can't be
    *  rated, so the rating prompt waits for the gym to settle it. */
   paymentConfirmationStatus: 'PENDING' | 'CONFIRMED' | 'REJECTED'
+  /** The server's lifecycle status, the same as a session's: UPCOMING,
+   *  ACTIVE, ATTENDED (scanned) or COMPLETED (the coach marked it). Cancelled
+   *  and no-show places are never sent. */
+  lifecycleStatus: BookingLifecycleStatus
+  attendedAt?: string | null
 }
 
 export interface ClassRegistrantResponse {
@@ -25,12 +32,16 @@ export interface ClassRegistrantResponse {
   clientFullName: string
   /** Null once the place is cancelled. */
   clientPhoneNumber: string | null
-  status: string      // "REGISTERED" | "ATTENDED" | "CANCELLED"
+  status: string      // stored: "REGISTERED" | "COMPLETED"
   /** Whether the caller's link to this client's profile will open. For the
-   *  gym, once the client attended (or is the gym's through something else);
-   *  for the coach teaching the class, while the place is REGISTERED or
-   *  ATTENDED. */
+   *  gym, once the place is completed (or the client is the gym's through
+   *  something else); for the coach teaching the class, while the place is
+   *  live or completed. */
   clientProfileReachable?: boolean | null
+  /** UPCOMING | ACTIVE | ATTENDED | COMPLETED — Mark as completed is offered
+   *  on ATTENDED only. Cancelled and no-show places are never sent. */
+  lifecycleStatus: BookingLifecycleStatus
+  attendedAt?: string | null
 }
 
 export const schedulesApi = {

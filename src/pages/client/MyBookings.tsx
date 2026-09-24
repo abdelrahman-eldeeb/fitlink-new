@@ -76,7 +76,7 @@ function classReviewEligibility(r: ClientClassRegistration, my: MyRatingsRespons
 // ── Filter types ──────────────────────────────────────────────────────────────
 
 type TypeTab   = 'sessions' | 'classes'
-type StatusTab = 'upcoming' | 'pending' | 'completed'
+type StatusTab = 'upcoming' | 'completed'
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
@@ -218,28 +218,13 @@ export function ClientMyBookings() {
       : statusTab === 'upcoming' ? isUpcomingBooking(b)
       : false)
 
-  const filteredClasses = classRegs.filter(r => {
-    const classDispute = classDisputes[r.id]
-    const awaitingReview = !!classDispute && !classDispute.resolvedAt
-    const disputeResolved = !!classDispute && !!classDispute.resolvedAt
-    if (statusTab === 'upcoming') {
-      return r.status === 'REGISTERED' && isFuture(classStart(r))
-    } else if (statusTab === 'pending') {
-      // Ongoing only — started but not ended. Reported classes moved out to the
-      // Reported sessions page for the same reason reported sessions did.
-      return r.status === 'REGISTERED' && isPast(classStart(r)) && isFuture(classEnd(r)) && !awaitingReview
-    } else {
-      // Completed: class has fully ended OR was cancelled, or a resolved dispute (refund or not).
-      //
-      // Ending is enough — it used to also require the local "done" set, which
-      // left a past class nobody had acknowledged falling through all three
-      // tabs and reachable only from the popup. Now that the card carries the
-      // rating, that class has to be somewhere the client can actually find it.
-      // Upcoming and Pending both require the end time to still be ahead, so
-      // nothing lands in two tabs at once.
-      return !awaitingReview && (r.status === 'CANCELLED' || disputeResolved || isPast(classEnd(r)))
-    }
-  })
+  /* Classes follow the same lifecycle as sessions (owner, 2026-09-24): a
+     place is Upcoming while UPCOMING, ACTIVE or ATTENDED, and Completed once
+     its coach marks it — not when the class ends. Cancelled and no-show places
+     are never sent. */
+  const filteredClasses = classRegs.filter(r =>
+    statusTab === 'completed' ? r.lifecycleStatus === 'COMPLETED'
+      : r.lifecycleStatus === 'UPCOMING' || r.lifecycleStatus === 'ACTIVE' || r.lifecycleStatus === 'ATTENDED')
 
   // ── Actions ────────────────────────────────────────────────────────────────
 
@@ -310,11 +295,7 @@ export function ClientMyBookings() {
         <div className="flex gap-2 bg-ink-100 p-1 rounded-full mb-3">
           {/* `tab`, not `t` — the loop variable used to shadow the translator. */}
           {(['sessions', 'classes'] as TypeTab[]).map(tab => (
-            <button key={tab} onClick={() => {
-              setTypeTab(tab)
-              // Sessions have no Pending tab; don't land on an empty one.
-              if (tab === 'sessions' && statusTab === 'pending') setStatusTab('upcoming')
-            }}
+            <button key={tab} onClick={() => setTypeTab(tab)}
               className={`flex-1 py-1.5 text-sm font-semibold rounded-full transition-colors ${
                 typeTab === tab ? 'bg-surface text-ink-900 shadow-sm' : 'text-ink-700'
               }`}>
@@ -325,9 +306,7 @@ export function ClientMyBookings() {
 
         {/* Status toggle: Upcoming | Completed */}
         <div className="flex gap-2 mb-4">
-          {(typeTab === 'sessions'
-            ? ['upcoming', 'completed'] as StatusTab[]
-            : ['upcoming', 'pending', 'completed'] as StatusTab[]).map(s => (
+          {(['upcoming', 'completed'] as StatusTab[]).map(s => (
             <button key={s} onClick={() => setStatusTab(s)}
               className={`flex-1 h-11 rounded-pill text-xs font-medium border transition-colors ${
                 statusTab === s
@@ -344,8 +323,7 @@ export function ClientMyBookings() {
             <EmptyState
               icon={<CalendarIcon active size={28} />}
               title={t(`coach.bookings.empty.${statusTab}`)}
-              description={statusTab === 'upcoming' ? t('client.myBookings.emptyUpcoming')
-                : statusTab === 'pending' ? t('client.myBookings.emptyPending') : ''}
+              description={statusTab === 'upcoming' ? t('client.myBookings.emptyUpcoming') : ''}
               action={statusTab === 'upcoming' ? { label: t('client.home.findCoach'), to: '/client/explore' } : undefined}
             />
           ) : (
@@ -538,7 +516,7 @@ export function ClientMyBookings() {
                       <p className="font-semibold text-ink-900">{r.className}</p>
                       {classDispute && !classDispute.resolvedAt
                         ? <Badge tone="amber">{t('coach.bookings.awaitingReview')}</Badge>
-                        : <Badge tone={r.status === 'REGISTERED' ? 'teal' : 'amber'}>{t(`status.${r.status}`, { defaultValue: r.status })}</Badge>
+                        : <BookingStatusBadge status={r.lifecycleStatus} />
                       }
                     </div>
                     <p className="text-sm text-ink-500">
@@ -582,10 +560,9 @@ export function ClientMyBookings() {
                       </div>
                     )}
 
-                    {/* Over, paid for, and not cancelled — the same bar the
-                        rating popup applies. Rating it is also what confirms
-                        attendance, so a REGISTERED one still qualifies. */}
-                    {(classRated != null || (isPast(classEnd(r)) && r.status !== 'CANCELLED'
+                    {/* Completed by the coach and paid for — the same bar a
+                        session's rating has, and the rating popup's. */}
+                    {(classRated != null || (r.lifecycleStatus === 'COMPLETED'
                       && r.paymentConfirmationStatus === 'CONFIRMED')) && (
                       <CardRating
                         stars={classRated}
@@ -610,7 +587,7 @@ export function ClientMyBookings() {
                     )}
 
                     <div className="flex gap-3 mt-2">
-                      {r.status === 'REGISTERED' && isFuture(classStart(r)) && (
+                      {r.lifecycleStatus === 'UPCOMING' && (
                         <button onClick={() => setCancelClassReg(r)}
                           className="text-xs text-red-600 font-semibold">
                           {t('client.myBookings.cancelRegistration')}

@@ -20,14 +20,12 @@ function markDone(id: number) {
 }
 
 /**
- * Gym-side equivalent of usePostSessionPrompt: a class that's ended but
- * hasn't been marked completed yet pops up "How did this class go?" with
- * "Mark as completed" (bulk-attends every REGISTERED registrant) or
- * "Report an issue" (flags the whole class for admin review) - same shape
- * as the coach's session popup, just at the class level instead of one
- * booking. A class left untouched still auto-completes via the same
- * 30-minute-after-end scheduler used for sessions, so this popup is a
- * convenience, not the only path to completion.
+ * Gym-side equivalent of usePostSessionPrompt: a class that's ended pops up
+ * "How did this class go?" with "Report an issue" (flags the whole class for
+ * admin review) — and, for a class with no coach, "Mark as completed", which
+ * completes every place whose QR was scanned. A class with a coach is the
+ * coach's to complete, place by place, after the scan (owner, 2026-09-24:
+ * the session rules). Nothing completes a class by its end time any more.
  */
 export function useGymClassPrompt(gymId: number | null) {
   const [classes, setClasses] = useState<ClassScheduleResponse[]>([])
@@ -63,12 +61,17 @@ export function useGymClassPrompt(gymId: number | null) {
       // The gym marks attendance only once the class has ended (owner,
       // 2026-09-19); the prompt only appears after that, so this is a clock
       // disagreement between phone and server, said in the user's language.
-      showToast(e instanceof ApiError && e.status === 409 && e.message.startsWith('Attendance can be marked once')
-        ? t('gym.classPrompt.notEnded')
-        : e?.message || t('gym.classPrompt.completeFailed'), 'error')
+      showToast(e instanceof ApiError && e.message
+        ? e.message : t('gym.classPrompt.completeFailed'), 'error')
     } finally {
       setBusyId(null)
     }
+  }
+
+  /** "Got it" on a class the gym can't complete: don't ask again. */
+  function dismiss(classScheduleId: number) {
+    markDone(classScheduleId)
+    setPromptClass(null)
   }
 
   async function handleReportIssue(reason: string) {
@@ -89,6 +92,6 @@ export function useGymClassPrompt(gymId: number | null) {
     promptClass, setPromptClass,
     issueClass, setIssueClass,
     busyId,
-    handleMarkCompleted, handleReportIssue,
+    handleMarkCompleted, handleReportIssue, dismiss,
   }
 }

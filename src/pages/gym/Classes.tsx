@@ -9,6 +9,7 @@ import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { SelectField } from '../../components/Fields'
 import { Badge, StatusBadge } from '../../components/Badge'
+import { BookingStatusBadge } from '../../components/BookingStatusBadge'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
@@ -419,6 +420,12 @@ export function GymClasses() {
                         <option key={gc.id} value={gc.id}>{gc.fullName}</option>
                       ))}
                     </select>
+                    {/* The server cancels a class still without a coach two
+                        hours before it starts (owner, 2026-09-24); say so
+                        while there is time to assign one. */}
+                    {c.coachProfileId == null && c.isActive !== false && (
+                      <p className="text-xs text-amber-700 mt-1">{t('gym.classes.noCoachWarning')}</p>
+                    )}
                   </div>
 
                   <div className="flex items-center justify-between mt-2">
@@ -451,7 +458,7 @@ export function GymClasses() {
                                   </a>
                                 )}
                               </div>
-                              <StatusBadge status={r.status} />
+                              <BookingStatusBadge status={r.lifecycleStatus} />
                             </div>
                             {/* A place still to come shows the phone above, not
                                 the profile: that opens once the client attended
