@@ -338,6 +338,18 @@ public class SecurityConfig {
                 "https://*.ngrok.app",
                 "https://*.ngrok.io"
         ));
+        /*
+         * The iOS app. Capacitor serves the web build from this fixed origin
+         * on every iPhone, and it calls the API cross-origin through the
+         * Cloudflare Tunnel — the tunnel's hostname is the *target*, never an
+         * Origin, so it needs no entry. One exact origin, not a pattern.
+         *
+         * A development pattern like the rest for now: a production app would
+         * need it in fitlink.security.cors.allowed-origins, which
+         * ProductionSafetyCheck currently refuses as non-https — a decision
+         * for when there is a production app.
+         */
+        allowedOrigins.add("capacitor://localhost");
         config.setAllowedOriginPatterns(allowedOrigins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));

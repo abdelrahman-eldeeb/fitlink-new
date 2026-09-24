@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-17** — **start at §0.00**, which is short and current.
+updated **2026-09-23** — **start at §0.00**, which is short and current.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -13,6 +13,65 @@ updated **2026-09-17** — **start at §0.00**, which is short and current.
 > see §9.
 
 ---
+
+## 0.0000 2026-09-23 — owner decision: FL-09 (deployment) is the LAST blocker
+
+**FL-09 — "nothing is deployed and there is no safe way to deploy"
+(PRODUCTION_READINESS_REPORT.md B9) — moves to the very end of the launch
+order.** It is now the last thing done before launch, after every other blocker
+(FL-01 … FL-08) **and** after the pre-launch HIGHs (FL-10 … FL-15). Nothing else
+in the order changed.
+
+**Why, in the owner's words:** paid hosting starts the day it is switched on,
+and the owner will not pay for a server before there is anything to launch. The
+Railway free trial has expired, so standing up staging now would start the
+monthly bill months early for a server with no clients on it.
+
+**What this means while building:**
+- **Keep developing locally.** Backend on 8080, Postgres on 5434, Vite — the
+  "Run it" table in §0.00 is unchanged and is still the only environment.
+- **Demos run off the laptop through the Cloudflare Tunnel** the owner already
+  runs by hand for the iOS app (§0.000, `fitlink--frontend/docs/IOS.md`). That
+  covers showing the app to a gym, a coach or an investor on their own phone.
+  It is not staging and is not always-on.
+- **Do not open accounts or start plans** on Railway, Supabase or any other
+  host until FL-09 is actually started.
+- **Intended target when FL-09 does start** (decided 2026-09-23, unchanged from
+  the report's assumption apart from the database): **Railway** for the backend,
+  **Supabase** for Postgres and object storage, **Cloudflare Pages** for the
+  referral/link page. Sentry is already wired (§6l).
+- **Nothing in FL-09 is cancelled, only deferred** — container/platform config,
+  a scripted migration step, a health endpoint, alerts, the `role-guard=report`
+  staging run (§0.3) and one rehearsed restore are all still required before
+  launch, and they are still the riskiest items because none of it has ever run.
+  Expect that work to need real time; it is not a switch to flip on launch day.
+
+**Knock-on for anything deployment-shaped:** work that only matters once
+deployed (the `capacitor://localhost` production CORS origin in §0.000, TLS
+termination, `TZ` in the environment per §6z A) waits for FL-09 too — write it
+down here rather than half-configuring a host.
+
+## 0.000 2026-09-22 — iOS app (Capacitor), NOT committed
+
+The owner asked for FitLink on iPhone: Capacitor 8, **iOS only**, bundle ID
+`com.fitlink.app`, backend reached through a Cloudflare Tunnel the owner runs
+by hand. **Runbook: `fitlink--frontend/docs/IOS.md`.** Uncommitted in both
+repos when written; `git status` is the authority.
+- Frontend: `ios/` (SPM, no CocoaPods), `capacitor.config.ts`,
+  `src/lib/platform.ts` (`isNativeApp`, `publicWebOrigin`),
+  `src/lib/statusBar.ts`, `npm run build:ios` / `ios:build` / `ios:open`,
+  `.env.example`. `build:ios` refuses a non-https `VITE_API_BASE_URL`
+  (from `.env.ios.local`). Google sign-in is hidden in the app, referral links
+  need `VITE_PUBLIC_WEB_URL` there, and the HealthKit plugin is deliberately
+  not added.
+- Backend: `capacitor://localhost` added to the **dev** CORS origins
+  (`SecurityConfig`, `CorsOriginsTest`). Production would need it in
+  `allowed-origins`, which `ProductionSafetyCheck` refuses as non-https. Open.
+- Verified: unsigned simulator build succeeds; the app launches in the iOS 26.5
+  simulator and renders Welcome. **Not** verified on an iPhone or against a
+  real tunnel.
+- Open: Strava OAuth can't return into the app (needs a deep link); PDF
+  downloads in WKWebView are untested.
 
 ## 0.00 Start here — state at 2026-09-17
 

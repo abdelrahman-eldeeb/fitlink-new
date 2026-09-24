@@ -370,12 +370,17 @@ of the number; with all nine closed and nothing new found, this would be roughly
 5. B2 — Paymob, or cash-only with VISA disabled server-side (HIGH, or LOW for cash-only)
 6. B7 — transactional email for password reset (MEDIUM)
 7. B8 — privacy policy, terms, consent, account deletion; counsel on Law 151 (MEDIUM, partly non-engineering)
-8. B9 — deployable staging + production, migrations, health check, alerts, restore rehearsal (MEDIUM–HIGH)
 
 **After these are fixed:** FL-10 coach approval gate · FL-11 class oversell · FL-12 switched-off tier ·
 FL-13 cash-refusal confirmation · FL-14 zero-price checkout · FL-15 one out-of-app channel (web push or
 WhatsApp/SMS) · FL-17 health-note access scope · FL-18/19/20 throttling and points farming · FL-27
 tests for the brief's business rules.
+
+**Last, immediately before launch:** B9 / FL-09 — deployable staging + production, migrations, health
+check, alerts, restore rehearsal (MEDIUM–HIGH). **Owner decision 2026-09-23: it is deliberately last**,
+after the pre-launch HIGHs, because paid hosting starts the day it is switched on and nothing is paid
+for before there is something to launch — HANDOFF §0.0000. Still a launch blocker, and still the
+riskiest item, because none of it has ever run.
 
 **Safe non-blocking improvements:** pagination, request timeouts, swallowed errors, colour tokens,
 hard-coded strings, contrast, the remaining product gaps (map, promo codes by gyms/coaches, 360 tours).
