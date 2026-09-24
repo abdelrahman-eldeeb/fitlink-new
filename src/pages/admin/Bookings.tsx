@@ -57,8 +57,32 @@ const isLive = (s: BookingLifecycleStatus) => s === 'UPCOMING' || s === 'ACTIVE'
  * is scanned (waiting on the coach), Completed when the coach (or an admin)
  * says so, Cancelled and No-show by who and when.
  */
+/** Whose list an external booking lives on: the coach's (a session) or the gym's (a class). */
+function externalOwner(r: AdminBookingRow) {
+  return r.kind === 'CLASS' ? 'gym' : 'coach'
+}
+
+/** An external booking (phase_bq) has no FitLink client, QR, payment or strike,
+ *  and is never Attended or Completed — so none of the FitLink wording fits. */
+function externalStatusReason(r: AdminBookingRow, who: (by: string | null) => string): string {
+  const owner = externalOwner(r)
+  switch (r.lifecycleStatus) {
+    case 'UPCOMING':
+      return `Booked by the ${owner} outside FitLink. Starts ${when(r.scheduledStart)}; becomes Active at the start time.`
+    case 'ACTIVE':
+      return `Started ${when(r.scheduledStart)}. An external booking has no QR code and is never completed, so it stays Active until it is cancelled.`
+    case 'CANCELLED':
+      return `Cancelled${r.cancelledAt ? ` ${when(r.cancelledAt)}` : ''}${who(r.cancelledBy)}. Hidden from the ${owner}’s list. Nothing to refund — FitLink took no payment.`
+    case 'NO_SHOW':
+      return `Marked no-show${r.noShowAt ? ` ${when(r.noShowAt)}` : ''}. A record only: no FitLink client to strike, nothing to refund. Hidden from the ${owner}’s list.`
+    default:
+      return `Booked by the ${owner} outside FitLink.`
+  }
+}
+
 function statusReason(r: AdminBookingRow): string {
   const who = (by: string | null) => (by ? ` by ${by === 'ADMIN' ? 'an admin' : `the ${by.toLowerCase()}`}` : '')
+  if (r.bookingSource === 'EXTERNAL') return externalStatusReason(r, who)
   const refund = r.adminRefundedAt
     ? ` Refunded ${when(r.adminRefundedAt)}${r.adminRefundAmount ? ` (${egp(r.adminRefundAmount)})` : ''}.`
     : r.refundable ? ' Not refunded yet.' : ''
@@ -85,6 +109,22 @@ function confirmText(target: BookingLifecycleStatus, row: AdminBookingRow): {
 } {
   const from = row.lifecycleStatus
   const parts: string[] = []
+  if (row.bookingSource === 'EXTERNAL') {
+    const owner = externalOwner(row)
+    const seat = row.kind === 'CLASS' ? 'place' : 'seat'
+    parts.push(target === 'CANCELLED'
+      ? `It disappears from the ${owner}’s list and its ${seat} is freed. Nothing is refunded — FitLink took no payment for it.`
+      : target === 'NO_SHOW'
+        ? `A record only: there is no FitLink client to strike, and nothing to refund. It disappears from the ${owner}’s list.`
+        : `It goes back on the ${owner}’s list as a live booking${from === 'CANCELLED' ? `, taking its ${seat} again if one is still free` : ''}. `
+          + `Upcoming and Active are decided by the start time.`)
+    return {
+      title: `Mark booking #${row.id} as ${LABEL[target].toLowerCase()}?`,
+      message: `Are you sure you want to change it from ${LABEL[from].toLowerCase()} to ${LABEL[target].toLowerCase()}? `
+        + parts.join(' '),
+      destructive: target === 'CANCELLED' || target === 'NO_SHOW',
+    }
+  }
   switch (target) {
     case 'CANCELLED':
       parts.push(`It disappears from the client’s, coach’s and gym’s lists and its ${row.kind === 'CLASS' ? 'place goes back to the class' : 'seat is freed'}. `
@@ -514,7 +554,13 @@ function DetailPanel({ detail }: { detail: AdminBookingDetail }) {
         </div>
       )}
 
-      {b.lifecycleStatus === 'CANCELLED' && b.cancelledBy && b.cancelledBy !== 'ADMIN' && (
+      {b.bookingSource === 'EXTERNAL' && (
+        <p className="text-xs text-ink-500">
+          Booked by the {externalOwner(b)} outside FitLink: nothing was paid, refunded or charged through FitLink,
+          and it is never marked attended or completed.
+        </p>
+      )}
+      {b.bookingSource !== 'EXTERNAL' && b.lifecycleStatus === 'CANCELLED' && b.cancelledBy && b.cancelledBy !== 'ADMIN' && (
         <p className="text-xs text-ink-500">
           Cancelled by the {b.cancelledBy.toLowerCase()}; its refund and fees were settled by that cancellation
           and are not reversed if you change the status.
