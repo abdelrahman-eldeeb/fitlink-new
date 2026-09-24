@@ -129,14 +129,17 @@ public class AdminClassRegistrationService {
             target = now.isBefore(start(schedule)) ? UPCOMING : ACTIVE;
         }
         if (current == target) return detailOf(reg);
+        com.example.fitlink.booking.service.AdminBookingService.requireSettableForExternal(reg.isExternal(), target);
 
         if (current == CANCELLED) {
             // The place went back to the class; take one again if there is one.
             ClassSchedule locked = scheduleRepository.findByIdForUpdate(schedule.getId()).orElseThrow();
-            registrationRepository.findLiveByClassScheduleIdAndClientId(schedule.getId(), reg.getClient().getId())
-                    .filter(other -> !other.getId().equals(reg.getId()))
-                    .ifPresent(other -> { throw new ConflictException(
-                            "The client already holds another place in this class."); });
+            if (!reg.isExternal()) {
+                registrationRepository.findLiveByClassScheduleIdAndClientId(schedule.getId(), reg.getClient().getId())
+                        .filter(other -> !other.getId().equals(reg.getId()))
+                        .ifPresent(other -> { throw new ConflictException(
+                                "The client already holds another place in this class."); });
+            }
             if (locked.getAvailableSlots() <= 0) {
                 throw new ConflictException("This class has no free place left to give back to this client.");
             }
@@ -145,9 +148,11 @@ public class AdminClassRegistrationService {
             reg.setCancelledAt(null);
             reg.setCancelledBy(null);
         } else if (current == NO_SHOW) {
-            ClientProfile client = clientProfileRepository.findByIdForUpdate(reg.getClient().getId()).orElseThrow();
-            client.setNoShowStrikes(Math.max(0, client.getNoShowStrikes() - 1));
-            clientProfileRepository.save(client);
+            if (!reg.isExternal()) {
+                ClientProfile client = clientProfileRepository.findByIdForUpdate(reg.getClient().getId()).orElseThrow();
+                client.setNoShowStrikes(Math.max(0, client.getNoShowStrikes() - 1));
+                clientProfileRepository.save(client);
+            }
             reg.setNoShowAt(null);
         }
 
@@ -190,6 +195,9 @@ public class AdminClassRegistrationService {
         if (reg.getAdminRefundedAt() != null) {
             throw new ConflictException("This class place has already been refunded.");
         }
+        if (reg.isExternal()) {
+            throw new ConflictException("An external place was never paid through FitLink, so there is nothing to refund.");
+        }
         if (!refundable(reg)) {
             throw new ConflictException("Nothing was paid for this class place that FitLink can return.");
         }
@@ -225,13 +233,16 @@ public class AdminClassRegistrationService {
         }
         Map<String, String> params = Map.of("class", String.valueOf(schedule.getClassName()),
                 "date", String.valueOf(schedule.getClassDate()),
-                "client", String.valueOf(reg.getClient().getUser().getFullName()));
-        notificationService.notify(reg.getClient().getUser().getId(), "Class place cancelled",
-                "FitLink cancelled your place in \"" + schedule.getClassName() + "\" on " + schedule.getClassDate() + ".",
-                "class.cancelledByAdminClient", params);
+                "client", String.valueOf(reg.holderName()));
+        // An external attendee has no FitLink account to tell; the gym is told.
+        if (!reg.isExternal()) {
+            notificationService.notify(reg.getClient().getUser().getId(), "Class place cancelled",
+                    "FitLink cancelled your place in \"" + schedule.getClassName() + "\" on " + schedule.getClassDate() + ".",
+                    "class.cancelledByAdminClient", params);
+        }
         if (schedule.getGym() != null && schedule.getGym().getManager() != null) {
             notificationService.notify(schedule.getGym().getManager().getId(), "Class place cancelled",
-                    "FitLink cancelled " + reg.getClient().getUser().getFullName() + "'s place in \""
+                    "FitLink cancelled " + reg.holderName() + "'s place in \""
                             + schedule.getClassName() + "\" on " + schedule.getClassDate() + ".",
                     "class.cancelledByAdminGym", params);
         }
@@ -240,6 +251,8 @@ public class AdminClassRegistrationService {
     private void noShow(ClassRegistration reg, LocalDateTime now) {
         reg.setStatus(RegistrationStatus.NO_SHOW);
         reg.setNoShowAt(now);
+        // A record only: no FitLink client to strike or tell.
+        if (reg.isExternal()) return;
         ClientProfile client = clientProfileRepository.findByIdForUpdate(reg.getClient().getId()).orElseThrow();
         client.setNoShowStrikes(client.getNoShowStrikes() + 1);
         clientProfileRepository.save(client);
@@ -284,9 +297,11 @@ public class AdminClassRegistrationService {
         BookingLifecycleStatus lifecycle = BookingLifecycleStatus.of(r, now);
         return new AdminBookingRow(
                 r.getId(),
-                r.getClient().getId(), r.getClient().getUser().getFullName(),
+                r.isExternal() ? null : r.getClient().getId(), r.holderName(),
                 coach != null ? coach.getId() : null, coach != null ? coach.getUser().getFullName() : null,
                 s.getGym().getId(), s.getGym().getBusinessName(),
+                // Still CLASS for an external place: the row is a class place,
+                // and bookingSource says whose.
                 "CLASS", s.getClassName(), "IN_PERSON",
                 start(s), s.getClassDate().atTime(s.getEndTime()),
                 lifecycle.name(),
@@ -296,8 +311,13 @@ public class AdminClassRegistrationService {
                 r.getAttendedAt(), r.getCompletedAt(), r.getCompletedBy(),
                 r.getCancelledAt(), r.getCancelledBy(), r.getNoShowAt(),
                 r.getAdminRefundedAt(), r.getAdminRefundAmount(),
-                List.of("UPCOMING", "ACTIVE", "ATTENDED", "COMPLETED", "CANCELLED", "NO_SHOW"),
-                closedByAdmin(r) && r.getAdminRefundedAt() == null && refundable(r));
+                (r.isExternal() ? com.example.fitlink.booking.service.AdminBookingService.EXTERNAL_TARGETS
+                        : List.of(UPCOMING, ACTIVE, ATTENDED, COMPLETED, CANCELLED, NO_SHOW))
+                        .stream().map(Enum::name).toList(),
+                !r.isExternal() && closedByAdmin(r) && r.getAdminRefundedAt() == null && refundable(r),
+                r.getBookingSource().name(),
+                r.getBookingSource().clientType(),
+                r.isExternal() ? r.getExternalClientPhone() : null);
     }
 
     private AdminBookingDetail detailOf(ClassRegistration r) {
@@ -320,7 +340,7 @@ public class AdminClassRegistrationService {
                 payment != null ? carried(payment) : BigDecimal.ZERO,
                 scan != null ? scan.getUsedAt() : null,
                 scan != null && scan.getUsedBy() != null ? scan.getUsedBy().getFullName() : null,
-                r.getClient().getNoShowStrikes() == null ? 0 : r.getClient().getNoShowStrikes(),
+                r.isExternal() || r.getClient().getNoShowStrikes() == null ? 0 : r.getClient().getNoShowStrikes(),
                 coach == null || coach.getCancellationStrikes() == null ? 0 : coach.getCancellationStrikes(),
                 history);
     }
@@ -365,11 +385,15 @@ public class AdminClassRegistrationService {
             if (q != null && !q.isBlank()) {
                 String term = q.strip();
                 String like = "%" + term.toLowerCase(Locale.ROOT) + "%";
-                var client = root.join("client").join("user");
+                // LEFT: an external attendee has no client account (phase_bq),
+                // and is found by the name and phone the gym typed instead.
+                var client = root.join("client", JoinType.LEFT).join("user", JoinType.LEFT);
                 var gym = schedule.join("gym");
                 var coach = schedule.join("coachProfile", JoinType.LEFT).join("user", JoinType.LEFT);
                 List<Predicate> any = new ArrayList<>(List.of(
                         cb.like(cb.lower(client.get("fullName")), like),
+                        cb.like(cb.lower(root.get("externalClientName")), like),
+                        cb.like(root.get("externalClientPhone"), "%" + term + "%"),
                         cb.like(cb.lower(coach.get("fullName")), like),
                         cb.like(cb.lower(gym.get("businessName")), like),
                         cb.like(cb.lower(schedule.get("className")), like)));

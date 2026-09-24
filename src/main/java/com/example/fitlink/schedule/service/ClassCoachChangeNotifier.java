@@ -80,7 +80,8 @@ public class ClassCoachChangeNotifier {
         if (!LocalDateTime.of(schedule.getClassDate(), schedule.getEndTime()).isAfter(LocalDateTime.now())) return;
         Set<Long> users = new LinkedHashSet<>();
         for (ClassRegistration r : classRegistrationRepository.findByClassScheduleId(schedule.getId())) {
-            if (r.getStatus() == RegistrationStatus.REGISTERED) users.add(r.getClient().getUser().getId());
+            // An external attendee has no FitLink account to tell.
+            if (r.getStatus() == RegistrationStatus.REGISTERED && !r.isExternal()) users.add(r.getClient().getUser().getId());
         }
         for (WaitlistStatus status : new WaitlistStatus[]{WaitlistStatus.WAITING, WaitlistStatus.OFFERED}) {
             for (WaitlistEntry e : waitlistEntryRepository.findByClassScheduleIdAndStatus(schedule.getId(), status)) {

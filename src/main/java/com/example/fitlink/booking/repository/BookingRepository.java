@@ -52,7 +52,11 @@ public interface BookingRepository extends JpaRepository<Booking, Long>,
     List<Booking> findByClientIdOrderByScheduledStartDesc(@Param("clientId") Long clientId,
             org.springframework.data.domain.Pageable pageable);
 
-    @Query("SELECT b FROM Booking b WHERE b.coach.id = :coachId ORDER BY b.scheduledStart DESC")
+    /** A coach's FitLink bookings — clients, money, suspension. External
+     *  bookings are the coach's own arrangements and are left out (phase_bq). */
+    @Query("SELECT b FROM Booking b WHERE b.coach.id = :coachId"
+            + " AND b.bookingSource = com.example.fitlink.booking.model.BookingSource.FITLINK"
+            + " ORDER BY b.scheduledStart DESC")
     List<Booking> findByCoachIdOrderByScheduledStartDesc(@Param("coachId") Long coachId);
 
     /** The same, bounded — a booking history grows for the life of the
@@ -62,7 +66,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long>,
             org.springframework.data.domain.Pageable pageable);
 
     /** Seats a slot has given out. A cancelled booking gives its seat back,
-     *  which is why it is excluded rather than counted. */
+     *  which is why it is excluded rather than counted. FitLink and external
+     *  bookings alike — a seat is a seat (phase_bq). */
     @Query("""
             SELECT COUNT(b) FROM Booking b
             WHERE b.availabilitySlot.id = :slotId
@@ -181,10 +186,12 @@ public interface BookingRepository extends JpaRepository<Booking, Long>,
     List<Booking> findPendingAssignmentByGymId(@Param("gymId") Long gymId);
 
     /** Confirmed sessions starting inside the reminder window that haven't
-     *  been reminded yet. The sent-marker is what makes this exactly-once. */
+     *  been reminded yet. The sent-marker is what makes this exactly-once.
+     *  FitLink clients only: an external one has no account to remind. */
     @Query("""
             SELECT b FROM Booking b
             WHERE b.status = 'CONFIRMED'
+              AND b.bookingSource = com.example.fitlink.booking.model.BookingSource.FITLINK
               AND b.reminderSentAt IS NULL
               AND b.scheduledStart > :now
               AND b.scheduledStart <= :until
@@ -192,12 +199,15 @@ public interface BookingRepository extends JpaRepository<Booking, Long>,
     List<Booking> findDueForReminder(@Param("now") LocalDateTime now,
                                      @Param("until") LocalDateTime until);
 
-    /** US-29b — a coach's booking history within a reporting window. */
-    @Query("SELECT b FROM Booking b WHERE b.coach.id = :coachId AND b.scheduledStart >= :since")
+    /** US-29b — a coach's FitLink booking history within a reporting window. */
+    @Query("SELECT b FROM Booking b WHERE b.coach.id = :coachId AND b.scheduledStart >= :since"
+            + " AND b.bookingSource = com.example.fitlink.booking.model.BookingSource.FITLINK")
     List<Booking> findByCoachIdSince(@Param("coachId") Long coachId, @Param("since") LocalDateTime since);
 
-    /** US-32a — platform-wide booking volume in a reporting window. */
-    @Query("SELECT b FROM Booking b WHERE b.scheduledStart >= :since")
+    /** US-32a — platform-wide booking volume in a reporting window. FitLink
+     *  bookings only: an external one was never the platform's. */
+    @Query("SELECT b FROM Booking b WHERE b.scheduledStart >= :since"
+            + " AND b.bookingSource = com.example.fitlink.booking.model.BookingSource.FITLINK")
     List<Booking> findAllSince(@Param("since") LocalDateTime since);
 
     /** A client can't have a session and a class registered over the same

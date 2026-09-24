@@ -98,6 +98,15 @@ public class ClassNoCoachCancellationService {
         int cancelled = 0;
         for (ClassRegistration reg : registrations) {
             if (reg.getStatus() != RegistrationStatus.REGISTERED) continue;
+            if (reg.isExternal()) {
+                // Closed with the class; no payment, no promo, nobody to tell.
+                reg.setStatus(RegistrationStatus.CANCELLED);
+                reg.setCancelledAt(java.time.LocalDateTime.now());
+                reg.setCancelledBy("SYSTEM");
+                classRegistrationRepository.save(reg);
+                cancelled++;
+                continue;
+            }
             // Serialises with a Send of this place (QrPayoutService locks the
             // same row, then reads the class); nothing is changed on it.
             paymentRepository.findByClassRegistrationIdForUpdate(reg.getId());

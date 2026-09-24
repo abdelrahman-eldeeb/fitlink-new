@@ -25,8 +25,10 @@ public class RegistrationValidator {
 
     private final UserRepository userRepository;
 
-    private static final Pattern PHONE_PATTERN =
-            Pattern.compile("^01[0125][0-9]{8}$");
+    /** An Egyptian mobile number. Public so a request DTO can hold a phone to
+     *  the same rule with {@code @Pattern(regexp = PHONE_REGEX)}. */
+    public static final String PHONE_REGEX = "^01[0125][0-9]{8}$";
+    private static final Pattern PHONE_PATTERN = Pattern.compile(PHONE_REGEX);
     private static final Pattern PASSWORD_PATTERN =
             Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z\\d]).{9,}$");
 

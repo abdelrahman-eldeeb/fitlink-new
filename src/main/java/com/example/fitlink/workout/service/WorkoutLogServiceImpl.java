@@ -43,7 +43,8 @@ class WorkoutLogServiceImpl implements WorkoutLogService {
     public WorkoutLogResponse submitLog(Long bookingId, Long clientProfileId, SubmitWorkoutLogRequest request) {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found: " + bookingId));
-        if (!booking.getClient().getId().equals(clientProfileId)) {
+        // An external booking (phase_bq) has no client, so it is nobody's here.
+        if (booking.getClient() == null || !booking.getClient().getId().equals(clientProfileId)) {
             throw new ConflictException("This booking does not belong to that client.");
         }
         boolean sessionStarted = booking.getStatus() == BookingStatus.COMPLETED

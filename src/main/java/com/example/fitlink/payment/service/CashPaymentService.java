@@ -264,6 +264,9 @@ public class CashPaymentService {
     private Booking requirePendingBooking(Long bookingId) {
         Booking b = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found: " + bookingId));
+        if (b.isExternal()) {
+            throw new ConflictException("An external booking isn't paid through FitLink, so there is no cash to settle.");
+        }
         if (b.getPaymentConfirmationStatus() != PaymentConfirmationStatus.PENDING) {
             throw new ConflictException("This payment has already been settled.");
         }
@@ -279,6 +282,9 @@ public class CashPaymentService {
         ClassRegistration r = classRegistrationRepository.findById(registrationId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Class registration not found: " + registrationId));
+        if (r.isExternal()) {
+            throw new ConflictException("An external place isn't paid through FitLink, so there is no cash to settle.");
+        }
         if (r.getPaymentConfirmationStatus() != PaymentConfirmationStatus.PENDING) {
             throw new ConflictException("This payment has already been settled.");
         }

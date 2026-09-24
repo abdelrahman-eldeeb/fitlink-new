@@ -98,6 +98,25 @@ public final class ScheduleDtos {
             /** UPCOMING | ACTIVE | ATTENDED | COMPLETED — what "Mark as
              *  completed" is offered on (ATTENDED only). */
             String lifecycleStatus,
-            java.time.LocalDateTime attendedAt
+            java.time.LocalDateTime attendedAt,
+            /** FITLINK | EXTERNAL (phase_bq). An EXTERNAL attendee was booked by
+             *  the gym directly: clientProfileId is null, the name and phone are
+             *  what the gym typed, and the place holds one spot and nothing else. */
+            String bookingSource,
+            /** FITLINK | EXTERNAL — the same as bookingSource, named for a roster. */
+            String clientType
+    ) {}
+
+    /** A gym adding an attendee who booked with it directly, outside FitLink
+     *  (phase_bq): a name and an Egyptian mobile number, nothing else. */
+    public record ExternalAttendeeRequest(
+            @jakarta.validation.constraints.NotBlank(message = "Enter the client's name.")
+            @jakarta.validation.constraints.Size(max = 100, message = "The name is too long.")
+            String clientName,
+            @jakarta.validation.constraints.NotBlank(message = "Enter the client's phone number.")
+            @jakarta.validation.constraints.Pattern(
+                    regexp = com.example.fitlink.user.service.RegistrationValidator.PHONE_REGEX,
+                    message = "Phone must be a valid Egyptian mobile number (e.g. 01012345678).")
+            String clientPhone
     ) {}
 }

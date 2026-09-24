@@ -152,6 +152,39 @@ public class ClassScheduleController {
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * External attendees (phase_bq): people who booked the class with the gym
+     * directly, entered by name and phone to hold a place. They come back on
+     * the roster below, marked EXTERNAL. The gym's alone — {@code gymId} is
+     * pinned to the caller by OwnershipGuard, RolePolicy's {@code /api/gyms/**}
+     * is GYM, and the service checks the class and place belong to that gym.
+     */
+    @PostMapping("/api/gyms/{gymId}/classes/{classScheduleId}/external-registrations")
+    public ResponseEntity<java.util.Map<String, Long>> addExternalAttendee(
+            @PathVariable Long gymId, @PathVariable Long classScheduleId,
+            @Valid @RequestBody com.example.fitlink.schedule.dto.ScheduleDtos.ExternalAttendeeRequest request) {
+        Long id = classRegistrationService.addExternalAttendee(
+                gymId, classScheduleId, request.clientName(), request.clientPhone());
+        return ResponseEntity.status(HttpStatus.CREATED).body(java.util.Map.of("registrationId", id));
+    }
+
+    @PatchMapping("/api/gyms/{gymId}/classes/{classScheduleId}/external-registrations/{registrationId}")
+    public ResponseEntity<Void> updateExternalAttendee(
+            @PathVariable Long gymId, @PathVariable Long classScheduleId, @PathVariable Long registrationId,
+            @Valid @RequestBody com.example.fitlink.schedule.dto.ScheduleDtos.ExternalAttendeeRequest request) {
+        classRegistrationService.updateExternalAttendee(
+                gymId, classScheduleId, registrationId, request.clientName(), request.clientPhone());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** No window, no fee, no refund: the place goes back to the class. */
+    @PatchMapping("/api/gyms/{gymId}/classes/{classScheduleId}/external-registrations/{registrationId}/cancel")
+    public ResponseEntity<Void> cancelExternalAttendee(
+            @PathVariable Long gymId, @PathVariable Long classScheduleId, @PathVariable Long registrationId) {
+        classRegistrationService.cancelExternalAttendee(gymId, classScheduleId, registrationId);
+        return ResponseEntity.noContent().build();
+    }
+
     /** Roster for a gym: who's registered for one of its classes. */
     @GetMapping("/api/classes/{classScheduleId}/registrations")
     @Transactional(readOnly = true)
@@ -159,12 +192,15 @@ public class ClassScheduleController {
         var all = classRegistrationRepository.findByClassScheduleId(classScheduleId);
         // A client who cancelled and took the class again has a row per place
         // (phase_ba): the roster shows their latest, not the ones given up.
+        // External attendees (phase_bq) have no client to repeat, so each row
+        // stands on its own.
         var latest = new java.util.HashMap<Long, Long>();
-        all.forEach(r -> latest.merge(r.getClient().getId(), r.getId(), Math::max));
+        all.stream().filter(r -> !r.isExternal())
+                .forEach(r -> latest.merge(r.getClient().getId(), r.getId(), Math::max));
         // Cancelled and no-show places are the admin's to see (owner,
         // 2026-09-24), and a FULL row was never a place.
         var registrations = all.stream()
-                .filter(r -> r.getId().equals(latest.get(r.getClient().getId())))
+                .filter(r -> r.isExternal() || r.getId().equals(latest.get(r.getClient().getId())))
                 .filter(r -> r.getStatus() == com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED
                         || r.getStatus() == com.example.fitlink.schedule.model.RegistrationStatus.COMPLETED)
                 .toList();
@@ -174,17 +210,19 @@ public class ClassScheduleController {
         // the class reaches a place still on as well, to read and only until
         // the class ends (owner, 2026-09-19).
         var reachable = clientContact.reachable(
-                registrations.stream().map(r -> r.getClient().getId()).toList());
+                registrations.stream().filter(r -> !r.isExternal()).map(r -> r.getClient().getId()).toList());
         List<ClassRegistrantResponse> result = registrations.stream()
                         .map(r -> new ClassRegistrantResponse(
                                 r.getId(),
-                                r.getClient().getId(),
-                                r.getClient().getUser().getFullName(),
+                                r.isExternal() ? null : r.getClient().getId(),
+                                r.holderName(),
                                 clientContact.phoneOnClassPlace(r),
                                 String.valueOf(r.getStatus()),
-                                reachable.contains(r.getClient().getId()),
+                                !r.isExternal() && reachable.contains(r.getClient().getId()),
                                 com.example.fitlink.booking.model.BookingLifecycleStatus.of(r, now).name(),
-                                r.getAttendedAt()
+                                r.getAttendedAt(),
+                                r.getBookingSource().name(),
+                                r.getBookingSource().clientType()
                         ))
                         .toList();
         return ResponseEntity.ok(result);

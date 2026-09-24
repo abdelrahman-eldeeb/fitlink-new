@@ -68,6 +68,11 @@ class RescheduleServiceImpl {
     @Transactional
     RescheduleRequestResponse propose(Long bookingId, ProposeRescheduleRequest request) {
         Booking booking = findBooking(bookingId);
+        if (booking.isExternal()) {
+            // A reschedule is a proposal the FitLink client answers in the app;
+            // an external client has no app. The coach cancels and adds again.
+            throw new ConflictException("An external booking can't be rescheduled — cancel it and add it again.");
+        }
         if (booking.getStatus() != BookingStatus.CONFIRMED) {
             throw new ConflictException("Only confirmed bookings can be rescheduled.");
         }

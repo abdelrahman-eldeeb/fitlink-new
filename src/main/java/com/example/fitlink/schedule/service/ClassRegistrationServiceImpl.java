@@ -65,7 +65,11 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
     @Transactional
     public void register(Long classScheduleId, Long clientProfileId, String promoCode,
                          String paymentMethod, Long clientMembershipId) {
-        ClassSchedule classSchedule = classScheduleRepository.findById(classScheduleId)
+        // Locked: the free-place check below and the decrement after it must
+        // not interleave with another taker's — a FitLink client, an external
+        // attendee the gym is adding, or an admin restoring a place. Two
+        // unlocked read-then-writes of available_slots each saw the last place.
+        ClassSchedule classSchedule = classScheduleRepository.findByIdForUpdate(classScheduleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Class schedule not found: " + classScheduleId));
         ClientProfile client = clientProfileRepository.findById(clientProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client profile not found: " + clientProfileId));
@@ -377,6 +381,97 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Class schedule not found: " + classScheduleId));
         requireNoCoach(classSchedule);
         complete(classScheduleId, clientProfileId, "GYM");
+    }
+
+    // ── External attendees (phase_bq) ────────────────────────────────────────
+
+    /**
+     * A person who booked the class with the gym directly, outside FitLink,
+     * given a place by the gym. It is a place and nothing more: no FitLink
+     * client, no payment (NOT_APPLICABLE), no QR code, membership, promo or
+     * points, and no notification. It comes off {@code available_slots} under
+     * the class row's lock — the same count and the same lock a FitLink
+     * registration takes — so the two together can never overfill a class.
+     */
+    @Override
+    @Transactional
+    public Long addExternalAttendee(Long gymId, Long classScheduleId, String clientName, String clientPhone) {
+        ClassSchedule classSchedule = classScheduleRepository.findByIdForUpdate(classScheduleId)
+                .filter(s -> s.getGym().getId().equals(gymId))
+                .orElseThrow(() -> new ResourceNotFoundException("Class schedule not found: " + classScheduleId));
+        if (!Boolean.TRUE.equals(classSchedule.getIsActive())) {
+            throw new ConflictException("This class was cancelled.");
+        }
+        if (!classSchedule.getClassDate().atTime(classSchedule.getEndTime()).isAfter(java.time.LocalDateTime.now())) {
+            throw new ConflictException("This class has already ended.");
+        }
+        if (classSchedule.getAvailableSlots() <= 0) {
+            throw new ConflictException("This class is fully booked.");
+        }
+        classSchedule.setAvailableSlots(classSchedule.getAvailableSlots() - 1);
+        classScheduleRepository.save(classSchedule);
+
+        ClassRegistration place = classRegistrationRepository.save(ClassRegistration.builder()
+                .classSchedule(classSchedule)
+                .bookingSource(com.example.fitlink.booking.model.BookingSource.EXTERNAL)
+                .externalClientName(clientName.strip())
+                .externalClientPhone(clientPhone.strip())
+                .status(RegistrationStatus.REGISTERED)
+                .paymentMethod(null)
+                .paymentConfirmationStatus(PaymentConfirmationStatus.NOT_APPLICABLE)
+                // Whatever they paid, they paid the gym; FitLink charged nothing.
+                .priceEgp(BigDecimal.ZERO)
+                .build());
+        return place.getId();
+    }
+
+    @Override
+    @Transactional
+    public void updateExternalAttendee(Long gymId, Long classScheduleId, Long registrationId,
+                                       String clientName, String clientPhone) {
+        ClassRegistration place = requireGymsExternal(gymId, classScheduleId, registrationId);
+        if (place.getStatus() == RegistrationStatus.CANCELLED) {
+            throw new ConflictException("This place was cancelled.");
+        }
+        place.setExternalClientName(clientName.strip());
+        place.setExternalClientPhone(clientPhone.strip());
+        classRegistrationRepository.save(place);
+    }
+
+    /**
+     * Whenever the gym likes — before the class, inside two hours, after it
+     * started — since no FitLink cancellation rule is about this attendee. The
+     * place goes back to the class: no refund, fee, promo or message. A second
+     * press changes nothing.
+     */
+    @Override
+    @Transactional
+    public void cancelExternalAttendee(Long gymId, Long classScheduleId, Long registrationId) {
+        ClassRegistration place = requireGymsExternal(gymId, classScheduleId, registrationId);
+        if (place.getStatus() == RegistrationStatus.CANCELLED) return;
+        if (place.getStatus() != RegistrationStatus.REGISTERED) {
+            throw new ConflictException("Only a live place can be cancelled.");
+        }
+        place.setStatus(RegistrationStatus.CANCELLED);
+        place.setCancelledAt(java.time.LocalDateTime.now());
+        place.setCancelledBy("GYM");
+        classRegistrationRepository.save(place);
+
+        ClassSchedule classSchedule = classScheduleRepository.findByIdForUpdate(classScheduleId).orElseThrow();
+        classSchedule.setAvailableSlots(Math.min(classSchedule.getTotalSlots(), classSchedule.getAvailableSlots() + 1));
+        classScheduleRepository.save(classSchedule);
+        if (classSchedule.getClassDate().atTime(classSchedule.getStartTime()).isAfter(java.time.LocalDateTime.now())) {
+            eventPublisher.publishEvent(new com.example.fitlink.schedule.event.ClassSpotFreedEvent(classScheduleId));
+        }
+    }
+
+    /** Locked, external, in this class, and the class this gym's — 404 otherwise. */
+    private ClassRegistration requireGymsExternal(Long gymId, Long classScheduleId, Long registrationId) {
+        return classRegistrationRepository.findByIdForUpdate(registrationId)
+                .filter(ClassRegistration::isExternal)
+                .filter(r -> r.getClassSchedule().getId().equals(classScheduleId))
+                .filter(r -> r.getClassSchedule().getGym().getId().equals(gymId))
+                .orElseThrow(() -> new ResourceNotFoundException("Registration not found."));
     }
 
     private static void requireNoCoach(ClassSchedule classSchedule) {

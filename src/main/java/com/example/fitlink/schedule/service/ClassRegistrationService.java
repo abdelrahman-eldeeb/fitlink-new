@@ -25,4 +25,16 @@ public interface ClassRegistrationService {
 
     /** The gym completes every attended place of a class with no coach at once. */
     void completeAllAttendedForClass(Long classScheduleId, Long gymId);
+
+    /** phase_bq — the gym adds an attendee who booked with it directly: one
+     *  place, no payment, no account. Returns the new place's id. */
+    Long addExternalAttendee(Long gymId, Long classScheduleId, String clientName, String clientPhone);
+
+    /** phase_bq — corrects an external attendee's name or phone; nothing else. */
+    void updateExternalAttendee(Long gymId, Long classScheduleId, Long registrationId,
+                                String clientName, String clientPhone);
+
+    /** phase_bq — the gym cancels an external attendee, at any time; the
+     *  place goes back to the class and nothing else happens. */
+    void cancelExternalAttendee(Long gymId, Long classScheduleId, Long registrationId);
 }

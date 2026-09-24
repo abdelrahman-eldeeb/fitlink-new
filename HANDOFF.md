@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-24** — **start at §0.000000** (classes) and §0.00000 (booking lifecycle), then §0.00.
+updated **2026-09-24** — **start at §0.0000000** (external bookings), then §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -13,6 +13,61 @@ updated **2026-09-24** — **start at §0.000000** (classes) and §0.00000 (book
 > see §9.
 
 ---
+
+## 0.0000000 2026-09-24 — external bookings, committed and pushed
+
+Owner asked for "External Booking": a coach (session slot) or gym (class) holds
+a place for someone who booked with them directly, by **name + phone only**.
+It occupies one place and gets **nothing else** — no account, payment, QR,
+package, membership, credit, promo, points or notification.
+
+**Design: the same tables, not a second system.** An external booking is a row
+in `bookings` (coach slot) or `class_registrations` (gym class) with
+`booking_source = 'EXTERNAL'`, `client_profile_id NULL`,
+`external_client_name/phone`, `payment_confirmation_status = 'NOT_APPLICABLE'`,
+no payment method/package/membership, price 0. So occupancy has one source:
+`SlotCapacityService` (slots) and `class_schedules.available_slots` (classes)
+count it with no change. `client_type` is not stored — the API derives
+`clientType` from `bookingSource`. **Migration `phase_bq_external_bookings.sql`**
+(client FK nullable, `payment_confirmation_status` widened to varchar(20),
+shape CHECKs that keep FitLink and external rows apart) — applied to `deeebb`
+and `fitlink_it`.
+- **API.** Coach: `POST /api/coaches/{id}/external-bookings` {availabilitySlotId,
+  clientName, clientPhone}, `PATCH …/external-bookings/{bookingId}` (name/phone);
+  cancel = the existing `PATCH /api/bookings/{id}/coach-cancel`, which for an
+  external booking skips window, fee, refund, strike, promo. Gym:
+  `POST/PATCH /api/gyms/{gymId}/classes/{classId}/external-registrations[/{id}]`,
+  `PATCH …/{id}/cancel`. Phone = `RegistrationValidator.PHONE_REGEX`. Coach-only
+  / gym-only through the existing OwnershipGuard + RolePolicy; services 404 a
+  slot/class/place that isn't the caller's.
+- **Concurrency.** Session: the slot row lock (`findByIdForUpdate`) FitLink
+  bookings already take. Class: `ClassRegistrationServiceImpl.register` now locks
+  the class row too (it was an unlocked read-then-write of `available_slots`).
+- **Isolation.** Every path that iterates bookings/places was audited:
+  reminders, coach stats, platform metrics, gym reports filter to FITLINK; the
+  coach/gym suspension cascades skip externals (a suspension leaves the coach's
+  own arrangements alone); class deactivation / no-coach cancellation / gym
+  suspension close external places with no money or messages; client cancel,
+  reschedule, workout plans, session notes, health notes, ratings, disputes,
+  cash confirm refuse externals; admin no-show gives no strike, admin refund
+  refuses. **Externals are never ATTENDED or COMPLETED** (owner, 2026-09-24:
+  completion clears money for admin to send, and FitLink holds none) — coach
+  and admin refuse both, the admin toggles hide them, the coach's end-of-session
+  prompt skips them. They stay live (ACTIVE once started) until cancelled. The
+  coach suspension cascade leaving externals alone is confirmed by the owner.
+- **UI.** Coach Availability now lists full slots too (`/availability/all`),
+  shows "Capacity · Occupied · Available" and **+ Add external booking**; coach
+  Bookings marks External, shows "Payment: Not applicable", Edit / Cancel
+  external booking (any time), no plan/reschedule. Gym Classes: capacity line,
+  **+ Add external booking**, External badge + Edit/Cancel on the roster. Admin
+  Bookings: External badge, source/client type/payment line, typed phone,
+  search by typed name/phone. en + ar strings under `external.*`.
+- **Tests:** `ExternalBookingIT` (20: the owner's 16 scenarios + validation,
+  editing, admin, deactivation, a FitLink-vs-external race for the last seat and
+  last class place). 479 unit / 446 IT green (2 skips: the old probe, and a
+  clock guard in `ClassWithoutCoachCancelledIT` near midnight). Frontend tsc,
+  build, 28/28, call surface regenerated. **Not seen signed in.** 8080 needs a
+  restart to serve it.
 
 ## 0.000000 2026-09-24 — classes on the same lifecycle, NOT committed
 

@@ -68,8 +68,10 @@ public interface ClassRegistrationRepository extends JpaRepository<ClassRegistra
     List<ClassRegistration> findByClassScheduleId(@Param("classScheduleId") Long classScheduleId);
 
     /** US-30a/US-30b — every registration across all of a gym's classes, for
-     *  revenue, attendance-rate, and most-popular-class calculations. */
-    @Query("SELECT r FROM ClassRegistration r WHERE r.classSchedule.gym.id = :gymId")
+     *  revenue, attendance-rate, and most-popular-class calculations. FitLink
+     *  places only: an external attendee is not FitLink business (phase_bq). */
+    @Query("SELECT r FROM ClassRegistration r WHERE r.classSchedule.gym.id = :gymId"
+            + " AND r.bookingSource = com.example.fitlink.booking.model.BookingSource.FITLINK")
     List<ClassRegistration> findByGymId(@Param("gymId") Long gymId);
 
     /** A client can't be registered for two overlapping classes, or a class

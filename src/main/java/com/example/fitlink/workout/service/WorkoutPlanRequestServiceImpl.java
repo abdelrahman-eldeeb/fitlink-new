@@ -194,7 +194,8 @@ public class WorkoutPlanRequestServiceImpl implements WorkoutPlanRequestService 
     private Booking findOwnedBooking(Long clientProfileId, Long bookingId) {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found: " + bookingId));
-        if (!booking.getClient().getId().equals(clientProfileId)) {
+        // An external booking (phase_bq) has no client, so it is nobody's here.
+        if (booking.getClient() == null || !booking.getClient().getId().equals(clientProfileId)) {
             throw new ConflictException("This session isn't yours.");
         }
         return booking;

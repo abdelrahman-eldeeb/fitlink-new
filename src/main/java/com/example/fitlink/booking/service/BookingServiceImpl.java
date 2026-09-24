@@ -442,6 +442,11 @@ public class BookingServiceImpl implements BookingService {
     @Transactional
     public BookingResponse cancelBooking(Long bookingId) {
         Booking booking = findBookingForUpdate(bookingId);
+        if (booking.isExternal()) {
+            // No client to cancel as, and none of the client's refund rules
+            // apply: the coach's cancel is the only way out of one.
+            throw new ConflictException("This is an external booking — its coach cancels it.");
+        }
         if (booking.getStatus() != BookingStatus.CONFIRMED)
             throw new ConflictException("Only confirmed bookings can be cancelled.");
         if (booking.getScheduledStart().isBefore(LocalDateTime.now()))
@@ -511,6 +516,7 @@ public class BookingServiceImpl implements BookingService {
         if (!booking.getCoach().getId().equals(coachProfileId)) {
             throw new ConflictException("This booking doesn't belong to this coach.");
         }
+        if (booking.isExternal()) return cancelExternalBooking(booking);
         if (booking.getStatus() != BookingStatus.CONFIRMED)
             throw new ConflictException("Only confirmed bookings can be cancelled.");
         if (booking.getScheduledStart().isBefore(LocalDateTime.now()))
@@ -539,6 +545,105 @@ public class BookingServiceImpl implements BookingService {
         return toResponse(booking);
     }
 
+    // ── External bookings (phase_bq) ─────────────────────────────────────────
+
+    /**
+     * Books someone the coach arranged directly, outside FitLink, into one of
+     * the coach's own slots. It is a seat and nothing more: no FitLink client,
+     * no payment (NOT_APPLICABLE), no QR code, no package, membership, credit,
+     * promo or points, no notification. It takes the seat the same way a
+     * FitLink booking does — under the slot's lock, counted by
+     * SlotCapacityService — so the two can never together overfill a slot.
+     *
+     * <p>None of the FitLink client rules apply either (notice period, one a
+     * day, assessments, debt): those protect the client and the marketplace,
+     * and this client is neither's.
+     */
+    @Override
+    @Transactional
+    public BookingResponse createExternalBooking(Long coachProfileId, CreateExternalBookingRequest request) {
+        // The same lock a FitLink booking takes before it counts seats; held
+        // until commit, so of two requests for the last seat one waits and
+        // then finds the slot full.
+        AvailabilitySlot slot = availabilitySlotRepository.findByIdForUpdate(request.availabilitySlotId())
+                .filter(s -> s.getCoach().getId().equals(coachProfileId))
+                .orElseThrow(() -> new ResourceNotFoundException("Slot not found: " + request.availabilitySlotId()));
+        LocalDateTime start = LocalDateTime.of(slot.getSlotDate(), slot.getStartTime());
+        LocalDateTime end = LocalDateTime.of(slot.getSlotDate(), slot.getEndTime());
+        if (!end.isAfter(LocalDateTime.now())) {
+            throw new ConflictException("This session has already ended.");
+        }
+        if (slotCapacityService.isFull(slot)) {
+            throw new ConflictException(slotCapacityService.capacityOf(slot) > 1
+                    ? "This session is full."
+                    : "This slot is already booked.");
+        }
+
+        Booking booking = bookingRepository.save(Booking.builder()
+                .bookingSource(com.example.fitlink.booking.model.BookingSource.EXTERNAL)
+                .externalClientName(request.clientName().strip())
+                .externalClientPhone(request.clientPhone().strip())
+                .coach(slot.getCoach())
+                .availabilitySlot(slot)
+                .sessionType(slot.getDeliveryMode() == DeliveryMode.ONLINE ? SessionType.ONLINE : SessionType.INDIVIDUAL)
+                .status(BookingStatus.CONFIRMED)
+                .scheduledStart(start)
+                .scheduledEnd(end)
+                // Whatever the client paid, they paid the coach; FitLink charged nothing.
+                .price(BigDecimal.ZERO)
+                .paymentConfirmationStatus(PaymentConfirmationStatus.NOT_APPLICABLE)
+                .build());
+        bookingRepository.flush();
+        slotCapacityService.refreshFullFlag(slot);
+        return toResponse(booking);
+    }
+
+    @Override
+    @Transactional
+    public BookingResponse updateExternalBooking(Long bookingId, Long coachProfileId,
+                                                 UpdateExternalBookingRequest request) {
+        Booking booking = requireOwnExternal(bookingId, coachProfileId);
+        if (booking.getStatus() == BookingStatus.CANCELLED) {
+            throw new ConflictException("This booking was cancelled.");
+        }
+        booking.setExternalClientName(request.clientName().strip());
+        booking.setExternalClientPhone(request.clientPhone().strip());
+        return toResponse(bookingRepository.save(booking));
+    }
+
+    /**
+     * The coach cancelling an external booking: whenever they like — before
+     * the session, inside the two-hour window, after it started — because none
+     * of FitLink's cancellation rules are about this client. The seat comes
+     * back and that is all: no refund, fee, strike, promo, package or message.
+     * A second press answers with the cancelled booking and changes nothing.
+     */
+    private BookingResponse cancelExternalBooking(Booking booking) {
+        if (booking.getStatus() == BookingStatus.CANCELLED) return toResponse(booking);
+        if (booking.getStatus() != BookingStatus.CONFIRMED) {
+            throw new ConflictException("Only a live booking can be cancelled.");
+        }
+        booking.setStatus(BookingStatus.CANCELLED);
+        booking.setCancelledAt(LocalDateTime.now());
+        booking.setCancelledBy("COACH");
+        bookingRepository.saveAndFlush(booking);
+        AvailabilitySlot slot = booking.getAvailabilitySlot();
+        slotCapacityService.refreshFullFlag(slot);
+        // A seat on a session still to come is worth offering to the waitlist.
+        if (booking.getScheduledStart().isAfter(LocalDateTime.now())) {
+            eventPublisher.publishEvent(new com.example.fitlink.booking.event.SlotFreedEvent(slot.getId()));
+        }
+        return toResponse(booking);
+    }
+
+    /** Locked, external, and this coach's — 404 otherwise, as OwnershipGuard answers. */
+    private Booking requireOwnExternal(Long bookingId, Long coachProfileId) {
+        return bookingRepository.findByIdForUpdate(bookingId)
+                .filter(Booking::isExternal)
+                .filter(b -> b.getCoach().getId().equals(coachProfileId))
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found: " + bookingId));
+    }
+
     private void recordCancellationStrike(CoachProfile coach) {
         coach.setCancellationStrikes(coach.getCancellationStrikes() + 1);
         if (coach.getCancellationStrikes() >= STRIKE_THRESHOLD) {
@@ -557,6 +662,12 @@ public class BookingServiceImpl implements BookingService {
             throw new ConflictException("This booking doesn't belong to this coach.");
         }
         BookingLifecycleStatus lifecycle = BookingLifecycleStatus.of(booking);
+        // Never an external booking (owner, 2026-09-24): completion is what
+        // clears a session's money for admin to send, and FitLink holds none
+        // for this one. It stays live until the coach cancels it.
+        if (booking.isExternal()) {
+            throw new ConflictException("External bookings aren't marked as completed.");
+        }
         // Already done — by this coach a moment ago, or a retried request.
         // Answer with the booking as it is rather than an error, and run none
         // of the completion side effects a second time.
@@ -584,6 +695,8 @@ public class BookingServiceImpl implements BookingService {
     @Transactional
     public BookingResponse completeBooking(Long bookingId, String completedBy) {
         Booking booking = findBookingForUpdate(bookingId);
+        if (booking.isExternal())
+            throw new ConflictException("External bookings aren't marked as completed.");
         if (booking.getStatus() != BookingStatus.CONFIRMED)
             throw new ConflictException("Only confirmed bookings can be marked as completed.");
         booking.setStatus(BookingStatus.COMPLETED);
@@ -676,6 +789,10 @@ public class BookingServiceImpl implements BookingService {
         if (!booking.getCoach().getId().equals(coachProfileId)) {
             throw new ConflictException("This booking does not belong to that coach.");
         }
+        if (booking.isExternal()) {
+            // A note sits on the FitLink client's record; there is none.
+            throw new ConflictException("Notes are kept for FitLink clients only.");
+        }
         if (booking.getStatus() != BookingStatus.COMPLETED) {
             throw new ConflictException("Notes can only be added to completed sessions.");
         }
@@ -719,22 +836,23 @@ public class BookingServiceImpl implements BookingService {
     }
 
     private BookingResponse toResponse(Booking booking) {
-        return toResponse(booking, clientContact.reachable(java.util.List.of(booking.getClient().getId())));
+        return toResponse(booking, booking.isExternal() ? java.util.Set.of()
+                : clientContact.reachable(java.util.List.of(booking.getClient().getId())));
     }
 
     /** A page of bookings, asking once — not once per row — whose profile the
      *  caller may open. */
     private List<BookingResponse> toResponses(List<Booking> bookings) {
         java.util.Set<Long> reachable = clientContact.reachable(
-                bookings.stream().map(b -> b.getClient().getId()).toList());
+                bookings.stream().filter(b -> !b.isExternal()).map(b -> b.getClient().getId()).toList());
         return bookings.stream().map(b -> toResponse(b, reachable)).toList();
     }
 
     private BookingResponse toResponse(Booking booking, java.util.Set<Long> reachableClients) {
         return new BookingResponse(
                 booking.getId(),
-                booking.getClient().getId(),
-                booking.getClient().getUser().getFullName(),
+                booking.isExternal() ? null : booking.getClient().getId(),
+                booking.holderName(),
                 booking.getCoach().getId(),
                 booking.getSessionType().name(),
                 booking.getStatus().name(),
@@ -756,11 +874,13 @@ public class BookingServiceImpl implements BookingService {
                 booking.getCoach().getAffiliatedGym() != null
                         ? booking.getCoach().getAffiliatedGym().getBusinessName() : null,
                 clientContact.phoneOnBooking(booking),
-                reachableClients.contains(booking.getClient().getId()),
+                !booking.isExternal() && reachableClients.contains(booking.getClient().getId()),
                 booking.getCoach().getUser().getFullName(),
                 BookingLifecycleStatus.of(booking).name(),
                 booking.getAttendedAt(),
-                booking.getCompletedAt()
+                booking.getCompletedAt(),
+                booking.getBookingSource().name(),
+                booking.getBookingSource().clientType()
         );
     }
 

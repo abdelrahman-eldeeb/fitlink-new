@@ -21,7 +21,9 @@ public final class AdminBookingDtos {
             String coachName,
             Long gymId,
             String gymName,
-            /** SESSION | PACKAGE | MEMBERSHIP — how the session was funded. */
+            /** SESSION | PACKAGE | MEMBERSHIP — how the session was funded — or
+             *  EXTERNAL: booked by the coach outside FitLink, never paid through it.
+             *  CLASS for every class place, external or not (see bookingSource). */
             String kind,
             String sessionType,
             /** IN_PERSON | ONLINE */
@@ -45,7 +47,14 @@ public final class AdminBookingDtos {
             /** The lifecycle statuses an admin may set this booking to right now. */
             List<String> allowedTransitions,
             /** Whether the admin's manual Refund applies. */
-            boolean refundable
+            boolean refundable,
+            /** FITLINK | EXTERNAL (phase_bq). */
+            String bookingSource,
+            /** FITLINK | EXTERNAL — the same as bookingSource, named for a roster. */
+            String clientType,
+            /** The phone the coach or gym typed for an external client; null for a
+             *  FitLink client, whose number stays on their account. */
+            String externalClientPhone
     ) {}
 
     public record AdminBookingPage(List<AdminBookingRow> items, int page, int size, boolean hasMore, long total,

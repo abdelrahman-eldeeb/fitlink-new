@@ -214,6 +214,8 @@ public class DisputeServiceImpl implements DisputeService {
      * like every other ownership refusal.
      */
     private User requireBuyer(ClientProfile buyer) {
+        // An external booking or place (phase_bq) was bought by nobody on FitLink.
+        if (buyer == null) throw new ResourceNotFoundException("Not found.");
         sessionOwnership.requireOwnClientProfile(buyer.getId());
         return buyer.getUser();
     }

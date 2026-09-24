@@ -158,6 +158,7 @@ public class AdminBookingService {
         // struck twice, no second history row. Any other status can be set
         // from any state, at any time (owner, 2026-09-24).
         if (current == target) return detailOf(booking);
+        requireSettableForExternal(booking.isExternal(), target);
 
         // Leave the current terminal state first, undoing what entering it did.
         if (current == CANCELLED || current == NO_SHOW) restore(booking, current, target);
@@ -204,6 +205,9 @@ public class AdminBookingService {
         }
         if (booking.getAdminRefundedAt() != null) {
             throw new ConflictException("This booking has already been refunded.");
+        }
+        if (booking.isExternal()) {
+            throw new ConflictException("An external booking was never paid through FitLink, so there is nothing to refund.");
         }
         if (!refundable(booking)) {
             throw new ConflictException("Nothing was paid for this booking that FitLink can return.");
@@ -265,6 +269,14 @@ public class AdminBookingService {
             eventPublisher.publishEvent(new SlotFreedEvent(booking.getAvailabilitySlot().getId()));
         }
         String date = String.valueOf(booking.getScheduledStart().toLocalDate());
+        // An external client has no FitLink account to tell; the coach is told.
+        if (booking.isExternal()) {
+            notificationService.notify(booking.getCoach().getUser().getId(), "Booking cancelled",
+                    "FitLink cancelled " + booking.holderName() + "'s session on " + date + ".",
+                    "booking.cancelledByAdminCoach",
+                    Map.of("client", String.valueOf(booking.holderName()), "date", date));
+            return;
+        }
         notificationService.notify(booking.getClient().getUser().getId(), "Booking cancelled",
                 "FitLink cancelled your session with " + booking.getCoach().getUser().getFullName()
                         + " on " + date + ".",
@@ -279,6 +291,9 @@ public class AdminBookingService {
     private void noShow(Booking booking, LocalDateTime now) {
         booking.setStatus(BookingStatus.NO_SHOW);
         booking.setNoShowAt(now);
+        // A record and nothing more: no FitLink client to strike or tell, no
+        // package to forfeit.
+        if (booking.isExternal()) return;
 
         // A package booking that was never scanned has been holding a session
         // (countConfirmedByClientPackageId), which would come back by itself the
@@ -317,7 +332,7 @@ public class AdminBookingService {
     private void restore(Booking booking, BookingLifecycleStatus from, BookingLifecycleStatus to) {
         if (from == CANCELLED) {
             // The seat was given back, and may have been taken since.
-            if (bookingRepository.existsLiveBySlotIdAndClientId(
+            if (!booking.isExternal() && bookingRepository.existsLiveBySlotIdAndClientId(
                     booking.getAvailabilitySlot().getId(), booking.getClient().getId())) {
                 throw new ConflictException("The client already holds another booking in this slot.");
             }
@@ -335,7 +350,7 @@ public class AdminBookingService {
             }
             booking.setCancelledAt(null);
             booking.setCancelledBy(null);
-        } else {
+        } else if (!booking.isExternal()) {
             ClientProfile client = clientProfileRepository.findByIdForUpdate(booking.getClient().getId()).orElseThrow();
             client.setNoShowStrikes(Math.max(0, client.getNoShowStrikes() - 1));
             clientProfileRepository.save(client);
@@ -346,6 +361,8 @@ public class AdminBookingService {
                 booking.setPackageSessionForfeited(false);
             }
             booking.setNoShowAt(null);
+        } else {
+            booking.setNoShowAt(null);
         }
     }
 
@@ -354,7 +371,21 @@ public class AdminBookingService {
      *  start time decides which the booking then shows. */
     static List<BookingLifecycleStatus> allowedTransitions(Booking booking, BookingLifecycleStatus current,
                                                            LocalDateTime now) {
-        return List.of(UPCOMING, ACTIVE, ATTENDED, COMPLETED, CANCELLED, NO_SHOW);
+        return booking.isExternal() ? EXTERNAL_TARGETS
+                : List.of(UPCOMING, ACTIVE, ATTENDED, COMPLETED, CANCELLED, NO_SHOW);
+    }
+
+    /** An external booking or place is never ATTENDED (it has no QR) nor
+     *  COMPLETED (owner, 2026-09-24: completion clears money for admin to
+     *  send, and FitLink holds none for it). */
+    public static final List<BookingLifecycleStatus> EXTERNAL_TARGETS =
+            List.of(UPCOMING, ACTIVE, CANCELLED, NO_SHOW);
+
+    public static void requireSettableForExternal(boolean external, BookingLifecycleStatus target) {
+        if (external && !EXTERNAL_TARGETS.contains(target)) {
+            throw new ConflictException("An external booking can't be marked as "
+                    + target.name().toLowerCase(Locale.ROOT) + ".");
+        }
     }
 
     // ── reading helpers ──────────────────────────────────────────────────────
@@ -382,13 +413,14 @@ public class AdminBookingService {
     private AdminBookingRow row(Booking b, LocalDateTime now) {
         BookingLifecycleStatus lifecycle = BookingLifecycleStatus.of(b, now);
         var gym = b.getCoach().getAffiliatedGym();
-        boolean canRefund = closedByAdmin(b) && b.getAdminRefundedAt() == null && refundable(b);
+        boolean canRefund = !b.isExternal() && closedByAdmin(b) && b.getAdminRefundedAt() == null && refundable(b);
         return new AdminBookingRow(
                 b.getId(),
-                b.getClient().getId(), b.getClient().getUser().getFullName(),
+                b.isExternal() ? null : b.getClient().getId(), b.holderName(),
                 b.getCoach().getId(), b.getCoach().getUser().getFullName(),
                 gym != null ? gym.getId() : null, gym != null ? gym.getBusinessName() : null,
-                b.getClientPackage() != null ? "PACKAGE" : b.getClientMembership() != null ? "MEMBERSHIP" : "SESSION",
+                b.isExternal() ? "EXTERNAL"
+                        : b.getClientPackage() != null ? "PACKAGE" : b.getClientMembership() != null ? "MEMBERSHIP" : "SESSION",
                 b.getSessionType().name(),
                 b.getAvailabilitySlot() != null ? b.getAvailabilitySlot().getDeliveryMode().name() : null,
                 b.getScheduledStart(), b.getScheduledEnd(),
@@ -400,7 +432,10 @@ public class AdminBookingService {
                 b.getCancelledAt(), b.getCancelledBy(), b.getNoShowAt(),
                 b.getAdminRefundedAt(), b.getAdminRefundAmount(),
                 allowedTransitions(b, lifecycle, now).stream().map(Enum::name).toList(),
-                canRefund);
+                canRefund,
+                b.getBookingSource().name(),
+                b.getBookingSource().clientType(),
+                b.isExternal() ? b.getExternalClientPhone() : null);
     }
 
     private AdminBookingDetail detailOf(Booking b) {
@@ -423,7 +458,7 @@ public class AdminBookingService {
                 payment != null ? carried(payment) : BigDecimal.ZERO,
                 scan != null ? scan.getUsedAt() : null,
                 scan != null && scan.getUsedBy() != null ? scan.getUsedBy().getFullName() : null,
-                b.getClient().getNoShowStrikes() == null ? 0 : b.getClient().getNoShowStrikes(),
+                b.isExternal() || b.getClient().getNoShowStrikes() == null ? 0 : b.getClient().getNoShowStrikes(),
                 b.getCoach().getCancellationStrikes() == null ? 0 : b.getCoach().getCancellationStrikes(),
                 history);
     }
@@ -486,13 +521,17 @@ public class AdminBookingService {
             }
             if (q != null && !q.isBlank()) {
                 String term = q.strip();
-                var client = root.join("client").join("user");
+                // LEFT: an external booking has no client account (phase_bq),
+                // and is found by the name and phone the coach typed instead.
+                var client = root.join("client", JoinType.LEFT).join("user", JoinType.LEFT);
                 var coachJoin = root.join("coach");
                 var coach = coachJoin.join("user");
                 var gym = coachJoin.join("affiliatedGym", JoinType.LEFT);
                 String like = "%" + term.toLowerCase(Locale.ROOT) + "%";
                 List<Predicate> any = new ArrayList<>(List.of(
                         cb.like(cb.lower(client.get("fullName")), like),
+                        cb.like(cb.lower(root.get("externalClientName")), like),
+                        cb.like(root.get("externalClientPhone"), "%" + term + "%"),
                         cb.like(cb.lower(coach.get("fullName")), like),
                         cb.like(cb.lower(gym.get("businessName")), like)));
                 String digits = term.startsWith("#") ? term.substring(1) : term;

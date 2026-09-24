@@ -43,7 +43,9 @@ public class BookingHealthNotesController {
         if (!me.isAdmin() && accessLinkRepository.bookingHealthNotesReadableBy(bookingId, me.userId()) == 0) {
             throw new ResourceNotFoundException("Not found.");
         }
+        // An external booking (phase_bq) has no FitLink client, so no notes.
         Long clientProfileId = bookingRepository.findById(bookingId)
+                .filter(b -> !b.isExternal())
                 .orElseThrow(() -> new ResourceNotFoundException("Not found."))
                 .getClient().getId();
         return ResponseEntity.ok(healthNoteService.listForClient(clientProfileId));

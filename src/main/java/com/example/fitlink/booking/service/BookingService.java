@@ -57,4 +57,13 @@ public interface BookingService {
     /** Gym manually assigns a pending booking to a different coach — only
      *  valid if that coach has a matching open slot at the same date/time. */
     BookingResponse reassignCoach(Long bookingId, Long newCoachProfileId);
+
+    /** phase_bq — the coach books someone who booked with them directly into
+     *  one of their own slots: one seat, no payment, no account. */
+    BookingResponse createExternalBooking(Long coachProfileId,
+            com.example.fitlink.booking.dto.BookingDtos.CreateExternalBookingRequest request);
+
+    /** phase_bq — corrects an external booking's name or phone; nothing else. */
+    BookingResponse updateExternalBooking(Long bookingId, Long coachProfileId,
+            com.example.fitlink.booking.dto.BookingDtos.UpdateExternalBookingRequest request);
 }

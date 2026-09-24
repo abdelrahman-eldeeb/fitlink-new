@@ -112,6 +112,10 @@ public class SuspensionCascadeService {
     private void cascadeForCoach(CoachProfile coach) {
         LocalDateTime now = LocalDateTime.now();
         for (Booking booking : bookingRepository.findByCoachIdOrderByScheduledStartDesc(coach.getId())) {
+            // An external booking is the coach's own arrangement, outside
+            // FitLink: nothing was sold here, so there is nothing to stop or
+            // refund. It stays on the coach's calendar.
+            if (booking.isExternal()) continue;
             if (booking.getStatus() == BookingStatus.CONFIRMED && booking.getScheduledStart().isAfter(now)
                     && booking.getClientPackage() == null) {
                 // The coach cancelling the session, as far as a group session's
@@ -225,7 +229,8 @@ public class SuspensionCascadeService {
         for (CoachProfile coach : coachProfileRepository.findByAffiliatedGymId(gym.getId())) {
             String coachName = coach.getUser().getFullName();
             for (Booking booking : bookingRepository.findByCoachIdOrderByScheduledStartDesc(coach.getId())) {
-                if (booking.getStatus() != BookingStatus.CONFIRMED
+                if (booking.isExternal()
+                        || booking.getStatus() != BookingStatus.CONFIRMED
                         || !booking.getScheduledStart().isAfter(now)
                         || booking.getAvailabilitySlot().getDeliveryMode() == DeliveryMode.ONLINE
                         || booking.getClientPackage() != null
@@ -470,6 +475,8 @@ public class SuspensionCascadeService {
             reg.setCancelledAt(java.time.LocalDateTime.now());
             reg.setCancelledBy("SYSTEM");
             classRegistrationRepository.save(reg);
+            // An external place closes with the class; there is nothing to refund.
+            if (reg.isExternal()) continue;
             promoRedemptionService.providerCancelled(PromoContextType.CLASS, reg.getId());
 
             // Same rule as a gym deactivating a class by hand: reverse the

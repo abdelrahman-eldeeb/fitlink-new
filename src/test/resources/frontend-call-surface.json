@@ -2010,15 +2010,6 @@
  },
  {
   "role": "COACH",
-  "method": "GET",
-  "path": "/api/coaches/1/availability",
-  "href": false,
-  "screen": "pages/coach/Availability.tsx",
-  "definedIn": "pages/coach/Availability.tsx",
-  "via": "bookingsApi.listOpenSlots"
- },
- {
-  "role": "COACH",
   "method": "POST",
   "path": "/api/coaches/1/availability",
   "href": false,
@@ -2040,8 +2031,8 @@
   "method": "GET",
   "path": "/api/coaches/1/availability/all",
   "href": false,
-  "screen": "pages/coach/MyBookings.tsx",
-  "definedIn": "components/RescheduleWidget.tsx",
+  "screen": "pages/coach/Availability.tsx",
+  "definedIn": "pages/coach/Availability.tsx",
   "via": "bookingsApi.listUpcomingSlots"
  },
  {
@@ -2196,6 +2187,24 @@
   "screen": "pages/coach/Earnings.tsx",
   "definedIn": "pages/coach/Earnings.tsx",
   "via": "coachesApi.exportEarnings"
+ },
+ {
+  "role": "COACH",
+  "method": "POST",
+  "path": "/api/coaches/1/external-bookings",
+  "href": false,
+  "screen": "pages/coach/Availability.tsx",
+  "definedIn": "pages/coach/Availability.tsx",
+  "via": "bookingsApi.createExternal"
+ },
+ {
+  "role": "COACH",
+  "method": "PATCH",
+  "path": "/api/coaches/1/external-bookings/1",
+  "href": false,
+  "screen": "pages/coach/MyBookings.tsx",
+  "definedIn": "pages/coach/MyBookings.tsx",
+  "via": "bookingsApi.updateExternal"
  },
  {
   "role": "COACH",
@@ -3236,6 +3245,33 @@
   "screen": "pages/gym/Classes.tsx",
   "definedIn": "pages/gym/Classes.tsx",
   "via": "schedulesApi.deactivate"
+ },
+ {
+  "role": "GYM_MANAGER",
+  "method": "POST",
+  "path": "/api/gyms/1/classes/1/external-registrations",
+  "href": false,
+  "screen": "pages/gym/Classes.tsx",
+  "definedIn": "pages/gym/Classes.tsx",
+  "via": "schedulesApi.addExternalAttendee"
+ },
+ {
+  "role": "GYM_MANAGER",
+  "method": "PATCH",
+  "path": "/api/gyms/1/classes/1/external-registrations/1",
+  "href": false,
+  "screen": "pages/gym/Classes.tsx",
+  "definedIn": "pages/gym/Classes.tsx",
+  "via": "schedulesApi.updateExternalAttendee"
+ },
+ {
+  "role": "GYM_MANAGER",
+  "method": "PATCH",
+  "path": "/api/gyms/1/classes/1/external-registrations/1/cancel",
+  "href": false,
+  "screen": "pages/gym/Classes.tsx",
+  "definedIn": "pages/gym/Classes.tsx",
+  "via": "schedulesApi.cancelExternalAttendee"
  },
  {
   "role": "GYM_MANAGER",

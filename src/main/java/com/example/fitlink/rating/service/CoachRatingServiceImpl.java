@@ -43,7 +43,8 @@ public class CoachRatingServiceImpl implements CoachRatingService {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found: " + bookingId));
 
-        if (!booking.getClient().getId().equals(request.clientProfileId())) {
+        // An external booking (phase_bq) has no client, so nobody rates it.
+        if (booking.getClient() == null || !booking.getClient().getId().equals(request.clientProfileId())) {
             throw new ConflictException("This booking does not belong to that client.");
         }
         if (booking.getStatus() != BookingStatus.COMPLETED) {

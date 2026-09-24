@@ -31,9 +31,26 @@ public class ClassRegistration {
     @JoinColumn(name = "class_schedule_id", nullable = false)
     private ClassSchedule classSchedule;
 
+    /** The FitLink client. Null exactly when {@link #bookingSource} is
+     *  EXTERNAL (phase_bq, chk_class_reg_source_shape). */
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "client_profile_id", nullable = false)
+    @JoinColumn(name = "client_profile_id")
     private ClientProfile client;
+
+    /** FITLINK, or EXTERNAL: an attendee the gym booked directly, holding one
+     *  place and nothing else. See {@link com.example.fitlink.booking.model.BookingSource}. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "booking_source", nullable = false, length = 10)
+    @Builder.Default
+    private com.example.fitlink.booking.model.BookingSource bookingSource =
+            com.example.fitlink.booking.model.BookingSource.FITLINK;
+
+    /** What the gym typed for an external attendee; null on a FitLink place. */
+    @Column(name = "external_client_name", length = 100)
+    private String externalClientName;
+
+    @Column(name = "external_client_phone", length = 20)
+    private String externalClientPhone;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -41,14 +58,15 @@ public class ClassRegistration {
     private RegistrationStatus status = RegistrationStatus.REGISTERED;
 
     /** How the client paid for the class. CASH needs the gym to confirm it
-     *  arrived before the registration counts as paid. */
+     *  arrived before the registration counts as paid. Null only on an
+     *  external place, which FitLink took no payment for. */
     @Enumerated(EnumType.STRING)
-    @Column(name = "payment_method", nullable = false, length = 10)
+    @Column(name = "payment_method", length = 10)
     @Builder.Default
     private ClassPaymentMethod paymentMethod = ClassPaymentMethod.VISA;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "payment_confirmation_status", nullable = false, length = 10)
+    @Column(name = "payment_confirmation_status", nullable = false, length = 20)
     @Builder.Default
     private PaymentConfirmationStatus paymentConfirmationStatus =
             PaymentConfirmationStatus.CONFIRMED;
@@ -109,4 +127,14 @@ public class ClassRegistration {
     @CreationTimestamp
     @Column(name = "registered_at", updatable = false)
     private LocalDateTime registeredAt;
+
+    public boolean isExternal() {
+        return bookingSource == com.example.fitlink.booking.model.BookingSource.EXTERNAL;
+    }
+
+    /** Who holds the place: the FitLink client's name, or the name the gym
+     *  typed for an external attendee. */
+    public String holderName() {
+        return isExternal() ? externalClientName : client.getUser().getFullName();
+    }
 }

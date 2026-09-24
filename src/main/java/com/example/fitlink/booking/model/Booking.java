@@ -25,9 +25,26 @@ public class Booking {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** The FitLink client. Null exactly when {@link #bookingSource} is
+     *  EXTERNAL — there is no account behind an external booking, and none is
+     *  made (phase_bq, chk_bookings_source_shape). */
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "client_profile_id", nullable = false)
+    @JoinColumn(name = "client_profile_id")
     private ClientProfile client;
+
+    /** FITLINK, or EXTERNAL: a person the coach booked directly, holding one
+     *  seat and nothing else. See {@link BookingSource}. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "booking_source", nullable = false, length = 10)
+    @Builder.Default
+    private BookingSource bookingSource = BookingSource.FITLINK;
+
+    /** What the coach typed for an external booking; null on a FitLink one. */
+    @Column(name = "external_client_name", length = 100)
+    private String externalClientName;
+
+    @Column(name = "external_client_phone", length = 20)
+    private String externalClientPhone;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "coach_profile_id", nullable = false)
@@ -129,7 +146,7 @@ public class Booking {
      * handed the money in person.
      */
     @Enumerated(EnumType.STRING)
-    @Column(name = "payment_confirmation_status", nullable = false, length = 10)
+    @Column(name = "payment_confirmation_status", nullable = false, length = 20)
     @Builder.Default
     private PaymentConfirmationStatus paymentConfirmationStatus =
             PaymentConfirmationStatus.CONFIRMED;
@@ -149,4 +166,14 @@ public class Booking {
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
+
+    public boolean isExternal() {
+        return bookingSource == BookingSource.EXTERNAL;
+    }
+
+    /** Who holds the seat, as a roster shows it: the FitLink client's name, or
+     *  the name the coach typed for an external booking. */
+    public String holderName() {
+        return isExternal() ? externalClientName : client.getUser().getFullName();
+    }
 }

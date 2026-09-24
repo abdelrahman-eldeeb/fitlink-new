@@ -118,7 +118,47 @@ public final class BookingDtos {
             String lifecycleStatus,
             /** When the QR was scanned; null until then. */
             LocalDateTime attendedAt,
-            LocalDateTime completedAt
+            LocalDateTime completedAt,
+            /** FITLINK | EXTERNAL (phase_bq). An EXTERNAL booking is someone the
+             *  coach booked directly: clientProfileId is null, clientFullName and
+             *  clientPhoneNumber are what the coach typed, and it holds one seat
+             *  and nothing else. */
+            String bookingSource,
+            /** FITLINK | EXTERNAL — the same as bookingSource, named for a roster. */
+            String clientType
+    ) {
+    }
+
+    /**
+     * A coach booking someone into their own slot who booked with them directly,
+     * outside FitLink (phase_bq). A name and a phone number are all there is —
+     * no account, email, payment or package. The phone follows the rule every
+     * FitLink sign-up uses.
+     */
+    public record CreateExternalBookingRequest(
+            @NotNull(message = "Choose a time slot.") Long availabilitySlotId,
+            @NotBlank(message = "Enter the client's name.")
+            @jakarta.validation.constraints.Size(max = 100, message = "The name is too long.")
+            String clientName,
+            @NotBlank(message = "Enter the client's phone number.")
+            @jakarta.validation.constraints.Pattern(
+                    regexp = com.example.fitlink.user.service.RegistrationValidator.PHONE_REGEX,
+                    message = "Phone must be a valid Egyptian mobile number (e.g. 01012345678).")
+            String clientPhone
+    ) {
+    }
+
+    /** Correcting an external booking's name or phone. Nothing else about it
+     *  can change: it stays EXTERNAL, on the same seat, with no payment. */
+    public record UpdateExternalBookingRequest(
+            @NotBlank(message = "Enter the client's name.")
+            @jakarta.validation.constraints.Size(max = 100, message = "The name is too long.")
+            String clientName,
+            @NotBlank(message = "Enter the client's phone number.")
+            @jakarta.validation.constraints.Pattern(
+                    regexp = com.example.fitlink.user.service.RegistrationValidator.PHONE_REGEX,
+                    message = "Phone must be a valid Egyptian mobile number (e.g. 01012345678).")
+            String clientPhone
     ) {
     }
 

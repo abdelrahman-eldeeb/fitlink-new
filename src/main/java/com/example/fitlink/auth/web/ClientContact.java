@@ -68,7 +68,10 @@ public class ClientContact {
                 || (me.role() == UserRole.COACH && coach.getUser().getId().equals(me.userId()))
                 || (me.role() == UserRole.GYM_MANAGER && coach.getAffiliatedGym() != null
                         && coach.getAffiliatedGym().getManager().getId().equals(me.userId()));
-        return party ? booking.getClient().getUser().getPhoneNumber() : null;
+        if (!party) return null;
+        // The number the coach typed: an external booking has no account.
+        return booking.isExternal() ? booking.getExternalClientPhone()
+                : booking.getClient().getUser().getPhoneNumber();
     }
 
     /**
@@ -86,7 +89,8 @@ public class ClientContact {
         if (status != RegistrationStatus.REGISTERED && status != RegistrationStatus.COMPLETED) return null;
         AuthenticatedUser me = viewer();
         if (me != null && me.role() == UserRole.COACH && hasEnded(registration.getClassSchedule())) return null;
-        return registration.getClient().getUser().getPhoneNumber();
+        return registration.isExternal() ? registration.getExternalClientPhone()
+                : registration.getClient().getUser().getPhoneNumber();
     }
 
     /** class_date + end_time is past, on the deployment's clock. */

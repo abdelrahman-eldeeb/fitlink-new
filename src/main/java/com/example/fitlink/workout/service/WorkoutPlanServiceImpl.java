@@ -43,6 +43,10 @@ public class WorkoutPlanServiceImpl implements WorkoutPlanService {
         if (!booking.getCoach().getId().equals(coachProfileId)) {
             throw new ConflictException("This booking does not belong to that coach.");
         }
+        if (booking.isExternal()) {
+            // A plan is delivered to the client's FitLink account; there is none.
+            throw new ConflictException("Workout plans are for FitLink clients only.");
+        }
         if (booking.getStatus() != BookingStatus.CONFIRMED) {
             throw new ConflictException(
                     "A workout plan can only be assigned or edited while the session is upcoming.");

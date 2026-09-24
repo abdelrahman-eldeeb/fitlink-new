@@ -310,6 +310,9 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
             reg.setCancelledAt(java.time.LocalDateTime.now());
             reg.setCancelledBy("GYM");
             classRegistrationRepository.save(reg);
+            // An external place closes with the class and that is all: no
+            // payment to reverse, no promo, no FitLink account to tell.
+            if (reg.isExternal()) continue;
             // The gym cancelled, so any promo use comes back (owner decision 2026-09-18).
             promoRedemptionService.providerCancelled(
                     com.example.fitlink.promo.model.PromoContextType.CLASS, reg.getId());
