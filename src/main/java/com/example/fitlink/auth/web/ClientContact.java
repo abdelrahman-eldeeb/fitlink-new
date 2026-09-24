@@ -83,7 +83,7 @@ public class ClientContact {
      */
     public String phoneOnClassPlace(ClassRegistration registration) {
         RegistrationStatus status = registration.getStatus();
-        if (status != RegistrationStatus.REGISTERED && status != RegistrationStatus.ATTENDED) return null;
+        if (status != RegistrationStatus.REGISTERED && status != RegistrationStatus.COMPLETED) return null;
         AuthenticatedUser me = viewer();
         if (me != null && me.role() == UserRole.COACH && hasEnded(registration.getClassSchedule())) return null;
         return registration.getClient().getUser().getPhoneNumber();

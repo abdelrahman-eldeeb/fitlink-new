@@ -76,6 +76,36 @@ public class ClassRegistration {
     @Column(name = "no_coach_refunded_at")
     private LocalDateTime noCoachRefundedAt;
 
+    /** When the place's QR was scanned — what makes a live place ATTENDED
+     *  (BookingLifecycleStatus). Also set by an admin correcting a failed scan. */
+    @Column(name = "attended_at")
+    private LocalDateTime attendedAt;
+
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
+
+    /** "COACH", "GYM" (a class with no coach), "ADMIN", or "SYSTEM" for places
+     *  completed before phase_bp. */
+    @Column(name = "completed_by", length = 10)
+    private String completedBy;
+
+    @Column(name = "cancelled_at")
+    private LocalDateTime cancelledAt;
+
+    /** "CLIENT" | "GYM" | "ADMIN" | "SYSTEM" — null before phase_bp. */
+    @Column(name = "cancelled_by", length = 10)
+    private String cancelledBy;
+
+    @Column(name = "no_show_at")
+    private LocalDateTime noShowAt;
+
+    /** Admin's manual refund of a CANCELLED or NO_SHOW place. Once only. */
+    @Column(name = "admin_refunded_at")
+    private LocalDateTime adminRefundedAt;
+
+    @Column(name = "admin_refund_amount", precision = 10, scale = 2)
+    private BigDecimal adminRefundAmount;
+
     @CreationTimestamp
     @Column(name = "registered_at", updatable = false)
     private LocalDateTime registeredAt;

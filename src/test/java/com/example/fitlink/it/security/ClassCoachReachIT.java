@@ -240,7 +240,7 @@ class ClassCoachReachIT extends IntegrationTestBase {
         Long coach = affiliatedCoach(gym);
         Long colleague = affiliatedCoach(gym);
         Long classId = classTaughtBy(gym, coach);
-        setStatus(registerForClass(client, classId), "ATTENDED");
+        setStatus(registerForClass(client, classId), "COMPLETED");
 
         assertDoesNotReach(fixtures.tokenForCoach(colleague), client);
         assertDoesNotReach(fixtures.tokenForCoach(fixtures.coach()), client);
@@ -335,9 +335,9 @@ class ClassCoachReachIT extends IntegrationTestBase {
         assertThat(get("/api/health-metrics/" + metric + "/annotations", asCoach).status()).isEqualTo(200);
         // ... writing is not, with the guard's 404 rather than the service's say.
         assertThat(annotate(metric, coach).status()).isEqualTo(404);
-        // Attendance is the class's to mark, not a write on the client
-        // (ClassCoachMarksAttendanceIT): past the guard, and a month before the
-        // class its window refuses it.
+        // Completing a place is the class's to do, not a write on the client
+        // (ClassCoachMarksAttendanceIT): past the guard, and refused here
+        // because the place's QR hasn't been scanned.
         assertThat(markAttended(classId, client, coach).status()).isEqualTo(409);
         // Writes under /api/clients/** were never a coach's: RoleGuard's 403.
         assertThat(send("POST", "/api/clients/" + client + "/health/notes", asCoach,
@@ -388,7 +388,7 @@ class ClassCoachReachIT extends IntegrationTestBase {
         Long coach = affiliatedCoach(gym);
         Long classId = classTaughtBy(gym, coach);
         registerForClass(registered, classId);
-        setStatus(registerForClass(attended, classId), "ATTENDED");
+        setStatus(registerForClass(attended, classId), "COMPLETED");
         endedYesterday(classId);
         String asCoach = fixtures.tokenForCoach(coach);
 
@@ -412,8 +412,8 @@ class ClassCoachReachIT extends IntegrationTestBase {
         Long gym = fixtures.gym();
         Long coach = affiliatedCoach(gym);
         Long classId = classTaughtBy(gym, coach);
-        setStatus(registerForClass(viaSession, classId), "ATTENDED");
-        setStatus(registerForClass(viaPackage, classId), "ATTENDED");
+        setStatus(registerForClass(viaSession, classId), "COMPLETED");
+        setStatus(registerForClass(viaPackage, classId), "COMPLETED");
         completedSession(viaSession, coach);
         boughtPackage(viaPackage, coach);
         endedYesterday(classId);

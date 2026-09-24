@@ -84,14 +84,15 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
     java.util.Optional<ClassSchedule> findByIdForUpdate(@Param("id") Long id);
 
     /**
-     * Classes still waiting for a new coach whose start is at or before
-     * {@code cutoff} (start − 2h has come) and that have not ended by
-     * {@code now} — what ClassNoCoachCancellationScheduler cancels. A class
+     * Classes with no coach — never given one, or waiting for a new one after
+     * a suspension (owner, 2026-09-24: any class) — whose start is at or
+     * before {@code cutoff} (start − 2h has come) and that have not ended by
+     * {@code now}: what ClassNoCoachCancellationScheduler cancels. A class
      * that already ended is history and is left alone.
      */
     @Query("""
             SELECT cs.id FROM ClassSchedule cs
-            WHERE cs.needsNewCoach = true
+            WHERE (cs.needsNewCoach = true OR cs.coachProfile IS NULL)
               AND cs.isActive = true
               AND cs.cancelledNoCoachAt IS NULL
               AND (cs.classDate < :cutoffDate

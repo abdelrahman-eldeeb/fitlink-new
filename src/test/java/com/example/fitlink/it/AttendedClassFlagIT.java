@@ -39,7 +39,7 @@ class AttendedClassFlagIT extends IntegrationTestBase {
 
     private void attend(Long classId, Long client) {
         inTransaction(() -> classRegistrationService.register(classId, client, null, "VISA", null));
-        jdbc.update("UPDATE class_registrations SET status = 'ATTENDED' "
+        jdbc.update("UPDATE class_registrations SET status = 'COMPLETED' "
                 + "WHERE class_schedule_id = ? AND client_profile_id = ?", classId, client);
     }
 

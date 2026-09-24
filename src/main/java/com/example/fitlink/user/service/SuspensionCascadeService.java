@@ -467,6 +467,8 @@ public class SuspensionCascadeService {
         for (ClassRegistration reg : classRegistrationRepository.findByClassScheduleId(schedule.getId())) {
             if (reg.getStatus() != RegistrationStatus.REGISTERED) continue;
             reg.setStatus(RegistrationStatus.CANCELLED);
+            reg.setCancelledAt(java.time.LocalDateTime.now());
+            reg.setCancelledBy("SYSTEM");
             classRegistrationRepository.save(reg);
             promoRedemptionService.providerCancelled(PromoContextType.CLASS, reg.getId());
 

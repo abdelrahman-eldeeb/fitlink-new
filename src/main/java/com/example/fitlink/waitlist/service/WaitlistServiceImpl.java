@@ -128,7 +128,8 @@ class WaitlistServiceImpl {
         }
         if (classRegistrationRepository.findLiveByClassScheduleIdAndClientId(classScheduleId, clientProfileId)
                 .filter(r -> r.getStatus() == com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED
-                        || r.getStatus() == com.example.fitlink.schedule.model.RegistrationStatus.ATTENDED)
+                        || r.getStatus() == com.example.fitlink.schedule.model.RegistrationStatus.COMPLETED
+                        || r.getStatus() == com.example.fitlink.schedule.model.RegistrationStatus.NO_SHOW)
                 .isPresent()) {
             throw new ConflictException("You already have a place in this class.");
         }

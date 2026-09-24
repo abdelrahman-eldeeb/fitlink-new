@@ -31,7 +31,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *   <li>The job cancels it at start − 2h, not a minute before; a class
  *       reassigned in time is left alone; one flagged with less than 2h to go
  *       is cancelled on the next run, even after it started, but not after it
- *       ended. A class scheduled with no coach is not the job's business.</li>
+ *       ended. Since 2026-09-24 a class scheduled with no coach is cancelled
+ *       the same way (ClassWithoutCoachCancelledIT).</li>
  *   <li>Cancelled: deactivated, places cancelled (unpaid cash owes nothing),
  *       waitlist closed, clients, waitlist and gym told, promo uses given
  *       back — and no money moves: card and credit payments stay HELD and
@@ -274,12 +275,15 @@ class ClassCancelledForNoCoachIT extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("a class scheduled with no coach is never flagged, so never cancelled")
-    void unstaffedClassUntouched() {
+    @DisplayName("a class scheduled with no coach is cancelled at start − 2h too (owner, 2026-09-24)")
+    void unstaffedClassCancelledToo() {
+        // Used to be left alone: only a suspended coach's class was flagged.
+        // Any class without a coach two hours out is cancelled now —
+        // ClassWithoutCoachCancelledIT covers it in full.
         Long unstaffed = fixtures.classSchedule(gym, 5);
         job.cancelDue(at(9, 0));
         assertThat(jdbc.queryForObject("SELECT is_active FROM class_schedules WHERE id = ?", Boolean.class, unstaffed))
-                .isTrue();
+                .isFalse();
     }
 
     @Test

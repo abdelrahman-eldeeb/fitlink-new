@@ -74,7 +74,8 @@ public class LateCancellationFees {
         List<ClassRegistration> registrations = classRegistrationRepository.findByClassScheduleId(schedule.getId());
         boolean anyoneStillOn = registrations.stream()
                 .anyMatch(r -> r.getStatus() == RegistrationStatus.REGISTERED
-                        || r.getStatus() == RegistrationStatus.ATTENDED);
+                        || r.getStatus() == RegistrationStatus.COMPLETED
+                        || r.getStatus() == RegistrationStatus.NO_SHOW);
         if (!anyoneStillOn) return;
 
         for (ClassRegistration reg : registrations) {

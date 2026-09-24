@@ -179,10 +179,17 @@ public class QrPayoutService {
      */
     private static boolean bookingClosedByAdmin(Payment payment) {
         var booking = payment.getBooking();
-        if (booking == null) return false;
-        return booking.getStatus() == com.example.fitlink.booking.model.BookingStatus.NO_SHOW
-                || (booking.getStatus() == com.example.fitlink.booking.model.BookingStatus.CANCELLED
-                    && "ADMIN".equals(booking.getCancelledBy()));
+        if (booking != null) {
+            return booking.getStatus() == com.example.fitlink.booking.model.BookingStatus.NO_SHOW
+                    || (booking.getStatus() == com.example.fitlink.booking.model.BookingStatus.CANCELLED
+                        && "ADMIN".equals(booking.getCancelledBy()));
+        }
+        // The same for a class place (phase_bp).
+        var reg = payment.getClassRegistration();
+        if (reg == null) return false;
+        return reg.getStatus() == com.example.fitlink.schedule.model.RegistrationStatus.NO_SHOW
+                || (reg.getStatus() == com.example.fitlink.schedule.model.RegistrationStatus.CANCELLED
+                    && "ADMIN".equals(reg.getCancelledBy()));
     }
 
     /**
@@ -256,9 +263,13 @@ public class QrPayoutService {
                     : "This class is waiting for the gym to assign a new coach, so its money can't be sent yet.");
         }
         if (bookingClosedByAdmin(payment)) {
-            throw new ConflictException("This booking was marked "
-                    + (payment.getBooking().getStatus() == com.example.fitlink.booking.model.BookingStatus.NO_SHOW
-                        ? "as a no-show" : "cancelled by an admin")
+            boolean noShow = payment.getBooking() != null
+                    ? payment.getBooking().getStatus() == com.example.fitlink.booking.model.BookingStatus.NO_SHOW
+                    : payment.getClassRegistration().getStatus()
+                            == com.example.fitlink.schedule.model.RegistrationStatus.NO_SHOW;
+            throw new ConflictException("This " + (payment.getBooking() != null ? "booking" : "class place")
+                    + " was marked "
+                    + (noShow ? "as a no-show" : "cancelled by an admin")
                     + ", so its money can't be sent. Refund it from Bookings if the client is owed it.");
         }
         // Share by share (owner decision 2026-09-19): whatever is still held

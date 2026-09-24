@@ -59,6 +59,7 @@ public class QrSettlementService {
     private final ClientMembershipService clientMembershipService;
     private final LoyaltyPointsService loyaltyPointsService;
     private final com.example.fitlink.booking.repository.BookingRepository bookingRepository;
+    private final com.example.fitlink.schedule.repository.ClassRegistrationRepository classRegistrationRepository;
 
     /**
      * The outcome of a scan, in terms a person can be shown.
@@ -186,8 +187,23 @@ public class QrSettlementService {
     // ── classes ──────────────────────────────────────────────────────────────
 
     private SettlementResult settleClass(QrCredential credential) {
-        ClassRegistration registration = credential.getClassRegistration();
+        // Locked and re-read, as for a session: an admin cancelling or
+        // no-showing this place at the same moment is seen, not overwritten.
+        ClassRegistration registration = classRegistrationRepository
+                .findByIdForUpdate(credential.getClassRegistration().getId())
+                .orElseThrow(LostRaceException::new);
+        if (registration.getStatus() == com.example.fitlink.schedule.model.RegistrationStatus.CANCELLED
+                || registration.getStatus() == com.example.fitlink.schedule.model.RegistrationStatus.NO_SHOW) {
+            throw new LostRaceException();
+        }
         BigDecimal settled = BigDecimal.ZERO;
+
+        // The scan is the attendance event — ATTENDED, never COMPLETED; the
+        // class's coach does that (owner, 2026-09-24).
+        if (registration.getAttendedAt() == null) {
+            registration.setAttendedAt(credential.getUsedAt() != null
+                    ? credential.getUsedAt() : java.time.LocalDateTime.now());
+        }
 
         if (credential.getSettlementMode() == QrSettlementMode.CONFIRM_CASH) {
             if (registration.getPaymentConfirmationStatus() == PaymentConfirmationStatus.PENDING) {

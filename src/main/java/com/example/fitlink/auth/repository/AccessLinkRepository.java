@@ -95,7 +95,7 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
             WHERE r.client.id IN :clientProfileIds
               AND r.classSchedule.coachProfile.user.id = :coachUserId
               AND r.status IN (com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED,
-                               com.example.fitlink.schedule.model.RegistrationStatus.ATTENDED)
+                               com.example.fitlink.schedule.model.RegistrationStatus.COMPLETED)
               AND (r.classSchedule.classDate > :today
                    OR (r.classSchedule.classDate = :today AND r.classSchedule.endTime > :timeNow))
             """)
@@ -129,7 +129,7 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
                      WHERE r.client.id = :clientProfileId
                        AND r.classSchedule.coachProfile.user.id = :coachUserId
                        AND r.status IN (com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED,
-                                        com.example.fitlink.schedule.model.RegistrationStatus.ATTENDED)
+                                        com.example.fitlink.schedule.model.RegistrationStatus.COMPLETED)
                        AND (r.classSchedule.classDate > :today
                             OR (r.classSchedule.classDate = :today AND r.classSchedule.endTime > :timeNow)))
             FROM CoachProfile c WHERE c.user.id = :coachUserId
@@ -162,7 +162,7 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
             SELECT DISTINCT r.client.id FROM ClassRegistration r
             WHERE r.client.id IN :clientProfileIds
               AND r.classSchedule.gym.manager.id = :managerUserId
-              AND r.status = com.example.fitlink.schedule.model.RegistrationStatus.ATTENDED
+              AND r.status = com.example.fitlink.schedule.model.RegistrationStatus.COMPLETED
             """)
     List<Long> clientsWithAttendedClassesAtGym(@Param("managerUserId") Long managerUserId,
                                                @Param("clientProfileIds") Collection<Long> clientProfileIds);
@@ -196,7 +196,7 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
                      WHERE r.client.id = :clientProfileId
                        AND r.classSchedule.gym.manager.id = :managerUserId
                        AND r.status IN (com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED,
-                                        com.example.fitlink.schedule.model.RegistrationStatus.ATTENDED))
+                                        com.example.fitlink.schedule.model.RegistrationStatus.COMPLETED))
                  + (SELECT COUNT(m) FROM ClientMembership m
                      WHERE m.client.id = :clientProfileId AND m.gym.manager.id = :managerUserId
                        AND m.paymentConfirmationStatus <> com.example.fitlink.common.model.PaymentConfirmationStatus.REJECTED

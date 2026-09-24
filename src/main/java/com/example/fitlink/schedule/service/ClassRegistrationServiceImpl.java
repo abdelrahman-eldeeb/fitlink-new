@@ -99,9 +99,12 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         if (existing.filter(r -> r.getStatus() == RegistrationStatus.REGISTERED).isPresent()) {
             throw new ConflictException("Client is already registered for this class.");
         }
-        if (existing.filter(r -> r.getStatus() == RegistrationStatus.ATTENDED).isPresent()) {
+        if (existing.filter(r -> r.getStatus() == RegistrationStatus.COMPLETED).isPresent()) {
             // Used to flip back to REGISTERED on the paid row with no new payment.
             throw new ConflictException("Client has already attended this class.");
+        }
+        if (existing.filter(r -> r.getStatus() == RegistrationStatus.NO_SHOW).isPresent()) {
+            throw new ConflictException("You were marked as a no-show for this class.");
         }
 
         // Can't overlap a 1-on-1 session or another class already registered for.
@@ -252,8 +255,11 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
     @Override
     @Transactional
     public void cancel(Long classScheduleId, Long clientProfileId) {
-        ClassRegistration registration = classRegistrationRepository
+        ClassRegistration live = classRegistrationRepository
                 .findLiveByClassScheduleIdAndClientId(classScheduleId, clientProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Registration not found."));
+        // Locked, as every status change is (an admin, a scan, a completion).
+        ClassRegistration registration = classRegistrationRepository.findByIdForUpdate(live.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Registration not found."));
 
         if (registration.getStatus() != RegistrationStatus.REGISTERED) {
@@ -289,6 +295,8 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         // client WAS registered and backed out, useful for attendance/
         // no-show tracking later.
         registration.setStatus(RegistrationStatus.CANCELLED);
+        registration.setCancelledAt(java.time.LocalDateTime.now());
+        registration.setCancelledBy("CLIENT");
         classRegistrationRepository.save(registration);
         // Same 2-hour boundary as the refund: an early cancel gives a promo
         // use back, a late one does not (owner decision 2026-09-18).
@@ -317,95 +325,79 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
                        "date", String.valueOf(classSchedule.getClassDate())));
     }
 
-    @Override
-    @Transactional
-    public void markAttended(Long classScheduleId, Long clientProfileId) {
-        ClassRegistration registration = classRegistrationRepository
+    /**
+     * ATTENDED -> COMPLETED, under the place's row lock. Already COMPLETED is a
+     * repeat press and changes nothing; anything but ATTENDED is refused with
+     * why. Moves no money and earns no points — the QR scan did both.
+     */
+    private void complete(Long classScheduleId, Long clientProfileId, String by) {
+        ClassRegistration found = classRegistrationRepository
                 .findLiveByClassScheduleIdAndClientId(classScheduleId, clientProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Registration not found."));
-
-        if (registration.getStatus() != RegistrationStatus.REGISTERED) {
-            throw new ConflictException("Only a registered class can be marked attended.");
+        ClassRegistration registration = classRegistrationRepository.findByIdForUpdate(found.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Registration not found."));
+        com.example.fitlink.booking.model.BookingLifecycleStatus lifecycle =
+                com.example.fitlink.booking.model.BookingLifecycleStatus.of(registration);
+        if (lifecycle == com.example.fitlink.booking.model.BookingLifecycleStatus.COMPLETED) return;
+        if (lifecycle != com.example.fitlink.booking.model.BookingLifecycleStatus.ATTENDED) {
+            throw new ConflictException(switch (lifecycle) {
+                case UPCOMING, ACTIVE -> "The client's QR code hasn't been scanned yet. Scan it to check them in, "
+                        + "then mark their place completed.";
+                case NO_SHOW -> "This place was marked as a no-show.";
+                default -> "This place can't be marked as completed.";
+            });
         }
-        registration.setStatus(RegistrationStatus.ATTENDED);
+        registration.setStatus(RegistrationStatus.COMPLETED);
+        registration.setCompletedAt(java.time.LocalDateTime.now());
+        registration.setCompletedBy(by);
         classRegistrationRepository.save(registration);
-
-        // US-48 — attending a class earns loyalty points, but only when the
-        // place was actually paid for. Unpaid cash is penalised, not rewarded.
-        if (registration.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED) {
-            // Attendance no longer pays out here — the class's QR scan does.
-        }
     }
 
     /**
-     * The coach teaching the class, at the door (owner, 2026-09-19). A
-     * class-scoped permission: it needs no session or package with the client,
-     * and gives no other write on them.
-     *
-     * <p>From the class's start until {@link
-     * ClassAttendanceAutoCompletionScheduler#GRACE_PERIOD_MINUTES} after its end
-     * — before, nobody has turned up yet; after, the job has marked whoever is
-     * left. The gym's own marking has a window of its own (markAttendedAsGym).
-     *
-     * <p>Like every other way to ATTENDED, this moves no money and earns no
-     * points: the class's QR scan does both, and still can afterwards.
+     * The coach teaching the class (owner, 2026-09-19), now on the session
+     * rule (2026-09-24): a place is completed after its QR was scanned, at any
+     * time — no window, since the end time no longer completes anything.
      */
     @Override
     @Transactional
-    public void markAttendedAsCoach(Long classScheduleId, Long clientProfileId, Long coachUserId) {
+    public void completeAsCoach(Long classScheduleId, Long clientProfileId, Long coachUserId) {
         ClassSchedule classSchedule = classScheduleRepository.findById(classScheduleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Class schedule not found: " + classScheduleId));
         if (classSchedule.getCoachProfile() == null
                 || !classSchedule.getCoachProfile().getUser().getId().equals(coachUserId)) {
             throw new ResourceNotFoundException("Registration not found.");
         }
-        java.time.LocalDateTime now = java.time.LocalDateTime.now();
-        java.time.LocalDateTime start = classSchedule.getClassDate().atTime(classSchedule.getStartTime());
-        java.time.LocalDateTime closes = classSchedule.getClassDate().atTime(classSchedule.getEndTime())
-                .plusMinutes(ClassAttendanceAutoCompletionScheduler.GRACE_PERIOD_MINUTES);
-        if (now.isBefore(start)) {
-            throw new ConflictException("Attendance can be marked once the class has started.");
-        }
-        if (now.isAfter(closes)) {
-            throw new ConflictException("Attendance for this class can no longer be marked.");
-        }
-        markAttended(classScheduleId, clientProfileId);
+        complete(classScheduleId, clientProfileId, "COACH");
     }
 
-    /**
-     * The gym running the class marks a place attended only once the class
-     * has ended, and then at any time — no cut-off (owner, 2026-09-19). Before
-     * the end the room is still the coach's to take (markAttendedAsCoach).
-     * The same rule holds for the whole class at once (markAllAttendedForClass).
-     */
     @Override
     @Transactional
-    public void markAttendedAsGym(Long classScheduleId, Long clientProfileId) {
+    public void completeAsGym(Long classScheduleId, Long clientProfileId) {
         ClassSchedule classSchedule = classScheduleRepository.findById(classScheduleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Class schedule not found: " + classScheduleId));
-        requireEnded(classSchedule);
-        markAttended(classScheduleId, clientProfileId);
+        requireNoCoach(classSchedule);
+        complete(classScheduleId, clientProfileId, "GYM");
     }
 
-    private static void requireEnded(ClassSchedule classSchedule) {
-        if (java.time.LocalDateTime.now().isBefore(
-                classSchedule.getClassDate().atTime(classSchedule.getEndTime()))) {
-            throw new ConflictException("Attendance can be marked once the class has ended.");
+    private static void requireNoCoach(ClassSchedule classSchedule) {
+        if (classSchedule.getCoachProfile() != null) {
+            throw new ConflictException("This class's coach marks its places completed.");
         }
     }
 
     @Override
     @Transactional
-    public void markAllAttendedForClass(Long classScheduleId, Long gymId) {
+    public void completeAllAttendedForClass(Long classScheduleId, Long gymId) {
         ClassSchedule classSchedule = classScheduleRepository.findById(classScheduleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Class schedule not found: " + classScheduleId));
         if (!classSchedule.getGym().getId().equals(gymId)) {
             throw new ConflictException("This class doesn't belong to this gym.");
         }
-        requireEnded(classSchedule);
+        requireNoCoach(classSchedule);
         for (ClassRegistration registration : classRegistrationRepository.findByClassScheduleId(classScheduleId)) {
-            if (registration.getStatus() == RegistrationStatus.REGISTERED) {
-                markAttended(classScheduleId, registration.getClient().getId());
+            if (com.example.fitlink.booking.model.BookingLifecycleStatus.of(registration)
+                    == com.example.fitlink.booking.model.BookingLifecycleStatus.ATTENDED) {
+                complete(classScheduleId, registration.getClient().getId(), "GYM");
             }
         }
     }

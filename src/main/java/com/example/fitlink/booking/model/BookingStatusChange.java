@@ -25,9 +25,14 @@ public class BookingStatusChange {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Exactly one of booking / classRegistration is set (phase_bp). */
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "booking_id", nullable = false)
+    @JoinColumn(name = "booking_id")
     private Booking booking;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "class_registration_id")
+    private com.example.fitlink.schedule.model.ClassRegistration classRegistration;
 
     /** A {@link BookingLifecycleStatus} name. */
     @Column(name = "from_status", nullable = false, length = 12)

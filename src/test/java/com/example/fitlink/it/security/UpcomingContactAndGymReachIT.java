@@ -237,7 +237,7 @@ class UpcomingContactAndGymReachIT extends IntegrationTestBase {
         assertThat(get("/api/clients/" + client, asGym).status()).isEqualTo(404);
         assertThat(get("/api/clients/" + other[0], asGym).status()).isEqualTo(404);
 
-        jdbc.update("UPDATE class_registrations SET status = 'ATTENDED' WHERE id = ?", reg);
+        jdbc.update("UPDATE class_registrations SET status = 'COMPLETED' WHERE id = ?", reg);
         assertThat(get("/api/clients/" + client, asGym).status()).isEqualTo(200);
         assertThat(get("/api/classes/" + classId + "/registrations", asGym).body())
                 .contains("\"clientProfileReachable\":true");
@@ -311,7 +311,7 @@ class UpcomingContactAndGymReachIT extends IntegrationTestBase {
             String phone = (String) c[1];
             buyMembership(client, gym);
             Long classId = fixtures.classSchedule(gym, 5);
-            jdbc.update("UPDATE class_registrations SET status = 'ATTENDED' WHERE id = ?",
+            jdbc.update("UPDATE class_registrations SET status = 'COMPLETED' WHERE id = ?",
                     registerForClass(client, classId));
             Long colleagueBooking = book(client, colleague, open ? LocalTime.of(11, 0) : LocalTime.of(9, 0));
             complete(colleagueBooking);

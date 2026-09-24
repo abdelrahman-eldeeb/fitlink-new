@@ -20,20 +20,11 @@
  {
   "role": "ADMIN",
   "method": "GET",
-  "path": "/api/admin/bookings",
-  "href": false,
-  "screen": "pages/admin/Bookings.tsx",
-  "definedIn": "pages/admin/Bookings.tsx",
-  "via": "adminBookingsApi.list"
- },
- {
-  "role": "ADMIN",
-  "method": "GET",
   "path": "/api/admin/bookings/1",
   "href": false,
   "screen": "pages/admin/Bookings.tsx",
   "definedIn": "pages/admin/Bookings.tsx",
-  "via": "adminBookingsApi.detail"
+  "via": "adminBookingsApi.sessionDetail"
  },
  {
   "role": "ADMIN",
@@ -42,7 +33,7 @@
   "href": false,
   "screen": "pages/admin/Bookings.tsx",
   "definedIn": "pages/admin/Bookings.tsx",
-  "via": "adminBookingsApi.refund"
+  "via": "adminBookingsApi.refundSession"
  },
  {
   "role": "ADMIN",
@@ -51,7 +42,7 @@
   "href": false,
   "screen": "pages/admin/Bookings.tsx",
   "definedIn": "pages/admin/Bookings.tsx",
-  "via": "adminBookingsApi.setStatus"
+  "via": "adminBookingsApi.setSessionStatus"
  },
  {
   "role": "ADMIN",
@@ -70,6 +61,33 @@
   "screen": "pages/admin/ClassIssues.tsx",
   "definedIn": "pages/admin/ClassIssues.tsx",
   "via": "classIssuesApi.listOpen"
+ },
+ {
+  "role": "ADMIN",
+  "method": "GET",
+  "path": "/api/admin/class-registrations/1",
+  "href": false,
+  "screen": "pages/admin/Bookings.tsx",
+  "definedIn": "pages/admin/Bookings.tsx",
+  "via": "adminBookingsApi.classDetail"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/class-registrations/1/refund",
+  "href": false,
+  "screen": "pages/admin/Bookings.tsx",
+  "definedIn": "pages/admin/Bookings.tsx",
+  "via": "adminBookingsApi.refundClass"
+ },
+ {
+  "role": "ADMIN",
+  "method": "PATCH",
+  "path": "/api/admin/class-registrations/1/status",
+  "href": false,
+  "screen": "pages/admin/Bookings.tsx",
+  "definedIn": "pages/admin/Bookings.tsx",
+  "via": "adminBookingsApi.setClassStatus"
  },
  {
   "role": "ADMIN",
@@ -871,15 +889,6 @@
   "screen": "pages/client/MyBookings.tsx",
   "definedIn": "pages/client/MyBookings.tsx",
   "via": "schedulesApi.cancelRegistration"
- },
- {
-  "role": "CLIENT",
-  "method": "PATCH",
-  "path": "/api/classes/1/registrations/1/attend",
-  "href": false,
-  "screen": "pages/client/MyBookings.tsx",
-  "definedIn": "hooks/useMyRatings.ts",
-  "via": "ratingsApi.markClassAttended"
  },
  {
   "role": "CLIENT",

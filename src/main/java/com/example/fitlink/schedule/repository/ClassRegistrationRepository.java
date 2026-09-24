@@ -10,7 +10,8 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
-public interface ClassRegistrationRepository extends JpaRepository<ClassRegistration, Long> {
+public interface ClassRegistrationRepository extends JpaRepository<ClassRegistration, Long>,
+        org.springframework.data.jpa.repository.JpaSpecificationExecutor<ClassRegistration> {
 
     /**
      * The client's place on this class that is not CANCELLED — REGISTERED,
@@ -36,7 +37,7 @@ public interface ClassRegistrationRepository extends JpaRepository<ClassRegistra
             WHERE r.classSchedule.id = :classScheduleId
               AND r.client.user.id = :userId
               AND r.status IN (com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED,
-                               com.example.fitlink.schedule.model.RegistrationStatus.ATTENDED)
+                               com.example.fitlink.schedule.model.RegistrationStatus.COMPLETED)
             """)
     boolean userHeldPlace(@Param("classScheduleId") Long classScheduleId, @Param("userId") Long userId);
 
@@ -45,7 +46,7 @@ public interface ClassRegistrationRepository extends JpaRepository<ClassRegistra
     @Query("""
             SELECT DISTINCT r.classSchedule.id FROM ClassRegistration r
             WHERE r.client.user.id = :userId
-              AND r.status = com.example.fitlink.schedule.model.RegistrationStatus.ATTENDED
+              AND r.status = com.example.fitlink.schedule.model.RegistrationStatus.COMPLETED
               AND r.classSchedule.id IN :classScheduleIds
             """)
     List<Long> findAttendedClassScheduleIds(@Param("userId") Long userId,
@@ -89,30 +90,34 @@ public interface ClassRegistrationRepository extends JpaRepository<ClassRegistra
             @Param("startTime") LocalTime startTime,
             @Param("endTime")   LocalTime endTime);
 
-    /** Candidates for auto-attendance: still REGISTERED for a class that's
-     *  already over (today or earlier). classDate+endTime aren't a single
-     *  comparable timestamp column, so the precise "30 minutes past end"
-     *  cutoff is applied in Java against this bounded set, not in JPQL.
-     *
-     *  <p>The JOIN FETCHes are what make that Java step possible. The scheduler
-     *  reads this outside a transaction, so the rows come back detached; both
-     *  associations are LAZY, and touching classSchedule.classDate on a
-     *  detached proxy threw LazyInitializationException on every run. Fetching
-     *  them here means the cutoff comparison works on loaded data instead of a
-     *  dead proxy. Inner joins are correct — both FKs are NOT NULL. */
-    @Query("SELECT r FROM ClassRegistration r "
-            + "JOIN FETCH r.classSchedule schedule "
-            + "JOIN FETCH r.client "
-            + "WHERE r.status = 'REGISTERED' AND schedule.classDate <= :today")
-    List<ClassRegistration> findRegisteredForClassesOnOrBefore(@Param("today") LocalDate today);
-
-    /** Cash class registrations awaiting the gym's confirmation of receipt. */
+    /** Cash class registrations awaiting the gym's confirmation of receipt.
+     *  Live places only, here and below: a cancelled or no-show place keeps its
+     *  PENDING flag, and the auto-confirm sweep used to confirm those too —
+     *  recording a payment and crediting the gym for cash that never came. */
     @Query("SELECT r FROM ClassRegistration r WHERE r.classSchedule.gym.id = :gymId "
             + "AND r.paymentConfirmationStatus = 'PENDING' "
+            + "AND r.status IN (com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED, com.example.fitlink.schedule.model.RegistrationStatus.COMPLETED) "
             + "ORDER BY r.classSchedule.classDate, r.classSchedule.startTime")
     List<ClassRegistration> findPendingPaymentByGymId(@Param("gymId") Long gymId);
 
     /** Every cash class place still awaiting a decision, for the auto-confirm sweep. */
-    @Query("SELECT r FROM ClassRegistration r WHERE r.paymentConfirmationStatus = 'PENDING'")
+    @Query("SELECT r FROM ClassRegistration r WHERE r.paymentConfirmationStatus = 'PENDING' "
+            + "AND r.status IN (com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED, com.example.fitlink.schedule.model.RegistrationStatus.COMPLETED)")
     List<ClassRegistration> findAllPendingPayment();
+
+    /** Held to commit by every status change — see BookingRepository.findByIdForUpdate. */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM ClassRegistration r WHERE r.id = :id")
+    Optional<ClassRegistration> findByIdForUpdate(@Param("id") Long id);
+
+    /** A client's own class places: live and completed only. Cancelled and
+     *  no-show places are the admin's to see (owner decision 2026-09-24). */
+    @Query("""
+            SELECT r FROM ClassRegistration r
+            WHERE r.client.id = :clientProfileId
+              AND r.status IN (com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED,
+                               com.example.fitlink.schedule.model.RegistrationStatus.COMPLETED)
+            ORDER BY r.classSchedule.classDate DESC, r.classSchedule.startTime DESC
+            """)
+    List<ClassRegistration> findVisibleByClientId(@Param("clientProfileId") Long clientProfileId);
 }

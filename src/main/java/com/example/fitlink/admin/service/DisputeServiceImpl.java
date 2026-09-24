@@ -110,7 +110,7 @@ public class DisputeServiceImpl implements DisputeService {
                         "Class registration not found: " + classRegistrationId));
         var user = requireBuyer(reg.getClient());
         var schedule = reg.getClassSchedule();
-        boolean happened = reg.getStatus() == com.example.fitlink.schedule.model.RegistrationStatus.ATTENDED
+        boolean happened = reg.getStatus() == com.example.fitlink.schedule.model.RegistrationStatus.COMPLETED
                 || (reg.getStatus() == com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED
                     && LocalDateTime.of(schedule.getClassDate(), schedule.getEndTime()).isBefore(LocalDateTime.now()));
         if (!happened) {

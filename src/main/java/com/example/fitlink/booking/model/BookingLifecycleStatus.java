@@ -43,4 +43,27 @@ public enum BookingLifecycleStatus {
     public static BookingLifecycleStatus of(Booking booking) {
         return of(booking, LocalDateTime.now());
     }
+
+    /**
+     * The same rules for a class place (phase_bp): the class start makes it
+     * ACTIVE, its QR scan ATTENDED, and only the coach's completion COMPLETED.
+     * Null for a FULL row — a refused attempt, not a place.
+     */
+    public static BookingLifecycleStatus of(com.example.fitlink.schedule.model.ClassRegistration registration,
+                                            LocalDateTime now) {
+        var schedule = registration.getClassSchedule();
+        return switch (registration.getStatus()) {
+            case FULL -> null;
+            case CANCELLED -> CANCELLED;
+            case NO_SHOW -> NO_SHOW;
+            case COMPLETED -> COMPLETED;
+            case REGISTERED -> registration.getAttendedAt() != null ? ATTENDED
+                    : now.isBefore(schedule.getClassDate().atTime(schedule.getStartTime())) ? UPCOMING
+                    : ACTIVE;
+        };
+    }
+
+    public static BookingLifecycleStatus of(com.example.fitlink.schedule.model.ClassRegistration registration) {
+        return of(registration, LocalDateTime.now());
+    }
 }

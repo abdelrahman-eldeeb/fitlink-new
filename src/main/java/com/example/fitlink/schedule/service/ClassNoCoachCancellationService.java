@@ -24,9 +24,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Cancels a class that is still waiting for a new coach two hours before it
- * starts (owner decision 2026-09-20; phase_bl). One class per call, in its own
- * transaction, so one that fails leaves the rest of the run alone.
+ * Cancels a class that has no coach two hours before it starts — one whose
+ * coach was suspended and not replaced (owner decision 2026-09-20; phase_bl),
+ * and since 2026-09-24 any class without a coach, including one never given
+ * one. One class per call, in its own transaction, so one that fails leaves
+ * the rest of the run alone.
  *
  * <h2>What cancelling does</h2>
  * <ul>
@@ -82,6 +84,11 @@ public class ClassNoCoachCancellationService {
 
         schedule.setIsActive(false);
         schedule.setCancelledNoCoachAt(now);
+        // A class that never had a coach is marked too: the flag is what keeps
+        // a cancelled class from ever taking a coach (ck_class_schedules_
+        // cancelled_no_coach, assignCoach), and what keeps its money from being
+        // sent (QrPayoutService.classWithoutItsCoach).
+        schedule.setNeedsNewCoach(true);
         classScheduleRepository.save(schedule);
 
         Map<String, String> params = Map.of("class", String.valueOf(schedule.getClassName()),
@@ -95,6 +102,8 @@ public class ClassNoCoachCancellationService {
             // same row, then reads the class); nothing is changed on it.
             paymentRepository.findByClassRegistrationIdForUpdate(reg.getId());
             reg.setStatus(RegistrationStatus.CANCELLED);
+            reg.setCancelledAt(java.time.LocalDateTime.now());
+            reg.setCancelledBy("SYSTEM");
             classRegistrationRepository.save(reg);
             promoRedemptionService.providerCancelled(PromoContextType.CLASS, reg.getId());
             notificationService.notify(reg.getClient().getUser().getId(), "Class cancelled",
@@ -134,7 +143,7 @@ public class ClassNoCoachCancellationService {
     private static boolean stillDue(ClassSchedule s, LocalDateTime now) {
         LocalDateTime start = LocalDateTime.of(s.getClassDate(), s.getStartTime());
         LocalDateTime end = LocalDateTime.of(s.getClassDate(), s.getEndTime());
-        return Boolean.TRUE.equals(s.getNeedsNewCoach())
+        return (Boolean.TRUE.equals(s.getNeedsNewCoach()) || s.getCoachProfile() == null)
                 && Boolean.TRUE.equals(s.getIsActive())
                 && s.getCancelledNoCoachAt() == null
                 && !start.minusHours(HOURS_BEFORE_START).isAfter(now)

@@ -108,6 +108,16 @@ public final class SuspensionGate {
                     + "isn't taking registrations right now. Join the waitlist to be offered a place "
                     + "once it has one.");
         }
+        // No coach inside the last two hours: it is about to be cancelled
+        // (ClassNoCoachCancellationService), so taking money for it now would
+        // only be taking money to hold.
+        if (schedule.getCoachProfile() == null && !java.time.LocalDateTime.now().isBefore(
+                schedule.getClassDate().atTime(schedule.getStartTime()).minusHours(
+                        com.example.fitlink.schedule.service.ClassNoCoachCancellationService.HOURS_BEFORE_START))) {
+            throw new ConflictException("This class has no coach and starts within "
+                    + com.example.fitlink.schedule.service.ClassNoCoachCancellationService.HOURS_BEFORE_START
+                    + " hours, so it isn't taking registrations.");
+        }
     }
 
     /** Nobody registers for a suspended gym's class or buys its membership. */

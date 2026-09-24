@@ -42,8 +42,12 @@ public class GymAttendanceChurnService {
                 .filter(r -> !r.getClassSchedule().getClassDate().isBefore(sinceDate))
                 .filter(r -> !r.getClassSchedule().getClassDate().isAfter(today))
                 .toList();
-        long attended = pastInPeriod.stream().filter(r -> r.getStatus() == RegistrationStatus.ATTENDED).count();
-        long noShow = pastInPeriod.stream().filter(r -> r.getStatus() == RegistrationStatus.REGISTERED).count();
+        // Showed up: checked in (scanned) or completed. Didn't: marked a
+        // no-show, or still live with no scan once the class has happened.
+        long attended = pastInPeriod.stream().filter(r -> r.getStatus() == RegistrationStatus.COMPLETED
+                || (r.getStatus() == RegistrationStatus.REGISTERED && r.getAttendedAt() != null)).count();
+        long noShow = pastInPeriod.stream().filter(r -> r.getStatus() == RegistrationStatus.NO_SHOW
+                || (r.getStatus() == RegistrationStatus.REGISTERED && r.getAttendedAt() == null)).count();
         long attendanceBase = attended + noShow;
         double attendanceRate = attendanceBase == 0 ? 0.0 : round1(attended * 100.0 / attendanceBase);
 

@@ -78,7 +78,11 @@ public final class ScheduleDtos {
             Long gymId,
             /** "PENDING" | "CONFIRMED" | "REJECTED". An unconfirmed cash place
              *  can't be rated, so the rating prompt waits for it to settle. */
-            String paymentConfirmationStatus
+            String paymentConfirmationStatus,
+            /** UPCOMING | ACTIVE | ATTENDED | COMPLETED — the server's, like a
+             *  booking's (BookingLifecycleStatus). Screens split on this. */
+            String lifecycleStatus,
+            java.time.LocalDateTime attendedAt
     ) {}
 
     /** Roster entry — who's registered for a gym's class, from the gym's side. */
@@ -90,6 +94,10 @@ public final class ScheduleDtos {
             String clientPhoneNumber,
             String status,
             /** Whether the caller's link to this client's profile will open. */
-            Boolean clientProfileReachable
+            Boolean clientProfileReachable,
+            /** UPCOMING | ACTIVE | ATTENDED | COMPLETED — what "Mark as
+             *  completed" is offered on (ATTENDED only). */
+            String lifecycleStatus,
+            java.time.LocalDateTime attendedAt
     ) {}
 }

@@ -91,22 +91,25 @@ public class ClassScheduleController {
         return ResponseEntity.noContent().build();
     }
 
-    /** US-13b — client confirms they attended, unlocking the gym rating step.
-     *  The gym marks its roster here too, once the class has ended, and the
-     *  coach teaching the class does, inside the class's window (owner,
-     *  2026-09-19). */
+    /**
+     * "Mark as completed" for one place: ATTENDED -> COMPLETED (owner,
+     * 2026-09-24, the session rule). The class's coach; the gym only for a
+     * class with no coach. A client never completes a place — rating a class
+     * waits for the coach. Admin uses Admin -> Bookings. The path keeps its
+     * old name so existing links and the call surface still match.
+     */
     @PatchMapping("/api/classes/{classScheduleId}/registrations/{clientProfileId}/attend")
     public ResponseEntity<Void> markAttended(
             @PathVariable Long classScheduleId,
             @PathVariable Long clientProfileId) {
         var me = sessionOwnership.current();
         if (me.role() == com.example.fitlink.user.model.UserRole.COACH) {
-            classRegistrationService.markAttendedAsCoach(classScheduleId, clientProfileId, me.userId());
+            classRegistrationService.completeAsCoach(classScheduleId, clientProfileId, me.userId());
         } else if (me.role() == com.example.fitlink.user.model.UserRole.GYM_MANAGER) {
-            // Only once the class has ended (owner, 2026-09-19).
-            classRegistrationService.markAttendedAsGym(classScheduleId, clientProfileId);
+            classRegistrationService.completeAsGym(classScheduleId, clientProfileId);
         } else {
-            classRegistrationService.markAttended(classScheduleId, clientProfileId);
+            throw new com.example.fitlink.common.exception.ConflictException(
+                    "Only the class's coach marks a place completed.");
         }
         return ResponseEntity.noContent().build();
     }
@@ -140,13 +143,12 @@ public class ClassScheduleController {
         return ResponseEntity.ok(classScheduleService.deactivate(classScheduleId, gymId));
     }
 
-    /** Gym-side "mark as completed" — bulk-attends every still-REGISTERED
-     *  registrant, mirroring a coach completing a session. Only once the class
-     *  has ended (owner, 2026-09-19). */
+    /** Gym-side "mark as completed" for a class with no coach: completes every
+     *  place whose QR was scanned. A class with a coach is the coach's. */
     @PatchMapping("/api/gyms/{gymId}/classes/{classScheduleId}/complete")
     public ResponseEntity<Void> markCompleted(
             @PathVariable Long gymId, @PathVariable Long classScheduleId) {
-        classRegistrationService.markAllAttendedForClass(classScheduleId, gymId);
+        classRegistrationService.completeAllAttendedForClass(classScheduleId, gymId);
         return ResponseEntity.noContent().build();
     }
 
@@ -159,9 +161,14 @@ public class ClassScheduleController {
         // (phase_ba): the roster shows their latest, not the ones given up.
         var latest = new java.util.HashMap<Long, Long>();
         all.forEach(r -> latest.merge(r.getClient().getId(), r.getId(), Math::max));
+        // Cancelled and no-show places are the admin's to see (owner,
+        // 2026-09-24), and a FULL row was never a place.
         var registrations = all.stream()
                 .filter(r -> r.getId().equals(latest.get(r.getClient().getId())))
+                .filter(r -> r.getStatus() == com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED
+                        || r.getStatus() == com.example.fitlink.schedule.model.RegistrationStatus.COMPLETED)
                 .toList();
+        var now = java.time.LocalDateTime.now();
         // A place still on shows the phone; only an attended one opens the
         // client's profile to the gym (owner, 2026-09-18). The coach teaching
         // the class reaches a place still on as well, to read and only until
@@ -175,7 +182,9 @@ public class ClassScheduleController {
                                 r.getClient().getUser().getFullName(),
                                 clientContact.phoneOnClassPlace(r),
                                 String.valueOf(r.getStatus()),
-                                reachable.contains(r.getClient().getId())
+                                reachable.contains(r.getClient().getId()),
+                                com.example.fitlink.booking.model.BookingLifecycleStatus.of(r, now).name(),
+                                r.getAttendedAt()
                         ))
                         .toList();
         return ResponseEntity.ok(result);
@@ -200,7 +209,8 @@ public class ClassScheduleController {
             @PathVariable Long clientProfileId) {
 
         List<ClientClassRegistrationResponse> result =
-                classRegistrationRepository.findByClientId(clientProfileId).stream()
+                // Live and completed places only (owner, 2026-09-24).
+                classRegistrationRepository.findVisibleByClientId(clientProfileId).stream()
                         .map(r -> new ClientClassRegistrationResponse(
                                 r.getId(),
                                 r.getClassSchedule().getId(),
@@ -215,7 +225,9 @@ public class ClassScheduleController {
                                 r.getClassSchedule().getCoachProfile() == null ? null
                                         : r.getClassSchedule().getCoachProfile().getUser().getFullName(),
                                 r.getClassSchedule().getGym().getId(),
-                                r.getPaymentConfirmationStatus().name()
+                                r.getPaymentConfirmationStatus().name(),
+                                com.example.fitlink.booking.model.BookingLifecycleStatus.of(r).name(),
+                                r.getAttendedAt()
                         ))
                         .toList();
 

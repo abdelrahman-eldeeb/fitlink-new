@@ -85,6 +85,14 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
             throw new ConflictException(
                     "Choose a coach — this gym requires manual coach assignment.");
         }
+        // A class without a coach two hours before its start is cancelled
+        // (owner, 2026-09-24), so one created already inside that window would
+        // be cancelled on the next run.
+        if (coach == null && insideCoachDeadline(request.classDate().atTime(request.startTime()))) {
+            throw new ConflictException("A class starting within "
+                    + ClassNoCoachCancellationService.HOURS_BEFORE_START
+                    + " hours needs a coach, and this gym has none to assign. Choose a coach.");
+        }
 
         ClassSchedule schedule = classScheduleRepository.save(ClassSchedule.builder()
                 .gym(gym)
@@ -161,6 +169,15 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
         // (owner decision 2026-09-19; ClassCoachChangeNotifier).
         CoachProfile previous = schedule.getCoachProfile();
         if (coachProfileId == null) {
+            // From two hours before the start a class must have a coach; taking
+            // it off now would cancel the class for every client on it.
+            LocalDateTime start = schedule.getClassDate().atTime(schedule.getStartTime());
+            LocalDateTime end = schedule.getClassDate().atTime(schedule.getEndTime());
+            if (insideCoachDeadline(start) && end.isAfter(LocalDateTime.now())) {
+                throw new ConflictException("A class needs a coach from "
+                        + ClassNoCoachCancellationService.HOURS_BEFORE_START
+                        + " hours before it starts, or it is cancelled. Assign another coach instead.");
+            }
             schedule.setCoachProfile(null);
             schedule.setCoachAssignmentStatus(null);
             ClassScheduleResponse unassigned = toResponse(classScheduleRepository.save(schedule));
@@ -197,6 +214,11 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
                         + schedule.getClassDate() + ". It's in your upcoming classes.",
                 "class.assigned", java.util.Map.of("class", String.valueOf(schedule.getClassName()), "date", String.valueOf(schedule.getClassDate())));
         return saved;
+    }
+
+    /** Start − 2h has come: from here a class must have a coach. */
+    private static boolean insideCoachDeadline(LocalDateTime start) {
+        return !LocalDateTime.now().isBefore(start.minusHours(ClassNoCoachCancellationService.HOURS_BEFORE_START));
     }
 
     /** Classes this gym has already run — the counterpart to the upcoming list. */
@@ -285,6 +307,8 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
         for (ClassRegistration reg : classRegistrationRepository.findByClassScheduleId(classScheduleId)) {
             if (reg.getStatus() != RegistrationStatus.REGISTERED) continue;
             reg.setStatus(RegistrationStatus.CANCELLED);
+            reg.setCancelledAt(java.time.LocalDateTime.now());
+            reg.setCancelledBy("GYM");
             classRegistrationRepository.save(reg);
             // The gym cancelled, so any promo use comes back (owner decision 2026-09-18).
             promoRedemptionService.providerCancelled(

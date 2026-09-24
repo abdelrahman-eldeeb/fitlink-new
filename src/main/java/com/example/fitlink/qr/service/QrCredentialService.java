@@ -245,10 +245,13 @@ public class QrCredentialService {
         // six cancel paths revokes it — and that code now lives until the session
         // would have ended. Refused here, once, for all of them.
         if (subjectCancelled(credential)) {
-            boolean noShow = credential.getBooking() != null
-                    && credential.getBooking().getStatus() == com.example.fitlink.booking.model.BookingStatus.NO_SHOW;
+            boolean noShow = (credential.getBooking() != null
+                    && credential.getBooking().getStatus() == com.example.fitlink.booking.model.BookingStatus.NO_SHOW)
+                    || (credential.getClassRegistration() != null
+                    && credential.getClassRegistration().getStatus()
+                            == com.example.fitlink.schedule.model.RegistrationStatus.NO_SHOW);
             return new Verification(QrScanOutcome.REVOKED, credential, noShow
-                    ? "The session was marked as a no-show"
+                    ? "The " + credential.getPurpose().name().toLowerCase() + " was marked as a no-show"
                     : "The " + credential.getPurpose().name().toLowerCase() + " was cancelled");
         }
         // A rotating pass works only while the device that drew it is still
@@ -527,8 +530,10 @@ public class QrCredentialService {
                         || credential.getBooking().getStatus()
                             == com.example.fitlink.booking.model.BookingStatus.NO_SHOW);
             case CLASS -> credential.getClassRegistration() != null
-                    && credential.getClassRegistration().getStatus()
-                            == com.example.fitlink.schedule.model.RegistrationStatus.CANCELLED;
+                    && (credential.getClassRegistration().getStatus()
+                            == com.example.fitlink.schedule.model.RegistrationStatus.CANCELLED
+                        || credential.getClassRegistration().getStatus()
+                            == com.example.fitlink.schedule.model.RegistrationStatus.NO_SHOW);
             case PACKAGE, MEMBERSHIP -> false;
         };
     }

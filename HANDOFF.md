@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-23** — **start at §0.00000** (booking lifecycle), then §0.00.
+updated **2026-09-24** — **start at §0.000000** (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -13,6 +13,60 @@ updated **2026-09-23** — **start at §0.00000** (booking lifecycle), then §0.
 > see §9.
 
 ---
+
+## 0.000000 2026-09-24 — classes on the same lifecycle, NOT committed
+
+Owner: "extend to classes too, the exact same rules". Class places
+(`class_registrations`) now follow §0.00000:
+- **Stored status:** REGISTERED (live) / COMPLETED / CANCELLED / NO_SHOW / FULL.
+  The old stored `ATTENDED` meant "done" and was set by the coach (start → end+30
+  window), the gym (after the end), the client rating the class, and
+  `ClassAttendanceAutoCompletionScheduler` (end+30, **deleted**). `phase_bp`
+  turns those rows into COMPLETED; every reader of ATTENDED (ratings, the gym's
+  access to the client, reports, disputes) now reads COMPLETED.
+- **Lifecycle** (`BookingLifecycleStatus.of(ClassRegistration)`): UPCOMING before
+  the class start, ACTIVE after, ATTENDED once the place's QR is scanned
+  (`attended_at`, set in `QrSettlementService.settleClass` under the row lock),
+  COMPLETED when the class's coach presses Mark as completed — only from
+  ATTENDED, no time window, a repeat press is a no-op. A class **with no coach**
+  is completed by its gym (per place or "complete all attended"); the gym can't
+  complete a class that has a coach. The client never completes (the old
+  "rating confirms attendance" is gone — a class is rated once COMPLETED).
+  `PATCH .../registrations/{id}/attend` keeps its path, now means complete.
+- **Visibility:** the client's class list and the class roster (coach + gym)
+  carry `lifecycleStatus` and leave out CANCELLED / NO_SHOW / FULL.
+- **Admin:** Admin → Bookings has a Sessions / Classes switch;
+  `AdminClassRegistrationService` (`/api/admin/class-registrations`) mirrors the
+  session one — any status to any status, cancel gives the place back to the
+  class (restore takes one if free), no-show = the same client strike counter,
+  one manual refund (`refundPortionOfClassPayment`), history in
+  `booking_status_changes.class_registration_id`. Held money on an admin-closed
+  place is out of Send money.
+- **Same cash bug as sessions, fixed:** a cancelled cash class place stayed
+  PENDING and the auto-confirm sweep credited the gym for cash that never came.
+- Other cancel paths stamp `cancelled_by` (client CLIENT, gym deactivation GYM,
+  no-coach job / suspension / cash rejection SYSTEM).
+- **Migration `phase_bp_class_lifecycle.sql`** — applied to `deeebb` and
+  `fitlink_it`.
+- **Tests:** `ClassLifecycleIT` (7) new; `ClassCoachMarksAttendanceIT` rewritten
+  for the new rules; three ITs moved from stored ATTENDED to COMPLETED.
+  479 unit / 422 IT green (1 skip). Frontend tsc, build, 28/28, call surface
+  regenerated. **Not seen signed in.**
+- **Any class with no coach 2 hours before its start is cancelled** (owner,
+  2026-09-24) — not only one whose coach was suspended. Same job and same
+  outcome as phase_bl (`ClassNoCoachCancellationService`: places cancelled, no
+  money moved, admin refunds from "Classes cancelled for no coach", waitlist
+  closed, everyone told, never takes a coach again); a never-staffed class is
+  also flagged `needs_new_coach` on cancel so every existing guard applies.
+  Inside the 2-hour window a coachless class takes no registrations, a gym
+  can't unassign a coach, and a gym can't create a coachless class. The gym
+  timetable warns under an unassigned class. `ClassWithoutCoachCancelledIT` (4);
+  `ClassCancelledForNoCoachIT.unstaffedClassUntouched` became
+  `unstaffedClassCancelledToo`. 479 unit / 426 IT green. No migration.
+  The gym's "complete a coachless class" path now only matters for classes
+  that ended before this rule.
+- Class-level lists (the coach's My Classes tabs, the gym timetable) still sort
+  classes by their date; the lifecycle is per place, shown on each roster row.
 
 ## 0.00000 2026-09-23 — booking lifecycle + Admin → Bookings, NOT committed
 

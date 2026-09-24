@@ -145,32 +145,44 @@ class ClassCoachMarksAttendanceIT extends IntegrationTestBase {
                 """, String.class, classId, client);
     }
 
-    // ── marking attended ─────────────────────────────────────────────────
+    /** What the place's QR scan records, without the scan's own settlement. */
+    private void scanned(Long classId, Long client) {
+        jdbc.update("UPDATE class_registrations SET attended_at = now() WHERE class_schedule_id = ? "
+                + "AND client_profile_id = ?", classId, client);
+    }
+
+    // ── completing a place (owner, 2026-09-24: the session rules) ────────
 
     @Test
-    @DisplayName("Teaching coach, class on, no session or package: marks the place attended, and nothing moves")
-    void teachingCoachMarksAttended() {
+    @DisplayName("Teaching coach completes a place only after its QR was scanned, and nothing moves")
+    void teachingCoachCompletesAfterScan() {
         Long client = (Long) clientWithPhone(false)[0];
         Long gym = fixtures.gym();
         Long coach = affiliatedCoach(gym);
         Long classId = classTaughtBy(gym, coach);
         registerForClass(client, classId);
         inProgress(classId);
+        String asCoach = fixtures.tokenForCoach(coach);
+
+        // Active, not scanned: refused, and says why.
+        HttpReply notYet = attend(classId, client, asCoach);
+        assertThat(notYet.status()).isEqualTo(409);
+        assertThat(notYet.body()).contains("hasn't been scanned");
+        assertThat(status(classId, client)).isEqualTo("REGISTERED");
+
+        scanned(classId, client);
         String before = ledger(classId, client, coach, gym);
         assertThat(before).contains("HELD");
-        assertThat(qr(classId, client)).isEqualTo("ACTIVE/0");
 
-        assertThat(attend(classId, client, fixtures.tokenForCoach(coach)).status()).isEqualTo(204);
-
-        assertThat(status(classId, client)).isEqualTo("ATTENDED");
-        // No money released, confirmed or credited; no points: the scan does those.
+        assertThat(attend(classId, client, asCoach).status()).isEqualTo(204);
+        assertThat(status(classId, client)).isEqualTo("COMPLETED");
+        // Completing moves no money and earns no points: the scan does those.
         assertThat(ledger(classId, client, coach, gym)).isEqualTo(before);
-        assertThat(qr(classId, client)).isEqualTo("ACTIVE/0");
         // Still a class-scoped permission: the client's record stays read-only.
-        assertThat(get("/api/clients/" + client, fixtures.tokenForCoach(coach)).body())
-                .contains("\"readOnly\":true");
-        // Once is enough.
-        assertThat(attend(classId, client, fixtures.tokenForCoach(coach)).status()).isEqualTo(409);
+        assertThat(get("/api/clients/" + client, asCoach).body()).contains("\"readOnly\":true");
+        // A second press changes nothing.
+        assertThat(attend(classId, client, asCoach).status()).isEqualTo(204);
+        assertThat(status(classId, client)).isEqualTo("COMPLETED");
     }
 
     @Test
@@ -201,81 +213,86 @@ class ClassCoachMarksAttendanceIT extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("The gym marks places attended, one at a time or the whole class, only once the class has ended — then any time")
-    void gymOnlyAfterTheClassEnds() {
+    @DisplayName("The gym completes places only for a class with no coach — attended ones, one at a time or all")
+    void gymOnlyForAClassWithoutACoach() {
         Long one = (Long) clientWithPhone(false)[0];
         Long rest = (Long) clientWithPhone(false)[0];
+        Long unscanned = (Long) clientWithPhone(false)[0];
         Long gym = fixtures.gym();
         Long coach = affiliatedCoach(gym);
         Long classId = classTaughtBy(gym, coach);
         registerForClass(one, classId);
         registerForClass(rest, classId);
+        registerForClass(unscanned, classId);
+        endedYesterday(classId);
+        scanned(classId, one);
+        scanned(classId, rest);
         String asGym = fixtures.tokenForGymManager(gym);
         String bulk = "/api/gyms/" + gym + "/classes/" + classId + "/complete";
 
-        // 30 days out: nobody has turned up yet (owner, 2026-09-19).
-        var early = attend(classId, one, asGym);
-        assertThat(early.status()).isEqualTo(409);
-        assertThat(early.body()).contains("once the class has ended");
+        // The class has a coach: completing is theirs.
+        HttpReply refused = attend(classId, one, asGym);
+        assertThat(refused.status()).isEqualTo(409);
+        assertThat(refused.body()).contains("coach marks");
         assertThat(patch(bulk, asGym, null).status()).isEqualTo(409);
-        // On now: still not over.
-        inProgress(classId);
-        assertThat(attend(classId, one, asGym).status()).isEqualTo(409);
-        assertThat(patch(bulk, asGym, null).status()).isEqualTo(409);
-        assertThat(status(classId, one)).isEqualTo("REGISTERED");
-        assertThat(status(classId, rest)).isEqualTo("REGISTERED");
 
-        // Over, and long past the coach's 30-minute grace: the gym has no cut-off.
-        endedYesterday(classId);
+        // No coach: the gym does it.
+        jdbc.update("UPDATE class_schedules SET coach_profile_id = NULL, coach_assignment_status = NULL "
+                + "WHERE id = ?", classId);
         assertThat(attend(classId, one, asGym).status()).isEqualTo(204);
-        assertThat(status(classId, one)).isEqualTo("ATTENDED");
+        assertThat(status(classId, one)).isEqualTo("COMPLETED");
         assertThat(patch(bulk, asGym, null).status()).isEqualTo(204);
-        assertThat(status(classId, rest)).isEqualTo("ATTENDED");
+        assertThat(status(classId, rest)).isEqualTo("COMPLETED");
+        // Never scanned: the bulk action leaves it, one at a time refuses it.
+        assertThat(status(classId, unscanned)).isEqualTo("REGISTERED");
+        assertThat(attend(classId, unscanned, asGym).status()).isEqualTo(409);
         // Another gym's manager gets nowhere.
         assertThat(attend(classId, one, fixtures.tokenForGymManager(fixtures.gym())).status()).isEqualTo(404);
     }
 
     @Test
-    @DisplayName("The client still confirms their own place, and nobody else's")
-    void clientStillConfirmsTheirOwn() {
+    @DisplayName("A client can't complete a place — their own or anyone's")
+    void clientCannotComplete() {
         Long client = (Long) clientWithPhone(false)[0];
         Long other = (Long) clientWithPhone(false)[0];
         Long gym = fixtures.gym();
         Long classId = classTaughtBy(gym, affiliatedCoach(gym));
         registerForClass(client, classId);
         registerForClass(other, classId);
+        scanned(classId, client);
 
-        assertThat(attend(classId, other, fixtures.tokenForClient(client)).status()).isEqualTo(404);
-        assertThat(attend(classId, client, fixtures.tokenForClient(client)).status()).isEqualTo(204);
+        assertThat(attend(classId, other, fixtures.tokenForClient(client)).status()).isIn(404, 409);
+        assertThat(attend(classId, client, fixtures.tokenForClient(client)).status()).isEqualTo(409);
+        assertThat(status(classId, client)).isEqualTo("REGISTERED");
         assertThat(status(classId, other)).isEqualTo("REGISTERED");
     }
 
     @Test
-    @DisplayName("Coach's window: not before the class starts, until 30 minutes after it ends")
-    void windowEnforced() {
+    @DisplayName("No time window: the scan is what matters — before the start, or long after the end")
+    void noWindowJustTheScan() {
         Long early = (Long) clientWithPhone(false)[0];
-        Long grace = (Long) clientWithPhone(false)[0];
         Long late = (Long) clientWithPhone(false)[0];
+        Long lateUnscanned = (Long) clientWithPhone(false)[0];
         Long gym = fixtures.gym();
         Long coach = affiliatedCoach(gym);
         String asCoach = fixtures.tokenForCoach(coach);
 
         Long future = classTaughtBy(gym, coach);
         registerForClass(early, future);
-        assertThat(attend(future, early, asCoach).status()).isEqualTo(409);
-        assertThat(status(future, early)).isEqualTo("REGISTERED");
+        scanned(future, early);
+        assertThat(attend(future, early, asCoach).status()).isEqualTo(204);
+        assertThat(status(future, early)).isEqualTo("COMPLETED");
 
         Long yesterday = classTaughtBy(gym, coach);
         registerForClass(late, yesterday);
+        registerForClass(lateUnscanned, yesterday);
         endedYesterday(yesterday);
-        assertThat(attend(yesterday, late, asCoach).status()).isEqualTo(409);
-        assertThat(status(yesterday, late)).isEqualTo("REGISTERED");
-
-        Long justEnded = classTaughtBy(gym, coach);
-        registerForClass(grace, justEnded);
-        endedMinutesAgo(justEnded, 10);
-        assertThat(attend(justEnded, grace, asCoach).status()).isEqualTo(204);
-        assertThat(status(justEnded, grace)).isEqualTo("ATTENDED");
+        scanned(yesterday, late);
+        assertThat(attend(yesterday, late, asCoach).status()).isEqualTo(204);
+        assertThat(status(yesterday, late)).isEqualTo("COMPLETED");
+        // The end time completed nothing, and without a scan the coach can't.
+        assertThat(status(yesterday, lateUnscanned)).isEqualTo("REGISTERED");
+        assertThat(attend(yesterday, lateUnscanned, asCoach).status()).isEqualTo(409);
     }
 
     // ── the phone on the client's profile ────────────────────────────────
@@ -292,7 +309,7 @@ class ClassCoachMarksAttendanceIT extends IntegrationTestBase {
         Long classId = classTaughtBy(gym, coach);
         registerForClass(registered, classId);
         registerForClass(attended, classId);
-        setStatus(classId, attended, "ATTENDED");
+        setStatus(classId, attended, "COMPLETED");
         String asCoach = fixtures.tokenForCoach(coach);
 
         // To come.

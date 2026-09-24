@@ -156,6 +156,8 @@ public class CashPaymentService {
         requireUnpaidWindow(classEnd(r.getClassSchedule()), "class");
         r.setPaymentConfirmationStatus(PaymentConfirmationStatus.REJECTED);
         r.setStatus(RegistrationStatus.CANCELLED);
+        r.setCancelledAt(LocalDateTime.now());
+        r.setCancelledBy("SYSTEM");
         classRegistrationRepository.save(r);
         // Spent, and closed, so a later re-taking of this same registration row
         // starts with no open redemption of its own.
@@ -279,6 +281,9 @@ public class CashPaymentService {
                         "Class registration not found: " + registrationId));
         if (r.getPaymentConfirmationStatus() != PaymentConfirmationStatus.PENDING) {
             throw new ConflictException("This payment has already been settled.");
+        }
+        if (r.getStatus() != RegistrationStatus.REGISTERED && r.getStatus() != RegistrationStatus.COMPLETED) {
+            throw new ConflictException("This class place is no longer active, so there is no cash to settle.");
         }
         return r;
     }

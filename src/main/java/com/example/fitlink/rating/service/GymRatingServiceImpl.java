@@ -50,8 +50,9 @@ public class GymRatingServiceImpl implements GymRatingService {
         if (!reg.getClient().getId().equals(request.clientProfileId())) {
             throw new ConflictException("This registration does not belong to that client.");
         }
-        if (reg.getStatus() != RegistrationStatus.ATTENDED) {
-            throw new ConflictException("Only attended classes can be rated.");
+        // Same rule as sessions: rated once the coach has marked it completed.
+        if (reg.getStatus() != RegistrationStatus.COMPLETED) {
+            throw new ConflictException("A class can be rated once it has been marked completed.");
         }
         // Same rule as sessions: an unpaid place isn't a reviewable one.
         if (reg.getPaymentConfirmationStatus() != PaymentConfirmationStatus.CONFIRMED) {

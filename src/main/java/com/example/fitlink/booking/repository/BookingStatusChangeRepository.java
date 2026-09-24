@@ -13,6 +13,10 @@ public interface BookingStatusChangeRepository extends JpaRepository<BookingStat
             + "WHERE c.booking.id = :bookingId ORDER BY c.changedAt, c.id")
     List<BookingStatusChange> findByBookingId(@Param("bookingId") Long bookingId);
 
+    @Query("SELECT c FROM BookingStatusChange c LEFT JOIN FETCH c.actor "
+            + "WHERE c.classRegistration.id = :registrationId ORDER BY c.changedAt, c.id")
+    List<BookingStatusChange> findByClassRegistrationId(@Param("registrationId") Long registrationId);
+
     /** Whether an admin ever took this booking out of COMPLETED — the
      *  completion's side effects already ran once and must not run again. */
     @Query("SELECT COUNT(c) > 0 FROM BookingStatusChange c "
