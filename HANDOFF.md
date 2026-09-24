@@ -75,9 +75,10 @@ and `fitlink_it`.
   with the External badge, "Payment: Not applicable", no Attended/Completed.
   Fixed on the way (frontend b1703fc, 84d4c77, cf90147): the add/edit dialog sat
   under the tab bar (now centred, z-[60]); the gym roster's actions wrapped; the
-  admin copy spoke of a client and a refund for external rows. **Still open:**
-  the 19 older bottom-sheet dialogs share the tab-bar overlap (e.g. the coach's
-  cancel-session sheet). Test data left in `deeebb`: booking #22, class #17
+  admin copy spoke of a client and a refund for external rows. Then, app-wide:
+  every `Dialog` now sets z-index 55 (above the nav's z-50, below the toast's
+  z-[60]) and a bottom sheet's card is capped at 430px — all 19 older sheets
+  had the nav over their buttons. Test data left in `deeebb`: booking #22, class #17
   (inactive) with places #16/#17, and Patrick Jane's "New class assigned"
   notification from the auto-assign.
 
