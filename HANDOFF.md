@@ -14,7 +14,7 @@ updated **2026-09-25** — **start at §0.000000000** (admin payout hold / overr
 
 ---
 
-## 0.000000000 2026-09-25 — admin payout control: hold, override, Send to client — NOT committed
+## 0.000000000 2026-09-25 — admin payout control: hold, override, Send to client — committed and pushed (42d4c4d / 0787caa)
 
 Owner brief "additional payout control & admin manual override", on top of
 §0.00000000. **Eligible ≠ sent**, and **timing is admin's, the amount never is.**
