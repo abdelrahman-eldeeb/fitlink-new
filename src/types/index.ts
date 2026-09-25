@@ -1850,7 +1850,7 @@ export interface PayoutResponse {
   gymName: string | null
   gymAmount: number
   total: number
-  status: 'READY' | 'NOT_SCANNED' | 'SCANNER_NOT_BOOKED_ENTITY' | 'LATE_CANCELLATION' | 'PAYEE_SUSPENDED' | 'SENT'
+  status: 'READY' | 'NOT_SCANNED' | 'SCANNER_NOT_BOOKED_ENTITY' | 'LATE_CANCELLATION' | 'PAYEE_SUSPENDED' | 'ON_HOLD' | 'PROCESSING' | 'FAILED' | 'SENT'
   readyToSend: boolean
   sent: boolean
   scannedAt: string | null
@@ -1868,6 +1868,61 @@ export interface PayoutResponse {
   /** ADMIN_DECIDES: booking/class, admin sends when due. ON_PAYMENT:
    *  package/membership, payable as soon as it is paid. */
   payoutModel: 'ADMIN_DECIDES' | 'ON_PAYMENT'
+  // ── phase_bt: hold / override / send to client ──
+  sourceType: 'BOOKING' | 'CLASS' | 'PACKAGE' | 'MEMBERSHIP'
+  /** The booking, class registration, client package or membership. */
+  sourceId: number
+  /** What the client paid — the money FitLink received. */
+  amountPaid: number
+  paymentReference: string | null
+  /** Set while admin holds that share; Send refuses it until released. */
+  coachHeldAt: string | null
+  coachHoldReason: string | null
+  gymHeldAt: string | null
+  gymHoldReason: string | null
+  coachSentAt: string | null
+  gymSentAt: string | null
+  /** Sending now is before the normal lifecycle stage (booking/class not yet
+   *  COMPLETED). Allowed — recorded as an override. */
+  overrideNeeded: boolean
+  /** The most Send to client can return: what FitLink still holds. */
+  clientRefundable: number
+  /** Why the share's last send FAILED (nothing moved) — set while FAILED. */
+  coachPayoutError: string | null
+  gymPayoutError: string | null
+}
+
+/** One admin payout action — payout_events (phase_bt), append-only. */
+export interface PayoutEventRow {
+  id: number
+  action: 'HOLD' | 'RELEASE_HOLD' | 'SEND_TO_COACH' | 'SEND_TO_GYM' | 'SEND_TO_CLIENT'
+  overridePayout: boolean
+  sourceType: 'BOOKING' | 'CLASS' | 'PACKAGE' | 'MEMBERSHIP'
+  sourceId: number | null
+  paymentId: number | null
+  clientMembershipId: number | null
+  recipientType: 'CLIENT' | 'COACH' | 'GYM'
+  clientProfileId: number | null
+  coachProfileId: number | null
+  gymId: number | null
+  amount: number
+  previousState: string | null
+  newState: string | null
+  sourceStatus: string | null
+  reason: string | null
+  /** Why a send FAILED — nothing moved. */
+  failureReason: string | null
+  adminUserId: number | null
+  paymentReference: string | null
+  payoutReference: string | null
+  createdAt: string
+}
+
+export interface PayoutEventPage {
+  items: PayoutEventRow[]
+  page: number
+  size: number
+  total: number
 }
 
 /** Which share a Send pays. */
@@ -2011,7 +2066,8 @@ export interface PackageUsage {
 }
 
 export type PayoutShareStatus =
-  'READY' | 'NOT_SCANNED' | 'SCANNER_NOT_BOOKED_ENTITY' | 'LATE_CANCELLATION' | 'PAYEE_SUSPENDED' | 'SENT'
+  'READY' | 'NOT_SCANNED' | 'SCANNER_NOT_BOOKED_ENTITY' | 'LATE_CANCELLATION' | 'PAYEE_SUSPENDED' | 'ON_HOLD'
+  | 'PROCESSING' | 'FAILED' | 'SENT'
 
 /** A held payment as the coach or gym it is owed to sees it — their share
  *  only. READY = scanned, waiting for admin to send. */
@@ -2022,7 +2078,8 @@ export interface WaitingPayoutResponse {
   clientName: string
   itemLabel: string
   amount: number
-  status: 'READY' | 'NOT_SCANNED' | 'SCANNER_NOT_BOOKED_ENTITY' | 'LATE_CANCELLATION' | 'PAYEE_SUSPENDED'
+  status: 'READY' | 'NOT_SCANNED' | 'SCANNER_NOT_BOOKED_ENTITY' | 'LATE_CANCELLATION' | 'PAYEE_SUSPENDED' | 'ON_HOLD'
+    | 'PROCESSING' | 'FAILED'
   scannedAt: string | null
   paidAt: string | null
 }

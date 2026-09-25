@@ -1232,7 +1232,10 @@
       "NOT_SCANNED": "Scan the client's QR in the app to unlock it",
       "SCANNER_NOT_BOOKED_ENTITY": "Scanned by someone not on this booking — contact admin",
       "LATE_CANCELLATION": "Late cancellation fee — waiting for admin to send",
-      "PAYEE_SUSPENDED": "On hold while your account is suspended. It stays held and is sent once your account is reinstated"
+      "PAYEE_SUSPENDED": "On hold while your account is suspended. It stays held and is sent once your account is reinstated",
+      "ON_HOLD": "Held by admin for review. It is sent to you once the review is done",
+      "PROCESSING": "Being sent to your credit now",
+      "FAILED": "Sending didn't go through — nothing was lost, admin will send it again"
     },
     "suspendedGroup": "On hold",
     "scannedOn": "Scanned {{date}}",

@@ -1,7 +1,7 @@
 import { api } from './client'
 import type {
   MyQrResponse, QrVerifyResponse, AdminQrResponse, QrDetailResponse,
-  QrScanEventResponse, QrStatsResponse, PlatformCreditResponse, PayoutResponse, WaitingPayoutResponse, PayoutShare,
+  QrScanEventResponse, QrStatsResponse, PlatformCreditResponse, PayoutResponse, WaitingPayoutResponse, PayoutShare, PayoutEventPage,
 } from '../types'
 
 /**
@@ -86,10 +86,34 @@ export const qrAdminApi = {
   payouts: () => api.get<PayoutResponse[]>('/api/admin/payouts'),
   /** `share`: COACH ("Send to coach"), GYM ("Send to gym") or ALL. A
    *  membership has only the gym's share. Each share goes once — the server decides. */
-  sendPayout: (p: Pick<PayoutResponse, 'source' | 'id'>, share: PayoutShare = 'ALL') =>
+  sendPayout: (p: Pick<PayoutResponse, 'source' | 'id'>, share: PayoutShare = 'ALL', reason?: string) =>
     api.post<PayoutResponse>(p.source === 'MEMBERSHIP'
       ? `/api/admin/payouts/memberships/${p.id}/send`
-      : `/api/admin/payouts/payments/${p.id}/send?share=${share}`, {}),
+      : `/api/admin/payouts/payments/${p.id}/send?share=${share}`, reason ? { reason } : {}),
+  /** Park a share (or every share, ALL): it stays eligible and listed, and
+   *  Send refuses it until the hold is released. A membership has one share. */
+  holdPayout: (p: Pick<PayoutResponse, 'source' | 'id'>, share: PayoutShare = 'ALL', reason?: string) =>
+    api.post<PayoutResponse>(p.source === 'MEMBERSHIP'
+      ? `/api/admin/payouts/memberships/${p.id}/hold`
+      : `/api/admin/payouts/payments/${p.id}/hold?share=${share}`, reason ? { reason } : {}),
+  releasePayoutHold: (p: Pick<PayoutResponse, 'source' | 'id'>, share: PayoutShare = 'ALL', reason?: string) =>
+    api.post<PayoutResponse>(p.source === 'MEMBERSHIP'
+      ? `/api/admin/payouts/memberships/${p.id}/release-hold`
+      : `/api/admin/payouts/payments/${p.id}/release-hold?share=${share}`, reason ? { reason } : {}),
+  /** Up to `clientRefundable` back to the client's My Credit — the server caps
+   *  it at what FitLink still holds. A reason is required. */
+  sendToClient: (p: Pick<PayoutResponse, 'source' | 'id'>, amount: number, reason: string) =>
+    api.post<PayoutResponse>(p.source === 'MEMBERSHIP'
+      ? `/api/admin/payouts/memberships/${p.id}/send-to-client`
+      : `/api/admin/payouts/payments/${p.id}/send-to-client`, { amount, reason }),
+  /** Every admin payout action, newest first. */
+  payoutEvents: (params: { action?: string; source?: string; override?: boolean;
+                          paymentId?: number; membershipId?: number; state?: string; page?: number; size?: number } = {}) => {
+    const q = new URLSearchParams()
+    Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== '') q.set(k, String(v)) })
+    const qs = q.toString()
+    return api.get<PayoutEventPage>(`/api/admin/payouts/events${qs ? `?${qs}` : ''}`)
+  },
   /** The platform's holding account — admin's My Credit. */
   credit: () => api.get<PlatformCreditResponse>('/api/admin/credit'),
 }

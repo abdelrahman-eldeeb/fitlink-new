@@ -25,9 +25,12 @@ export function WaitingPayouts({ load }: { load: () => Promise<WaitingPayoutResp
 
   // A late cancellation's kept half needs no scan, so it waits only on admin.
   const waitsOnAdmin = (p: WaitingPayoutResponse) => p.status === 'READY' || p.status === 'LATE_CANCELLATION'
+    || p.status === 'PROCESSING' || p.status === 'FAILED'
   // A suspended payee's money is neither waiting on admin nor on a scan: it
   // is held until the account is reinstated, so it gets a group of its own.
-  const suspended = (p: WaitingPayoutResponse) => p.status === 'PAYEE_SUSPENDED'
+  // Admin's own hold (phase_bt) is the same kind of wait: not on a scan, not
+  // yet on a Send. Its reason is admin's and is not shown here.
+  const suspended = (p: WaitingPayoutResponse) => p.status === 'PAYEE_SUSPENDED' || p.status === 'ON_HOLD'
   const ready = (items ?? []).filter(waitsOnAdmin)
   const onHold = (items ?? []).filter(suspended)
   const notReady = (items ?? []).filter(p => !waitsOnAdmin(p) && !suspended(p))

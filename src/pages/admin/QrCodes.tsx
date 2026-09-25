@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { QrCode, ShieldAlert, RotateCw, Ban, Wallet, Send } from 'lucide-react'
+import { QrCode, ShieldAlert, RotateCw, Ban, Wallet } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
@@ -8,45 +8,13 @@ import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { SkeletonList } from '../../components/Skeleton'
 import { PromptModal } from '../../components/PromptModal'
-import { ConfirmModal } from '../../components/ConfirmModal'
+import { AdminPayoutsPanel } from './AdminPayoutsPanel'
 import { qrAdminApi } from '../../api/qr'
 import { ApiError } from '../../api/client'
 import type {
   AdminQrResponse, QrScanEventResponse, QrStatsResponse, PlatformCreditResponse, QrDetailResponse,
-  PayoutResponse, PayoutShare,
+  PayoutResponse,
 } from '../../types'
-
-/** Why a held payout cannot be sent yet, in the admin's words. */
-const PAYOUT_BLOCKED: Record<string, string> = {
-  PAYEE_SUSPENDED: 'The coach or gym this is paid to is suspended. It stays held and can be sent once they are reinstated.',
-}
-
-/** Where the thing paid for stands, so admin can follow it before sending. */
-function sourceStatusLabel(p: PayoutResponse): string {
-  const s = (p.sourceStatus ?? '').replace(/_/g, ' ').toLowerCase()
-  return p.payoutModel === 'ON_PAYMENT'
-    ? `${p.purpose === 'MEMBERSHIP' ? 'Membership' : 'Package'} ${s || 'paid'} — payable as soon as it is paid`
-    : `${p.purpose === 'CLASS' ? 'Class place' : 'Booking'} is ${s || 'live'} — you decide when to send`
-}
-
-/** A share that a Send can pay right now. */
-function shareOpen(status: PayoutResponse['coachStatus']): boolean {
-  return status !== null && status !== 'SENT' && status !== 'PAYEE_SUSPENDED'
-}
-
-/** One side of a split payment, when it is not simply waiting with the row
- *  (owner decision 2026-09-19: a suspended side's share waits on its own). */
-function shareNote(status: PayoutResponse['coachStatus']): string {
-  if (status === 'SENT') return ' — sent'
-  if (status === 'PAYEE_SUSPENDED') return ' — suspended, held'
-  return ''
-}
-
-/** What in `total` is owed to a suspended side, and so will not go on Send. */
-function heldForSuspended(p: PayoutResponse): number {
-  return (p.coachStatus === 'PAYEE_SUSPENDED' ? p.coachAmount : 0)
-    + (p.gymStatus === 'PAYEE_SUSPENDED' ? p.gymAmount : 0)
-}
 
 /** Admin screens are English-only — same local helper as Dashboard and PenaltyAppeals. */
 function formatEGP(n: number) {
@@ -84,8 +52,6 @@ export function AdminQrCodes() {
   const [filter, setFilter] = useState<typeof FILTERS[number]['key']>('LIVE')
   const [tab, setTab] = useState<'CODES' | 'PAYOUTS' | 'ALERTS'>('CODES')
   const [payouts, setPayouts] = useState<PayoutResponse[]>([])
-  const [sending, setSending] = useState<{ row: PayoutResponse; share: PayoutShare } | null>(null)
-  const [sendBusy, setSendBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -114,22 +80,6 @@ export function AdminQrCodes() {
     try { await fn(); load(); setDetail(null) }
     catch (err) { setError(err instanceof ApiError ? err.message : 'That did not work.') }
     finally { setBusyId(null); setRevoking(null) }
-  }
-
-  async function confirmSend() {
-    if (!sending) return
-    setSendBusy(true); setError(null); setNotice(null)
-    try {
-      const sent = await qrAdminApi.sendPayout(sending.row, sending.share)
-      setNotice(`Sent ${formatEGP(sent.total)} for ${sent.clientName}’s ${sent.itemLabel}.`)
-      load()
-    } catch (err) {
-      // The server's refusal says why (already sent, not scanned, refunded).
-      setError(err instanceof ApiError ? err.message : 'Could not send this money.')
-      load()
-    } finally {
-      setSendBusy(false); setSending(null)
-    }
   }
 
   const readyCount = payouts.filter(p => p.readyToSend).length
@@ -166,7 +116,7 @@ export function AdminQrCodes() {
               {credit.heldPayments} payment{credit.heldPayments === 1 ? '' : 's'} and{' '}
               {credit.heldMemberships} membership{credit.heldMemberships === 1 ? '' : 's'} waiting
               for you to send. Packages and memberships are payable as soon as they are paid; bookings and
-              classes are sent when you judge them due — follow each row’s status.
+              classes normally once completed — you can pay earlier, hold a share, or send money back to the client.
             </p>
           </Card>
         )}
@@ -202,73 +152,7 @@ export function AdminQrCodes() {
         </div>
 
         {tab === 'PAYOUTS' ? (
-          payouts.length === 0 ? (
-            <EmptyState icon={<Wallet className="w-6 h-6 text-brand" />} title="Nothing held for anyone" />
-          ) : (
-            <div className="space-y-3 mt-3">
-              {payouts.map(p => (
-                <Card key={`${p.source}-${p.id}`}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-ink-900 truncate">{p.itemLabel}</p>
-                      <p className="text-xs text-ink-500">{p.clientName} · {p.purpose}</p>
-                    </div>
-                    <p className="shrink-0 text-sm font-bold text-ink-900">{formatEGP(p.total)}</p>
-                  </div>
-
-                  {/* Exactly where the money goes, before anyone presses Send. */}
-                  <div className="mt-2 space-y-0.5 text-xs text-ink-700">
-                    {p.coachName && <p>Coach {p.coachName}: {formatEGP(p.coachAmount)}{shareNote(p.coachStatus)}</p>}
-                    {p.gymName && <p>Gym {p.gymName}: {formatEGP(p.gymAmount)}{shareNote(p.gymStatus)}</p>}
-                  </div>
-                  {p.readyToSend && (p.coachStatus === 'PAYEE_SUSPENDED' || p.gymStatus === 'PAYEE_SUSPENDED') && (
-                    <p className="text-[11px] text-amber-700 mt-1">
-                      Send pays {formatEGP(p.total - heldForSuspended(p))} now. The suspended side’s share stays held until they are reinstated.
-                    </p>
-                  )}
-
-                  <p className="text-[11px] text-ink-700 mt-2">{sourceStatusLabel(p)}</p>
-                  {p.status === 'LATE_CANCELLATION' ? (
-                    <p className="text-[11px] text-emerald-700 mt-1">
-                      Late cancellation — the client got half back; this is the kept half.
-                    </p>
-                  ) : p.readyToSend ? (
-                    <p className="text-[11px] text-ink-500 mt-1">
-                      {p.scannedAt
-                        ? `QR scanned ${shortTime(p.scannedAt)}${p.scannedByName ? ` by ${p.scannedByName}` : ''}`
-                        : 'QR not scanned'}
-                    </p>
-                  ) : (
-                    <p className="text-[11px] text-amber-700 mt-1">
-                      {PAYOUT_BLOCKED[p.status] ?? 'Not ready to send.'}
-                    </p>
-                  )}
-
-                  {p.source === 'PAYMENT' && p.coachName && p.gymName ? (
-                    <div className="grid grid-cols-3 gap-2 mt-3">
-                      <Button className="h-10 !text-[11px] !px-2" disabled={!shareOpen(p.coachStatus) || sendBusy}
-                        onClick={() => setSending({ row: p, share: 'COACH' })}>
-                        Send to coach
-                      </Button>
-                      <Button className="h-10 !text-[11px] !px-2" disabled={!shareOpen(p.gymStatus) || sendBusy}
-                        onClick={() => setSending({ row: p, share: 'GYM' })}>
-                        Send to gym
-                      </Button>
-                      <Button variant="ghost" className="h-10 !text-[11px] !px-2" disabled={!p.readyToSend || sendBusy}
-                        onClick={() => setSending({ row: p, share: 'ALL' })}>
-                        <Send className="w-3.5 h-3.5" /> Both
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button className="w-full h-10 mt-3 !text-xs" disabled={!p.readyToSend || sendBusy}
-                      onClick={() => setSending({ row: p, share: 'ALL' })}>
-                      <Send className="w-3.5 h-3.5" /> {p.gymName && !p.coachName ? 'Send to gym' : p.coachName && !p.gymName ? 'Send to coach' : 'Send money'}
-                    </Button>
-                  )}
-                </Card>
-              ))}
-            </div>
-          )
+          <AdminPayoutsPanel payouts={payouts} onChanged={load} onError={setError} onNotice={setNotice} />
         ) : tab === 'CODES' ? (
           <>
             <div className="flex gap-2 mt-3">
@@ -399,31 +283,6 @@ export function AdminQrCodes() {
           </div>
         </Dialog>
       )}
-
-      <ConfirmModal
-        open={sending !== null}
-        title="Send this money?"
-        message={sending ? (() => {
-          const r = sending.row
-          // Only the shares this Send pays: the chosen side, not one already
-          // sent, not a suspended side's.
-          const coach = sending.share !== 'GYM' && r.coachName && shareOpen(r.coachStatus)
-          const gym = sending.share !== 'COACH' && r.gymName && shareOpen(r.gymStatus)
-          const amount = (coach ? r.coachAmount : 0) + (gym ? r.gymAmount : 0)
-          return [
-            `${formatEGP(amount)} from My Credit for ${r.clientName}’s ${r.itemLabel}.`,
-            coach ? `Coach ${r.coachName} receives ${formatEGP(r.coachAmount)}.` : '',
-            gym ? `Gym ${r.gymName} receives ${formatEGP(r.gymAmount)}.` : '',
-            sending.share === 'ALL' && heldForSuspended(r) > 0
-              ? `${formatEGP(heldForSuspended(r))} stays held for the suspended side.` : '',
-            'It is recorded in Finance and cannot be sent twice.',
-          ].filter(Boolean).join(' ')
-        })() : ''}
-        confirmLabel="Send money"
-        busy={sendBusy}
-        onCancel={() => setSending(null)}
-        onConfirm={() => void confirmSend()}
-      />
 
       <PromptModal
         open={revoking !== null}
