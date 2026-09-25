@@ -75,6 +75,7 @@ class QrPackageSettlementTest {
     @Mock private EarningsCreditService earningsCreditService;
     @Mock private LoyaltyPointsService loyaltyPointsService;
     @Mock private com.example.fitlink.booking.repository.BookingRepository bookingRepository;
+    @Mock private com.example.fitlink.pkg.service.PackageVisitService packageVisitService;
 
     @InjectMocks private QrSettlementService settlement;
 
@@ -109,16 +110,30 @@ class QrPackageSettlementTest {
     class WalkIn {
 
         @Test
-        @DisplayName("takes one session at every scan")
-        void everyScanTakesOneSession() {
+        @DisplayName("records a visit at every scan and takes no session (phase_bs: the coach's completion does)")
+        void everyScanRecordsAVisitAndTakesNoSession() {
             paymentIs(SettlementStatus.RELEASED);
+            when(credentialRepository.countUsedByClientPackageId(PACKAGE_ID)).thenReturn(3L);
             ClientPackage pkg = pkg(PaymentConfirmationStatus.CONFIRMED);
 
             settlement.settle(packagePass(pkg, QrSettlementMode.RELEASE_HELD));
             settlement.settle(packagePass(pkg, QrSettlementMode.RELEASE_HELD));
 
-            verify(clientPackageService, times(2)).consumeSessionIfApplicable(PACKAGE_ID);
+            verify(clientPackageService, never()).consumeSessionIfApplicable(any());
+            verify(packageVisitService, times(2)).recordScan(org.mockito.ArgumentMatchers.eq(pkg), any(), any(),
+                    org.mockito.ArgumentMatchers.anyInt());
             verify(loyaltyPointsService, times(2)).awardForCompletedBooking(CLIENT_PROFILE);
+        }
+
+        @Test
+        @DisplayName("the first scan earns the purchase points even when admin already sent the money")
+        void firstScanAfterAdminSentStillEarnsPurchasePoints() {
+            paymentIs(SettlementStatus.RELEASED);
+            when(credentialRepository.countUsedByClientPackageId(PACKAGE_ID)).thenReturn(1L);
+
+            settlement.settle(packagePass(pkg(PaymentConfirmationStatus.CONFIRMED), QrSettlementMode.RELEASE_HELD));
+
+            verify(loyaltyPointsService).awardForPackagePurchase(CLIENT_PROFILE);
         }
 
         @Test
@@ -145,19 +160,20 @@ class QrPackageSettlementTest {
             settlement.settle(packagePass(pkg(PaymentConfirmationStatus.CONFIRMED), QrSettlementMode.RELEASE_HELD));
 
             verify(loyaltyPointsService, never()).awardForPackagePurchase(any());
-            verify(clientPackageService).consumeSessionIfApplicable(PACKAGE_ID);
+            verify(clientPackageService, never()).consumeSessionIfApplicable(any());
         }
 
         @Test
         @DisplayName("later scans settle nothing more and earn no purchase points again")
         void laterScansDoNotSettleAgain() {
             paymentIs(SettlementStatus.RELEASED);
+            when(credentialRepository.countUsedByClientPackageId(PACKAGE_ID)).thenReturn(3L);
 
             settlement.settle(packagePass(pkg(PaymentConfirmationStatus.CONFIRMED), QrSettlementMode.RELEASE_HELD));
 
             verify(paymentService, never()).releaseHeldPayment(any(), any(), any());
             verify(loyaltyPointsService, never()).awardForPackagePurchase(any());
-            verify(clientPackageService).consumeSessionIfApplicable(PACKAGE_ID);
+            verify(clientPackageService, never()).consumeSessionIfApplicable(any());
         }
 
         @Test
@@ -167,7 +183,8 @@ class QrPackageSettlementTest {
 
             verify(clientPackageService).confirmPayment(PACKAGE_ID);
             verify(loyaltyPointsService).awardForPackagePurchase(CLIENT_PROFILE);
-            verify(clientPackageService).consumeSessionIfApplicable(PACKAGE_ID);
+            verify(clientPackageService, never()).consumeSessionIfApplicable(any());
+            verify(packageVisitService).recordScan(any(), any(), any(), org.mockito.ArgumentMatchers.anyInt());
         }
 
         @Test
@@ -199,11 +216,13 @@ class QrPackageSettlementTest {
         }
 
         @Test
-        @DisplayName("takes the package session when it is scanned")
-        void scanTakesThePackageSession() {
-            settlement.settle(sessionCode(pkg(PaymentConfirmationStatus.CONFIRMED)));
+        @DisplayName("the scan marks it attended and takes no package session — completion does (phase_bs)")
+        void scanTakesNoPackageSession() {
+            QrCredential code = sessionCode(pkg(PaymentConfirmationStatus.CONFIRMED));
+            settlement.settle(code);
 
-            verify(clientPackageService).consumeSessionIfApplicable(PACKAGE_ID);
+            verify(clientPackageService, never()).consumeSessionIfApplicable(any());
+            org.assertj.core.api.Assertions.assertThat(code.getBooking().getAttendedAt()).isNotNull();
         }
 
         @Test

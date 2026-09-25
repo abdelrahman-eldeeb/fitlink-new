@@ -123,7 +123,7 @@ public final class QrDtos {
      *
      * @param source       PAYMENT (session, class, package) or MEMBERSHIP — says
      *                     which send endpoint {@code id} belongs to
-     * @param status       READY, NOT_SCANNED, SCANNER_NOT_BOOKED_ENTITY, or SENT
+     * @param status       READY, LATE_CANCELLATION, PAYEE_SUSPENDED, or SENT
      *                     on the reply to a send
      * @param readyToSend  status == READY; the server re-checks on send anyway
      * @param scannedByName who scanned the code — the booked coach or gym when
@@ -154,7 +154,13 @@ public final class QrDtos {
             String scannedByName,
             String paidAt,
             String coachStatus,
-            String gymStatus
+            String gymStatus,
+            /** The booking's / class place's lifecycle, or the package's /
+             *  membership's ACTIVE / EXPIRED — for admin to follow. */
+            String sourceStatus,
+            /** ADMIN_DECIDES (booking, class) or ON_PAYMENT (package,
+             *  membership: payable as soon as the payment is received). */
+            String payoutModel
     ) {}
 
     /**

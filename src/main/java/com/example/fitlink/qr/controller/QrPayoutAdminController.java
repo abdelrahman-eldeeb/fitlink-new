@@ -27,10 +27,15 @@ public class QrPayoutAdminController {
         return ResponseEntity.ok(payoutService.queue());
     }
 
+    /**
+     * {@code share}: COACH ("Send to coach"), GYM ("Send to gym"), or ALL (the
+     * default — both). Each share goes once; the server decides, not the button.
+     */
     @PostMapping("/payments/{paymentId}/send")
     public ResponseEntity<PayoutResponse> sendPayment(@PathVariable Long paymentId,
+                                                      @RequestParam(required = false) QrPayoutService.Share share,
                                                       @AuthenticationPrincipal AuthenticatedUser me) {
-        return ResponseEntity.ok(payoutService.sendPayment(paymentId, me.userId()));
+        return ResponseEntity.ok(payoutService.sendPayment(paymentId, me.userId(), share));
     }
 
     @PostMapping("/memberships/{membershipId}/send")

@@ -89,6 +89,7 @@ class ConcurrentSettlementTest {
     @Mock private PromoRedemptionService promoRedemptionService;
     @Mock private EarningsCreditService earningsCreditService;
     @Mock private com.example.fitlink.common.audit.AuditLog auditLog;
+    @Mock private FinancialLedgerService ledger;
     @InjectMocks private PaymentServiceImpl paymentService;
 
     private CoachProfile coach(Gym gym) {

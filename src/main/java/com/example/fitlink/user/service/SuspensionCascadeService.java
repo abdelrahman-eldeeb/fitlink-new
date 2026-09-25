@@ -181,12 +181,11 @@ public class SuspensionCascadeService {
         promoRedemptionService.providerCancelled(PromoContextType.BOOKING, booking.getId());
 
         // Package/membership-funded bookings never charged this specific
-        // session (a package session comes off only when the booking's code is
-        // scanned), so there's nothing to refund - cancelling it is already the
-        // full "return". A code scanned early, before the start, already took
-        // its session: that one is handed back.
+        // session (a package session comes off only when a scanned session is
+        // completed), so there's nothing to refund - cancelling it is already
+        // the full "return". One that did take its session gets it back.
         if (booking.getClientPackage() != null) {
-            clientPackageService.returnSessionIfScanned(booking);
+            clientPackageService.returnSessionIfTaken(booking);
         }
         if (booking.getClientPackage() == null && booking.getClientMembership() == null) {
             // Refund what was actually paid, by reversing the payment itself.

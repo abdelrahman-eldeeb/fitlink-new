@@ -170,18 +170,26 @@ public class AdminBookingService {
                 booking.setStatus(BookingStatus.COMPLETED);
                 booking.setCompletedAt(now);
                 booking.setCompletedBy(ADMIN);
+                // Completed + scanned is what takes a package session (phase_bs),
+                // whoever completes it; once per booking, so re-completing after a
+                // reopen takes nothing more.
+                if (!booking.isExternal()) clientPackageService.takeSessionForCompletedBooking(booking);
             }
             case ATTENDED -> {
                 booking.setStatus(BookingStatus.CONFIRMED);
                 if (booking.getAttendedAt() == null) booking.setAttendedAt(now);
                 booking.setCompletedAt(null);
                 booking.setCompletedBy(null);
+                // Reopened: the session completion took goes back, and the live
+                // booking reserves it again.
+                if (current == COMPLETED) clientPackageService.returnSessionIfTaken(booking);
             }
             case UPCOMING, ACTIVE -> {
                 booking.setStatus(BookingStatus.CONFIRMED);
                 booking.setAttendedAt(null);
                 booking.setCompletedAt(null);
                 booking.setCompletedBy(null);
+                if (current == COMPLETED) clientPackageService.returnSessionIfTaken(booking);
             }
         }
         bookingRepository.saveAndFlush(booking);
@@ -232,7 +240,7 @@ public class AdminBookingService {
             booking.setPackageSessionForfeited(false);
             sessionBack = true;
         } else if (booking.getClientPackage() != null) {
-            sessionBack = clientPackageService.returnSessionIfScanned(booking);
+            sessionBack = clientPackageService.returnSessionIfTaken(booking);
         }
         promoRedemptionService.providerCancelled(PromoContextType.BOOKING, booking.getId());
 
@@ -295,13 +303,16 @@ public class AdminBookingService {
         // package to forfeit.
         if (booking.isExternal()) return;
 
-        // A package booking that was never scanned has been holding a session
+        // A package booking that has not taken its session has been holding one
         // (countConfirmedByClientPackageId), which would come back by itself the
         // moment the booking stops being CONFIRMED. A no-show forfeits it
-        // instead; only the admin's refund returns it.
+        // instead (the existing no-show rule, kept by the 2026-09-25 brief);
+        // only the admin's refund returns it. One that already took its session
+        // (a completed booking an admin now calls a no-show) takes no second.
         ClientPackage pkg = booking.getClientPackage();
         if (pkg != null && pkg.getSessionsRemaining() != null
-                && !credentialRepository.existsUsedByBookingId(booking.getId())) {
+                && booking.getPackageSessionUsedAt() == null
+                && !Boolean.TRUE.equals(booking.getPackageSessionForfeited())) {
             clientPackageService.consumeSessionIfApplicable(pkg.getId());
             booking.setPackageSessionForfeited(true);
         }
@@ -339,12 +350,12 @@ public class AdminBookingService {
             if (slotCapacityService.isFull(booking.getAvailabilitySlot())) {
                 throw new ConflictException("This session's seat has been taken since it was cancelled.");
             }
-            // An unscanned package booking going live starts reserving a session again.
+            // A package booking that took no session, going live, starts reserving one again.
             if (to.isLive() && booking.getClientPackage() != null
-                    && !credentialRepository.existsUsedByBookingId(booking.getId())) {
+                    && booking.getPackageSessionUsedAt() == null) {
                 ClientPackage pkg = booking.getClientPackage();
                 if (pkg.getSessionsRemaining() != null
-                        && pkg.getSessionsRemaining() - bookingRepository.countConfirmedByClientPackageId(pkg.getId()) <= 0) {
+                        && pkg.getSessionsRemaining() - clientPackageService.reservedSessions(pkg.getId()) <= 0) {
                     throw new ConflictException("The client's package has no session left to hold for this booking.");
                 }
             }
@@ -400,7 +411,7 @@ public class AdminBookingService {
     private boolean refundable(Booking b) {
         if (Boolean.TRUE.equals(b.getPackageSessionForfeited())) return true;
         if (b.getClientPackage() != null && b.getClientPackage().getSessionsRemaining() != null
-                && credentialRepository.existsUsedByBookingId(b.getId())) return true;
+                && b.getPackageSessionUsedAt() != null) return true;
         return paymentRepository.findByBookingId(b.getId()).map(AdminBookingService::carried)
                 .orElse(BigDecimal.ZERO).signum() > 0;
     }

@@ -63,7 +63,7 @@ public class PenaltyServiceImpl implements PenaltyService {
     private final CoachProfileRepository coachProfileRepository;
     private final GymRepository gymRepository;
     private final NotificationService notificationService;
-    private final com.example.fitlink.qr.repository.QrCredentialRepository qrCredentialRepository;
+    private final com.example.fitlink.booking.repository.BookingRepository bookingRepository;
 
     @Override
     @Transactional
@@ -213,12 +213,14 @@ public class PenaltyServiceImpl implements PenaltyService {
                 && pkg.getCoachPackage().getPackageType() == PackageType.SESSION_COUNT;
 
         if (sessionCountPackage) {
-            // A session comes off a package only when the booking's code is
-            // scanned (owner decision 2026-09-12). Unscanned, nothing was taken
-            // and no money was paid for it, so there is nothing to hand back.
-            if (!qrCredentialRepository.existsUsedByBookingId(booking.getId())) return;
+            // A session comes off a package when a scanned session is completed
+            // (phase_bs). If this completion took nothing, there is nothing to
+            // hand back. The release is claimed, so it happens once.
+            if (booking.getPackageSessionUsedAt() == null
+                    || bookingRepository.releasePackageSession(booking.getId()) == 0) return;
+            booking.setPackageSessionUsedAt(null);
 
-            // Hand the session back rather than money: the scan took a credit
+            // Hand the session back rather than money: completion took a credit
             // the client never got the benefit of. Capped at what they bought.
             pkg.returnOneSession();
             clientPackageRepository.save(pkg);

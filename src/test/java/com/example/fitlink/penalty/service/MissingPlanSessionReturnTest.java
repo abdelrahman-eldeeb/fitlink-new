@@ -11,7 +11,6 @@ import com.example.fitlink.pkg.model.ClientPackage;
 import com.example.fitlink.pkg.model.CoachPackage;
 import com.example.fitlink.pkg.model.PackageType;
 import com.example.fitlink.pkg.repository.ClientPackageRepository;
-import com.example.fitlink.qr.repository.QrCredentialRepository;
 import com.example.fitlink.sessiontype.service.SessionPricingResolver;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
@@ -42,18 +41,15 @@ import static org.mockito.Mockito.when;
 
 /**
  * An online package session with no workout plan hands its session back — but
- * only one a scan actually took.
+ * only one its completion actually took.
  *
- * <h2>Why the guard exists (owner decision, 2026-09-12)</h2>
- * Completion used to take the package session and this gave it back, so the
- * pair netted to zero. Completion no longer takes one; the booking's own scan
- * does. A plan-less session completed unscanned has taken nothing, and handing
- * a session back then would mint one — hidden by the purchased-count cap until
- * the package had been used, which is why nothing would have noticed.
- *
- * <p><b>Verified able to fail.</b> Deleting the {@code existsUsedByBookingId}
- * guard from {@code chargeCoachForMissingOnlinePlan} fails
- * {@code unscannedHandsNothingBack}. Done once, 2026-09-14.
+ * <h2>Why the guard exists (phase_bs, owner brief 2026-09-25)</h2>
+ * Completing a scanned session takes the package session
+ * (bookings.package_session_used_at); this runs right after and gives it back,
+ * so the pair nets to zero. A plan-less session completed unscanned took
+ * nothing, and handing a session back then would mint one — hidden by the
+ * purchased-count cap until the package had been used. The release is claimed
+ * (BookingRepository.releasePackageSession), so it happens once.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -72,7 +68,7 @@ class MissingPlanSessionReturnTest {
     @Mock private CoachProfileRepository coachProfileRepository;
     @Mock private GymRepository gymRepository;
     @Mock private NotificationService notificationService;
-    @Mock private QrCredentialRepository qrCredentialRepository;
+    @Mock private com.example.fitlink.booking.repository.BookingRepository bookingRepository;
     @InjectMocks private PenaltyServiceImpl penaltyService;
 
     @BeforeEach
@@ -97,8 +93,18 @@ class MissingPlanSessionReturnTest {
                 .build();
     }
 
+    /** Whether completion took this booking's session. */
+    private boolean taken;
+
     private void scanned(boolean scanned) {
-        when(qrCredentialRepository.existsUsedByBookingId(BOOKING_ID)).thenReturn(scanned);
+        taken = scanned;
+        when(bookingRepository.releasePackageSession(BOOKING_ID)).thenReturn(scanned ? 1 : 0);
+    }
+
+    private Booking completed(ClientPackage pkg) {
+        Booking b = onlineSession(pkg);
+        if (taken) b.setPackageSessionUsedAt(java.time.LocalDateTime.now());
+        return b;
     }
 
     @Test
@@ -107,7 +113,7 @@ class MissingPlanSessionReturnTest {
         scanned(false);
         ClientPackage pkg = sessionPackage(2);
 
-        penaltyService.chargeCoachForMissingOnlinePlan(onlineSession(pkg));
+        penaltyService.chargeCoachForMissingOnlinePlan(completed(pkg));
 
         assertThat(pkg.getSessionsRemaining()).isEqualTo(2);
         verify(clientPackageRepository, never()).save(any());
@@ -118,12 +124,12 @@ class MissingPlanSessionReturnTest {
     }
 
     @Test
-    @DisplayName("completed after its scan: the session the scan took comes back")
+    @DisplayName("completed after its scan: the session completion took comes back")
     void scannedHandsTheSessionBack() {
         scanned(true);
         ClientPackage pkg = sessionPackage(2);
 
-        penaltyService.chargeCoachForMissingOnlinePlan(onlineSession(pkg));
+        penaltyService.chargeCoachForMissingOnlinePlan(completed(pkg));
 
         assertThat(pkg.getSessionsRemaining()).isEqualTo(3);
         verify(clientPackageRepository).save(pkg);
@@ -136,7 +142,7 @@ class MissingPlanSessionReturnTest {
         scanned(true);
         ClientPackage pkg = sessionPackage(PURCHASED);
 
-        penaltyService.chargeCoachForMissingOnlinePlan(onlineSession(pkg));
+        penaltyService.chargeCoachForMissingOnlinePlan(completed(pkg));
 
         assertThat(pkg.getSessionsRemaining()).isEqualTo(PURCHASED);
     }

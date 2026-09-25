@@ -12,23 +12,26 @@ package com.example.fitlink.loyalty.service;
  */
 public interface LoyaltyPointsService {
 
+    // Each returns the points actually awarded: 0 for a suspended client, who
+    // earns nothing (owner rule 2026-09-18). Values: fitlink.loyalty.points.*.
+
     /** US-48 — a session, awarded when its QR is scanned. Covers a package- or
      *  membership-funded session too: attending is attending, however it was
      *  paid for. */
-    void awardForCompletedBooking(Long clientProfileId);
+    int awardForCompletedBooking(Long clientProfileId);
 
     /** US-48 — a gym class, awarded when its QR is scanned. */
-    void awardForAttendedClass(Long clientProfileId);
+    int awardForAttendedClass(Long clientProfileId);
 
     /** A package purchase, awarded on the scan that settles it. */
-    void awardForPackagePurchase(Long clientProfileId);
+    int awardForPackagePurchase(Long clientProfileId);
 
     /** A membership purchase, awarded on the first entry scan — the point at
      *  which the membership has actually been used for something. */
-    void awardForMembershipPurchase(Long clientProfileId);
+    int awardForMembershipPurchase(Long clientProfileId);
 
     /** One walk through the door on a membership, awarded per scanned entry.
      *  The only award that can fire repeatedly for one purchase, because it is
      *  the only one paying for a repeated act. */
-    void awardForGymEntry(Long clientProfileId);
+    int awardForGymEntry(Long clientProfileId);
 }

@@ -8,7 +8,8 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.List;
 
-public interface ClientPackageRepository extends JpaRepository<ClientPackage, Long> {
+public interface ClientPackageRepository extends JpaRepository<ClientPackage, Long>,
+        org.springframework.data.jpa.repository.JpaSpecificationExecutor<ClientPackage> {
 
     @Query("SELECT p FROM ClientPackage p WHERE p.client.id = :clientId ORDER BY p.purchasedAt DESC")
     List<ClientPackage> findByClientId(@Param("clientId") Long clientId);

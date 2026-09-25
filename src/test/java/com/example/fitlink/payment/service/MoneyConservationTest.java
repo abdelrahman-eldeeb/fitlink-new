@@ -66,6 +66,7 @@ class MoneyConservationTest {
     @Mock private PromoRedemptionService promoRedemptionService;
     @Mock private EarningsCreditService earningsCreditService;
     @Mock private com.example.fitlink.common.audit.AuditLog auditLog;
+    @Mock private FinancialLedgerService ledger;
     @InjectMocks private PaymentServiceImpl paymentService;
 
     private static final Gym GYM = Gym.builder().id(5L).creditBalance(BigDecimal.ZERO).build();

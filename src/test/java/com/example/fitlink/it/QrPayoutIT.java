@@ -41,9 +41,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Admin's Send money, over HTTP against Postgres.
  *
- * <p>The rule under test (owner decision 2026-09-16): the client's card money
- * sits in admin credit; a scan through the app by the booked coach or gym does
- * not move it but makes it sendable; admin sends it, once, on the stored split.
+ * <p>The rule under test (owner decisions 2026-09-16, revised 2026-09-25): the
+ * client's card money sits in admin credit and nothing but admin moves it. A
+ * scan moves nothing and no longer gates the send — admin follows the booking's
+ * lifecycle and sends whenever they judge it due, once, on the stored split,
+ * share by share if they choose.
  * Every refusal is asserted to have moved nothing — a refused send that still
  * paid somebody would be the worst failure this feature could have.
  */
@@ -172,33 +174,63 @@ class QrPayoutIT extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("not scanned: listed as NOT_SCANNED, and sending is refused with nothing moved")
-    void unscannedCannotBeSent() {
-        assertThat(queue(admin).body()).contains("\"status\":\"NOT_SCANNED\"").contains("\"readyToSend\":false");
-
-        assertThat(sendPayment(admin, session.paymentId()).status()).isEqualTo(409);
+    @DisplayName("paid but not scanned: nothing moves by itself, and admin may send whenever (no scan gate)")
+    void unscannedIsSendableByAdmin() {
+        assertThat(queue(admin).body()).contains("\"status\":\"READY\"").contains("\"readyToSend\":true")
+                .contains("\"sourceStatus\":\"UPCOMING\"").contains("\"payoutModel\":\"ADMIN_DECIDES\"");
         assertNothingMoved();
+
+        assertThat(sendPayment(admin, session.paymentId()).status()).isEqualTo(200);
+        assertThat(fixtures.coachBalance(coachId)).isEqualByComparingTo("210.00");
+        assertThat(gymBalance()).isEqualByComparingTo("90.00");
     }
 
     @Test
-    @DisplayName("scanned by the wrong gym or coach: refused at the scanner, so still not sendable")
-    void wrongScannerDoesNotMakeItSendable() {
-        assertThat(scan(fixtures.tokenForGymManager(fixtures.gym())).body()).contains("NOT_AUTHORIZED");
-        assertThat(scan(fixtures.tokenForCoach(fixtures.coach())).body()).contains("NOT_AUTHORIZED");
+    @DisplayName("Send to coach, then Send to gym: each share once, each its own ledger row")
+    void sharesSentSeparately() {
+        String url = "/api/admin/payouts/payments/" + session.paymentId() + "/send?share=";
+        assertThat(post(url + "COACH", admin, null, "{}").status()).isEqualTo(200);
+        assertThat(fixtures.coachBalance(coachId)).isEqualByComparingTo("210.00");
+        assertThat(gymBalance()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(post(url + "COACH", admin, null, "{}").status()).as("coach twice").isEqualTo(409);
 
-        assertThat(queue(admin).body()).contains("\"status\":\"NOT_SCANNED\"");
-        assertThat(sendPayment(admin, session.paymentId()).status()).isEqualTo(409);
-        assertNothingMoved();
+        assertThat(post(url + "GYM", admin, null, "{}").status()).isEqualTo(200);
+        assertThat(gymBalance()).isEqualByComparingTo("90.00");
+        assertThat(post(url + "GYM", admin, null, "{}").status()).as("gym twice").isEqualTo(409);
+        assertThat(settlement()).isEqualTo("RELEASED");
+        assertThat(fixtures.platformBalance()).isEqualByComparingTo(BigDecimal.ZERO);
+
+        List<java.util.Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT type, amount, coach_profile_id, gym_id, initiated_by_user_id, booking_id, reference "
+                        + "FROM financial_transactions WHERE payment_id = ? AND type <> 'CLIENT_PAYMENT' ORDER BY id",
+                session.paymentId());
+        assertThat(rows).hasSize(2);
+        assertThat(rows.get(0).get("type")).isEqualTo("COACH_PAYOUT");
+        assertThat((BigDecimal) rows.get(0).get("amount")).isEqualByComparingTo("210.00");
+        assertThat(rows.get(1).get("type")).isEqualTo("GYM_PAYOUT");
+        assertThat(((Number) rows.get(1).get("gym_id")).longValue()).isEqualTo(gymId);
+        for (var r : rows) {
+            assertThat(r.get("initiated_by_user_id")).as("the admin who sent it").isNotNull();
+            assertThat(((Number) r.get("booking_id")).longValue()).isEqualTo(session.bookingId());
+        }
     }
 
     @Test
-    @DisplayName("a scan by somebody who has since stopped being a party does not let admin send")
-    void scannerNoLongerAPartyIsRefused() {
-        scan(fixtures.tokenForGymManager(gymId));
-        // The coach leaves the gym after the gym scanned.
-        jdbc.update("UPDATE coach_profiles SET affiliated_gym_id = NULL, is_independent = true WHERE id = ?", coachId);
+    @DisplayName("the database itself refuses a second payout row for the same share")
+    void databaseRefusesADuplicatePayout() {
+        assertThat(sendPayment(admin, session.paymentId()).status()).isEqualTo(200);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO financial_transactions (type, source_type, amount, reason, payment_id, coach_profile_id, reference) "
+                        + "VALUES ('COACH_PAYOUT', 'BOOKING', 210.00, 'ADMIN_SEND', ?, ?, 'PO-DUPLICATE-TEST')",
+                session.paymentId(), coachId))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
 
-        assertThat(queue(admin).body()).contains("\"status\":\"SCANNER_NOT_BOOKED_ENTITY\"");
+    @Test
+    @DisplayName("a booking an admin cancelled is still never sent — it is refunded from Bookings")
+    void adminCancelledIsNotSendable() {
+        jdbc.update("UPDATE bookings SET status = 'CANCELLED', cancelled_by = 'ADMIN', cancelled_at = now() WHERE id = ?",
+                session.bookingId());
         assertThat(sendPayment(admin, session.paymentId()).status()).isEqualTo(409);
         assertNothingMoved();
     }
@@ -234,17 +266,17 @@ class QrPayoutIT extends IntegrationTestBase {
     // ── the payee's view: what is waiting for me ────────────────────────────
 
     @Test
-    @DisplayName("payee view: before the scan the coach and gym each see their own share as NOT_SCANNED")
+    @DisplayName("payee view: before the scan the coach and gym each see their own share, waiting on admin")
     void payeesSeeUnscannedShare() {
         HttpReply coach = coachWaiting(fixtures.tokenForCoach(coachId));
         assertThat(coach.status()).as(coach.body()).isEqualTo(200);
         assertThat(coach.body()).contains("\"id\":" + session.paymentId())
-                .contains("\"amount\":210.00").contains("\"status\":\"NOT_SCANNED\"")
+                .contains("\"amount\":210.00").contains("\"status\":\"READY\"")
                 .doesNotContain("90.00");
 
         HttpReply gym = gymWaiting(fixtures.tokenForGymManager(gymId));
         assertThat(gym.status()).as(gym.body()).isEqualTo(200);
-        assertThat(gym.body()).contains("\"amount\":90.00").contains("\"status\":\"NOT_SCANNED\"")
+        assertThat(gym.body()).contains("\"amount\":90.00").contains("\"status\":\"READY\"")
                 .doesNotContain("210.00");
     }
 
@@ -349,7 +381,7 @@ class QrPayoutIT extends IntegrationTestBase {
         assertThat(coachRow).as("the coach's list").isNotNull();
         assertThat(coachRow.get("purpose").asText()).isEqualTo("CLASS");
         assertThat(coachRow.get("amount").decimalValue()).isEqualByComparingTo("40.00");
-        assertThat(coachRow.get("status").asText()).isEqualTo("NOT_SCANNED");
+        assertThat(coachRow.get("status").asText()).isEqualTo("READY");
         JsonNode gymRow = rowFor(gymWaiting(gym), c.paymentId());
         assertThat(gymRow).as("the gym's list").isNotNull();
         assertThat(gymRow.get("amount").decimalValue()).isEqualByComparingTo("60.00");
@@ -522,11 +554,9 @@ class QrPayoutIT extends IntegrationTestBase {
         String gym = fixtures.tokenForGymManager(gymId);
         String url = "/api/admin/payouts/memberships/" + m.id() + "/send";
 
-        assertThat(post(url, admin, null, "{}").status()).as("not scanned yet").isEqualTo(409);
-
-        assertThat(post("/api/qr/verify", gym, null, "{\"token\":\"" + m.entryPayload() + "\"}").body())
-                .contains("\"status\":\"VALID\"");
-        assertThat(gymBalance()).as("the scan moves nothing").isEqualByComparingTo(BigDecimal.ZERO);
+        // Payable on payment (2026-09-25): no entry scan needed first.
+        assertThat(queue(admin).body()).contains("\"payoutModel\":\"ON_PAYMENT\"");
+        assertThat(gymBalance()).as("nothing moves by itself").isEqualByComparingTo(BigDecimal.ZERO);
 
         HttpReply sent = post(url, admin, null, "{}");
         assertThat(sent.status()).as(sent.body()).isEqualTo(200);
@@ -534,17 +564,26 @@ class QrPayoutIT extends IntegrationTestBase {
         assertThat(fixtures.platformBalance()).isEqualByComparingTo(PRICE);   // the session is still held
         assertThat(post(url, admin, null, "{}").status()).isEqualTo(409);
         assertThat(gymBalance()).isEqualByComparingTo("500.00");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM financial_transactions WHERE client_membership_id = ? "
+                + "AND type = 'GYM_PAYOUT'", Long.class, m.id())).isEqualTo(1L);
+
+        // The entry scan afterwards is loyalty and check-in only.
+        assertThat(post("/api/qr/verify", gym, null, "{\"token\":\"" + m.entryPayload() + "\"}").body())
+                .contains("\"status\":\"VALID\"");
+        assertThat(gymBalance()).isEqualByComparingTo("500.00");
     }
 
     @Test
-    @DisplayName("membership: a coach cannot make a gym membership sendable")
+    @DisplayName("membership: a coach cannot scan a gym's entry pass, and only admin can send the fee")
     void membershipScannedByCoachIsNotSendable() {
         HeldMembership m = heldMembership(new BigDecimal("500.00"));
 
         assertThat(post("/api/qr/verify", fixtures.tokenForCoach(coachId), null,
                 "{\"token\":\"" + m.entryPayload() + "\"}").body()).contains("NOT_AUTHORIZED");
-        assertThat(post("/api/admin/payouts/memberships/" + m.id() + "/send", admin, null, "{}").status())
-                .isEqualTo(409);
+        for (String bearer : List.of(fixtures.tokenForCoach(coachId), fixtures.tokenForGymManager(gymId))) {
+            assertThat(post("/api/admin/payouts/memberships/" + m.id() + "/send", bearer, null, "{}").status())
+                    .isEqualTo(403);
+        }
         assertThat(gymBalance()).isEqualByComparingTo(BigDecimal.ZERO);
     }
 

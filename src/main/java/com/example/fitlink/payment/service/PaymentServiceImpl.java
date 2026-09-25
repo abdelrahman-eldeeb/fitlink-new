@@ -8,6 +8,7 @@ import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.payment.dto.PaymentDtos.PaymentResponse;
+import com.example.fitlink.payment.model.FinancialTransactionType;
 import com.example.fitlink.payment.model.Payment;
 import com.example.fitlink.payment.model.PaymentPurpose;
 import com.example.fitlink.payment.model.PaymentStatus;
@@ -59,6 +60,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final EarningsCreditService earningsCreditService;
     private final com.example.fitlink.user.repository.CoachProfileRepository coachProfileRepository;
     private final AuditLog auditLog;
+    private final FinancialLedgerService ledger;
 
     @Override
     @Transactional
@@ -92,6 +94,7 @@ public class PaymentServiceImpl implements PaymentService {
                 .releasedAt(settlement == SettlementStatus.RELEASED ? LocalDateTime.now() : null)
                 .build());
 
+        ledger.clientPayment(payment, booking.getPaymentMethod() == null ? null : booking.getPaymentMethod().name());
         settleOrHold(payment, booking.getCoach(), null, REASON_SESSION);
     }
 
@@ -146,6 +149,8 @@ public class PaymentServiceImpl implements PaymentService {
         // takes all of it, an affiliated one's takes their share while the
         // gym's takes the cut. Unless it is held, in which case none of them
         // see it until the QR is scanned.
+        ledger.clientPayment(payment,
+                clientPackage.getPaymentMethod() == null ? null : clientPackage.getPaymentMethod().name());
         settleOrHold(payment, clientPackage.getCoach(), null, REASON_PACKAGE);
     }
 
@@ -188,6 +193,8 @@ public class PaymentServiceImpl implements PaymentService {
         // Both halves land, and the gym is the schedule's own gym rather than
         // the coach's affiliation — a class is the gym's even when the coach
         // staffed onto it belongs somewhere else.
+        ledger.clientPayment(payment,
+                registration.getPaymentMethod() == null ? null : registration.getPaymentMethod().name());
         settleOrHold(payment, registration.getClassSchedule().getCoachProfile(),
                 registration.getClassSchedule().getGym(), REASON_CLASS);
     }
@@ -451,6 +458,13 @@ public class PaymentServiceImpl implements PaymentService {
         BigDecimal stillHeld = heldRemainder(payment);
         earningsCreditService.debitPlatform(stillHeld, REASON_RELEASE);
         payOut(payment, coach, gym, REASON_RELEASE);
+        Gym payeeGym = gym != null ? gym : coach == null ? null : coach.getAffiliatedGym();
+        if (coach != null) {
+            ledger.payout(payment, FinancialTransactionType.COACH_PAYOUT, payment.getCoachPayoutAmount(), coach, null);
+        }
+        if (payeeGym != null) {
+            ledger.payout(payment, FinancialTransactionType.GYM_PAYOUT, payment.getGymPayoutAmount(), null, payeeGym);
+        }
         auditLog.record("payment.escrow.released",
                 "paymentId", payment.getId(), "amount", stillHeld,
                 "coachProfileId", coach == null ? null : coach.getId());
@@ -474,6 +488,7 @@ public class PaymentServiceImpl implements PaymentService {
             BigDecimal share = nullToZero(payment.getCoachPayoutAmount());
             earningsCreditService.debitPlatform(share, REASON_RELEASE);
             earningsCreditService.creditCoach(coach, share, REASON_RELEASE);
+            if (coach != null) ledger.payout(payment, FinancialTransactionType.COACH_PAYOUT, share, coach, null);
             sent = sent.add(share);
         }
         if (sendGym && paymentRepository.claimGymShareForRelease(payment.getId(), now) == 1) {
@@ -481,8 +496,9 @@ public class PaymentServiceImpl implements PaymentService {
             BigDecimal share = nullToZero(payment.getGymPayoutAmount());
             earningsCreditService.debitPlatform(share, REASON_RELEASE);
             // Gym-led: the class's own gym. Coach-led: the coach's affiliation.
-            earningsCreditService.creditGym(gym != null ? gym : coach == null ? null : coach.getAffiliatedGym(),
-                    share, REASON_RELEASE);
+            Gym payeeGym = gym != null ? gym : coach == null ? null : coach.getAffiliatedGym();
+            earningsCreditService.creditGym(payeeGym, share, REASON_RELEASE);
+            if (payeeGym != null) ledger.payout(payment, FinancialTransactionType.GYM_PAYOUT, share, null, payeeGym);
             sent = sent.add(share);
         }
         if (sent.signum() <= 0) return BigDecimal.ZERO;
@@ -608,6 +624,7 @@ public class PaymentServiceImpl implements PaymentService {
             earningsCreditService.debitCoach(coach, coachShare, reason);
             earningsCreditService.debitGym(gym, gymShare, reason);
         }
+        ledger.refund(payment, clientRefund, coachShare, gymShare, coach, gym);
         auditLog.record("payment.refunded",
                 "paymentId", payment.getId(), "clientRefund", clientRefund,
                 "percentage", percentage, "reason", reason,

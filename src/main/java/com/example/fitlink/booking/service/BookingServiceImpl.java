@@ -454,10 +454,10 @@ public class BookingServiceImpl implements BookingService {
         // US-16b — package-paid bookings go through the coach's return/consume
         // decision instead of Phase 3's automatic penalty charge.
         if (booking.getClientPackage() != null) {
-            // A code scanned early already took this session. Cancelling hands it
-            // back first (owner decision 2026-09-14), so the coach's late-cancel
-            // decision starts from an intact package and CONSUME takes exactly one.
-            clientPackageService.returnSessionIfScanned(booking);
+            // A live booking never took its session — only completion takes one
+            // (phase_bs) — so this normally returns nothing; it is the guard that
+            // the coach's late-cancel CONSUME starts from an intact package.
+            clientPackageService.returnSessionIfTaken(booking);
             packageCancellationService.createPendingDecisionIfApplicable(booking);
         } else {
             // Paid up front (card or credit): the refund is the payment itself —
@@ -704,10 +704,11 @@ public class BookingServiceImpl implements BookingService {
         booking.setCompletedAt(LocalDateTime.now());
         Booking saved = bookingRepository.save(booking);
 
-        // Completing no longer takes a package session. A session comes off a
-        // package only when a code is scanned (owner decision 2026-09-12) — for
-        // a booking, its own code, in QrSettlementService.settleSession. One
-        // completed unscanned simply stops reserving its credit.
+        // Completing a scanned session is what takes a session-count package's
+        // session (phase_bs, owner brief 2026-09-25: scan + completion, never
+        // the scan alone, never the booking). Once per booking, whoever calls.
+        // Before the missing-plan check below, which hands it back.
+        clientPackageService.takeSessionForCompletedBooking(saved);
 
         // A plan-less online session hands its session back, but only one the
         // scan actually took — see chargeCoachForMissingOnlinePlan. Once per
@@ -742,7 +743,7 @@ public class BookingServiceImpl implements BookingService {
      */
     private void refundForCoachCancellation(Booking booking) {
         if (booking.getClientPackage() != null) {
-            clientPackageService.returnSessionIfScanned(booking);
+            clientPackageService.returnSessionIfTaken(booking);
             return;
         }
         if (booking.getClientMembership() != null) return;

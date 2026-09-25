@@ -263,8 +263,12 @@ class SuspendedPackageWorkCarriesOnIT extends IntegrationTestBase {
         assertThat(reply.status()).as(reply.body()).isEqualTo(200);
         assertThat(reply.body()).contains("\"status\":\"VALID\"").contains("\"purpose\":\"SESSION\"");
         assertThat(credentialStatus(code)).isEqualTo("USED");
+        // The scan marks it attended and takes nothing (phase_bs): the session
+        // comes off when the coach completes it, once reinstated.
         assertThat(jdbc.queryForObject("SELECT sessions_remaining FROM client_packages WHERE id = ?",
-                Integer.class, clientPackage)).isEqualTo(remaining - 1);
+                Integer.class, clientPackage)).isEqualTo(remaining);
+        assertThat(jdbc.queryForObject("SELECT attended_at IS NOT NULL FROM bookings WHERE id = ?",
+                Boolean.class, fromPackage)).isTrue();
 
         // The cash one was cancelled by the cascade: refused, whatever the reason.
         assertThat(scan(token, payloadOf(oneOffCode)).body()).doesNotContain("\"status\":\"VALID\"");
@@ -326,7 +330,7 @@ class SuspendedPackageWorkCarriesOnIT extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("a session booked before the package expired still redeems, and takes the session it reserved")
+    @DisplayName("a session booked before the package expired still redeems, and its completion takes the session it reserved")
     void sessionBookedInTimeSurvivesThePackageExpiring() {
         Long gym = fixtures.gym();
         Long coach = fixtures.coach();
@@ -347,7 +351,11 @@ class SuspendedPackageWorkCarriesOnIT extends IntegrationTestBase {
                 .contains("\"status\":\"VALID\"");
         assertThat(credentialStatus(code)).isEqualTo("USED");
         assertThat(jdbc.queryForObject("SELECT sessions_remaining FROM client_packages WHERE id = ?",
-                Integer.class, clientPackage)).as("and takes the session it had reserved").isEqualTo(3);
+                Integer.class, clientPackage)).as("the scan takes nothing").isEqualTo(4);
+        assertThat(patch("/api/bookings/" + booking + "/complete", fixtures.tokenForCoach(coach), null).status())
+                .isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT sessions_remaining FROM client_packages WHERE id = ?",
+                Integer.class, clientPackage)).as("completion takes the session it had reserved").isEqualTo(3);
 
         // What the expiry does stop: taking another one on the same package.
         assertThat(post("/api/users/" + clientUser(client) + "/packages/" + clientPackage + "/pass",

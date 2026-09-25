@@ -110,6 +110,13 @@ public class Booking {
     @Builder.Default
     private Boolean packageSessionForfeited = false;
 
+    /** When a session-count package lost the session this booking used —
+     *  at the coach's completion of a scanned session (phase_bs, owner brief
+     *  2026-09-25). Null while nothing was taken; cleared when it is handed
+     *  back. Set only by BookingRepository.claimPackageSession. */
+    @Column(name = "package_session_used_at")
+    private LocalDateTime packageSessionUsedAt;
+
     /** Admin's manual refund of a CANCELLED or NO_SHOW booking (owner decision
      *  2026-09-23: neither refunds by itself). Once only. */
     @Column(name = "admin_refunded_at")

@@ -39,6 +39,7 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
     private final NotificationService        notificationService;
     private final LoyaltyPointsService       loyaltyPointsService;
     private final EarningsCreditService      earningsCreditService;
+    private final com.example.fitlink.payment.service.FinancialLedgerService ledger;
     private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
     private final com.example.fitlink.auth.web.ClientContact clientContact;
 
@@ -118,6 +119,7 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
             saved.setSettlementStatus(com.example.fitlink.payment.model.SettlementStatus.HELD);
             saved = clientMembershipRepository.save(saved);
             earningsCreditService.creditPlatform(saved.getPricePaid(), REASON_MEMBERSHIP);
+            ledger.membershipPayment(saved);
             notificationService.notify(client.getUser().getId(), "Membership added",
                     "\"" + tier.getName() + "\" at " + tier.getGym().getBusinessName()
                             + " is now in My Memberships, valid until "
@@ -145,6 +147,7 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
         // The notes are in hand, so the fee becomes the gym's now — the same
         // full amount a card purchase credits at the point of sale.
         earningsCreditService.creditGym(saved.getGym(), saved.getPricePaid(), REASON_MEMBERSHIP);
+        ledger.membershipPayment(saved);
 
         notificationService.notify(saved.getClient().getUser().getId(), "Membership activated",
                 "Your cash payment for \"" + saved.getMembershipTier().getName()

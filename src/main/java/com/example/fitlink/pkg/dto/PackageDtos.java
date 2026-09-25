@@ -93,7 +93,15 @@ public final class PackageDtos {
             Long clientProfileId,
             String clientName,
             /** Whether this purchase entitles the client to request diet plans. */
-            Boolean includesDietPlan
+            Boolean includesDietPlan,
+            /** Session-count only (null for time-based): what was bought, what
+             *  completed sessions took, what is booked or waiting for the coach,
+             *  and what is not yet used. sessionsRemaining above stays "left to
+             *  book" = sessionsLeft - sessionsReserved. */
+            Integer sessionsPurchased,
+            Integer sessionsUsed,
+            Integer sessionsReserved,
+            Integer sessionsLeft
     ) {}
 
     public record AssignPackageCoachRequest(Long coachPackageId) {}
@@ -128,5 +136,55 @@ public final class PackageDtos {
             String clientName,
             String decision,
             LocalDateTime createdAt
+    ) {}
+
+    /** A walk-in on a package pass (phase_bs). */
+    public record PackageVisitResponse(
+            Long id,
+            Long clientPackageId,
+            String packageName,
+            String packageType,
+            Long clientProfileId,
+            String clientName,
+            /** ATTENDED | COMPLETED | CANCELLED */
+            String status,
+            java.time.LocalDateTime attendedAt,
+            java.time.LocalDateTime completedAt,
+            Boolean sessionUsed,
+            Integer pointsAwarded,
+            /** Session-count package, still ATTENDED: the coach can complete it. */
+            Boolean awaitingCompletion
+    ) {}
+
+    /** One line of a package's history: a booked session or a walk-in. */
+    public record PackageUsageEntry(
+            /** BOOKING | VISIT */
+            String kind,
+            Long id,
+            java.time.LocalDateTime at,
+            /** Booking: its lifecycle (UPCOMING … COMPLETED, CANCELLED, NO_SHOW).
+             *  Visit: ATTENDED | COMPLETED | CANCELLED. */
+            String status,
+            Boolean attended,
+            Boolean sessionUsed,
+            Integer pointsAwarded
+    ) {}
+
+    /** What the client sees about one package's use (brief §40). */
+    public record PackageUsageResponse(
+            Long clientPackageId,
+            String packageName,
+            String packageType,
+            java.time.LocalDateTime startsAt,
+            java.time.LocalDateTime expiresAt,
+            /** Whole days left, time-based or with an expiry; null otherwise. */
+            Long daysLeft,
+            Integer sessionsPurchased,
+            Integer sessionsUsed,
+            Integer sessionsLeft,
+            Integer sessionsReserved,
+            Integer sessionsAttended,
+            Integer pointsFromVisits,
+            java.util.List<PackageUsageEntry> history
     ) {}
 }

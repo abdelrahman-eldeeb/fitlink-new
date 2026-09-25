@@ -59,6 +59,7 @@ public class DisputeServiceImpl implements DisputeService {
     private final NotificationService         notificationService;
     private final PaymentService              paymentService;
     private final EarningsCreditService       earningsCreditService;
+    private final com.example.fitlink.payment.service.FinancialLedgerService ledger;
     private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
 
     /** Completes CreditNotifier's "... was taken from your My Credit balance
@@ -404,6 +405,7 @@ public class DisputeServiceImpl implements DisputeService {
         } else {
             earningsCreditService.debitGym(d.getClientMembership().getGym(), refund, REASON_DISPUTE_REFUND);
         }
+        ledger.membershipRefund(d.getClientMembership(), refund);
         return refund;
     }
 

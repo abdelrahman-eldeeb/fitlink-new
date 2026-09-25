@@ -208,6 +208,42 @@
  },
  {
   "role": "ADMIN",
+  "method": "GET",
+  "path": "/api/admin/finance/memberships1",
+  "href": false,
+  "screen": "pages/admin/Finance.tsx",
+  "definedIn": "pages/admin/Finance.tsx",
+  "via": "financeApi.memberships"
+ },
+ {
+  "role": "ADMIN",
+  "method": "GET",
+  "path": "/api/admin/finance/packages1",
+  "href": false,
+  "screen": "pages/admin/Finance.tsx",
+  "definedIn": "pages/admin/Finance.tsx",
+  "via": "financeApi.packages"
+ },
+ {
+  "role": "ADMIN",
+  "method": "GET",
+  "path": "/api/admin/finance/summary1",
+  "href": false,
+  "screen": "pages/admin/Finance.tsx",
+  "definedIn": "pages/admin/Finance.tsx",
+  "via": "financeApi.summary"
+ },
+ {
+  "role": "ADMIN",
+  "method": "GET",
+  "path": "/api/admin/finance/transactions1",
+  "href": false,
+  "screen": "pages/admin/Finance.tsx",
+  "definedIn": "pages/admin/Finance.tsx",
+  "via": "financeApi.transactions"
+ },
+ {
+  "role": "ADMIN",
   "method": "PATCH",
   "path": "/api/admin/gyms/1/approve",
   "href": false,
@@ -281,7 +317,16 @@
  {
   "role": "ADMIN",
   "method": "POST",
-  "path": "/api/admin/payouts/",
+  "path": "/api/admin/payouts/memberships/1/send",
+  "href": false,
+  "screen": "pages/admin/QrCodes.tsx",
+  "definedIn": "pages/admin/QrCodes.tsx",
+  "via": "qrAdminApi.sendPayout"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/payouts/payments/1/send",
   "href": false,
   "screen": "pages/admin/QrCodes.tsx",
   "definedIn": "pages/admin/QrCodes.tsx",
@@ -1159,6 +1204,15 @@
   "screen": "pages/client/Home.tsx",
   "definedIn": "pages/client/Home.tsx",
   "via": "packagesApi.listForClient"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/clients/1/packages/1/usage",
+  "href": false,
+  "screen": "pages/client/MyPackages.tsx",
+  "definedIn": "components/PackageUsagePanel.tsx",
+  "via": "packagesApi.usage"
  },
  {
   "role": "CLIENT",
@@ -2358,6 +2412,33 @@
   "screen": "pages/coach/Packages.tsx",
   "definedIn": "pages/coach/Packages.tsx",
   "via": "packagesApi.listPendingPaymentsForCoach"
+ },
+ {
+  "role": "COACH",
+  "method": "PATCH",
+  "path": "/api/coaches/1/package-visits/1/cancel",
+  "href": false,
+  "screen": "pages/coach/MyBookings.tsx",
+  "definedIn": "components/PackageVisitsToComplete.tsx",
+  "via": "packagesApi.cancelVisit"
+ },
+ {
+  "role": "COACH",
+  "method": "PATCH",
+  "path": "/api/coaches/1/package-visits/1/complete",
+  "href": false,
+  "screen": "pages/coach/MyBookings.tsx",
+  "definedIn": "components/PackageVisitsToComplete.tsx",
+  "via": "packagesApi.completeVisit"
+ },
+ {
+  "role": "COACH",
+  "method": "GET",
+  "path": "/api/coaches/1/package-visits/pending",
+  "href": false,
+  "screen": "pages/coach/MyBookings.tsx",
+  "definedIn": "components/PackageVisitsToComplete.tsx",
+  "via": "packagesApi.pendingVisits"
  },
  {
   "role": "COACH",

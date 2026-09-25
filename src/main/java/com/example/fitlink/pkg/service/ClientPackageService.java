@@ -24,18 +24,26 @@ public interface ClientPackageService {
                                      boolean sessionIsOnline, Long coachProfileId);
 
     /** US-21/US-16b — decrements sessionsRemaining; no-op for TIME_BASED packages. Called
-     *  when a code is scanned — the package pass for a walk-in, or a booked session's own
-     *  code — and when a coach chooses CONSUME on a late package cancellation. Never at
-     *  booking time (booking only reserves), and no longer at completion (owner decision
-     *  2026-09-12). */
+     *  when a scanned session is completed ({@link #takeSessionForCompletedBooking}), when
+     *  the coach completes a walk-in visit (PackageVisitService), when an admin marks an
+     *  unscanned package booking a no-show (a forfeit), and when a coach chooses CONSUME on
+     *  a late package cancellation. Never at booking time and never at a scan (phase_bs,
+     *  owner brief 2026-09-25). */
     void consumeSessionIfApplicable(Long clientPackageId);
 
-    /** Hands back the session a package booking's scan took, when that booking is cancelled
-     *  (owner decision 2026-09-14). No-op, returning false, unless the booking is funded by a
-     *  session-count package and its own code is USED — unscanned, nothing was taken, and
-     *  cancelling simply stops the booking reserving. Capped at what was bought. Called by
-     *  every path that cancels a booking: client, coach, and the suspension cascade. */
-    boolean returnSessionIfScanned(Booking booking);
+    /** A completed package booking takes its session: only a session-count package, only
+     *  a booking whose QR was scanned (attended), and once per booking — the claim on
+     *  bookings.package_session_used_at lets one caller win. True if a session was taken. */
+    boolean takeSessionForCompletedBooking(Booking booking);
+
+    /** Hands back the session this booking took, if it took one (package_session_used_at
+     *  set). Capped at what was bought. False, and nothing changes, otherwise — a booking
+     *  that is still live never took a session, it only reserved one. */
+    boolean returnSessionIfTaken(Booking booking);
+
+    /** Sessions spoken for but not yet taken: live bookings plus walk-in visits waiting
+     *  for the coach. What is left to book or to scan is sessionsRemaining minus this. */
+    long reservedSessions(Long clientPackageId);
 
     /** Refuses unless this package can be scanned for a visit right now: not rejected,
      *  coach assigned, unexpired, and — for a session-count package — a session left that

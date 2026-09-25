@@ -5,8 +5,6 @@ import com.example.fitlink.common.model.PaymentConfirmationStatus;
 import com.example.fitlink.loyalty.service.LoyaltyPointsService;
 import com.example.fitlink.membership.model.ClientMembership;
 import com.example.fitlink.membership.service.ClientMembershipService;
-import com.example.fitlink.payment.model.Payment;
-import com.example.fitlink.payment.model.SettlementStatus;
 import com.example.fitlink.payment.repository.PaymentRepository;
 import com.example.fitlink.payment.service.CashPaymentService;
 import com.example.fitlink.pkg.model.ClientPackage;
@@ -58,6 +56,7 @@ public class QrSettlementService {
     private final ClientPackageService clientPackageService;
     private final ClientMembershipService clientMembershipService;
     private final LoyaltyPointsService loyaltyPointsService;
+    private final com.example.fitlink.pkg.service.PackageVisitService packageVisitService;
     private final com.example.fitlink.booking.repository.BookingRepository bookingRepository;
     private final com.example.fitlink.schedule.repository.ClassRegistrationRepository classRegistrationRepository;
 
@@ -173,15 +172,12 @@ public class QrSettlementService {
         }
         // Card or credit: the money stays in admin credit until admin sends it.
 
-        // The scan is what takes a package session, not completion (owner
-        // decision 2026-09-12). With its code spent, the booking stops reserving
-        // the credit — see BookingRepository.countConfirmedByClientPackageId.
-        if (booking.getClientPackage() != null) {
-            clientPackageService.consumeSessionIfApplicable(booking.getClientPackage().getId());
-        }
+        // The scan takes no package session (phase_bs, owner brief 2026-09-25):
+        // the booking keeps reserving it until the coach completes the session,
+        // which takes it (ClientPackageService.takeSessionForCompletedBooking).
 
-        loyaltyPointsService.awardForCompletedBooking(booking.getClient().getId());
-        return new SettlementResult("Session confirmed", settled, "+5 points", null);
+        int points = loyaltyPointsService.awardForCompletedBooking(booking.getClient().getId());
+        return new SettlementResult("Session confirmed", settled, pointsNote(points), null);
     }
 
     // ── classes ──────────────────────────────────────────────────────────────
@@ -214,8 +210,8 @@ public class QrSettlementService {
         }
         // Card or credit: held for admin to send, as for sessions.
 
-        loyaltyPointsService.awardForAttendedClass(registration.getClient().getId());
-        return new SettlementResult("Class attendance confirmed", settled, "+5 points", null);
+        int points = loyaltyPointsService.awardForAttendedClass(registration.getClient().getId());
+        return new SettlementResult("Class attendance confirmed", settled, pointsNote(points), null);
     }
 
     // ── packages ─────────────────────────────────────────────────────────────
@@ -224,11 +220,14 @@ public class QrSettlementService {
      * One walk-in visit on a package.
      *
      * <p>A package pass is scanned at every visit until the package ends, so
-     * this runs many times for one purchase. The first scan also settles the
-     * purchase — confirms the cash, or releases the held card money — and earns
-     * the purchase points. Every scan takes one session off a session-count
-     * package and earns the visit points. A booked session is taken by its own
-     * code instead, in {@link #settleSession}.
+     * this runs many times for one purchase. The first scan confirms a pending
+     * cash purchase and earns the purchase points. Every scan is attendance and
+     * earns the visit points — and takes <b>no</b> session (phase_bs, owner
+     * brief 2026-09-25): it records a {@link com.example.fitlink.pkg.model.PackageVisit},
+     * which on a session-count package waits for the coach to complete it and
+     * only then takes the session. On a time-based package the visit is the
+     * attendance record and nothing waits. Card money is never touched here: a
+     * package's payout is admin's to send from the moment it is paid.
      */
     private SettlementResult settlePackage(QrCredential credential) {
         ClientPackage clientPackage = credential.getClientPackage();
@@ -245,28 +244,30 @@ public class QrSettlementService {
             settled = clientPackage.getPricePaid();
             firstUse = true;
         } else {
-            // Card or credit: the purchase is "settled" by its first scan in the
-            // sense that matters here — the purchase points — while the money
-            // waits for admin. The payment stays HELD across visits, so first
-            // is told by the scans instead: this one is already USED, so a
-            // count of one means no visit came before it.
-            Payment payment = paymentRepository
-                    .findByClientPackageId(clientPackage.getId()).orElse(null);
-            firstUse = payment != null && payment.getSettlementStatus() == SettlementStatus.HELD
+            // Card or credit: the first scan earns the purchase points. Told by
+            // the scans, not by the payment — admin may have sent the money
+            // before anyone walked in (2026-09-25). This code is already USED,
+            // so a count of one means no visit came before it.
+            firstUse = paymentRepository.findByClientPackageId(clientPackage.getId()).isPresent()
                     && credentialRepository.countUsedByClientPackageId(clientPackage.getId()) <= 1;
         }
 
-        clientPackageService.consumeSessionIfApplicable(clientPackage.getId());
-
+        int points = 0;
         if (firstUse) {
-            loyaltyPointsService.awardForPackagePurchase(clientPackage.getClient().getId());
+            points += loyaltyPointsService.awardForPackagePurchase(clientPackage.getClient().getId());
         }
-        loyaltyPointsService.awardForCompletedBooking(clientPackage.getClient().getId());
+        points += loyaltyPointsService.awardForCompletedBooking(clientPackage.getClient().getId());
+
+        // The attendance record. One per code (package_visits.qr_credential_id
+        // is unique), so a replayed scan cannot add a second.
+        packageVisitService.recordScan(clientPackage, credential.getId(), credential.getUsedBy(), points);
 
         return new SettlementResult(
-                clientPackage.getSessionsRemaining() != null ? "Package session used" : "Package visit confirmed",
+                clientPackage.getSessionsRemaining() != null
+                        ? "Visit recorded — the coach completes it to use a session"
+                        : "Package visit confirmed",
                 settled == null ? BigDecimal.ZERO : settled,
-                firstUse ? "+15 points" : "+5 points", null);
+                pointsNote(points), null);
     }
 
     // ── membership entry ─────────────────────────────────────────────────────
@@ -293,18 +294,24 @@ public class QrSettlementService {
             clientMembershipService.confirmPayment(membership.getId());
             settled = membership.getPricePaid();
             firstUse = true;
-        } else if (membership.getSettlementStatus() == SettlementStatus.HELD) {
-            // The fee stays in admin credit until admin sends it to the gym. The
-            // first entry is told by the scans, since HELD lasts past it.
+        } else if (membership.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED) {
+            // The first entry is told by the scans: the fee may already have
+            // been sent to the gym (payable on payment, 2026-09-25). The entry
+            // is loyalty and check-in only — it completes no booking and takes
+            // no package session.
             firstUse = credentialRepository.countUsedByClientMembershipId(membership.getId()) <= 1;
         }
 
+        int points = 0;
         if (firstUse) {
-            loyaltyPointsService.awardForMembershipPurchase(membership.getClient().getId());
+            points += loyaltyPointsService.awardForMembershipPurchase(membership.getClient().getId());
         }
-        loyaltyPointsService.awardForGymEntry(membership.getClient().getId());
+        points += loyaltyPointsService.awardForGymEntry(membership.getClient().getId());
 
-        return new SettlementResult("Entry allowed", settled,
-                firstUse ? "+35 points" : "+10 points", null);
+        return new SettlementResult("Entry allowed", settled, pointsNote(points), null);
+    }
+
+    private static String pointsNote(int points) {
+        return points > 0 ? "+" + points + " points" : null;
     }
 }

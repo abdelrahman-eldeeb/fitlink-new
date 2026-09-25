@@ -47,7 +47,7 @@ public class ClientPackageServiceImpl implements ClientPackageService {
     private final NotificationService     notificationService;
     private final LoyaltyPointsService    loyaltyPointsService;
     private final PaymentService          paymentService;
-    private final com.example.fitlink.qr.repository.QrCredentialRepository qrCredentialRepository;
+    private final com.example.fitlink.pkg.repository.PackageVisitRepository packageVisitRepository;
     private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
     private final com.example.fitlink.auth.web.ClientContact clientContact;
 
@@ -198,7 +198,7 @@ public class ClientPackageServiceImpl implements ClientPackageService {
             throw new ConflictException("This package has expired.");
         }
         if (cp.getSessionsRemaining() != null) {
-            long reserved = bookingRepository.countConfirmedByClientPackageId(clientPackageId);
+            long reserved = reservedSessions(clientPackageId);
             if (reserved >= cp.getSessionsRemaining()) {
                 throw new ConflictException("No sessions remaining on this package.");
             }
@@ -218,13 +218,37 @@ public class ClientPackageServiceImpl implements ClientPackageService {
 
     @Override
     @Transactional
-    public boolean returnSessionIfScanned(Booking booking) {
+    public boolean takeSessionForCompletedBooking(Booking booking) {
         ClientPackage cp = booking.getClientPackage();
         if (cp == null || cp.getSessionsRemaining() == null) return false;
-        if (!qrCredentialRepository.existsUsedByBookingId(booking.getId())) return false;
+        // Scan + completion (owner brief 2026-09-25): a session completed with
+        // no scan behind it takes nothing.
+        if (booking.getAttendedAt() == null) return false;
+        LocalDateTime now = LocalDateTime.now();
+        if (bookingRepository.claimPackageSession(booking.getId(), now) == 0) return false;
+        booking.setPackageSessionUsedAt(now);
+        consumeSessionIfApplicable(cp.getId());
+        return true;
+    }
+
+    @Override
+    @Transactional
+    public boolean returnSessionIfTaken(Booking booking) {
+        ClientPackage cp = booking.getClientPackage();
+        if (cp == null || cp.getSessionsRemaining() == null) return false;
+        if (booking.getPackageSessionUsedAt() == null) return false;
+        if (bookingRepository.releasePackageSession(booking.getId()) == 0) return false;
+        booking.setPackageSessionUsedAt(null);
         cp.returnOneSession();
         clientPackageRepository.save(cp);
         return true;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long reservedSessions(Long clientPackageId) {
+        return bookingRepository.countConfirmedByClientPackageId(clientPackageId)
+                + packageVisitRepository.countPendingByClientPackageId(clientPackageId);
     }
 
     @Override
@@ -241,9 +265,9 @@ public class ClientPackageServiceImpl implements ClientPackageService {
             throw new ConflictException("This package has expired.");
         }
         if (cp.getSessionsRemaining() != null) {
-            // Upcoming bookings hold their sessions; a walk-in may only take one
-            // nobody has booked.
-            long reserved = bookingRepository.countConfirmedByClientPackageId(clientPackageId);
+            // Live bookings and walk-ins waiting for the coach hold their
+            // sessions; a new walk-in may only claim one nobody holds.
+            long reserved = reservedSessions(clientPackageId);
             if (cp.getSessionsRemaining() - reserved <= 0) {
                 throw new ConflictException(cp.getSessionsRemaining() <= 0
                         ? "No sessions left on this package."
@@ -400,7 +424,7 @@ public class ClientPackageServiceImpl implements ClientPackageService {
         if (p.getPaymentConfirmationStatus() == PaymentConfirmationStatus.REJECTED) return false;
         boolean notExpired = p.getExpiresAt() == null || p.getExpiresAt().isAfter(LocalDateTime.now());
         boolean hasSessionsLeft = p.getSessionsRemaining() == null
-                || p.getSessionsRemaining() - bookingRepository.countConfirmedByClientPackageId(p.getId()) > 0;
+                || p.getSessionsRemaining() - reservedSessions(p.getId()) > 0;
         return notExpired && hasSessionsLeft;
     }
 
@@ -415,9 +439,11 @@ public class ClientPackageServiceImpl implements ClientPackageService {
         // reserves a credit, so it should read as "used" immediately rather
         // than waiting for completion to decrement the persisted value.
         Integer sessionsRemaining = p.getSessionsRemaining();
+        long reserved = sessionsRemaining != null ? reservedSessions(p.getId()) : 0;
         Integer effectiveRemaining = sessionsRemaining != null
-                ? (int) Math.max(0, sessionsRemaining - bookingRepository.countConfirmedByClientPackageId(p.getId()))
+                ? (int) Math.max(0, sessionsRemaining - reserved)
                 : null;
+        Integer purchased = p.getCoachPackage().getSessionCount();
         return new ClientPackageResponse(
                 p.getId(),
                 p.getCoachPackage().getId(),
@@ -436,7 +462,11 @@ public class ClientPackageServiceImpl implements ClientPackageService {
                 p.getPaymentConfirmationStatus().name(),
                 p.getClient().getId(),
                 p.getClient().getUser().getFullName(),
-                p.getCoachPackage().getIncludesDietPlan()
+                p.getCoachPackage().getIncludesDietPlan(),
+                sessionsRemaining == null ? null : purchased,
+                sessionsRemaining == null || purchased == null ? null : Math.max(0, purchased - sessionsRemaining),
+                sessionsRemaining == null ? null : (int) reserved,
+                sessionsRemaining
         );
     }
 }

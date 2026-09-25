@@ -15,17 +15,23 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class LoyaltyPointsServiceImpl implements LoyaltyPointsService {
 
-    private static final int POINTS_PER_COMPLETED_BOOKING = 5;
-    private static final int POINTS_PER_ATTENDED_CLASS = 5;
-    private static final int POINTS_PER_PACKAGE_PURCHASE = 10;
-    /** A membership is the bigger, longer commitment of the two, so it earns
-     *  more than a package rather than the same flat purchase award. */
-    private static final int POINTS_PER_MEMBERSHIP_PURCHASE = 25;
-
-    /** Per scanned gym entry. Deliberately double a session's five: a
-     *  membership's whole value is the habit of coming in, so the points follow
-     *  the visit rather than the purchase. */
-    private static final int POINTS_PER_GYM_ENTRY = 10;
+    /**
+     * The values, configurable (brief §36: "a configurable mechanism rather than
+     * a permanent value"). Defaults are the values the app has always used:
+     * 5 per session or class, 10 on a package's first scan, 25 on a
+     * membership's first entry, 10 per membership entry — a membership's value
+     * is the habit of coming in, so the points follow the visit.
+     */
+    @org.springframework.beans.factory.annotation.Value("${fitlink.loyalty.points.session:5}")
+    private int pointsPerSession = 5;
+    @org.springframework.beans.factory.annotation.Value("${fitlink.loyalty.points.class:5}")
+    private int pointsPerClass = 5;
+    @org.springframework.beans.factory.annotation.Value("${fitlink.loyalty.points.package-purchase:10}")
+    private int pointsPerPackagePurchase = 10;
+    @org.springframework.beans.factory.annotation.Value("${fitlink.loyalty.points.membership-purchase:25}")
+    private int pointsPerMembershipPurchase = 25;
+    @org.springframework.beans.factory.annotation.Value("${fitlink.loyalty.points.gym-entry:10}")
+    private int pointsPerGymEntry = 10;
 
     private final ClientProfileRepository clientProfileRepository;
     private final NotificationService notificationService;
@@ -35,32 +41,32 @@ public class LoyaltyPointsServiceImpl implements LoyaltyPointsService {
 
     @Override
     @Transactional
-    public void awardForCompletedBooking(Long clientProfileId) {
-        award(clientProfileId, POINTS_PER_COMPLETED_BOOKING, "completing a session");
+    public int awardForCompletedBooking(Long clientProfileId) {
+        return award(clientProfileId, pointsPerSession, "completing a session");
     }
 
     @Override
     @Transactional
-    public void awardForAttendedClass(Long clientProfileId) {
-        award(clientProfileId, POINTS_PER_ATTENDED_CLASS, "attending a class");
+    public int awardForAttendedClass(Long clientProfileId) {
+        return award(clientProfileId, pointsPerClass, "attending a class");
     }
 
     @Override
     @Transactional
-    public void awardForPackagePurchase(Long clientProfileId) {
-        award(clientProfileId, POINTS_PER_PACKAGE_PURCHASE, "buying a package");
+    public int awardForPackagePurchase(Long clientProfileId) {
+        return award(clientProfileId, pointsPerPackagePurchase, "buying a package");
     }
 
     @Override
     @Transactional
-    public void awardForMembershipPurchase(Long clientProfileId) {
-        award(clientProfileId, POINTS_PER_MEMBERSHIP_PURCHASE, "buying a membership");
+    public int awardForMembershipPurchase(Long clientProfileId) {
+        return award(clientProfileId, pointsPerMembershipPurchase, "buying a membership");
     }
 
     @Override
     @Transactional
-    public void awardForGymEntry(Long clientProfileId) {
-        award(clientProfileId, POINTS_PER_GYM_ENTRY, "visiting the gym");
+    public int awardForGymEntry(Long clientProfileId) {
+        return award(clientProfileId, pointsPerGymEntry, "visiting the gym");
     }
 
     /**
@@ -76,14 +82,14 @@ public class LoyaltyPointsServiceImpl implements LoyaltyPointsService {
      * {@code client.getUser()}, a lazy association, so the first caller to reach
      * it outside one would have got a LazyInitializationException.
      */
-    private void award(Long clientProfileId, int points, String reason) {
+    private int award(Long clientProfileId, int points, String reason) {
         ClientProfile client = clientProfileRepository.findById(clientProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + clientProfileId));
         // A suspended client earns nothing (owner rule 2026-09-18). Every award
         // above comes through here, so this one line covers scans of sessions,
         // classes, packages, memberships and gym entries alike. The scan itself
         // still stands; only the reward is withheld, and not paid later.
-        if (com.example.fitlink.common.util.SuspensionGate.isSuspended(client.getUser())) return;
+        if (points <= 0 || com.example.fitlink.common.util.SuspensionGate.isSuspended(client.getUser())) return 0;
         clientProfileRepository.addToLoyaltyPoints(clientProfileId, points);
         entityManager.refresh(client);
 
@@ -91,5 +97,6 @@ public class LoyaltyPointsServiceImpl implements LoyaltyPointsService {
                 "You earned " + points + " loyalty points for " + reason + " — you now have "
                         + client.getLoyaltyPoints() + ". Spend them under Referrals → Redeem Perks.",
                 "loyalty.earned", java.util.Map.of("points", String.valueOf(points), "reason", String.valueOf(reason), "total", String.valueOf(client.getLoyaltyPoints())));
+        return points;
     }
 }

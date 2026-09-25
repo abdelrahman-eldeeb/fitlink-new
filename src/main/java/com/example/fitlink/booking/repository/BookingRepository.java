@@ -4,6 +4,7 @@ import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.booking.model.BookingStatus;
 import com.example.fitlink.booking.model.SessionType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -167,19 +168,32 @@ public interface BookingRepository extends JpaRepository<Booking, Long>,
     /** US-16a — how many CONFIRMED bookings are still "reserving" a session
      *  credit from this package, used to block over-booking.
      *
-     *  <p>A session comes off a package only when a code is scanned (owner
-     *  decision 2026-09-12). A booking whose own code has been scanned has
-     *  already been subtracted, so it reserves nothing more — counting it as
-     *  well would take the same session twice until the booking completes. */
+     *  <p>A session comes off a package when a scanned session is completed
+     *  (phase_bs, owner brief 2026-09-25), so a live booking — scanned or not —
+     *  still holds its session until then. One that already took its session
+     *  (an admin reopened a completed booking) holds nothing more. Pending
+     *  walk-in visits reserve too: ClientPackageService.reservedSessions. */
     @Query("""
             SELECT COUNT(b) FROM Booking b
             WHERE b.clientPackage.id = :clientPackageId
               AND b.status = 'CONFIRMED'
-              AND NOT EXISTS (
-                  SELECT q.id FROM QrCredential q
-                  WHERE q.booking.id = b.id AND q.status = 'USED')
+              AND b.packageSessionUsedAt IS NULL
             """)
     long countConfirmedByClientPackageId(@Param("clientPackageId") Long clientPackageId);
+
+    /** A package's booked sessions, for its usage history. */
+    List<Booking> findByClientPackageIdOrderByScheduledStartDesc(Long clientPackageId);
+
+    /** Stamps that this booking took its package session. One caller wins: a
+     *  second completion finds it set and takes nothing (phase_bs). */
+    @Modifying
+    @Query("UPDATE Booking b SET b.packageSessionUsedAt = :now WHERE b.id = :id AND b.packageSessionUsedAt IS NULL")
+    int claimPackageSession(@Param("id") Long bookingId, @Param("now") java.time.LocalDateTime now);
+
+    /** Undoes {@link #claimPackageSession}; 1 only if a session was taken. */
+    @Modifying
+    @Query("UPDATE Booking b SET b.packageSessionUsedAt = NULL WHERE b.id = :id AND b.packageSessionUsedAt IS NOT NULL")
+    int releasePackageSession(@Param("id") Long bookingId);
 
     @Query("SELECT b FROM Booking b WHERE b.coach.affiliatedGym.id = :gymId "
             + "AND b.coachAssignmentPending = true ORDER BY b.scheduledStart")
