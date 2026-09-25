@@ -3,7 +3,7 @@ import type {
   CoachPackageResponse, CreateCoachPackageRequest,
   ClientPackageResponse, PurchasePackageRequest,
   PackageCancellationDecisionResponse, AssignPackageCoachRequest,
-  CoachPackageClientResponse,
+  CoachPackageClientResponse, PackageVisit, PackageUsage,
 } from '../types'
 
 export const packagesApi = {
@@ -67,4 +67,19 @@ export const packagesApi = {
 
   assignCoach: (clientPackageId: number, req: AssignPackageCoachRequest) =>
     api.patch<ClientPackageResponse>(`/api/client-packages/${clientPackageId}/assign-coach`, req),
+
+  /** Walk-ins on this coach's package passes waiting to be completed (phase_bs). */
+  pendingVisits: (coachProfileId: number) =>
+    api.get<PackageVisit[]>(`/api/coaches/${coachProfileId}/package-visits/pending`),
+
+  /** Completing a walk-in is what takes a session-count package's session. */
+  completeVisit: (coachProfileId: number, visitId: number) =>
+    api.patch<PackageVisit>(`/api/coaches/${coachProfileId}/package-visits/${visitId}/complete`),
+
+  /** "Didn't happen" — nothing is taken. */
+  cancelVisit: (coachProfileId: number, visitId: number) =>
+    api.patch<PackageVisit>(`/api/coaches/${coachProfileId}/package-visits/${visitId}/cancel`),
+
+  usage: (clientProfileId: number, clientPackageId: number) =>
+    api.get<PackageUsage>(`/api/clients/${clientProfileId}/packages/${clientPackageId}/usage`),
 }

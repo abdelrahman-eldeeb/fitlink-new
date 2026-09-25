@@ -13,14 +13,25 @@ import { qrAdminApi } from '../../api/qr'
 import { ApiError } from '../../api/client'
 import type {
   AdminQrResponse, QrScanEventResponse, QrStatsResponse, PlatformCreditResponse, QrDetailResponse,
-  PayoutResponse,
+  PayoutResponse, PayoutShare,
 } from '../../types'
 
 /** Why a held payout cannot be sent yet, in the admin's words. */
 const PAYOUT_BLOCKED: Record<string, string> = {
-  NOT_SCANNED: 'Waiting for the client’s QR to be scanned in the app.',
-  SCANNER_NOT_BOOKED_ENTITY: 'Scanned by someone who is not the coach or gym this is booked with.',
   PAYEE_SUSPENDED: 'The coach or gym this is paid to is suspended. It stays held and can be sent once they are reinstated.',
+}
+
+/** Where the thing paid for stands, so admin can follow it before sending. */
+function sourceStatusLabel(p: PayoutResponse): string {
+  const s = (p.sourceStatus ?? '').replace(/_/g, ' ').toLowerCase()
+  return p.payoutModel === 'ON_PAYMENT'
+    ? `${p.purpose === 'MEMBERSHIP' ? 'Membership' : 'Package'} ${s || 'paid'} — payable as soon as it is paid`
+    : `${p.purpose === 'CLASS' ? 'Class place' : 'Booking'} is ${s || 'live'} — you decide when to send`
+}
+
+/** A share that a Send can pay right now. */
+function shareOpen(status: PayoutResponse['coachStatus']): boolean {
+  return status !== null && status !== 'SENT' && status !== 'PAYEE_SUSPENDED'
 }
 
 /** One side of a split payment, when it is not simply waiting with the row
@@ -73,7 +84,7 @@ export function AdminQrCodes() {
   const [filter, setFilter] = useState<typeof FILTERS[number]['key']>('LIVE')
   const [tab, setTab] = useState<'CODES' | 'PAYOUTS' | 'ALERTS'>('CODES')
   const [payouts, setPayouts] = useState<PayoutResponse[]>([])
-  const [sending, setSending] = useState<PayoutResponse | null>(null)
+  const [sending, setSending] = useState<{ row: PayoutResponse; share: PayoutShare } | null>(null)
   const [sendBusy, setSendBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -109,7 +120,7 @@ export function AdminQrCodes() {
     if (!sending) return
     setSendBusy(true); setError(null); setNotice(null)
     try {
-      const sent = await qrAdminApi.sendPayout(sending)
+      const sent = await qrAdminApi.sendPayout(sending.row, sending.share)
       setNotice(`Sent ${formatEGP(sent.total)} for ${sent.clientName}’s ${sent.itemLabel}.`)
       load()
     } catch (err) {
@@ -154,7 +165,8 @@ export function AdminQrCodes() {
             <p className="text-xs text-ink-500 mt-1">
               {credit.heldPayments} payment{credit.heldPayments === 1 ? '' : 's'} and{' '}
               {credit.heldMemberships} membership{credit.heldMemberships === 1 ? '' : 's'} waiting
-              for you to send. Once the booked coach or gym scans the client’s QR in the app, send it from Send money.
+              for you to send. Packages and memberships are payable as soon as they are paid; bookings and
+              classes are sent when you judge them due — follow each row’s status.
             </p>
           </Card>
         )}
@@ -215,25 +227,44 @@ export function AdminQrCodes() {
                     </p>
                   )}
 
+                  <p className="text-[11px] text-ink-700 mt-2">{sourceStatusLabel(p)}</p>
                   {p.status === 'LATE_CANCELLATION' ? (
-                    <p className="text-[11px] text-emerald-700 mt-2">
-                      Late cancellation — the client got half back; this is the kept half. No scan needed.
+                    <p className="text-[11px] text-emerald-700 mt-1">
+                      Late cancellation — the client got half back; this is the kept half.
                     </p>
                   ) : p.readyToSend ? (
-                    <p className="text-[11px] text-emerald-700 mt-2">
-                      Scanned in the app {shortTime(p.scannedAt)} by {p.scannedByName ?? 'the booked entity'}
+                    <p className="text-[11px] text-ink-500 mt-1">
+                      {p.scannedAt
+                        ? `QR scanned ${shortTime(p.scannedAt)}${p.scannedByName ? ` by ${p.scannedByName}` : ''}`
+                        : 'QR not scanned'}
                     </p>
                   ) : (
-                    <p className="text-[11px] text-amber-700 mt-2">
+                    <p className="text-[11px] text-amber-700 mt-1">
                       {PAYOUT_BLOCKED[p.status] ?? 'Not ready to send.'}
-                      {p.status === 'SCANNER_NOT_BOOKED_ENTITY' && p.scannedByName && ` (${p.scannedByName})`}
                     </p>
                   )}
 
-                  <Button className="w-full h-10 mt-3 !text-xs" disabled={!p.readyToSend || sendBusy}
-                    onClick={() => setSending(p)}>
-                    <Send className="w-3.5 h-3.5" /> Send money
-                  </Button>
+                  {p.source === 'PAYMENT' && p.coachName && p.gymName ? (
+                    <div className="grid grid-cols-3 gap-2 mt-3">
+                      <Button className="h-10 !text-[11px] !px-2" disabled={!shareOpen(p.coachStatus) || sendBusy}
+                        onClick={() => setSending({ row: p, share: 'COACH' })}>
+                        Send to coach
+                      </Button>
+                      <Button className="h-10 !text-[11px] !px-2" disabled={!shareOpen(p.gymStatus) || sendBusy}
+                        onClick={() => setSending({ row: p, share: 'GYM' })}>
+                        Send to gym
+                      </Button>
+                      <Button variant="ghost" className="h-10 !text-[11px] !px-2" disabled={!p.readyToSend || sendBusy}
+                        onClick={() => setSending({ row: p, share: 'ALL' })}>
+                        <Send className="w-3.5 h-3.5" /> Both
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button className="w-full h-10 mt-3 !text-xs" disabled={!p.readyToSend || sendBusy}
+                      onClick={() => setSending({ row: p, share: 'ALL' })}>
+                      <Send className="w-3.5 h-3.5" /> {p.gymName && !p.coachName ? 'Send to gym' : p.coachName && !p.gymName ? 'Send to coach' : 'Send money'}
+                    </Button>
+                  )}
                 </Card>
               ))}
             </div>
@@ -372,16 +403,22 @@ export function AdminQrCodes() {
       <ConfirmModal
         open={sending !== null}
         title="Send this money?"
-        message={sending ? [
-          `${formatEGP(sending.total - heldForSuspended(sending))} from My Credit for ${sending.clientName}’s ${sending.itemLabel}.`,
-          // Only the shares this Send pays: not one already sent, not a suspended side's.
-          sending.coachName && !sending.coachStatus?.match(/^(SENT|PAYEE_SUSPENDED)$/)
-            ? `Coach ${sending.coachName} receives ${formatEGP(sending.coachAmount)}.` : '',
-          sending.gymName && !sending.gymStatus?.match(/^(SENT|PAYEE_SUSPENDED)$/)
-            ? `Gym ${sending.gymName} receives ${formatEGP(sending.gymAmount)}.` : '',
-          heldForSuspended(sending) > 0 ? `${formatEGP(heldForSuspended(sending))} stays held for the suspended side.` : '',
-          'This cannot be undone here.',
-        ].filter(Boolean).join(' ') : ''}
+        message={sending ? (() => {
+          const r = sending.row
+          // Only the shares this Send pays: the chosen side, not one already
+          // sent, not a suspended side's.
+          const coach = sending.share !== 'GYM' && r.coachName && shareOpen(r.coachStatus)
+          const gym = sending.share !== 'COACH' && r.gymName && shareOpen(r.gymStatus)
+          const amount = (coach ? r.coachAmount : 0) + (gym ? r.gymAmount : 0)
+          return [
+            `${formatEGP(amount)} from My Credit for ${r.clientName}’s ${r.itemLabel}.`,
+            coach ? `Coach ${r.coachName} receives ${formatEGP(r.coachAmount)}.` : '',
+            gym ? `Gym ${r.gymName} receives ${formatEGP(r.gymAmount)}.` : '',
+            sending.share === 'ALL' && heldForSuspended(r) > 0
+              ? `${formatEGP(heldForSuspended(r))} stays held for the suspended side.` : '',
+            'It is recorded in Finance and cannot be sent twice.',
+          ].filter(Boolean).join(' ')
+        })() : ''}
         confirmLabel="Send money"
         busy={sendBusy}
         onCancel={() => setSending(null)}

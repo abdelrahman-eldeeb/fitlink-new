@@ -1223,6 +1223,13 @@ export interface ClientPackageResponse {
   clientName: string
   /** Whether this purchase lets the client ask their coach for diet plans. */
   includesDietPlan: boolean
+  /** Session-count only (null when time-based). sessionsRemaining above is
+   *  "left to book" = sessionsLeft − sessionsReserved; a session is used when
+   *  a scanned session is completed (phase_bs). */
+  sessionsPurchased?: number | null
+  sessionsUsed?: number | null
+  sessionsReserved?: number | null
+  sessionsLeft?: number | null
 }
 
 export interface AssignPackageCoachRequest {
@@ -1854,6 +1861,153 @@ export interface PayoutResponse {
    *  SENT = already paid on its own. Null when that side is owed nothing. */
   coachStatus: PayoutShareStatus | null
   gymStatus: PayoutShareStatus | null
+  /** Where the thing paid for stands — a booking's / class place's lifecycle
+   *  (UPCOMING … COMPLETED, CANCELLED, NO_SHOW) or a package's / membership's
+   *  ACTIVE / EXPIRED. Shown for admin to follow; never a gate (2026-09-25). */
+  sourceStatus: string | null
+  /** ADMIN_DECIDES: booking/class, admin sends when due. ON_PAYMENT:
+   *  package/membership, payable as soon as it is paid. */
+  payoutModel: 'ADMIN_DECIDES' | 'ON_PAYMENT'
+}
+
+/** Which share a Send pays. */
+export type PayoutShare = 'COACH' | 'GYM' | 'ALL'
+
+/** One movement of money — Admin → Finance (phase_br). */
+export interface FinanceTransaction {
+  id: number
+  reference: string
+  type: 'CLIENT_PAYMENT' | 'COACH_PAYOUT' | 'GYM_PAYOUT' | 'CLIENT_REFUND'
+  status: string
+  sourceType: 'BOOKING' | 'CLASS' | 'PACKAGE' | 'MEMBERSHIP'
+  sourceId: number | null
+  sourceLabel: string
+  amount: number
+  coachAmount: number | null
+  gymAmount: number | null
+  currency: string
+  reason: string
+  paymentMethod: string | null
+  settlementStatus: string | null
+  paymentId: number | null
+  paymentReference: string | null
+  clientProfileId: number | null
+  clientName: string | null
+  coachProfileId: number | null
+  coachName: string | null
+  gymId: number | null
+  gymName: string | null
+  initiatedByUserId: number | null
+  initiatedByName: string | null
+  createdAt: string
+  completedAt: string | null
+}
+
+export interface FinanceTransactionPage {
+  items: FinanceTransaction[]
+  page: number
+  size: number
+  hasMore: boolean
+  total: number
+}
+
+export interface FinanceSummary {
+  clientPayments: number
+  coachPayouts: number
+  gymPayouts: number
+  clientRefunds: number
+  heldInAdminCredit: number
+  pendingPayouts: number
+  pendingPayoutCount: number
+}
+
+/** PENDING = in admin credit, sendable now; DIRECT = cash handed straight over. */
+export type PurchasePayoutStatus = 'PENDING' | 'SENT' | 'DIRECT' | 'AWAITING_PAYMENT' | 'REFUNDED' | 'NONE'
+
+export interface AdminPackagePurchase {
+  id: number
+  paymentId: number | null
+  clientName: string
+  packageName: string
+  packageType: 'SESSION_COUNT' | 'TIME_BASED'
+  pricePaid: number
+  paymentMethod: string | null
+  paymentStatus: string
+  activationStatus: string
+  purchasedAt: string
+  expiresAt: string | null
+  sessionsPurchased: number | null
+  sessionsUsed: number | null
+  sessionsLeft: number | null
+  sessionsReserved: number | null
+  coachName: string | null
+  gymName: string | null
+  gymSharePercentage: number | null
+  coachPayout: number | null
+  gymPayout: number | null
+  coachPayoutStatus: PurchasePayoutStatus
+  gymPayoutStatus: PurchasePayoutStatus
+  visits: number
+  pointsFromVisits: number
+}
+
+export interface AdminMembershipPurchase {
+  id: number
+  clientName: string
+  tierName: string
+  gymName: string
+  coachName: string | null
+  pricePaid: number
+  paymentMethod: string | null
+  paymentStatus: string
+  activationStatus: string
+  startsAt: string
+  expiresAt: string
+  gymPayout: number
+  gymPayoutStatus: PurchasePayoutStatus
+  entries: number
+}
+
+/** A walk-in on a package pass (phase_bs). */
+export interface PackageVisit {
+  id: number
+  clientPackageId: number
+  packageName: string
+  packageType: string
+  clientProfileId: number
+  clientName: string
+  status: 'ATTENDED' | 'COMPLETED' | 'CANCELLED'
+  attendedAt: string
+  completedAt: string | null
+  sessionUsed: boolean
+  pointsAwarded: number
+  awaitingCompletion: boolean
+}
+
+export interface PackageUsageEntry {
+  kind: 'BOOKING' | 'VISIT'
+  id: number
+  at: string | null
+  status: string
+  attended: boolean
+  sessionUsed: boolean
+  pointsAwarded: number | null
+}
+
+export interface PackageUsage {
+  clientPackageId: number
+  packageName: string
+  packageType: 'SESSION_COUNT' | 'TIME_BASED'
+  startsAt: string | null
+  expiresAt: string | null
+  daysLeft: number | null
+  sessionsPurchased: number | null
+  sessionsUsed: number | null
+  sessionsLeft: number | null
+  sessionsReserved: number | null
+  sessionsAttended: number
+  pointsFromVisits: number
+  history: PackageUsageEntry[]
 }
 
 export type PayoutShareStatus =

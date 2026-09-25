@@ -19,6 +19,7 @@ import { ClientSearchField, DayFilter, ALL_DAYS } from '../../components/ListFil
 import { matchesName, dayKey } from '../../lib/lifecycle'
 import { coachShareOf, coachSharePercentage, isSharedRevenue } from '../../lib/revenueShare'
 import { useAuth } from '../../context/AuthContext'
+import { PackageVisitsToComplete } from '../../components/PackageVisitsToComplete'
 import { bookingsApi } from '../../api/bookings'
 import { workoutRequestsApi } from '../../api/workoutRequests'
 import { coachesApi } from '../../api/coaches'
@@ -185,6 +186,8 @@ export function CoachMyBookings() {
             which is exactly when the money question comes up. Inside the page
             container so it picks up the same gutters and sits clear of the
             status tabs rather than flush against them. */}
+        {/* Package walk-ins the coach still has to complete (phase_bs). */}
+        {profileId && <PackageVisitsToComplete coachProfileId={profileId} />}
         {profileId && (
           <div className="mb-4">
             <PendingCashPayments

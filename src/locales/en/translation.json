@@ -526,7 +526,30 @@
         }
       },
       "withCoach": "with {{name}}",
-      "payCashHint": "Pay {{amount}} in cash to {{name}}. The package activates once they confirm they've been paid."
+      "payCashHint": "Pay {{amount}} in cash to {{name}}. The package activates once they confirm they've been paid.",
+      "usage": {
+        "show": "Show usage",
+        "hide": "Hide usage",
+        "failed": "Couldn't load the usage.",
+        "validity": "Valid {{start}} – {{end}}",
+        "daysLeft_one": "{{count}} day left",
+        "daysLeft_other": "{{count}} days left",
+        "sessions": "{{bought}} bought · {{used}} used · {{left}} left · {{held}} booked",
+        "rule": "A session is used when your coach completes a session your QR was scanned for.",
+        "visits_one": "{{count}} visit · {{points}} loyalty points",
+        "visits_other": "{{count}} visits · {{points}} loyalty points",
+        "session": "Session",
+        "walkIn": "Walk-in",
+        "usedOne": "1 session used",
+        "status": {
+          "UPCOMING": "Upcoming",
+          "ACTIVE": "Active",
+          "ATTENDED": "Attended",
+          "COMPLETED": "Completed",
+          "CANCELLED": "Cancelled",
+          "NO_SHOW": "No-show"
+        }
+      }
     },
     "memberships": {
       "loadFailed": "Could not load your memberships.",
@@ -1200,9 +1223,9 @@
   "payouts": {
     "title": "Waiting to be paid out",
     "loadFailed": "Could not load what is waiting to be paid out.",
-    "intro": "Card and credit payments are held by FitLink. Once the client's QR is scanned in the app, admin sends your share to your credit. It is counted in your earnings on the day it arrives.",
+    "intro": "Card and credit payments are held by FitLink. Admin sends your share to your credit — package and membership money as soon as it is paid, session and class money when admin judges it due. It is counted in your earnings on the day it arrives.",
     "empty": "Nothing waiting. A card or credit payment shows here until admin sends your share.",
-    "readyGroup": "Scanned — waiting for admin to send",
+    "readyGroup": "Waiting for admin to send",
     "notScannedGroup": "Not scanned yet",
     "status": {
       "READY": "Waiting for admin to send",
@@ -1883,6 +1906,17 @@
     "inPersonPaused": {
       "title": "In-person training is paused",
       "body": "Your gym, {{gym}}, is suspended, so clients can't book in-person sessions or buy in-person packages with you, and your upcoming paid in-person sessions were cancelled and refunded. Sessions from packages and memberships clients already hold carry on, and so does your online training."
+    },
+    "packageVisits": {
+      "title": "Package visits to complete",
+      "intro": "These clients checked in with their package pass. Completing a visit uses one of their package sessions; the scan alone doesn't.",
+      "complete": "Mark as completed",
+      "didNotHappen": "Didn't happen",
+      "completeTitle": "Complete this visit?",
+      "completeMessage": "{{client}}'s visit will be completed and one session of \"{{package}}\" used.",
+      "cancelTitle": "Mark as not happened?",
+      "cancelMessage": "{{client}}'s visit will be closed and no session of \"{{package}}\" used.",
+      "failed": "That didn't work. Try again."
     }
   },
   "gym": {

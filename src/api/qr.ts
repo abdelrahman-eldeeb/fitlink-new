@@ -1,7 +1,7 @@
 import { api } from './client'
 import type {
   MyQrResponse, QrVerifyResponse, AdminQrResponse, QrDetailResponse,
-  QrScanEventResponse, QrStatsResponse, PlatformCreditResponse, PayoutResponse, WaitingPayoutResponse,
+  QrScanEventResponse, QrStatsResponse, PlatformCreditResponse, PayoutResponse, WaitingPayoutResponse, PayoutShare,
 } from '../types'
 
 /**
@@ -84,9 +84,12 @@ export const qrAdminApi = {
    * by the booked coach or gym — `readyToSend` is a hint for the button only.
    */
   payouts: () => api.get<PayoutResponse[]>('/api/admin/payouts'),
-  sendPayout: (p: Pick<PayoutResponse, 'source' | 'id'>) =>
-    api.post<PayoutResponse>(
-      `/api/admin/payouts/${p.source === 'MEMBERSHIP' ? 'memberships' : 'payments'}/${p.id}/send`, {}),
+  /** `share`: COACH ("Send to coach"), GYM ("Send to gym") or ALL. A
+   *  membership has only the gym's share. Each share goes once — the server decides. */
+  sendPayout: (p: Pick<PayoutResponse, 'source' | 'id'>, share: PayoutShare = 'ALL') =>
+    api.post<PayoutResponse>(p.source === 'MEMBERSHIP'
+      ? `/api/admin/payouts/memberships/${p.id}/send`
+      : `/api/admin/payouts/payments/${p.id}/send?share=${share}`, {}),
   /** The platform's holding account — admin's My Credit. */
   credit: () => api.get<PlatformCreditResponse>('/api/admin/credit'),
 }

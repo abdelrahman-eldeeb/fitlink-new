@@ -13,6 +13,7 @@ import { PackageRequestActions } from '../../components/PackageRequestActions'
 import { SkeletonList } from '../../components/Skeleton'
 import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
+import { PackageUsagePanel } from '../../components/PackageUsagePanel'
 import { useMyRatings } from '../../hooks/useMyRatings'
 import { packageHasEnded } from '../../lib/rating'
 import { packagesApi } from '../../api/packages'
@@ -162,12 +163,21 @@ export function ClientMyPackages() {
                           })
                         : t('client.packages.unlimited')}
                   </p>
+                  {p.packageType === 'SESSION_COUNT' && p.sessionsPurchased != null && (
+                    <p className="text-xs text-ink-500 mt-0.5">
+                      {t('client.packages.usage.sessions', {
+                        bought: p.sessionsPurchased, used: p.sessionsUsed ?? 0,
+                        left: p.sessionsLeft ?? 0, held: p.sessionsReserved ?? 0,
+                      })}
+                    </p>
+                  )}
                   <p className="text-xs text-ink-400 mt-1">
                     {t('client.packages.purchased', {
                       date: fmt.date(p.purchasedAt, { month: 'short', day: 'numeric', year: 'numeric' }),
                       amount: fmt.egp(Number(p.pricePaid)),
                     })}
                   </p>
+                  {profileId && <PackageUsagePanel clientProfileId={profileId} clientPackageId={p.id} />}
                   {/* Only while the package is still usable — asking for a plan
                       against one that has expired or run out would just bounce
                       off the same rules the server applies. */}
