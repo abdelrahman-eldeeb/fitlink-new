@@ -67,7 +67,7 @@ class ApprovalAndDirectoryIT extends IntegrationTestBase {
         Long coach = fixtures.coach();
         Long slot = fixtures.slot(coach, 1);
         Long bookingId = inTransaction(() -> bookingService.createBooking(new CreateBookingRequest(
-                client, slot, "IN_PERSON", null, null, null, null, false, false, "CASH"))).id();
+                client, slot, "IN_PERSON", null, null, null, null, false, false, "VISA"))).id();
 
         assertThat(get("/api/clients/search", fixtures.tokenForCoach(coach)).body()).contains(PHONE);
         assertThat(get("/api/clients/search", fixtures.tokenForCoach(fixtures.coach())).body()).doesNotContain(PHONE);
@@ -136,7 +136,7 @@ class ApprovalAndDirectoryIT extends IntegrationTestBase {
         Long coach = fixtures.coach();
         Long slot = fixtures.slot(coach, 1);
         inTransaction(() -> bookingService.createBooking(new CreateBookingRequest(
-                client, slot, "IN_PERSON", null, null, null, null, false, false, "CASH")));
+                client, slot, "IN_PERSON", null, null, null, null, false, false, "VISA")));
 
         assertThat(get("/api/clients/" + client, fixtures.tokenForCoach(coach)).body()).contains(PHONE);
     }
@@ -179,7 +179,7 @@ class ApprovalAndDirectoryIT extends IntegrationTestBase {
         Attempt<Long> booked;
         try {
             booked = new Attempt<>(inTransaction(() -> bookingService.createBooking(new CreateBookingRequest(
-                    client, existingSlot, "IN_PERSON", null, null, null, null, false, false, "CASH")).id()), null);
+                    client, existingSlot, "IN_PERSON", null, null, null, null, false, false, "VISA")).id()), null);
         } catch (Throwable t) {
             booked = new Attempt<>(null, t);
         }
@@ -195,7 +195,7 @@ class ApprovalAndDirectoryIT extends IntegrationTestBase {
         Long client = fixtures.client();
 
         var reply = post("/api/client-packages/purchase", fixtures.tokenForClient(client), "k-" + pkg,
-                "{\"clientProfileId\":" + client + ",\"coachPackageId\":" + pkg + ",\"paymentMethod\":\"CASH\"}");
+                "{\"clientProfileId\":" + client + ",\"coachPackageId\":" + pkg + ",\"paymentMethod\":\"VISA\"}");
         assertThat(reply.status()).isEqualTo(409);
     }
 }

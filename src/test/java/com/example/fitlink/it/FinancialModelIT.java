@@ -154,23 +154,16 @@ class FinancialModelIT extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("a cash purchase not yet confirmed is not active, and there is nothing to pay out")
-    void unconfirmedCashIsNotActive() {
+    @DisplayName("a cash purchase is refused (phase_bu): no package, no payment, no ledger row")
+    void cashPurchaseIsRefused() {
         Long coachPackage = fixtures.coachPackage(coachId, PACKAGE_PRICE, PackageDelivery.IN_PERSON);
         var reply = post("/api/client-packages/purchase", fixtures.tokenForClient(clientId), null,
                 "{\"clientProfileId\":" + clientId + ",\"coachPackageId\":" + coachPackage
                         + ",\"paymentMethod\":\"CASH\"}");
-        assertThat(reply.status()).as(reply.body()).isEqualTo(201);
-        Long pkg = jdbc.queryForObject("SELECT id FROM client_packages WHERE client_profile_id = ?", Long.class, clientId);
-
-        assertThat(jdbc.queryForObject("SELECT payment_confirmation_status FROM client_packages WHERE id = ?",
-                String.class, pkg)).isEqualTo("PENDING");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM payments WHERE client_package_id = ?", Long.class, pkg))
-                .isZero();
-        assertThat(ledger("client_package_id", pkg)).isEmpty();
-        String row = get("/api/admin/finance/packages", admin).body();
-        assertThat(row).contains("\"activationStatus\":\"AWAITING_PAYMENT\"")
-                .contains("\"coachPayoutStatus\":\"AWAITING_PAYMENT\"");
+        assertThat(reply.status()).as(reply.body()).isEqualTo(400);
+        assertThat(reply.body()).contains("Cash is no longer accepted");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM client_packages WHERE client_profile_id = ?",
+                Long.class, clientId)).isZero();
     }
 
     @Test

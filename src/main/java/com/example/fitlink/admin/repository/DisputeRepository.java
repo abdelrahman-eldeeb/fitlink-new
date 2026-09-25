@@ -11,6 +11,12 @@ import java.util.Optional;
 
 public interface DisputeRepository extends JpaRepository<Dispute, Long> {
 
+    /** Held to commit by redeem, so two taps of Redeem queue and the second
+     *  sees the first's {@code redeemed = true} rather than paying again. */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("SELECT d FROM Dispute d WHERE d.id = :id")
+    java.util.Optional<Dispute> findByIdForUpdate(@org.springframework.data.repository.query.Param("id") Long id);
+
     /** Used by DisputeServiceImpl.listOpen() */
     List<Dispute> findByStatus(DisputeStatus status);
 

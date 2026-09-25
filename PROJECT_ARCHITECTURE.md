@@ -62,7 +62,7 @@ Coaches and gyms carry an `ApprovalStatus`; approval is an admin action
 | Marketplace catalogue | `gym`, `specialty`, `sessiontype`, `certification`, `portfolio`, `platform` (hero slides) |
 | Scheduling & booking | `workinghours`, `booking` (slots, bookings), `schedule` (gym classes), `waitlist`, `reschedule` |
 | Selling | `pkg` (coach packages, client packages), `membership` (tiers, client memberships), `promo`, `referral` |
-| Money | `payment` (payments, cash confirmation, escrow, earnings credit), `penalty`, `admin` (disputes/refunds), `appeal`, `reporting` (earnings, revenue, PDFs, admin metrics) |
+| Money | `payment` (payments, escrow, earnings credit, financial ledger, payout events), `token` (FitLink Tokens: wallet, lots, ledger, store, card purchase, refund routing — phase_bu), `penalty`, `admin` (disputes/refunds), `appeal`, `reporting` (earnings, revenue, PDFs, admin metrics) |
 | QR | `qr` (credentials, verification, settlement, admin payouts, rate limiter, sweeper) |
 | Coaching | `workout`, `nutrition` (diet plans, grocery lists, templates), `health` (metrics, notes, annotations), `inquiry` (coach introductions) |
 | Loyalty & trust | `loyalty`, `rating`, `classissue` (problem reports), `invitation` (gym→coach) |
@@ -97,10 +97,8 @@ Main base paths: `/api/auth`, `/api/users`, `/api/coaches/{coachProfileId}/…`,
 | `BookingAutoCompletionScheduler` | 5 min | completes past bookings |
 | `ClassAttendanceAutoCompletionScheduler` | 5 min | completes past class registrations |
 | `BookingReminderScheduler` | 10 min | session reminders (in-app notification rows) |
-| `CashPaymentAutoConfirmScheduler` | 10 min | cash auto-confirm after the session |
 | `WaitlistExpiryScheduler` | 5 min | expires waitlist offers, passes to the next |
 | `SuspensionExpiryScheduler` | 5 min | lifts timed suspensions |
-| `StaleCashPurchaseSweeper` | 1 h | unconfirmed cash package/membership purchases |
 | `SlotGenerationScheduler` | 24 h | generates slots from working hours |
 | `AuthSessionSweeper` | 24 h | removes expired sessions (90-day cap) |
 | `QrCredentialSweeper` | 24 h | purges QR credentials after 7 days |
@@ -113,20 +111,28 @@ Main base paths: `/api/auth`, `/api/users`, `/api/coaches/{coachProfileId}/…`,
   `AvailabilitySlotRepository.findByIdForUpdate`; duplicate-purchase safety on
   `ClientProfileRepository.findByIdForUpdate` (row locks, not constraints).
 - **Money** — every party has a signed credit balance (client, coach, gym, platform/admin).
-  Card/credit money is recorded as a `payments` row and, since 2026-09-16, **held** in admin
-  credit (`settlement_status = HELD`) until the booked coach/gym scans the QR **and** an admin
-  presses Send money (`QrPayoutService`). Cash is confirmed by the provider (or auto-confirmed).
-  Refunds of HELD money come out of escrow (`reverseSplit`). Earnings count only credited money.
-  No platform commission (subscription model).
+  A client pays by **card or FitLink Tokens** only (phase_bu, 2026-09-25): cash and paying from
+  My Credit were removed — refused by the server, not just hidden. Either way the purchase is a
+  `payments` row (memberships: the membership row) **held** in admin credit until an admin sends
+  it (`QrPayoutService`). Refunds of HELD money come out of escrow (`reverseSplit`), then
+  `ClientRefunds` puts them back the way they were paid: Tokens for a Token purchase, EGP
+  My Credit for card. Earnings count only credited money. No platform commission.
+- **Tokens** — `token_wallets` (balance, row-locked), `token_lots` (value locked at purchase),
+  append-only `token_transactions` + `token_lot_movements`. Cost = EGP price rounded **up**,
+  oldest lots first (`TokenWalletService`). Bought gateway-first (`TokenPurchaseService`:
+  PENDING until webhook/verify, then one PENDING→PAID claim); with the mock gateway only when
+  `fitlink.payments.allow-simulated=true` (dev; prod refuses to boot with it on). Payment method
+  never changes the entitlement: `TokenCheckout` runs after the ordinary purchase path.
 - **Card payments are not real yet.** `PaymentProvider` is `MockPaymentProvider`; the card
-  screen calls `createBooking` with method CARD and the server trusts it. See the readiness report.
+  screen calls `createBooking` with method VISA and the server records it. Token purchases alone
+  go through the provider (and are refused in prod until a real one exists). See the readiness report.
 - **QR** — opaque signed token (`FITLINK_QR_SIGNING_KEY`), stored as a hash, encoded as the text
   `FITLINK:REDEEM:v1:<token>` (never a URL). Session/class codes live until the session ends;
   package/membership passes rotate every 30 s and are bound to the issuing `auth_session`.
   Redeemed only via `POST /api/qr/verify` by COACH/GYM_MANAGER, single use (`@Version` + claim),
   relationship-checked, rate-limited in memory (10 invalid scans / 10 min locks a scanner).
   A successful scan awards points and makes held money sendable.
-- **Penalties** — late cancellation, coach cancellation, refused cash; a signed ledger
+- **Penalties** — late cancellation, coach cancellation (historical: refused cash); a signed ledger
   (`penalty_charges`) with appeals.
 - **Loyalty** — points ledger on the client, perks with stock, awarded on scan.
 

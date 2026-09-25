@@ -160,33 +160,6 @@ public class PenaltyServiceImpl implements PenaltyService {
     }
 
     /**
-     * The client took a session on cash and never paid. The penalty is the whole
-     * unpaid amount rather than the usual cancellation percentage: this is not a
-     * late change of mind, it is money owed for a slot that was held and a coach
-     * whose time was blocked out.
-     */
-    @Override
-    @Transactional
-    public void chargeForUnpaidCashSession(Booking booking) {
-        BigDecimal owed = booking.getPrice();
-        CoachProfile coach = booking.getCoach();
-        BigDecimal amount = applyCharge(booking.getClient(), owed, booking, null, coach, null,
-                "Unpaid cash fee",
-                "Your cash payment of EGP " + owed + " for the session on "
-                        + booking.getScheduledStart().toLocalDate()
-                        + " was never received, so it has been charged to your account.",
-                "penalty.unpaidCashSessionClient",
-                java.util.Map.of("amount", String.valueOf(owed),
-                        "date", String.valueOf(booking.getScheduledStart().toLocalDate())));
-        if (amount == null || coach == null) return;
-
-        notificationService.notify(coach.getUser().getId(), "Unpaid cash recovered",
-                "A client did not pay cash for their session. EGP " + amount
-                        + " has been credited to your account to cover it.",
-                "penalty.unpaidCashCoach", java.util.Map.of("amount", String.valueOf(amount)));
-    }
-
-    /**
      * An online session is the plan — there is no room, no equipment handed
      * over, nothing but the programme the coach was supposed to write. Ending
      * one without a plan means the client got nothing, so the coach is charged
@@ -240,6 +213,9 @@ public class PenaltyServiceImpl implements PenaltyService {
                 coach, sessionPricing.sessionTypeIdFor(DeliveryMode.ONLINE));
         if (amount == null || amount.signum() <= 0) return;
 
+        // A penalty the coach pays the client, in EGP whatever the session was
+        // paid with — coach money moving to the client, not a refund of the
+        // purchase, so it does not go through ClientRefunds (phase_bu).
         earningsCreditService.moveCoach(coach, amount.negate());
         earningsCreditService.moveClient(client, amount);
 
@@ -259,30 +235,6 @@ public class PenaltyServiceImpl implements PenaltyService {
                 "An online session you ran had no workout plan, so EGP " + amount
                         + " was charged to your account and refunded to the client.",
                 "penalty.missingPlanFeeCoach", java.util.Map.of("amount", String.valueOf(amount)));
-    }
-
-    /** Same, for a class place. The gym is the one left out of pocket. */
-    @Override
-    @Transactional
-    public void chargeForUnpaidCashClass(ClassRegistration registration) {
-        ClassSchedule schedule = registration.getClassSchedule();
-        // The discounted amount when a promo was used — charging the list price
-        // would recover more than the client ever agreed to pay.
-        BigDecimal owed = ClassRegistrationServiceImpl.amountDue(registration);
-        Gym gym = schedule.getGym();
-        BigDecimal amount = applyCharge(registration.getClient(), owed, null, registration, null, gym,
-                "Unpaid cash fee",
-                "Your cash payment of EGP " + owed + " for \"" + schedule.getClassName()
-                        + "\" was never received, so it has been charged to your account.",
-                "penalty.unpaidCashClassClient",
-                java.util.Map.of("amount", String.valueOf(owed),
-                        "class", String.valueOf(schedule.getClassName())));
-        if (amount == null || gym == null) return;
-
-        notificationService.notify(gym.getManager().getId(), "Unpaid cash recovered",
-                "A client did not pay cash for their class place. EGP " + amount
-                        + " has been credited to your gym to cover it.",
-                "penalty.unpaidCashGym", java.util.Map.of("amount", String.valueOf(amount)));
     }
 
     @Override

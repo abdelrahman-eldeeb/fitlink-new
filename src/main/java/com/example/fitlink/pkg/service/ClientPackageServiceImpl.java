@@ -49,6 +49,7 @@ public class ClientPackageServiceImpl implements ClientPackageService {
     private final PaymentService          paymentService;
     private final com.example.fitlink.pkg.repository.PackageVisitRepository packageVisitRepository;
     private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
+    private final com.example.fitlink.token.service.TokenCheckout tokenCheckout;
     private final com.example.fitlink.auth.web.ClientContact clientContact;
 
     @Override
@@ -114,10 +115,8 @@ public class ClientPackageServiceImpl implements ClientPackageService {
                 .pricePaid(coachPackage.getPrice())
                 .coachAssignmentPending(Boolean.TRUE.equals(request.randomCoach()))
                 .paymentMethod(method)
-                // Cash hasn't actually been handed over yet — the coach/gym has
-                // to confirm receipt before this package can be used.
-                .paymentConfirmationStatus(method == PaymentMethod.CASH
-                        ? PaymentConfirmationStatus.PENDING : PaymentConfirmationStatus.CONFIRMED)
+                // Card and Tokens are both paid in full before this returns.
+                .paymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED)
                 .build());
 
         // US-17 — redeemed after the row exists so the redemption's contextId
@@ -131,13 +130,15 @@ public class ClientPackageServiceImpl implements ClientPackageService {
         }
 
         if (saved.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED) {
-            // Points ride on the package being usable, not merely paid for — a
-            // pending cash purchase earns them when it's confirmed instead. The
-            // coach/gym split is booked on exactly the same condition.
-            // Points are no longer earned here — they settle on the QR scan,
-            // alongside the money. See LoyaltyPointsService. The money is held
-            // rather than paid out for the same reason.
+            // Points are not earned here — they settle on the QR scan. See
+            // LoyaltyPointsService. The money is held for admin to send.
             paymentService.recordPackagePayment(saved, SettlementStatus.HELD);
+            // Tokens: the same package, same sessions, same held payment — then
+            // the Tokens for it, last, so a shortfall rolls it all back.
+            // Payment method never changes the entitlement (phase_bu).
+            if (method == PaymentMethod.TOKENS) {
+                tokenCheckout.clientPackage(saved);
+            }
             notificationService.notify(client.getUser().getId(), "Package added",
                     "\"" + coachPackage.getName() + "\" with "
                             + coachPackage.getCoach().getUser().getFullName()
@@ -314,80 +315,6 @@ public class ClientPackageServiceImpl implements ClientPackageService {
                 p.getPurchasedAt(),
                 reachable.contains(p.getClient().getId())
         )).toList();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<ClientPackageResponse> listPendingPaymentsForCoach(Long coachProfileId) {
-        return clientPackageRepository.findPendingPaymentByCoachId(coachProfileId)
-                .stream().map(this::toResponse).toList();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<ClientPackageResponse> listPendingPaymentsForGym(Long gymId) {
-        return clientPackageRepository.findPendingPaymentByGymId(gymId)
-                .stream().map(this::toResponse).toList();
-    }
-
-    @Override
-    @Transactional
-    public ClientPackageResponse confirmPayment(Long clientPackageId) {
-        ClientPackage cp = requirePendingPayment(clientPackageId);
-        cp.setPaymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED);
-        ClientPackage saved = clientPackageRepository.save(cp);
-        // Points are no longer earned here — they settle on the QR scan,
-        // alongside the money. See LoyaltyPointsService.
-        // The cash has now actually been handed over, so this is the moment the
-        // sale becomes revenue and the gym's share of it becomes real.
-        paymentService.recordPackagePayment(saved);
-
-        notificationService.notify(saved.getClient().getUser().getId(), "Package activated",
-                "Your cash payment for \"" + saved.getCoachPackage().getName()
-                        + "\" was confirmed. The package is ready to use.",
-                "package.activated", java.util.Map.of("package", String.valueOf(saved.getCoachPackage().getName())));
-        return toResponse(saved);
-    }
-
-    @Override
-    @Transactional
-    public ClientPackageResponse rejectPayment(Long clientPackageId) {
-        ClientPackage cp = requirePendingPayment(clientPackageId);
-        cp.setPaymentConfirmationStatus(PaymentConfirmationStatus.REJECTED);
-        ClientPackage saved = clientPackageRepository.save(cp);
-
-        notificationService.notify(saved.getClient().getUser().getId(), "Package not activated",
-                "Your cash payment for \"" + saved.getCoachPackage().getName()
-                        + "\" wasn't confirmed, so the purchase was cancelled. "
-                        + "You can buy it again once the payment is settled.",
-                "package.notActivated", java.util.Map.of("package", String.valueOf(saved.getCoachPackage().getName())));
-        return toResponse(saved);
-    }
-
-    @Override
-    @Transactional
-    public int sweepStalePendingPayments(int afterDays) {
-        LocalDateTime cutoff = LocalDateTime.now().minusDays(afterDays);
-        List<ClientPackage> stale = clientPackageRepository.findPendingPaymentBefore(cutoff);
-        for (ClientPackage cp : stale) {
-            cp.setPaymentConfirmationStatus(PaymentConfirmationStatus.REJECTED);
-            notificationService.notify(cp.getClient().getUser().getId(), "Package purchase expired",
-                    "Your cash payment for \"" + cp.getCoachPackage().getName() + "\" wasn't confirmed "
-                            + "within " + afterDays + " days, so the purchase was cancelled. "
-                            + "You can buy it again whenever you're ready.",
-                "package.purchaseExpired", java.util.Map.of("package", String.valueOf(cp.getCoachPackage().getName())));
-        }
-        clientPackageRepository.saveAll(stale);
-        return stale.size();
-    }
-
-    /** Both decisions are one-shot — a settled purchase can't be flipped later. */
-    private ClientPackage requirePendingPayment(Long clientPackageId) {
-        ClientPackage cp = findClientPackage(clientPackageId);
-        if (cp.getPaymentConfirmationStatus() != PaymentConfirmationStatus.PENDING) {
-            throw new ConflictException("This purchase has already been settled.");
-        }
-        return cp;
     }
 
     @Override

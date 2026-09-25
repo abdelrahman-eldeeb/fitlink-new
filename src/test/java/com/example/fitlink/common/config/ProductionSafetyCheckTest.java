@@ -79,6 +79,13 @@ class ProductionSafetyCheckTest {
         }
 
         @Test
+        @DisplayName("Tokens cannot be sold through a gateway that takes no money (phase_bu)")
+        void simulatedPaymentsRefused() {
+            assertRefuses(safeConfig().withProperty(
+                    "fitlink.payments.allow-simulated", "true"), "allow-simulated");
+        }
+
+        @Test
         @DisplayName("role authorisation cannot be left in report mode")
         void roleGuardReportModeRefused() {
             assertRefuses(safeConfig().withProperty(

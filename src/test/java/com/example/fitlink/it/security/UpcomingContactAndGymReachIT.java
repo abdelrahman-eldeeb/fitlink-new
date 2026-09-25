@@ -54,7 +54,7 @@ class UpcomingContactAndGymReachIT extends IntegrationTestBase {
     private Long book(Long client, Long coach, LocalTime at) {
         Long slot = fixtures.slot(coach, 1, DeliveryMode.IN_PERSON, at);
         return inTransaction(() -> bookingService.createBooking(new CreateBookingRequest(
-                client, slot, "IN_PERSON", null, null, null, null, false, false, "CASH"))).id();
+                client, slot, "IN_PERSON", null, null, null, null, false, false, "VISA"))).id();
     }
 
     private void complete(Long bookingId) {
@@ -159,7 +159,7 @@ class UpcomingContactAndGymReachIT extends IntegrationTestBase {
         Long coach = fixtures.coach();
         Long pkg = fixtures.coachPackage(coach, new BigDecimal("1000.00"));
         var bought = post("/api/client-packages/purchase", fixtures.tokenForClient(client), "k-" + pkg,
-                "{\"clientProfileId\":" + client + ",\"coachPackageId\":" + pkg + ",\"paymentMethod\":\"CASH\"}");
+                "{\"clientProfileId\":" + client + ",\"coachPackageId\":" + pkg + ",\"paymentMethod\":\"VISA\"}");
         assertThat(bought.status()).isEqualTo(201);
         String asCoach = fixtures.tokenForCoach(coach);
 

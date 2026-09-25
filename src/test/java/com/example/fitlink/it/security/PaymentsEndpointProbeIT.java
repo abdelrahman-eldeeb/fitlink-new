@@ -23,11 +23,11 @@ class PaymentsEndpointProbeIT extends IntegrationTestBase {
 
     @Autowired private BookingService bookingService;
 
-    private Long cashBooking(Long clientId, Long coachId) {
+    private Long cardBooking(Long clientId, Long coachId) {
         Long slotId = fixtures.slot(coachId, 1);
         BookingResponse b = inTransaction(() -> bookingService.createBooking(
                 new CreateBookingRequest(clientId, slotId, "IN_PERSON",
-                        null, null, null, null, false, false, "CASH")));
+                        null, null, null, null, false, false, "VISA")));
         return b.id();
     }
 
@@ -41,7 +41,7 @@ class PaymentsEndpointProbeIT extends IntegrationTestBase {
         Long clientId = fixtures.client();
         Long coachId = fixtures.coach();
         Long gymId = fixtures.gym();
-        Long bookingId = cashBooking(clientId, coachId);
+        Long bookingId = cardBooking(clientId, coachId);
         String body = "{\"bookingId\":" + bookingId + ",\"paymobTransactionId\":\"anything\"}";
 
         int asClient = post("/api/payments", fixtures.tokenForClient(clientId), null, body).status();
@@ -51,15 +51,15 @@ class PaymentsEndpointProbeIT extends IntegrationTestBase {
 
         assertThat(java.util.List.of(asClient, asStranger, asCoach, asGym))
                 .allSatisfy(s -> assertThat(s).isIn(403, 404, 405));
-        assertThat(paymentRows(bookingId)).isZero();
+        assertThat(paymentRows(bookingId)).as("only the card payment the booking made").isEqualTo(1);
     }
 
     @Test
-    @DisplayName("A client cannot mint coach credit by 'paying' their own unconfirmed cash booking")
-    void ownCashBookingCannotBeMarkedPaidWithoutMoney() {
+    @DisplayName("A client cannot mint coach credit by 'paying' their own booking a second time")
+    void ownBookingCannotBeMarkedPaidAgain() {
         Long clientId = fixtures.client();
         Long coachId = fixtures.coach();
-        Long bookingId = cashBooking(clientId, coachId);
+        Long bookingId = cardBooking(clientId, coachId);
         BigDecimal coachBefore = fixtures.coachBalance(coachId);
 
         post("/api/payments", fixtures.tokenForClient(clientId), null,
@@ -68,6 +68,6 @@ class PaymentsEndpointProbeIT extends IntegrationTestBase {
         assertThat(fixtures.coachBalance(coachId))
                 .as("coach balance must not grow from a payment nobody made")
                 .isEqualByComparingTo(coachBefore);
-        assertThat(paymentRows(bookingId)).isZero();
+        assertThat(paymentRows(bookingId)).isEqualTo(1);
     }
 }

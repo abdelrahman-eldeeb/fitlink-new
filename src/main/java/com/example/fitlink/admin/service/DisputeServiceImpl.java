@@ -59,6 +59,7 @@ public class DisputeServiceImpl implements DisputeService {
     private final NotificationService         notificationService;
     private final PaymentService              paymentService;
     private final EarningsCreditService       earningsCreditService;
+    private final com.example.fitlink.token.service.ClientRefunds clientRefunds;
     private final com.example.fitlink.payment.service.FinancialLedgerService ledger;
     private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
     private final com.example.fitlink.payment.service.RefundClosureService refundClosure;
@@ -282,7 +283,9 @@ public class DisputeServiceImpl implements DisputeService {
     @Override
     @Transactional
     public DisputeResponse resolve(Long disputeId, ResolveDisputeRequest request) {
-        Dispute d = disputeRepository.findById(disputeId)
+        // Locked, so the one-shot check below holds against a double submit
+        // arriving at the same moment, as redeem's does.
+        Dispute d = disputeRepository.findByIdForUpdate(disputeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Dispute not found: " + disputeId));
         // One-shot, because resolving moves money. Without this an admin who
         // double-submitted would claw the provider back twice for one ruling —
@@ -344,7 +347,10 @@ public class DisputeServiceImpl implements DisputeService {
     @Override
     @Transactional
     public DisputeResponse redeem(Long disputeId) {
-        Dispute d = disputeRepository.findById(disputeId)
+        // Locked: the redeemed check below and the refund after it must not
+        // interleave with a second tap's — each would see redeemed = false and
+        // pay (security review 2026-09-25).
+        Dispute d = disputeRepository.findByIdForUpdate(disputeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Dispute not found: " + disputeId));
 
         if (!Boolean.TRUE.equals(d.getRefundIssued())) {
@@ -364,10 +370,17 @@ public class DisputeServiceImpl implements DisputeService {
                 ? d.getRefundAmount()
                 : amountClientPaid(d);
 
-        // §0.2a 2 — moved in the database, not read-modify-write.
-        earningsCreditService.moveClient(client, amount);
-        creditNotifier.credited(client.getUser().getId(), amount,
-                "your dispute was resolved in your favour");
+        // Back the way the disputed thing was paid for: Tokens or My Credit.
+        String why = "your dispute was resolved in your favour";
+        if (d.getBooking() != null) clientRefunds.booking(d.getBooking(), amount, why);
+        else if (d.getClassRegistration() != null) clientRefunds.classPlace(d.getClassRegistration(), amount, why);
+        else if (d.getClientPackage() != null) clientRefunds.clientPackage(d.getClientPackage(), amount, why);
+        else if (d.getClientMembership() != null) clientRefunds.membership(d.getClientMembership(), amount, why);
+        else {
+            // §0.2a 2 — moved in the database, not read-modify-write.
+            earningsCreditService.moveClient(client, amount);
+            creditNotifier.credited(client.getUser().getId(), amount, why);
+        }
 
         d.setRedeemed(true);
         return toResponse(disputeRepository.save(d));

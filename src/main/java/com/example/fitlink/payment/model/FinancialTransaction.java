@@ -89,6 +89,10 @@ public class FinancialTransaction {
     @Column(name = "client_membership_id")
     private Long clientMembershipId;
 
+    /** A Token purchase (phase_bu) — the source of a TOKEN_PURCHASE row. */
+    @Column(name = "token_purchase_id")
+    private Long tokenPurchaseId;
+
     @Column(name = "client_profile_id")
     private Long clientProfileId;
 

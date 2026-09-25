@@ -116,6 +116,11 @@ public class ProductionSafetyCheck implements EnvironmentPostProcessor {
                     + "/api/auth/forgot-password would return reset tokens, so anyone "
                     + "who can name an email address could take that account.");
         }
+        if (env.getProperty("fitlink.payments.allow-simulated", Boolean.class, false)) {
+            problems.add("fitlink.payments.allow-simulated is ON — FitLink Tokens could be "
+                    + "bought through a payment gateway that takes no money, and spent on "
+                    + "real bookings.");
+        }
         if ("report".equalsIgnoreCase(
                 env.getProperty("fitlink.security.role-guard", "enforce"))) {
             problems.add("fitlink.security.role-guard is 'report' — role authorisation "

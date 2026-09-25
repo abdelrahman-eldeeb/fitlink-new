@@ -10,11 +10,16 @@ package com.example.fitlink.payment.model;
  *   <li>{@link #GYM_PAYOUT} — admin credit to a gym.</li>
  *   <li>{@link #CLIENT_REFUND} — back to the client, out of admin credit while
  *       held, off the coach and gym once it was theirs.</li>
+ *   <li>{@link #TOKEN_PURCHASE} — a client buying FitLink Tokens by card
+ *       (phase_bu). The money is FitLink's to hold against the Tokens; it
+ *       reaches admin credit only when the Tokens are spent, as that
+ *       purchase's own CLIENT_PAYMENT.</li>
  * </ul>
  */
 public enum FinancialTransactionType {
     CLIENT_PAYMENT,
     COACH_PAYOUT,
     GYM_PAYOUT,
-    CLIENT_REFUND
+    CLIENT_REFUND,
+    TOKEN_PURCHASE
 }

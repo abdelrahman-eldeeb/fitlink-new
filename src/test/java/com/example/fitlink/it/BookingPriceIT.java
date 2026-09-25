@@ -137,11 +137,12 @@ class BookingPriceIT extends IntegrationTestBase {
      */
     @Test
     @DisplayName("one balance, two slots, two simultaneous credit bookings: only one is paid for")
-    void creditCannotBeSpentTwice() {
+    void tokensCannotBeSpentTwice() {
         Long clientId = fixtures.client();
         Long coachId = fixtures.coach();
         fixtures.priceSessions(coachId, LIST_PRICE);
-        fixtures.credit(clientId, LIST_PRICE);   // enough for exactly one
+        int onePrice = LIST_PRICE.divide(new BigDecimal("100"), 0, java.math.RoundingMode.CEILING).intValueExact();
+        fixtures.tokens(clientId, onePrice);   // enough for exactly one
 
         Long slotA = fixtures.slot(coachId, 1, DeliveryMode.IN_PERSON, LocalTime.of(10, 0));
         Long slotB = fixtures.slot(coachId, 1, DeliveryMode.IN_PERSON, LocalTime.of(14, 0));
@@ -151,15 +152,15 @@ class BookingPriceIT extends IntegrationTestBase {
             Long slotId = turn.getAndIncrement() == 0 ? slotA : slotB;
             return inTransaction(() -> bookingService.createBooking(
                     new CreateBookingRequest(clientId, slotId, "IN_PERSON",
-                            null, null, null, null, true, false, null)));
+                            null, null, null, null, false, false, "TOKENS")));
         });
 
         assertThat(successes(attempts))
                 .as("the second is told the balance is gone, having waited for the first to commit")
                 .isEqualTo(1);
-        assertThat(fixtures.clientBalance(clientId))
+        assertThat(fixtures.tokenBalance(clientId))
                 .as("spent once — and never driven negative, which is what a lost update looks like")
-                .isEqualByComparingTo(BigDecimal.ZERO);
+                .isZero();
         assertThat(bookingsFor(clientId)).isEqualTo(1);
     }
 

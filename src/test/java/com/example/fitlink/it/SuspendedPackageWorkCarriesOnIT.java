@@ -253,7 +253,7 @@ class SuspendedPackageWorkCarriesOnIT extends IntegrationTestBase {
         // A one-off session code stays refused.
         Long oneOffClient = fixtures.client();
         Long other = book(oneOffClient, fixtures.slot(coach, 1, DeliveryMode.IN_PERSON, LocalTime.of(13, 0)),
-                "IN_PERSON", null, "CASH", false);
+                "IN_PERSON", null, "VISA", false);
         String oneOffCode = sessionCode(other);
         suspend(coachUser(coach));
         String token = fixtures.tokenForCoach(coach);

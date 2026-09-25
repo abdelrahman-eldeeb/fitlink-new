@@ -24,13 +24,6 @@ public interface PenaltyService {
      *  deactivated within 2 hours of its start time. */
     void chargeGymForClassDeactivation(ClassSchedule schedule);
 
-    /** Client never handed over the cash they promised for a session — charged
-     *  the full unpaid amount, not a percentage of it. */
-    void chargeForUnpaidCashSession(Booking booking);
-
-    /** Same, for a class place taken on cash that never arrived. */
-    void chargeForUnpaidCashClass(ClassRegistration registration);
-
     /** An online session delivered without the workout plan the client was owed.
      *  No-op for in-person sessions and for sessions that did get a plan. */
     void chargeCoachForMissingOnlinePlan(Booking booking);

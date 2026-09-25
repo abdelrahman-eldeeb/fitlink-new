@@ -4,7 +4,6 @@ import com.example.fitlink.booking.service.AvailabilityServiceImpl;
 import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
-import com.example.fitlink.common.notification.CreditNotifier;
 import com.example.fitlink.common.util.ApprovalGate;
 import com.example.fitlink.common.notification.NotificationService;
 import com.example.fitlink.gym.model.Gym;
@@ -42,7 +41,7 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     private static final BigDecimal FULL_REFUND = new BigDecimal("100");
 
     private final ClassScheduleRepository classScheduleRepository;
-    private final com.example.fitlink.payment.service.EarningsCreditService earningsCreditService;
+    private final com.example.fitlink.token.service.ClientRefunds clientRefunds;
     private final GymRepository gymRepository;
     private final CoachProfileRepository coachProfileRepository;
     private final ClassRegistrationRepository classRegistrationRepository;
@@ -50,7 +49,6 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     private final ClientProfileRepository clientProfileRepository;
     private final PenaltyService penaltyService;
     private final NotificationService notificationService;
-    private final CreditNotifier      creditNotifier;
     private final com.example.fitlink.promo.service.PromoRedemptionService promoRedemptionService;
     private final LateCancellationFees lateCancellationFees;
     private final ClassCoachChangeNotifier classCoachChangeNotifier;
@@ -329,10 +327,7 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
             // the platform is never left funding the difference.
             BigDecimal refund = paymentService.refundPortionOfClassPayment(reg.getId(), FULL_REFUND);
             if (refund.compareTo(BigDecimal.ZERO) > 0) {
-                ClientProfile client = reg.getClient();
-                earningsCreditService.moveClient(client, refund);
-                creditNotifier.credited(client.getUser().getId(), refund,
-                        "\"" + schedule.getClassName() + "\" was cancelled");
+                clientRefunds.classPlace(reg, refund, "\"" + schedule.getClassName() + "\" was cancelled");
             }
             notificationService.notify(reg.getClient().getUser().getId(), "Class cancelled",
                     "\"" + schedule.getClassName() + "\" was cancelled by the gym. "

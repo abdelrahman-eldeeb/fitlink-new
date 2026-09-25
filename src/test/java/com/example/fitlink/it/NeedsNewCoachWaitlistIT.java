@@ -135,7 +135,7 @@ class NeedsNewCoachWaitlistIT extends IntegrationTestBase {
         assertThat(entryStatus(waiting)).isEqualTo("OFFERED");
 
         var confirmed = post("/api/waitlist/" + entryId(waiting) + "/confirm-class",
-                fixtures.tokenForClient(waiting), null, "{\"paymentMethod\":\"CASH\"}");
+                fixtures.tokenForClient(waiting), null, "{\"paymentMethod\":\"VISA\"}");
         assertThat(confirmed.status()).as(confirmed.body()).isEqualTo(201);
         assertThat(entryStatus(waiting)).isEqualTo("CONFIRMED");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM class_registrations WHERE class_schedule_id = ? "

@@ -45,7 +45,7 @@ public final class MembershipDtos {
             @NotNull(message = "A client profile is required.") Long clientProfileId,
             @NotNull(message = "Choose a membership.") Long membershipTierId,
             String promoCode,
-            /** "VISA" | "CASH". Defaults to VISA when omitted. */
+            /** "VISA" | "TOKENS". Defaults to VISA when omitted; "CASH" is refused. */
             String paymentMethod) {}
 
     public record ClientMembershipResponse(
@@ -58,9 +58,9 @@ public final class MembershipDtos {
             LocalDateTime expiresAt,
             BigDecimal pricePaid,
             LocalDateTime purchasedAt,
-            /** "VISA" | "CASH", null on purchases predating the choice. */
+            /** "VISA" | "TOKENS" ("CASH" on historical purchases), null on purchases predating the choice. */
             String paymentMethod,
-            /** "PENDING" | "CONFIRMED" | "REJECTED" — cash starts PENDING. */
+            /** "CONFIRMED" for every new purchase; "PENDING" | "REJECTED" only on historical cash ones. */
             String paymentConfirmationStatus,
             /** Copied off the tier so the client app can tell whether this
              *  membership covers a class without fetching the tier separately. */

@@ -95,12 +95,11 @@ class ObjectBoundaryProbeIT extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("PROBE SEC-003b: a credit booking cancelled <2h ahead costs the client 50%, not 150%")
-    void lateCreditCancelChargesHalfOnly() {
+    @DisplayName("PROBE SEC-003b: a card booking cancelled <2h ahead costs the client 50%, not 150%")
+    void lateCardCancelChargesHalfOnly() {
         Long clientId = fixtures.client();
         Long coachId = fixtures.coach();
-        fixtures.credit(clientId, PRICE);
-        Long bookingId = book(clientId, coachId, LocalTime.of(10, 0), null, true);
+        Long bookingId = book(clientId, coachId, LocalTime.of(10, 0), "VISA", false);
         // move the session to start in one hour
         jdbc.update("UPDATE bookings SET scheduled_start = now() + interval '1 hour', "
                 + "scheduled_end = now() + interval '2 hour' WHERE id = ?", bookingId);
@@ -109,7 +108,7 @@ class ObjectBoundaryProbeIT extends IntegrationTestBase {
         var reply = patch("/api/bookings/" + bookingId + "/cancel", fixtures.tokenForClient(clientId), null);
 
         System.out.println("PROBE SEC-003b late cancel -> " + reply.status()
-                + " | client credit (started 500, paid 500) now " + fixtures.clientBalance(clientId)
+                + " | client credit (paid 500 by card) now " + fixtures.clientBalance(clientId)
                 + " | coach " + fixtures.coachBalance(coachId)
                 + " | escrow " + escrowBefore + " -> " + fixtures.platformBalance());
         assertThat(fixtures.clientBalance(clientId))
@@ -195,7 +194,7 @@ class ObjectBoundaryProbeIT extends IntegrationTestBase {
         Long client = fixtures.client();
         jdbc.update("UPDATE client_profiles SET block_coach_inquiries = true WHERE id = ?", client);
         Long coach = fixtures.coach();
-        Long bookingId = book(client, coach, LocalTime.of(9, 0), "CASH", false);
+        Long bookingId = book(client, coach, LocalTime.of(9, 0), "VISA", false);
         patch("/api/bookings/" + bookingId + "/cancel", fixtures.tokenForClient(client), null);
         post("/api/clients/" + client + "/health/notes", fixtures.tokenForClient(client), null,
                 "{\"noteType\":\"MEDICAL\",\"description\":\"written after cancelling\"}");
@@ -280,28 +279,6 @@ class ObjectBoundaryProbeIT extends IntegrationTestBase {
         assertThat(disputesOpen).isEqualTo(403);
     }
 
-    @Test
-    @DisplayName("PROBE: cash can be confirmed only by the booking's own coach (or its gym)")
-    void cashConfirmPinned() {
-        Long client = fixtures.client();
-        Long coach = fixtures.coach();
-        Long bookingId = book(client, coach, LocalTime.of(12, 0), "CASH", false);
-        Long otherCoach = fixtures.coach();
-        Long otherGym = fixtures.gym();
-
-        int asOtherCoach = patch("/api/bookings/" + bookingId + "/payment/confirm", fixtures.tokenForCoach(otherCoach), null).status();
-        int asOtherGym = patch("/api/bookings/" + bookingId + "/payment/confirm", fixtures.tokenForGymManager(otherGym), null).status();
-        int asClient = patch("/api/bookings/" + bookingId + "/payment/confirm", fixtures.tokenForClient(client), null).status();
-        int rejectOther = patch("/api/bookings/" + bookingId + "/payment/reject", fixtures.tokenForCoach(otherCoach), null).status();
-
-        System.out.println("PROBE cashConfirm otherCoach " + asOtherCoach + " otherGym " + asOtherGym
-                + " client " + asClient + " reject/otherCoach " + rejectOther);
-        assertThat(asOtherCoach).isEqualTo(404);
-        assertThat(asOtherGym).isEqualTo(404);
-        assertThat(asClient).isEqualTo(403);
-        assertThat(rejectOther).isEqualTo(404);
-    }
-
     // ── approval bypass ──────────────────────────────────────────────────────
 
     @Test
@@ -317,7 +294,7 @@ class ObjectBoundaryProbeIT extends IntegrationTestBase {
         Attempt<Long> booked;
         try {
             booked = new Attempt<>(inTransaction(() -> bookingService.createBooking(new CreateBookingRequest(
-                    client, fixtureSlot, "IN_PERSON", null, null, null, null, false, false, "CASH")).id()), null);
+                    client, fixtureSlot, "IN_PERSON", null, null, null, null, false, false, "VISA")).id()), null);
         } catch (Throwable t) {
             booked = new Attempt<>(null, t);
         }

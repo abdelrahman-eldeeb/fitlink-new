@@ -1,7 +1,6 @@
 package com.example.fitlink.it;
 
 import com.example.fitlink.it.support.IntegrationTestBase;
-import com.example.fitlink.payment.service.CashPaymentService;
 import com.example.fitlink.qr.model.QrSettlementMode;
 import com.example.fitlink.qr.service.QrCredentialService;
 import com.example.fitlink.qr.service.QrPayload;
@@ -17,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,7 +39,6 @@ class ClassLifecycleIT extends IntegrationTestBase {
     @Autowired private ClassRegistrationRepository registrationRepository;
     @Autowired private QrCredentialService credentialService;
     @Autowired private QrRateLimiter rateLimiter;
-    @Autowired private CashPaymentService cashPaymentService;
     @Autowired private ObjectMapper json;
 
     private Long gymId;
@@ -188,22 +187,6 @@ class ClassLifecycleIT extends IntegrationTestBase {
         assertThat(strikes()).isZero();
     }
 
-    @Test
-    @DisplayName("a cash place cancelled before the cash came is never auto-confirmed afterwards")
-    void cancelledCashPlaceIsNotAutoConfirmed() {
-        Long cashClass = taughtClass();
-        Long cash = register(fixtures.client(), cashClass, "CASH");
-        setStatus(cash, "CANCELLED");
-        LocalDateTime start = LocalDateTime.now().minusHours(4);
-        jdbc.update("UPDATE class_schedules SET class_date = ?, start_time = ?, end_time = ? WHERE id = ?",
-                start.toLocalDate(), start.toLocalTime(), start.plusHours(1).toLocalTime(), cashClass);
-
-        cashPaymentService.autoConfirmExpired();
-
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM payments WHERE class_registration_id = ?",
-                Integer.class, cash)).isZero();
-    }
-
     // ── helpers ──────────────────────────────────────────────────────────────
 
     private Long taughtClass() {
@@ -227,7 +210,12 @@ class ClassLifecycleIT extends IntegrationTestBase {
     private void startsIn(Long cls, long minutes) {
         LocalDateTime start = LocalDateTime.now().plusMinutes(minutes);
         LocalDateTime end = start.plusMinutes(90);
-        if (!end.toLocalDate().equals(start.toLocalDate())) { start = start.minusHours(3); end = start.plusMinutes(90); }
+        // A class lives on one date. Near midnight keep "started, not ended" true by
+        // clipping rather than shifting: start at today's 00:00 if it would fall
+        // yesterday, end at 23:59:59 if it would fall tomorrow.
+        LocalDate today = LocalDate.now();
+        if (start.toLocalDate().isBefore(today)) { start = today.atStartOfDay(); end = start.plusMinutes(90); }
+        if (end.toLocalDate().isAfter(start.toLocalDate())) { end = start.toLocalDate().atTime(23, 59, 59); }
         jdbc.update("UPDATE class_schedules SET class_date = ?, start_time = ?, end_time = ? WHERE id = ?",
                 start.toLocalDate(), start.toLocalTime(), end.toLocalTime(), cls);
     }

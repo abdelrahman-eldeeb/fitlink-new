@@ -161,14 +161,14 @@ class QrDevicePassTest {
         }
 
         @Test
-        @DisplayName("a cash package not yet confirmed draws a pass whose first scan confirms the cash")
-        void pendingCashPackageDrawsConfirmCash() {
+        @DisplayName("a historical unconfirmed cash package still draws an ordinary pass — no scan confirms cash any more")
+        void pendingCashPackageDrawsAnOrdinaryPass() {
             ClientPackage pkg = sessionCountPackage();
             pkg.setPaymentConfirmationStatus(PaymentConfirmationStatus.PENDING);
 
             Issued issued = service.issuePackagePass(pkg, device());
 
-            assertThat(issued.credential().getSettlementMode()).isEqualTo(QrSettlementMode.CONFIRM_CASH);
+            assertThat(issued.credential().getSettlementMode()).isEqualTo(QrSettlementMode.RELEASE_HELD);
         }
     }
 

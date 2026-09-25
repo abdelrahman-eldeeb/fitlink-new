@@ -68,7 +68,7 @@ public class SuspensionCascadeService {
     private static final BigDecimal FULL_REFUND = new BigDecimal("100");
 
     private final CoachProfileRepository coachProfileRepository;
-    private final com.example.fitlink.payment.service.EarningsCreditService earningsCreditService;
+    private final com.example.fitlink.token.service.ClientRefunds clientRefunds;
     private final GymRepository gymRepository;
     private final BookingRepository bookingRepository;
     private final AvailabilitySlotRepository availabilitySlotRepository;
@@ -195,8 +195,7 @@ public class SuspensionCascadeService {
             // also credited an unpaid cash booking. Zero when nothing was paid.
             BigDecimal refunded = paymentService.refundPortionOfSessionPayment(booking, FULL_REFUND);
             if (refunded.signum() > 0) {
-                // §0.2a 2 — moved in the database, not read-modify-write.
-                earningsCreditService.moveClient(booking.getClient(), refunded);
+                clientRefunds.booking(booking, refunded, null);
             }
         }
     }
@@ -485,8 +484,7 @@ public class SuspensionCascadeService {
             // money the gym never received.
             BigDecimal refund = paymentService.refundPortionOfClassPayment(reg.getId(), FULL_REFUND);
             if (refund.compareTo(BigDecimal.ZERO) > 0) {
-                ClientProfile client = reg.getClient();
-                earningsCreditService.moveClient(client, refund);
+                clientRefunds.classPlace(reg, refund, null);
             }
         }
     }

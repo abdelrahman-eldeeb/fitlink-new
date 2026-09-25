@@ -125,9 +125,8 @@ class OwnershipGuardAffiliatedGymTest {
         }
 
         @Test
-        @DisplayName("settles the cash handed over at its desk, and sees who holds a package")
-        void moneyAndClients() {
-            assertThat(coachRoute("GET", "/api/coaches/6/session-payments/pending")).isTrue();
+        @DisplayName("sees who holds a package")
+        void clients() {
             assertThat(coachRoute("GET", "/api/coaches/6/package-clients")).isTrue();
         }
 
@@ -197,7 +196,6 @@ class OwnershipGuardAffiliatedGymTest {
         @DisplayName("is refused on every route the employing gym would get")
         void refusedEverywhere() {
             assertThat(coachRoute("PUT", "/api/coaches/6/working-hours")).isFalse();
-            assertThat(coachRoute("GET", "/api/coaches/6/session-payments/pending")).isFalse();
             assertThat(coachRoute("GET", "/api/coaches/6/package-clients")).isFalse();
             assertThat(coachRoute("GET", "/api/bookings/coach/6")).isFalse();
         }
@@ -230,7 +228,6 @@ class OwnershipGuardAffiliatedGymTest {
             signedInAs(UserRole.CLIENT);
             affiliation(true);   // even if the lookup would say yes, role gates it
             assertThat(coachRoute("PUT", "/api/coaches/6/working-hours")).isFalse();
-            assertThat(coachRoute("GET", "/api/coaches/6/session-payments/pending")).isFalse();
         }
 
         @Test

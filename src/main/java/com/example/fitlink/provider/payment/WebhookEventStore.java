@@ -25,6 +25,7 @@ public class WebhookEventStore {
 
     private final ProviderEventRepository events;
     private final PaymentRepository payments;
+    private final com.example.fitlink.token.service.TokenPurchaseService tokenPurchases;
 
     /**
      * Record the event and, if it was accepted, stamp the provider's reference
@@ -45,5 +46,17 @@ public class WebhookEventStore {
             confirmed.setPaymobTransactionId(providerReference);
             payments.save(confirmed);
         }
+    }
+
+    /**
+     * The Token-purchase counterpart (phase_bu): record the event and, when it
+     * was accepted, credit the purchase — in one transaction, so a replay that
+     * collides on the event id credits nothing, and a credit that fails leaves
+     * no event claiming it was handled.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void recordTokenPurchase(ProviderEvent event, Long paidPurchaseId) {
+        events.saveAndFlush(event);
+        if (paidPurchaseId != null) tokenPurchases.markPaid(paidPurchaseId);
     }
 }

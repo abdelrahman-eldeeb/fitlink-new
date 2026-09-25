@@ -60,6 +60,7 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
     private final com.example.fitlink.common.notification.NotificationService notificationService;
     private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
+    private final com.example.fitlink.token.service.TokenCheckout tokenCheckout;
 
     @Override
     @Transactional
@@ -78,9 +79,11 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         // whatever method the request also named — there is nothing left to pay.
         ClientMembership membership = clientMembershipId == null
                 ? null : requireMembershipCovering(clientMembershipId, client, classSchedule);
+        // Card or Tokens; cash is refused (PaymentMethod.from).
         ClassPaymentMethod method = membership != null ? ClassPaymentMethod.MEMBERSHIP
-                : "CASH".equalsIgnoreCase(paymentMethod) ? ClassPaymentMethod.CASH
-                : ClassPaymentMethod.VISA;
+                : com.example.fitlink.common.model.PaymentMethod.from(paymentMethod)
+                        == com.example.fitlink.common.model.PaymentMethod.TOKENS
+                ? ClassPaymentMethod.TOKENS : ClassPaymentMethod.VISA;
 
         // US-22b — no new registrations while the client owes money (ClientDebtGuard).
         clientDebtGuard.requireNoDebt(clientProfileId);
@@ -146,11 +149,9 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         registration.setStatus(RegistrationStatus.REGISTERED);
         registration.setPaymentMethod(method);
         registration.setClientMembership(membership);
-        // Cash is only money once the gym says it arrived; card settles at once,
-        // and a membership was settled when it was bought.
-        registration.setPaymentConfirmationStatus(method == ClassPaymentMethod.CASH
-                ? PaymentConfirmationStatus.PENDING
-                : PaymentConfirmationStatus.CONFIRMED);
+        // Card and Tokens settle at once, and a membership was settled when it
+        // was bought.
+        registration.setPaymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED);
         // What they owe, before any code is applied. A membership already paid
         // for it; otherwise it starts at the class's list price.
         BigDecimal listPrice = classSchedule.getPriceEgp() != null
@@ -160,9 +161,9 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
 
         // US-17 — the redemption needs the registration's id, so it runs after
         // the save and the discounted amount is written back. Recording it is
-        // what makes the discount real: the gym's cash queue, the unpaid-cash
-        // penalty and the revenue reports all read this field, and every one of
-        // them used to charge and count the full list price instead.
+        // what makes the discount real: the payment, the Token cost and the
+        // revenue reports all read this field, and they used to charge and
+        // count the full list price instead.
         // A membership-covered place is skipped: no money changes hands here for a
         // discount to apply to, the same rule prepaid bookings follow.
         if (membership == null
@@ -176,16 +177,15 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         }
 
         // Booked after the promo has been applied, so the split is taken on
-        // what the client actually paid rather than the list price. A cash
-        // place is still PENDING here and books when the gym confirms it.
-        boolean cashPlace = registration.getPaymentConfirmationStatus()
-                == PaymentConfirmationStatus.PENDING;
-        if (!cashPlace) {
-            // Held, not released: the place is paid for but not yet attended.
-            paymentService.recordClassPayment(registration, com.example.fitlink.payment.model.SettlementStatus.HELD);
+        // what the client actually paid rather than the list price. Held, not
+        // released: the place is paid for but not yet attended.
+        paymentService.recordClassPayment(registration, com.example.fitlink.payment.model.SettlementStatus.HELD);
+        // Tokens: the same place and held payment, then the Tokens for it —
+        // last, so a shortfall rolls the place back too (phase_bu).
+        if (method == ClassPaymentMethod.TOKENS) {
+            tokenCheckout.classPlace(registration);
         }
-        qrCredentialService.issueForClass(registration,
-                cashPlace ? com.example.fitlink.qr.model.QrSettlementMode.CONFIRM_CASH : com.example.fitlink.qr.model.QrSettlementMode.RELEASE_HELD);
+        qrCredentialService.issueForClass(registration, com.example.fitlink.qr.model.QrSettlementMode.RELEASE_HELD);
 
         // The gym runs the class and staffs the room; a place being taken is
         // theirs to know about. Addressed to the manager's user account, since
@@ -222,9 +222,9 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
      * The membership actually entitles this client to this class, or nothing.
      *
      * Every condition is one a client could plausibly hit — an expired tier, a
-     * membership at the wrong gym, one bought as sessions-only, or cash the gym
-     * hasn't confirmed yet — so each gets its own message rather than a single
-     * "not valid".
+     * membership at the wrong gym, one bought as sessions-only, or one whose
+     * payment never went through — so each gets its own message rather than a
+     * single "not valid".
      */
     private ClientMembership requireMembershipCovering(Long clientMembershipId,
                                                        ClientProfile client,
@@ -242,7 +242,7 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         if (membership.getPaymentConfirmationStatus() != PaymentConfirmationStatus.CONFIRMED) {
             throw new ConflictException(
                     membership.getPaymentConfirmationStatus() == PaymentConfirmationStatus.PENDING
-                        ? "This membership isn't active yet — your cash payment still needs to be confirmed."
+                        ? "This membership isn't active yet."
                         : "This membership was cancelled because the payment wasn't confirmed.");
         }
         if (!membership.getGym().getId().equals(classSchedule.getGym().getId())) {
@@ -274,15 +274,12 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
         // two hours, with the kept half left held for admin to send to the gym
         // (owner decision 2026-09-18). This used to take the whole payment back
         // off the gym and credit nobody, so the client's money vanished.
-        // Nothing paid yet (cash, or a membership place): the late fee rule
+        // Nothing paid (a membership place, a free class): the late fee rule
         // applies as before.
         BigDecimal refunded = paymentService.refundClientClassCancellation(registration);
+        // The client is told by the refund itself (Tokens or My Credit).
         if (refunded.signum() > 0) {
             ClassSchedule cancelled = registration.getClassSchedule();
-            notificationService.notify(registration.getClient().getUser().getId(), "Credit added",
-                    "EGP " + refunded + " was added to your My Credit balance after you cancelled your class place.",
-                    "credit.added", Map.of("amount", String.valueOf(refunded),
-                            "reason", "you cancelled your class place"));
             if (CancellationWindow.isWithinPenaltyWindow(
                     java.time.LocalDateTime.of(cancelled.getClassDate(), cancelled.getStartTime()))) {
                 notifyGym(cancelled, "Late cancellation",

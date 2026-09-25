@@ -239,29 +239,6 @@ public interface BookingRepository extends JpaRepository<Booking, Long>,
             @Param("start")    LocalDateTime start,
             @Param("end")      LocalDateTime end);
 
-    /** Cash sessions with this coach awaiting their confirmation of receipt.
-     *
-     *  <p>Live bookings only, here and in the two below. A cancelled or
-     *  no-show booking keeps its PENDING flag — no cancel path clears it — and
-     *  the auto-confirm sweep used to confirm those too, an hour after the
-     *  session would have ended: a payment recorded and the coach credited for
-     *  cash that never changed hands. */
-    @Query("SELECT b FROM Booking b WHERE b.availabilitySlot.coach.id = :coachId "
-            + "AND b.status IN (com.example.fitlink.booking.model.BookingStatus.CONFIRMED, com.example.fitlink.booking.model.BookingStatus.COMPLETED) "
-            + "AND b.paymentConfirmationStatus = 'PENDING' ORDER BY b.availabilitySlot.slotDate, b.availabilitySlot.startTime")
-    List<Booking> findPendingPaymentByCoachId(@Param("coachId") Long coachId);
-
-    /** Same, for every coach at a gym — the gym settles cash for its own coaches. */
-    @Query("SELECT b FROM Booking b WHERE b.availabilitySlot.coach.affiliatedGym.id = :gymId "
-            + "AND b.status IN (com.example.fitlink.booking.model.BookingStatus.CONFIRMED, com.example.fitlink.booking.model.BookingStatus.COMPLETED) "
-            + "AND b.paymentConfirmationStatus = 'PENDING' ORDER BY b.availabilitySlot.slotDate, b.availabilitySlot.startTime")
-    List<Booking> findPendingPaymentByGymId(@Param("gymId") Long gymId);
-
-    /** Every cash session still awaiting a decision, for the auto-confirm sweep. */
-    @Query("SELECT b FROM Booking b WHERE b.paymentConfirmationStatus = 'PENDING' "
-            + "AND b.status IN (com.example.fitlink.booking.model.BookingStatus.CONFIRMED, com.example.fitlink.booking.model.BookingStatus.COMPLETED)")
-    List<Booking> findAllPendingPayment();
-
     /** A session bought with this package that still lies ahead, or has happened
      *  but hasn't been finalised. Used to tell "last session booked" apart from
      *  "last session actually done". */

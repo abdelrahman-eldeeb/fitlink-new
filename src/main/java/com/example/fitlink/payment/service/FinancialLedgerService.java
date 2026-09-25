@@ -123,6 +123,29 @@ public class FinancialLedgerService {
         return insert(row).getReference();
     }
 
+    /** A client's card purchase of Tokens (phase_bu) — once per purchase
+     *  (uq_ft_token_purchase_once). The money is held against the Tokens and
+     *  reaches admin credit only as the CLIENT_PAYMENT of what they buy. */
+    public void tokenPurchase(com.example.fitlink.token.model.TokenPurchase purchase) {
+        if (purchase == null || purchase.getId() == null || isNothing(purchase.getPriceEgp())) return;
+        LocalDateTime now = LocalDateTime.now();
+        insert(FinancialTransaction.builder()
+                .type(FinancialTransactionType.TOKEN_PURCHASE)
+                .status(PaymentStatus.COMPLETED)
+                .sourceType(FinancialSourceType.TOKENS)
+                .amount(purchase.getPriceEgp())
+                .reason("TOKEN_PURCHASE")
+                .paymentMethod("VISA")
+                .tokenPurchaseId(purchase.getId())
+                .clientProfileId(purchase.getClientProfileId())
+                .initiatedByUserId(actorUserId())
+                .reference(reference("PAY"))
+                .paymentReference(purchase.getProviderReference())
+                .createdAt(now)
+                .completedAt(now)
+                .build());
+    }
+
     // ── building a row ──────────────────────────────────────────────────────
 
     private FinancialTransaction base(Payment payment, FinancialTransactionType type, BigDecimal amount,

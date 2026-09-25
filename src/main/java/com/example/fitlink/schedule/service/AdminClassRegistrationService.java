@@ -7,12 +7,10 @@ import com.example.fitlink.booking.repository.BookingStatusChangeRepository;
 import com.example.fitlink.common.audit.AuditLog;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
-import com.example.fitlink.common.notification.CreditNotifier;
 import com.example.fitlink.common.notification.NotificationService;
 import com.example.fitlink.payment.model.Payment;
 import com.example.fitlink.payment.model.PaymentStatus;
 import com.example.fitlink.payment.repository.PaymentRepository;
-import com.example.fitlink.payment.service.EarningsCreditService;
 import com.example.fitlink.payment.service.PaymentService;
 import com.example.fitlink.promo.model.PromoContextType;
 import com.example.fitlink.promo.service.PromoRedemptionService;
@@ -82,12 +80,11 @@ public class AdminClassRegistrationService {
     private final ClientProfileRepository clientProfileRepository;
     private final PaymentRepository paymentRepository;
     private final PaymentService paymentService;
-    private final EarningsCreditService earningsCreditService;
+    private final com.example.fitlink.token.service.ClientRefunds clientRefunds;
     private final PromoRedemptionService promoRedemptionService;
     private final QrCredentialRepository credentialRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
-    private final CreditNotifier creditNotifier;
     private final ApplicationEventPublisher eventPublisher;
     private final AuditLog auditLog;
 
@@ -203,8 +200,7 @@ public class AdminClassRegistrationService {
         }
         BigDecimal money = paymentService.refundPortionOfClassPayment(reg.getId(), FULL_REFUND);
         if (money.signum() > 0) {
-            earningsCreditService.moveClient(reg.getClient(), money);
-            creditNotifier.credited(reg.getClient().getUser().getId(), money, "an admin refunded your class place");
+            clientRefunds.classPlace(reg, money, "an admin refunded your class place");
         }
         promoRedemptionService.providerCancelled(PromoContextType.CLASS, reg.getId());
         reg.setAdminRefundedAt(LocalDateTime.now());

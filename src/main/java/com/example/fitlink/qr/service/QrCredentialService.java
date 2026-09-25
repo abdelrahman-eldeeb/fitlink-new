@@ -125,9 +125,7 @@ public class QrCredentialService {
                                    com.example.fitlink.auth.model.AuthSession device) {
         credentialRepository.findActiveByClientPackageId(clientPackage.getId())
                 .ifPresent(previous -> revokeReplaced(previous, "Replaced by a newer package pass"));
-        QrSettlementMode mode = clientPackage.getPaymentConfirmationStatus()
-                == com.example.fitlink.common.model.PaymentConfirmationStatus.PENDING
-                ? QrSettlementMode.CONFIRM_CASH : QrSettlementMode.RELEASE_HELD;
+        QrSettlementMode mode = QrSettlementMode.RELEASE_HELD;
         return issue(b -> b.clientPackage(clientPackage).purpose(QrPurpose.PACKAGE).authSession(device),
                 mode, clientPackage.getClient().getUser(), LocalDateTime.now().plusSeconds(passTtlSeconds));
     }
@@ -148,9 +146,7 @@ public class QrCredentialService {
                 .ifPresent(previous -> revokeReplaced(previous, "Replaced by a newer entry pass"));
         // Flushed by the revoke path before the insert, so the partial unique
         // index on (client_membership_id) WHERE status = 'ACTIVE' never sees two.
-        QrSettlementMode mode = membership.getPaymentConfirmationStatus()
-                == com.example.fitlink.common.model.PaymentConfirmationStatus.PENDING
-                ? QrSettlementMode.CONFIRM_CASH : QrSettlementMode.RELEASE_HELD;
+        QrSettlementMode mode = QrSettlementMode.RELEASE_HELD;
         return issue(b -> b.clientMembership(membership).purpose(QrPurpose.MEMBERSHIP).authSession(device),
                 mode, membership.getClient().getUser(), LocalDateTime.now().plusSeconds(passTtlSeconds));
     }

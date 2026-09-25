@@ -11,12 +11,10 @@ import com.example.fitlink.booking.repository.BookingStatusChangeRepository;
 import com.example.fitlink.common.audit.AuditLog;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
-import com.example.fitlink.common.notification.CreditNotifier;
 import com.example.fitlink.common.notification.NotificationService;
 import com.example.fitlink.payment.model.Payment;
 import com.example.fitlink.payment.model.PaymentStatus;
 import com.example.fitlink.payment.repository.PaymentRepository;
-import com.example.fitlink.payment.service.EarningsCreditService;
 import com.example.fitlink.payment.service.PaymentService;
 import com.example.fitlink.pkg.model.ClientPackage;
 import com.example.fitlink.pkg.repository.ClientPackageRepository;
@@ -95,13 +93,12 @@ public class AdminBookingService {
     private final ClientPackageService clientPackageService;
     private final PaymentRepository paymentRepository;
     private final PaymentService paymentService;
-    private final EarningsCreditService earningsCreditService;
+    private final com.example.fitlink.token.service.ClientRefunds clientRefunds;
     private final PromoRedemptionService promoRedemptionService;
     private final QrCredentialRepository credentialRepository;
     private final SlotCapacityService slotCapacityService;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
-    private final CreditNotifier creditNotifier;
     private final ApplicationEventPublisher eventPublisher;
     private final AuditLog auditLog;
 
@@ -226,9 +223,7 @@ public class AdminBookingService {
         // gym's credit once sent (reverseSplit).
         BigDecimal money = paymentService.refundPortionOfSessionPayment(booking, FULL_REFUND);
         if (money.signum() > 0) {
-            earningsCreditService.moveClient(booking.getClient(), money);
-            creditNotifier.credited(booking.getClient().getUser().getId(), money,
-                    "an admin refunded your session");
+            clientRefunds.booking(booking, money, "an admin refunded your session");
         }
         // A package session the booking took — forfeited by the no-show, or
         // taken by a scan before the admin cancelled — goes back.

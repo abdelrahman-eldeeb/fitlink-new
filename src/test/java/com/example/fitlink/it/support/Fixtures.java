@@ -78,6 +78,9 @@ public class Fixtures {
     private final com.example.fitlink.sessiontype.repository.CoachSessionPricingRepository coachSessionPricingRepository;
     private final com.example.fitlink.promo.repository.PromoCodeRepository promoCodeRepository;
     private final com.example.fitlink.loyalty.repository.LoyaltyPerkRepository loyaltyPerkRepository;
+    private final com.example.fitlink.token.service.TokenAccountService tokenAccountService;
+    private final com.example.fitlink.token.service.TokenWalletService tokenWalletService;
+    private final com.example.fitlink.token.service.TokenSettingsService tokenSettingsService;
     private final com.example.fitlink.promo.repository.PromoCodeRedemptionRepository promoCodeRedemptionRepository;
 
     /** Ids only — see the class javadoc for why. */
@@ -338,6 +341,25 @@ public class Fixtures {
     public String tokenForGymManager(Long gymId) {
         User manager = gymRepository.findById(gymId).orElseThrow().getManager();
         return authSessionService.issue(manager, "integration-test", "127.0.0.1").token();
+    }
+
+    /** Grants FitLink Tokens the way admin does (phase_bu): a lot at today's
+     *  Token value, a ledger row, a reason and an admin. */
+    @Transactional
+    public void tokens(Long clientProfileId, int units) {
+        User admin = userRepository.save(user(UserRole.ADMIN, "admin"));
+        tokenAccountService.adjust(clientProfileId, units, "integration-test grant", admin.getId());
+    }
+
+    public int tokenBalance(Long clientProfileId) {
+        return tokenWalletService.balance(clientProfileId);
+    }
+
+    /** Sets the value new Tokens are locked at. */
+    @Transactional
+    public void tokenValue(BigDecimal egp) {
+        User admin = userRepository.save(user(UserRole.ADMIN, "admin"));
+        tokenSettingsService.updateValue(egp, admin.getId());
     }
 
     /** A fresh administrator account, signed in. */

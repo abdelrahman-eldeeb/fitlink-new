@@ -46,29 +46,6 @@ public class ClientPackageController {
         return ResponseEntity.ok(clientPackageService.listPendingAssignmentsForGym(gymId));
     }
 
-    /** Cash purchases awaiting this coach's confirmation that they were paid. */
-    @GetMapping("/api/coaches/{coachProfileId}/package-payments/pending")
-    public ResponseEntity<List<ClientPackageResponse>> pendingPaymentsForCoach(
-            @PathVariable Long coachProfileId) {
-        return ResponseEntity.ok(clientPackageService.listPendingPaymentsForCoach(coachProfileId));
-    }
-
-    /** Same, for a gym settling cash on behalf of its affiliated coaches. */
-    @GetMapping("/api/gyms/{gymId}/package-payments/pending")
-    public ResponseEntity<List<ClientPackageResponse>> pendingPaymentsForGym(@PathVariable Long gymId) {
-        return ResponseEntity.ok(clientPackageService.listPendingPaymentsForGym(gymId));
-    }
-
-    @PatchMapping("/api/client-packages/{clientPackageId}/payment/confirm")
-    public ResponseEntity<ClientPackageResponse> confirmPayment(@PathVariable Long clientPackageId) {
-        return ResponseEntity.ok(clientPackageService.confirmPayment(clientPackageId));
-    }
-
-    @PatchMapping("/api/client-packages/{clientPackageId}/payment/reject")
-    public ResponseEntity<ClientPackageResponse> rejectPayment(@PathVariable Long clientPackageId) {
-        return ResponseEntity.ok(clientPackageService.rejectPayment(clientPackageId));
-    }
-
     @PatchMapping("/api/client-packages/{clientPackageId}/assign-coach")
     public ResponseEntity<ClientPackageResponse> assignCoach(
             @PathVariable Long clientPackageId, @Valid @RequestBody AssignPackageCoachRequest request) {

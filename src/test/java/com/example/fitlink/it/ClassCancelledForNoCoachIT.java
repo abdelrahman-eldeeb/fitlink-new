@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *       is cancelled on the next run, even after it started, but not after it
  *       ended. Since 2026-09-24 a class scheduled with no coach is cancelled
  *       the same way (ClassWithoutCoachCancelledIT).</li>
- *   <li>Cancelled: deactivated, places cancelled (unpaid cash owes nothing),
+ *   <li>Cancelled: deactivated, places cancelled (nothing refunded yet),
  *       waitlist closed, clients, waitlist and gym told, promo uses given
  *       back — and no money moves: card and credit payments stay HELD and
  *       cannot be sent, scanned or not.</li>
@@ -79,6 +79,11 @@ class ClassCancelledForNoCoachIT extends IntegrationTestBase {
         Long user = jdbc.queryForObject("SELECT user_id FROM coach_profiles WHERE id = ?", Long.class, coach);
         var reply = patch("/api/admin/users/" + user + "/suspend", fixtures.adminToken(), "{\"reason\":\"it\"}");
         assertThat(reply.status()).as(reply.body()).isEqualTo(200);
+    }
+
+    /** Tokens at the default 100 EGP a price costs, rounded up. */
+    private static int tokensFor(BigDecimal egp) {
+        return egp.divide(new BigDecimal("100"), 0, java.math.RoundingMode.CEILING).intValueExact();
     }
 
     private Long register(Long client, String method) {
@@ -190,7 +195,7 @@ class ClassCancelledForNoCoachIT extends IntegrationTestBase {
         var timetable = get("/api/gyms/" + gym + "/classes", clientToken);
         assertThat(timetable.body()).contains(id(classId)).contains("\"needsNewCoach\":true");
 
-        assertThatThrownBy(() -> register(fixtures.client(), "CASH"))
+        assertThatThrownBy(() -> register(fixtures.client(), "VISA"))
                 .isInstanceOf(ConflictException.class).hasMessageContaining("new coach");
         waitlisted();
     }
@@ -201,9 +206,10 @@ class ClassCancelledForNoCoachIT extends IntegrationTestBase {
     @DisplayName("still coachless at start − 2h: cancelled then, not a minute before; places cancelled, waitlist closed, everyone told")
     void cancelledAtTwoHoursBefore() {
         Long card = fixtures.client();
-        Long cash = fixtures.client();
+        Long tokenClient = fixtures.client();
+        fixtures.tokens(tokenClient, tokensFor(PRICE));
         Long cardReg = register(card, "VISA");
-        Long cashReg = register(cash, "CASH");
+        Long tokenReg = register(tokenClient, "TOKENS");
         suspendCoach();
         Long waiting = waitlisted();
         BigDecimal escrow = fixtures.platformBalance();
@@ -217,7 +223,7 @@ class ClassCancelledForNoCoachIT extends IntegrationTestBase {
         assertThat(jdbc.queryForObject("SELECT cancelled_no_coach_at IS NOT NULL FROM class_schedules WHERE id = ?",
                 Boolean.class, classId)).isTrue();
         assertThat(registrationStatus(cardReg)).isEqualTo("CANCELLED");
-        assertThat(registrationStatus(cashReg)).isEqualTo("CANCELLED");
+        assertThat(registrationStatus(tokenReg)).isEqualTo("CANCELLED");
         assertThat(jdbc.queryForObject("SELECT status FROM waitlist_entries WHERE class_schedule_id = ? "
                 + "AND client_profile_id = ?", String.class, classId, waiting)).isEqualTo("EXPIRED");
 
@@ -225,15 +231,15 @@ class ClassCancelledForNoCoachIT extends IntegrationTestBase {
         assertThat(paymentState(paymentOf(cardReg))).isEqualTo("COMPLETED/HELD");
         assertThat(fixtures.clientBalance(card)).isEqualByComparingTo("0");
         assertThat(fixtures.platformBalance()).isEqualByComparingTo(escrow);
-        // Unpaid cash: the place is simply gone — no payment, no debt.
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM payments WHERE class_registration_id = ?",
-                Long.class, cashReg)).isZero();
-        assertThat(fixtures.clientBalance(cash)).isEqualByComparingTo("0");
+        // The Token place likewise: its payment stays held, no Tokens come back
+        // until admin refunds it, and nobody is charged.
+        assertThat(paymentState(paymentOf(tokenReg))).isEqualTo("COMPLETED/HELD");
+        assertThat(fixtures.tokenBalance(tokenClient)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM penalty_charges WHERE class_registration_id = ?",
-                Long.class, cashReg)).isZero();
+                Long.class, tokenReg)).isZero();
 
         assertThat(notifications(userOfClient(card), "class.cancelledNoCoach")).isEqualTo(1);
-        assertThat(notifications(userOfClient(cash), "class.cancelledNoCoach")).isEqualTo(1);
+        assertThat(notifications(userOfClient(tokenClient), "class.cancelledNoCoach")).isEqualTo(1);
         assertThat(notifications(userOfClient(waiting), "class.cancelledNoCoachWaitlist")).isEqualTo(1);
         assertThat(notifications(manager(), "class.cancelledNoCoachGym")).isEqualTo(1);
 
@@ -452,30 +458,33 @@ class ClassCancelledForNoCoachIT extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("refund all: every held place once, unpaid cash skipped; pressing it again refunds nothing")
+    @DisplayName("refund all: every held place once — card to My Credit, Tokens back as Tokens; pressing it again refunds nothing")
     void refundAllOnce() {
         Long a = fixtures.client();
         Long b = fixtures.client();
         Long c = fixtures.client();
         register(a, "VISA");
         register(b, "VISA");
-        register(c, "CASH");
+        fixtures.tokens(c, tokensFor(PRICE));
+        register(c, "TOKENS");
         suspendCoach();
         job.cancelDue(at(8, 0));
         BigDecimal escrow = fixtures.platformBalance();
 
         var first = refundAll();
         assertThat(first.status()).as(first.body()).isEqualTo(200);
-        assertThat(first.body()).contains("\"refunded\":2");
+        assertThat(first.body()).contains("\"refunded\":3");
         assertThat(fixtures.clientBalance(a)).isEqualByComparingTo(PRICE);
         assertThat(fixtures.clientBalance(b)).isEqualByComparingTo(PRICE);
-        assertThat(fixtures.clientBalance(c)).isEqualByComparingTo("0");
-        assertThat(fixtures.platformBalance()).isEqualByComparingTo(escrow.subtract(PRICE.add(PRICE)));
+        assertThat(fixtures.clientBalance(c)).as("a Token place is never refunded into EGP").isEqualByComparingTo("0");
+        assertThat(fixtures.tokenBalance(c)).isEqualTo(tokensFor(PRICE));
+        assertThat(fixtures.platformBalance()).isEqualByComparingTo(escrow.subtract(PRICE.multiply(new BigDecimal("3"))));
 
         var again = refundAll();
         assertThat(again.status()).isEqualTo(200);
         assertThat(again.body()).contains("\"refunded\":0");
         assertThat(fixtures.clientBalance(a)).isEqualByComparingTo(PRICE);
+        assertThat(fixtures.tokenBalance(c)).as("not twice").isEqualTo(tokensFor(PRICE));
     }
 
     /** Fails (all eight answer 200) with refundOne reading the payment

@@ -116,6 +116,6 @@ class BookingSlotConcurrencyIT extends IntegrationTestBase {
      */
     private static CreateBookingRequest request(Long clientProfileId, Long slotId) {
         return new CreateBookingRequest(clientProfileId, slotId, "INDIVIDUAL", null,
-                null, null, null, false, false, "CASH");
+                null, null, null, false, false, "VISA");
     }
 }

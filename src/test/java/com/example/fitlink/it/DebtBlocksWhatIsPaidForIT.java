@@ -3,7 +3,6 @@ package com.example.fitlink.it;
 import com.example.fitlink.booking.dto.BookingDtos.CreateBookingRequest;
 import com.example.fitlink.booking.service.BookingService;
 import com.example.fitlink.it.support.IntegrationTestBase;
-import com.example.fitlink.payment.service.CashPaymentService;
 import com.example.fitlink.qr.repository.QrCredentialRepository;
 import com.example.fitlink.qr.service.QrCredentialService;
 import com.example.fitlink.qr.service.QrPayload;
@@ -41,7 +40,6 @@ class DebtBlocksWhatIsPaidForIT extends IntegrationTestBase {
     private static final String VERIFY = "/api/qr/verify";
 
     @Autowired private BookingService bookingService;
-    @Autowired private CashPaymentService cashPaymentService;
     @Autowired private QrCredentialService credentialService;
     @Autowired private QrCredentialRepository credentialRepository;
     @Autowired private QrRateLimiter rateLimiter;
@@ -228,15 +226,20 @@ class DebtBlocksWhatIsPaidForIT extends IntegrationTestBase {
         assertThat(cancelled.status()).as(cancelled.body()).isEqualTo(200);
     }
 
-    /** Cash for a session that ended ten minutes ago, marked never handed over: owed in full.
-     *  With a coach of its own — one session per coach per day. */
-    private Long unpaidCashCharge(Long client) {
-        Long cashBooking = book(client, fixtures.slot(fixtures.coach(), 1), "CASH");
+    /** An unpaid 500 EGP fee on a card session that ended ten minutes ago — the
+     *  shape of debt cash used to leave (cash was removed in phase_bu), written
+     *  straight into the penalty ledger. With a coach of its own — one session
+     *  per coach per day. */
+    private Long unpaidFee(Long client) {
+        Long booking = book(client, fixtures.slot(fixtures.coach(), 1), "VISA");
         jdbc.update("UPDATE bookings SET scheduled_start = now() - interval '70 minute', "
-                + "scheduled_end = now() - interval '10 minute' WHERE id = ?", cashBooking);
-        inTransaction(() -> cashPaymentService.rejectSession(cashBooking));
+                + "scheduled_end = now() - interval '10 minute' WHERE id = ?", booking);
+        Long chargeId = jdbc.queryForObject("INSERT INTO penalty_charges (client_profile_id, booking_id, amount, "
+                + "paid, created_at, payer_type) VALUES (?, ?, 500.00, false, now(), 'CLIENT') RETURNING id",
+                Long.class, client, booking);
+        jdbc.update("UPDATE client_profiles SET credit_balance = credit_balance - 500.00 WHERE id = ?", client);
         assertThat(fixtures.clientBalance(client)).isEqualByComparingTo("-500.00");
-        return jdbc.queryForObject("SELECT id FROM penalty_charges WHERE client_profile_id = ?", Long.class, client);
+        return chargeId;
     }
 
     private Long appeal(Long client, Long chargeId) {
@@ -254,7 +257,7 @@ class DebtBlocksWhatIsPaidForIT extends IntegrationTestBase {
         Long coach = fixtures.coach();
         Long bookingId = book(client, fixtures.slot(coach, 1, DeliveryMode.IN_PERSON, LocalTime.of(9, 0)), "VISA");
         String payload = sessionPayload(bookingId);
-        Long appealId = appeal(client, unpaidCashCharge(client));
+        Long appealId = appeal(client, unpaidFee(client));
 
         assertScanRefusedForDebt(scan(fixtures.tokenForCoach(coach), payload));
 
@@ -273,7 +276,7 @@ class DebtBlocksWhatIsPaidForIT extends IntegrationTestBase {
         Long coach = fixtures.coach();
         Long bookingId = book(client, fixtures.slot(coach, 1, DeliveryMode.IN_PERSON, LocalTime.of(9, 0)), "VISA");
         String payload = sessionPayload(bookingId);
-        Long appealId = appeal(client, unpaidCashCharge(client));
+        Long appealId = appeal(client, unpaidFee(client));
 
         var rejected = patch("/api/admin/penalty-appeals/" + appealId + "/respond", fixtures.adminToken(),
                 "{\"decision\":\"REJECTED\",\"adminNotes\":\"IT\"}");

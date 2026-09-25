@@ -63,7 +63,9 @@ class GymCancelAfterLateCancelIT extends IntegrationTestBase {
     }
 
     private void startsTomorrow(Long classId) {
-        jdbc.update("UPDATE class_schedules SET class_date = (now() + interval '1 day')::date WHERE id = ?", classId);
+        // A day after its current date, not after today: past 23:00 startsInAnHour
+        // already put the class on tomorrow's date, and "tomorrow" would not move it.
+        jdbc.update("UPDATE class_schedules SET class_date = class_date + 1 WHERE id = ?", classId);
     }
 
     private void clientCancels(Long classId, Long clientId) {

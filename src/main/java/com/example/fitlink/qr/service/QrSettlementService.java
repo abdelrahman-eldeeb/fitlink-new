@@ -6,7 +6,6 @@ import com.example.fitlink.loyalty.service.LoyaltyPointsService;
 import com.example.fitlink.membership.model.ClientMembership;
 import com.example.fitlink.membership.service.ClientMembershipService;
 import com.example.fitlink.payment.repository.PaymentRepository;
-import com.example.fitlink.payment.service.CashPaymentService;
 import com.example.fitlink.pkg.model.ClientPackage;
 import com.example.fitlink.pkg.service.ClientPackageService;
 import com.example.fitlink.qr.model.QrCredential;
@@ -29,18 +28,12 @@ import java.math.BigDecimal;
  * the consumption back with it and the client is not left holding a spent code
  * for a settlement that never happened. Fail closed, in both directions.
  *
- * <p>Two shapes of work, decided by {@link QrSettlementMode}:
- * <ul>
- *   <li><b>Held</b> — card and credit. The client was charged at booking and
- *       the money sits in admin credit. The scan no longer moves it (owner
- *       decision 2026-09-16): it is the evidence that the booked entity was
- *       there, and admin then sends the money from the payout queue
- *       (QrPayoutService), on the split the payment row carries.</li>
- *   <li><b>Confirm cash</b> — nothing has been collected and no payment exists.
- *       The scan is the provider saying the notes are in their hand, which is
- *       what records the payment and credits them. No escrow: you cannot hold
- *       money that is already in somebody's pocket.</li>
- * </ul>
+ * <p>Card and Tokens are both charged up front and held in admin credit. The
+ * scan no longer moves that money (owner decision 2026-09-16): it is the
+ * evidence that the booked entity was there, and admin sends the money from the
+ * payout queue (QrPayoutService), on the split the payment row carries. Cash —
+ * which the scan used to confirm — is no longer accepted (phase_bu); a
+ * historical CONFIRM_CASH code settles nothing.
  *
  * <p>Loyalty points ride on the same event. Buying something no longer earns
  * anything by itself — showing up does.
@@ -52,7 +45,6 @@ public class QrSettlementService {
     private final QrCredentialService credentialService;
     private final QrCredentialRepository credentialRepository;
     private final PaymentRepository paymentRepository;
-    private final CashPaymentService cashPaymentService;
     private final ClientPackageService clientPackageService;
     private final ClientMembershipService clientMembershipService;
     private final LoyaltyPointsService loyaltyPointsService;
@@ -160,17 +152,7 @@ public class QrSettlementService {
                     ? credential.getUsedAt() : java.time.LocalDateTime.now());
         }
 
-        if (credential.getSettlementMode() == QrSettlementMode.CONFIRM_CASH) {
-            // Guarded rather than assumed: the same booking can also be
-            // confirmed by hand from the coach's pending-cash list, or swept up
-            // by the auto-confirm job. Whichever got there first wins, and this
-            // one quietly settles nothing rather than throwing.
-            if (booking.getPaymentConfirmationStatus() == PaymentConfirmationStatus.PENDING) {
-                cashPaymentService.confirmSession(booking.getId());
-                settled = booking.getPrice() == null ? BigDecimal.ZERO : booking.getPrice();
-            }
-        }
-        // Card or credit: the money stays in admin credit until admin sends it.
+        // Card or Tokens: the money stays in admin credit until admin sends it.
 
         // The scan takes no package session (phase_bs, owner brief 2026-09-25):
         // the booking keeps reserving it until the coach completes the session,
@@ -201,14 +183,7 @@ public class QrSettlementService {
                     ? credential.getUsedAt() : java.time.LocalDateTime.now());
         }
 
-        if (credential.getSettlementMode() == QrSettlementMode.CONFIRM_CASH) {
-            if (registration.getPaymentConfirmationStatus() == PaymentConfirmationStatus.PENDING) {
-                cashPaymentService.confirmClass(registration.getId());
-                settled = com.example.fitlink.schedule.service.ClassRegistrationServiceImpl
-                        .amountDue(registration);
-            }
-        }
-        // Card or credit: held for admin to send, as for sessions.
+        // Card or Tokens: held for admin to send, as for sessions.
 
         int points = loyaltyPointsService.awardForAttendedClass(registration.getClient().getId());
         return new SettlementResult("Class attendance confirmed", settled, pointsNote(points), null);
@@ -220,8 +195,8 @@ public class QrSettlementService {
      * One walk-in visit on a package.
      *
      * <p>A package pass is scanned at every visit until the package ends, so
-     * this runs many times for one purchase. The first scan confirms a pending
-     * cash purchase and earns the purchase points. Every scan is attendance and
+     * this runs many times for one purchase. The first scan earns the purchase
+     * points. Every scan is attendance and
      * earns the visit points — and takes <b>no</b> session (phase_bs, owner
      * brief 2026-09-25): it records a {@link com.example.fitlink.pkg.model.PackageVisit},
      * which on a session-count package waits for the coach to complete it and
@@ -238,19 +213,12 @@ public class QrSettlementService {
         // pass was drawn may have reserved the last session.
         clientPackageService.requireScannable(clientPackage.getId());
 
-        if (credential.getSettlementMode() == QrSettlementMode.CONFIRM_CASH
-                && clientPackage.getPaymentConfirmationStatus() == PaymentConfirmationStatus.PENDING) {
-            clientPackageService.confirmPayment(clientPackage.getId());
-            settled = clientPackage.getPricePaid();
-            firstUse = true;
-        } else {
-            // Card or credit: the first scan earns the purchase points. Told by
-            // the scans, not by the payment — admin may have sent the money
-            // before anyone walked in (2026-09-25). This code is already USED,
-            // so a count of one means no visit came before it.
-            firstUse = paymentRepository.findByClientPackageId(clientPackage.getId()).isPresent()
-                    && credentialRepository.countUsedByClientPackageId(clientPackage.getId()) <= 1;
-        }
+        // The first scan earns the purchase points. Told by the scans, not by
+        // the payment — admin may have sent the money before anyone walked in
+        // (2026-09-25). This code is already USED, so a count of one means no
+        // visit came before it.
+        firstUse = paymentRepository.findByClientPackageId(clientPackage.getId()).isPresent()
+                && credentialRepository.countUsedByClientPackageId(clientPackage.getId()) <= 1;
 
         int points = 0;
         if (firstUse) {
@@ -289,12 +257,7 @@ public class QrSettlementService {
         BigDecimal settled = BigDecimal.ZERO;
         boolean firstUse = false;
 
-        if (credential.getSettlementMode() == QrSettlementMode.CONFIRM_CASH
-                && membership.getPaymentConfirmationStatus() == PaymentConfirmationStatus.PENDING) {
-            clientMembershipService.confirmPayment(membership.getId());
-            settled = membership.getPricePaid();
-            firstUse = true;
-        } else if (membership.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED) {
+        if (membership.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED) {
             // The first entry is told by the scans: the fee may already have
             // been sent to the gym (payable on payment, 2026-09-25). The entry
             // is loyalty and check-in only — it completes no booking and takes

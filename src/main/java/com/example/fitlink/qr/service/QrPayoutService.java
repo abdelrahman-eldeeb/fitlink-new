@@ -5,7 +5,6 @@ import com.example.fitlink.admin.repository.DisputeRepository;
 import com.example.fitlink.common.audit.AuditLog;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
-import com.example.fitlink.common.notification.CreditNotifier;
 import com.example.fitlink.common.util.SuspensionGate;
 import com.example.fitlink.gym.model.Gym;
 import com.example.fitlink.membership.model.ClientMembership;
@@ -96,12 +95,12 @@ public class QrPayoutService {
     private final QrCredentialService credentialService;
     private final PaymentService paymentService;
     private final EarningsCreditService earningsCreditService;
+    private final com.example.fitlink.token.service.ClientRefunds clientRefunds;
     private final DisputeRepository disputeRepository;
     private final AuditLog auditLog;
     private final com.example.fitlink.payment.service.FinancialLedgerService ledger;
     private final FinancialTransactionRepository transactionRepository;
     private final PayoutEventService events;
-    private final CreditNotifier creditNotifier;
     private final com.example.fitlink.payment.service.RefundClosureService refundClosure;
     private final com.example.fitlink.booking.repository.BookingRepository bookingRepository;
     private final com.example.fitlink.schedule.repository.ClassRegistrationRepository registrationRepository;
@@ -664,9 +663,7 @@ public class QrPayoutService {
         attempt(List.of(toClient), () -> {
             var refund = paymentService.refundHeldPortion(payment, asked, target.coach(), target.payeeGym(),
                     REASON_TO_CLIENT);
-            earningsCreditService.moveClient(payment.getClient(), refund.amount());
-            creditNotifier.credited(payment.getClient().getUser().getId(), refund.amount(),
-                    "an admin sent money back to you");
+            clientRefunds.payment(payment, refund.amount(), "an admin sent money back to you");
             boolean full = payment.getStatus() == PaymentStatus.REFUNDED;
             events.record(toClient.get().previousState(PROCESSING).newState(full ? "REFUNDED" : "PARTLY_REFUNDED")
                     .payoutReference(refund.reference()));
@@ -705,8 +702,7 @@ public class QrPayoutService {
             membershipRepository.saveAndFlush(membership);
             earningsCreditService.debitPlatform(asked, REASON_TO_CLIENT);
             String reference = ledger.membershipRefund(membership, asked);
-            earningsCreditService.moveClient(membership.getClient(), asked);
-            creditNotifier.credited(membership.getClient().getUser().getId(), asked, "an admin sent money back to you");
+            clientRefunds.membership(membership, asked, "an admin sent money back to you");
             boolean full = asked.compareTo(payable) == 0;
             events.record(toClient.get().previousState(PROCESSING).newState(full ? "REFUNDED" : "PARTLY_REFUNDED")
                     .payoutReference(reference));

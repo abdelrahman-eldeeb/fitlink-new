@@ -57,6 +57,7 @@ public class AdminFinanceService {
     private final com.example.fitlink.membership.repository.ClientMembershipRepository membershipRepository;
     private final com.example.fitlink.payment.repository.PaymentRepository paymentRepository;
     private final com.example.fitlink.qr.repository.QrCredentialRepository credentialRepository;
+    private final com.example.fitlink.token.repository.TokenLotRepository tokenLotRepository;
 
     /** The filters. Every one optional; {@code q} matches a name or reference. */
     public record Filter(String type, String source, String status, Long clientProfileId, Long coachProfileId,
@@ -93,7 +94,9 @@ public class AdminFinanceService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         return new FinanceSummary(totals.get(FinancialTransactionType.CLIENT_PAYMENT),
                 totals.get(FinancialTransactionType.COACH_PAYOUT), totals.get(FinancialTransactionType.GYM_PAYOUT),
-                totals.get(FinancialTransactionType.CLIENT_REFUND), held, pending, queue.size());
+                totals.get(FinancialTransactionType.CLIENT_REFUND), held, pending, queue.size(),
+                totals.get(FinancialTransactionType.TOKEN_PURCHASE), tokenLotRepository.unitsOutstanding(),
+                tokenLotRepository.valueOutstanding());
     }
 
     // ── packages and memberships (brief §41) ─────────────────────────────────
@@ -119,7 +122,7 @@ public class AdminFinanceService {
             Integer bought = left == null ? null : cp.getCoachPackage().getSessionCount();
             var visits = packageVisitRepository.findByClientPackageIdOrderByAttendedAtDesc(cp.getId());
             int points = visits.stream().mapToInt(v -> v.getPointsAwarded() == null ? 0 : v.getPointsAwarded()).sum();
-            String cash = cp.getPaymentConfirmationStatus().name();
+            String confirmation = cp.getPaymentConfirmationStatus().name();
             String activation = switch (cp.getPaymentConfirmationStatus()) {
                 case PENDING -> "AWAITING_PAYMENT";
                 case REJECTED -> "CANCELLED";
@@ -129,7 +132,7 @@ public class AdminFinanceService {
             return new com.example.fitlink.payment.dto.FinanceDtos.PackagePurchaseRow(cp.getId(),
                     payment == null ? null : payment.getId(), cp.getClient().getUser().getFullName(),
                     cp.getCoachPackage().getName(), cp.getCoachPackage().getPackageType().name(), cp.getPricePaid(),
-                    cp.getPaymentMethod() == null ? null : cp.getPaymentMethod().name(), cash, activation,
+                    cp.getPaymentMethod() == null ? null : cp.getPaymentMethod().name(), confirmation, activation,
                     cp.getPurchasedAt(), cp.getExpiresAt(), bought,
                     bought == null ? null : Math.max(0, bought - left), left,
                     left == null ? null : (int) clientPackageService.reservedSessions(cp.getId()),
@@ -191,8 +194,8 @@ public class AdminFinanceService {
             return (coachSide ? payment.getCoachReleasedAt() : payment.getGymReleasedAt()) != null ? "SENT" : "PENDING";
         }
         // RELEASED: sent by admin (a ledger row, or released well after it was
-        // paid, before the ledger existed), or born released — cash, handed
-        // straight to the coach or gym.
+        // paid, before the ledger existed), or born released — historical cash,
+        // handed straight to the coach or gym.
         if (repository.existsByPaymentIdAndType(payment.getId(), coachSide
                 ? FinancialTransactionType.COACH_PAYOUT : FinancialTransactionType.GYM_PAYOUT)) return "SENT";
         boolean releasedLater = payment.getReleasedAt() != null && payment.getPaidAt() != null
@@ -221,6 +224,7 @@ public class AdminFinanceService {
                     case CLASS -> "classRegistrationId";
                     case PACKAGE -> "clientPackageId";
                     case MEMBERSHIP -> "clientMembershipId";
+                    case TOKENS -> "tokenPurchaseId";
                 }), f.sourceId()));
             }
             if (f.from() != null) all.add(cb.greaterThanOrEqualTo(root.get("createdAt"), f.from().atStartOfDay()));
@@ -277,12 +281,14 @@ public class AdminFinanceService {
                 case CLASS -> t.getClassRegistrationId();
                 case PACKAGE -> t.getClientPackageId();
                 case MEMBERSHIP -> t.getClientMembershipId();
+                case TOKENS -> t.getTokenPurchaseId();
             };
             String label = switch (t.getSourceType()) {
                 case BOOKING -> "Booking #";
                 case CLASS -> "Class place #";
                 case PACKAGE -> "Package purchase #";
                 case MEMBERSHIP -> "Membership purchase #";
+                case TOKENS -> "Token purchase #";
             } + sourceId;
             return new TransactionRow(t.getId(), t.getReference(), t.getType().name(), t.getStatus().name(),
                     t.getSourceType().name(), sourceId, label, t.getAmount(), t.getCoachAmount(), t.getGymAmount(),

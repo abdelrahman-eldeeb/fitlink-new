@@ -66,7 +66,7 @@ public final class PackageDtos {
             @NotNull(message = "Choose a package.") Long coachPackageId,
             String promoCode,
             Boolean randomCoach,
-            /** "VISA" | "CASH". Defaults to VISA when omitted. */
+            /** "VISA" | "TOKENS". Defaults to VISA when omitted; "CASH" is refused. */
             String paymentMethod) {}
 
     public record ClientPackageResponse(
@@ -85,9 +85,9 @@ public final class PackageDtos {
             /** Legacy — see CoachPackageResponse.isOnline. */
             Boolean isOnline,
             Boolean coachAssignmentPending,
-            /** "VISA" | "CASH", null on purchases predating the choice. */
+            /** "VISA" | "TOKENS" ("CASH" on historical purchases), null on purchases predating the choice. */
             String paymentMethod,
-            /** "PENDING" | "CONFIRMED" | "REJECTED" — cash starts PENDING. */
+            /** "CONFIRMED" for every new purchase; "PENDING" | "REJECTED" only on historical cash ones. */
             String paymentConfirmationStatus,
             /** Who bought it — the coach/gym needs this to confirm a cash payment. */
             Long clientProfileId,

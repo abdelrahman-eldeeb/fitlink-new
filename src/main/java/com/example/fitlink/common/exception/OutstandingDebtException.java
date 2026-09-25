@@ -16,7 +16,7 @@ public class OutstandingDebtException extends ConflictException {
     public static final String CODE = "OUTSTANDING_DEBT";
 
     public OutstandingDebtException(BigDecimal owed) {
-        super("You owe FitLink EGP " + owed + " from an unpaid cash payment or a late-cancellation fee. "
+        super("You owe FitLink EGP " + owed + " from an unpaid fee. "
                 + "Pay it off on My Credit before you book, buy or use anything else.");
     }
 }

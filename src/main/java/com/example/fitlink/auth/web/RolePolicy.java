@@ -117,6 +117,10 @@ public final class RolePolicy {
             rule("PATCH /api/clients/*/grocery/lists/**", CLIENT),
             rule("POST /api/clients/*/health/**", CLIENT),
             rule("POST /api/clients/*/penalty/**", CLIENT),
+            // A Token wallet is the client's alone (phase_bu): unlike the rest
+            // of a client's data, not readable by the coaches who serve them.
+            rule("/api/clients/*/tokens", CLIENT),
+            rule("/api/clients/*/tokens/**", CLIENT),
             rule("PUT /api/clients/*/bookings/*/workout-log", CLIENT),
             // Reads stay open to the providers who serve this client;
             // OwnershipGuard requires the relationship that makes it theirs.
@@ -158,14 +162,12 @@ public final class RolePolicy {
             // the screen (§6p).
             rule("GET /api/coaches/*/portfolio", ANY),
             // The routes a coach's employing gym runs: it owns the timetable
-            // they work to, settles the cash their clients hand over at the
-            // desk, and sells packages on their behalf. Scoped twice over —
+            // they work to and sells packages on their behalf. Scoped twice over —
             // OwnershipGuard.affiliatedGymOperates admits only *this* coach's
             // gym, and only on these same routes, so a rule here is a
             // statement about the kind of actor and never about which one.
             rule("PATCH,DELETE /api/coaches/*/availability/*", COACH_OR_GYM),
             rule("PUT /api/coaches/*/working-hours", COACH_OR_GYM),
-            rule("GET /api/coaches/*/session-payments/**", COACH_OR_GYM),
             rule("GET /api/coaches/*/package-clients", COACH_OR_GYM),
             // Everything else under a coach — earnings, pending payments,
             // templates, every write — is that coach's own.
@@ -340,6 +342,9 @@ public final class RolePolicy {
             rule("GET /api/specialties", ANY),
             rule("GET /api/session-types", ANY),
             rule("GET /api/session-count-options", ANY),
+            // The Token store's prices (phase_bu) — what anyone signed in may
+            // be told; buying is under the client's own /tokens path.
+            rule("GET /api/tokens/store", ANY),
             rule("GET /api/hero-slides", ANY),
             // The welcome slideshow is the platform's, not any one gym's, and
             // the only screen that edits it is admin's. This said GYM until

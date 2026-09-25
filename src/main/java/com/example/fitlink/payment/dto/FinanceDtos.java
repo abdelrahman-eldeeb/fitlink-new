@@ -53,7 +53,13 @@ public final class FinanceDtos {
             BigDecimal clientRefunds,
             BigDecimal heldInAdminCredit,
             BigDecimal pendingPayouts,
-            long pendingPayoutCount
+            long pendingPayoutCount,
+            /** Card money taken for Tokens in the period (phase_bu). */
+            BigDecimal tokenSales,
+            /** Tokens clients hold right now, and what they are worth at the
+             *  values they were bought at — what FitLink owes in Tokens. */
+            long tokensOutstanding,
+            BigDecimal tokenLiability
     ) {}
 
     /**

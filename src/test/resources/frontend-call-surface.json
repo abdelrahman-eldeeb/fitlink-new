@@ -605,6 +605,78 @@
  {
   "role": "ADMIN",
   "method": "GET",
+  "path": "/api/admin/tokens/clients",
+  "href": false,
+  "screen": "pages/admin/Tokens.tsx",
+  "definedIn": "pages/admin/Tokens.tsx",
+  "via": "adminTokensApi.clients"
+ },
+ {
+  "role": "ADMIN",
+  "method": "GET",
+  "path": "/api/admin/tokens/clients/1",
+  "href": false,
+  "screen": "pages/admin/Tokens.tsx",
+  "definedIn": "pages/admin/Tokens.tsx",
+  "via": "adminTokensApi.clientWallet"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/tokens/clients/1/adjustments",
+  "href": false,
+  "screen": "pages/admin/Tokens.tsx",
+  "definedIn": "pages/admin/Tokens.tsx",
+  "via": "adminTokensApi.adjust"
+ },
+ {
+  "role": "ADMIN",
+  "method": "GET",
+  "path": "/api/admin/tokens/packages",
+  "href": false,
+  "screen": "pages/admin/Tokens.tsx",
+  "definedIn": "pages/admin/Tokens.tsx",
+  "via": "adminTokensApi.packages"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/tokens/packages",
+  "href": false,
+  "screen": "pages/admin/Tokens.tsx",
+  "definedIn": "pages/admin/Tokens.tsx",
+  "via": "adminTokensApi.createPackage"
+ },
+ {
+  "role": "ADMIN",
+  "method": "PUT",
+  "path": "/api/admin/tokens/packages/1",
+  "href": false,
+  "screen": "pages/admin/Tokens.tsx",
+  "definedIn": "pages/admin/Tokens.tsx",
+  "via": "adminTokensApi.updatePackage"
+ },
+ {
+  "role": "ADMIN",
+  "method": "GET",
+  "path": "/api/admin/tokens/settings",
+  "href": false,
+  "screen": "pages/admin/Tokens.tsx",
+  "definedIn": "pages/admin/Tokens.tsx",
+  "via": "adminTokensApi.settings"
+ },
+ {
+  "role": "ADMIN",
+  "method": "PUT",
+  "path": "/api/admin/tokens/settings",
+  "href": false,
+  "screen": "pages/admin/Tokens.tsx",
+  "definedIn": "pages/admin/Tokens.tsx",
+  "via": "adminTokensApi.updateSettings"
+ },
+ {
+  "role": "ADMIN",
+  "method": "GET",
   "path": "/api/admin/top-performers",
   "href": false,
   "screen": "pages/admin/TopPerformers.tsx",
@@ -1066,8 +1138,8 @@
   "method": "POST",
   "path": "/api/client-packages/purchase",
   "href": false,
-  "screen": "pages/client/CoachDetail.tsx",
-  "definedIn": "pages/client/CoachDetail.tsx",
+  "screen": "pages/client/PackagePay.tsx",
+  "definedIn": "pages/client/PackagePay.tsx",
   "via": "packagesApi.purchase"
  },
  {
@@ -1312,6 +1384,51 @@
   "screen": "pages/client/Referrals.tsx",
   "definedIn": "pages/client/Referrals.tsx",
   "via": "referralApi.getSummary"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/clients/1/tokens",
+  "href": false,
+  "screen": "pages/client/Tokens.tsx",
+  "definedIn": "pages/client/Tokens.tsx",
+  "via": "tokensApi.wallet"
+ },
+ {
+  "role": "CLIENT",
+  "method": "POST",
+  "path": "/api/clients/1/tokens/purchases",
+  "href": false,
+  "screen": "pages/client/Tokens.tsx",
+  "definedIn": "pages/client/Tokens.tsx",
+  "via": "tokensApi.startPurchase"
+ },
+ {
+  "role": "CLIENT",
+  "method": "POST",
+  "path": "/api/clients/1/tokens/purchases/1/confirm",
+  "href": false,
+  "screen": "pages/client/Tokens.tsx",
+  "definedIn": "pages/client/Tokens.tsx",
+  "via": "tokensApi.confirmPurchase"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/clients/1/tokens/quote",
+  "href": false,
+  "screen": "pages/client/ConfirmBooking.tsx",
+  "definedIn": "components/TokenCheckoutSummary.tsx",
+  "via": "tokensApi.quote"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/clients/1/tokens/transactions",
+  "href": false,
+  "screen": "pages/client/Tokens.tsx",
+  "definedIn": "pages/client/Tokens.tsx",
+  "via": "tokensApi.transactions"
  },
  {
   "role": "CLIENT",
@@ -1705,10 +1822,19 @@
  {
   "role": "CLIENT",
   "method": "GET",
+  "path": "/api/tokens/store",
+  "href": false,
+  "screen": "pages/client/Tokens.tsx",
+  "definedIn": "pages/client/Tokens.tsx",
+  "via": "tokensApi.store"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
   "path": "/api/users/1/client-profile",
   "href": false,
-  "screen": "pages/client/ConfirmBooking.tsx",
-  "definedIn": "pages/client/ConfirmBooking.tsx",
+  "screen": "pages/client/Credit.tsx",
+  "definedIn": "pages/client/Credit.tsx",
   "via": "usersApi.getClientProfile"
  },
  {
@@ -1938,24 +2064,6 @@
  },
  {
   "role": "COACH",
-  "method": "PATCH",
-  "path": "/api/bookings/1/payment/confirm",
-  "href": false,
-  "screen": "pages/coach/MyBookings.tsx",
-  "definedIn": "components/PendingCashPayments.tsx",
-  "via": "cashPaymentsApi.confirm"
- },
- {
-  "role": "COACH",
-  "method": "PATCH",
-  "path": "/api/bookings/1/payment/reject",
-  "href": false,
-  "screen": "pages/coach/MyBookings.tsx",
-  "definedIn": "components/PendingCashPayments.tsx",
-  "via": "cashPaymentsApi.reject"
- },
- {
-  "role": "COACH",
   "method": "GET",
   "path": "/api/bookings/1/reschedule-requests",
   "href": false,
@@ -2010,24 +2118,6 @@
  },
  {
   "role": "COACH",
-  "method": "PATCH",
-  "path": "/api/class-registrations/1/payment/confirm",
-  "href": false,
-  "screen": "pages/coach/MyBookings.tsx",
-  "definedIn": "components/PendingCashPayments.tsx",
-  "via": "cashPaymentsApi.confirm"
- },
- {
-  "role": "COACH",
-  "method": "PATCH",
-  "path": "/api/class-registrations/1/payment/reject",
-  "href": false,
-  "screen": "pages/coach/MyBookings.tsx",
-  "definedIn": "components/PendingCashPayments.tsx",
-  "via": "cashPaymentsApi.reject"
- },
- {
-  "role": "COACH",
   "method": "GET",
   "path": "/api/classes/1/registrations",
   "href": false,
@@ -2043,24 +2133,6 @@
   "screen": "pages/coach/MyClasses.tsx",
   "definedIn": "pages/coach/MyClasses.tsx",
   "via": "ratingsApi.markClassAttended"
- },
- {
-  "role": "COACH",
-  "method": "PATCH",
-  "path": "/api/client-packages/1/payment/confirm",
-  "href": false,
-  "screen": "pages/coach/Packages.tsx",
-  "definedIn": "pages/coach/Packages.tsx",
-  "via": "packagesApi.confirmPayment"
- },
- {
-  "role": "COACH",
-  "method": "PATCH",
-  "path": "/api/client-packages/1/payment/reject",
-  "href": false,
-  "screen": "pages/coach/Packages.tsx",
-  "definedIn": "pages/coach/Packages.tsx",
-  "via": "packagesApi.rejectPayment"
  },
  {
   "role": "COACH",
@@ -2469,15 +2541,6 @@
  },
  {
   "role": "COACH",
-  "method": "GET",
-  "path": "/api/coaches/1/package-payments/pending",
-  "href": false,
-  "screen": "pages/coach/Packages.tsx",
-  "definedIn": "pages/coach/Packages.tsx",
-  "via": "packagesApi.listPendingPaymentsForCoach"
- },
- {
-  "role": "COACH",
   "method": "PATCH",
   "path": "/api/coaches/1/package-visits/1/cancel",
   "href": false,
@@ -2619,15 +2682,6 @@
   "screen": "pages/coach/Profile.tsx",
   "definedIn": "pages/coach/Profile.tsx",
   "via": "coachesApi.updateProfile"
- },
- {
-  "role": "COACH",
-  "method": "GET",
-  "path": "/api/coaches/1/session-payments/pending",
-  "href": false,
-  "screen": "pages/coach/MyBookings.tsx",
-  "definedIn": "pages/coach/MyBookings.tsx",
-  "via": "cashPaymentsApi.pendingSessionsForCoach"
  },
  {
   "role": "COACH",
@@ -3022,24 +3076,6 @@
  {
   "role": "GYM_MANAGER",
   "method": "PATCH",
-  "path": "/api/bookings/1/payment/confirm",
-  "href": false,
-  "screen": "pages/gym/Home.tsx",
-  "definedIn": "components/PendingCashPayments.tsx",
-  "via": "cashPaymentsApi.confirm"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "PATCH",
-  "path": "/api/bookings/1/payment/reject",
-  "href": false,
-  "screen": "pages/gym/Home.tsx",
-  "definedIn": "components/PendingCashPayments.tsx",
-  "via": "cashPaymentsApi.reject"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "PATCH",
   "path": "/api/bookings/1/reassign-coach",
   "href": false,
   "screen": "pages/gym/PendingAssignments.tsx",
@@ -3066,24 +3102,6 @@
  },
  {
   "role": "GYM_MANAGER",
-  "method": "PATCH",
-  "path": "/api/class-registrations/1/payment/confirm",
-  "href": false,
-  "screen": "pages/gym/Home.tsx",
-  "definedIn": "components/PendingCashPayments.tsx",
-  "via": "cashPaymentsApi.confirm"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "PATCH",
-  "path": "/api/class-registrations/1/payment/reject",
-  "href": false,
-  "screen": "pages/gym/Home.tsx",
-  "definedIn": "components/PendingCashPayments.tsx",
-  "via": "cashPaymentsApi.reject"
- },
- {
-  "role": "GYM_MANAGER",
   "method": "GET",
   "path": "/api/classes/1/registrations",
   "href": false,
@@ -3103,47 +3121,11 @@
  {
   "role": "GYM_MANAGER",
   "method": "PATCH",
-  "path": "/api/client-memberships/1/payment/confirm",
-  "href": false,
-  "screen": "pages/gym/Memberships.tsx",
-  "definedIn": "pages/gym/Memberships.tsx",
-  "via": "membershipsApi.confirmPayment"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "PATCH",
-  "path": "/api/client-memberships/1/payment/reject",
-  "href": false,
-  "screen": "pages/gym/Memberships.tsx",
-  "definedIn": "pages/gym/Memberships.tsx",
-  "via": "membershipsApi.rejectPayment"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "PATCH",
   "path": "/api/client-packages/1/assign-coach",
   "href": false,
   "screen": "pages/gym/PendingAssignments.tsx",
   "definedIn": "pages/gym/PendingAssignments.tsx",
   "via": "packagesApi.assignCoach"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "PATCH",
-  "path": "/api/client-packages/1/payment/confirm",
-  "href": false,
-  "screen": "pages/gym/Packages.tsx",
-  "definedIn": "pages/gym/Packages.tsx",
-  "via": "packagesApi.confirmPayment"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "PATCH",
-  "path": "/api/client-packages/1/payment/reject",
-  "href": false,
-  "screen": "pages/gym/Packages.tsx",
-  "definedIn": "pages/gym/Packages.tsx",
-  "via": "packagesApi.rejectPayment"
  },
  {
   "role": "GYM_MANAGER",
@@ -3257,15 +3239,6 @@
  {
   "role": "GYM_MANAGER",
   "method": "GET",
-  "path": "/api/coaches/1/session-payments/pending",
-  "href": false,
-  "screen": "pages/gym/Coaches.tsx",
-  "definedIn": "pages/gym/Sessions.tsx",
-  "via": "cashPaymentsApi.pendingSessionsForCoach"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "GET",
   "path": "/api/coaches/1/working-hours",
   "href": false,
   "screen": "pages/gym/Coaches.tsx",
@@ -3344,15 +3317,6 @@
   "screen": "pages/gym/Home.tsx",
   "definedIn": "pages/gym/Home.tsx",
   "via": "gymsApi.getAttendanceChurn"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "GET",
-  "path": "/api/gyms/1/class-payments/pending",
-  "href": false,
-  "screen": "pages/gym/Home.tsx",
-  "definedIn": "pages/gym/Home.tsx",
-  "via": "cashPaymentsApi.pendingClassesForGym"
  },
  {
   "role": "GYM_MANAGER",
@@ -3501,15 +3465,6 @@
  {
   "role": "GYM_MANAGER",
   "method": "GET",
-  "path": "/api/gyms/1/membership-payments/pending",
-  "href": false,
-  "screen": "pages/gym/Memberships.tsx",
-  "definedIn": "pages/gym/Memberships.tsx",
-  "via": "membershipsApi.listPendingPaymentsForGym"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "GET",
   "path": "/api/gyms/1/membership-purchases",
   "href": false,
   "screen": "pages/gym/Home.tsx",
@@ -3542,15 +3497,6 @@
   "screen": "pages/gym/PendingAssignments.tsx",
   "definedIn": "pages/gym/PendingAssignments.tsx",
   "via": "packagesApi.listPendingAssignmentsForGym"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "GET",
-  "path": "/api/gyms/1/package-payments/pending",
-  "href": false,
-  "screen": "pages/gym/Packages.tsx",
-  "definedIn": "pages/gym/Packages.tsx",
-  "via": "packagesApi.listPendingPaymentsForGym"
  },
  {
   "role": "GYM_MANAGER",
@@ -3659,15 +3605,6 @@
   "screen": "pages/gym/Revenue.tsx",
   "definedIn": "pages/gym/Revenue.tsx",
   "via": "gymsApi.exportRevenue"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "GET",
-  "path": "/api/gyms/1/session-payments/pending",
-  "href": false,
-  "screen": "pages/gym/Home.tsx",
-  "definedIn": "pages/gym/Home.tsx",
-  "via": "cashPaymentsApi.pendingSessionsForGym"
  },
  {
   "role": "GYM_MANAGER",

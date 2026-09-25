@@ -396,7 +396,6 @@ class RoleGuardTest {
             assertThat(call("PATCH", "/api/coaches/6/availability/12")).isTrue();
             assertThat(call("DELETE", "/api/coaches/6/availability/12")).isTrue();
             assertThat(call("PUT", "/api/coaches/6/working-hours")).isTrue();
-            assertThat(call("GET", "/api/coaches/6/session-payments/pending")).isTrue();
             assertThat(call("GET", "/api/coaches/6/package-clients")).isTrue();
             assertThat(call("GET", "/api/bookings/coach/6")).isTrue();
             assertThat(call("PATCH", "/api/packages/4/deactivate")).isTrue();

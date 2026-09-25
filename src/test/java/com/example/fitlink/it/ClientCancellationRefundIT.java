@@ -110,33 +110,37 @@ class ClientCancellationRefundIT extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("Credit session cancelled inside 2h: paid 500 from credit, 250 comes back")
-    void lateCreditSessionCancelReturnsHalf() {
+    @DisplayName("Token session cancelled inside 2h: 5 Tokens paid 500; FitLink keeps 3 (worth 300, covering the 250 kept), 2 come back as Tokens")
+    void lateTokenSessionCancelReturnsTokens() {
         Long client = fixtures.client();
         Long coach = fixtures.coach();
-        fixtures.credit(client, SESSION);
-        Long bookingId = bookSession(client, coach, null, true);
-        assertThat(fixtures.clientBalance(client)).isEqualByComparingTo(BigDecimal.ZERO);
+        fixtures.tokens(client, 5);
+        Long bookingId = bookSession(client, coach, "TOKENS", false);
+        assertThat(fixtures.tokenBalance(client)).isZero();
         startsInAnHour(bookingId);
 
         assertThat(cancelSession(bookingId, client)).isEqualTo(200);
 
-        assertThat(fixtures.clientBalance(client)).isEqualByComparingTo(new BigDecimal("250.00"));
+        assertThat(fixtures.tokenBalance(client)).isEqualTo(2);
+        assertThat(fixtures.clientBalance(client)).as("never into EGP My Credit").isEqualByComparingTo(BigDecimal.ZERO);
         assertThat(penaltyCharges(client)).isZero();
     }
 
     @Test
-    @DisplayName("Cash session cancelled inside 2h: nothing was paid, so the client still owes the 50% fee")
-    void lateCashSessionCancelStillChargesTheFee() {
+    @DisplayName("Cash and My Credit are refused at checkout (phase_bu): nothing is booked")
+    void cashAndCreditAreRefused() {
         Long client = fixtures.client();
         Long coach = fixtures.coach();
-        Long bookingId = bookSession(client, coach, "CASH", false);
-        startsInAnHour(bookingId);
-
-        assertThat(cancelSession(bookingId, client)).isEqualTo(200);
-
-        assertThat(fixtures.clientBalance(client)).isEqualByComparingTo(new BigDecimal("-250.00"));
-        assertThat(penaltyCharges(client)).isEqualTo(1);
+        fixtures.credit(client, SESSION);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> bookSession(client, coach, "CASH", false))
+                .isInstanceOf(com.example.fitlink.common.exception.BadRequestException.class)
+                .hasMessageContaining("Cash is no longer accepted");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> bookSession(client, coach, null, true))
+                .isInstanceOf(com.example.fitlink.common.exception.BadRequestException.class)
+                .hasMessageContaining("My Credit can no longer be used");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM bookings WHERE client_profile_id = ?",
+                Integer.class, client)).isZero();
+        assertThat(fixtures.clientBalance(client)).isEqualByComparingTo(SESSION);
     }
 
     // ── class places ──────────────────────────────────────────────────────

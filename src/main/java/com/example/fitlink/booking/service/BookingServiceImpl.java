@@ -14,10 +14,11 @@ import com.example.fitlink.booking.model.SessionType;
 import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.booking.repository.SessionNoteRepository;
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
+import com.example.fitlink.common.model.PaymentMethod;
 import com.example.fitlink.workinghours.model.DeliveryMode;
 import com.example.fitlink.common.model.PaymentConfirmationStatus;
-import com.example.fitlink.common.notification.CreditNotifier;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.loyalty.service.LoyaltyPointsService;
 import com.example.fitlink.membership.model.ClientMembership;
@@ -51,7 +52,8 @@ public class BookingServiceImpl implements BookingService {
     static final int STRIKE_THRESHOLD = 3;
 
     private final BookingRepository           bookingRepository;
-    private final com.example.fitlink.payment.service.EarningsCreditService earningsCreditService;
+    private final com.example.fitlink.token.service.ClientRefunds clientRefunds;
+    private final com.example.fitlink.token.service.TokenCheckout tokenCheckout;
     private final AvailabilitySlotRepository  availabilitySlotRepository;
     private final ClientProfileRepository     clientProfileRepository;
     private final SessionNoteRepository       sessionNoteRepository;
@@ -64,7 +66,6 @@ public class BookingServiceImpl implements BookingService {
     private final ClassRegistrationRepository classRegistrationRepository;
     private final SessionPricingResolver      sessionPricing;
     private final LoyaltyPointsService        loyaltyPointsService;
-    private final CreditNotifier              creditNotifier;
     private final com.example.fitlink.common.notification.NotificationService notificationService;
     private final SlotCapacityService         slotCapacityService;
     private final com.example.fitlink.payment.service.PaymentService paymentService;
@@ -207,22 +208,19 @@ public class BookingServiceImpl implements BookingService {
             }
         }
 
-        boolean useCredit = Boolean.TRUE.equals(request.useCredit());
-        if (useCredit) {
-            if (clientPackage != null) {
-                throw new ConflictException("Cannot pay with My Credit and a package at the same time.");
-            }
-            if (client.getCreditBalance().compareTo(serverPrice) < 0) {
-                throw new ConflictException("Insufficient credit.");
-            }
+        // My Credit is no longer a way to pay (owner brief 2026-09-25): card or
+        // Tokens only. The balance itself stays, for refunds of card purchases.
+        if (Boolean.TRUE.equals(request.useCredit())) {
+            throw new BadRequestException(
+                    "My Credit can no longer be used to pay. Pay by card or with FitLink Tokens.");
         }
 
         // A gym membership covers unlimited free in-person sessions —
         // mutually exclusive with every other payment method.
         ClientMembership clientMembership = null;
         if (request.clientMembershipId() != null) {
-            if (clientPackage != null || useCredit) {
-                throw new ConflictException("Cannot combine a membership with a package or credit payment.");
+            if (clientPackage != null) {
+                throw new ConflictException("Cannot combine a membership with a package.");
             }
             clientMembership = clientMembershipRepository.findById(request.clientMembershipId())
                     .orElseThrow(() -> new ResourceNotFoundException(
@@ -236,7 +234,7 @@ public class BookingServiceImpl implements BookingService {
             if (clientMembership.getPaymentConfirmationStatus() != PaymentConfirmationStatus.CONFIRMED) {
                 throw new ConflictException(
                         clientMembership.getPaymentConfirmationStatus() == PaymentConfirmationStatus.PENDING
-                        ? "This membership isn't active yet — your cash payment still needs to be confirmed."
+                        ? "This membership isn't active yet."
                         : "This membership was cancelled because the payment wasn't confirmed.");
             }
             CoachProfile coach = slot.getCoach();
@@ -258,7 +256,7 @@ public class BookingServiceImpl implements BookingService {
 
         // ── git Booking entity uses field name "slot", not "availabilitySlot" ──
         BookingPaymentMethod method =
-                resolvePaymentMethod(request, clientPackage, clientMembership, useCredit);
+                resolvePaymentMethod(request, clientPackage, clientMembership);
 
         // A slot's delivery mode decides what can be booked into it. An
         // in-person slot is a room and a time; it can't host an online session,
@@ -270,15 +268,6 @@ public class BookingServiceImpl implements BookingService {
             throw new ConflictException(slotIsOnline
                     ? "This is an online slot — pick an online session type."
                     : "This is an in-person slot — pick an in-person session type.");
-        }
-
-        // Cash can't be handed over through a screen. An online session has no
-        // desk to pay at, so it must be settled up front — card, credit, or a
-        // package/membership the client already bought.
-        if (method == BookingPaymentMethod.CASH
-                && slot.getDeliveryMode() == DeliveryMode.ONLINE) {
-            throw new ConflictException(
-                    "Online sessions can't be paid in cash. Pay by card, credit, or use a package.");
         }
 
         Booking booking = bookingRepository.save(Booking.builder()
@@ -296,25 +285,17 @@ public class BookingServiceImpl implements BookingService {
                 .clientMembership(clientMembership)
                 .coachAssignmentPending(Boolean.TRUE.equals(request.randomCoach()))
                 .paymentMethod(method)
-                // Cash hasn't actually arrived yet — it counts once the coach
-                // (or the gym, for an affiliated coach) says they were paid.
-                .paymentConfirmationStatus(method == BookingPaymentMethod.CASH
-                        ? PaymentConfirmationStatus.PENDING
-                        : PaymentConfirmationStatus.CONFIRMED)
+                // Card and Tokens are both paid in full before this returns.
+                .paymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED)
                 .build());
 
         // The booking row has to exist before the seat count can see it.
         bookingRepository.flush();
         slotCapacityService.refreshFullFlag(slot);
 
-        if (useCredit) {
-            client.setCreditBalance(client.getCreditBalance().subtract(serverPrice));
-            clientProfileRepository.save(client);
-            creditNotifier.debited(client.getUser().getId(), serverPrice,
-                    "a session with " + slot.getCoach().getUser().getFullName());
-        } else if (request.promoCode() != null && !request.promoCode().isBlank()
+        if (request.promoCode() != null && !request.promoCode().isBlank()
                 && clientPackage == null && clientMembership == null) {
-            // US-17 — package/credit/membership-covered bookings don't take a
+            // US-17 — package/membership-covered bookings don't take a
             // promo (no money changes hands at booking time for those, the
             // discount would have nowhere to apply).
             BigDecimal discounted = promoRedemptionService.redeem(request.promoCode(), client.getId(),
@@ -323,22 +304,23 @@ public class BookingServiceImpl implements BookingService {
             booking = bookingRepository.save(booking);
         }
 
-        // Card and credit are collected now but not EARNED now — the session
-        // hasn't happened. Recorded HELD, which parks the money in the
-        // platform's account until the session's QR is scanned. Cash isn't
-        // collected at all yet; its payment is written by the scan instead.
-        // Recorded last, after any promo discount, so the payment matches what
-        // the client was actually charged.
-        boolean cash = booking.getPaymentMethod() == BookingPaymentMethod.CASH;
+        // Card and Tokens are collected now but not EARNED now — the session
+        // hasn't happened. Recorded HELD, which parks the money in admin credit
+        // until admin sends it. Recorded last, after any promo discount, so the
+        // payment matches what the client was actually charged.
         if (booking.getPaymentConfirmationStatus() == PaymentConfirmationStatus.CONFIRMED) {
             paymentService.recordSessionPayment(booking, com.example.fitlink.payment.model.SettlementStatus.HELD);
+        }
+        // Tokens: the same booking, the same held payment — then the Tokens for
+        // it, last, so a shortfall rolls all of the above back (phase_bu).
+        if (method == BookingPaymentMethod.TOKENS) {
+            tokenCheckout.booking(booking);
         }
 
         // Every booking gets a credential, including one funded by a package or
         // membership that settles no money — attendance and loyalty points hang
         // off the scan too, and those apply however the session was paid for.
-        qrCredentialService.issueForBooking(booking,
-                cash ? com.example.fitlink.qr.model.QrSettlementMode.CONFIRM_CASH : com.example.fitlink.qr.model.QrSettlementMode.RELEASE_HELD);
+        qrCredentialService.issueForBooking(booking, com.example.fitlink.qr.model.QrSettlementMode.RELEASE_HELD);
 
         // The coach has just had a slot taken and, until now, was told nothing —
         // their schedule simply changed under them. Skipped when the gym still
@@ -465,10 +447,9 @@ public class BookingServiceImpl implements BookingService {
             // for admin to send to the coach (owner decision 2026-09-18). Before
             // this, nothing came back and a late cancel added a 50% fee on top.
             // Nothing paid yet (cash): the client owes the late fee, as before.
+            // The client is told by the refund itself (Tokens or My Credit).
             BigDecimal refunded = paymentService.refundClientCancellation(booking);
             if (refunded.signum() > 0) {
-                creditNotifier.credited(booking.getClient().getUser().getId(), refunded,
-                        "you cancelled your session");
                 if (CancellationWindow.isWithinPenaltyWindow(booking.getScheduledStart())) {
                     notificationService.notify(booking.getCoach().getUser().getId(), "Late cancellation",
                             "A client cancelled a session with you within 2 hours of the start time. "
@@ -749,7 +730,7 @@ public class BookingServiceImpl implements BookingService {
         if (booking.getClientMembership() != null) return;
 
         BookingPaymentMethod method = booking.getPaymentMethod();
-        boolean refunds = method == null || method.refundsToCredit();
+        boolean refunds = method == null || method.refundsMoney();
         if (!refunds) return;
 
         // What was actually paid comes back, by reversing the payment. This
@@ -758,25 +739,21 @@ public class BookingServiceImpl implements BookingService {
         BigDecimal amount = paymentService.refundPortionOfSessionPayment(booking, BigDecimal.valueOf(100));
         if (amount.signum() <= 0) return;
 
-        ClientProfile client = booking.getClient();
-        // §0.2a 2 — moved in the database, not read-modify-write.
-        earningsCreditService.moveClient(client, amount);
-        creditNotifier.credited(client.getUser().getId(), amount,
-                "your cancelled session was refunded");
+        // Back the way it was paid: Tokens for a Token booking, My Credit for card.
+        clientRefunds.booking(booking, amount, "your cancelled session was refunded");
     }
 
-    /** How the booking was funded. The package/membership/credit paths are
-     *  authoritative — the request's VISA/CASH only applies when none of them
+    /** How the booking was funded. The package/membership paths are
+     *  authoritative — the request's VISA/TOKENS only applies when neither
      *  covered it. Defaults to VISA so an older client that omits it behaves
-     *  as before (refund on cancellation). */
+     *  as before. Cash is refused (PaymentMethod.from). */
     private BookingPaymentMethod resolvePaymentMethod(
             CreateBookingRequest request, ClientPackage clientPackage,
-            ClientMembership clientMembership, boolean useCredit) {
+            ClientMembership clientMembership) {
         if (clientPackage != null)    return BookingPaymentMethod.PACKAGE;
         if (clientMembership != null) return BookingPaymentMethod.MEMBERSHIP;
-        if (useCredit)                return BookingPaymentMethod.CREDIT;
-        return "CASH".equalsIgnoreCase(request.paymentMethod())
-                ? BookingPaymentMethod.CASH : BookingPaymentMethod.VISA;
+        return PaymentMethod.from(request.paymentMethod()) == PaymentMethod.TOKENS
+                ? BookingPaymentMethod.TOKENS : BookingPaymentMethod.VISA;
     }
 
     private boolean isOnline(SessionType sessionType) {

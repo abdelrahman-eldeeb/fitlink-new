@@ -60,21 +60,6 @@ public interface ClientPackageService {
     /** Coach-facing — every client currently holding one of this coach's packages. */
     List<CoachPackageClientResponse> listForCoach(Long coachProfileId);
 
-    /** Cash package purchases awaiting confirmation that the money arrived. */
-    List<ClientPackageResponse> listPendingPaymentsForCoach(Long coachProfileId);
-
-    List<ClientPackageResponse> listPendingPaymentsForGym(Long gymId);
-
-    /** Coach/gym confirms the cash was handed over — activates the package. */
-    ClientPackageResponse confirmPayment(Long clientPackageId);
-
-    /** Coach/gym says the money never arrived — the purchase is voided. */
-    ClientPackageResponse rejectPayment(Long clientPackageId);
-
-    /** Auto-rejects cash purchases nobody confirmed within afterDays.
-     *  Returns how many were swept. */
-    int sweepStalePendingPayments(int afterDays);
-
     /** US-57b — true if this client currently holds a non-expired, credit-remaining
      *  package with this coach ("packaged client" gate for coach annotations). */
     boolean hasActivePackageWithCoach(Long clientId, Long coachId);

@@ -197,6 +197,13 @@ Only genuine launch blockers. Each needs its verification to pass before it is c
   hold client money (escrow) under Egyptian rules (MKT-009).
 - **Verification required:** an IT proving a VISA purchase without a confirmed provider charge is
   refused; production-profile boot test with the mock present fails; one real sandbox charge end to end.
+- **Update 2026-09-25 (FitLink Tokens, phase_bu):** cash is removed and My Credit is no longer spendable —
+  a client pays **by card or with Tokens only**, and Tokens are themselves bought by card. **Option (b),
+  cash-only, no longer exists: a real gateway is now required before any sale in production.** Token
+  purchases are already gateway-first (PENDING until `verifyPayment` or the signed webhook confirms) and are
+  refused when no provider is configured unless `fitlink.payments.allow-simulated=true`, which
+  `ProductionSafetyCheck` refuses in prod. **Card purchases of sessions, classes, packages and memberships
+  are still simulated** — that half of B2 is unchanged and still blocks launch.
 
 ### B3 · A client who cancels a paid session gets no refund, and pays 50% more if late — CRITICAL `FL-03`
 - **Evidence:** `BookingServiceImpl.cancelBooking` (line ~427) never refunds a VISA/CREDIT payment
@@ -367,7 +374,7 @@ of the number; with all nine closed and nothing new found, this would be roughly
 2. B3 + B4 — client cancellation refunds for sessions and classes (LOW–MEDIUM)
 3. B5 — disputes taken from the session, plus the 5th-report crash (LOW)
 4. B6 — client directory privacy (LOW)
-5. B2 — Paymob, or cash-only with VISA disabled server-side (HIGH, or LOW for cash-only)
+5. B2 — Paymob (HIGH). The cash-only alternative went away with cash on 2026-09-25
 6. B7 — transactional email for password reset (MEDIUM)
 7. B8 — privacy policy, terms, consent, account deletion; counsel on Law 151 (MEDIUM, partly non-engineering)
 
@@ -489,7 +496,7 @@ scan (2026-09-16) · points awarded on scan (2026-08-24) · earnings count only 
 (2026-09-17).
 
 Open questions blocking a correct fix:
-1. **Launch with card payments (Paymob first) or cash-only first?** (B2)
+1. ~~**Launch with card payments (Paymob first) or cash-only first?** (B2)~~ Answered 2026-09-25: card + Tokens, no cash — Paymob is required
 2. **Late cancel of a prepaid session: keep 50% of what was paid (recommended), or a separate penalty?** (B3)
 3. **Coach client directory: which fields may a coach see?** (B6)
 4. Coach sign-up open at launch, or invite-only? (decides whether FL-10 is a blocker)

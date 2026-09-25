@@ -9,7 +9,6 @@ import com.example.fitlink.membership.service.ClientMembershipService;
 import com.example.fitlink.payment.model.Payment;
 import com.example.fitlink.payment.model.SettlementStatus;
 import com.example.fitlink.payment.repository.PaymentRepository;
-import com.example.fitlink.payment.service.CashPaymentService;
 import com.example.fitlink.payment.service.EarningsCreditService;
 import com.example.fitlink.payment.service.PaymentService;
 import com.example.fitlink.pkg.model.ClientPackage;
@@ -52,8 +51,7 @@ import static org.mockito.Mockito.when;
  *
  * <h2>Once versus every time</h2>
  * The pass is scanned at every visit, so settlement runs many times for one
- * purchase. Settling the purchase — confirming cash — and the purchase points
- * happen on the first scan only. Held card money is not moved by any scan: admin
+ * purchase. The purchase points happen on the first scan only. Held card money is not moved by any scan: admin
  * sends it (QrPayoutService, owner decision 2026-09-16). The session and the
  * visit points happen on every scan.
  */
@@ -68,7 +66,6 @@ class QrPackageSettlementTest {
     @Mock private QrCredentialRepository credentialRepository;
     @Mock private PaymentRepository paymentRepository;
     @Mock private PaymentService paymentService;
-    @Mock private CashPaymentService cashPaymentService;
     @Mock private ClientPackageService clientPackageService;
     @Mock private ClientMembershipService clientMembershipService;
     @Mock private ClientMembershipRepository clientMembershipRepository;
@@ -174,17 +171,6 @@ class QrPackageSettlementTest {
             verify(paymentService, never()).releaseHeldPayment(any(), any(), any());
             verify(loyaltyPointsService, never()).awardForPackagePurchase(any());
             verify(clientPackageService, never()).consumeSessionIfApplicable(any());
-        }
-
-        @Test
-        @DisplayName("the first scan of a cash package confirms the cash")
-        void firstCashScanConfirms() {
-            settlement.settle(packagePass(pkg(PaymentConfirmationStatus.PENDING), QrSettlementMode.CONFIRM_CASH));
-
-            verify(clientPackageService).confirmPayment(PACKAGE_ID);
-            verify(loyaltyPointsService).awardForPackagePurchase(CLIENT_PROFILE);
-            verify(clientPackageService, never()).consumeSessionIfApplicable(any());
-            verify(packageVisitService).recordScan(any(), any(), any(), org.mockito.ArgumentMatchers.anyInt());
         }
 
         @Test

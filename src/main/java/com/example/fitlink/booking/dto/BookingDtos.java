@@ -64,9 +64,9 @@ public final class BookingDtos {
             Long clientPackageId,    // US-16a — optional; pay via package credit instead of cash/card
             Long clientMembershipId, // optional; free in-person session covered by an active gym membership
             String promoCode,        // US-17 — optional
-            Boolean useCredit,       // optional; pay via the client's My Credit balance instead
+            Boolean useCredit,       // refused when true: My Credit is no longer a way to pay (phase_bu)
             Boolean randomCoach,     // client picked "Random" on a gym-generated slot; gym assigns/confirms after
-            String paymentMethod     // "VISA" | "CASH"; package/membership/credit are inferred from the fields above
+            String paymentMethod     // "VISA" | "TOKENS"; package/membership are inferred from the fields above
     ) {
     }
 

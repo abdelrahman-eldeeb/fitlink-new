@@ -46,7 +46,7 @@ import java.util.List;
 class RescheduleServiceImpl {
 
     private final RescheduleRequestRepository rescheduleRequestRepository;
-    private final com.example.fitlink.payment.service.EarningsCreditService earningsCreditService;
+    private final com.example.fitlink.token.service.ClientRefunds clientRefunds;
     private final SessionPricingResolver sessionPricing;
     private final ClientProfileRepository clientProfileRepository;
     private final BookingRepository bookingRepository;
@@ -112,7 +112,6 @@ class RescheduleServiceImpl {
         if (proposedSlot.getId().equals(booking.getAvailabilitySlot().getId())) {
             throw new ConflictException("That's already the current time for this session.");
         }
-        requireModePayable(booking, proposedSlot);
         // Not into an in-person slot while the coach's gym is suspended —
         // unless the session is drawn from a package, which carries on.
         com.example.fitlink.common.util.SuspensionGate.requireSellable(proposedSlot,
@@ -162,7 +161,6 @@ class RescheduleServiceImpl {
         AvailabilitySlot oldSlot = booking.getAvailabilitySlot();
         AvailabilitySlot newSlot = req.getProposedSlot();
 
-        requireModePayable(booking, newSlot);
         com.example.fitlink.common.util.SuspensionGate.requireSellable(newSlot, booking.getClientPackage() != null);
         settleModeChange(booking, oldSlot, newSlot, paymentMethod);
 
@@ -272,17 +270,19 @@ class RescheduleServiceImpl {
                 "reschedule.paymentTaken", java.util.Map.of("amount", String.valueOf(diff), "slot", String.valueOf(label(newSlot))));
         } else {
             BigDecimal refund = diff.negate();
-            // §0.2a 2 — moved in the database, not read-modify-write.
-            earningsCreditService.moveClient(client, refund);
+            // Back the way the session was paid: Tokens or My Credit (phase_bu).
+            var back = clientRefunds.booking(booking, refund, null);
             // Never below zero — the DB enforces it, and a negative price would
             // mean the platform owed money on the booking itself.
             booking.setPrice(booking.getPrice() == null
                     ? BigDecimal.ZERO
                     : booking.getPrice().subtract(refund).max(BigDecimal.ZERO));
             notificationService.notify(client.getUser().getId(), "Reschedule refund",
-                    "EGP " + refund + " was returned to your credit for moving your session to "
+                    back.describe() + " was returned to " + back.destination() + " for moving your session to "
                             + label(newSlot) + ".",
-                "reschedule.refund", java.util.Map.of("amount", String.valueOf(refund), "slot", String.valueOf(label(newSlot))));
+                back.inTokens() ? "reschedule.refundTokens" : "reschedule.refund",
+                java.util.Map.of("amount", back.inTokens() ? String.valueOf(back.tokens()) : String.valueOf(refund),
+                        "slot", String.valueOf(label(newSlot))));
         }
     }
 
@@ -296,25 +296,6 @@ class RescheduleServiceImpl {
         // already paid for costs nothing to settle.
         return booking.getClientPackage().getCoachPackage().getDeliveryMode()
                 .covers(mode == DeliveryMode.ONLINE);
-    }
-
-    /**
-     * Cash still owed can't follow the session online.
-     *
-     * Booking refuses cash on an online slot outright — there is no desk to hand
-     * the money to — so a reschedule mustn't become the way in. Only outstanding
-     * cash is blocked: once the coach or gym has confirmed the money arrived,
-     * where the session is delivered no longer has anything to do with paying
-     * for it.
-     */
-    private static void requireModePayable(Booking booking, AvailabilitySlot slot) {
-        if (slot.getDeliveryMode() == DeliveryMode.ONLINE
-                && booking.getPaymentMethod() == BookingPaymentMethod.CASH
-                && booking.getPaymentConfirmationStatus() == PaymentConfirmationStatus.PENDING) {
-            throw new ConflictException(
-                    "The cash for this session hasn't been handed over yet, so it can't move to "
-                            + "an online slot. Settle the payment first, or pick an in-person slot.");
-        }
     }
 
     private static String label(AvailabilitySlot s) {

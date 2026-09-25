@@ -163,7 +163,7 @@ class ClassCoachReachIT extends IntegrationTestBase {
     private void completedSession(Long client, Long coach) {
         Long slot = fixtures.slot(coach, 1, DeliveryMode.IN_PERSON, LocalTime.of(7, 0));
         Long booking = inTransaction(() -> bookingService.createBooking(new CreateBookingRequest(
-                client, slot, "IN_PERSON", null, null, null, null, false, false, "CASH"))).id();
+                client, slot, "IN_PERSON", null, null, null, null, false, false, "VISA"))).id();
         jdbc.update("UPDATE bookings SET status = 'COMPLETED', scheduled_start = now() - interval '2 hour', "
                 + "scheduled_end = now() - interval '1 hour' WHERE id = ?", booking);
     }

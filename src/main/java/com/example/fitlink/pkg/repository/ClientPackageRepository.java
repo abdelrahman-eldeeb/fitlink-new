@@ -35,21 +35,6 @@ public interface ClientPackageRepository extends JpaRepository<ClientPackage, Lo
     @Query("SELECT p FROM ClientPackage p WHERE p.coach.id = :coachId ORDER BY p.purchasedAt DESC")
     List<ClientPackage> findByCoachId(@Param("coachId") Long coachId);
 
-    /** Cash purchases from this coach awaiting their confirmation of receipt. */
-    @Query("SELECT p FROM ClientPackage p WHERE p.coach.id = :coachId "
-            + "AND p.paymentConfirmationStatus = 'PENDING' ORDER BY p.purchasedAt")
-    List<ClientPackage> findPendingPaymentByCoachId(@Param("coachId") Long coachId);
-
-    /** Same, for every coach at a gym — the gym settles cash for its own coaches. */
-    @Query("SELECT p FROM ClientPackage p WHERE p.coach.affiliatedGym.id = :gymId "
-            + "AND p.paymentConfirmationStatus = 'PENDING' ORDER BY p.purchasedAt")
-    List<ClientPackage> findPendingPaymentByGymId(@Param("gymId") Long gymId);
-
-    /** Cash purchases left unconfirmed past the cutoff — swept to REJECTED. */
-    @Query("SELECT p FROM ClientPackage p WHERE p.paymentConfirmationStatus = 'PENDING' "
-            + "AND p.purchasedAt < :cutoff")
-    List<ClientPackage> findPendingPaymentBefore(@Param("cutoff") LocalDateTime cutoff);
-
     /** One purchase per gym: every package this client holds with any coach at
      *  that gym, so buying a second is blocked while one is still live. */
     @Query("SELECT p FROM ClientPackage p WHERE p.client.id = :clientId "

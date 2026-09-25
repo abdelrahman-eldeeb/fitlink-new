@@ -4,7 +4,6 @@ import com.example.fitlink.booking.dto.BookingDtos.CreateBookingRequest;
 import com.example.fitlink.workinghours.model.DeliveryMode;
 import com.example.fitlink.booking.service.BookingService;
 import com.example.fitlink.it.support.IntegrationTestBase;
-import com.example.fitlink.payment.service.CashPaymentService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,11 +17,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Owner rule, 2026-09-18 (round 2, decision C): a client who owes FitLink money
  * can do nothing that books or buys until it is paid off.
  *
- * <p>What counts as owing: a negative client credit balance. Only a penalty
- * charge makes one — cash that was never handed over (the coach or gym marked
- * it unpaid, charged in full), or a cash booking or class place cancelled
- * inside two hours (half its price). Money already paid by card or credit is
- * refunded rather than charged, so it never creates debt. The balance comes
+ * <p>What counts as owing: a negative client credit balance. Only an unpaid
+ * penalty charge makes one. Cash — which used to leave these (never handed
+ * over, or cancelled late) — was removed in phase_bu, and money paid up front
+ * by card or Tokens is refunded rather than charged, so the tests write the
+ * charge straight into the penalty ledger. The balance comes
  * back to zero by paying it off on My Credit, by admin approving the client's
  * appeal against the charge (the excuse route), or by credit landing on top
  * of it.
@@ -34,22 +33,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 class OutstandingDebtIT extends IntegrationTestBase {
 
     @Autowired private BookingService bookingService;
-    @Autowired private CashPaymentService cashPaymentService;
 
     private Long book(Long clientId, Long slotId, String method) {
         return inTransaction(() -> bookingService.createBooking(new CreateBookingRequest(
                 clientId, slotId, "IN_PERSON", null, null, null, null, false, false, method))).id();
     }
 
-    /** A cash session cancelled inside two hours: the client owes half of 500. */
-    private void lateCashCancel(Long clientId) {
+    /** An unpaid fee of {@code amount} on a card session of the client's. */
+    private Long owe(Long clientId, String amount, LocalTime at) {
         Long coach = fixtures.coach();
-        Long bookingId = book(clientId, fixtures.slot(coach, 1, DeliveryMode.IN_PERSON, LocalTime.of(15, 0)), "CASH");
-        jdbc.update("UPDATE bookings SET scheduled_start = now() + interval '1 hour', "
-                + "scheduled_end = now() + interval '2 hour' WHERE id = ?", bookingId);
-        assertThat(patch("/api/bookings/" + bookingId + "/cancel", fixtures.tokenForClient(clientId), null).status())
-                .isEqualTo(200);
-        assertThat(fixtures.clientBalance(clientId)).isEqualByComparingTo("-250.00");
+        Long bookingId = book(clientId, fixtures.slot(coach, 1, DeliveryMode.IN_PERSON, at), "VISA");
+        Long chargeId = jdbc.queryForObject("INSERT INTO penalty_charges (client_profile_id, booking_id, amount, "
+                + "paid, created_at, payer_type) VALUES (?, ?, ?::numeric, false, now(), 'CLIENT') RETURNING id",
+                Long.class, clientId, bookingId, amount);
+        jdbc.update("UPDATE client_profiles SET credit_balance = credit_balance - ?::numeric WHERE id = ?",
+                amount, clientId);
+        assertThat(fixtures.clientBalance(clientId)).isEqualByComparingTo("-" + amount);
+        return chargeId;
     }
 
     private HttpReply getAs(String token, String path) {
@@ -99,7 +99,7 @@ class OutstandingDebtIT extends IntegrationTestBase {
         fixtures.points(client, 100);
         String promo = fixtures.promoCode(new BigDecimal("20.00"), false, null);
 
-        lateCashCancel(client);
+        owe(client, "250.00", LocalTime.of(15, 0));
 
         assertDebtRefusal(post("/api/bookings", token, null, bookingBody(client, freeSlot)));
         assertDebtRefusal(post("/api/classes/" + openClass + "/registrations", token, null,
@@ -139,25 +139,17 @@ class OutstandingDebtIT extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("cash never handed over: charged in full, blocked, and an approved appeal (the excuse) unblocks")
-    void unpaidCashBlocksUntilTheAppealIsApproved() {
+    @DisplayName("an unpaid fee blocks, and an approved appeal (the excuse) unblocks")
+    void unpaidFeeBlocksUntilTheAppealIsApproved() {
         Long client = fixtures.client();
         String token = fixtures.tokenForClient(client);
-        Long coach = fixtures.coach();
-        Long bookingId = book(client, fixtures.slot(coach, 1), "CASH");
-        // The session happened and ended ten minutes ago: inside the window to mark it unpaid.
-        jdbc.update("UPDATE bookings SET scheduled_start = now() - interval '70 minute', "
-                + "scheduled_end = now() - interval '10 minute' WHERE id = ?", bookingId);
-        inTransaction(() -> cashPaymentService.rejectSession(bookingId));
-        assertThat(fixtures.clientBalance(client)).isEqualByComparingTo("-500.00");
+        Long chargeId = owe(client, "500.00", LocalTime.of(9, 0));
         Long freeSlot = fixtures.slot(fixtures.coach(), 1);
 
         var refused = post("/api/bookings", token, null, bookingBody(client, freeSlot));
         assertThat(refused.status()).isEqualTo(409);
         assertThat(refused.body()).contains("OUTSTANDING_DEBT").contains("500.00");
 
-        Long chargeId = jdbc.queryForObject("SELECT id FROM penalty_charges WHERE client_profile_id = ?",
-                Long.class, client);
         Long userId = jdbc.queryForObject("SELECT user_id FROM client_profiles WHERE id = ?", Long.class, client);
         var appeal = post("/api/penalty-charges/" + chargeId + "/appeals", token, null,
                 "{\"userId\":" + userId + ",\"reason\":\"I paid the coach in person\"}");

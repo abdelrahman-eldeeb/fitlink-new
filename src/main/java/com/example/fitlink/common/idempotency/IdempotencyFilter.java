@@ -83,7 +83,11 @@ public class IdempotencyFilter extends OncePerRequestFilter {
             "/api/bookings",
             "/api/client-packages/purchase",
             "/api/client-memberships/purchase",
-            "/api/classes/*/registrations");
+            "/api/classes/*/registrations",
+            // phase_bu: a card checkout for Tokens, and admin's manual Token
+            // adjustment — a double click must not grant twice.
+            "/api/clients/*/tokens/purchases",
+            "/api/admin/tokens/clients/*/adjustments");
 
     private static final AntPathMatcher PATHS = new AntPathMatcher();
 

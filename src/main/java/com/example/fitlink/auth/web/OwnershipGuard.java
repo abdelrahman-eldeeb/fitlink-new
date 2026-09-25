@@ -117,7 +117,7 @@ public class OwnershipGuard implements HandlerInterceptor {
      * plans, certifications and the profile itself are deliberately absent.
      */
     private static final Set<String> AFFILIATED_GYM_COACH_ROUTES = Set.of(
-            "availability", "working-hours", "session-payments",
+            "availability", "working-hours",
             "package-clients", "packages",
             // The roster itself, under /api/gyms/{gymId}/coaches/{id}/…: what the
             // coach keeps of a session price, and letting them go. Missing until

@@ -92,21 +92,6 @@ public interface ClassRegistrationRepository extends JpaRepository<ClassRegistra
             @Param("startTime") LocalTime startTime,
             @Param("endTime")   LocalTime endTime);
 
-    /** Cash class registrations awaiting the gym's confirmation of receipt.
-     *  Live places only, here and below: a cancelled or no-show place keeps its
-     *  PENDING flag, and the auto-confirm sweep used to confirm those too —
-     *  recording a payment and crediting the gym for cash that never came. */
-    @Query("SELECT r FROM ClassRegistration r WHERE r.classSchedule.gym.id = :gymId "
-            + "AND r.paymentConfirmationStatus = 'PENDING' "
-            + "AND r.status IN (com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED, com.example.fitlink.schedule.model.RegistrationStatus.COMPLETED) "
-            + "ORDER BY r.classSchedule.classDate, r.classSchedule.startTime")
-    List<ClassRegistration> findPendingPaymentByGymId(@Param("gymId") Long gymId);
-
-    /** Every cash class place still awaiting a decision, for the auto-confirm sweep. */
-    @Query("SELECT r FROM ClassRegistration r WHERE r.paymentConfirmationStatus = 'PENDING' "
-            + "AND r.status IN (com.example.fitlink.schedule.model.RegistrationStatus.REGISTERED, com.example.fitlink.schedule.model.RegistrationStatus.COMPLETED)")
-    List<ClassRegistration> findAllPendingPayment();
-
     /** Held to commit by every status change — see BookingRepository.findByIdForUpdate. */
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM ClassRegistration r WHERE r.id = :id")

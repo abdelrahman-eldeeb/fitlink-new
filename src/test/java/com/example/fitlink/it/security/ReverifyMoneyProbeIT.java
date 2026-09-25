@@ -61,12 +61,11 @@ class ReverifyMoneyProbeIT extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("PROBE R1: late cancel (credit) then admin sends the kept half once — conserved, second send refused")
+    @DisplayName("PROBE R1: late cancel (card) then admin sends the kept half once — conserved, second send refused")
     void lateCancelThenSendTwice() {
         Long client = fixtures.client();
         Long coach = fixtures.coach();
-        fixtures.credit(client, PRICE);
-        Long bookingId = book(client, coach, LocalTime.of(10, 0), null, true, null);
+        Long bookingId = book(client, coach, LocalTime.of(10, 0), "VISA", false, null);
         startsInOneHour(bookingId);
         var cancel = patch("/api/bookings/" + bookingId + "/cancel", fixtures.tokenForClient(client), null);
         String admin = fixtures.adminToken();
@@ -147,8 +146,7 @@ class ReverifyMoneyProbeIT extends IntegrationTestBase {
     void lateCancelThenDispute() {
         Long client = fixtures.client();
         Long coach = fixtures.coach();
-        fixtures.credit(client, PRICE);
-        Long bookingId = book(client, coach, LocalTime.of(12, 0), null, true, null);
+        Long bookingId = book(client, coach, LocalTime.of(12, 0), "VISA", false, null);
         startsInOneHour(bookingId);
         patch("/api/bookings/" + bookingId + "/cancel", fixtures.tokenForClient(client), null);
         jdbc.update("UPDATE bookings SET scheduled_start = now() - interval '2 hour', "

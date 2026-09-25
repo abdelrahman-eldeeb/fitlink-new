@@ -5,7 +5,6 @@ import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.booking.repository.BookingRepository;
 import com.example.fitlink.booking.service.BookingService;
 import com.example.fitlink.it.support.IntegrationTestBase;
-import com.example.fitlink.payment.service.CashPaymentService;
 import com.example.fitlink.qr.model.QrSettlementMode;
 import com.example.fitlink.qr.service.QrCredentialService;
 import com.example.fitlink.qr.service.QrPayload;
@@ -43,7 +42,6 @@ class BookingLifecycleIT extends IntegrationTestBase {
     @Autowired private BookingRepository bookingRepository;
     @Autowired private QrCredentialService credentialService;
     @Autowired private QrRateLimiter rateLimiter;
-    @Autowired private CashPaymentService cashPaymentService;
     @Autowired private ObjectMapper json;
 
     private Long gymId;
@@ -341,23 +339,6 @@ class BookingLifecycleIT extends IntegrationTestBase {
         assertThat(jdbc.queryForObject("SELECT cancellation_strikes FROM coach_profiles WHERE id = ?",
                 Integer.class, coachId)).isEqualTo(1);
         assertInvisibleToEveryoneButAdmin(bookingId);
-    }
-
-    @Test
-    @DisplayName("a cash session cancelled before the cash came is never auto-confirmed afterwards")
-    void cancelledCashIsNotAutoConfirmed() {
-        Long cash = book(clientId, "CASH");
-        setStatus(cash, "CANCELLED", fixtures.adminToken());
-        LocalDateTime start = LocalDateTime.now().minusHours(4);
-        jdbc.update("UPDATE bookings SET scheduled_start = ?, scheduled_end = ? WHERE id = ?",
-                start, start.plusHours(1), cash);
-
-        cashPaymentService.autoConfirmExpired();
-
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM payments WHERE booking_id = ?", Integer.class, cash))
-                .isZero();
-        assertThat(jdbc.queryForObject("SELECT payment_confirmation_status FROM bookings WHERE id = ?",
-                String.class, cash)).isEqualTo("PENDING");
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────

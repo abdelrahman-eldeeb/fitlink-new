@@ -2,17 +2,20 @@
 -- FitLink — complete baseline schema.
 --
 -- Snapshot of the local integration database (localhost:5434/fitlink_it) taken
--- 2026-09-25, at which point every migration through phase_bt had been
+-- 2026-09-25, at which point every migration through phase_bu had been
 -- applied (the last ones: phase_bo booking lifecycle, phase_bp class
 -- lifecycle, phase_bq external bookings, phase_br financial_transactions,
 -- phase_bs package_session_used_at + package_visits, phase_bt payout holds +
--- payout_events). Re-dumped the same day phase_bt was added. Structure only — no
+-- payout_events, phase_bu FitLink Tokens). Re-dumped the same day phase_bu was
+-- added. Structure only, so the Token store has no packages and token_settings
+-- no row on a fresh database: admin adds packages, and the Token value falls
+-- back to fitlink.tokens.default-value-egp (100) until admin sets one. Structure only — no
 -- rows. fitlink_it was diffed against the dev database (deeebb) first and
 -- matched it apart from how pg_dump prints equivalent CHECK constraints.
 --
 -- It replaces baseline_2026_08_30.sql, which had been hand-patched up to
 -- phase_bn and then fell behind. This one is a straight pg_dump, not
--- amended by hand. It creates 85 tables; CI asserts the count after
+-- amended by hand. It creates 92 tables; CI asserts the count after
 -- loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
@@ -66,6 +69,7 @@
 -- role into any database.
 -- ═══════════════════════════════════════════════════════════════════════════
 --
+--
 -- PostgreSQL database dump
 --
 
@@ -94,6 +98,19 @@ CREATE FUNCTION public.payout_events_append_only() RETURNS trigger
     AS $$
 BEGIN
     RAISE EXCEPTION 'payout_events is append-only';
+END;
+$$;
+
+
+--
+-- Name: token_ledger_append_only(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.token_ledger_append_only() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    RAISE EXCEPTION '% is append-only', TG_TABLE_NAME;
 END;
 $$;
 
@@ -293,7 +310,7 @@ CREATE TABLE public.bookings (
     CONSTRAINT chk_bookings_payment_confirmation CHECK (((payment_confirmation_status)::text = ANY ((ARRAY['PENDING'::character varying, 'CONFIRMED'::character varying, 'REJECTED'::character varying, 'NOT_APPLICABLE'::character varying])::text[]))),
     CONSTRAINT chk_bookings_source_shape CHECK (((((booking_source)::text = 'FITLINK'::text) AND (client_profile_id IS NOT NULL) AND (external_client_name IS NULL) AND (external_client_phone IS NULL) AND ((payment_confirmation_status)::text <> 'NOT_APPLICABLE'::text)) OR (((booking_source)::text = 'EXTERNAL'::text) AND (client_profile_id IS NULL) AND (external_client_name IS NOT NULL) AND (external_client_phone IS NOT NULL) AND ((payment_confirmation_status)::text = 'NOT_APPLICABLE'::text) AND (payment_method IS NULL) AND (client_package_id IS NULL) AND (client_membership_id IS NULL) AND (price = (0)::numeric)))),
     CONSTRAINT chk_bookings_time CHECK ((scheduled_end > scheduled_start)),
-    CONSTRAINT ck_bookings_payment_method CHECK (((payment_method IS NULL) OR ((payment_method)::text = ANY (ARRAY[('VISA'::character varying)::text, ('CASH'::character varying)::text, ('CREDIT'::character varying)::text, ('PACKAGE'::character varying)::text, ('MEMBERSHIP'::character varying)::text]))))
+    CONSTRAINT ck_bookings_payment_method CHECK (((payment_method IS NULL) OR ((payment_method)::text = ANY ((ARRAY['VISA'::character varying, 'TOKENS'::character varying, 'CASH'::character varying, 'CREDIT'::character varying, 'PACKAGE'::character varying, 'MEMBERSHIP'::character varying])::text[]))))
 );
 
 
@@ -382,7 +399,7 @@ CREATE TABLE public.class_registrations (
     CONSTRAINT chk_class_reg_completed_by CHECK (((completed_by IS NULL) OR ((completed_by)::text = ANY (ARRAY['COACH'::text, 'GYM'::text, 'ADMIN'::text, 'SYSTEM'::text])))),
     CONSTRAINT chk_class_reg_membership_shape CHECK (((NOT ((payment_method)::text IS DISTINCT FROM 'MEMBERSHIP'::text)) = (client_membership_id IS NOT NULL))),
     CONSTRAINT chk_class_reg_payment_confirmation CHECK (((payment_confirmation_status)::text = ANY ((ARRAY['PENDING'::character varying, 'CONFIRMED'::character varying, 'REJECTED'::character varying, 'NOT_APPLICABLE'::character varying])::text[]))),
-    CONSTRAINT chk_class_reg_payment_method CHECK (((payment_method)::text = ANY (ARRAY[('VISA'::character varying)::text, ('CASH'::character varying)::text, ('MEMBERSHIP'::character varying)::text]))),
+    CONSTRAINT chk_class_reg_payment_method CHECK (((payment_method)::text = ANY ((ARRAY['VISA'::character varying, 'TOKENS'::character varying, 'CASH'::character varying, 'MEMBERSHIP'::character varying])::text[]))),
     CONSTRAINT chk_class_reg_price_non_negative CHECK (((price_egp IS NULL) OR (price_egp >= (0)::numeric))),
     CONSTRAINT chk_class_reg_source_shape CHECK (((((booking_source)::text = 'FITLINK'::text) AND (client_profile_id IS NOT NULL) AND (payment_method IS NOT NULL) AND (external_client_name IS NULL) AND (external_client_phone IS NULL) AND ((payment_confirmation_status)::text <> 'NOT_APPLICABLE'::text)) OR (((booking_source)::text = 'EXTERNAL'::text) AND (client_profile_id IS NULL) AND (external_client_name IS NOT NULL) AND (external_client_phone IS NOT NULL) AND ((payment_confirmation_status)::text = 'NOT_APPLICABLE'::text) AND (payment_method IS NULL) AND (client_membership_id IS NULL) AND (COALESCE(price_egp, (0)::numeric) = (0)::numeric)))),
     CONSTRAINT class_registrations_status_check CHECK (((status)::text = ANY (ARRAY['REGISTERED'::text, 'CANCELLED'::text, 'COMPLETED'::text, 'NO_SHOW'::text, 'FULL'::text])))
@@ -492,7 +509,7 @@ CREATE TABLE public.client_memberships (
     payout_hold_reason character varying(500),
     admin_refunded_amount numeric(10,2) DEFAULT 0 NOT NULL,
     CONSTRAINT ck_client_memberships_payment_confirmation CHECK (((payment_confirmation_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('CONFIRMED'::character varying)::text, ('REJECTED'::character varying)::text]))),
-    CONSTRAINT ck_client_memberships_payment_method CHECK (((payment_method IS NULL) OR ((payment_method)::text = ANY (ARRAY[('VISA'::character varying)::text, ('CASH'::character varying)::text])))),
+    CONSTRAINT ck_client_memberships_payment_method CHECK (((payment_method IS NULL) OR ((payment_method)::text = ANY ((ARRAY['VISA'::character varying, 'TOKENS'::character varying, 'CASH'::character varying])::text[])))),
     CONSTRAINT ck_memberships_settlement_status CHECK (((settlement_status)::text = ANY (ARRAY[('HELD'::character varying)::text, ('RELEASED'::character varying)::text])))
 );
 
@@ -533,7 +550,7 @@ CREATE TABLE public.client_packages (
     payment_method character varying(10),
     payment_confirmation_status character varying(10) NOT NULL,
     CONSTRAINT ck_client_packages_payment_confirmation CHECK (((payment_confirmation_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('CONFIRMED'::character varying)::text, ('REJECTED'::character varying)::text]))),
-    CONSTRAINT ck_client_packages_payment_method CHECK (((payment_method IS NULL) OR ((payment_method)::text = ANY (ARRAY[('VISA'::character varying)::text, ('CASH'::character varying)::text]))))
+    CONSTRAINT ck_client_packages_payment_method CHECK (((payment_method IS NULL) OR ((payment_method)::text = ANY ((ARRAY['VISA'::character varying, 'TOKENS'::character varying, 'CASH'::character varying])::text[]))))
 );
 
 
@@ -1306,12 +1323,13 @@ CREATE TABLE public.financial_transactions (
     payment_reference character varying(100),
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     completed_at timestamp without time zone,
+    token_purchase_id bigint,
     CONSTRAINT chk_ft_amount CHECK ((amount > (0)::numeric)),
-    CONSTRAINT chk_ft_has_source CHECK (((payment_id IS NOT NULL) OR (client_membership_id IS NOT NULL) OR (booking_id IS NOT NULL) OR (class_registration_id IS NOT NULL) OR (client_package_id IS NOT NULL))),
+    CONSTRAINT chk_ft_has_source CHECK (((payment_id IS NOT NULL) OR (client_membership_id IS NOT NULL) OR (booking_id IS NOT NULL) OR (class_registration_id IS NOT NULL) OR (client_package_id IS NOT NULL) OR (token_purchase_id IS NOT NULL))),
     CONSTRAINT chk_ft_payout_recipient CHECK (((((type)::text <> 'COACH_PAYOUT'::text) OR (coach_profile_id IS NOT NULL)) AND (((type)::text <> 'GYM_PAYOUT'::text) OR (gym_id IS NOT NULL)))),
-    CONSTRAINT chk_ft_source CHECK (((source_type)::text = ANY ((ARRAY['BOOKING'::character varying, 'CLASS'::character varying, 'PACKAGE'::character varying, 'MEMBERSHIP'::character varying])::text[]))),
+    CONSTRAINT chk_ft_source CHECK (((source_type)::text = ANY ((ARRAY['BOOKING'::character varying, 'CLASS'::character varying, 'PACKAGE'::character varying, 'MEMBERSHIP'::character varying, 'TOKENS'::character varying])::text[]))),
     CONSTRAINT chk_ft_status CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'COMPLETED'::character varying, 'FAILED'::character varying, 'REFUNDED'::character varying])::text[]))),
-    CONSTRAINT chk_ft_type CHECK (((type)::text = ANY ((ARRAY['CLIENT_PAYMENT'::character varying, 'COACH_PAYOUT'::character varying, 'GYM_PAYOUT'::character varying, 'CLIENT_REFUND'::character varying])::text[])))
+    CONSTRAINT chk_ft_type CHECK (((type)::text = ANY ((ARRAY['CLIENT_PAYMENT'::character varying, 'COACH_PAYOUT'::character varying, 'GYM_PAYOUT'::character varying, 'CLIENT_REFUND'::character varying, 'TOKEN_PURCHASE'::character varying])::text[])))
 );
 
 
@@ -2993,6 +3011,234 @@ ALTER SEQUENCE public.template_exercises_id_seq OWNED BY public.template_exercis
 
 
 --
+-- Name: token_lot_movements; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.token_lot_movements (
+    id bigint NOT NULL,
+    transaction_id bigint NOT NULL,
+    lot_id bigint NOT NULL,
+    units integer NOT NULL,
+    CONSTRAINT chk_tlm_units CHECK ((units <> 0))
+);
+
+
+--
+-- Name: token_lot_movements_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.token_lot_movements_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: token_lot_movements_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.token_lot_movements_id_seq OWNED BY public.token_lot_movements.id;
+
+
+--
+-- Name: token_lots; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.token_lots (
+    id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    source character varying(12) NOT NULL,
+    token_purchase_id bigint,
+    units_total integer NOT NULL,
+    units_remaining integer NOT NULL,
+    unit_value_egp numeric(10,2) NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT chk_token_lots_purchase CHECK ((((source)::text = 'PURCHASE'::text) = (token_purchase_id IS NOT NULL))),
+    CONSTRAINT chk_token_lots_source CHECK (((source)::text = ANY ((ARRAY['PURCHASE'::character varying, 'ADMIN_CREDIT'::character varying])::text[]))),
+    CONSTRAINT chk_token_lots_units CHECK (((units_total > 0) AND (units_remaining >= 0) AND (units_remaining <= units_total))),
+    CONSTRAINT chk_token_lots_value CHECK ((unit_value_egp > (0)::numeric))
+);
+
+
+--
+-- Name: token_lots_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.token_lots_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: token_lots_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.token_lots_id_seq OWNED BY public.token_lots.id;
+
+
+--
+-- Name: token_packages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.token_packages (
+    id bigint NOT NULL,
+    tokens integer NOT NULL,
+    price_egp numeric(10,2) NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    sort_order integer DEFAULT 0 NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT chk_token_packages_price CHECK ((price_egp > (0)::numeric)),
+    CONSTRAINT chk_token_packages_tokens CHECK (((tokens > 0) AND (tokens <= 100000)))
+);
+
+
+--
+-- Name: token_packages_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.token_packages_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: token_packages_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.token_packages_id_seq OWNED BY public.token_packages.id;
+
+
+--
+-- Name: token_purchases; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.token_purchases (
+    id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    token_package_id bigint,
+    tokens integer NOT NULL,
+    price_egp numeric(10,2) NOT NULL,
+    unit_value_egp numeric(10,2) NOT NULL,
+    currency character varying(3) DEFAULT 'EGP'::character varying NOT NULL,
+    status character varying(12) DEFAULT 'PENDING'::character varying NOT NULL,
+    provider character varying(20) NOT NULL,
+    provider_reference character varying(100),
+    failure_reason character varying(500),
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    paid_at timestamp without time zone,
+    CONSTRAINT chk_token_purchases_paid CHECK ((((status)::text = 'PAID'::text) = (paid_at IS NOT NULL))),
+    CONSTRAINT chk_token_purchases_price CHECK ((price_egp > (0)::numeric)),
+    CONSTRAINT chk_token_purchases_status CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'PAID'::character varying, 'FAILED'::character varying])::text[]))),
+    CONSTRAINT chk_token_purchases_tokens CHECK ((tokens > 0)),
+    CONSTRAINT chk_token_purchases_value CHECK ((unit_value_egp > (0)::numeric))
+);
+
+
+--
+-- Name: token_purchases_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.token_purchases_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: token_purchases_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.token_purchases_id_seq OWNED BY public.token_purchases.id;
+
+
+--
+-- Name: token_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.token_settings (
+    id smallint DEFAULT 1 NOT NULL,
+    token_value_egp numeric(10,2) NOT NULL,
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    updated_by bigint,
+    CONSTRAINT chk_token_settings_single CHECK ((id = 1)),
+    CONSTRAINT chk_token_settings_value CHECK ((token_value_egp > (0)::numeric))
+);
+
+
+--
+-- Name: token_transactions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.token_transactions (
+    id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    type character varying(14) NOT NULL,
+    amount integer NOT NULL,
+    balance_before integer NOT NULL,
+    balance_after integer NOT NULL,
+    egp_amount numeric(10,2),
+    reference_type character varying(20),
+    reference_id bigint,
+    payment_id bigint,
+    client_membership_id bigint,
+    token_purchase_id bigint,
+    description character varying(500),
+    created_by bigint,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT chk_tt_balance CHECK (((balance_before >= 0) AND (balance_after >= 0) AND (balance_after = (balance_before + amount)))),
+    CONSTRAINT chk_tt_purchase_ref CHECK ((((type)::text <> 'PURCHASE'::text) OR (token_purchase_id IS NOT NULL))),
+    CONSTRAINT chk_tt_reason CHECK ((((type)::text <> ALL ((ARRAY['ADMIN_CREDIT'::character varying, 'ADMIN_DEBIT'::character varying, 'ADJUSTMENT'::character varying])::text[])) OR ((created_by IS NOT NULL) AND (description IS NOT NULL)))),
+    CONSTRAINT chk_tt_reference_type CHECK (((reference_type IS NULL) OR ((reference_type)::text = ANY ((ARRAY['BOOKING'::character varying, 'CLASS_REGISTRATION'::character varying, 'CLIENT_PACKAGE'::character varying, 'CLIENT_MEMBERSHIP'::character varying, 'TOKEN_PURCHASE'::character varying])::text[])))),
+    CONSTRAINT chk_tt_sign CHECK (((((type)::text = ANY ((ARRAY['PURCHASE'::character varying, 'ADMIN_CREDIT'::character varying])::text[])) AND (amount > 0)) OR (((type)::text = ANY ((ARRAY['PAYMENT'::character varying, 'ADMIN_DEBIT'::character varying])::text[])) AND (amount < 0)) OR (((type)::text = 'REFUND'::text) AND (amount >= 0)) OR (((type)::text = 'ADJUSTMENT'::text) AND (amount <> 0)))),
+    CONSTRAINT chk_tt_spend_ref CHECK ((((type)::text <> ALL ((ARRAY['PAYMENT'::character varying, 'REFUND'::character varying])::text[])) OR ((reference_type IS NOT NULL) AND (reference_id IS NOT NULL) AND (egp_amount IS NOT NULL)))),
+    CONSTRAINT chk_tt_type CHECK (((type)::text = ANY ((ARRAY['PURCHASE'::character varying, 'PAYMENT'::character varying, 'REFUND'::character varying, 'ADMIN_CREDIT'::character varying, 'ADMIN_DEBIT'::character varying, 'ADJUSTMENT'::character varying])::text[])))
+);
+
+
+--
+-- Name: token_transactions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.token_transactions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: token_transactions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.token_transactions_id_seq OWNED BY public.token_transactions.id;
+
+
+--
+-- Name: token_wallets; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.token_wallets (
+    client_profile_id bigint NOT NULL,
+    balance integer DEFAULT 0 NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT chk_token_wallets_balance CHECK ((balance >= 0))
+);
+
+
+--
 -- Name: users; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3746,6 +3992,41 @@ ALTER TABLE ONLY public.template_exercises ALTER COLUMN id SET DEFAULT nextval('
 
 
 --
+-- Name: token_lot_movements id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_lot_movements ALTER COLUMN id SET DEFAULT nextval('public.token_lot_movements_id_seq'::regclass);
+
+
+--
+-- Name: token_lots id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_lots ALTER COLUMN id SET DEFAULT nextval('public.token_lots_id_seq'::regclass);
+
+
+--
+-- Name: token_packages id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_packages ALTER COLUMN id SET DEFAULT nextval('public.token_packages_id_seq'::regclass);
+
+
+--
+-- Name: token_purchases id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_purchases ALTER COLUMN id SET DEFAULT nextval('public.token_purchases_id_seq'::regclass);
+
+
+--
+-- Name: token_transactions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_transactions ALTER COLUMN id SET DEFAULT nextval('public.token_transactions_id_seq'::regclass);
+
+
+--
 -- Name: users id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -4483,6 +4764,62 @@ ALTER TABLE ONLY public.template_exercises
 
 
 --
+-- Name: token_lot_movements token_lot_movements_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_lot_movements
+    ADD CONSTRAINT token_lot_movements_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: token_lots token_lots_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_lots
+    ADD CONSTRAINT token_lots_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: token_packages token_packages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_packages
+    ADD CONSTRAINT token_packages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: token_purchases token_purchases_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_purchases
+    ADD CONSTRAINT token_purchases_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: token_settings token_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_settings
+    ADD CONSTRAINT token_settings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: token_transactions token_transactions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_transactions
+    ADD CONSTRAINT token_transactions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: token_wallets token_wallets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_wallets
+    ADD CONSTRAINT token_wallets_pkey PRIMARY KEY (client_profile_id);
+
+
+--
 -- Name: client_profiles uq_client_profiles_referral_code; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5214,6 +5551,13 @@ CREATE INDEX idx_ft_payment ON public.financial_transactions USING btree (paymen
 
 
 --
+-- Name: idx_ft_token_purchase; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_ft_token_purchase ON public.financial_transactions USING btree (token_purchase_id);
+
+
+--
 -- Name: idx_grocery_items_list; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5816,6 +6160,76 @@ CREATE INDEX idx_template_exercises_template ON public.template_exercises USING 
 
 
 --
+-- Name: idx_tlm_lot; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_tlm_lot ON public.token_lot_movements USING btree (lot_id);
+
+
+--
+-- Name: idx_tlm_transaction; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_tlm_transaction ON public.token_lot_movements USING btree (transaction_id);
+
+
+--
+-- Name: idx_token_lots_client; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_token_lots_client ON public.token_lots USING btree (client_profile_id, id);
+
+
+--
+-- Name: idx_token_purchases_client; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_token_purchases_client ON public.token_purchases USING btree (client_profile_id, created_at DESC);
+
+
+--
+-- Name: idx_token_purchases_package; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_token_purchases_package ON public.token_purchases USING btree (token_package_id);
+
+
+--
+-- Name: idx_tt_client; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_tt_client ON public.token_transactions USING btree (client_profile_id, id DESC);
+
+
+--
+-- Name: idx_tt_created_by; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_tt_created_by ON public.token_transactions USING btree (created_by);
+
+
+--
+-- Name: idx_tt_membership; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_tt_membership ON public.token_transactions USING btree (client_membership_id);
+
+
+--
+-- Name: idx_tt_payment; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_tt_payment ON public.token_transactions USING btree (payment_id);
+
+
+--
+-- Name: idx_tt_reference; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_tt_reference ON public.token_transactions USING btree (reference_type, reference_id);
+
+
+--
 -- Name: idx_users_role; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5963,6 +6377,13 @@ CREATE UNIQUE INDEX uq_ft_payment_payout ON public.financial_transactions USING 
 
 
 --
+-- Name: uq_ft_token_purchase_once; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_ft_token_purchase_once ON public.financial_transactions USING btree (token_purchase_id) WHERE ((type)::text = 'TOKEN_PURCHASE'::text);
+
+
+--
 -- Name: uq_grocery_list_requests_client_date; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6082,6 +6503,34 @@ CREATE UNIQUE INDEX uq_qr_active_package ON public.qr_credentials USING btree (c
 
 
 --
+-- Name: uq_token_lots_purchase; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_token_lots_purchase ON public.token_lots USING btree (token_purchase_id) WHERE (token_purchase_id IS NOT NULL);
+
+
+--
+-- Name: uq_token_purchases_provider_ref; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_token_purchases_provider_ref ON public.token_purchases USING btree (provider, provider_reference) WHERE (provider_reference IS NOT NULL);
+
+
+--
+-- Name: uq_tt_payment_once; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_tt_payment_once ON public.token_transactions USING btree (reference_type, reference_id) WHERE ((type)::text = 'PAYMENT'::text);
+
+
+--
+-- Name: uq_tt_purchase_once; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_tt_purchase_once ON public.token_transactions USING btree (token_purchase_id) WHERE ((type)::text = 'PURCHASE'::text);
+
+
+--
 -- Name: uq_users_email_lower; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6107,6 +6556,20 @@ CREATE UNIQUE INDEX uq_workout_plan_requests_booking ON public.workout_plan_requ
 --
 
 CREATE TRIGGER trg_payout_events_append_only BEFORE DELETE OR UPDATE ON public.payout_events FOR EACH ROW EXECUTE FUNCTION public.payout_events_append_only();
+
+
+--
+-- Name: token_lot_movements trg_token_lot_movements_append_only; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_token_lot_movements_append_only BEFORE DELETE OR UPDATE ON public.token_lot_movements FOR EACH ROW EXECUTE FUNCTION public.token_ledger_append_only();
+
+
+--
+-- Name: token_transactions trg_token_transactions_append_only; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_token_transactions_append_only BEFORE DELETE OR UPDATE ON public.token_transactions FOR EACH ROW EXECUTE FUNCTION public.token_ledger_append_only();
 
 
 --
@@ -6531,6 +6994,14 @@ ALTER TABLE ONLY public.financial_transactions
 
 ALTER TABLE ONLY public.financial_transactions
     ADD CONSTRAINT financial_transactions_payment_id_fkey FOREIGN KEY (payment_id) REFERENCES public.payments(id) ON DELETE SET NULL;
+
+
+--
+-- Name: financial_transactions financial_transactions_token_purchase_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.financial_transactions
+    ADD CONSTRAINT financial_transactions_token_purchase_id_fkey FOREIGN KEY (token_purchase_id) REFERENCES public.token_purchases(id);
 
 
 --
@@ -7483,6 +7954,110 @@ ALTER TABLE ONLY public.session_notes
 
 ALTER TABLE ONLY public.session_notes
     ADD CONSTRAINT session_notes_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: token_lot_movements token_lot_movements_lot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_lot_movements
+    ADD CONSTRAINT token_lot_movements_lot_id_fkey FOREIGN KEY (lot_id) REFERENCES public.token_lots(id);
+
+
+--
+-- Name: token_lot_movements token_lot_movements_transaction_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_lot_movements
+    ADD CONSTRAINT token_lot_movements_transaction_id_fkey FOREIGN KEY (transaction_id) REFERENCES public.token_transactions(id);
+
+
+--
+-- Name: token_lots token_lots_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_lots
+    ADD CONSTRAINT token_lots_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: token_lots token_lots_token_purchase_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_lots
+    ADD CONSTRAINT token_lots_token_purchase_id_fkey FOREIGN KEY (token_purchase_id) REFERENCES public.token_purchases(id);
+
+
+--
+-- Name: token_purchases token_purchases_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_purchases
+    ADD CONSTRAINT token_purchases_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: token_purchases token_purchases_token_package_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_purchases
+    ADD CONSTRAINT token_purchases_token_package_id_fkey FOREIGN KEY (token_package_id) REFERENCES public.token_packages(id);
+
+
+--
+-- Name: token_settings token_settings_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_settings
+    ADD CONSTRAINT token_settings_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id);
+
+
+--
+-- Name: token_transactions token_transactions_client_membership_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_transactions
+    ADD CONSTRAINT token_transactions_client_membership_id_fkey FOREIGN KEY (client_membership_id) REFERENCES public.client_memberships(id);
+
+
+--
+-- Name: token_transactions token_transactions_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_transactions
+    ADD CONSTRAINT token_transactions_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: token_transactions token_transactions_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_transactions
+    ADD CONSTRAINT token_transactions_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id);
+
+
+--
+-- Name: token_transactions token_transactions_payment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_transactions
+    ADD CONSTRAINT token_transactions_payment_id_fkey FOREIGN KEY (payment_id) REFERENCES public.payments(id);
+
+
+--
+-- Name: token_transactions token_transactions_token_purchase_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_transactions
+    ADD CONSTRAINT token_transactions_token_purchase_id_fkey FOREIGN KEY (token_purchase_id) REFERENCES public.token_purchases(id);
+
+
+--
+-- Name: token_wallets token_wallets_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_wallets
+    ADD CONSTRAINT token_wallets_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
 
 
 --

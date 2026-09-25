@@ -5,12 +5,166 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-25** — **start at §0.000000000** (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
+updated **2026-09-25** — **start at §0.0000000000** (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
 > whole thing. The knowledge graph is faster than grep for "where does X live";
 > see §9.
+
+---
+
+## 0.0000000000 2026-09-25 — FitLink Tokens, and cash removed — committed and pushed 2026-09-25 (backend then frontend; see `git log`)
+
+Owner brief "Token currency + Visa-only payments". A client now pays for a
+session, class place, package or membership **by card or with FitLink Tokens —
+nothing else**. Cash is gone from the active app (refused by the server, not
+just hidden) and **My Credit is no longer a way to pay** (the EGP balance stays:
+refunds of card purchases land there, it can be paid out, debts are paid off
+there). Migration **`phase_bu_tokens.sql`** — applied to `deeebb` and
+`fitlink_it`; CI baseline re-dumped (see below).
+
+**Owner decisions this session** (memory `project_fitlink_tokens`):
+1. **Token cost = EGP price (after promo) rounded UP to whole Tokens.** The
+   client overpays up to one Token; FitLink keeps the difference. Coach/gym
+   split is on the EGP price exactly as for card.
+2. **A Token's value is locked when it is bought.** Every purchase / admin
+   grant is a lot at the Token value then in force; spending takes the oldest
+   lots first until the Tokens taken are worth ≥ the price. Changing the value
+   only affects Tokens bought afterwards. A package priced under
+   `tokens × value` is a discount FitLink absorbs (lots carry the value, not
+   the price paid).
+3. **Token credit alongside EGP credit**: refunds of a Token purchase come back
+   as Tokens, refunds of a card purchase as EGP My Credit — never mixed.
+4. **No cash-out, no expiry.** Only admin can remove Tokens (with a reason).
+
+**What was built.**
+- `token` package: `TokenWalletService` (the only thing that moves Tokens:
+  wallet row lock → lots read as projections → conditional UPDATEs; spend,
+  value-based refund, purchase credit, admin adjust), `TokenPurchaseService`
+  (gateway-first card checkout: PENDING until the server confirms with the
+  provider — `POST …/purchases/{id}/confirm` calls `verifyPayment`, or the
+  signed webhook — then one PENDING→PAID claim credits once), `TokenCheckout`
+  (called LAST in each purchase path for method TOKENS, same transaction, so a
+  shortfall rolls the purchase back — entitlement code untouched),
+  `ClientRefunds` (all 16 client refund sites now route through it; Tokens vs
+  EGP decided from the Token ledger), `TokenSettingsService`,
+  `TokenAccountService`.
+- Endpoints: `GET /api/tokens/store`; client `GET /api/clients/{id}/tokens`,
+  `…/tokens/transactions`, `…/tokens/quote?amountEgp=`, `POST …/tokens/purchases`,
+  `POST …/tokens/purchases/{pid}/confirm`, `GET …/tokens/purchases/{pid}` —
+  **CLIENT only** (a coach who serves the client can read most client data,
+  not the wallet); admin `/api/admin/tokens/{settings,packages,clients,
+  clients/{id},clients/{id}/adjustments,transactions}`. Idempotency-Key guard
+  added to the purchase and adjustment POSTs.
+- 409 `INSUFFICIENT_TOKENS` carries `required / available / missing`.
+- Refund math (`TokenWalletService.refund`): cumulative; FitLink keeps the
+  fewest spent Tokens (oldest first) still worth the EGP it keeps, the rest go
+  back into the lots they came from. 5 Tokens (@100) for a 500 session, late
+  cancel (50%): keeps 3, returns 2. 100% returns all.
+- Financial ledger: `TOKEN_PURCHASE` rows (source `TOKENS`) for card sales of
+  Tokens; a Token-paid purchase is an ordinary `CLIENT_PAYMENT` with method
+  `TOKENS`. Admin → Finance shows Token sales and Tokens outstanding.
+- **Cash removed**: `CashPaymentController/Service/AutoConfirmScheduler`,
+  `PendingCashPaymentResponse`, `StaleCashPurchaseSweeper`, package/membership
+  confirm/reject/pending endpoints, QR `CONFIRM_CASH` settlement, unpaid-cash
+  penalties, the reschedule cash guard. `PaymentMethod.from("CASH")` → 400;
+  `useCredit=true` → 400. Enum values `CASH`/`CREDIT` and `CONFIRM_CASH` stay
+  only so historical rows load. phase_bu rejects any pending cash package /
+  membership (none existed).
+- Frontend: Token wallet page `/client/tokens` (balance, store, history,
+  handles the card form's return `?purchase=`), Tokens option on all four
+  checkouts (ConfirmBooking, ClassPay, PackagePay, GymDetail dialogs) with
+  `TokenCheckoutSummary` (cost / balance / after, or missing + Buy Tokens),
+  admin `/admin/tokens` (value, packages, client wallets, adjustments with
+  reason, ledger). Every cash screen, queue, option and string removed; My
+  Credit no longer offered at checkout. en + ar.
+
+**Security review (1 specialist) — findings acted on:**
+- HIGH: the mock gateway approves any charge, so Tokens were free. Now
+  `fitlink.payments.allow-simulated` (true in application.properties for dev,
+  false in application-prod.properties) gates Token purchases when the
+  provider is not configured, and `ProductionSafetyCheck` refuses to boot prod
+  with it on. **Card payments everywhere else are still simulated (B2).**
+- MEDIUM: dispute `redeem` (and `resolve`) now lock the dispute row — a double
+  tap paid twice (EGP) / a partial Token refund twice. Race test mutation-checked.
+- LOW, documented not changed: the coach-penalty compensation for a missing
+  online plan stays EGP (coach money, not a refund of the purchase).
+
+**Tests:** 481 unit; ITs: new `TokenCurrencyIT` (27: wallet privacy, purchase
+once / webhook replay / 8-way confirm race / wrong amount / unsigned, all four
+Token checkouts, identical package + membership entitlements Visa vs Tokens,
+insufficient → nothing booked, spend race, locked value, refunds (coach cancel,
+admin refund once, card stays EGP, membership Send to client), admin adjust
+rules + authorisation, DB guards), `TokenPurchaseGatewayTest`, safety-check
+case. Cash tests replaced by refusal tests; credit-paid tests moved to Tokens /
+card; debt tests now write the penalty directly (no cash source of debt left).
+Frontend tsc, vite build, 28/28, call surface regenerated (435 triples).
+Backend booted on 8081 against `deeebb` (schema validates), Token routes 401
+unauthenticated. **Not seen signed in** — owner: Token wallet + buying (dev
+mock), paying with Tokens on each checkout incl. the shortfall state, admin
+Tokens page, Arabic.
+
+**STATE WHEN THE SESSION ENDED (2026-09-25 ~23:15) — resume here:**
+- **Superseded ~23:45: committed and pushed, both repos.** Open follow-up: Arabic not yet *seen* signed in on the client Token screens (strings verified complete).
+- (Was) everything above written, in the working tree of BOTH repos, uncommitted.
+- Last full backend run: **515 tests, 2 failures, both pre-existing time-of-day
+  flakes** (`ClassLifecycleIT.wholeLifecycle` after ~22:30,
+  `GymCancelAfterLateCancelIT.otherParticipantRefundsTheHalfOnDeactivation`
+  after 23:00 — its startsInAnHour/startsTomorrow helpers collapse onto the same
+  date). Re-run in daytime to confirm green. Unit: 481 green after the last
+  cleanup (unused EarningsCreditService/CreditNotifier fields + imports removed
+  from 9 services).
+- Frontend: `tsc` clean, `vite build` OK, `npm test` 28/28, call surface
+  regenerated (`frontend-call-surface.json`, FrontendCallSurfaceTest green).
+- CI baseline `baseline_2026_09_25.sql` **re-dumped through phase_bu (92
+  tables, header updated)**. **Items 1–3 below DONE 2026-09-25 (next session):
+  build.yml asserts 92; baseline loaded into a scratch DB = 92 tables, columns
+  and indexes identical to `fitlink_it`, scratch DB dropped; both graphs
+  updated + merged (9775 nodes). Item 4 DONE too: full `-Pit verify` at 23:16 =
+  515 IT, only the two time-of-day failures (unit all green); both test helpers
+  then fixed (`GymCancelAfterLateCancelIT.startsTomorrow` = class_date + 1;
+  `ClassLifecycleIT.startsIn` clips to 00:00 / 23:59:59 instead of shifting 3 h
+  back) and re-run green at 23:21, inside the old failure window. Trap: if
+  IntelliJ is open and compiling into `target/`, a Maven run can die with
+  `ClassNotFoundException` for app classes — `clean verify` again. PRODUCTION_
+  READINESS_REPORT B2 updated (cash-only option gone). Still open: 5 only.**
+  **Signed-in checks 2026-09-25 ~23:40:** owner checked the client side. Claude
+  ran admin in the owner's Chrome on the test client "Delivery Verify Client"
+  (it now holds 3 admin-granted Tokens: +5, −2): over-removal refused, grant,
+  removal, value 100→120 (held Tokens keep EGP 100 value, store shows
+  "worth 1200 today") and back to 100, hide/re-show a package (store API
+  follows), Admin → Finance shows Token sales + Tokens held. **Fix:** admin
+  Tokens adjustment errors went to the page-top banner, out of sight — now
+  shown at the form, and removal above the balance is caught before the
+  confirm (`pages/admin/Tokens.tsx`). ar has every Token key (58, no English
+  left). Arabic not yet *seen* on the client screens (needs a client sign-in).
+  Original list:
+  1. `.github/workflows/build.yml` — raise the table-count assertion and its
+     comment from **85 to 92** (two spots, ~lines 83–85).
+  2. Load the new baseline into a scratch DB (`createdb -p 5434
+     fitlink_baseline_check`, `psql -f`), confirm 92 tables and a clean
+     schema diff vs `fitlink_it`, then drop it.
+  3. `graphify update` both repos + `merge-graphs` (see CLAUDE.md).
+  4. Daytime full run: `./mvnw -o -Pit verify` (JDK 21) — expect green.
+  5. Owner signed-in check (list above), then commit + push backend first,
+     frontend second (account abdelrahman-eldeeb; build.yml change needs the
+     token's `workflow` scope — present).
+- Docs already updated: SCHEMA.md (Token tables section), PROJECT_ARCHITECTURE.md
+  (money/Tokens, jobs table), memory `project_fitlink_tokens` + credit-balance
+  correction. PRODUCTION_READINESS_REPORT.md **not** updated (B2 note: Token
+  purchases are refused in prod until a real gateway; card elsewhere still
+  simulated).
+
+**Known limits / follow-ups:**
+- A reschedule into a dearer format is still paid by card only (the gap is
+  a price bump, not a payment — pre-existing); a cheaper one refunds Tokens.
+- `ClassLifecycleIT.wholeLifecycle` fails between ~22:30 and midnight: its
+  `startsIn` helper moves the class 3 h back to stay on one day, which puts it
+  in the past (pre-existing, time-of-day).
+- A dev token_settings/token_packages seed is in phase_bu only; a fresh DB from
+  the baseline has no store packages until admin adds them (value falls back
+  to 100).
 
 ---
 

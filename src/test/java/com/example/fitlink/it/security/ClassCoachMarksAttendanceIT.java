@@ -199,7 +199,7 @@ class ClassCoachMarksAttendanceIT extends IntegrationTestBase {
         // the client is not the same as running this class.
         Long slot = fixtures.slot(colleague, 1, DeliveryMode.IN_PERSON, LocalTime.of(7, 0));
         Long booking = inTransaction(() -> bookingService.createBooking(new CreateBookingRequest(
-                client, slot, "IN_PERSON", null, null, null, null, false, false, "CASH"))).id();
+                client, slot, "IN_PERSON", null, null, null, null, false, false, "VISA"))).id();
         jdbc.update("UPDATE bookings SET status = 'COMPLETED', scheduled_start = now() - interval '2 day', "
                 + "scheduled_end = now() - interval '2 day' + interval '1 hour' WHERE id = ?", booking);
 

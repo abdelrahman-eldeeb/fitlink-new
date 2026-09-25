@@ -46,6 +46,19 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of(409, OutstandingDebtException.CODE, ex.getMessage()));
     }
 
+    /** Not enough Tokens: the usual error body plus the three figures the
+     *  checkout shows (InsufficientTokensException). */
+    public record TokenShortfallResponse(int status, String error, String message,
+                                         java.time.LocalDateTime timestamp,
+                                         int required, int available, int missing) {}
+
+    @ExceptionHandler(InsufficientTokensException.class)
+    public ResponseEntity<TokenShortfallResponse> handleInsufficientTokens(InsufficientTokensException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new TokenShortfallResponse(409, InsufficientTokensException.CODE, ex.getMessage(),
+                        java.time.LocalDateTime.now(), ex.getRequired(), ex.getAvailable(), ex.getMissing()));
+    }
+
     /** Any service throwing ConflictException -> HTTP 409 (valid request, but
      *  conflicts with current state - e.g. "this slot is already booked"). */
     @ExceptionHandler(ConflictException.class)

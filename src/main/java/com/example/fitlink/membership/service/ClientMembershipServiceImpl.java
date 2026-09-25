@@ -41,6 +41,7 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
     private final EarningsCreditService      earningsCreditService;
     private final com.example.fitlink.payment.service.FinancialLedgerService ledger;
     private final com.example.fitlink.penalty.service.ClientDebtGuard clientDebtGuard;
+    private final com.example.fitlink.token.service.TokenCheckout tokenCheckout;
     private final com.example.fitlink.auth.web.ClientContact clientContact;
 
     /** Completes CreditNotifier's "... was added to your My Credit balance
@@ -94,10 +95,8 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
                 .expiresAt(now.plusDays(tier.getDurationDays()).toLocalDate().atStartOfDay())
                 .pricePaid(tier.getPrice())
                 .paymentMethod(method)
-                // Cash hasn't changed hands yet — the gym confirms receipt
-                // before the membership can cover any session.
-                .paymentConfirmationStatus(method == PaymentMethod.CASH
-                        ? PaymentConfirmationStatus.PENDING : PaymentConfirmationStatus.CONFIRMED)
+                // Card and Tokens are both paid in full before this returns.
+                .paymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED)
                 .build());
 
         if (request.promoCode() != null && !request.promoCode().isBlank()) {
@@ -120,6 +119,12 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
             saved = clientMembershipRepository.save(saved);
             earningsCreditService.creditPlatform(saved.getPricePaid(), REASON_MEMBERSHIP);
             ledger.membershipPayment(saved);
+            // Tokens: the same membership, same access, same held fee — then
+            // the Tokens for it, last, so a shortfall rolls it all back.
+            // Payment method never changes the entitlement (phase_bu).
+            if (method == PaymentMethod.TOKENS) {
+                tokenCheckout.membership(saved);
+            }
             notificationService.notify(client.getUser().getId(), "Membership added",
                     "\"" + tier.getName() + "\" at " + tier.getGym().getBusinessName()
                             + " is now in My Memberships, valid until "
@@ -128,75 +133,6 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
         }
 
         return toResponse(saved);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<GymMembershipPurchaseResponse> listPendingPaymentsForGym(Long gymId) {
-        return toGymResponses(clientMembershipRepository.findPendingPaymentByGymId(gymId));
-    }
-
-    @Override
-    @Transactional
-    public ClientMembershipResponse confirmPayment(Long clientMembershipId) {
-        ClientMembership m = requirePendingPayment(clientMembershipId);
-        m.setPaymentConfirmationStatus(PaymentConfirmationStatus.CONFIRMED);
-        ClientMembership saved = clientMembershipRepository.save(m);
-        // Points are no longer earned here — they settle on the QR scan,
-        // alongside the money. See LoyaltyPointsService.
-        // The notes are in hand, so the fee becomes the gym's now — the same
-        // full amount a card purchase credits at the point of sale.
-        earningsCreditService.creditGym(saved.getGym(), saved.getPricePaid(), REASON_MEMBERSHIP);
-        ledger.membershipPayment(saved);
-
-        notificationService.notify(saved.getClient().getUser().getId(), "Membership activated",
-                "Your cash payment for \"" + saved.getMembershipTier().getName()
-                        + "\" was confirmed. Your membership is now active.",
-                "membership.activated", java.util.Map.of("tier", String.valueOf(saved.getMembershipTier().getName())));
-        return toResponse(saved);
-    }
-
-    @Override
-    @Transactional
-    public ClientMembershipResponse rejectPayment(Long clientMembershipId) {
-        ClientMembership m = requirePendingPayment(clientMembershipId);
-        m.setPaymentConfirmationStatus(PaymentConfirmationStatus.REJECTED);
-        ClientMembership saved = clientMembershipRepository.save(m);
-
-        notificationService.notify(saved.getClient().getUser().getId(), "Membership not activated",
-                "Your cash payment for \"" + saved.getMembershipTier().getName()
-                        + "\" wasn't confirmed, so the purchase was cancelled. "
-                        + "You can buy it again once the payment is settled.",
-                "membership.notActivated", java.util.Map.of("tier", String.valueOf(saved.getMembershipTier().getName())));
-        return toResponse(saved);
-    }
-
-    @Override
-    @Transactional
-    public int sweepStalePendingPayments(int afterDays) {
-        LocalDateTime cutoff = LocalDateTime.now().minusDays(afterDays);
-        List<ClientMembership> stale = clientMembershipRepository.findPendingPaymentBefore(cutoff);
-        for (ClientMembership m : stale) {
-            m.setPaymentConfirmationStatus(PaymentConfirmationStatus.REJECTED);
-            notificationService.notify(m.getClient().getUser().getId(), "Membership purchase expired",
-                    "Your cash payment for \"" + m.getMembershipTier().getName() + "\" wasn't confirmed "
-                            + "within " + afterDays + " days, so the purchase was cancelled. "
-                            + "You can buy it again whenever you're ready.",
-                "membership.purchaseExpired", java.util.Map.of("tier", String.valueOf(m.getMembershipTier().getName())));
-        }
-        clientMembershipRepository.saveAll(stale);
-        return stale.size();
-    }
-
-    /** One-shot: a settled purchase can't be flipped later. */
-    private ClientMembership requirePendingPayment(Long clientMembershipId) {
-        ClientMembership m = clientMembershipRepository.findById(clientMembershipId)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Membership not found: " + clientMembershipId));
-        if (m.getPaymentConfirmationStatus() != PaymentConfirmationStatus.PENDING) {
-            throw new ConflictException("This purchase has already been settled.");
-        }
-        return m;
     }
 
     @Override

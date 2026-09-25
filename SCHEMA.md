@@ -778,6 +778,34 @@ split idempotent across the coach, gym, and auto-confirm sweeper paths. A CLASS
 row is flipped to REFUNDED when the place is cancelled, since revenue queries
 only count COMPLETED.
 
+### FitLink Tokens (phase_bu)
+
+An internal currency, bought by card and spent on sessions, class places,
+packages and memberships. Whole Tokens; never expire; never cashed out. A
+product's Token cost is its EGP price (after any promo) converted and rounded
+**up**; the value of a Token is **locked when it is bought** (per lot), and
+spending takes the oldest lots first until the Tokens taken are worth at least
+the price. Owner decisions 2026-09-25.
+
+| Table | What it holds |
+|---|---|
+| `token_settings` | One row (`id = 1`): `token_value_egp` — the value new Tokens lock in; `updated_by`. A missing row reads as `fitlink.tokens.default-value-egp` (100). |
+| `token_packages` | The Token store: `tokens`, `price_egp`, `is_active`, `sort_order`. A price below `tokens × value` is a discount FitLink absorbs. |
+| `token_purchases` | A card checkout: `tokens`, `price_egp`, `unit_value_egp` (copied at start), `status` PENDING → PAID / FAILED, `provider`, `provider_reference` (unique per provider). PAID only via the conditional claim after the server confirmed the charge (webhook or verify). |
+| `token_wallets` | `client_profile_id` PK, `balance` (CHECK ≥ 0). Locked FOR UPDATE by every movement; moved only by conditional UPDATE. |
+| `token_lots` | Tokens at one locked value: `source` PURCHASE / ADMIN_CREDIT, `token_purchase_id` (unique), `units_total`, `units_remaining` (0..total), `unit_value_egp`. |
+| `token_transactions` | The append-only ledger (trigger refuses UPDATE/DELETE): `type` PURCHASE / PAYMENT / REFUND / ADMIN_CREDIT / ADMIN_DEBIT / ADJUSTMENT, signed `amount`, `balance_before`/`after` (CHECK after = before + amount), `egp_amount`, `reference_type` + `reference_id` (BOOKING / CLASS_REGISTRATION / CLIENT_PACKAGE / CLIENT_MEMBERSHIP / TOKEN_PURCHASE), `payment_id`, `client_membership_id`, `token_purchase_id`, `description`, `created_by` (required for admin rows). `uq_tt_payment_once` = one PAYMENT per thing bought; `uq_tt_purchase_once` = one PURCHASE credit per card purchase. |
+| `token_lot_movements` | Append-only: which lots each ledger row took from (−) or gave back to (+), so refunds restore the very Tokens spent. |
+
+Refunds of a Token purchase come back as Tokens (ClientRefunds decides from
+the ledger, never from a method column), worked out by value: FitLink keeps the
+fewest spent Tokens still worth the EGP it keeps. `financial_transactions`
+gained `token_purchase_id`, type `TOKEN_PURCHASE` and source `TOKENS` for card
+sales of Tokens. `payment_method` CHECKs on bookings / class_registrations /
+client_packages / client_memberships accept `TOKENS`; `CASH` (and bookings'
+`CREDIT`) remain readable on historical rows only — the application refuses
+both for anything new.
+
 ### promo_codes
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|

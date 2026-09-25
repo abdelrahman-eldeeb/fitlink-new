@@ -73,17 +73,8 @@ public class SuspendedParties {
             Map.entry("POST /api/class-registrations/{classRegId}/dispute", Exemption.EXIT),
             Map.entry("POST /api/client-packages/{clientPackageId}/dispute", Exemption.EXIT),
             Map.entry("POST /api/client-memberships/{clientMembershipId}/dispute", Exemption.EXIT),
-            // Settling what already happened: cash handed over at the desk,
-            // a session run, a class attended.
+            // Settling what already happened: a session run, a class attended.
             Map.entry("PATCH /api/bookings/{bookingId}/complete", Exemption.EXIT),
-            Map.entry("PATCH /api/bookings/{bookingId}/payment/confirm", Exemption.EXIT),
-            Map.entry("PATCH /api/bookings/{bookingId}/payment/reject", Exemption.EXIT),
-            Map.entry("PATCH /api/class-registrations/{registrationId}/payment/confirm", Exemption.EXIT),
-            Map.entry("PATCH /api/class-registrations/{registrationId}/payment/reject", Exemption.EXIT),
-            Map.entry("PATCH /api/client-packages/{clientPackageId}/payment/confirm", Exemption.EXIT),
-            Map.entry("PATCH /api/client-packages/{clientPackageId}/payment/reject", Exemption.EXIT),
-            Map.entry("PATCH /api/client-memberships/{clientMembershipId}/payment/confirm", Exemption.EXIT),
-            Map.entry("PATCH /api/client-memberships/{clientMembershipId}/payment/reject", Exemption.EXIT),
             Map.entry("PATCH /api/classes/{classScheduleId}/registrations/{clientProfileId}/attend", Exemption.EXIT),
             // Walking away: leaving a queue, withdrawing a request, saying no.
             Map.entry("DELETE /api/waitlist/{entryId}", Exemption.EXIT),

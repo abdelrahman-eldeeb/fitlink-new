@@ -61,6 +61,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final com.example.fitlink.user.repository.CoachProfileRepository coachProfileRepository;
     private final AuditLog auditLog;
     private final FinancialLedgerService ledger;
+    private final com.example.fitlink.token.service.ClientRefunds clientRefunds;
 
     @Override
     @Transactional
@@ -226,7 +227,8 @@ public class PaymentServiceImpl implements PaymentService {
     public BigDecimal refundClientCancellation(Booking booking) {
         BigDecimal refund = refundPortionOfSessionPayment(booking,
                 clientCancellationRefundPercentage(booking.getScheduledStart()));
-        if (refund.signum() > 0) earningsCreditService.moveClient(booking.getClient(), refund);
+        // Back the way it was paid: Tokens for a Token booking, My Credit for card.
+        if (refund.signum() > 0) clientRefunds.booking(booking, refund, "you cancelled your session");
         return refund;
     }
 
@@ -237,7 +239,7 @@ public class PaymentServiceImpl implements PaymentService {
         BigDecimal refund = refundPortionOfClassPayment(registration.getId(),
                 clientCancellationRefundPercentage(
                         LocalDateTime.of(schedule.getClassDate(), schedule.getStartTime())));
-        if (refund.signum() > 0) earningsCreditService.moveClient(registration.getClient(), refund);
+        if (refund.signum() > 0) clientRefunds.classPlace(registration, refund, "you cancelled your class place");
         return refund;
     }
 

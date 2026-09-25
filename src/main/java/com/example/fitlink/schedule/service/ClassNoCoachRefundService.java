@@ -8,7 +8,6 @@ import com.example.fitlink.payment.model.Payment;
 import com.example.fitlink.payment.model.PaymentStatus;
 import com.example.fitlink.payment.model.SettlementStatus;
 import com.example.fitlink.payment.repository.PaymentRepository;
-import com.example.fitlink.payment.service.EarningsCreditService;
 import com.example.fitlink.payment.service.PaymentService;
 import com.example.fitlink.promo.model.PromoContextType;
 import com.example.fitlink.promo.service.PromoRedemptionService;
@@ -71,7 +70,7 @@ public class ClassNoCoachRefundService {
     private final ClassRegistrationRepository classRegistrationRepository;
     private final PaymentRepository paymentRepository;
     private final PaymentService paymentService;
-    private final EarningsCreditService earningsCreditService;
+    private final com.example.fitlink.token.service.ClientRefunds clientRefunds;
     private final PromoRedemptionService promoRedemptionService;
     private final NotificationService notificationService;
     private final AuditLog auditLog;
@@ -148,11 +147,14 @@ public class ClassNoCoachRefundService {
         classRegistrationRepository.save(reg);
         promoRedemptionService.providerCancelled(PromoContextType.CLASS, reg.getId());
         if (refund.signum() > 0) {
-            earningsCreditService.moveClient(reg.getClient(), refund);
+            // Back the way it was paid — Tokens or My Credit (phase_bu).
+            var back = clientRefunds.classPlace(reg, refund, null);
             notificationService.notify(reg.getClient().getUser().getId(), "Refund for a cancelled class",
-                    "EGP " + refund + " for \"" + schedule.getClassName() + "\" on " + schedule.getClassDate()
-                            + ", cancelled because the gym had no coach for it, was added to your My Credit.",
-                    "class.noCoachRefunded", Map.of("amount", String.valueOf(refund),
+                    back.describe() + " for \"" + schedule.getClassName() + "\" on " + schedule.getClassDate()
+                            + ", cancelled because the gym had no coach for it, was added to "
+                            + back.destination() + ".",
+                    back.inTokens() ? "class.noCoachRefundedTokens" : "class.noCoachRefunded",
+                    Map.of("amount", back.inTokens() ? String.valueOf(back.tokens()) : String.valueOf(refund),
                             "class", String.valueOf(schedule.getClassName()),
                             "date", String.valueOf(schedule.getClassDate())));
         }

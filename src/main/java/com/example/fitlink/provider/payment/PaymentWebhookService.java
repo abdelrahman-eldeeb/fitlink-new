@@ -60,6 +60,7 @@ public class PaymentWebhookService {
     private final WebhookEventStore store;
     private final PaymentRepository payments;
     private final AuditLog auditLog;
+    private final com.example.fitlink.token.service.TokenPurchaseService tokenPurchases;
 
     /** The only currency this product sells in. A callback in anything else is
      *  wrong however well signed it is. */
@@ -86,6 +87,11 @@ public class PaymentWebhookService {
         //    controller turns into a 400; nothing below runs for a callback
         //    that is not provably the provider's.
         PaymentProvider.WebhookEvent event = provider.parseWebhook(rawBody, headers);
+
+        // A Token purchase (phase_bu) is the one thing a callback credits: it is
+        // gateway-first, so the charge confirmed here is what makes it PAID.
+        var tokenPurchase = tokenPurchases.findByReference(event.providerReference());
+        if (tokenPurchase.isPresent()) return handleTokenPurchase(event, tokenPurchase.get(), rawBody);
 
         // 3 and 4, before anything is written: what does this callback claim,
         // and does it match what this application expected?
@@ -119,6 +125,45 @@ public class PaymentWebhookService {
                 "reference", event.providerReference(),
                 "outcome", decision.outcome());
         return new Result.Accepted(decision.outcome());
+    }
+
+    /** Signature already checked; amount and currency against the purchase, then
+     *  the event and the credit commit together (WebhookEventStore). */
+    private Result handleTokenPurchase(PaymentProvider.WebhookEvent event,
+                                       com.example.fitlink.token.model.TokenPurchase purchase, byte[] rawBody) {
+        ProviderEvent.Outcome outcome;
+        String detail = null;
+        if (!event.paid()) {
+            outcome = ProviderEvent.Outcome.IGNORED_NOT_PAID;
+            detail = "The provider reported the charge did not succeed.";
+        } else if ((detail = tokenPurchases.mismatch(purchase, event.amount(), event.currency())) != null) {
+            outcome = ProviderEvent.Outcome.REJECTED_AMOUNT;
+        } else {
+            outcome = ProviderEvent.Outcome.PROCESSED;
+        }
+        ProviderEvent record = ProviderEvent.builder()
+                .provider(provider.name())
+                .eventId(event.eventId())
+                .providerReference(event.providerReference())
+                .payloadSha256(sha256(rawBody))
+                .outcome(outcome)
+                .detail(detail)
+                .build();
+        try {
+            store.recordTokenPurchase(record,
+                    outcome == ProviderEvent.Outcome.PROCESSED ? purchase.getId() : null);
+        } catch (DataIntegrityViolationException alreadySeen) {
+            log.info("Webhook {} from {} was already handled; ignoring the repeat.",
+                    event.eventId(), provider.name());
+            return new Result.AlreadyHandled();
+        }
+        auditLog.record("payment.webhook",
+                "provider", provider.name(),
+                "eventId", event.eventId(),
+                "reference", event.providerReference(),
+                "tokenPurchaseId", purchase.getId(),
+                "outcome", outcome);
+        return new Result.Accepted(outcome);
     }
 
     private record Decision(ProviderEvent.Outcome outcome, String detail, Payment payment) {}

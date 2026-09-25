@@ -5,8 +5,6 @@ import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.booking.model.BookingStatus;
 import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
 import com.example.fitlink.booking.repository.BookingRepository;
-import com.example.fitlink.common.notification.CreditNotifier;
-import com.example.fitlink.payment.service.EarningsCreditService;
 import com.example.fitlink.payment.service.PaymentService;
 import com.example.fitlink.schedule.model.ClassRegistration;
 import com.example.fitlink.schedule.model.ClassSchedule;
@@ -66,8 +64,7 @@ public class LateCancellationFees {
     private final BookingRepository bookingRepository;
     private final AvailabilitySlotRepository availabilitySlotRepository;
     private final PaymentService paymentService;
-    private final EarningsCreditService earningsCreditService;
-    private final CreditNotifier creditNotifier;
+    private final com.example.fitlink.token.service.ClientRefunds clientRefunds;
 
     @Transactional
     public void onGymCancellation(ClassSchedule schedule) {
@@ -85,8 +82,7 @@ public class LateCancellationFees {
             // has already sent.
             BigDecimal refund = paymentService.refundHeldLateCancellationFee(reg.getId());
             if (refund.signum() <= 0) continue;
-            earningsCreditService.moveClient(reg.getClient(), refund);
-            creditNotifier.credited(reg.getClient().getUser().getId(), refund,
+            clientRefunds.classPlace(reg, refund,
                     "\"" + schedule.getClassName() + "\" was cancelled by the gym");
         }
     }
@@ -132,8 +128,7 @@ public class LateCancellationFees {
             // Zero for anything that is not a held kept half, as above.
             BigDecimal refund = paymentService.refundHeldLateCancellationFeeForBooking(booking.getId());
             if (refund.signum() <= 0) continue;
-            earningsCreditService.moveClient(booking.getClient(), refund);
-            creditNotifier.credited(booking.getClient().getUser().getId(), refund,
+            clientRefunds.booking(booking, refund,
                     "the group session on " + slot.getSlotDate() + " was cancelled by the coach");
         }
     }
