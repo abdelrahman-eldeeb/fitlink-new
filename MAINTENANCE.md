@@ -81,9 +81,9 @@ Cross-cutting concerns live in `common/`:
 
 ### Database
 
-Postgres. **80 tables.** No Flyway, no Liquibase — `spring.jpa.hibernate.ddl-auto=validate`,
+Postgres. **84 tables.** No Flyway, no Liquibase — `spring.jpa.hibernate.ddl-auto=validate`,
 schema applied by **hand-run SQL** from `src/main/resources/db/`. A fresh database
-gets `baseline_2026_08_30.sql` alone; the `phase_*.sql` files are history.
+gets `baseline_2026_09_25.sql` alone; the `phase_*.sql` files are history.
 
 Local: port **5434**, database `deeebb`, user `postgres`. Integration tests use a
 second throwaway database `fitlink_it` on the same server.
@@ -837,10 +837,14 @@ Owns the token, the cached user, boot restore, the 401 handler and
 rather than trusting localStorage, and that is a security property, not a
 performance choice.
 
-**10. `src/main/resources/db/baseline_2026_08_30.sql`**
-The whole schema. Careful with: **never regenerate it with `pg_dump` casually** —
-that rewrites 500 lines of CHECK-constraint spelling and buries the real change.
-Hand-patch and re-verify by restoring into an empty database and diffing.
+**10. `src/main/resources/db/baseline_2026_09_25.sql`**
+The whole schema, and the only thing CI's integration job loads. Careful with:
+it must keep up with the `phase_*` files, or CI validates the entities against a
+stale schema. It is a straight `pg_dump` of `fitlink_it` (command in its
+header), cut under a new date and pointed at from `.github/workflows/build.yml`.
+The previous file was hand-patched to dodge Postgres 18's CHECK-constraint
+re-spelling and fell five migrations behind; review a re-dump by diffing the
+restored schema against the source with the CHECK spelling normalised.
 
 **11. `src/main/resources/application-prod.properties`**
 Every production policy decision in one file, each with a comment. No secrets.
@@ -856,7 +860,7 @@ Every production policy decision in one file, each with a comment. No secrets.
 | `RolePolicy.java` / `OwnershipGuard.java` | one wrong line is an authorization hole with no visible symptom |
 | `SecurityConfig.java` | `PUBLIC_ENDPOINTS` and the GET-only `PUBLIC_READS` are the internet's entry list; `PublicCatalogueIT` pins the edges of the second |
 | `ProductionSafetyCheck.java` / `ConfigPresenceCheck.java` | they exist to fail loudly; disabling them converts a loud failure into a silent one |
-| `baseline_2026_08_30.sql` and applied `phase_*.sql` | history. Add a new file instead |
+| `baseline_2026_09_25.sql` and applied `phase_*.sql` | the baseline is a dump — re-dump under a new date, don't hand-edit; phase files are history. Add a new file instead |
 | `SentryConfig.java` `beforeSend` | removing a scrub ships a live bearer token to a third party. **Irreversible** |
 | `GlobalExceptionHandler` `handleUnexpected` | it deliberately does not leak `ex.getMessage()` |
 | `EarningsCreditService` / `PaymentServiceImpl.record*` | "paid" and "credited" must not drift |

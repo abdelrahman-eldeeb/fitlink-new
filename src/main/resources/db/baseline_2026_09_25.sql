@@ -1,48 +1,33 @@
 -- ═══════════════════════════════════════════════════════════════════════════
 -- FitLink — complete baseline schema.
 --
--- Snapshot of the local database (localhost:5434/deeebb) taken 2026-08-30,
--- at which point every migration through phase_al had been applied. Structure
--- only — no rows. It has since been regenerated to carry phase_am, phase_an and
--- phase_ao as well, and hand-patched to carry phase_ap (which adds two columns
--- and two indexes and no table) and phase_aq (82 foreign-key indexes and
--- nothing else), and later phase_au (client_profiles.block_coach_inquiries
--- defaults to true), phase_ay (promo_code_clients), phase_ba (payments.coach_released_at /
--- gym_released_at; class_registrations unique only while not CANCELLED) and
--- phase_bb (qr_scan_events accepts CLIENT_IN_DEBT), phase_be
--- (class_schedules.needs_new_coach), phase_bh (qr_scan_events accepts
--- SCANNER_SUSPENDED), phase_bj (gym_invitations and coach_applications
--- accept WITHDRAWN) and phase_bm (suspension restore markers on gym_positions,
--- gym_invitations, coach_applications, class_schedules; uq_gym_invitation a
--- partial unique index ignoring WITHDRAWN). It creates 81 tables; CI
--- accept WITHDRAWN) and phase_bl (class_schedules.cancelled_no_coach_at,
--- class_registrations.no_coach_refunded_at). It creates 81 tables; CI
--- accept WITHDRAWN) and phase_bn (users.suspended_at; appeals.suspension_reason,
--- CLOSED, one PENDING per user). It creates 81 tables; CI
--- asserts the count after loading it.
+-- Snapshot of the local integration database (localhost:5434/fitlink_it) taken
+-- 2026-09-25, at which point every migration through phase_bs had been
+-- applied (the last ones: phase_bo booking lifecycle, phase_bp class
+-- lifecycle, phase_bq external bookings, phase_br financial_transactions,
+-- phase_bs package_session_used_at + package_visits). Structure only — no
+-- rows. fitlink_it was diffed against the dev database (deeebb) first and
+-- matched it apart from how pg_dump prints equivalent CHECK constraints.
+--
+-- It replaces baseline_2026_08_30.sql, which had been hand-patched up to
+-- phase_bn and then fell behind. This one is a straight pg_dump, not
+-- amended by hand. It creates 84 tables; CI asserts the count after
+-- loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
 --
 -- A fresh environment runs this one file and nothing else. Do not follow it
--- with phase_g … phase_al: those files are not idempotent and replaying them
--- on top of this schema fails immediately. Concretely, they contain
---   * 9 unguarded ADD COLUMN  (phase_g, h, i, j, k, l, m, n)
---   * 3 bare CREATE TABLE     (notifications, client_previous_trainers,
---                              client_training_gyms)
---   * 8 bare CREATE INDEX
---   * 39 ADD CONSTRAINT       (Postgres has no IF NOT EXISTS for these)
--- The first unguarded ADD COLUMN errors with "column already exists" and the
--- transaction rolls back.
+-- with the phase_* files: many are not idempotent (unguarded ADD COLUMN, bare
+-- CREATE TABLE / CREATE INDEX, ADD CONSTRAINT, which has no IF NOT EXISTS)
+-- and replaying them on top of this schema fails immediately.
 --
--- ── Why this file had to exist ────────────────────────────────────────────
+-- ── Why this file has to exist ────────────────────────────────────────────
 --
 -- The phase_* files begin at phase_g and are increments only. Nothing in this
 -- directory ever creates users, bookings, payments, disputes,
--- availability_slots, client_packages or client_memberships — phase_ah, for
--- instance, is pure ALTER TABLE disputes. There is no phase_a … phase_f and
+-- availability_slots, client_packages or client_memberships, and
 -- ddl-auto=validate means Hibernate will not fill the gap, so an empty
--- Postgres could not be brought to a bootable state from this repository at
--- all. The running local database was the only complete copy of the schema.
+-- Postgres cannot be brought to a bootable state from the phase files alone.
 --
 -- The phase_* files are kept as history: they record why each change was made,
 -- which this mechanical dump cannot. Read them, do not run them.
@@ -51,7 +36,7 @@
 --
 --   createdb -h <host> -p <port> -U <user> <dbname>
 --   psql -h <host> -p <port> -U <user> -d <dbname> -v ON_ERROR_STOP=1 \
---        -f baseline_2026_08_30.sql
+--        -f baseline_2026_09_25.sql
 --
 -- Then, before the application will boot, set the secrets that live outside
 -- the schema — at minimum fitlink.qr.signing-key (openssl rand -base64 32).
@@ -64,29 +49,24 @@
 -- ── Maintaining it ────────────────────────────────────────────────────────
 --
 -- New schema changes still go in a new phase_* file, applied to existing
--- databases in order. Re-dump this baseline when the tail of phase files gets
--- long enough to be tedious, and note the new cut-off date here:
+-- databases in order. When the tail of phase files since this cut-off grows,
+-- re-dump rather than hand-patch (hand-patching is how the previous baseline
+-- fell five migrations behind CI without anyone noticing), save it under the
+-- new date, and point .github/workflows/build.yml at it:
 --
---   pg_dump -h localhost -p 5434 -U postgres -d deeebb \
---           --schema-only --no-owner --no-privileges
+--   pg_dump -h localhost -p 5434 -d fitlink_it \
+--           --schema-only --no-owner --no-privileges \
+--     | grep -vE '^\\(restrict|unrestrict) '
 --
--- The \restrict / \unrestrict lines pg_dump 18 emits were removed: they are
+-- The \restrict / \unrestrict lines pg_dump 18 emits are removed: they are
 -- psql meta-commands unknown to clients older than 18 and would abort the
--- restore there.
+-- restore there. The dump has no CREATE EXTENSION (the schema uses none) and,
+-- with --no-owner / --no-privileges, no OWNER TO or GRANT, so it loads as any
+-- role into any database.
 -- ═══════════════════════════════════════════════════════════════════════════
 
 --
 -- PostgreSQL database dump
---
--- AMENDED BY HAND, 2026-09-02, for phase_am (coach_packages.delivery_mode
--- replacing is_online), phase_an (idempotency_keys) and phase_ao
--- (provider_events). Amended
--- rather than re-dumped on purpose: the local Postgres is now 18, and its
--- pg_dump rewrites every CHECK constraint into a different-but-equivalent
--- form, so a re-cut would bury two real changes under several hundred cosmetic
--- ones. Each amendment is the same change its phase_*.sql applies to an
--- existing database, and the whole file is restored into an empty database and
--- diffed against one built from the phase files before being committed.
 --
 
 
@@ -122,7 +102,7 @@ CREATE TABLE public.appeals (
     submitted_at timestamp without time zone DEFAULT now() NOT NULL,
     responded_at timestamp without time zone,
     suspension_reason character varying(500),
-    CONSTRAINT appeals_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying, 'CLOSED'::character varying])::text[])))
+    CONSTRAINT appeals_status_check CHECK (((status)::text = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CLOSED'::text])))
 );
 
 
@@ -196,7 +176,7 @@ CREATE TABLE public.availability_slots (
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     max_clients integer DEFAULT 1 NOT NULL,
     delivery_mode character varying(20) DEFAULT 'IN_PERSON'::character varying NOT NULL,
-    CONSTRAINT chk_availability_slots_delivery_mode CHECK (((delivery_mode)::text = ANY ((ARRAY['ONLINE'::character varying, 'IN_PERSON'::character varying])::text[]))),
+    CONSTRAINT chk_availability_slots_delivery_mode CHECK (((delivery_mode)::text = ANY (ARRAY[('ONLINE'::character varying)::text, ('IN_PERSON'::character varying)::text]))),
     CONSTRAINT chk_availability_slots_time CHECK ((end_time > start_time))
 );
 
@@ -221,12 +201,48 @@ ALTER SEQUENCE public.availability_slots_id_seq OWNED BY public.availability_slo
 
 
 --
+-- Name: booking_status_changes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.booking_status_changes (
+    id bigint NOT NULL,
+    booking_id bigint,
+    from_status character varying(12) NOT NULL,
+    to_status character varying(12) NOT NULL,
+    actor_user_id bigint,
+    reason character varying(500),
+    changed_at timestamp without time zone DEFAULT now() NOT NULL,
+    class_registration_id bigint,
+    CONSTRAINT chk_status_change_one_subject CHECK (((booking_id IS NULL) <> (class_registration_id IS NULL)))
+);
+
+
+--
+-- Name: booking_status_changes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.booking_status_changes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: booking_status_changes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.booking_status_changes_id_seq OWNED BY public.booking_status_changes.id;
+
+
+--
 -- Name: bookings; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.bookings (
     id bigint NOT NULL,
-    client_profile_id bigint NOT NULL,
+    client_profile_id bigint,
     coach_profile_id bigint NOT NULL,
     availability_slot_id bigint NOT NULL,
     session_type character varying(20) NOT NULL,
@@ -243,14 +259,28 @@ CREATE TABLE public.bookings (
     client_membership_id bigint,
     reminder_sent_at timestamp without time zone,
     payment_method character varying(12),
-    payment_confirmation_status character varying(10) DEFAULT 'CONFIRMED'::character varying NOT NULL,
-    CONSTRAINT bookings_completed_by_check CHECK (((completed_by)::text = ANY ((ARRAY['COACH'::character varying, 'CLIENT'::character varying, 'SYSTEM'::character varying])::text[]))),
+    payment_confirmation_status character varying(20) DEFAULT 'CONFIRMED'::character varying NOT NULL,
+    attended_at timestamp without time zone,
+    completed_at timestamp without time zone,
+    cancelled_at timestamp without time zone,
+    cancelled_by character varying(10),
+    no_show_at timestamp without time zone,
+    package_session_forfeited boolean DEFAULT false NOT NULL,
+    admin_refunded_at timestamp without time zone,
+    admin_refund_amount numeric(10,2),
+    booking_source character varying(10) DEFAULT 'FITLINK'::character varying NOT NULL,
+    external_client_name character varying(100),
+    external_client_phone character varying(20),
+    package_session_used_at timestamp without time zone,
+    CONSTRAINT bookings_completed_by_check CHECK (((completed_by IS NULL) OR ((completed_by)::text = ANY (ARRAY['COACH'::text, 'CLIENT'::text, 'SYSTEM'::text, 'ADMIN'::text])))),
     CONSTRAINT bookings_price_check CHECK ((price >= (0)::numeric)),
-    CONSTRAINT bookings_session_type_check CHECK (((session_type)::text = ANY ((ARRAY['IN_PERSON'::character varying, 'ONLINE'::character varying, 'INDIVIDUAL'::character varying, 'ASSESSMENT_IN_PERSON'::character varying, 'ASSESSMENT_ONLINE'::character varying])::text[]))),
-    CONSTRAINT bookings_status_check CHECK (((status)::text = ANY ((ARRAY['CONFIRMED'::character varying, 'CANCELLED'::character varying, 'COMPLETED'::character varying])::text[]))),
-    CONSTRAINT chk_bookings_payment_confirmation CHECK (((payment_confirmation_status)::text = ANY ((ARRAY['PENDING'::character varying, 'CONFIRMED'::character varying, 'REJECTED'::character varying])::text[]))),
+    CONSTRAINT bookings_session_type_check CHECK (((session_type)::text = ANY (ARRAY[('IN_PERSON'::character varying)::text, ('ONLINE'::character varying)::text, ('INDIVIDUAL'::character varying)::text, ('ASSESSMENT_IN_PERSON'::character varying)::text, ('ASSESSMENT_ONLINE'::character varying)::text]))),
+    CONSTRAINT bookings_status_check CHECK (((status)::text = ANY (ARRAY['CONFIRMED'::text, 'CANCELLED'::text, 'COMPLETED'::text, 'NO_SHOW'::text]))),
+    CONSTRAINT chk_bookings_cancelled_by CHECK (((cancelled_by IS NULL) OR ((cancelled_by)::text = ANY (ARRAY['CLIENT'::text, 'COACH'::text, 'ADMIN'::text, 'SYSTEM'::text])))),
+    CONSTRAINT chk_bookings_payment_confirmation CHECK (((payment_confirmation_status)::text = ANY ((ARRAY['PENDING'::character varying, 'CONFIRMED'::character varying, 'REJECTED'::character varying, 'NOT_APPLICABLE'::character varying])::text[]))),
+    CONSTRAINT chk_bookings_source_shape CHECK (((((booking_source)::text = 'FITLINK'::text) AND (client_profile_id IS NOT NULL) AND (external_client_name IS NULL) AND (external_client_phone IS NULL) AND ((payment_confirmation_status)::text <> 'NOT_APPLICABLE'::text)) OR (((booking_source)::text = 'EXTERNAL'::text) AND (client_profile_id IS NULL) AND (external_client_name IS NOT NULL) AND (external_client_phone IS NOT NULL) AND ((payment_confirmation_status)::text = 'NOT_APPLICABLE'::text) AND (payment_method IS NULL) AND (client_package_id IS NULL) AND (client_membership_id IS NULL) AND (price = (0)::numeric)))),
     CONSTRAINT chk_bookings_time CHECK ((scheduled_end > scheduled_start)),
-    CONSTRAINT ck_bookings_payment_method CHECK (((payment_method IS NULL) OR ((payment_method)::text = ANY ((ARRAY['VISA'::character varying, 'CASH'::character varying, 'CREDIT'::character varying, 'PACKAGE'::character varying, 'MEMBERSHIP'::character varying])::text[]))))
+    CONSTRAINT ck_bookings_payment_method CHECK (((payment_method IS NULL) OR ((payment_method)::text = ANY (ARRAY[('VISA'::character varying)::text, ('CASH'::character varying)::text, ('CREDIT'::character varying)::text, ('PACKAGE'::character varying)::text, ('MEMBERSHIP'::character varying)::text]))))
 );
 
 
@@ -286,7 +316,7 @@ CREATE TABLE public.class_issue_reports (
     resolution_notes character varying(1000),
     created_at timestamp without time zone DEFAULT now(),
     resolved_at timestamp without time zone,
-    CONSTRAINT class_issue_reports_status_check CHECK (((status)::text = ANY ((ARRAY['OPEN'::character varying, 'RESOLVED'::character varying])::text[])))
+    CONSTRAINT class_issue_reports_status_check CHECK (((status)::text = ANY (ARRAY[('OPEN'::character varying)::text, ('RESOLVED'::character varying)::text])))
 );
 
 
@@ -316,19 +346,33 @@ ALTER SEQUENCE public.class_issue_reports_id_seq OWNED BY public.class_issue_rep
 CREATE TABLE public.class_registrations (
     id bigint NOT NULL,
     class_schedule_id bigint NOT NULL,
-    client_profile_id bigint NOT NULL,
+    client_profile_id bigint,
     status character varying(20) DEFAULT 'REGISTERED'::character varying NOT NULL,
     registered_at timestamp without time zone DEFAULT now() NOT NULL,
-    payment_method character varying(10) DEFAULT 'VISA'::character varying NOT NULL,
-    payment_confirmation_status character varying(10) DEFAULT 'CONFIRMED'::character varying NOT NULL,
+    payment_method character varying(10) DEFAULT 'VISA'::character varying,
+    payment_confirmation_status character varying(20) DEFAULT 'CONFIRMED'::character varying NOT NULL,
     client_membership_id bigint,
     price_egp numeric(10,2),
     no_coach_refunded_at timestamp without time zone,
-    CONSTRAINT chk_class_reg_membership_shape CHECK ((((payment_method)::text = 'MEMBERSHIP'::text) = (client_membership_id IS NOT NULL))),
-    CONSTRAINT chk_class_reg_payment_confirmation CHECK (((payment_confirmation_status)::text = ANY ((ARRAY['PENDING'::character varying, 'CONFIRMED'::character varying, 'REJECTED'::character varying])::text[]))),
-    CONSTRAINT chk_class_reg_payment_method CHECK (((payment_method)::text = ANY ((ARRAY['VISA'::character varying, 'CASH'::character varying, 'MEMBERSHIP'::character varying])::text[]))),
+    attended_at timestamp without time zone,
+    completed_at timestamp without time zone,
+    completed_by character varying(10),
+    cancelled_at timestamp without time zone,
+    cancelled_by character varying(10),
+    no_show_at timestamp without time zone,
+    admin_refunded_at timestamp without time zone,
+    admin_refund_amount numeric(10,2),
+    booking_source character varying(10) DEFAULT 'FITLINK'::character varying NOT NULL,
+    external_client_name character varying(100),
+    external_client_phone character varying(20),
+    CONSTRAINT chk_class_reg_cancelled_by CHECK (((cancelled_by IS NULL) OR ((cancelled_by)::text = ANY (ARRAY['CLIENT'::text, 'GYM'::text, 'ADMIN'::text, 'SYSTEM'::text])))),
+    CONSTRAINT chk_class_reg_completed_by CHECK (((completed_by IS NULL) OR ((completed_by)::text = ANY (ARRAY['COACH'::text, 'GYM'::text, 'ADMIN'::text, 'SYSTEM'::text])))),
+    CONSTRAINT chk_class_reg_membership_shape CHECK (((NOT ((payment_method)::text IS DISTINCT FROM 'MEMBERSHIP'::text)) = (client_membership_id IS NOT NULL))),
+    CONSTRAINT chk_class_reg_payment_confirmation CHECK (((payment_confirmation_status)::text = ANY ((ARRAY['PENDING'::character varying, 'CONFIRMED'::character varying, 'REJECTED'::character varying, 'NOT_APPLICABLE'::character varying])::text[]))),
+    CONSTRAINT chk_class_reg_payment_method CHECK (((payment_method)::text = ANY (ARRAY[('VISA'::character varying)::text, ('CASH'::character varying)::text, ('MEMBERSHIP'::character varying)::text]))),
     CONSTRAINT chk_class_reg_price_non_negative CHECK (((price_egp IS NULL) OR (price_egp >= (0)::numeric))),
-    CONSTRAINT class_registrations_status_check CHECK (((status)::text = ANY ((ARRAY['REGISTERED'::character varying, 'CANCELLED'::character varying, 'ATTENDED'::character varying, 'FULL'::character varying])::text[])))
+    CONSTRAINT chk_class_reg_source_shape CHECK (((((booking_source)::text = 'FITLINK'::text) AND (client_profile_id IS NOT NULL) AND (payment_method IS NOT NULL) AND (external_client_name IS NULL) AND (external_client_phone IS NULL) AND ((payment_confirmation_status)::text <> 'NOT_APPLICABLE'::text)) OR (((booking_source)::text = 'EXTERNAL'::text) AND (client_profile_id IS NULL) AND (external_client_name IS NOT NULL) AND (external_client_phone IS NOT NULL) AND ((payment_confirmation_status)::text = 'NOT_APPLICABLE'::text) AND (payment_method IS NULL) AND (client_membership_id IS NULL) AND (COALESCE(price_egp, (0)::numeric) = (0)::numeric)))),
+    CONSTRAINT class_registrations_status_check CHECK (((status)::text = ANY (ARRAY['REGISTERED'::text, 'CANCELLED'::text, 'COMPLETED'::text, 'NO_SHOW'::text, 'FULL'::text])))
 );
 
 
@@ -376,9 +420,9 @@ CREATE TABLE public.class_schedules (
     CONSTRAINT chk_class_schedules_slots CHECK ((available_slots <= total_slots)),
     CONSTRAINT chk_class_schedules_time CHECK ((end_time > start_time)),
     CONSTRAINT ck_class_schedules_assignment_pairing CHECK ((((coach_profile_id IS NULL) AND (coach_assignment_status IS NULL)) OR ((coach_profile_id IS NOT NULL) AND (coach_assignment_status IS NOT NULL)))),
-    CONSTRAINT ck_class_schedules_needs_new_coach CHECK (((NOT needs_new_coach) OR (coach_profile_id IS NULL))),
+    CONSTRAINT ck_class_schedules_assignment_status CHECK (((coach_assignment_status IS NULL) OR ((coach_assignment_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('ACCEPTED'::character varying)::text])))),
     CONSTRAINT ck_class_schedules_cancelled_no_coach CHECK (((cancelled_no_coach_at IS NULL) OR ((NOT is_active) AND needs_new_coach))),
-    CONSTRAINT ck_class_schedules_assignment_status CHECK (((coach_assignment_status IS NULL) OR ((coach_assignment_status)::text = ANY ((ARRAY['PENDING'::character varying, 'ACCEPTED'::character varying])::text[])))),
+    CONSTRAINT ck_class_schedules_needs_new_coach CHECK (((NOT needs_new_coach) OR (coach_profile_id IS NULL))),
     CONSTRAINT class_schedules_available_slots_check CHECK ((available_slots >= 0)),
     CONSTRAINT class_schedules_total_slots_check CHECK ((total_slots > 0))
 );
@@ -430,9 +474,9 @@ CREATE TABLE public.client_memberships (
     payment_confirmation_status character varying(10) NOT NULL,
     settlement_status character varying(12) DEFAULT 'RELEASED'::character varying NOT NULL,
     released_at timestamp without time zone,
-    CONSTRAINT ck_client_memberships_payment_confirmation CHECK (((payment_confirmation_status)::text = ANY ((ARRAY['PENDING'::character varying, 'CONFIRMED'::character varying, 'REJECTED'::character varying])::text[]))),
-    CONSTRAINT ck_client_memberships_payment_method CHECK (((payment_method IS NULL) OR ((payment_method)::text = ANY ((ARRAY['VISA'::character varying, 'CASH'::character varying])::text[])))),
-    CONSTRAINT ck_memberships_settlement_status CHECK (((settlement_status)::text = ANY ((ARRAY['HELD'::character varying, 'RELEASED'::character varying])::text[])))
+    CONSTRAINT ck_client_memberships_payment_confirmation CHECK (((payment_confirmation_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('CONFIRMED'::character varying)::text, ('REJECTED'::character varying)::text]))),
+    CONSTRAINT ck_client_memberships_payment_method CHECK (((payment_method IS NULL) OR ((payment_method)::text = ANY (ARRAY[('VISA'::character varying)::text, ('CASH'::character varying)::text])))),
+    CONSTRAINT ck_memberships_settlement_status CHECK (((settlement_status)::text = ANY (ARRAY[('HELD'::character varying)::text, ('RELEASED'::character varying)::text])))
 );
 
 
@@ -471,8 +515,8 @@ CREATE TABLE public.client_packages (
     coach_assignment_pending boolean DEFAULT false NOT NULL,
     payment_method character varying(10),
     payment_confirmation_status character varying(10) NOT NULL,
-    CONSTRAINT ck_client_packages_payment_confirmation CHECK (((payment_confirmation_status)::text = ANY ((ARRAY['PENDING'::character varying, 'CONFIRMED'::character varying, 'REJECTED'::character varying])::text[]))),
-    CONSTRAINT ck_client_packages_payment_method CHECK (((payment_method IS NULL) OR ((payment_method)::text = ANY ((ARRAY['VISA'::character varying, 'CASH'::character varying])::text[]))))
+    CONSTRAINT ck_client_packages_payment_confirmation CHECK (((payment_confirmation_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('CONFIRMED'::character varying)::text, ('REJECTED'::character varying)::text]))),
+    CONSTRAINT ck_client_packages_payment_method CHECK (((payment_method IS NULL) OR ((payment_method)::text = ANY (ARRAY[('VISA'::character varying)::text, ('CASH'::character varying)::text]))))
 );
 
 
@@ -540,7 +584,8 @@ CREATE TABLE public.client_profiles (
     block_coach_inquiries boolean DEFAULT true NOT NULL,
     city character varying(100),
     referral_code character varying(20),
-    loyalty_points integer DEFAULT 0 NOT NULL
+    loyalty_points integer DEFAULT 0 NOT NULL,
+    no_show_strikes integer DEFAULT 0 NOT NULL
 );
 
 
@@ -607,7 +652,7 @@ CREATE TABLE public.coach_applications (
     applied_at timestamp without time zone DEFAULT now() NOT NULL,
     responded_at timestamp without time zone,
     withdrawn_by_suspension boolean DEFAULT false NOT NULL,
-    CONSTRAINT coach_applications_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'ACCEPTED'::character varying, 'REJECTED'::character varying, 'WITHDRAWN'::character varying])::text[])))
+    CONSTRAINT coach_applications_status_check CHECK (((status)::text = ANY (ARRAY['PENDING'::text, 'ACCEPTED'::text, 'REJECTED'::text, 'WITHDRAWN'::text])))
 );
 
 
@@ -643,8 +688,8 @@ CREATE TABLE public.coach_certifications (
     rejection_reason character varying(300),
     uploaded_at timestamp without time zone DEFAULT now() NOT NULL,
     kind character varying(20) DEFAULT 'TRAINING'::character varying NOT NULL,
-    CONSTRAINT chk_coach_certifications_kind CHECK (((kind)::text = ANY ((ARRAY['TRAINING'::character varying, 'NUTRITION'::character varying])::text[]))),
-    CONSTRAINT coach_certifications_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying])::text[])))
+    CONSTRAINT chk_coach_certifications_kind CHECK (((kind)::text = ANY (ARRAY[('TRAINING'::character varying)::text, ('NUTRITION'::character varying)::text]))),
+    CONSTRAINT coach_certifications_status_check CHECK (((status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('APPROVED'::character varying)::text, ('REJECTED'::character varying)::text])))
 );
 
 
@@ -715,11 +760,11 @@ CREATE TABLE public.coach_packages (
     price numeric(10,2) NOT NULL,
     is_active boolean DEFAULT true NOT NULL,
     created_at timestamp without time zone NOT NULL,
-    delivery_mode character varying(12) DEFAULT 'IN_PERSON'::character varying NOT NULL,
     includes_diet_plan boolean DEFAULT false NOT NULL,
-    CONSTRAINT ck_coach_packages_delivery_mode CHECK (((delivery_mode)::text = ANY ((ARRAY['IN_PERSON'::character varying, 'ONLINE'::character varying, 'BOTH'::character varying])::text[]))),
+    delivery_mode character varying(12) DEFAULT 'IN_PERSON'::character varying NOT NULL,
     CONSTRAINT chk_coach_packages_type_fields CHECK (((((package_type)::text = 'SESSION_COUNT'::text) AND (session_count IS NOT NULL) AND (duration_days IS NULL)) OR (((package_type)::text = 'TIME_BASED'::text) AND (duration_days IS NOT NULL) AND (session_count IS NULL)))),
-    CONSTRAINT coach_packages_package_type_check CHECK (((package_type)::text = ANY ((ARRAY['SESSION_COUNT'::character varying, 'TIME_BASED'::character varying])::text[])))
+    CONSTRAINT ck_coach_packages_delivery_mode CHECK (((delivery_mode)::text = ANY ((ARRAY['IN_PERSON'::character varying, 'ONLINE'::character varying, 'BOTH'::character varying])::text[]))),
+    CONSTRAINT coach_packages_package_type_check CHECK (((package_type)::text = ANY (ARRAY[('SESSION_COUNT'::character varying)::text, ('TIME_BASED'::character varying)::text])))
 );
 
 
@@ -805,7 +850,7 @@ CREATE TABLE public.coach_profiles (
     flagged_for_review boolean DEFAULT false NOT NULL,
     allow_client_workout_logging boolean DEFAULT false NOT NULL,
     photo_image text,
-    CONSTRAINT coach_profiles_approval_status_check CHECK (((approval_status)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying])::text[]))),
+    CONSTRAINT coach_profiles_approval_status_check CHECK (((approval_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('APPROVED'::character varying)::text, ('REJECTED'::character varying)::text]))),
     CONSTRAINT coach_profiles_experience_years_check CHECK ((experience_years >= 0)),
     CONSTRAINT coach_profiles_gym_revenue_share_percentage_check CHECK (((gym_revenue_share_percentage >= (0)::numeric) AND (gym_revenue_share_percentage <= (100)::numeric)))
 );
@@ -941,8 +986,8 @@ CREATE TABLE public.diet_food_items (
     fat_grams numeric(6,2),
     notes character varying(500),
     order_index integer DEFAULT 0 NOT NULL,
-    CONSTRAINT chk_diet_food_items_meal CHECK (((meal_type)::text = ANY ((ARRAY['BREAKFAST'::character varying, 'LUNCH'::character varying, 'DINNER'::character varying, 'SNACK'::character varying])::text[]))),
-    CONSTRAINT chk_diet_food_items_unit CHECK (((portion_unit IS NULL) OR ((portion_unit)::text = ANY ((ARRAY['GRAM'::character varying, 'ML'::character varying, 'PIECE'::character varying, 'SERVING'::character varying, 'CUP'::character varying, 'TBSP'::character varying, 'TSP'::character varying, 'OZ'::character varying])::text[]))))
+    CONSTRAINT chk_diet_food_items_meal CHECK (((meal_type)::text = ANY (ARRAY[('BREAKFAST'::character varying)::text, ('LUNCH'::character varying)::text, ('DINNER'::character varying)::text, ('SNACK'::character varying)::text]))),
+    CONSTRAINT chk_diet_food_items_unit CHECK (((portion_unit IS NULL) OR ((portion_unit)::text = ANY (ARRAY[('GRAM'::character varying)::text, ('ML'::character varying)::text, ('PIECE'::character varying)::text, ('SERVING'::character varying)::text, ('CUP'::character varying)::text, ('TBSP'::character varying)::text, ('TSP'::character varying)::text, ('OZ'::character varying)::text]))))
 );
 
 
@@ -980,7 +1025,7 @@ CREATE TABLE public.diet_plan_requests (
     decline_reason character varying(300),
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     responded_at timestamp without time zone,
-    CONSTRAINT chk_diet_plan_requests_status CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'FULFILLED'::character varying, 'DECLINED'::character varying])::text[])))
+    CONSTRAINT chk_diet_plan_requests_status CHECK (((status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('FULFILLED'::character varying)::text, ('DECLINED'::character varying)::text])))
 );
 
 
@@ -1020,7 +1065,7 @@ CREATE TABLE public.diet_plans (
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     updated_at timestamp without time zone,
     CONSTRAINT chk_diet_plans_coach_shape CHECK (((((source)::text = 'COACH'::text) AND (coach_profile_id IS NOT NULL)) OR (((source)::text = 'CLIENT'::text) AND (coach_profile_id IS NULL)))),
-    CONSTRAINT chk_diet_plans_source CHECK (((source)::text = ANY ((ARRAY['COACH'::character varying, 'CLIENT'::character varying])::text[])))
+    CONSTRAINT chk_diet_plans_source CHECK (((source)::text = ANY (ARRAY[('COACH'::character varying)::text, ('CLIENT'::character varying)::text])))
 );
 
 
@@ -1061,8 +1106,8 @@ CREATE TABLE public.diet_template_items (
     fat_grams numeric(6,2),
     notes character varying(500),
     order_index integer DEFAULT 0 NOT NULL,
-    CONSTRAINT chk_diet_template_items_meal CHECK (((meal_type)::text = ANY ((ARRAY['BREAKFAST'::character varying, 'LUNCH'::character varying, 'DINNER'::character varying, 'SNACK'::character varying])::text[]))),
-    CONSTRAINT chk_diet_template_items_unit CHECK (((portion_unit IS NULL) OR ((portion_unit)::text = ANY ((ARRAY['GRAM'::character varying, 'ML'::character varying, 'PIECE'::character varying, 'SERVING'::character varying, 'CUP'::character varying, 'TBSP'::character varying, 'TSP'::character varying, 'OZ'::character varying])::text[]))))
+    CONSTRAINT chk_diet_template_items_meal CHECK (((meal_type)::text = ANY (ARRAY[('BREAKFAST'::character varying)::text, ('LUNCH'::character varying)::text, ('DINNER'::character varying)::text, ('SNACK'::character varying)::text]))),
+    CONSTRAINT chk_diet_template_items_unit CHECK (((portion_unit IS NULL) OR ((portion_unit)::text = ANY (ARRAY[('GRAM'::character varying)::text, ('ML'::character varying)::text, ('PIECE'::character varying)::text, ('SERVING'::character varying)::text, ('CUP'::character varying)::text, ('TBSP'::character varying)::text, ('TSP'::character varying)::text, ('OZ'::character varying)::text]))))
 );
 
 
@@ -1157,7 +1202,7 @@ CASE
 END) = 1)),
     CONSTRAINT ck_disputes_refund_amounts CHECK ((((refund_amount IS NULL) OR (refund_amount >= (0)::numeric)) AND ((paid_amount IS NULL) OR (paid_amount >= (0)::numeric)))),
     CONSTRAINT ck_disputes_refund_percentage CHECK (((refund_percentage IS NULL) OR ((refund_percentage > (0)::numeric) AND (refund_percentage <= (100)::numeric)))),
-    CONSTRAINT disputes_status_check CHECK (((status)::text = ANY ((ARRAY['OPEN'::character varying, 'RESOLVED'::character varying, 'REJECTED'::character varying])::text[])))
+    CONSTRAINT disputes_status_check CHECK (((status)::text = ANY (ARRAY[('OPEN'::character varying)::text, ('RESOLVED'::character varying)::text, ('REJECTED'::character varying)::text])))
 );
 
 
@@ -1216,6 +1261,63 @@ ALTER SEQUENCE public.exercises_id_seq OWNED BY public.exercises.id;
 
 
 --
+-- Name: financial_transactions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.financial_transactions (
+    id bigint NOT NULL,
+    type character varying(20) NOT NULL,
+    status character varying(20) DEFAULT 'COMPLETED'::character varying NOT NULL,
+    source_type character varying(12) NOT NULL,
+    amount numeric(10,2) NOT NULL,
+    coach_amount numeric(10,2),
+    gym_amount numeric(10,2),
+    currency character varying(3) DEFAULT 'EGP'::character varying NOT NULL,
+    reason character varying(40) NOT NULL,
+    payment_method character varying(10),
+    settlement_status character varying(12),
+    payment_id bigint,
+    booking_id bigint,
+    class_registration_id bigint,
+    client_package_id bigint,
+    client_membership_id bigint,
+    client_profile_id bigint,
+    coach_profile_id bigint,
+    gym_id bigint,
+    initiated_by_user_id bigint,
+    reference character varying(40) NOT NULL,
+    payment_reference character varying(100),
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    completed_at timestamp without time zone,
+    CONSTRAINT chk_ft_amount CHECK ((amount > (0)::numeric)),
+    CONSTRAINT chk_ft_has_source CHECK (((payment_id IS NOT NULL) OR (client_membership_id IS NOT NULL) OR (booking_id IS NOT NULL) OR (class_registration_id IS NOT NULL) OR (client_package_id IS NOT NULL))),
+    CONSTRAINT chk_ft_payout_recipient CHECK (((((type)::text <> 'COACH_PAYOUT'::text) OR (coach_profile_id IS NOT NULL)) AND (((type)::text <> 'GYM_PAYOUT'::text) OR (gym_id IS NOT NULL)))),
+    CONSTRAINT chk_ft_source CHECK (((source_type)::text = ANY ((ARRAY['BOOKING'::character varying, 'CLASS'::character varying, 'PACKAGE'::character varying, 'MEMBERSHIP'::character varying])::text[]))),
+    CONSTRAINT chk_ft_status CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'COMPLETED'::character varying, 'FAILED'::character varying, 'REFUNDED'::character varying])::text[]))),
+    CONSTRAINT chk_ft_type CHECK (((type)::text = ANY ((ARRAY['CLIENT_PAYMENT'::character varying, 'COACH_PAYOUT'::character varying, 'GYM_PAYOUT'::character varying, 'CLIENT_REFUND'::character varying])::text[])))
+);
+
+
+--
+-- Name: financial_transactions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.financial_transactions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: financial_transactions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.financial_transactions_id_seq OWNED BY public.financial_transactions.id;
+
+
+--
 -- Name: fitness_connections; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1269,8 +1371,8 @@ CREATE TABLE public.grocery_items (
     notes character varying(500),
     purchased boolean DEFAULT false NOT NULL,
     order_index integer DEFAULT 0 NOT NULL,
-    CONSTRAINT chk_grocery_items_category CHECK (((category)::text = ANY ((ARRAY['PRODUCE'::character varying, 'DAIRY'::character varying, 'PROTEIN'::character varying, 'BAKERY'::character varying, 'GRAINS'::character varying, 'PANTRY'::character varying, 'FROZEN'::character varying, 'BEVERAGES'::character varying, 'SUPPLEMENTS'::character varying, 'OTHER'::character varying])::text[]))),
-    CONSTRAINT chk_grocery_items_unit CHECK (((unit IS NULL) OR ((unit)::text = ANY ((ARRAY['GRAM'::character varying, 'ML'::character varying, 'PIECE'::character varying, 'SERVING'::character varying, 'CUP'::character varying, 'TBSP'::character varying, 'TSP'::character varying, 'OZ'::character varying])::text[]))))
+    CONSTRAINT chk_grocery_items_category CHECK (((category)::text = ANY (ARRAY[('PRODUCE'::character varying)::text, ('DAIRY'::character varying)::text, ('PROTEIN'::character varying)::text, ('BAKERY'::character varying)::text, ('GRAINS'::character varying)::text, ('PANTRY'::character varying)::text, ('FROZEN'::character varying)::text, ('BEVERAGES'::character varying)::text, ('SUPPLEMENTS'::character varying)::text, ('OTHER'::character varying)::text]))),
+    CONSTRAINT chk_grocery_items_unit CHECK (((unit IS NULL) OR ((unit)::text = ANY (ARRAY[('GRAM'::character varying)::text, ('ML'::character varying)::text, ('PIECE'::character varying)::text, ('SERVING'::character varying)::text, ('CUP'::character varying)::text, ('TBSP'::character varying)::text, ('TSP'::character varying)::text, ('OZ'::character varying)::text]))))
 );
 
 
@@ -1308,7 +1410,7 @@ CREATE TABLE public.grocery_list_requests (
     decline_reason character varying(300),
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     responded_at timestamp without time zone,
-    CONSTRAINT chk_grocery_list_requests_status CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'FULFILLED'::character varying, 'DECLINED'::character varying])::text[])))
+    CONSTRAINT chk_grocery_list_requests_status CHECK (((status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('FULFILLED'::character varying)::text, ('DECLINED'::character varying)::text])))
 );
 
 
@@ -1348,7 +1450,7 @@ CREATE TABLE public.grocery_lists (
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     updated_at timestamp without time zone,
     CONSTRAINT chk_grocery_lists_coach_shape CHECK (((((source)::text = 'COACH'::text) AND (coach_profile_id IS NOT NULL)) OR (((source)::text = 'CLIENT'::text) AND (coach_profile_id IS NULL)))),
-    CONSTRAINT chk_grocery_lists_source CHECK (((source)::text = ANY ((ARRAY['COACH'::character varying, 'CLIENT'::character varying])::text[])))
+    CONSTRAINT chk_grocery_lists_source CHECK (((source)::text = ANY (ARRAY[('COACH'::character varying)::text, ('CLIENT'::character varying)::text])))
 );
 
 
@@ -1385,8 +1487,8 @@ CREATE TABLE public.grocery_template_items (
     unit character varying(10),
     notes character varying(500),
     order_index integer DEFAULT 0 NOT NULL,
-    CONSTRAINT chk_grocery_template_items_category CHECK (((category)::text = ANY ((ARRAY['PRODUCE'::character varying, 'DAIRY'::character varying, 'PROTEIN'::character varying, 'BAKERY'::character varying, 'GRAINS'::character varying, 'PANTRY'::character varying, 'FROZEN'::character varying, 'BEVERAGES'::character varying, 'SUPPLEMENTS'::character varying, 'OTHER'::character varying])::text[]))),
-    CONSTRAINT chk_grocery_template_items_unit CHECK (((unit IS NULL) OR ((unit)::text = ANY ((ARRAY['GRAM'::character varying, 'ML'::character varying, 'PIECE'::character varying, 'SERVING'::character varying, 'CUP'::character varying, 'TBSP'::character varying, 'TSP'::character varying, 'OZ'::character varying])::text[]))))
+    CONSTRAINT chk_grocery_template_items_category CHECK (((category)::text = ANY (ARRAY[('PRODUCE'::character varying)::text, ('DAIRY'::character varying)::text, ('PROTEIN'::character varying)::text, ('BAKERY'::character varying)::text, ('GRAINS'::character varying)::text, ('PANTRY'::character varying)::text, ('FROZEN'::character varying)::text, ('BEVERAGES'::character varying)::text, ('SUPPLEMENTS'::character varying)::text, ('OTHER'::character varying)::text]))),
+    CONSTRAINT chk_grocery_template_items_unit CHECK (((unit IS NULL) OR ((unit)::text = ANY (ARRAY[('GRAM'::character varying)::text, ('ML'::character varying)::text, ('PIECE'::character varying)::text, ('SERVING'::character varying)::text, ('CUP'::character varying)::text, ('TBSP'::character varying)::text, ('TSP'::character varying)::text, ('OZ'::character varying)::text]))))
 );
 
 
@@ -1451,7 +1553,7 @@ CREATE TABLE public.gym_area_links (
     to_area_id bigint NOT NULL,
     direction character varying(20) NOT NULL,
     created_at timestamp without time zone DEFAULT now(),
-    CONSTRAINT gym_area_links_direction_check CHECK (((direction)::text = ANY ((ARRAY['FORWARD'::character varying, 'RIGHT'::character varying, 'BACK'::character varying, 'LEFT'::character varying])::text[]))),
+    CONSTRAINT gym_area_links_direction_check CHECK (((direction)::text = ANY (ARRAY[('FORWARD'::character varying)::text, ('RIGHT'::character varying)::text, ('BACK'::character varying)::text, ('LEFT'::character varying)::text]))),
     CONSTRAINT gym_area_links_no_self_link CHECK ((from_area_id <> to_area_id))
 );
 
@@ -1524,7 +1626,7 @@ CREATE TABLE public.gym_invitations (
     sent_at timestamp without time zone DEFAULT now() NOT NULL,
     responded_at timestamp without time zone,
     withdrawn_by_suspension boolean DEFAULT false NOT NULL,
-    CONSTRAINT gym_invitations_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'ACCEPTED'::character varying, 'DECLINED'::character varying, 'WITHDRAWN'::character varying])::text[])))
+    CONSTRAINT gym_invitations_status_check CHECK (((status)::text = ANY (ARRAY['PENDING'::text, 'ACCEPTED'::text, 'DECLINED'::text, 'WITHDRAWN'::text])))
 );
 
 
@@ -1562,7 +1664,7 @@ CREATE TABLE public.gym_positions (
     required_count integer DEFAULT 1 NOT NULL,
     closed_by_suspension boolean DEFAULT false NOT NULL,
     CONSTRAINT gym_positions_required_count_check CHECK ((required_count >= 1)),
-    CONSTRAINT gym_positions_status_check CHECK (((status)::text = ANY ((ARRAY['OPEN'::character varying, 'CLOSED'::character varying])::text[])))
+    CONSTRAINT gym_positions_status_check CHECK (((status)::text = ANY (ARRAY[('OPEN'::character varying)::text, ('CLOSED'::character varying)::text])))
 );
 
 
@@ -1639,65 +1741,6 @@ CREATE TABLE public.gym_session_pricing (
 -- Name: gyms; Type: TABLE; Schema: public; Owner: -
 --
 
---
--- phase_an — see db/phase_an_idempotency_keys.sql for why this exists.
---
-
-CREATE TABLE public.idempotency_keys (
-    id bigint NOT NULL,
-    idempotency_key character varying(200) NOT NULL,
-    user_id bigint NOT NULL,
-    endpoint character varying(200) NOT NULL,
-    request_fingerprint character(64) NOT NULL,
-    state character varying(20) DEFAULT 'IN_PROGRESS'::character varying NOT NULL,
-    response_status integer,
-    response_body text,
-    created_at timestamp without time zone DEFAULT now() NOT NULL,
-    completed_at timestamp without time zone,
-    CONSTRAINT ck_idempotency_state CHECK (((state)::text = ANY ((ARRAY['IN_PROGRESS'::character varying, 'COMPLETED'::character varying])::text[])))
-);
-
-
-CREATE SEQUENCE public.idempotency_keys_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
-ALTER SEQUENCE public.idempotency_keys_id_seq OWNED BY public.idempotency_keys.id;
-
-
---
--- phase_ao — see db/phase_ao_provider_events.sql, including why this is not
--- part of idempotency_keys.
---
-
-CREATE TABLE public.provider_events (
-    id bigint NOT NULL,
-    provider character varying(40) NOT NULL,
-    event_id character varying(200) NOT NULL,
-    provider_reference character varying(200),
-    payload_sha256 character(64) NOT NULL,
-    outcome character varying(32) NOT NULL,
-    detail character varying(500),
-    received_at timestamp without time zone DEFAULT now() NOT NULL,
-    CONSTRAINT ck_provider_events_outcome CHECK (((outcome)::text = ANY ((ARRAY['PROCESSED'::character varying, 'IGNORED_NOT_PAID'::character varying, 'REJECTED_NO_MATCH'::character varying, 'REJECTED_AMOUNT'::character varying])::text[])))
-);
-
-
-CREATE SEQUENCE public.provider_events_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
-ALTER SEQUENCE public.provider_events_id_seq OWNED BY public.provider_events.id;
-
-
 CREATE TABLE public.gyms (
     id bigint NOT NULL,
     manager_user_id bigint NOT NULL,
@@ -1722,7 +1765,7 @@ CREATE TABLE public.gyms (
     auto_assign_coaches boolean DEFAULT true NOT NULL,
     credit_balance numeric(10,2) DEFAULT 0 NOT NULL,
     cover_image text,
-    CONSTRAINT gyms_approval_status_check CHECK (((approval_status)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying])::text[])))
+    CONSTRAINT gyms_approval_status_check CHECK (((approval_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('APPROVED'::character varying)::text, ('REJECTED'::character varying)::text])))
 );
 
 
@@ -1791,7 +1834,7 @@ CREATE TABLE public.health_metrics (
     fitness_goal character varying(200),
     activity_level character varying(30),
     medical_info character varying(1000),
-    CONSTRAINT health_metrics_activity_level_check CHECK (((activity_level)::text = ANY ((ARRAY['SEDENTARY'::character varying, 'LIGHTLY_ACTIVE'::character varying, 'MODERATELY_ACTIVE'::character varying, 'VERY_ACTIVE'::character varying, 'EXTRA_ACTIVE'::character varying])::text[])))
+    CONSTRAINT health_metrics_activity_level_check CHECK (((activity_level)::text = ANY (ARRAY[('SEDENTARY'::character varying)::text, ('LIGHTLY_ACTIVE'::character varying)::text, ('MODERATELY_ACTIVE'::character varying)::text, ('VERY_ACTIVE'::character varying)::text, ('EXTRA_ACTIVE'::character varying)::text])))
 );
 
 
@@ -1827,8 +1870,8 @@ CREATE TABLE public.health_notes (
     pdf_attachment text,
     pdf_status character varying(10) DEFAULT 'PENDING'::character varying NOT NULL,
     pdf_rejection character varying(300),
-    CONSTRAINT health_notes_note_type_check CHECK (((note_type)::text = ANY ((ARRAY['INJURY'::character varying, 'MEDICAL'::character varying])::text[]))),
-    CONSTRAINT health_notes_pdf_status_check CHECK (((pdf_status)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying])::text[])))
+    CONSTRAINT health_notes_note_type_check CHECK (((note_type)::text = ANY (ARRAY[('INJURY'::character varying)::text, ('MEDICAL'::character varying)::text]))),
+    CONSTRAINT health_notes_pdf_status_check CHECK (((pdf_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('APPROVED'::character varying)::text, ('REJECTED'::character varying)::text])))
 );
 
 
@@ -1859,6 +1902,44 @@ CREATE TABLE public.hero_slides (
     slot character varying(20) NOT NULL,
     image text
 );
+
+
+--
+-- Name: idempotency_keys; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.idempotency_keys (
+    id bigint NOT NULL,
+    idempotency_key character varying(200) NOT NULL,
+    user_id bigint NOT NULL,
+    endpoint character varying(200) NOT NULL,
+    request_fingerprint character(64) NOT NULL,
+    state character varying(20) DEFAULT 'IN_PROGRESS'::character varying NOT NULL,
+    response_status integer,
+    response_body text,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    completed_at timestamp without time zone,
+    CONSTRAINT ck_idempotency_state CHECK (((state)::text = ANY ((ARRAY['IN_PROGRESS'::character varying, 'COMPLETED'::character varying])::text[])))
+);
+
+
+--
+-- Name: idempotency_keys_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.idempotency_keys_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: idempotency_keys_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.idempotency_keys_id_seq OWNED BY public.idempotency_keys.id;
 
 
 --
@@ -1944,7 +2025,7 @@ CREATE TABLE public.loyalty_perks (
     is_active boolean DEFAULT true NOT NULL,
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     CONSTRAINT loyalty_perks_check CHECK (((((scope)::text = 'PLATFORM'::text) AND (coach_profile_id IS NULL) AND (gym_id IS NULL)) OR (((scope)::text = 'COACH'::text) AND (coach_profile_id IS NOT NULL) AND (gym_id IS NULL)) OR (((scope)::text = 'GYM'::text) AND (gym_id IS NOT NULL) AND (coach_profile_id IS NULL)))),
-    CONSTRAINT loyalty_perks_scope_check CHECK (((scope)::text = ANY ((ARRAY['PLATFORM'::character varying, 'COACH'::character varying, 'GYM'::character varying])::text[])))
+    CONSTRAINT loyalty_perks_scope_check CHECK (((scope)::text = ANY (ARRAY[('PLATFORM'::character varying)::text, ('COACH'::character varying)::text, ('GYM'::character varying)::text])))
 );
 
 
@@ -2120,7 +2201,7 @@ CREATE TABLE public.package_cancellation_decisions (
     decision character varying(10),
     decided_at timestamp without time zone,
     created_at timestamp without time zone NOT NULL,
-    CONSTRAINT package_cancellation_decisions_decision_check CHECK (((decision)::text = ANY ((ARRAY['RETURN'::character varying, 'CONSUME'::character varying])::text[])))
+    CONSTRAINT package_cancellation_decisions_decision_check CHECK (((decision)::text = ANY (ARRAY[('RETURN'::character varying)::text, ('CONSUME'::character varying)::text])))
 );
 
 
@@ -2177,6 +2258,46 @@ CREATE SEQUENCE public.package_ratings_id_seq
 --
 
 ALTER SEQUENCE public.package_ratings_id_seq OWNED BY public.package_ratings.id;
+
+
+--
+-- Name: package_visits; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.package_visits (
+    id bigint NOT NULL,
+    client_package_id bigint NOT NULL,
+    coach_profile_id bigint,
+    qr_credential_id bigint,
+    scanned_by_user_id bigint,
+    status character varying(12) NOT NULL,
+    attended_at timestamp without time zone NOT NULL,
+    completed_at timestamp without time zone,
+    completed_by_user_id bigint,
+    cancelled_at timestamp without time zone,
+    session_used boolean DEFAULT false NOT NULL,
+    points_awarded integer DEFAULT 0 NOT NULL,
+    CONSTRAINT chk_package_visits_status CHECK (((status)::text = ANY ((ARRAY['ATTENDED'::character varying, 'COMPLETED'::character varying, 'CANCELLED'::character varying])::text[])))
+);
+
+
+--
+-- Name: package_visits_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.package_visits_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: package_visits_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.package_visits_id_seq OWNED BY public.package_visits.id;
 
 
 --
@@ -2238,13 +2359,13 @@ CREATE TABLE public.payments (
     coach_released_at timestamp without time zone,
     gym_released_at timestamp without time zone,
     CONSTRAINT chk_payments_coach_payout_amount CHECK ((coach_payout_amount >= (0)::numeric)),
-    CONSTRAINT chk_payments_payer_type CHECK (((payer_type)::text = ANY ((ARRAY['CLIENT'::character varying, 'COACH'::character varying, 'GYM'::character varying])::text[]))),
-    CONSTRAINT chk_payments_purpose CHECK (((purpose)::text = ANY ((ARRAY['BOOKING'::character varying, 'PENALTY'::character varying, 'PACKAGE'::character varying, 'CLASS'::character varying])::text[]))),
+    CONSTRAINT chk_payments_payer_type CHECK (((payer_type)::text = ANY (ARRAY[('CLIENT'::character varying)::text, ('COACH'::character varying)::text, ('GYM'::character varying)::text]))),
+    CONSTRAINT chk_payments_purpose CHECK (((purpose)::text = ANY (ARRAY[('BOOKING'::character varying)::text, ('PENALTY'::character varying)::text, ('PACKAGE'::character varying)::text, ('CLASS'::character varying)::text]))),
     CONSTRAINT chk_payments_shape CHECK (((((purpose)::text = 'BOOKING'::text) AND (booking_id IS NOT NULL) AND (client_profile_id IS NOT NULL)) OR (((purpose)::text = 'PACKAGE'::text) AND (client_package_id IS NOT NULL) AND (client_profile_id IS NOT NULL)) OR (((purpose)::text = 'CLASS'::text) AND (class_registration_id IS NOT NULL) AND (client_profile_id IS NOT NULL)) OR (((purpose)::text = 'PENALTY'::text) AND ((((payer_type)::text = 'CLIENT'::text) AND (client_profile_id IS NOT NULL)) OR (((payer_type)::text = 'COACH'::text) AND (coach_profile_id IS NOT NULL)) OR (((payer_type)::text = 'GYM'::text) AND (gym_id IS NOT NULL)))))),
-    CONSTRAINT ck_payments_settlement_status CHECK (((settlement_status)::text = ANY ((ARRAY['HELD'::character varying, 'RELEASED'::character varying])::text[]))),
+    CONSTRAINT ck_payments_settlement_status CHECK (((settlement_status)::text = ANY (ARRAY[('HELD'::character varying)::text, ('RELEASED'::character varying)::text]))),
     CONSTRAINT payments_amount_check CHECK ((amount >= (0)::numeric)),
     CONSTRAINT payments_gym_payout_amount_check CHECK ((gym_payout_amount >= (0)::numeric)),
-    CONSTRAINT payments_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'COMPLETED'::character varying, 'FAILED'::character varying, 'REFUNDED'::character varying])::text[])))
+    CONSTRAINT payments_status_check CHECK (((status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('COMPLETED'::character varying)::text, ('FAILED'::character varying)::text, ('REFUNDED'::character varying)::text])))
 );
 
 
@@ -2282,7 +2403,7 @@ CREATE TABLE public.penalty_appeals (
     reversed_amount numeric(10,2),
     submitted_at timestamp without time zone DEFAULT now() NOT NULL,
     responded_at timestamp without time zone,
-    CONSTRAINT penalty_appeals_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying])::text[])))
+    CONSTRAINT penalty_appeals_status_check CHECK (((status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('APPROVED'::character varying)::text, ('REJECTED'::character varying)::text])))
 );
 
 
@@ -2383,7 +2504,7 @@ CREATE TABLE public.promo_code_redemptions (
     cancelled_at timestamp without time zone,
     use_returned boolean DEFAULT false NOT NULL,
     CONSTRAINT ck_promo_redemptions_returned_when_cancelled CHECK (((NOT use_returned) OR (cancelled_at IS NOT NULL))),
-    CONSTRAINT promo_code_redemptions_context_type_check CHECK (((context_type)::text = ANY ((ARRAY['BOOKING'::character varying, 'CLASS'::character varying, 'MEMBERSHIP'::character varying, 'PACKAGE'::character varying])::text[])))
+    CONSTRAINT promo_code_redemptions_context_type_check CHECK (((context_type)::text = ANY (ARRAY[('BOOKING'::character varying)::text, ('CLASS'::character varying)::text, ('MEMBERSHIP'::character varying)::text, ('PACKAGE'::character varying)::text])))
 );
 
 
@@ -2425,10 +2546,10 @@ CREATE TABLE public.promo_codes (
     single_use boolean DEFAULT false NOT NULL,
     max_redemptions integer,
     max_per_client integer DEFAULT 1,
+    CONSTRAINT chk_promo_codes_scope_fields CHECK (((((scope)::text = ANY (ARRAY['PLATFORM'::text, 'CLIENT_LIST'::text])) AND (coach_profile_id IS NULL) AND (gym_id IS NULL) AND (owner_client_profile_id IS NULL)) OR (((scope)::text = 'COACH'::text) AND (coach_profile_id IS NOT NULL) AND (gym_id IS NULL) AND (owner_client_profile_id IS NULL)) OR (((scope)::text = 'GYM'::text) AND (gym_id IS NOT NULL) AND (coach_profile_id IS NULL) AND (owner_client_profile_id IS NULL)) OR (((scope)::text = 'CLIENT'::text) AND (owner_client_profile_id IS NOT NULL) AND (coach_profile_id IS NULL) AND (gym_id IS NULL)))),
     CONSTRAINT ck_promo_codes_max_per_client CHECK (((max_per_client IS NULL) OR (max_per_client > 0))),
     CONSTRAINT ck_promo_codes_max_redemptions CHECK (((max_redemptions IS NULL) OR (max_redemptions > 0))),
-    CONSTRAINT chk_promo_codes_scope_fields CHECK (((((scope)::text = ANY (ARRAY['PLATFORM'::text, 'CLIENT_LIST'::text])) AND (coach_profile_id IS NULL) AND (gym_id IS NULL) AND (owner_client_profile_id IS NULL)) OR (((scope)::text = 'COACH'::text) AND (coach_profile_id IS NOT NULL) AND (gym_id IS NULL) AND (owner_client_profile_id IS NULL)) OR (((scope)::text = 'GYM'::text) AND (gym_id IS NOT NULL) AND (coach_profile_id IS NULL) AND (owner_client_profile_id IS NULL)) OR (((scope)::text = 'CLIENT'::text) AND (owner_client_profile_id IS NOT NULL) AND (coach_profile_id IS NULL) AND (gym_id IS NULL)))),
-    CONSTRAINT promo_codes_discount_type_check CHECK (((discount_type)::text = ANY ((ARRAY['PERCENTAGE'::character varying, 'FIXED_AMOUNT'::character varying])::text[]))),
+    CONSTRAINT promo_codes_discount_type_check CHECK (((discount_type)::text = ANY (ARRAY[('PERCENTAGE'::character varying)::text, ('FIXED_AMOUNT'::character varying)::text]))),
     CONSTRAINT promo_codes_scope_check CHECK (((scope)::text = ANY (ARRAY['PLATFORM'::text, 'COACH'::text, 'GYM'::text, 'CLIENT'::text, 'CLIENT_LIST'::text])))
 );
 
@@ -2450,6 +2571,42 @@ CREATE SEQUENCE public.promo_codes_id_seq
 --
 
 ALTER SEQUENCE public.promo_codes_id_seq OWNED BY public.promo_codes.id;
+
+
+--
+-- Name: provider_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.provider_events (
+    id bigint NOT NULL,
+    provider character varying(40) NOT NULL,
+    event_id character varying(200) NOT NULL,
+    provider_reference character varying(200),
+    payload_sha256 character(64) NOT NULL,
+    outcome character varying(32) NOT NULL,
+    detail character varying(500),
+    received_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_provider_events_outcome CHECK (((outcome)::text = ANY ((ARRAY['PROCESSED'::character varying, 'IGNORED_NOT_PAID'::character varying, 'REJECTED_NO_MATCH'::character varying, 'REJECTED_AMOUNT'::character varying])::text[])))
+);
+
+
+--
+-- Name: provider_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.provider_events_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: provider_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.provider_events_id_seq OWNED BY public.provider_events.id;
 
 
 --
@@ -2481,7 +2638,7 @@ CREATE TABLE public.qr_credentials (
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     version integer DEFAULT 0 NOT NULL,
     auth_session_id bigint,
-    CONSTRAINT ck_qr_mode CHECK (((settlement_mode)::text = ANY ((ARRAY['RELEASE_HELD'::character varying, 'CONFIRM_CASH'::character varying])::text[]))),
+    CONSTRAINT ck_qr_mode CHECK (((settlement_mode)::text = ANY (ARRAY[('RELEASE_HELD'::character varying)::text, ('CONFIRM_CASH'::character varying)::text]))),
     CONSTRAINT ck_qr_one_subject CHECK (((((
 CASE
     WHEN (booking_id IS NOT NULL) THEN 1
@@ -2499,8 +2656,8 @@ CASE
     WHEN (client_membership_id IS NOT NULL) THEN 1
     ELSE 0
 END) = 1)),
-    CONSTRAINT ck_qr_purpose CHECK (((purpose)::text = ANY ((ARRAY['SESSION'::character varying, 'CLASS'::character varying, 'PACKAGE'::character varying, 'MEMBERSHIP'::character varying])::text[]))),
-    CONSTRAINT ck_qr_status CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'USED'::character varying, 'REVOKED'::character varying])::text[])))
+    CONSTRAINT ck_qr_purpose CHECK (((purpose)::text = ANY (ARRAY[('SESSION'::character varying)::text, ('CLASS'::character varying)::text, ('PACKAGE'::character varying)::text, ('MEMBERSHIP'::character varying)::text]))),
+    CONSTRAINT ck_qr_status CHECK (((status)::text = ANY (ARRAY[('ACTIVE'::character varying)::text, ('USED'::character varying)::text, ('REVOKED'::character varying)::text])))
 );
 
 
@@ -2574,8 +2731,8 @@ CREATE TABLE public.reschedule_requests (
     status character varying(10) DEFAULT 'PENDING'::character varying NOT NULL,
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     responded_at timestamp without time zone,
-    CONSTRAINT reschedule_requests_requested_by_check CHECK (((requested_by)::text = ANY ((ARRAY['CLIENT'::character varying, 'COACH'::character varying])::text[]))),
-    CONSTRAINT reschedule_requests_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying])::text[])))
+    CONSTRAINT reschedule_requests_requested_by_check CHECK (((requested_by)::text = ANY (ARRAY[('CLIENT'::character varying)::text, ('COACH'::character varying)::text]))),
+    CONSTRAINT reschedule_requests_status_check CHECK (((status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('APPROVED'::character varying)::text, ('REJECTED'::character varying)::text])))
 );
 
 
@@ -2671,7 +2828,7 @@ CREATE TABLE public.session_types (
     name character varying(100) NOT NULL,
     category character varying(10) NOT NULL,
     is_active boolean DEFAULT true NOT NULL,
-    CONSTRAINT session_types_category_check CHECK (((category)::text = ANY ((ARRAY['COACH'::character varying, 'GYM'::character varying])::text[])))
+    CONSTRAINT session_types_category_check CHECK (((category)::text = ANY (ARRAY[('COACH'::character varying)::text, ('GYM'::character varying)::text])))
 );
 
 
@@ -2782,9 +2939,9 @@ CREATE TABLE public.users (
     auto_suspended boolean DEFAULT false NOT NULL,
     report_count integer DEFAULT 0 NOT NULL,
     suspended_at timestamp without time zone,
-    CONSTRAINT users_gender_check CHECK (((gender)::text = ANY ((ARRAY['male'::character varying, 'female'::character varying])::text[]))),
-    CONSTRAINT users_role_check CHECK (((role)::text = ANY ((ARRAY['CLIENT'::character varying, 'COACH'::character varying, 'GYM_MANAGER'::character varying, 'ADMIN'::character varying])::text[]))),
-    CONSTRAINT users_status_check CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'SUSPENDED'::character varying])::text[])))
+    CONSTRAINT users_gender_check CHECK (((gender)::text = ANY (ARRAY[('male'::character varying)::text, ('female'::character varying)::text]))),
+    CONSTRAINT users_role_check CHECK (((role)::text = ANY (ARRAY[('CLIENT'::character varying)::text, ('COACH'::character varying)::text, ('GYM_MANAGER'::character varying)::text, ('ADMIN'::character varying)::text]))),
+    CONSTRAINT users_status_check CHECK (((status)::text = ANY (ARRAY[('ACTIVE'::character varying)::text, ('SUSPENDED'::character varying)::text])))
 );
 
 
@@ -2855,10 +3012,10 @@ CREATE TABLE public.working_hours (
     max_clients_per_slot integer DEFAULT 1 NOT NULL,
     slot_duration_minutes integer DEFAULT 60 NOT NULL,
     delivery_mode character varying(20) DEFAULT 'IN_PERSON'::character varying NOT NULL,
-    CONSTRAINT chk_working_hours_delivery_mode CHECK (((delivery_mode)::text = ANY ((ARRAY['ONLINE'::character varying, 'IN_PERSON'::character varying])::text[]))),
+    CONSTRAINT chk_working_hours_delivery_mode CHECK (((delivery_mode)::text = ANY (ARRAY[('ONLINE'::character varying)::text, ('IN_PERSON'::character varying)::text]))),
     CONSTRAINT chk_working_hours_range CHECK ((end_time > start_time)),
     CONSTRAINT chk_working_hours_slot_duration CHECK (((slot_duration_minutes >= 5) AND (slot_duration_minutes <= 480))),
-    CONSTRAINT working_hours_day_of_week_check CHECK (((day_of_week)::text = ANY ((ARRAY['MONDAY'::character varying, 'TUESDAY'::character varying, 'WEDNESDAY'::character varying, 'THURSDAY'::character varying, 'FRIDAY'::character varying, 'SATURDAY'::character varying, 'SUNDAY'::character varying])::text[]))),
+    CONSTRAINT working_hours_day_of_week_check CHECK (((day_of_week)::text = ANY (ARRAY[('MONDAY'::character varying)::text, ('TUESDAY'::character varying)::text, ('WEDNESDAY'::character varying)::text, ('THURSDAY'::character varying)::text, ('FRIDAY'::character varying)::text, ('SATURDAY'::character varying)::text, ('SUNDAY'::character varying)::text]))),
     CONSTRAINT working_hours_max_clients_per_slot_check CHECK ((max_clients_per_slot >= 1))
 );
 
@@ -2927,7 +3084,7 @@ CREATE TABLE public.workout_plan_requests (
     note character varying(500),
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     responded_at timestamp without time zone,
-    CONSTRAINT chk_workout_plan_requests_status CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'FULFILLED'::character varying])::text[])))
+    CONSTRAINT chk_workout_plan_requests_status CHECK (((status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('FULFILLED'::character varying)::text])))
 );
 
 
@@ -3034,6 +3191,13 @@ ALTER TABLE ONLY public.auth_sessions ALTER COLUMN id SET DEFAULT nextval('publi
 --
 
 ALTER TABLE ONLY public.availability_slots ALTER COLUMN id SET DEFAULT nextval('public.availability_slots_id_seq'::regclass);
+
+
+--
+-- Name: booking_status_changes id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.booking_status_changes ALTER COLUMN id SET DEFAULT nextval('public.booking_status_changes_id_seq'::regclass);
 
 
 --
@@ -3205,6 +3369,13 @@ ALTER TABLE ONLY public.exercises ALTER COLUMN id SET DEFAULT nextval('public.ex
 
 
 --
+-- Name: financial_transactions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.financial_transactions ALTER COLUMN id SET DEFAULT nextval('public.financial_transactions_id_seq'::regclass);
+
+
+--
 -- Name: fitness_connections id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3310,6 +3481,13 @@ ALTER TABLE ONLY public.health_notes ALTER COLUMN id SET DEFAULT nextval('public
 
 
 --
+-- Name: idempotency_keys id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.idempotency_keys ALTER COLUMN id SET DEFAULT nextval('public.idempotency_keys_id_seq'::regclass);
+
+
+--
 -- Name: logged_exercises id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3373,6 +3551,13 @@ ALTER TABLE ONLY public.package_ratings ALTER COLUMN id SET DEFAULT nextval('pub
 
 
 --
+-- Name: package_visits id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_visits ALTER COLUMN id SET DEFAULT nextval('public.package_visits_id_seq'::regclass);
+
+
+--
 -- Name: password_reset_tokens id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3412,6 +3597,13 @@ ALTER TABLE ONLY public.promo_code_redemptions ALTER COLUMN id SET DEFAULT nextv
 --
 
 ALTER TABLE ONLY public.promo_codes ALTER COLUMN id SET DEFAULT nextval('public.promo_codes_id_seq'::regclass);
+
+
+--
+-- Name: provider_events id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.provider_events ALTER COLUMN id SET DEFAULT nextval('public.provider_events_id_seq'::regclass);
 
 
 --
@@ -3549,6 +3741,14 @@ ALTER TABLE ONLY public.auth_sessions
 
 ALTER TABLE ONLY public.availability_slots
     ADD CONSTRAINT availability_slots_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: booking_status_changes booking_status_changes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.booking_status_changes
+    ADD CONSTRAINT booking_status_changes_pkey PRIMARY KEY (id);
 
 
 --
@@ -3768,6 +3968,22 @@ ALTER TABLE ONLY public.exercises
 
 
 --
+-- Name: financial_transactions financial_transactions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.financial_transactions
+    ADD CONSTRAINT financial_transactions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: financial_transactions financial_transactions_reference_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.financial_transactions
+    ADD CONSTRAINT financial_transactions_reference_key UNIQUE (reference);
+
+
+--
 -- Name: fitness_connections fitness_connections_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3912,6 +4128,14 @@ ALTER TABLE ONLY public.hero_slides
 
 
 --
+-- Name: idempotency_keys idempotency_keys_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.idempotency_keys
+    ADD CONSTRAINT idempotency_keys_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: logged_exercises logged_exercises_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3984,6 +4208,22 @@ ALTER TABLE ONLY public.package_ratings
 
 
 --
+-- Name: package_visits package_visits_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_visits
+    ADD CONSTRAINT package_visits_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: package_visits package_visits_qr_credential_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_visits
+    ADD CONSTRAINT package_visits_qr_credential_id_key UNIQUE (qr_credential_id);
+
+
+--
 -- Name: password_reset_tokens password_reset_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4053,6 +4293,14 @@ ALTER TABLE ONLY public.promo_code_redemptions
 
 ALTER TABLE ONLY public.promo_codes
     ADD CONSTRAINT promo_codes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: provider_events provider_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.provider_events
+    ADD CONSTRAINT provider_events_pkey PRIMARY KEY (id);
 
 
 --
@@ -4336,6 +4584,13 @@ ALTER TABLE ONLY public.workout_templates
 
 
 --
+-- Name: idx_appeals_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_appeals_user_id ON public.appeals USING btree (user_id);
+
+
+--
 -- Name: idx_auth_sessions_live; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4364,6 +4619,27 @@ CREATE INDEX idx_availability_slots_is_booked ON public.availability_slots USING
 
 
 --
+-- Name: idx_booking_status_changes_actor; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_booking_status_changes_actor ON public.booking_status_changes USING btree (actor_user_id);
+
+
+--
+-- Name: idx_booking_status_changes_booking; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_booking_status_changes_booking ON public.booking_status_changes USING btree (booking_id);
+
+
+--
+-- Name: idx_booking_status_changes_class_reg; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_booking_status_changes_class_reg ON public.booking_status_changes USING btree (class_registration_id);
+
+
+--
 -- Name: idx_bookings_client; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4371,10 +4647,38 @@ CREATE INDEX idx_bookings_client ON public.bookings USING btree (client_profile_
 
 
 --
+-- Name: idx_bookings_client_membership_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_bookings_client_membership_id ON public.bookings USING btree (client_membership_id);
+
+
+--
+-- Name: idx_bookings_client_package_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_bookings_client_package_id ON public.bookings USING btree (client_package_id);
+
+
+--
 -- Name: idx_bookings_coach; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_bookings_coach ON public.bookings USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_bookings_scheduled_start; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_bookings_scheduled_start ON public.bookings USING btree (scheduled_start);
+
+
+--
+-- Name: idx_bookings_session_type_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_bookings_session_type_id ON public.bookings USING btree (session_type_id);
 
 
 --
@@ -4389,6 +4693,20 @@ CREATE INDEX idx_bookings_slot ON public.bookings USING btree (availability_slot
 --
 
 CREATE INDEX idx_bookings_status ON public.bookings USING btree (status);
+
+
+--
+-- Name: idx_class_issue_reports_class_schedule_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_class_issue_reports_class_schedule_id ON public.class_issue_reports USING btree (class_schedule_id);
+
+
+--
+-- Name: idx_class_issue_reports_gym_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_class_issue_reports_gym_id ON public.class_issue_reports USING btree (gym_id);
 
 
 --
@@ -4427,6 +4745,13 @@ CREATE INDEX idx_class_schedules_gym_date ON public.class_schedules USING btree 
 
 
 --
+-- Name: idx_class_schedules_session_type_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_class_schedules_session_type_id ON public.class_schedules USING btree (session_type_id);
+
+
+--
 -- Name: idx_class_schedules_unassigned_suspended_coach_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4434,14 +4759,80 @@ CREATE INDEX idx_class_schedules_unassigned_suspended_coach_id ON public.class_s
 
 
 --
--- Name: uq_gym_invitation; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_client_fitness_goals_specialty_id; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX uq_gym_invitation ON public.gym_invitations USING btree (gym_id, coach_profile_id, position_id) WHERE ((status)::text <> 'WITHDRAWN'::text);
--- Name: ix_class_schedules_awaiting_coach; Type: INDEX; Schema: public; Owner: -
+CREATE INDEX idx_client_fitness_goals_specialty_id ON public.client_fitness_goals USING btree (specialty_id);
+
+
+--
+-- Name: idx_client_memberships_client_profile_id; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX ix_class_schedules_awaiting_coach ON public.class_schedules USING btree (class_date, start_time) WHERE (needs_new_coach AND is_active);
+CREATE INDEX idx_client_memberships_client_profile_id ON public.client_memberships USING btree (client_profile_id);
+
+
+--
+-- Name: idx_client_memberships_gym_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_client_memberships_gym_id ON public.client_memberships USING btree (gym_id);
+
+
+--
+-- Name: idx_client_memberships_membership_tier_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_client_memberships_membership_tier_id ON public.client_memberships USING btree (membership_tier_id);
+
+
+--
+-- Name: idx_client_packages_client_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_client_packages_client_profile_id ON public.client_packages USING btree (client_profile_id);
+
+
+--
+-- Name: idx_client_packages_coach_package_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_client_packages_coach_package_id ON public.client_packages USING btree (coach_package_id);
+
+
+--
+-- Name: idx_client_packages_coach_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_client_packages_coach_profile_id ON public.client_packages USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_client_previous_trainers_client_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_client_previous_trainers_client_profile_id ON public.client_previous_trainers USING btree (client_profile_id);
+
+
+--
+-- Name: idx_client_previous_trainers_coach_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_client_previous_trainers_coach_profile_id ON public.client_previous_trainers USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_client_training_gyms_client_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_client_training_gyms_client_profile_id ON public.client_training_gyms USING btree (client_profile_id);
+
+
+--
+-- Name: idx_client_training_gyms_gym_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_client_training_gyms_gym_id ON public.client_training_gyms USING btree (gym_id);
 
 
 --
@@ -4473,6 +4864,34 @@ CREATE INDEX idx_coach_certs_coach ON public.coach_certifications USING btree (c
 
 
 --
+-- Name: idx_coach_inquiries_client_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_coach_inquiries_client_profile_id ON public.coach_inquiries USING btree (client_profile_id);
+
+
+--
+-- Name: idx_coach_inquiries_coach_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_coach_inquiries_coach_profile_id ON public.coach_inquiries USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_coach_packages_coach_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_coach_packages_coach_profile_id ON public.coach_packages USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_coach_portfolio_photos_coach_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_coach_portfolio_photos_coach_profile_id ON public.coach_portfolio_photos USING btree (coach_profile_id);
+
+
+--
 -- Name: idx_coach_profiles_approval_status; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4494,10 +4913,45 @@ CREATE INDEX idx_coach_profiles_gym ON public.coach_profiles USING btree (affili
 
 
 --
+-- Name: idx_coach_ratings_client_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_coach_ratings_client_profile_id ON public.coach_ratings USING btree (client_profile_id);
+
+
+--
+-- Name: idx_coach_ratings_coach_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_coach_ratings_coach_profile_id ON public.coach_ratings USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_coach_session_pricing_session_type_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_coach_session_pricing_session_type_id ON public.coach_session_pricing USING btree (session_type_id);
+
+
+--
+-- Name: idx_coach_specialties_specialty_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_coach_specialties_specialty_id ON public.coach_specialties USING btree (specialty_id);
+
+
+--
 -- Name: idx_coach_training_history_coach; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_coach_training_history_coach ON public.coach_training_history USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_coach_training_history_gym_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_coach_training_history_gym_id ON public.coach_training_history USING btree (gym_id);
 
 
 --
@@ -4508,10 +4962,24 @@ CREATE INDEX idx_diet_food_items_plan ON public.diet_food_items USING btree (die
 
 
 --
+-- Name: idx_diet_plan_requests_client_package_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_diet_plan_requests_client_package_id ON public.diet_plan_requests USING btree (client_package_id);
+
+
+--
 -- Name: idx_diet_plan_requests_coach_status; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_diet_plan_requests_coach_status ON public.diet_plan_requests USING btree (coach_profile_id, status, plan_date);
+
+
+--
+-- Name: idx_diet_plans_client_package_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_diet_plans_client_package_id ON public.diet_plans USING btree (client_package_id);
 
 
 --
@@ -4543,6 +5011,20 @@ CREATE INDEX idx_disputes_booking ON public.disputes USING btree (booking_id);
 
 
 --
+-- Name: idx_disputes_class_registration_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_disputes_class_registration_id ON public.disputes USING btree (class_registration_id);
+
+
+--
+-- Name: idx_disputes_raised_by_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_disputes_raised_by_user_id ON public.disputes USING btree (raised_by_user_id);
+
+
+--
 -- Name: idx_disputes_status; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4571,6 +5053,76 @@ CREATE INDEX idx_fitness_connections_provider_user ON public.fitness_connections
 
 
 --
+-- Name: idx_ft_booking; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_ft_booking ON public.financial_transactions USING btree (booking_id);
+
+
+--
+-- Name: idx_ft_class_registration; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_ft_class_registration ON public.financial_transactions USING btree (class_registration_id);
+
+
+--
+-- Name: idx_ft_client; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_ft_client ON public.financial_transactions USING btree (client_profile_id);
+
+
+--
+-- Name: idx_ft_client_membership; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_ft_client_membership ON public.financial_transactions USING btree (client_membership_id);
+
+
+--
+-- Name: idx_ft_client_package; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_ft_client_package ON public.financial_transactions USING btree (client_package_id);
+
+
+--
+-- Name: idx_ft_coach; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_ft_coach ON public.financial_transactions USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_ft_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_ft_created ON public.financial_transactions USING btree (created_at DESC);
+
+
+--
+-- Name: idx_ft_gym; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_ft_gym ON public.financial_transactions USING btree (gym_id);
+
+
+--
+-- Name: idx_ft_initiated_by; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_ft_initiated_by ON public.financial_transactions USING btree (initiated_by_user_id);
+
+
+--
+-- Name: idx_ft_payment; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_ft_payment ON public.financial_transactions USING btree (payment_id);
+
+
+--
 -- Name: idx_grocery_items_list; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4578,10 +5130,24 @@ CREATE INDEX idx_grocery_items_list ON public.grocery_items USING btree (grocery
 
 
 --
+-- Name: idx_grocery_list_requests_client_package_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_grocery_list_requests_client_package_id ON public.grocery_list_requests USING btree (client_package_id);
+
+
+--
 -- Name: idx_grocery_list_requests_coach_status; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_grocery_list_requests_coach_status ON public.grocery_list_requests USING btree (coach_profile_id, status, list_date);
+
+
+--
+-- Name: idx_grocery_lists_client_package_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_grocery_lists_client_package_id ON public.grocery_lists USING btree (client_package_id);
 
 
 --
@@ -4606,6 +5172,34 @@ CREATE INDEX idx_grocery_templates_coach ON public.grocery_templates USING btree
 
 
 --
+-- Name: idx_gym_area_links_to_area_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_gym_area_links_to_area_id ON public.gym_area_links USING btree (to_area_id);
+
+
+--
+-- Name: idx_gym_areas_gym_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_gym_areas_gym_id ON public.gym_areas USING btree (gym_id);
+
+
+--
+-- Name: idx_gym_invitations_coach_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_gym_invitations_coach_profile_id ON public.gym_invitations USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_gym_invitations_position_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_gym_invitations_position_id ON public.gym_invitations USING btree (position_id);
+
+
+--
 -- Name: idx_gym_positions_gym; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4613,10 +5207,38 @@ CREATE INDEX idx_gym_positions_gym ON public.gym_positions USING btree (gym_id);
 
 
 --
+-- Name: idx_gym_positions_specialty_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_gym_positions_specialty_id ON public.gym_positions USING btree (specialty_id);
+
+
+--
 -- Name: idx_gym_positions_status; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_gym_positions_status ON public.gym_positions USING btree (status);
+
+
+--
+-- Name: idx_gym_ratings_client_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_gym_ratings_client_profile_id ON public.gym_ratings USING btree (client_profile_id);
+
+
+--
+-- Name: idx_gym_ratings_gym_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_gym_ratings_gym_id ON public.gym_ratings USING btree (gym_id);
+
+
+--
+-- Name: idx_gym_session_pricing_session_type_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_gym_session_pricing_session_type_id ON public.gym_session_pricing USING btree (session_type_id);
 
 
 --
@@ -4641,6 +5263,20 @@ CREATE INDEX idx_gyms_manager ON public.gyms USING btree (manager_user_id);
 
 
 --
+-- Name: idx_health_metric_annotations_coach_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_health_metric_annotations_coach_profile_id ON public.health_metric_annotations USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_health_metric_annotations_health_metric_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_health_metric_annotations_health_metric_id ON public.health_metric_annotations USING btree (health_metric_id);
+
+
+--
 -- Name: idx_health_metrics_client_recorded; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4662,6 +5298,62 @@ CREATE INDEX idx_health_notes_type ON public.health_notes USING btree (note_type
 
 
 --
+-- Name: idx_idempotency_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_idempotency_created_at ON public.idempotency_keys USING btree (created_at);
+
+
+--
+-- Name: idx_logged_exercises_workout_log_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_logged_exercises_workout_log_id ON public.logged_exercises USING btree (workout_log_id);
+
+
+--
+-- Name: idx_loyalty_perk_redemptions_client_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_loyalty_perk_redemptions_client_profile_id ON public.loyalty_perk_redemptions USING btree (client_profile_id);
+
+
+--
+-- Name: idx_loyalty_perk_redemptions_loyalty_perk_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_loyalty_perk_redemptions_loyalty_perk_id ON public.loyalty_perk_redemptions USING btree (loyalty_perk_id);
+
+
+--
+-- Name: idx_loyalty_perks_coach_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_loyalty_perks_coach_profile_id ON public.loyalty_perks USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_loyalty_perks_gym_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_loyalty_perks_gym_id ON public.loyalty_perks USING btree (gym_id);
+
+
+--
+-- Name: idx_membership_tiers_coach_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_membership_tiers_coach_profile_id ON public.membership_tiers USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_membership_tiers_gym_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_membership_tiers_gym_id ON public.membership_tiers USING btree (gym_id);
+
+
+--
 -- Name: idx_notifications_user_created; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4676,6 +5368,69 @@ CREATE INDEX idx_oauth_states_expires ON public.oauth_states USING btree (expire
 
 
 --
+-- Name: idx_oauth_states_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_oauth_states_user_id ON public.oauth_states USING btree (user_id);
+
+
+--
+-- Name: idx_package_cancellation_decisions_client_package_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_package_cancellation_decisions_client_package_id ON public.package_cancellation_decisions USING btree (client_package_id);
+
+
+--
+-- Name: idx_package_cancellation_decisions_coach_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_package_cancellation_decisions_coach_profile_id ON public.package_cancellation_decisions USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_package_ratings_client_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_package_ratings_client_profile_id ON public.package_ratings USING btree (client_profile_id);
+
+
+--
+-- Name: idx_package_ratings_coach_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_package_ratings_coach_profile_id ON public.package_ratings USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_package_visits_client_package; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_package_visits_client_package ON public.package_visits USING btree (client_package_id);
+
+
+--
+-- Name: idx_package_visits_coach_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_package_visits_coach_status ON public.package_visits USING btree (coach_profile_id, status);
+
+
+--
+-- Name: idx_package_visits_completed_by; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_package_visits_completed_by ON public.package_visits USING btree (completed_by_user_id);
+
+
+--
+-- Name: idx_package_visits_scanned_by; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_package_visits_scanned_by ON public.package_visits USING btree (scanned_by_user_id);
+
+
+--
 -- Name: idx_payments_client; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4683,10 +5438,115 @@ CREATE INDEX idx_payments_client ON public.payments USING btree (client_profile_
 
 
 --
+-- Name: idx_payments_coach_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_payments_coach_profile_id ON public.payments USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_payments_gym_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_payments_gym_id ON public.payments USING btree (gym_id);
+
+
+--
 -- Name: idx_payments_status; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_payments_status ON public.payments USING btree (status);
+
+
+--
+-- Name: idx_penalty_appeals_penalty_charge_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_penalty_appeals_penalty_charge_id ON public.penalty_appeals USING btree (penalty_charge_id);
+
+
+--
+-- Name: idx_penalty_appeals_submitted_by_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_penalty_appeals_submitted_by_user_id ON public.penalty_appeals USING btree (submitted_by_user_id);
+
+
+--
+-- Name: idx_penalty_charges_booking_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_penalty_charges_booking_id ON public.penalty_charges USING btree (booking_id);
+
+
+--
+-- Name: idx_penalty_charges_class_registration_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_penalty_charges_class_registration_id ON public.penalty_charges USING btree (class_registration_id);
+
+
+--
+-- Name: idx_penalty_charges_class_schedule_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_penalty_charges_class_schedule_id ON public.penalty_charges USING btree (class_schedule_id);
+
+
+--
+-- Name: idx_penalty_charges_client_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_penalty_charges_client_profile_id ON public.penalty_charges USING btree (client_profile_id);
+
+
+--
+-- Name: idx_penalty_charges_coach_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_penalty_charges_coach_profile_id ON public.penalty_charges USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_penalty_charges_gym_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_penalty_charges_gym_id ON public.penalty_charges USING btree (gym_id);
+
+
+--
+-- Name: idx_promo_code_clients_client; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_promo_code_clients_client ON public.promo_code_clients USING btree (client_profile_id);
+
+
+--
+-- Name: idx_promo_code_redemptions_client_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_promo_code_redemptions_client_profile_id ON public.promo_code_redemptions USING btree (client_profile_id);
+
+
+--
+-- Name: idx_promo_codes_coach_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_promo_codes_coach_profile_id ON public.promo_codes USING btree (coach_profile_id);
+
+
+--
+-- Name: idx_promo_codes_gym_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_promo_codes_gym_id ON public.promo_codes USING btree (gym_id);
+
+
+--
+-- Name: idx_promo_codes_owner_client_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_promo_codes_owner_client_profile_id ON public.promo_codes USING btree (owner_client_profile_id);
 
 
 --
@@ -4704,17 +5564,17 @@ CREATE INDEX idx_promo_redemptions_code_client ON public.promo_code_redemptions 
 
 
 --
--- Name: idx_promo_code_clients_client; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_promo_code_clients_client ON public.promo_code_clients USING btree (client_profile_id);
-
-
---
 -- Name: idx_promo_redemptions_context; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_promo_redemptions_context ON public.promo_code_redemptions USING btree (context_type, context_id);
+
+
+--
+-- Name: idx_provider_events_received_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_provider_events_received_at ON public.provider_events USING btree (received_at);
 
 
 --
@@ -4732,10 +5592,45 @@ CREATE INDEX idx_prt_user ON public.password_reset_tokens USING btree (user_id);
 
 
 --
+-- Name: idx_qr_credentials_auth_session_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_qr_credentials_auth_session_id ON public.qr_credentials USING btree (auth_session_id);
+
+
+--
+-- Name: idx_qr_credentials_authorized_scanner_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_qr_credentials_authorized_scanner_user_id ON public.qr_credentials USING btree (authorized_scanner_user_id);
+
+
+--
+-- Name: idx_qr_credentials_rotated_from_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_qr_credentials_rotated_from_id ON public.qr_credentials USING btree (rotated_from_id);
+
+
+--
+-- Name: idx_qr_credentials_used_by_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_qr_credentials_used_by_user_id ON public.qr_credentials USING btree (used_by_user_id);
+
+
+--
 -- Name: idx_qr_scan_credential; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_qr_scan_credential ON public.qr_scan_events USING btree (qr_credential_id, scanned_at DESC);
+
+
+--
+-- Name: idx_qr_scan_events_scanner_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_qr_scan_events_scanner_user_id ON public.qr_scan_events USING btree (scanner_user_id);
 
 
 --
@@ -4767,6 +5662,34 @@ CREATE INDEX idx_qr_subject ON public.qr_credentials USING btree (subject_user_i
 
 
 --
+-- Name: idx_reschedule_requests_booking_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_reschedule_requests_booking_id ON public.reschedule_requests USING btree (booking_id);
+
+
+--
+-- Name: idx_reschedule_requests_proposed_slot_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_reschedule_requests_proposed_slot_id ON public.reschedule_requests USING btree (proposed_slot_id);
+
+
+--
+-- Name: idx_session_notes_client_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_session_notes_client_profile_id ON public.session_notes USING btree (client_profile_id);
+
+
+--
+-- Name: idx_session_notes_coach_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_session_notes_coach_profile_id ON public.session_notes USING btree (coach_profile_id);
+
+
+--
 -- Name: idx_template_exercises_template; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4778,6 +5701,34 @@ CREATE INDEX idx_template_exercises_template ON public.template_exercises USING 
 --
 
 CREATE INDEX idx_users_role ON public.users USING btree (role);
+
+
+--
+-- Name: idx_waitlist_entries_availability_slot_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_waitlist_entries_availability_slot_id ON public.waitlist_entries USING btree (availability_slot_id);
+
+
+--
+-- Name: idx_waitlist_entries_class_schedule_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_waitlist_entries_class_schedule_id ON public.waitlist_entries USING btree (class_schedule_id);
+
+
+--
+-- Name: idx_waitlist_entries_client_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_waitlist_entries_client_profile_id ON public.waitlist_entries USING btree (client_profile_id);
+
+
+--
+-- Name: idx_workout_logs_client_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_workout_logs_client_profile_id ON public.workout_logs USING btree (client_profile_id);
 
 
 --
@@ -4795,6 +5746,13 @@ CREATE INDEX idx_workout_plan_requests_coach_status ON public.workout_plan_reque
 
 
 --
+-- Name: idx_workout_plans_client_profile_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_workout_plans_client_profile_id ON public.workout_plans USING btree (client_profile_id);
+
+
+--
 -- Name: idx_workout_plans_coach; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4806,6 +5764,20 @@ CREATE INDEX idx_workout_plans_coach ON public.workout_plans USING btree (coach_
 --
 
 CREATE INDEX idx_workout_templates_coach ON public.workout_templates USING btree (coach_profile_id);
+
+
+--
+-- Name: ix_class_schedules_awaiting_coach; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_class_schedules_awaiting_coach ON public.class_schedules USING btree (class_date, start_time) WHERE (needs_new_coach AND is_active);
+
+
+--
+-- Name: uq_appeals_one_pending_per_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_appeals_one_pending_per_user ON public.appeals USING btree (user_id) WHERE ((status)::text = 'PENDING'::text);
 
 
 --
@@ -4858,6 +5830,20 @@ CREATE UNIQUE INDEX uq_fitness_connections_user_provider ON public.fitness_conne
 
 
 --
+-- Name: uq_ft_membership_once; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_ft_membership_once ON public.financial_transactions USING btree (client_membership_id, type) WHERE (((type)::text = ANY ((ARRAY['GYM_PAYOUT'::character varying, 'CLIENT_PAYMENT'::character varying])::text[])) AND (client_membership_id IS NOT NULL));
+
+
+--
+-- Name: uq_ft_payment_payout; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_ft_payment_payout ON public.financial_transactions USING btree (payment_id, type) WHERE (((type)::text = ANY ((ARRAY['COACH_PAYOUT'::character varying, 'GYM_PAYOUT'::character varying, 'CLIENT_PAYMENT'::character varying])::text[])) AND (payment_id IS NOT NULL));
+
+
+--
 -- Name: uq_grocery_list_requests_client_date; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4869,6 +5855,13 @@ CREATE UNIQUE INDEX uq_grocery_list_requests_client_date ON public.grocery_list_
 --
 
 CREATE UNIQUE INDEX uq_grocery_lists_client_date ON public.grocery_lists USING btree (client_profile_id, list_date);
+
+
+--
+-- Name: uq_gym_invitation; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_gym_invitation ON public.gym_invitations USING btree (gym_id, coach_profile_id, position_id) WHERE ((status)::text <> 'WITHDRAWN'::text);
 
 
 --
@@ -4890,6 +5883,13 @@ CREATE UNIQUE INDEX uq_gyms_registration_number ON public.gyms USING btree (regi
 --
 
 CREATE UNIQUE INDEX uq_health_metrics_per_day ON public.health_metrics USING btree (client_profile_id, ((recorded_at)::date));
+
+
+--
+-- Name: uq_idempotency_key_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_idempotency_key_user ON public.idempotency_keys USING btree (user_id, idempotency_key);
 
 
 --
@@ -4925,6 +5925,13 @@ CREATE UNIQUE INDEX uq_payments_class_registration_id ON public.payments USING b
 --
 
 CREATE UNIQUE INDEX uq_payments_client_package_id ON public.payments USING btree (client_package_id) WHERE (client_package_id IS NOT NULL);
+
+
+--
+-- Name: uq_provider_events_provider_event; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_provider_events_provider_event ON public.provider_events USING btree (provider, event_id);
 
 
 --
@@ -4990,6 +5997,30 @@ ALTER TABLE ONLY public.appeals
 
 ALTER TABLE ONLY public.auth_sessions
     ADD CONSTRAINT auth_sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: booking_status_changes booking_status_changes_actor_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.booking_status_changes
+    ADD CONSTRAINT booking_status_changes_actor_user_id_fkey FOREIGN KEY (actor_user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: booking_status_changes booking_status_changes_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.booking_status_changes
+    ADD CONSTRAINT booking_status_changes_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id);
+
+
+--
+-- Name: booking_status_changes booking_status_changes_class_registration_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.booking_status_changes
+    ADD CONSTRAINT booking_status_changes_class_registration_id_fkey FOREIGN KEY (class_registration_id) REFERENCES public.class_registrations(id);
 
 
 --
@@ -5302,6 +6333,78 @@ ALTER TABLE ONLY public.diet_templates
 
 ALTER TABLE ONLY public.disputes
     ADD CONSTRAINT disputes_class_registration_id_fkey FOREIGN KEY (class_registration_id) REFERENCES public.class_registrations(id) ON DELETE CASCADE;
+
+
+--
+-- Name: financial_transactions financial_transactions_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.financial_transactions
+    ADD CONSTRAINT financial_transactions_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id) ON DELETE SET NULL;
+
+
+--
+-- Name: financial_transactions financial_transactions_class_registration_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.financial_transactions
+    ADD CONSTRAINT financial_transactions_class_registration_id_fkey FOREIGN KEY (class_registration_id) REFERENCES public.class_registrations(id) ON DELETE SET NULL;
+
+
+--
+-- Name: financial_transactions financial_transactions_client_membership_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.financial_transactions
+    ADD CONSTRAINT financial_transactions_client_membership_id_fkey FOREIGN KEY (client_membership_id) REFERENCES public.client_memberships(id) ON DELETE SET NULL;
+
+
+--
+-- Name: financial_transactions financial_transactions_client_package_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.financial_transactions
+    ADD CONSTRAINT financial_transactions_client_package_id_fkey FOREIGN KEY (client_package_id) REFERENCES public.client_packages(id) ON DELETE SET NULL;
+
+
+--
+-- Name: financial_transactions financial_transactions_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.financial_transactions
+    ADD CONSTRAINT financial_transactions_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: financial_transactions financial_transactions_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.financial_transactions
+    ADD CONSTRAINT financial_transactions_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: financial_transactions financial_transactions_gym_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.financial_transactions
+    ADD CONSTRAINT financial_transactions_gym_id_fkey FOREIGN KEY (gym_id) REFERENCES public.gyms(id) ON DELETE SET NULL;
+
+
+--
+-- Name: financial_transactions financial_transactions_initiated_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.financial_transactions
+    ADD CONSTRAINT financial_transactions_initiated_by_user_id_fkey FOREIGN KEY (initiated_by_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: financial_transactions financial_transactions_payment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.financial_transactions
+    ADD CONSTRAINT financial_transactions_payment_id_fkey FOREIGN KEY (payment_id) REFERENCES public.payments(id) ON DELETE SET NULL;
 
 
 --
@@ -5793,6 +6896,14 @@ ALTER TABLE ONLY public.health_metric_annotations
 
 
 --
+-- Name: idempotency_keys idempotency_keys_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.idempotency_keys
+    ADD CONSTRAINT idempotency_keys_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
 -- Name: logged_exercises logged_exercises_workout_log_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5918,6 +7029,46 @@ ALTER TABLE ONLY public.package_ratings
 
 ALTER TABLE ONLY public.package_ratings
     ADD CONSTRAINT package_ratings_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: package_visits package_visits_client_package_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_visits
+    ADD CONSTRAINT package_visits_client_package_id_fkey FOREIGN KEY (client_package_id) REFERENCES public.client_packages(id);
+
+
+--
+-- Name: package_visits package_visits_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_visits
+    ADD CONSTRAINT package_visits_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: package_visits package_visits_completed_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_visits
+    ADD CONSTRAINT package_visits_completed_by_user_id_fkey FOREIGN KEY (completed_by_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: package_visits package_visits_qr_credential_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_visits
+    ADD CONSTRAINT package_visits_qr_credential_id_fkey FOREIGN KEY (qr_credential_id) REFERENCES public.qr_credentials(id) ON DELETE SET NULL;
+
+
+--
+-- Name: package_visits package_visits_scanned_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_visits
+    ADD CONSTRAINT package_visits_scanned_by_user_id_fkey FOREIGN KEY (scanned_by_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -6276,227 +7427,4 @@ ALTER TABLE ONLY public.workout_plan_requests
 -- PostgreSQL database dump complete
 --
 
-
---
--- phase_an, the parts that depend on other objects existing. Appended rather
--- than slotted into the dump's own constraint section because the foreign key
--- below needs public.users, and the end of the file is the one place every
--- table is certainly already there.
---
-
-ALTER TABLE ONLY public.idempotency_keys ALTER COLUMN id SET DEFAULT nextval('public.idempotency_keys_id_seq'::regclass);
-
-
-ALTER TABLE ONLY public.idempotency_keys
-    ADD CONSTRAINT idempotency_keys_pkey PRIMARY KEY (id);
-
-
-ALTER TABLE ONLY public.idempotency_keys
-    ADD CONSTRAINT idempotency_keys_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
-
-
-CREATE UNIQUE INDEX uq_idempotency_key_user ON public.idempotency_keys USING btree (user_id, idempotency_key);
-
-
-CREATE INDEX idx_idempotency_created_at ON public.idempotency_keys USING btree (created_at);
-
-
---
--- phase_ao, the parts that depend on the table existing.
---
-
-ALTER TABLE ONLY public.provider_events ALTER COLUMN id SET DEFAULT nextval('public.provider_events_id_seq'::regclass);
-
-
-ALTER TABLE ONLY public.provider_events
-    ADD CONSTRAINT provider_events_pkey PRIMARY KEY (id);
-
-
-CREATE UNIQUE INDEX uq_provider_events_provider_event ON public.provider_events USING btree (provider, event_id);
-
-
-CREATE INDEX idx_provider_events_received_at ON public.provider_events USING btree (received_at);
-
-
---
--- phase_aq — an index on every foreign key that lacked one (HANDOFF §0.2b B).
--- Appended in the dump's own idiom rather than slotted beside each table, for
--- the reason the blocks above give: the end of the file is the one place every
--- table is certainly already there. 82 statements, generated from pg_constraint
--- rather than typed; the generating query is in the phase_aq file. Indexes are
--- not tables, so the CI table count of 80 is unchanged.
---
-
-CREATE INDEX idx_appeals_user_id ON public.appeals USING btree (user_id);
-
-
---
--- Name: uq_appeals_one_pending_per_user; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX uq_appeals_one_pending_per_user ON public.appeals USING btree (user_id) WHERE ((status)::text = 'PENDING'::text);
-
-CREATE INDEX idx_bookings_client_membership_id ON public.bookings USING btree (client_membership_id);
-
-CREATE INDEX idx_bookings_client_package_id ON public.bookings USING btree (client_package_id);
-
-CREATE INDEX idx_bookings_session_type_id ON public.bookings USING btree (session_type_id);
-
-CREATE INDEX idx_class_issue_reports_class_schedule_id ON public.class_issue_reports USING btree (class_schedule_id);
-
-CREATE INDEX idx_class_issue_reports_gym_id ON public.class_issue_reports USING btree (gym_id);
-
-CREATE INDEX idx_class_schedules_session_type_id ON public.class_schedules USING btree (session_type_id);
-
-CREATE INDEX idx_client_fitness_goals_specialty_id ON public.client_fitness_goals USING btree (specialty_id);
-
-CREATE INDEX idx_client_memberships_client_profile_id ON public.client_memberships USING btree (client_profile_id);
-
-CREATE INDEX idx_client_memberships_gym_id ON public.client_memberships USING btree (gym_id);
-
-CREATE INDEX idx_client_memberships_membership_tier_id ON public.client_memberships USING btree (membership_tier_id);
-
-CREATE INDEX idx_client_packages_client_profile_id ON public.client_packages USING btree (client_profile_id);
-
-CREATE INDEX idx_client_packages_coach_package_id ON public.client_packages USING btree (coach_package_id);
-
-CREATE INDEX idx_client_packages_coach_profile_id ON public.client_packages USING btree (coach_profile_id);
-
-CREATE INDEX idx_client_previous_trainers_client_profile_id ON public.client_previous_trainers USING btree (client_profile_id);
-
-CREATE INDEX idx_client_previous_trainers_coach_profile_id ON public.client_previous_trainers USING btree (coach_profile_id);
-
-CREATE INDEX idx_client_training_gyms_client_profile_id ON public.client_training_gyms USING btree (client_profile_id);
-
-CREATE INDEX idx_client_training_gyms_gym_id ON public.client_training_gyms USING btree (gym_id);
-
-CREATE INDEX idx_coach_inquiries_client_profile_id ON public.coach_inquiries USING btree (client_profile_id);
-
-CREATE INDEX idx_coach_inquiries_coach_profile_id ON public.coach_inquiries USING btree (coach_profile_id);
-
-CREATE INDEX idx_coach_packages_coach_profile_id ON public.coach_packages USING btree (coach_profile_id);
-
-CREATE INDEX idx_coach_portfolio_photos_coach_profile_id ON public.coach_portfolio_photos USING btree (coach_profile_id);
-
-CREATE INDEX idx_coach_ratings_client_profile_id ON public.coach_ratings USING btree (client_profile_id);
-
-CREATE INDEX idx_coach_ratings_coach_profile_id ON public.coach_ratings USING btree (coach_profile_id);
-
-CREATE INDEX idx_coach_session_pricing_session_type_id ON public.coach_session_pricing USING btree (session_type_id);
-
-CREATE INDEX idx_coach_specialties_specialty_id ON public.coach_specialties USING btree (specialty_id);
-
-CREATE INDEX idx_coach_training_history_gym_id ON public.coach_training_history USING btree (gym_id);
-
-CREATE INDEX idx_diet_plan_requests_client_package_id ON public.diet_plan_requests USING btree (client_package_id);
-
-CREATE INDEX idx_diet_plans_client_package_id ON public.diet_plans USING btree (client_package_id);
-
-CREATE INDEX idx_disputes_class_registration_id ON public.disputes USING btree (class_registration_id);
-
-CREATE INDEX idx_disputes_raised_by_user_id ON public.disputes USING btree (raised_by_user_id);
-
-CREATE INDEX idx_grocery_list_requests_client_package_id ON public.grocery_list_requests USING btree (client_package_id);
-
-CREATE INDEX idx_grocery_lists_client_package_id ON public.grocery_lists USING btree (client_package_id);
-
-CREATE INDEX idx_gym_area_links_to_area_id ON public.gym_area_links USING btree (to_area_id);
-
-CREATE INDEX idx_gym_areas_gym_id ON public.gym_areas USING btree (gym_id);
-
-CREATE INDEX idx_gym_invitations_coach_profile_id ON public.gym_invitations USING btree (coach_profile_id);
-
-CREATE INDEX idx_gym_invitations_position_id ON public.gym_invitations USING btree (position_id);
-
-CREATE INDEX idx_gym_positions_specialty_id ON public.gym_positions USING btree (specialty_id);
-
-CREATE INDEX idx_gym_ratings_client_profile_id ON public.gym_ratings USING btree (client_profile_id);
-
-CREATE INDEX idx_gym_ratings_gym_id ON public.gym_ratings USING btree (gym_id);
-
-CREATE INDEX idx_gym_session_pricing_session_type_id ON public.gym_session_pricing USING btree (session_type_id);
-
-CREATE INDEX idx_health_metric_annotations_coach_profile_id ON public.health_metric_annotations USING btree (coach_profile_id);
-
-CREATE INDEX idx_health_metric_annotations_health_metric_id ON public.health_metric_annotations USING btree (health_metric_id);
-
-CREATE INDEX idx_logged_exercises_workout_log_id ON public.logged_exercises USING btree (workout_log_id);
-
-CREATE INDEX idx_loyalty_perk_redemptions_client_profile_id ON public.loyalty_perk_redemptions USING btree (client_profile_id);
-
-CREATE INDEX idx_loyalty_perk_redemptions_loyalty_perk_id ON public.loyalty_perk_redemptions USING btree (loyalty_perk_id);
-
-CREATE INDEX idx_loyalty_perks_coach_profile_id ON public.loyalty_perks USING btree (coach_profile_id);
-
-CREATE INDEX idx_loyalty_perks_gym_id ON public.loyalty_perks USING btree (gym_id);
-
-CREATE INDEX idx_membership_tiers_coach_profile_id ON public.membership_tiers USING btree (coach_profile_id);
-
-CREATE INDEX idx_membership_tiers_gym_id ON public.membership_tiers USING btree (gym_id);
-
-CREATE INDEX idx_oauth_states_user_id ON public.oauth_states USING btree (user_id);
-
-CREATE INDEX idx_package_cancellation_decisions_client_package_id ON public.package_cancellation_decisions USING btree (client_package_id);
-
-CREATE INDEX idx_package_cancellation_decisions_coach_profile_id ON public.package_cancellation_decisions USING btree (coach_profile_id);
-
-CREATE INDEX idx_package_ratings_client_profile_id ON public.package_ratings USING btree (client_profile_id);
-
-CREATE INDEX idx_package_ratings_coach_profile_id ON public.package_ratings USING btree (coach_profile_id);
-
-CREATE INDEX idx_payments_coach_profile_id ON public.payments USING btree (coach_profile_id);
-
-CREATE INDEX idx_payments_gym_id ON public.payments USING btree (gym_id);
-
-CREATE INDEX idx_penalty_appeals_penalty_charge_id ON public.penalty_appeals USING btree (penalty_charge_id);
-
-CREATE INDEX idx_penalty_appeals_submitted_by_user_id ON public.penalty_appeals USING btree (submitted_by_user_id);
-
-CREATE INDEX idx_penalty_charges_booking_id ON public.penalty_charges USING btree (booking_id);
-
-CREATE INDEX idx_penalty_charges_class_registration_id ON public.penalty_charges USING btree (class_registration_id);
-
-CREATE INDEX idx_penalty_charges_class_schedule_id ON public.penalty_charges USING btree (class_schedule_id);
-
-CREATE INDEX idx_penalty_charges_client_profile_id ON public.penalty_charges USING btree (client_profile_id);
-
-CREATE INDEX idx_penalty_charges_coach_profile_id ON public.penalty_charges USING btree (coach_profile_id);
-
-CREATE INDEX idx_penalty_charges_gym_id ON public.penalty_charges USING btree (gym_id);
-
-CREATE INDEX idx_promo_code_redemptions_client_profile_id ON public.promo_code_redemptions USING btree (client_profile_id);
-
-CREATE INDEX idx_promo_codes_coach_profile_id ON public.promo_codes USING btree (coach_profile_id);
-
-CREATE INDEX idx_promo_codes_gym_id ON public.promo_codes USING btree (gym_id);
-
-CREATE INDEX idx_promo_codes_owner_client_profile_id ON public.promo_codes USING btree (owner_client_profile_id);
-
-CREATE INDEX idx_qr_credentials_auth_session_id ON public.qr_credentials USING btree (auth_session_id);
-
-CREATE INDEX idx_qr_credentials_authorized_scanner_user_id ON public.qr_credentials USING btree (authorized_scanner_user_id);
-
-CREATE INDEX idx_qr_credentials_rotated_from_id ON public.qr_credentials USING btree (rotated_from_id);
-
-CREATE INDEX idx_qr_credentials_used_by_user_id ON public.qr_credentials USING btree (used_by_user_id);
-
-CREATE INDEX idx_qr_scan_events_scanner_user_id ON public.qr_scan_events USING btree (scanner_user_id);
-
-CREATE INDEX idx_reschedule_requests_booking_id ON public.reschedule_requests USING btree (booking_id);
-
-CREATE INDEX idx_reschedule_requests_proposed_slot_id ON public.reschedule_requests USING btree (proposed_slot_id);
-
-CREATE INDEX idx_session_notes_client_profile_id ON public.session_notes USING btree (client_profile_id);
-
-CREATE INDEX idx_session_notes_coach_profile_id ON public.session_notes USING btree (coach_profile_id);
-
-CREATE INDEX idx_waitlist_entries_availability_slot_id ON public.waitlist_entries USING btree (availability_slot_id);
-
-CREATE INDEX idx_waitlist_entries_class_schedule_id ON public.waitlist_entries USING btree (class_schedule_id);
-
-CREATE INDEX idx_waitlist_entries_client_profile_id ON public.waitlist_entries USING btree (client_profile_id);
-
-CREATE INDEX idx_workout_logs_client_profile_id ON public.workout_logs USING btree (client_profile_id);
-
-CREATE INDEX idx_workout_plans_client_profile_id ON public.workout_plans USING btree (client_profile_id);
 

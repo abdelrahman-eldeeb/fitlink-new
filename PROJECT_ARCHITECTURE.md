@@ -152,7 +152,7 @@ email, SMS or storage providers.
 - PostgreSQL (local 18, Postgres.app on port 5434). **80 tables**, 78 JPA entities,
   `ddl-auto=validate`.
 - **No migration tool.** Schema is hand-run SQL in `src/main/resources/db/`: a fresh database
-  gets `baseline_2026_08_30.sql` (hand-patched, currently carries through `phase_as`); the
+  gets `baseline_2026_09_25.sql` (a `pg_dump` carrying every migration through `phase_bs`); the
   `phase_*.sql` files are history. `phase_ar`/`phase_as`/`phase_at` are data/structure updates
   an existing non-local database would need. Column reference: `SCHEMA.md`.
 - 277 indexes including 82 foreign-key indexes (`phase_aq`). Unique constraints carry some

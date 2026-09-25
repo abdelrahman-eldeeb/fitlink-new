@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-24** — **start at §0.0000000** (external bookings), then §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
+updated **2026-09-25** — **start at §0.00000000** (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -13,6 +13,95 @@ updated **2026-09-24** — **start at §0.0000000** (external bookings), then §
 > see §9.
 
 ---
+
+## 0.00000000 2026-09-25 — payouts, the financial ledger, package sessions at completion — NOT committed
+
+Owner brief "bookings, classes, packages, memberships, payouts & loyalty".
+Most of it already existed (lifecycle, QR, admin Send money, split, points);
+this is the gap. **Owner decisions taken this session** (memory
+`project_fitlink_payout_rules_2026_09_25`):
+1. **No scan gate on Send money.** Bookings/classes: admin sends whenever they
+   judge it due ("just manually follows state procedure"); each queue row now
+   carries `sourceStatus` (lifecycle / ACTIVE-EXPIRED) and `payoutModel`
+   (`ADMIN_DECIDES` | `ON_PAYMENT`). Packages/memberships: payable the moment
+   they are paid. Admin-cancelled / no-show bookings are still never sent
+   (refund from Bookings) — kept from 2026-09-23.
+2. **Coach and gym shares are sent separately**: `POST
+   /api/admin/payouts/payments/{id}/send?share=COACH|GYM|ALL`.
+3. **A session-count package loses a session when a scanned session is
+   COMPLETED** — not at booking, not at the scan (reverses 2026-09-12).
+   `bookings.package_session_used_at`, set by one conditional UPDATE
+   (`BookingRepository.claimPackageSession`) in
+   `ClientPackageService.takeSessionForCompletedBooking` — from the coach's
+   completion, admin's `/complete`, and admin toggling to COMPLETED; admin
+   reopening a completed booking hands it back (`returnSessionIfTaken`).
+   `returnSessionIfScanned` is gone; every "was the code USED?" proxy for
+   "was a session taken?" now reads the column. No-show forfeit and the
+   late-cancel CONSUME are unchanged.
+4. **Walk-in package-pass scans are pending visits** (`package_visits`): the
+   scan records attendance + points and takes nothing; on a session-count
+   package the visit holds a session until the package's coach completes it
+   (−1) or says it didn't happen. `PackageVisitService`,
+   `/api/coaches/{id}/package-visits/pending|{visitId}/complete|cancel`.
+   Coach UI: "Package visits to complete" on Bookings. Reservation =
+   live bookings + pending visits (`ClientPackageService.reservedSessions`).
+
+**Financial ledger (`financial_transactions`, phase_br).** One row per money
+movement — CLIENT_PAYMENT, COACH_PAYOUT, GYM_PAYOUT, CLIENT_REFUND — with the
+source (booking / class place / package / membership + payment), parties,
+split, the admin who initiated it (from the security context), its own
+reference (PAY-/PO-/RF-) and the provider reference. Written only by
+`FinancialLedgerService` (`Propagation.MANDATORY`, so never without its
+balance move) from `PaymentServiceImpl` record*/share release/`reverseSplit`,
+`ClientMembershipServiceImpl` purchase/confirm, the membership Send and the
+membership dispute refund. **Unique partial indexes refuse a second
+COACH_PAYOUT / GYM_PAYOUT / CLIENT_PAYMENT per payment (and per membership)**
+— the database's own guard behind the existing claim UPDATEs. Refunds are not
+unique (partials are legitimate); `reverseSplit`'s caps + row lock stop
+over-refunding. The obligation is still the payment's split columns, not a
+table. Backfilled existing payments/memberships.
+
+**Admin → Finance** (`/admin/finance`, `AdminFinanceController`
+`/api/admin/finance/**`): totals, ledger with type/source/date/search filters
+and paging, per-source trail, package purchases (type, validity, sessions
+bought/used/left/held, split, each share's payout status, visits, points) and
+membership purchases. Admin → QR codes → Send money has Send to coach / Send to
+gym / Both.
+
+**Other:** loyalty values are properties `fitlink.loyalty.points.*` (defaults
+unchanged: 5/5/10/25/10); awards return what they gave; the first-scan purchase
+points no longer depend on the payment being HELD (admin may have sent it).
+`ClientPackageResponse` gained `sessionsPurchased/Used/Reserved/Left`
+(`sessionsRemaining` still = left to book). Client: My Packages → Show usage
+(`/api/clients/{id}/packages/{cpId}/usage`). Payee "Waiting to be paid out"
+copy updated. **Memberships stay 100% the gym's** — a coach-bound tier has no
+configured coach share, so none was invented (open owner question).
+
+**Migrations `phase_br_financial_transactions.sql`,
+`phase_bs_package_session_at_completion.sql`** — applied to `deeebb` and
+`fitlink_it`. phase_bs stamps already-scanned package bookings as used so the
+old scan-took-it sessions are not taken twice.
+
+**Tests:** 480 unit / 461 IT green (1 old skip). New `FinancialModelIT` (7);
+`PackageSessionReservationIT` rewritten (23: brief's 10→10→10→9 example,
+double completion, a 4-way race, admin reopen/re-complete, cancel, no-show,
+walk-in visits incl. auth, usage); `QrPayoutIT` gate tests replaced by
+no-gate / per-share / DB-duplicate / admin-cancelled tests;
+`QrPackageSettlementTest`, `MissingPlanSessionReturnTest`,
+`SuspendedPackageWorkCarriesOnIT` moved to the new rule. Frontend tsc, vite
+build, 28/28, call surface regenerated (435 triples). Backend booted on 8081
+against `deeebb` (schema validates), new routes 401 unauthenticated.
+**Not seen signed in** — owner: Admin → Finance, Send to coach/gym, coach
+"Package visits to complete", client Show usage.
+
+**CI baseline regenerated (fixed the same day):** CI's integration job loaded
+only `baseline_2026_08_30.sql` (hand-patched to phase_bn), so CI IT could not
+match the entities. Replaced by `baseline_2026_09_25.sql`, a straight
+`pg_dump --schema-only --no-owner --no-privileges` of `fitlink_it` through
+phase_bs (84 tables; `\restrict` lines stripped); `build.yml` loads it and
+asserts ≥ 84 tables. The old file is deleted; live doc pointers moved.
+Verified in a throwaway PG 18 cluster loaded exactly as CI does: 480 unit /
+461 IT green (1 old skip).
 
 ## 0.0000000 2026-09-24 — external bookings, committed and pushed
 
@@ -2204,7 +2293,7 @@ once — Docker is not running here, so there is no Testcontainers:
 ```bash
 PGPASSWORD=<local pw> createdb -h localhost -p 5434 -U postgres fitlink_it
 PGPASSWORD=<local pw> psql -h localhost -p 5434 -U postgres -d fitlink_it \
-    -v ON_ERROR_STOP=1 -f src/main/resources/db/baseline_2026_08_30.sql
+    -v ON_ERROR_STOP=1 -f src/main/resources/db/baseline_2026_09_25.sql
 ```
 
 The suite truncates every table between tests, so it never needs recreating —
@@ -3125,7 +3214,7 @@ each one was hit for real while building §6m–§6r.
 | **Backend** | `/Users/deeebb/IdeaProjects/fitlink`, branch `backend` — Spring Boot 3.4.1, Java 21, Maven |
 | **Frontend** | `/Users/deeebb/fitlink--frontend`, branch `frontend` — React 18 + TS + Vite, Tailwind |
 | **DB** | Postgres on **port 5434**, db `deeebb`, user `postgres`. The integration suite uses a second, throwaway db `fitlink_it` on the same server — §0.1 provisions it |
-| **Schema** | `ddl-auto=validate` — **hand-run SQL only**, no Flyway/Liquibase. Files in `src/main/resources/db/`. A **fresh** database gets `baseline_2026_08_30.sql` alone (§2); the `phase_*.sql` increments are history, not a runbook. Column reference: [SCHEMA.md](SCHEMA.md) |
+| **Schema** | `ddl-auto=validate` — **hand-run SQL only**, no Flyway/Liquibase. Files in `src/main/resources/db/`. A **fresh** database gets `baseline_2026_09_25.sql` alone (§2); the `phase_*.sql` increments are history, not a runbook. Column reference: [SCHEMA.md](SCHEMA.md) |
 | **Secrets** | `src/main/resources/application-local.properties`, gitignored. The import is `optional:` since 2026-08-30 — it had to be, see §6h — but `ConfigPresenceCheck` still fails startup outside production if a required key is missing, so the effect locally is unchanged. Env vars override it. |
 | **Product** | Fitness marketplace (clients / coaches / gyms / admin), Alexandria-only, EGP |
 
@@ -3214,13 +3303,13 @@ ages fast.
 
 ### Provisioning a fresh database
 
-**Run `db/baseline_2026_08_30.sql` and stop.** Do not follow it with the
+**Run `db/baseline_2026_09_25.sql` and stop.** Do not follow it with the
 `phase_*` files.
 
 ```bash
 createdb -h <host> -p <port> -U <user> <dbname>
 psql -h <host> -p <port> -U <user> -d <dbname> -v ON_ERROR_STOP=1 \
-     -f src/main/resources/db/baseline_2026_08_30.sql
+     -f src/main/resources/db/baseline_2026_09_25.sql
 ```
 
 An earlier version of this section said a fresh environment needed
