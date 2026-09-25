@@ -78,10 +78,11 @@ public class FinancialLedgerService {
         insert(row);
     }
 
-    /** Money back to the client, with how much came off each share. */
-    public void refund(Payment payment, BigDecimal clientRefund, BigDecimal coachShare, BigDecimal gymShare,
+    /** Money back to the client, with how much came off each share. Returns the
+     *  row's reference (null when nothing was refunded). */
+    public String refund(Payment payment, BigDecimal clientRefund, BigDecimal coachShare, BigDecimal gymShare,
                        CoachProfile coach, Gym gym) {
-        if (isNothing(clientRefund)) return;
+        if (isNothing(clientRefund)) return null;
         FinancialTransaction row = base(payment, FinancialTransactionType.CLIENT_REFUND, clientRefund,
                 "RF", actorRole() + "_REFUND");
         row.setCoachAmount(coachShare);
@@ -89,7 +90,7 @@ public class FinancialLedgerService {
         row.setCoachProfileId(coach == null ? null : coach.getId());
         row.setGymId(gym == null ? null : gym.getId());
         row.setSettlementStatus(payment.getSettlementStatus());
-        insert(row);
+        return insert(row).getReference();
     }
 
     public void membershipPayment(ClientMembership membership) {
@@ -113,13 +114,13 @@ public class FinancialLedgerService {
         insert(row);
     }
 
-    public void membershipRefund(ClientMembership membership, BigDecimal amount) {
-        if (isNothing(amount)) return;
+    public String membershipRefund(ClientMembership membership, BigDecimal amount) {
+        if (isNothing(amount)) return null;
         FinancialTransaction row = membershipBase(membership, FinancialTransactionType.CLIENT_REFUND, amount,
                 "RF", actorRole() + "_REFUND");
         row.setGymAmount(amount);
         row.setSettlementStatus(membership.getSettlementStatus());
-        insert(row);
+        return insert(row).getReference();
     }
 
     // ── building a row ──────────────────────────────────────────────────────
@@ -173,9 +174,9 @@ public class FinancialLedgerService {
      * Flushed at once, so a duplicate payout fails here — inside the send — and
      * not at commit, after the balance was already moved in memory.
      */
-    private void insert(FinancialTransaction row) {
+    private FinancialTransaction insert(FinancialTransaction row) {
         try {
-            repository.saveAndFlush(row);
+            return repository.saveAndFlush(row);
         } catch (DataIntegrityViolationException e) {
             throw new ConflictException("This money has already been sent.");
         }
@@ -186,7 +187,7 @@ public class FinancialLedgerService {
     }
 
     /** Who pressed the button. Null for a scheduled job, which has nobody. */
-    static Long actorUserId() {
+    public static Long actorUserId() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         return auth != null && auth.getPrincipal() instanceof AuthenticatedUser me ? me.userId() : null;
     }

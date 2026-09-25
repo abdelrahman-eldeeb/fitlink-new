@@ -135,9 +135,13 @@ public class GymRevenueService {
         return byMembership;
     }
 
-    /** What a membership fee is worth to the gym once refunds are taken off — never below zero. */
+    /** What a membership fee is worth to the gym once refunds (dispute and admin) are taken off — never below zero. */
     static BigDecimal netOfRefund(ClientMembership m, Map<Long, BigDecimal> refunded) {
         BigDecimal paid = m.getPricePaid() == null ? BigDecimal.ZERO : m.getPricePaid();
-        return paid.subtract(refunded.getOrDefault(m.getId(), BigDecimal.ZERO)).max(BigDecimal.ZERO);
+        // Admin's Send to client (phase_bt) came out of the held fee: the gym
+        // was only ever sent the rest.
+        BigDecimal sentBack = m.getAdminRefundedAmount() == null ? BigDecimal.ZERO : m.getAdminRefundedAmount();
+        return paid.subtract(refunded.getOrDefault(m.getId(), BigDecimal.ZERO)).subtract(sentBack)
+                .max(BigDecimal.ZERO);
     }
 }

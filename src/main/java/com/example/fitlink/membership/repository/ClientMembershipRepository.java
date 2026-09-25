@@ -65,6 +65,14 @@ public interface ClientMembershipRepository extends JpaRepository<ClientMembersh
                    m.releasedAt = :now
              WHERE m.id = :id
                AND m.settlementStatus = com.example.fitlink.payment.model.SettlementStatus.HELD
+               AND m.payoutHeldAt IS NULL
             """)
     int claimForRelease(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+    /** A membership, locked for the rest of the transaction — admin's Send,
+     *  hold and Send to client take it first, so each decides on the fee as it
+     *  is, not as it was before another of them committed (phase_bt). */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT m FROM ClientMembership m WHERE m.id = :id")
+    java.util.Optional<ClientMembership> findByIdForUpdate(@Param("id") Long id);
 }

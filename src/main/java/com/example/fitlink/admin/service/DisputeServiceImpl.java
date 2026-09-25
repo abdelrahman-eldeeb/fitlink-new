@@ -61,6 +61,7 @@ public class DisputeServiceImpl implements DisputeService {
     private final EarningsCreditService       earningsCreditService;
     private final com.example.fitlink.payment.service.FinancialLedgerService ledger;
     private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
+    private final com.example.fitlink.payment.service.RefundClosureService refundClosure;
 
     /** Completes CreditNotifier's "... was taken from your My Credit balance
      *  for <reason>" on the provider's side of a granted refund. */
@@ -308,6 +309,9 @@ public class DisputeServiceImpl implements DisputeService {
             // the client is owed — the reversal is what decides the figure, not
             // a second sum computed alongside it.
             d.setRefundAmount(reverseProviderEarning(d, percentage));
+            // A refunded thing does not stay usable (owner, 2026-09-25): a
+            // whole refund ends whatever is still live of it.
+            if (percentage.compareTo(ONE_HUNDRED) >= 0) closeRefunded(d);
         }
 
         notificationService.notify(disputeClientUserId(d), "Dispute resolved",
@@ -369,6 +373,13 @@ public class DisputeServiceImpl implements DisputeService {
         return toResponse(disputeRepository.save(d));
     }
 
+    private void closeRefunded(Dispute d) {
+        if (d.getBooking() != null) refundClosure.closeBooking(d.getBooking());
+        else if (d.getClassRegistration() != null) refundClosure.closeClassPlace(d.getClassRegistration());
+        else if (d.getClientPackage() != null) refundClosure.closePackage(d.getClientPackage());
+        else if (d.getClientMembership() != null) refundClosure.closeMembership(d.getClientMembership());
+    }
+
     /**
      * Claws the granted refund back out of whoever was paid for the thing being
      * disputed, mirroring exactly how the money went in.
@@ -394,18 +405,26 @@ public class DisputeServiceImpl implements DisputeService {
         // A membership has no payment row to reverse — the gym was credited the
         // whole fee directly, so it is debited directly too, and only if that
         // fee was ever confirmed.
-        BigDecimal paid = amountPaidForMembership(d.getClientMembership());
+        //
+        // Locked, like admin's Send and Send to client (phase_bt), so a Send
+        // that commits meanwhile is seen here and not debited from the wrong
+        // side. And the percentage is of what the client still has in: money
+        // admin already sent back ("Send to client") is not refunded twice, nor
+        // taken off a gym that was only ever sent the rest.
+        ClientMembership m = clientMembershipRepository.findByIdForUpdate(d.getClientMembership().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Membership not found"));
+        BigDecimal adminRefunded = m.getAdminRefundedAmount() == null ? BigDecimal.ZERO : m.getAdminRefundedAmount();
+        BigDecimal paid = amountPaidForMembership(m).subtract(adminRefunded).max(BigDecimal.ZERO);
         BigDecimal refund = paid.multiply(percentage).divide(ONE_HUNDRED, 2, RoundingMode.HALF_UP);
-        if (d.getClientMembership().getSettlementStatus()
-                == com.example.fitlink.payment.model.SettlementStatus.HELD) {
+        if (m.getSettlementStatus() == com.example.fitlink.payment.model.SettlementStatus.HELD) {
             // Still in admin credit — admin has not sent it to the gym — so it
             // comes back out of admin credit, not off a gym that never had it.
             // QrPayoutService sends only what is left.
             earningsCreditService.debitPlatform(refund, REASON_DISPUTE_REFUND);
         } else {
-            earningsCreditService.debitGym(d.getClientMembership().getGym(), refund, REASON_DISPUTE_REFUND);
+            earningsCreditService.debitGym(m.getGym(), refund, REASON_DISPUTE_REFUND);
         }
-        ledger.membershipRefund(d.getClientMembership(), refund);
+        ledger.membershipRefund(m, refund);
         return refund;
     }
 

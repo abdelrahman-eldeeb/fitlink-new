@@ -183,4 +183,20 @@ public interface PaymentService {
      */
     BigDecimal releaseHeldShares(Payment payment, CoachProfile coach, Gym gym,
                                  boolean coachShare, boolean gymShare);
+
+    /** What {@link #refundHeldPortion} gave back, and its ledger reference. */
+    record HeldRefund(BigDecimal amount, String reference) {}
+
+    /**
+     * Admin's "Send to client" (phase_bt): {@code amount} of a held payment back
+     * to the client, taken only out of shares still held in admin credit —
+     * never off a coach or gym already paid — split across those shares in
+     * proportion. Changes nothing but money: the booking, class place or package
+     * keeps its status. The caller holds the payment's row lock, credits the
+     * client and records the event.
+     *
+     * @throws ConflictException when nothing is held or {@code amount} is more
+     *         than is still held
+     */
+    HeldRefund refundHeldPortion(Payment payment, BigDecimal amount, CoachProfile coach, Gym gym, String reason);
 }

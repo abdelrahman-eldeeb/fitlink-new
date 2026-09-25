@@ -122,4 +122,9 @@ public interface ClassRegistrationRepository extends JpaRepository<ClassRegistra
             ORDER BY r.classSchedule.classDate DESC, r.classSchedule.startTime DESC
             """)
     List<ClassRegistration> findVisibleByClientId(@Param("clientProfileId") Long clientProfileId);
+
+    /** Live class places a membership covers — ended with it when it is
+     *  refunded in full (RefundClosureService). */
+    java.util.List<com.example.fitlink.schedule.model.ClassRegistration> findByClientMembership_IdAndStatus(
+            Long clientMembershipId, com.example.fitlink.schedule.model.RegistrationStatus status);
 }

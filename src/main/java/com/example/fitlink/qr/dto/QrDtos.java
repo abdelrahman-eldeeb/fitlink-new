@@ -160,7 +160,32 @@ public final class QrDtos {
             String sourceStatus,
             /** ADMIN_DECIDES (booking, class) or ON_PAYMENT (package,
              *  membership: payable as soon as the payment is received). */
-            String payoutModel
+            String payoutModel,
+            // ── phase_bt: hold / override / send to client ──
+            /** BOOKING, CLASS, PACKAGE or MEMBERSHIP. */
+            String sourceType,
+            /** The booking, class registration, client package or membership. */
+            Long sourceId,
+            /** What the client paid — the money FitLink received. */
+            BigDecimal amountPaid,
+            /** The payment provider's reference, when there is one. */
+            String paymentReference,
+            /** Set while admin holds that share (it is not sent until released). */
+            String coachHeldAt,
+            String coachHoldReason,
+            String gymHeldAt,
+            String gymHoldReason,
+            /** When a share already went on its own. */
+            String coachSentAt,
+            String gymSentAt,
+            /** Sending now is before the normal lifecycle stage (a booking or
+             *  class place not yet COMPLETED): allowed, logged as an override. */
+            boolean overrideNeeded,
+            /** The most "Send to client" can return: what FitLink still holds. */
+            BigDecimal clientRefundable,
+            /** Why the share's last send FAILED (nothing moved), while it is FAILED. */
+            String coachPayoutError,
+            String gymPayoutError
     ) {}
 
     /**
@@ -180,5 +205,22 @@ public final class QrDtos {
             String status,
             String scannedAt,
             String paidAt
+    ) {}
+
+    /** Optional reason for a send, a hold or a release (phase_bt). */
+    public record PayoutActionRequest(
+            @jakarta.validation.constraints.Size(max = 500, message = "The reason is too long (500 characters at most).")
+            String reason) {}
+
+    /** Admin's "Send to client": an amount up to what FitLink still holds, and why. */
+    public record ClientPayoutRequest(
+            @jakarta.validation.constraints.NotNull(message = "Enter an amount to send to the client.")
+            @jakarta.validation.constraints.DecimalMin(value = "0.01", message = "The amount must be at least EGP 0.01.")
+            @jakarta.validation.constraints.Digits(integer = 8, fraction = 2,
+                    message = "Enter the amount in pounds and piastres, e.g. 150.50.")
+            BigDecimal amount,
+            @jakarta.validation.constraints.NotBlank(message = "Say why the client is being sent this money.")
+            @jakarta.validation.constraints.Size(max = 500, message = "The reason is too long (500 characters at most).")
+            String reason
     ) {}
 }

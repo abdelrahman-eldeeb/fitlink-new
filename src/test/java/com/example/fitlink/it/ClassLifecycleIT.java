@@ -131,8 +131,10 @@ class ClassLifecycleIT extends IntegrationTestBase {
 
         Long paymentId = jdbc.queryForObject("SELECT id FROM payments WHERE class_registration_id = ?",
                 Long.class, regId);
-        assertThat(post("/api/admin/payouts/payments/" + paymentId + "/send", fixtures.adminToken(), null, "{}")
-                .status()).isEqualTo(409);
+        // Since 2026-09-25 a no-show place is admin's call: listed, sendable
+        // as an override (PayoutOverrideIT sends one). Here admin refunds instead.
+        assertThat(httpGet("/api/admin/payouts", fixtures.adminToken()).body())
+                .contains("\"id\":" + paymentId + ",").contains("\"sourceStatus\":\"NO_SHOW\"");
 
         BigDecimal before = fixtures.clientBalance(clientId);
         String refund = "/api/admin/class-registrations/" + regId + "/refund";

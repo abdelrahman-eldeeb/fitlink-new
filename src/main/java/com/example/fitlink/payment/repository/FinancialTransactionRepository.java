@@ -17,4 +17,10 @@ public interface FinancialTransactionRepository
     boolean existsByPaymentIdAndType(Long paymentId, FinancialTransactionType type);
 
     boolean existsByClientMembershipIdAndType(Long clientMembershipId, FinancialTransactionType type);
+
+    java.util.Optional<FinancialTransaction> findFirstByPaymentIdAndTypeOrderByIdDesc(
+            Long paymentId, FinancialTransactionType type);
+
+    java.util.Optional<FinancialTransaction> findFirstByClientMembershipIdAndTypeOrderByIdDesc(
+            Long clientMembershipId, FinancialTransactionType type);
 }

@@ -274,4 +274,10 @@ public interface BookingRepository extends JpaRepository<Booking, Long>,
             """)
     boolean existsUnfinishedForClientPackage(@Param("clientPackageId") Long clientPackageId,
                                              @Param("now") LocalDateTime now);
+
+    /** Live bookings a package or membership covers — ended with it when it is
+     *  refunded in full (RefundClosureService). */
+    List<Booking> findByClientPackage_IdAndStatus(Long clientPackageId, BookingStatus status);
+
+    List<Booking> findByClientMembership_IdAndStatus(Long clientMembershipId, BookingStatus status);
 }

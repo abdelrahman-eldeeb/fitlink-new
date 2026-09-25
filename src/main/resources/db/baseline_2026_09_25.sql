@@ -2,16 +2,17 @@
 -- FitLink — complete baseline schema.
 --
 -- Snapshot of the local integration database (localhost:5434/fitlink_it) taken
--- 2026-09-25, at which point every migration through phase_bs had been
+-- 2026-09-25, at which point every migration through phase_bt had been
 -- applied (the last ones: phase_bo booking lifecycle, phase_bp class
 -- lifecycle, phase_bq external bookings, phase_br financial_transactions,
--- phase_bs package_session_used_at + package_visits). Structure only — no
+-- phase_bs package_session_used_at + package_visits, phase_bt payout holds +
+-- payout_events). Re-dumped the same day phase_bt was added. Structure only — no
 -- rows. fitlink_it was diffed against the dev database (deeebb) first and
 -- matched it apart from how pg_dump prints equivalent CHECK constraints.
 --
 -- It replaces baseline_2026_08_30.sql, which had been hand-patched up to
 -- phase_bn and then fell behind. This one is a straight pg_dump, not
--- amended by hand. It creates 84 tables; CI asserts the count after
+-- amended by hand. It creates 85 tables; CI asserts the count after
 -- loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
@@ -64,7 +65,6 @@
 -- with --no-owner / --no-privileges, no OWNER TO or GRANT, so it loads as any
 -- role into any database.
 -- ═══════════════════════════════════════════════════════════════════════════
-
 --
 -- PostgreSQL database dump
 --
@@ -84,6 +84,19 @@ SET check_function_bodies = false;
 SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
+
+--
+-- Name: payout_events_append_only(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.payout_events_append_only() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    RAISE EXCEPTION 'payout_events is append-only';
+END;
+$$;
+
 
 SET default_tablespace = '';
 
@@ -474,6 +487,10 @@ CREATE TABLE public.client_memberships (
     payment_confirmation_status character varying(10) NOT NULL,
     settlement_status character varying(12) DEFAULT 'RELEASED'::character varying NOT NULL,
     released_at timestamp without time zone,
+    payout_held_at timestamp without time zone,
+    payout_held_by bigint,
+    payout_hold_reason character varying(500),
+    admin_refunded_amount numeric(10,2) DEFAULT 0 NOT NULL,
     CONSTRAINT ck_client_memberships_payment_confirmation CHECK (((payment_confirmation_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('CONFIRMED'::character varying)::text, ('REJECTED'::character varying)::text]))),
     CONSTRAINT ck_client_memberships_payment_method CHECK (((payment_method IS NULL) OR ((payment_method)::text = ANY (ARRAY[('VISA'::character varying)::text, ('CASH'::character varying)::text])))),
     CONSTRAINT ck_memberships_settlement_status CHECK (((settlement_status)::text = ANY (ARRAY[('HELD'::character varying)::text, ('RELEASED'::character varying)::text])))
@@ -2358,6 +2375,12 @@ CREATE TABLE public.payments (
     released_at timestamp without time zone,
     coach_released_at timestamp without time zone,
     gym_released_at timestamp without time zone,
+    coach_payout_held_at timestamp without time zone,
+    coach_payout_held_by bigint,
+    coach_payout_hold_reason character varying(500),
+    gym_payout_held_at timestamp without time zone,
+    gym_payout_held_by bigint,
+    gym_payout_hold_reason character varying(500),
     CONSTRAINT chk_payments_coach_payout_amount CHECK ((coach_payout_amount >= (0)::numeric)),
     CONSTRAINT chk_payments_payer_type CHECK (((payer_type)::text = ANY (ARRAY[('CLIENT'::character varying)::text, ('COACH'::character varying)::text, ('GYM'::character varying)::text]))),
     CONSTRAINT chk_payments_purpose CHECK (((purpose)::text = ANY (ARRAY[('BOOKING'::character varying)::text, ('PENALTY'::character varying)::text, ('PACKAGE'::character varying)::text, ('CLASS'::character varying)::text]))),
@@ -2386,6 +2409,59 @@ CREATE SEQUENCE public.payments_id_seq
 --
 
 ALTER SEQUENCE public.payments_id_seq OWNED BY public.payments.id;
+
+
+--
+-- Name: payout_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.payout_events (
+    id bigint NOT NULL,
+    action character varying(20) NOT NULL,
+    override_payout boolean DEFAULT false NOT NULL,
+    source_type character varying(12) NOT NULL,
+    source_id bigint,
+    payment_id bigint,
+    client_membership_id bigint,
+    recipient_type character varying(10) NOT NULL,
+    client_profile_id bigint,
+    coach_profile_id bigint,
+    gym_id bigint,
+    amount numeric(10,2) NOT NULL,
+    previous_state character varying(20),
+    new_state character varying(20),
+    source_status character varying(20),
+    reason character varying(500),
+    admin_user_id bigint,
+    payment_reference character varying(100),
+    payout_reference character varying(40),
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    failure_reason character varying(500),
+    CONSTRAINT chk_pe_action CHECK (((action)::text = ANY ((ARRAY['HOLD'::character varying, 'RELEASE_HOLD'::character varying, 'SEND_TO_COACH'::character varying, 'SEND_TO_GYM'::character varying, 'SEND_TO_CLIENT'::character varying])::text[]))),
+    CONSTRAINT chk_pe_amount CHECK ((amount >= (0)::numeric)),
+    CONSTRAINT chk_pe_has_source CHECK (((payment_id IS NOT NULL) OR (client_membership_id IS NOT NULL))),
+    CONSTRAINT chk_pe_recipient CHECK (((recipient_type)::text = ANY ((ARRAY['CLIENT'::character varying, 'COACH'::character varying, 'GYM'::character varying])::text[]))),
+    CONSTRAINT chk_pe_source CHECK (((source_type)::text = ANY ((ARRAY['BOOKING'::character varying, 'CLASS'::character varying, 'PACKAGE'::character varying, 'MEMBERSHIP'::character varying])::text[])))
+);
+
+
+--
+-- Name: payout_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.payout_events_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: payout_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.payout_events_id_seq OWNED BY public.payout_events.id;
 
 
 --
@@ -3572,6 +3648,13 @@ ALTER TABLE ONLY public.payments ALTER COLUMN id SET DEFAULT nextval('public.pay
 
 
 --
+-- Name: payout_events id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payout_events ALTER COLUMN id SET DEFAULT nextval('public.payout_events_id_seq'::regclass);
+
+
+--
 -- Name: penalty_appeals id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -4245,6 +4328,14 @@ ALTER TABLE ONLY public.password_reset_tokens
 
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: payout_events payout_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payout_events
+    ADD CONSTRAINT payout_events_pkey PRIMARY KEY (id);
 
 
 --
@@ -5459,6 +5550,34 @@ CREATE INDEX idx_payments_status ON public.payments USING btree (status);
 
 
 --
+-- Name: idx_pe_action; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_pe_action ON public.payout_events USING btree (action);
+
+
+--
+-- Name: idx_pe_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_pe_created ON public.payout_events USING btree (created_at DESC);
+
+
+--
+-- Name: idx_pe_membership; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_pe_membership ON public.payout_events USING btree (client_membership_id);
+
+
+--
+-- Name: idx_pe_payment; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_pe_payment ON public.payout_events USING btree (payment_id);
+
+
+--
 -- Name: idx_penalty_appeals_penalty_charge_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5981,6 +6100,13 @@ CREATE UNIQUE INDEX uq_users_phone ON public.users USING btree (phone_number) WH
 --
 
 CREATE UNIQUE INDEX uq_workout_plan_requests_booking ON public.workout_plan_requests USING btree (booking_id);
+
+
+--
+-- Name: payout_events trg_payout_events_append_only; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_payout_events_append_only BEFORE DELETE OR UPDATE ON public.payout_events FOR EACH ROW EXECUTE FUNCTION public.payout_events_append_only();
 
 
 --

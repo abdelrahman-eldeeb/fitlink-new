@@ -235,10 +235,26 @@ public abstract class IntegrationTestBase {
                 .build());
     }
 
+    /** One GET, for the same reason as {@link #post}. */
+    protected HttpReply httpGet(String path, String token) {
+        var builder = java.net.http.HttpRequest.newBuilder()
+                .uri(java.net.URI.create("http://localhost:" + port + path)).GET();
+        if (token != null) builder.header("Authorization", "Bearer " + token);
+        return send(builder.build());
+    }
+
+    /**
+     * One client for every request. A new HttpClient per call starts its own
+     * selector thread that outlives the call; a few thousand calls in one
+     * forked JVM ran macOS out of native threads (pthread_create EAGAIN) and
+     * killed the fork mid-suite. HttpClient is thread-safe, so race() shares it.
+     */
+    private static final java.net.http.HttpClient HTTP = java.net.http.HttpClient.newHttpClient();
+
     private HttpReply send(java.net.http.HttpRequest request) {
         String path = request.uri().getPath();
         try {
-            var response = java.net.http.HttpClient.newHttpClient().send(
+            var response = HTTP.send(
                     request, java.net.http.HttpResponse.BodyHandlers.ofString());
             return new HttpReply(response.statusCode(), response.body());
         } catch (java.io.IOException e) {

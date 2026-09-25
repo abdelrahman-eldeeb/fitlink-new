@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-25** — **start at §0.00000000** (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
+updated **2026-09-25** — **start at §0.000000000** (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -14,7 +14,111 @@ updated **2026-09-25** — **start at §0.00000000** (payouts, ledger, package s
 
 ---
 
-## 0.00000000 2026-09-25 — payouts, the financial ledger, package sessions at completion — NOT committed
+## 0.000000000 2026-09-25 — admin payout control: hold, override, Send to client — NOT committed
+
+Owner brief "additional payout control & admin manual override", on top of
+§0.00000000. **Eligible ≠ sent**, and **timing is admin's, the amount never is.**
+Owner answers this session (memory `project_fitlink_payout_rules_2026_09_25`):
+no-show / admin-cancelled bookings and class places **are sendable too, reason
+optional** ("admin can do whatever they want" — reverses the 2026-09-23 "refund
+only" rule); Send to client is capped at **what FitLink still holds**; payout
+**reversal is not built** (open item).
+
+- **Normal workflow unchanged:** bookings/classes normally sent once COMPLETED,
+  packages/memberships payable on payment. Every queue row now says whether
+  sending now is an **override** (`overrideNeeded`: booking/class not COMPLETED
+  and not a late-cancel fee). Override sends are allowed at any stage,
+  **optional reason**, and recorded as `override_payout = true`. They touch
+  nothing else — no status, attendance, scan, package session, points.
+- **Hold / release** per share (`/api/admin/payouts/payments/{id}/hold|release-hold?share=`,
+  `/memberships/{id}/hold|release-hold`), optional reason. Columns
+  `payments.{coach,gym}_payout_held_{at,by}` / `_hold_reason`,
+  `client_memberships.payout_held_*`. The share claims in `PaymentRepository` /
+  `ClientMembershipRepository.claimForRelease` also require "not on hold", so a
+  hold is enforced in SQL as well as by the service. Send ALL skips held shares;
+  Send COACH/GYM on a held share is 409. New share/row status **ON_HOLD**
+  (outranks PAYEE_SUSPENDED); payees see "Held by admin for review", no reason.
+- **Send to client** (`/payments/{id}/send-to-client`, `/memberships/{id}/send-to-client`,
+  body `{amount, reason}` — reason required): up to the unsent shares, out of
+  admin credit, split in proportion across them
+  (`PaymentServiceImpl.refundHeldPortion`); never touches a share already sent.
+  Emptying it makes the payment REFUNDED (nothing was sent) or RELEASED (one
+  share was). Memberships: `client_memberships.admin_refunded_amount`; the gym is
+  sent the rest, and **a later dispute refunds a % of price − admin_refunded**
+  (DisputeServiceImpl now locks the membership — the security review's HIGH:
+  without it, Send to client + dispute refunded the same money twice).
+  GymRevenueService nets it out of membership revenue. Status stays as it was:
+  a fully refunded upcoming booking or active membership is still usable —
+  admin's call.
+- **Recipient guard:** a Send refuses a share with no recipient (coach gone, or
+  coach no longer with a gym for a gym share) instead of debiting admin credit
+  into nobody. Suspended payees and classes taken off a suspended coach still
+  refuse, as before.
+- **payout_events** (phase_bt): append-only (trigger refuses UPDATE/DELETE), one
+  row per hold / release / send / send-to-client with admin, source, recipient,
+  amount, previous→new state, source status, reason, payment ref and the ledger
+  row's PO-/RF- reference. Written by `PayoutEventService` (MANDATORY tx).
+  `GET /api/admin/payouts/events?action=&source=&override=&paymentId=&membershipId=`.
+  Only admin payout actions — cancellation / dispute / Admin → Bookings refunds
+  are in `financial_transactions`, not here.
+- Every action locks the payment (`findByIdForUpdate`) or membership (new
+  `ClientMembershipRepository.findByIdForUpdate`) first.
+- **Admin UI:** QR codes → Send money is now `AdminPayoutsPanel.tsx`: status
+  filters (eligible / early / on hold / suspended / partly sent), source filter,
+  search, per-share Send / "Pay now" / Hold / Release, Send to client, per-row
+  history, and a History view with filters.
+
+**Follow-up the same day (owner: "refunded things cannot stay usable, add
+processing and failed"):**
+- **A full refund ends the entitlement** (`RefundClosureService`, MANDATORY tx):
+  when the client has all their money back — Send to client leaves the payment
+  REFUNDED, a membership's fee reaches 0, or a **100% dispute refund** — a live
+  booking / class place is cancelled through AdminBookingService /
+  AdminClassRegistrationService's own admin cancel (slot freed, both told,
+  history row, no strike); a package or membership **expires now** (every
+  usability check reads expiry) and its live bookings/class places are
+  cancelled. COMPLETED / NO_SHOW / CANCELLED are left alone; a partial refund
+  changes nothing. Send to client locks the booking / class place **before**
+  the payment (same order as the cancel paths), reading only their ids first.
+- **PROCESSING / FAILED:** every send (coach, gym, client) is an attempt — a
+  PROCESSING event committed on its own (`PayoutEventService.recordAlone`,
+  REQUIRES_NEW) before money moves; SENT in the money's transaction; on any
+  exception the money rolls back and a FAILED event with `failure_reason` is
+  committed on its own. Refusals before the attempt (bad amount, on hold,
+  already sent) write nothing. Share status: PROCESSING (fresh, not sendable),
+  FAILED (last attempt failed or a PROCESSING older than 2 min — sendable,
+  "Retry"). Row carries `coachPayoutError` / `gymPayoutError`; history filters
+  by `state`. Queue loads attempts in one query per kind (no N+1).
+- **Bug caught by the race test and fixed:** loading the Payment before its
+  `findByIdForUpdate` let Hibernate hand back the cached, stale copy, so a
+  refund racing a send refunded a share already sent. Never load an entity
+  before its FOR UPDATE read in the same transaction.
+
+**Migration `phase_bt_payout_holds.sql`** — applied to `deeebb` and
+`fitlink_it`. CI baseline `baseline_2026_09_25.sql` re-dumped through phase_bt
+(85 tables; loaded into a scratch DB and matched the dev schema column for
+column); `build.yml` asserts ≥ 85.
+
+**Tests:** `PayoutOverrideIT` now 29 (+ full refund cancels booking / not a
+completed one / ends package / ends membership / 100% dispute cancels booking,
+FAILED via an injected ledger failure then retry, PROCESSING and stale
+PROCESSING, state filter). Originally 21: every lifecycle stage incl. NO_SHOW,
+booking/class untouched, hold→send gym→release→send coach for booking/package/
+membership, sessions and points untouched, Send to client caps and proportions,
+races send×6, hold vs send, send vs send-to-client, 403/401, history filters,
+append-only trigger, one obligation per payment); `QrPayoutIT` +1 (dispute after
+Send to client), admin-cancelled test flipped; `BookingLifecycleIT` /
+`ClassLifecycleIT` no-show assertions moved to the new rule.
+**IT infra:** `IntegrationTestBase` now shares ONE `HttpClient` — a client per
+request leaked a selector thread each, and the suite had reached macOS's
+native-thread limit (`pthread_create EAGAIN`, fork killed mid-run). Use
+`httpGet(path, token)` for new GETs.
+**Not seen signed in** — owner: Admin → QR codes → Send money (filters, Hold,
+Release, Pay now, Send to client, History), coach/gym "Held by admin for review".
+
+---
+
+## 0.00000000 2026-09-25 — payouts, the financial ledger, package sessions at completion — committed and pushed (897b327 / bf98654)
 
 Owner brief "bookings, classes, packages, memberships, payouts & loyalty".
 Most of it already existed (lifecycle, QR, admin Send money, split, points);

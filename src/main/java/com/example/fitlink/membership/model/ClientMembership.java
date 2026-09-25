@@ -65,6 +65,23 @@ public class ClientMembership {
     @Column(name = "released_at")
     private LocalDateTime releasedAt;
 
+    /** Admin put the gym's fee ON HOLD (phase_bt): Send refuses it until the
+     *  hold is released. Never touches the membership's access. */
+    @Column(name = "payout_held_at")
+    private LocalDateTime payoutHeldAt;
+
+    @Column(name = "payout_held_by")
+    private Long payoutHeldBy;
+
+    @Column(name = "payout_hold_reason", length = 500)
+    private String payoutHoldReason;
+
+    /** What admin sent back to the client out of the still-held fee ("Send to
+     *  client", phase_bt). The gym is sent only what is left. */
+    @Column(name = "admin_refunded_amount", nullable = false, precision = 10, scale = 2)
+    @Builder.Default
+    private BigDecimal adminRefundedAmount = BigDecimal.ZERO;
+
     @CreationTimestamp
     @Column(name = "purchased_at", updatable = false)
     private LocalDateTime purchasedAt;

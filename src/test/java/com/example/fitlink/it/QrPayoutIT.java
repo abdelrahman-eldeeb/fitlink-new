@@ -227,12 +227,17 @@ class QrPayoutIT extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("a booking an admin cancelled is still never sent — it is refunded from Bookings")
-    void adminCancelledIsNotSendable() {
+    @DisplayName("a booking an admin cancelled is admin's call since 2026-09-25: sendable as an override, status untouched")
+    void adminCancelledIsSendableAsOverride() {
         jdbc.update("UPDATE bookings SET status = 'CANCELLED', cancelled_by = 'ADMIN', cancelled_at = now() WHERE id = ?",
                 session.bookingId());
-        assertThat(sendPayment(admin, session.paymentId()).status()).isEqualTo(409);
-        assertNothingMoved();
+        assertThat(queue(admin).body()).contains("\"sourceStatus\":\"CANCELLED\"").contains("\"overrideNeeded\":true");
+        assertThat(sendPayment(admin, session.paymentId()).status()).isEqualTo(200);
+        assertThat(fixtures.coachBalance(coachId)).isEqualByComparingTo("210.00");
+        assertThat(jdbc.queryForObject("SELECT status FROM bookings WHERE id = ?", String.class, session.bookingId()))
+                .isEqualTo("CANCELLED");
+        assertThat(jdbc.queryForObject("SELECT bool_and(override_payout) FROM payout_events WHERE payment_id = ?",
+                Boolean.class, session.paymentId())).isTrue();
     }
 
     @Test
@@ -621,6 +626,28 @@ class QrPayoutIT extends IntegrationTestBase {
         // Top Performers ranks sales, held or not, so it also carries the gym's
         // 90 cut of the still-held session from setUp: 300 + 90.
         assertThat(topGymRevenue()).as("Top Performers nets the refund out too").isEqualByComparingTo("390.00");
+    }
+
+    @Test
+    @DisplayName("membership: a dispute after admin's Send to client refunds only what the client still has in — never twice")
+    void disputeAfterSendToClientIsNotADoubleRefund() {
+        HeldMembership m = heldMembership(new BigDecimal("500.00"));
+        BigDecimal clientBefore = fixtures.clientBalance(session.clientProfileId());
+        assertThat(post("/api/admin/payouts/memberships/" + m.id() + "/send-to-client", admin, null,
+                "{\"amount\":200,\"reason\":\"Customer resolution\"}").status()).isEqualTo(200);
+        assertThat(post("/api/admin/payouts/memberships/" + m.id() + "/send", admin, null, "{}").status())
+                .isEqualTo(200);
+        assertThat(gymBalance()).isEqualByComparingTo("300.00");
+
+        refundMembership(m.id(), 100);   // the whole of what is left: 300, off the gym that was sent 300
+        assertThat(gymBalance()).as("not the full 500 off a gym that got 300").isEqualByComparingTo(BigDecimal.ZERO);
+        Long disputeId = jdbc.queryForObject("SELECT id FROM disputes WHERE client_membership_id = ?", Long.class, m.id());
+        assertThat(jdbc.queryForObject("SELECT refund_amount FROM disputes WHERE id = ?", BigDecimal.class, disputeId))
+                .isEqualByComparingTo("300.00");
+        assertThat(num(gymRevenue("MONTH"), "membershipRevenue")).isEqualByComparingTo(BigDecimal.ZERO);
+        // 200 sent back by admin + 300 from the dispute once redeemed = the 500 paid, not 700.
+        assertThat(fixtures.clientBalance(session.clientProfileId()))
+                .isEqualByComparingTo(clientBefore.add(new BigDecimal("200.00")));
     }
 
     /** Resolves a dispute on the membership with a refund, through the real endpoint. */

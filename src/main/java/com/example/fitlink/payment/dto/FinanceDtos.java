@@ -79,4 +79,34 @@ public final class FinanceDtos {
             BigDecimal pricePaid, String paymentMethod, String paymentStatus, String activationStatus,
             LocalDateTime startsAt, LocalDateTime expiresAt,
             BigDecimal gymPayout, String gymPayoutStatus, long entries) {}
+
+    /** One admin payout action (payout_events, phase_bt). */
+    public record PayoutEventRow(
+            Long id,
+            /** HOLD, RELEASE_HOLD, SEND_TO_COACH, SEND_TO_GYM, SEND_TO_CLIENT */
+            String action,
+            /** A coach/gym send before the source's normal payout stage. */
+            boolean overridePayout,
+            String sourceType,
+            Long sourceId,
+            Long paymentId,
+            Long clientMembershipId,
+            String recipientType,
+            Long clientProfileId,
+            Long coachProfileId,
+            Long gymId,
+            BigDecimal amount,
+            String previousState,
+            String newState,
+            String sourceStatus,
+            String reason,
+            /** Why a send FAILED (nothing moved). */
+            String failureReason,
+            Long adminUserId,
+            String paymentReference,
+            String payoutReference,
+            String createdAt
+    ) {}
+
+    public record PayoutEventPage(List<PayoutEventRow> items, int page, int size, long total) {}
 }

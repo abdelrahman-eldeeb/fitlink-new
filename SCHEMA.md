@@ -409,9 +409,21 @@ A client's purchased instance of a tier.
 | purchased_at | timestamp | NO | | |
 | payment_method | varchar(10) | YES | | |
 | payment_confirmation_status | varchar(10) | NO | | |
+| settlement_status | varchar(12) | NO | 'RELEASED' | HELD / RELEASED |
+| released_at | timestamp | YES | | |
+| payout_held_at | timestamp | YES | | phase_bt |
+| payout_held_by | bigint | YES | | phase_bt (user id, no FK) |
+| payout_hold_reason | varchar(500) | YES | | phase_bt |
+| admin_refunded_amount | numeric(10,2) | NO | 0 | phase_bt |
 
 CHECK: `payment_method` NULL or ∈ VISA/CASH · `payment_confirmation_status` ∈
 PENDING/CONFIRMED/REJECTED.
+
+`payout_held_*` (phase_bt): admin put the gym's fee on hold; Send refuses it
+(`claimForRelease` requires `payout_held_at IS NULL`) until released.
+`admin_refunded_amount`: what admin's "Send to client" returned out of the held
+fee; the gym is sent `price_paid − dispute refund − admin_refunded_amount`, and a
+later dispute refunds a percentage of `price_paid − admin_refunded_amount`.
 
 ### coach_packages
 Bundled-session offers a coach sells.
@@ -658,6 +670,41 @@ CONFIRMED/CANCELLED/COMPLETED · `completed_by` ∈ COACH/CLIENT/SYSTEM · `sess
 IN_PERSON/ONLINE/INDIVIDUAL/ASSESSMENT_IN_PERSON/ASSESSMENT_ONLINE · `payment_method`
 NULL or ∈ VISA/CASH/CREDIT/PACKAGE/MEMBERSHIP.
 
+### payout_events
+Append-only history of admin payout actions (phase_bt). A trigger refuses
+UPDATE and DELETE. No foreign keys, on purpose: it records what happened and
+must not block or be rewritten by the deletion of what it names.
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| id | bigint | NO | serial | PK |
+| action | varchar(20) | NO | | HOLD / RELEASE_HOLD / SEND_TO_COACH / SEND_TO_GYM / SEND_TO_CLIENT |
+| override_payout | boolean | NO | false | coach/gym send before the source was COMPLETED |
+| source_type | varchar(12) | NO | | BOOKING / CLASS / PACKAGE / MEMBERSHIP |
+| source_id | bigint | YES | | booking, class registration, client package or membership |
+| payment_id | bigint | YES | | |
+| client_membership_id | bigint | YES | | |
+| recipient_type | varchar(10) | NO | | CLIENT / COACH / GYM |
+| client_profile_id, coach_profile_id, gym_id | bigint | YES | | |
+| amount | numeric(10,2) | NO | | >= 0 |
+| previous_state, new_state | varchar(20) | YES | | READY / ON_HOLD / PAYEE_SUSPENDED / PROCESSING / SENT / FAILED / REFUNDED / PARTLY_REFUNDED |
+| source_status | varchar(20) | YES | | lifecycle or ACTIVE/EXPIRED at the time |
+| reason | varchar(500) | YES | | required for SEND_TO_CLIENT |
+| failure_reason | varchar(500) | YES | | why a send FAILED (nothing moved) |
+| admin_user_id | bigint | YES | | from the security context |
+| payment_reference | varchar(100) | YES | | provider reference |
+| payout_reference | varchar(40) | YES | | the ledger row's PO-/RF- reference |
+| created_at | timestamp | NO | now() | |
+
+A send is an attempt: a PROCESSING row committed on its own before money
+moves, then SENT (in the money's transaction) or FAILED (committed on its own
+after the rollback, with `failure_reason`). A PROCESSING with no outcome after
+2 minutes is read as FAILED (interrupted; nothing moved). A share's current
+PROCESSING / FAILED is its latest attempt row.
+
+A send or Send to client is also a `financial_transactions` row (the money
+movement); a hold moves no money and is only here. Refunds made elsewhere
+(cancellations, disputes, Admin → Bookings) are in the ledger, not here.
+
 ### payments
 Regenerated from `pg_catalog` 2026-08-14 (phase_s and phase_y landed after the
 2026-08-03 pass over the rest of this file).
@@ -683,6 +730,17 @@ Regenerated from `pg_catalog` 2026-08-14 (phase_s and phase_y landed after the
 | released_at | timestamp | YES | | |
 | coach_released_at | timestamp | YES | | phase_ba |
 | gym_released_at | timestamp | YES | | phase_ba |
+| coach_payout_held_at | timestamp | YES | | phase_bt |
+| coach_payout_held_by | bigint | YES | | phase_bt (user id, no FK) |
+| coach_payout_hold_reason | varchar(500) | YES | | phase_bt |
+| gym_payout_held_at | timestamp | YES | | phase_bt |
+| gym_payout_held_by | bigint | YES | | phase_bt (user id, no FK) |
+| gym_payout_hold_reason | varchar(500) | YES | | phase_bt |
+
+`<side>_payout_held_*` (phase_bt, owner brief 2026-09-25): admin put that share
+ON HOLD — still eligible, still listed, but the share claims
+(`claimForRelease`, `claim<Side>ShareForRelease`) refuse it until admin releases
+the hold. Only the current hold lives here; the history is `payout_events`.
 
 `coach_released_at` / `gym_released_at` (phase_ba, owner decision 2026-09-19):
 one side's share of a HELD payment was sent on its own because the other side's

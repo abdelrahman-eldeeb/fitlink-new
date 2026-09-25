@@ -316,12 +316,66 @@
  },
  {
   "role": "ADMIN",
+  "method": "GET",
+  "path": "/api/admin/payouts/events",
+  "href": false,
+  "screen": "pages/admin/QrCodes.tsx",
+  "definedIn": "pages/admin/AdminPayoutsPanel.tsx",
+  "via": "qrAdminApi.payoutEvents"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/payouts/memberships/1/hold",
+  "href": false,
+  "screen": "pages/admin/QrCodes.tsx",
+  "definedIn": "pages/admin/AdminPayoutsPanel.tsx",
+  "via": "qrAdminApi.holdPayout"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/payouts/memberships/1/release-hold",
+  "href": false,
+  "screen": "pages/admin/QrCodes.tsx",
+  "definedIn": "pages/admin/AdminPayoutsPanel.tsx",
+  "via": "qrAdminApi.releasePayoutHold"
+ },
+ {
+  "role": "ADMIN",
   "method": "POST",
   "path": "/api/admin/payouts/memberships/1/send",
   "href": false,
   "screen": "pages/admin/QrCodes.tsx",
-  "definedIn": "pages/admin/QrCodes.tsx",
+  "definedIn": "pages/admin/AdminPayoutsPanel.tsx",
   "via": "qrAdminApi.sendPayout"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/payouts/memberships/1/send-to-client",
+  "href": false,
+  "screen": "pages/admin/QrCodes.tsx",
+  "definedIn": "pages/admin/AdminPayoutsPanel.tsx",
+  "via": "qrAdminApi.sendToClient"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/payouts/payments/1/hold",
+  "href": false,
+  "screen": "pages/admin/QrCodes.tsx",
+  "definedIn": "pages/admin/AdminPayoutsPanel.tsx",
+  "via": "qrAdminApi.holdPayout"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/payouts/payments/1/release-hold",
+  "href": false,
+  "screen": "pages/admin/QrCodes.tsx",
+  "definedIn": "pages/admin/AdminPayoutsPanel.tsx",
+  "via": "qrAdminApi.releasePayoutHold"
  },
  {
   "role": "ADMIN",
@@ -329,8 +383,17 @@
   "path": "/api/admin/payouts/payments/1/send",
   "href": false,
   "screen": "pages/admin/QrCodes.tsx",
-  "definedIn": "pages/admin/QrCodes.tsx",
+  "definedIn": "pages/admin/AdminPayoutsPanel.tsx",
   "via": "qrAdminApi.sendPayout"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/payouts/payments/1/send-to-client",
+  "href": false,
+  "screen": "pages/admin/QrCodes.tsx",
+  "definedIn": "pages/admin/AdminPayoutsPanel.tsx",
+  "via": "qrAdminApi.sendToClient"
  },
  {
   "role": "ADMIN",

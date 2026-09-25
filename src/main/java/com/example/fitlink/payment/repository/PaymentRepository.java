@@ -43,6 +43,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
                AND p.settlementStatus = com.example.fitlink.payment.model.SettlementStatus.HELD
                AND p.status = com.example.fitlink.payment.model.PaymentStatus.COMPLETED
                AND p.coachReleasedAt IS NULL AND p.gymReleasedAt IS NULL
+               AND p.coachPayoutHeldAt IS NULL AND p.gymPayoutHeldAt IS NULL
             """)
     int claimForRelease(@Param("id") Long id, @Param("now") LocalDateTime now);
 
@@ -65,7 +66,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
                    released_at       = CASE WHEN COALESCE(gym_payout_amount, 0) = 0 OR gym_released_at IS NOT NULL
                                             THEN :now ELSE released_at END
              WHERE id = :id AND settlement_status = 'HELD' AND status = 'COMPLETED'
-               AND coach_released_at IS NULL
+               AND coach_released_at IS NULL AND coach_payout_held_at IS NULL
             """, nativeQuery = true)
     int claimCoachShareForRelease(@Param("id") Long id, @Param("now") LocalDateTime now);
 
@@ -79,7 +80,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
                    released_at       = CASE WHEN COALESCE(coach_payout_amount, 0) = 0 OR coach_released_at IS NOT NULL
                                             THEN :now ELSE released_at END
              WHERE id = :id AND settlement_status = 'HELD' AND status = 'COMPLETED'
-               AND gym_released_at IS NULL
+               AND gym_released_at IS NULL AND gym_payout_held_at IS NULL
             """, nativeQuery = true)
     int claimGymShareForRelease(@Param("id") Long id, @Param("now") LocalDateTime now);
 
@@ -273,4 +274,13 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query("SELECT COUNT(p) FROM Payment p WHERE p.settlementStatus = :status AND p.status = 'COMPLETED'")
     long countBySettlementStatus(
             @Param("status") com.example.fitlink.payment.model.SettlementStatus status);
+
+    /** The booking / class place a payment is for, read as bare ids — so a
+     *  caller can lock those first without loading (and caching) the payment
+     *  ahead of its own FOR UPDATE read. */
+    @Query(value = "SELECT booking_id FROM payments WHERE id = :id", nativeQuery = true)
+    Long findBookingIdOf(@Param("id") Long id);
+
+    @Query(value = "SELECT class_registration_id FROM payments WHERE id = :id", nativeQuery = true)
+    Long findClassRegistrationIdOf(@Param("id") Long id);
 }

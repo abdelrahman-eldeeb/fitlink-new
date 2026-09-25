@@ -180,12 +180,15 @@ class BookingLifecycleIT extends IntegrationTestBase {
         assertThat(complete(fixtures.tokenForCoach(coachId)).status()).isEqualTo(409);
         assertThat(adminStatus(bookingId)).isEqualTo("NO_SHOW");
 
-        // 17 — its payment is still there, held, and not sendable to the coach.
+        // 17 — its payment is still there, held: nothing moved by itself. Since
+        // 2026-09-25 admin may still send it (an override, admin's call); the
+        // booking stays NO_SHOW either way (PayoutOverrideIT).
         Long paymentId = jdbc.queryForObject("SELECT id FROM payments WHERE booking_id = ?", Long.class, bookingId);
         assertThat(jdbc.queryForObject("SELECT settlement_status FROM payments WHERE id = ?", String.class, paymentId))
                 .isEqualTo("HELD");
         assertThat(post("/api/admin/payouts/payments/" + paymentId + "/send", admin, null, "{}").status())
-                .isEqualTo(409);
+                .isEqualTo(200);
+        assertThat(adminStatus(bookingId)).isEqualTo("NO_SHOW");
     }
 
     @Test

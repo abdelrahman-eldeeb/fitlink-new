@@ -513,6 +513,66 @@ public class PaymentServiceImpl implements PaymentService {
         return sent;
     }
 
+    @Override
+    @Transactional
+    public HeldRefund refundHeldPortion(Payment payment, BigDecimal amount, CoachProfile coach, Gym gym,
+                                        String reason) {
+        if (payment.getStatus() != PaymentStatus.COMPLETED || payment.getSettlementStatus() != SettlementStatus.HELD) {
+            throw new ConflictException("Nothing of this payment is still held by FitLink.");
+        }
+        BigDecimal coachHeld = payment.getCoachReleasedAt() == null ? nullToZero(payment.getCoachPayoutAmount())
+                : BigDecimal.ZERO;
+        BigDecimal gymHeld = payment.getGymReleasedAt() == null ? nullToZero(payment.getGymPayoutAmount())
+                : BigDecimal.ZERO;
+        BigDecimal held = coachHeld.add(gymHeld);
+        if (amount == null || amount.signum() <= 0) {
+            throw new ConflictException("Enter an amount to send to the client.");
+        }
+        amount = toPiastres(amount);
+        if (amount.compareTo(held) > 0) {
+            throw new ConflictException("FitLink holds only EGP " + held + " of this payment, so at most that "
+                    + "can be sent to the client.");
+        }
+        // In proportion to what each share still holds; the gym takes the
+        // remainder, so the two parts always add up to the amount exactly.
+        BigDecimal coachPart = amount.multiply(coachHeld).divide(held, 2, RoundingMode.HALF_UP).min(coachHeld);
+        BigDecimal gymPart = amount.subtract(coachPart);
+        if (gymPart.compareTo(gymHeld) > 0) {
+            gymPart = gymHeld;
+            coachPart = amount.subtract(gymPart);
+        }
+        payment.setCoachPayoutAmount(nullToZero(payment.getCoachPayoutAmount()).subtract(coachPart));
+        if (payment.getGymPayoutAmount() != null) {
+            payment.setGymPayoutAmount(payment.getGymPayoutAmount().subtract(gymPart));
+        }
+        if (amount.compareTo(held) == 0) {
+            if (payment.getCoachReleasedAt() == null && payment.getGymReleasedAt() == null) {
+                // Everything came back: the row stops being revenue, as a full
+                // refund does in reverseSplit.
+                payment.setStatus(PaymentStatus.REFUNDED);
+            } else {
+                // The share already sent is all that is left of it.
+                payment.setSettlementStatus(SettlementStatus.RELEASED);
+                payment.setReleasedAt(LocalDateTime.now());
+            }
+        }
+        paymentRepository.save(payment);
+        earningsCreditService.debitPlatform(amount, reason);
+        String reference = ledger.refund(payment, amount, coachPart, gymPart, coach, gym);
+        auditLog.record("payment.heldRefund", "paymentId", payment.getId(), "clientRefund", amount,
+                "coachShare", coachPart, "gymShare", gymPart);
+        return new HeldRefund(amount, reference);
+    }
+
+    /** An amount at exactly two decimals; more precision than a piastre is refused. */
+    public static BigDecimal toPiastres(BigDecimal amount) {
+        try {
+            return amount.setScale(2, RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException e) {
+            throw new IllegalArgumentException("Amounts are in pounds and piastres: at most two decimals.");
+        }
+    }
+
     /** Every share with money in it has gone on its own. The same test the
      *  share claims make in SQL when they flip the payment to RELEASED. */
     private boolean nothingLeftHeld(Payment payment) {

@@ -135,6 +135,30 @@ public class Payment {
     @Column(name = "gym_released_at")
     private LocalDateTime gymReleasedAt;
 
+    /**
+     * Admin put the coach's / the gym's share ON HOLD (phase_bt): it is still
+     * eligible, but Send refuses it until admin releases the hold. Held and
+     * released shares are logged in payout_events; these columns are only the
+     * current hold. A hold never changes the booking, class or package.
+     */
+    @Column(name = "coach_payout_held_at")
+    private LocalDateTime coachPayoutHeldAt;
+
+    @Column(name = "coach_payout_held_by")
+    private Long coachPayoutHeldBy;
+
+    @Column(name = "coach_payout_hold_reason", length = 500)
+    private String coachPayoutHoldReason;
+
+    @Column(name = "gym_payout_held_at")
+    private LocalDateTime gymPayoutHeldAt;
+
+    @Column(name = "gym_payout_held_by")
+    private Long gymPayoutHeldBy;
+
+    @Column(name = "gym_payout_hold_reason", length = 500)
+    private String gymPayoutHoldReason;
+
     /** The coach's share has reached the coach's credit. */
     public boolean coachShareCredited() {
         return settlementStatus != SettlementStatus.HELD || coachReleasedAt != null;
