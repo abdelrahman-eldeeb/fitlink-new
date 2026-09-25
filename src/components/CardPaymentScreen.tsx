@@ -15,9 +15,8 @@ import { ApiError } from '../api/client'
  * so they get the same screen — what is being paid for, what it costs, and the
  * one card that takes it. Only `onPay` differs between them.
  *
- * Card-only by design: cash is arranged with a coach or at a gym desk long
- * before anyone reaches this screen, so offering it here would be offering a
- * choice that has already been made.
+ * Card-only by design: Tokens are chosen on the checkout before this screen
+ * and need no card step, so by the time anyone is here, it is the card.
  */
 export function CardPaymentScreen({
   title, label, description, amount, onPay, children,

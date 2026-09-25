@@ -94,7 +94,6 @@ export function ClientMyPackages() {
   )
 
   // REJECTED purchases were voided — they never became packages at all.
-  const awaitingConfirmation = packages.filter(p => p.paymentConfirmationStatus === 'PENDING')
   const activePackages = packages.filter(p => p.paymentConfirmationStatus === 'CONFIRMED')
 
   return (
@@ -102,31 +101,6 @@ export function ClientMyPackages() {
       <TopHeader title={t('client.profile.myPackages.title')} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 pb-8">
-        {/* A cash purchase isn't a package yet — it only becomes one once the
-            coach or gym confirms the money arrived, so it's kept out of the
-            list below rather than looking usable. */}
-        {awaitingConfirmation.length > 0 && (
-          <div className="mb-4">
-            <p className="font-semibold text-ink-900 mb-2">{t('client.packages.awaiting')}</p>
-            <div className="space-y-2">
-              {awaitingConfirmation.map(p => (
-                <Card key={p.id} className="border-amber-200 bg-amber-50">
-                  <div className="flex justify-between items-start mb-1">
-                    <p className="font-semibold text-ink-900">{p.packageName}</p>
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-pill bg-amber-100 text-amber-700">
-                      {t('bookings.tab.pending')}
-                    </span>
-                  </div>
-                  <p className="text-sm text-ink-500">{t('client.packages.withCoach', { name: p.coachName })}</p>
-                  <p className="text-xs text-ink-500 mt-2">
-                    {t('client.packages.payCashHint', { amount: formatEGP(p.pricePaid), name: p.coachName })}
-                  </p>
-                </Card>
-              ))}
-            </div>
-          </div>
-        )}
-
         {activePackages.length === 0 ? (
           <EmptyState icon={<ClipboardList className="w-6 h-6 text-brand" />} title={t('client.packages.empty')}
             description={t('client.packages.emptyHint')}

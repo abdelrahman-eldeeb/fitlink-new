@@ -28,6 +28,7 @@ const TYPE_LABEL: Record<FinanceTransaction['type'], string> = {
   COACH_PAYOUT: 'FitLink → Coach',
   GYM_PAYOUT: 'FitLink → Gym',
   CLIENT_REFUND: 'Refund → Client',
+  TOKEN_PURCHASE: 'Client → Tokens',
 }
 
 const TYPE_TONE: Record<FinanceTransaction['type'], string> = {
@@ -35,13 +36,15 @@ const TYPE_TONE: Record<FinanceTransaction['type'], string> = {
   COACH_PAYOUT: 'bg-emerald-50 text-emerald-700',
   GYM_PAYOUT: 'bg-emerald-50 text-emerald-700',
   CLIENT_REFUND: 'bg-amber-50 text-amber-700',
+  TOKEN_PURCHASE: 'bg-surface-tint-1 text-brand',
 }
 
 const PAYOUT_LABEL: Record<PurchasePayoutStatus, string> = {
   PENDING: 'Payout due — send from QR codes → Send money',
   SENT: 'Sent',
-  DIRECT: 'Paid directly (cash)',
-  AWAITING_PAYMENT: 'Waiting for the cash to be confirmed',
+  // Historical cash only: cash was removed (phase_bu), so no new row is either.
+  DIRECT: 'Paid directly (historical cash)',
+  AWAITING_PAYMENT: 'Historical cash, never confirmed',
   REFUNDED: 'Refunded',
   NONE: '—',
 }
@@ -52,8 +55,8 @@ const TABS = [
   { key: 'MEMBERSHIPS', label: 'Memberships' },
 ] as const
 
-const TYPES = ['ALL', 'CLIENT_PAYMENT', 'COACH_PAYOUT', 'GYM_PAYOUT', 'CLIENT_REFUND'] as const
-const SOURCES = ['ALL', 'BOOKING', 'CLASS', 'PACKAGE', 'MEMBERSHIP'] as const
+const TYPES = ['ALL', 'CLIENT_PAYMENT', 'COACH_PAYOUT', 'GYM_PAYOUT', 'CLIENT_REFUND', 'TOKEN_PURCHASE'] as const
+const SOURCES = ['ALL', 'BOOKING', 'CLASS', 'PACKAGE', 'MEMBERSHIP', 'TOKENS'] as const
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -124,6 +127,8 @@ export function AdminFinance() {
               { label: 'Paid to gyms', value: summary.gymPayouts },
               { label: 'Refunded to clients', value: summary.clientRefunds },
               { label: `Payouts pending (${summary.pendingPayoutCount})`, value: summary.pendingPayouts },
+              { label: 'Token sales (card)', value: summary.tokenSales },
+              { label: `Tokens held by clients (${summary.tokensOutstanding})`, value: summary.tokenLiability },
             ].map(s => (
               <Card key={s.label} className="!p-3">
                 <p className="text-base font-bold text-ink-900">{formatEGP(s.value)}</p>

@@ -25,7 +25,7 @@ import type { MyQrResponse, ClientMembershipResponse, ClientPackageResponse } fr
  * Two kinds of thing sit here. Settlement codes — a session, a class place, a
  * package — are issued once when the purchase is made and last minutes; the
  * scan confirms the visit — which is what lets admin send the held card money
- * to whoever earned it — or confirms cash was handed over. Membership entry passes are different: they are minted on demand and
+ * to whoever earned it. Membership entry passes are different: they are minted on demand and
  * rotate every minute, because a membership is scanned again every time the
  * client walks in and a pass that lasted a month would just be a shareable key.
  */
@@ -190,9 +190,7 @@ export function MyPasses() {
             {passes.map(p => (
               <Card key={p.publicId}>
                 <p className="text-xs font-semibold text-ink-700 mb-3">
-                  {p.settlementMode === 'CONFIRM_CASH'
-                    ? t('client.passes.payAtDesk', 'Pay at the desk')
-                    : t('client.passes.checkIn', 'Check in')}
+                  {t('client.passes.checkIn', 'Check in')}
                 </p>
                 <QrPassCard pass={p} onError={onPassError} />
               </Card>

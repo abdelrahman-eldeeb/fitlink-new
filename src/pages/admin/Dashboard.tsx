@@ -100,6 +100,7 @@ export function AdminDashboard() {
             { to: '/admin/documents', label: 'Review Documents',   desc: 'Approve certifications and health note PDFs' },
             { to: '/admin/bookings',  label: 'Bookings',           desc: 'Every booking and its status — cancel, mark no-shows, refund, correct' },
             { to: '/admin/finance',   label: 'Finance',            desc: 'Every payment, payout and refund — with its source, split and who sent it' },
+            { to: '/admin/tokens',    label: 'FitLink Tokens',     desc: 'Token value, the Token store, client wallets and manual adjustments' },
             { to: '/admin/qr-codes',        label: 'Send money',         desc: 'Pay coaches and gyms their share out of My Credit' },
             { to: '/admin/disputes',  label: 'Manage Disputes',    desc: 'Review and resolve client disputes' },
             { to: '/admin/reviews',   label: 'Flagged Reviews',    desc: 'Approve or reject reviews hidden by the content filter' },

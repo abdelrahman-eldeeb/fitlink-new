@@ -29,16 +29,6 @@ export const membershipsApi = {
   listForClient: (clientProfileId: number) =>
     api.get<ClientMembershipResponse[]>(`/api/clients/${clientProfileId}/memberships`),
 
-  /** Cash memberships awaiting the gym's confirmation that they were paid. */
-  listPendingPaymentsForGym: (gymId: number) =>
-    api.get<GymMembershipPurchaseResponse[]>(`/api/gyms/${gymId}/membership-payments/pending`),
-
-  confirmPayment: (clientMembershipId: number) =>
-    api.patch<ClientMembershipResponse>(`/api/client-memberships/${clientMembershipId}/payment/confirm`),
-
-  rejectPayment: (clientMembershipId: number) =>
-    api.patch<ClientMembershipResponse>(`/api/client-memberships/${clientMembershipId}/payment/reject`),
-
   listPurchasesForGym: (gymId: number) =>
     api.get<GymMembershipPurchaseResponse[]>(`/api/gyms/${gymId}/membership-purchases`),
 }

@@ -3,8 +3,6 @@ import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
 import { Gift } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
-import { PendingCashPayments } from '../../components/PendingCashPayments'
-import { cashPaymentsApi } from '../../api/cashPayments'
 import { WaitingPayouts } from '../../components/WaitingPayouts'
 import { payoutsApi } from '../../api/qr'
 import { Card } from '../../components/Card'
@@ -73,17 +71,8 @@ export function CoachEarnings() {
       <TopHeader title={t('nav.earnings')} subtitle={t('coach.earnings.subtitle')} />
       <div className="px-5 space-y-4 pb-8">
 
-        {/* Cash a client said they would hand over but hasn't been confirmed
-            yet — it isn't earnings until the coach says it arrived. */}
-        {profileId && (
-          <>
-            <WaitingPayouts load={() => payoutsApi.waitingForCoach(profileId)} />
-            <PendingCashPayments
-              title={t('coach.earnings.pendingCash')}
-              load={() => cashPaymentsApi.pendingSessionsForCoach(profileId)}
-            />
-          </>
-        )}
+        {/* Money FitLink holds for this coach, waiting to be sent. */}
+        {profileId && <WaitingPayouts load={() => payoutsApi.waitingForCoach(profileId)} />}
 
         <div className="flex gap-2">
           {PERIODS.map(p => (

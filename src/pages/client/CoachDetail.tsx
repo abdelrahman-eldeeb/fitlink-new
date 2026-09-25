@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { Image, FileText, ClipboardList, Check, CreditCard, Banknote, User, Star, CalendarDays } from 'lucide-react'
+import { Image, FileText, ClipboardList, Check, User, Star, CalendarDays } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Dialog } from '../../components/Dialog'
@@ -36,7 +36,6 @@ import { holdsInPersonPackage } from '../../lib/passes'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 
 type Panel = 'PROFILE' | 'REVIEWS' | 'PACKAGES' | 'BOOK'
-type PackagePayMethod = 'VISA' | 'CASH'
 
 // ── Document viewer modal ─────────────────────────────────────────────────────
 
@@ -70,7 +69,6 @@ export function ClientCoachDetail() {
 
   // Package purchase modal state
   const [buyingPackage, setBuyingPackage] = useState<CoachPackageResponse | null>(null)
-  const [packagePayMethod, setPackagePayMethod] = useState<PackagePayMethod>('VISA')
   const [purchasing, setPurchasing] = useState(false)
   const [feeBlocked, setFeeBlocked] = useState(false)
   const [purchaseError, setPurchaseError] = useState<string | null>(null)
@@ -223,44 +221,14 @@ export function ClientCoachDetail() {
     navigate(`/client/coach/${id}/confirm`, { state: { slot, sessionType: type, sessionLabel: label } })
   }
 
-  async function handlePurchasePackageCash() {
-    if (!buyingPackage || !profileId) return
-    setPurchasing(true); setPurchaseError(null)
-    try {
-      await packagesApi.purchase({
-        clientProfileId: profileId,
-        coachPackageId: buyingPackage.id,
-        promoCode: packagePromo?.code ?? null,
-      }, idempotency.next())
-      setBuyingPackage(null)
-      setPackagePromo(null)
-      loadOwnedPackages()
-      setPurchaseToast(t('client.coachDetail.packagePurchased'))
-      setTimeout(() => setPurchaseToast(null), 3000)
-    } catch (err) {
-      // The attempt is over; the next one is a new attempt. Without this a
-      // retry that changes anything — card to cash, a promo code added —
-      // would reuse a key whose body no longer matches.
-      idempotency.reset()
-      if (isUnpaidFeeError(err)) { setBuyingPackage(null); setFeeBlocked(true); return }
-      setPurchaseError(err instanceof ApiError ? err.message : t('client.coachDetail.purchaseFailed'))
-    } finally {
-      setPurchasing(false)
-    }
-  }
-
+  /** Card or Tokens is chosen on the package's own checkout, the same way a
+   *  session's is — the purchase only completes there. */
   function handlePackagePayConfirm() {
     if (!buyingPackage) return
-    if (packagePayMethod === 'CASH') {
-      handlePurchasePackageCash()
-    } else {
-      // Visa — same procedure as session/class bookings: navigate to a
-      // dedicated payment page, the purchase only completes there.
-      const pkg = buyingPackage
-      setBuyingPackage(null)
-      setPackagePromo(null)
-      navigate(`/client/package-pay/${id}/${pkg.id}`)
-    }
+    const pkg = buyingPackage
+    setBuyingPackage(null)
+    setPackagePromo(null)
+    navigate(`/client/package-pay/${id}/${pkg.id}`)
   }
 
   // Group slots by date for the date-picker UI — slots that fall inside the
@@ -340,24 +308,6 @@ export function ClientCoachDetail() {
               <p className="text-2xl font-bold text-brand mb-4">{fmt.egp(buyingPackage.price)}</p>
             )}
 
-            <p className="text-xs font-medium text-ink-600 mb-2">{t('payment.method')}</p>
-            <div className="flex gap-3 mb-4">
-              {(['VISA', 'CASH'] as PackagePayMethod[]).map(m => (
-                <button key={m} onClick={() => setPackagePayMethod(m)}
-                  className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
-                              transition-colors ${
-                    packagePayMethod === m ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
-                  }`}>
-                  {m === 'VISA'
-                    ? <CreditCard className="w-5 h-5 text-brand" />
-                    : <Banknote className="w-5 h-5 text-brand" />}
-                  <span className={`text-sm font-semibold ${
-                    packagePayMethod === m ? 'text-brand' : 'text-ink-900'
-                  }`}>{t(m === 'VISA' ? 'payment.visa' : 'payment.cash')}</span>
-                </button>
-              ))}
-            </div>
-
             <div className="mb-4">
               <PromoCodeField
                 coachProfileId={id}
@@ -376,7 +326,7 @@ export function ClientCoachDetail() {
               <Button fullWidth loading={purchasing} onClick={handlePackagePayConfirm}>
                 {purchasing ? t('payment.processing') : (
                   <span className="inline-flex items-center justify-center gap-1.5">
-                    <Check className="w-4 h-4" /> {t(packagePayMethod === 'CASH' ? 'common.confirm' : 'client.coachDetail.continueToPayment')}
+                    <Check className="w-4 h-4" /> {t('client.coachDetail.continueToPayment')}
                   </span>
                 )}
               </Button>

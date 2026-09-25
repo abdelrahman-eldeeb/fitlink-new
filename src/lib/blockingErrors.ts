@@ -2,7 +2,7 @@ import { ApiError } from '../api/client'
 
 /**
  * The backend refuses everything that books or buys while the client owes
- * money — an unpaid cash payment or a late-cancellation fee (ClientDebtGuard:
+ * money — an unpaid fee (ClientDebtGuard:
  * bookings, class places, packages, memberships, waitlists, a client-proposed
  * reschedule, perks) — and everything that uses what they already hold:
  * drawing a pass, showing a code, accepting a coach's new time. That is paid

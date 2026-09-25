@@ -17,7 +17,7 @@ import { newIdempotencyKey } from '../api/client'
  *
  * Resetting after a failure also sidesteps the one awkward case. A key that
  * has already completed and is then reused with a *different* body is refused
- * with 422, by design; a user who fails to pay by card and then picks cash is
+ * with 422, by design; a user who fails to pay by card and then picks Tokens is
  * sending a different body, and without the reset the second attempt would be
  * refused for a reason that has nothing to do with them. (The server releases
  * the claim on any non-2xx, so this is belt and braces — but it is one line,

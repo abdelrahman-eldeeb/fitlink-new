@@ -50,28 +50,9 @@ export function CoachPackages() {
   const [deletePkg, setDeletePkg] = useState<CoachPackageResponse | null>(null)
   const [deleting, setDeleting] = useState(false)
 
-  const [pendingPayments, setPendingPayments] = useState<ClientPackageResponse[]>([])
-  const [payBusyId, setPayBusyId] = useState<number | null>(null)
-
-  /** Confirming activates the client's package; rejecting voids the purchase. */
-  async function handlePaymentDecision(clientPackageId: number, received: boolean) {
-    setPayBusyId(clientPackageId)
-    try {
-      if (received) await packagesApi.confirmPayment(clientPackageId)
-      else await packagesApi.rejectPayment(clientPackageId)
-      showToast(t(received ? 'coach.packages.paymentConfirmed' : 'coach.packages.paymentRejected'))
-      setPendingPayments(prev => prev.filter(p => p.id !== clientPackageId))
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('coach.packages.decisionFailed'))
-    } finally {
-      setPayBusyId(null)
-    }
-  }
-
   function load() {
     if (!profileId) return
     packagesApi.listForCoach(profileId).then(setPackages)
-    packagesApi.listPendingPaymentsForCoach(profileId).then(setPendingPayments).catch(() => {})
     coachesApi.getById(profileId).then(c => setIsGymAffiliated(c.affiliatedGymId != null))
     certificationsApi.nutritionEligibility(profileId).then(setNutrition).catch(() => {})
   }
@@ -165,39 +146,6 @@ export function CoachPackages() {
           </Card>
         )}
 
-
-        <CollapsibleSection title={`${t('coach.packages.cashPayments')}${pendingPayments.length ? ` (${pendingPayments.length})` : ''}`}>
-          <div className="pt-3">
-            {pendingPayments.length === 0 ? (
-              <p className="text-sm text-ink-500">
-                {t('coach.packages.noCashWaiting')}
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {pendingPayments.map(p => (
-                  <Card key={p.id} className="border-amber-200 bg-amber-50">
-                    <p className="font-semibold text-ink-900">{p.packageName}</p>
-                    <p className="text-xs text-ink-500 mt-0.5">
-                      {t('coach.packages.clientPaidCash', { name: p.clientName, amount: fmt.egp(Number(p.pricePaid)) })}
-                    </p>
-                    <div className="flex gap-2 mt-3">
-                      <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, true)}
-                        className="flex-1 h-10 rounded-pill bg-brand-fill text-on-fill text-sm font-semibold
-                                   disabled:opacity-60">
-                        {payBusyId === p.id ? t('common.saving') : t('coach.packages.paymentReceived')}
-                      </button>
-                      <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, false)}
-                        className="flex-1 h-10 rounded-pill border border-ink-200 text-ink-700 text-sm
-                                   font-semibold disabled:opacity-60">
-                        {t('coach.packages.notPaid')}
-                      </button>
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            )}
-          </div>
-        </CollapsibleSection>
 
         <CollapsibleSection title={t('coach.packages.newPackage')} open={newOpen} onOpenChange={setNewOpen}>
           <form onSubmit={handleCreate} className="space-y-3 pt-3">

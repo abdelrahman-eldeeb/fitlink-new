@@ -137,11 +137,10 @@ export function usePostSessionPrompt(
       /*
        * Rate it once it is over and paid for — both, not either.
        *
-       * Card, credit, package and membership all settle when the booking is
+       * Card, Tokens, package and membership all settle when the booking is
        * made, so CONFIRMED is already true and only the clock is left to wait
-       * on. Cash settles when the coach or gym says they were handed it, or an
-       * hour after the session ends if nobody says otherwise — until then there
-       * is nothing to rate, and the server refuses it anyway.
+       * on. (A historical unconfirmed cash booking stays unratable — the
+       * server refuses it anyway.)
        *
        * The end time is checked separately from the status because a coach can
        * mark a session complete before it is due to finish, and asking a client
@@ -172,8 +171,7 @@ export function usePostSessionPrompt(
       /*
        * The same conditions a session has to meet: the coach marked the place
        * completed (owner, 2026-09-24 — a client no longer confirms their own
-       * class), and it was paid for. A cash place waits for the gym to confirm
-       * it at the desk.
+       * class), and it was paid for.
        */
       const needsClassRating = !needsRating
         ? classRegs.find(
@@ -190,8 +188,9 @@ export function usePostSessionPrompt(
         : undefined
       setRatingPackage(needsPackageRating ?? null)
 
-      // Last in line. Ended means the expiry date has passed; an unconfirmed
-      // cash membership never counted as active, so there is nothing to review.
+      // Last in line. Ended means the expiry date has passed; a historical
+      // unconfirmed cash membership never counted as active, so there is
+      // nothing to review.
       const needsMembershipRating = !needsRating && !needsClassRating && !needsPackageRating
         ? memberships.find(
             (m) => isPast(m.expiresAt)

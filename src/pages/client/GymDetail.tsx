@@ -29,13 +29,15 @@ import { ApiError } from '../../api/client'
 import { OutstandingDebtModal } from '../../components/OutstandingDebtModal'
 import { isUnpaidFeeError } from '../../lib/blockingErrors'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
+import { TokenCheckoutSummary } from '../../components/TokenCheckoutSummary'
+import { tokenShortfall, type TokenShortfall } from '../../lib/tokenErrors'
 import type {
   ClassScheduleResponse, GymResponse, GymRatingResponse, MembershipTierResponse,
   CoachProfileResponse, CoachPackageResponse, CoachRatingResponse, PackageRatingResponse,
   AvailabilitySlotResponse, ClientMembershipResponse, ClientPackageResponse, GymAreaResponse,
 } from '../../types'
 
-type PayMethod = 'VISA' | 'CASH'
+type PayMethod = 'VISA' | 'TOKENS'
 type Panel = 'PROFILE' | 'REVIEWS' | 'MEMBERSHIPS' | 'CLASSES' | 'BOOK' | 'TOUR'
 
 /** Guards the ?panel= deep link so an unknown value opens nothing rather than
@@ -93,7 +95,11 @@ export function ClientGymDetail() {
   // Membership/package purchase modal state
   const [buyingTier, setBuyingTier] = useState<MembershipTierResponse | null>(null)
   const [buyingPackage, setBuyingPackage] = useState<CoachPackageResponse | null>(null)
-  const [purchasePayMethod, setPurchasePayMethod] = useState<'VISA' | 'CASH'>('VISA')
+  const [purchasePayMethod, setPurchasePayMethod] = useState<PayMethod>('VISA')
+  // Tokens: whether the balance covers the price, and the server's shortfall
+  // when it refused a purchase for it.
+  const [tokensAffordable, setTokensAffordable] = useState(false)
+  const [purchaseShortfall, setPurchaseShortfall] = useState<TokenShortfall | null>(null)
   const [purchasing, setPurchasing] = useState(false)
   const [purchaseError, setPurchaseError] = useState<string | null>(null)
   const [purchasePromo, setPurchasePromo] = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
@@ -176,11 +182,13 @@ export function ClientGymDetail() {
       showToast(t('client.gymDetail.membershipPurchased'))
     } catch (err) {
       // The attempt is over; the next one is a new attempt. Without this a
-      // retry that changes anything — card to cash, a promo code added —
+      // retry that changes anything — card to Tokens, a promo code added —
       // would reuse a key whose body no longer matches.
       idempotency.reset()
       // Owing money blocks every purchase: close the sheet, show the way to pay.
       if (isUnpaidFeeError(err)) { setBuyingTier(null); setFeeBlocked(true); return }
+      const short = tokenShortfall(err)
+      if (short) { setPurchaseShortfall(short); return }
       setPurchaseError(err instanceof ApiError ? err.message : t('client.coachDetail.purchaseFailed'))
     } finally {
       setPurchasing(false)
@@ -204,10 +212,12 @@ export function ClientGymDetail() {
       showToast(t('client.gymDetail.packagePurchased'))
     } catch (err) {
       // The attempt is over; the next one is a new attempt. Without this a
-      // retry that changes anything — card to cash, a promo code added —
+      // retry that changes anything — card to Tokens, a promo code added —
       // would reuse a key whose body no longer matches.
       idempotency.reset()
       if (isUnpaidFeeError(err)) { setBuyingPackage(null); setFeeBlocked(true); return }
+      const short = tokenShortfall(err)
+      if (short) { setPurchaseShortfall(short); return }
       setPurchaseError(err instanceof ApiError ? err.message : t('client.coachDetail.purchaseFailed'))
     } finally {
       setPurchasing(false)
@@ -230,7 +240,7 @@ export function ClientGymDetail() {
 
   async function registerDirect(
     classScheduleId: number,
-    paid: { paymentMethod?: 'VISA' | 'CASH'; clientMembershipId?: number } = {},
+    paid: { paymentMethod?: PayMethod; clientMembershipId?: number } = {},
   ) {
     if (!profileId) return
     setRegistering(classScheduleId)
@@ -245,7 +255,7 @@ export function ClientGymDetail() {
       await loadClasses()
     } catch (err) {
       // The attempt is over; the next one is a new attempt. Without this a
-      // retry that changes anything — card to cash, a promo code added —
+      // retry that changes anything — card to Tokens, a promo code added —
       // would reuse a key whose body no longer matches.
       idempotency.reset()
       if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
@@ -300,7 +310,7 @@ export function ClientGymDetail() {
 
   // The backend allows one live purchase per gym — a membership OR a package
   // with any of its coaches — so both Buy buttons reflect that same rule.
-  // A PENDING cash purchase counts; a REJECTED one doesn't.
+  // A REJECTED (historical cash) purchase doesn't count.
   const now = new Date()
   const hasActiveMembershipAtGym = ownedMemberships.some(m =>
     m.gymId === gym.id
@@ -308,7 +318,7 @@ export function ClientGymDetail() {
     && new Date(m.expiresAt) > now)
 
   // Classes are only free on a confirmed, unexpired tier that includes them —
-  // a pending cash membership hasn't been paid for yet.
+  // a historical unconfirmed cash membership was never paid for.
   const classMembership = ownedMemberships.find(m =>
     m.gymId === gym.id
     && m.includesClasses
@@ -658,7 +668,7 @@ export function ClientGymDetail() {
       {/* Membership purchase modal */}
       {buyingTier && (
         <Dialog label={t('client.gymDetail.buyMembership')}
-          onClose={purchasing ? undefined : () => { setBuyingTier(null); setPurchasePromo(null) }}
+          onClose={purchasing ? undefined : () => { setBuyingTier(null); setPurchasePromo(null); setPurchaseShortfall(null) }}
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
           <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-1">{t('client.gymDetail.buyMembership')}</p>
@@ -677,27 +687,16 @@ export function ClientGymDetail() {
               <PromoCodeField
                 gymId={gym.id}
                 amount={Number(buyingTier.price)}
-                onApplied={(codeVal, discountAmount, finalAmount) => setPurchasePromo({ code: codeVal, discountAmount, finalAmount })}
-                onCleared={() => setPurchasePromo(null)}
+                onApplied={(codeVal, discountAmount, finalAmount) => { setPurchasePromo({ code: codeVal, discountAmount, finalAmount }); setPurchaseShortfall(null) }}
+                onCleared={() => { setPurchasePromo(null); setPurchaseShortfall(null) }}
               />
             </div>
             <div className="mb-4">
               <p className="text-xs font-medium text-ink-600 mb-2">{t('payment.method')}</p>
-              <div className="flex gap-2">
-                {(['VISA', 'CASH'] as const).map(m => (
-                  <button key={m} type="button" onClick={() => setPurchasePayMethod(m)}
-                    className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
-                      purchasePayMethod === m
-                        ? 'bg-brand-fill text-on-fill border-border-brand'
-                        : 'border-ink-300 text-ink-700'
-                    }`}>
-                    {t(m === 'VISA' ? 'payment.visa' : 'payment.cash')}
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-ink-500 mt-1.5">
-                {t(purchasePayMethod === 'VISA' ? 'payment.viaPaymobDot' : 'client.gymDetail.cashNote')}
-              </p>
+              <PurchaseMethod method={purchasePayMethod}
+                onChange={m => { setPurchasePayMethod(m); setPurchaseShortfall(null) }}
+                amountEgp={Number(purchasePromo?.finalAmount ?? buyingTier.price)}
+                shortfall={purchaseShortfall} onAffordableChange={setTokensAffordable} />
             </div>
             {purchaseError && (
               <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mb-3">
@@ -705,8 +704,9 @@ export function ClientGymDetail() {
               </div>
             )}
             <div className="flex gap-3">
-              <Button fullWidth variant="outline" onClick={() => { setBuyingTier(null); setPurchasePromo(null) }}>{t('common.cancel')}</Button>
-              <Button fullWidth loading={purchasing} onClick={handlePurchaseMembership}>
+              <Button fullWidth variant="outline" onClick={() => { setBuyingTier(null); setPurchasePromo(null); setPurchaseShortfall(null) }}>{t('common.cancel')}</Button>
+              <Button fullWidth loading={purchasing}
+                disabled={purchasePayMethod === 'TOKENS' && !tokensAffordable} onClick={handlePurchaseMembership}>
                 {purchasing ? t('payment.processing') : (
                   <span className="inline-flex items-center justify-center gap-1.5">
                     <Check className="w-4 h-4" /> {t('common.confirm')}
@@ -721,7 +721,7 @@ export function ClientGymDetail() {
       {/* Coach package purchase modal */}
       {buyingPackage && (
         <Dialog label={t('client.coachDetail.buyPackage')}
-          onClose={purchasing ? undefined : () => { setBuyingPackage(null); setPurchasePromo(null) }}
+          onClose={purchasing ? undefined : () => { setBuyingPackage(null); setPurchasePromo(null); setPurchaseShortfall(null) }}
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
           <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
             <p className="font-bold text-ink-900 mb-1">{t('client.coachDetail.buyPackage')}</p>
@@ -744,27 +744,16 @@ export function ClientGymDetail() {
               <PromoCodeField
                 coachProfileId={buyingPackage.coachProfileId}
                 amount={Number(buyingPackage.price)}
-                onApplied={(codeVal, discountAmount, finalAmount) => setPurchasePromo({ code: codeVal, discountAmount, finalAmount })}
-                onCleared={() => setPurchasePromo(null)}
+                onApplied={(codeVal, discountAmount, finalAmount) => { setPurchasePromo({ code: codeVal, discountAmount, finalAmount }); setPurchaseShortfall(null) }}
+                onCleared={() => { setPurchasePromo(null); setPurchaseShortfall(null) }}
               />
             </div>
             <div className="mb-4">
               <p className="text-xs font-medium text-ink-600 mb-2">{t('payment.method')}</p>
-              <div className="flex gap-2">
-                {(['VISA', 'CASH'] as const).map(m => (
-                  <button key={m} type="button" onClick={() => setPurchasePayMethod(m)}
-                    className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
-                      purchasePayMethod === m
-                        ? 'bg-brand-fill text-on-fill border-border-brand'
-                        : 'border-ink-300 text-ink-700'
-                    }`}>
-                    {t(m === 'VISA' ? 'payment.visa' : 'payment.cash')}
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-ink-500 mt-1.5">
-                {t(purchasePayMethod === 'VISA' ? 'payment.viaPaymobDot' : 'client.gymDetail.cashNote')}
-              </p>
+              <PurchaseMethod method={purchasePayMethod}
+                onChange={m => { setPurchasePayMethod(m); setPurchaseShortfall(null) }}
+                amountEgp={Number(purchasePromo?.finalAmount ?? buyingPackage.price)}
+                shortfall={purchaseShortfall} onAffordableChange={setTokensAffordable} />
             </div>
             {purchaseError && (
               <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mb-3">
@@ -772,8 +761,9 @@ export function ClientGymDetail() {
               </div>
             )}
             <div className="flex gap-3">
-              <Button fullWidth variant="outline" onClick={() => { setBuyingPackage(null); setPurchasePromo(null) }}>{t('common.cancel')}</Button>
-              <Button fullWidth loading={purchasing} onClick={handlePurchasePackage}>
+              <Button fullWidth variant="outline" onClick={() => { setBuyingPackage(null); setPurchasePromo(null); setPurchaseShortfall(null) }}>{t('common.cancel')}</Button>
+              <Button fullWidth loading={purchasing}
+                disabled={purchasePayMethod === 'TOKENS' && !tokensAffordable} onClick={handlePurchasePackage}>
                 {purchasing ? t('payment.processing') : (
                   <span className="inline-flex items-center justify-center gap-1.5">
                     <Check className="w-4 h-4" /> {t('common.confirm')}
@@ -788,5 +778,38 @@ export function ClientGymDetail() {
 
       <OutstandingDebtModal open={feeBlocked} onDismiss={() => setFeeBlocked(false)} />
     </div>
+  )
+}
+
+/** Card or Tokens for a membership or package bought from the gym's page, and —
+ *  for Tokens — what they will cost against the balance. */
+function PurchaseMethod({ method, onChange, amountEgp, shortfall, onAffordableChange }: {
+  method: PayMethod
+  onChange: (m: PayMethod) => void
+  amountEgp: number
+  shortfall: TokenShortfall | null
+  onAffordableChange: (affordable: boolean) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <div className="flex gap-2">
+        {(['VISA', 'TOKENS'] as const).map(m => (
+          <button key={m} type="button" onClick={() => onChange(m)} aria-pressed={method === m}
+            className={`flex-1 h-11 rounded-pill text-sm font-medium border ${
+              method === m
+                ? 'bg-brand-fill text-on-fill border-border-brand'
+                : 'border-ink-300 text-ink-700'
+            }`}>
+            {t(m === 'VISA' ? 'payment.visa' : 'tokens.method')}
+          </button>
+        ))}
+      </div>
+      {method === 'VISA' ? (
+        <p className="text-xs text-ink-500 mt-1.5">{t('payment.viaPaymobDot')}</p>
+      ) : (
+        <TokenCheckoutSummary amountEgp={amountEgp} shortfall={shortfall} onAffordableChange={onAffordableChange} />
+      )}
+    </>
   )
 }

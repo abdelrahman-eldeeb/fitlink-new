@@ -516,11 +516,10 @@ export interface CreateBookingRequest {
   clientPackageId?: number | null
   clientMembershipId?: number | null
   promoCode?: string | null
-  useCredit?: boolean | null
   randomCoach?: boolean | null
-  /** "VISA" | "CASH" — decides what a coach cancellation refunds. Package,
-   *  membership and credit are inferred server-side from the fields above. */
-  paymentMethod?: 'VISA' | 'CASH'
+  /** "VISA" | "TOKENS" — how the session is paid, and so where a refund goes.
+   *  Package and membership are inferred server-side from the fields above. */
+  paymentMethod?: PayMethod
 }
 
 export interface AttachCalendarEventRequest {
@@ -809,7 +808,7 @@ export interface RegisterForClassRequest {
   clientProfileId: number
   promoCode?: string | null
   /** Omitted defaults to VISA server-side. */
-  paymentMethod?: 'VISA' | 'CASH' | null
+  paymentMethod?: PayMethod | null
   /** Covers the place with a class-including membership instead of paying.
    *  Overrides paymentMethod when set. */
   clientMembershipId?: number | null
@@ -1198,7 +1197,7 @@ export interface PurchasePackageRequest {
   promoCode?: string | null
   randomCoach?: boolean | null
   /** Defaults to VISA server-side when omitted. */
-  paymentMethod?: 'VISA' | 'CASH'
+  paymentMethod?: PayMethod
 }
 
 export interface ClientPackageResponse {
@@ -1216,8 +1215,9 @@ export interface ClientPackageResponse {
   /** @deprecated See CoachPackage.isOnline. */
   isOnline: boolean
   coachAssignmentPending: boolean
-  paymentMethod: 'VISA' | 'CASH' | null
-  /** Cash purchases start PENDING until the coach/gym confirms they were paid. */
+  /** 'CASH' only on purchases made before cash was removed. */
+  paymentMethod: PayMethod | 'CASH' | null
+  /** CONFIRMED for every new purchase; PENDING / REJECTED only on historical cash ones. */
   paymentConfirmationStatus: 'PENDING' | 'CONFIRMED' | 'REJECTED'
   clientProfileId: number
   clientName: string
@@ -1291,7 +1291,7 @@ export interface PurchaseMembershipRequest {
   membershipTierId: number
   promoCode?: string | null
   /** Defaults to VISA server-side when omitted. */
-  paymentMethod?: 'VISA' | 'CASH'
+  paymentMethod?: PayMethod
 }
 
 export interface ClientMembershipResponse {
@@ -1304,8 +1304,9 @@ export interface ClientMembershipResponse {
   expiresAt: string
   pricePaid: number
   purchasedAt: string
-  paymentMethod: 'VISA' | 'CASH' | null
-  /** Cash purchases start PENDING until the gym confirms they were paid. */
+  /** 'CASH' only on purchases made before cash was removed. */
+  paymentMethod: PayMethod | 'CASH' | null
+  /** CONFIRMED for every new purchase; PENDING / REJECTED only on historical cash ones. */
   paymentConfirmationStatus: 'PENDING' | 'CONFIRMED' | 'REJECTED'
   /** Whether this membership also covers the gym's classes. */
   includesClasses: boolean
@@ -1753,8 +1754,8 @@ export interface CreateWorkoutPlanRequestRequest {
 export type QrPurpose = 'SESSION' | 'CLASS' | 'PACKAGE' | 'MEMBERSHIP'
 
 /** What a scan does, named for the effect rather than the payment method.
- *  RELEASE_HELD hands money already collected to whoever earned it;
- *  CONFIRM_CASH is the provider saying the notes are in their hand. */
+ *  RELEASE_HELD: money already collected (card or Tokens), held for admin to send.
+ *  CONFIRM_CASH appears only on historical codes — cash was removed (phase_bu). */
 export type QrSettlementMode = 'RELEASE_HELD' | 'CONFIRM_CASH'
 
 /** The four refusals the brief specifies, plus rate limiting. Deliberately
@@ -1932,9 +1933,10 @@ export type PayoutShare = 'COACH' | 'GYM' | 'ALL'
 export interface FinanceTransaction {
   id: number
   reference: string
-  type: 'CLIENT_PAYMENT' | 'COACH_PAYOUT' | 'GYM_PAYOUT' | 'CLIENT_REFUND'
+  /** TOKEN_PURCHASE: a client buying FitLink Tokens by card (phase_bu). */
+  type: 'CLIENT_PAYMENT' | 'COACH_PAYOUT' | 'GYM_PAYOUT' | 'CLIENT_REFUND' | 'TOKEN_PURCHASE'
   status: string
-  sourceType: 'BOOKING' | 'CLASS' | 'PACKAGE' | 'MEMBERSHIP'
+  sourceType: 'BOOKING' | 'CLASS' | 'PACKAGE' | 'MEMBERSHIP' | 'TOKENS'
   sourceId: number | null
   sourceLabel: string
   amount: number
@@ -1974,9 +1976,14 @@ export interface FinanceSummary {
   heldInAdminCredit: number
   pendingPayouts: number
   pendingPayoutCount: number
+  /** Card money taken for Tokens in the period. */
+  tokenSales: number
+  /** Tokens clients hold now, and their value at the price they were bought at. */
+  tokensOutstanding: number
+  tokenLiability: number
 }
 
-/** PENDING = in admin credit, sendable now; DIRECT = cash handed straight over. */
+/** PENDING = in admin credit, sendable now; DIRECT = historical cash, handed straight over. */
 export type PurchasePayoutStatus = 'PENDING' | 'SENT' | 'DIRECT' | 'AWAITING_PAYMENT' | 'REFUNDED' | 'NONE'
 
 export interface AdminPackagePurchase {
@@ -2188,4 +2195,104 @@ export interface SessionSummaryResponse {
   expiresAt: string
   userAgent: string | null
   clientIp: string | null
+}
+
+
+// ── FitLink Tokens (phase_bu) ──────────────────────────────────────────────
+
+/** How a client pays: by card or with FitLink Tokens. Cash was removed. */
+export type PayMethod = 'VISA' | 'TOKENS'
+
+export interface TokenWallet {
+  balance: number
+  /** What one Token bought now is worth, in EGP. */
+  tokenValueEgp: number
+  /** What the Tokens held are worth, at the values they were bought at. */
+  valueHeldEgp: number
+}
+
+export type TokenTransactionType = 'PURCHASE' | 'PAYMENT' | 'REFUND' | 'ADMIN_CREDIT' | 'ADMIN_DEBIT' | 'ADJUSTMENT'
+
+export interface TokenTransaction {
+  id: number
+  type: TokenTransactionType
+  /** Signed: + into the wallet, − out of it. */
+  amount: number
+  balanceBefore: number
+  balanceAfter: number
+  egpAmount: number | null
+  referenceType: 'BOOKING' | 'CLASS_REGISTRATION' | 'CLIENT_PACKAGE' | 'CLIENT_MEMBERSHIP' | 'TOKEN_PURCHASE' | null
+  referenceId: number | null
+  description: string | null
+  createdAt: string
+  /** Admin views only. */
+  createdByUserId?: number | null
+  createdByName?: string | null
+}
+
+export interface TokenTransactionPage {
+  items: TokenTransaction[]
+  page: number
+  size: number
+  hasNext: boolean
+  total: number
+}
+
+export interface TokenPackage {
+  id: number
+  tokens: number
+  priceEgp: number
+  active: boolean
+  sortOrder: number
+  /** What the Tokens are worth at today's value — above the price is a discount. */
+  valueEgp: number
+}
+
+export interface TokenStore {
+  tokenValueEgp: number
+  packages: TokenPackage[]
+}
+
+export interface TokenQuote {
+  required: number
+  available: number
+  missing: number
+  affordable: boolean
+}
+
+export interface TokenPurchase {
+  id: number
+  tokens: number
+  priceEgp: number
+  unitValueEgp: number
+  status: 'PENDING' | 'PAID' | 'FAILED'
+  failureReason: string | null
+  createdAt: string
+  paidAt: string | null
+}
+
+export interface TokenCheckout {
+  redirectUrl: string
+  purchase: TokenPurchase
+}
+
+export interface TokenSettings {
+  tokenValueEgp: number
+  updatedAt: string
+  updatedByUserId: number | null
+  tokensOutstanding: number
+  valueOutstandingEgp: number
+}
+
+export interface TokenClientRow {
+  clientProfileId: number
+  name: string
+  email: string
+  balance: number
+}
+
+export interface AdminTokenWallet {
+  client: TokenClientRow
+  valueHeldEgp: number
+  transactions: TokenTransactionPage
 }

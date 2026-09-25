@@ -8,8 +8,6 @@ import { BackButton } from '../../components/BackButton'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
-import { PendingCashPayments } from '../../components/PendingCashPayments'
-import { cashPaymentsApi } from '../../api/cashPayments'
 import { WorkingHoursEditor } from '../../components/WorkingHoursEditor'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
@@ -170,14 +168,6 @@ function CoachSessionsPanel({
         )}
 
         {error && <ErrorBanner message={error} />}
-
-        {/* Cash owed on this coach's sessions, scoped to the coach whose panel
-            the gym is looking at. Revenue shows the same queue across every
-            affiliated coach; this is the one-coach view, next to their slots. */}
-        <PendingCashPayments
-          title={t('coach.earnings.pendingCash')}
-          load={() => cashPaymentsApi.pendingSessionsForCoach(coach.id)}
-        />
 
         <CollapsibleSection title={t('gym.sessions.weeklyHours')}
           open={hoursOpen} onOpenChange={setHoursOpen}>

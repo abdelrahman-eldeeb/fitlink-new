@@ -120,11 +120,10 @@ export function ClientCredit() {
               <Button className="mt-4 px-8" loading={redeeming} onClick={handleRedeem}>
                 {redeeming ? t('client.credit.redeeming') : t('client.credit.redeem')}
               </Button>
-              {/* Unlike a coach or a gym, a client has a second use for this
-                  money, so say what redeeming costs them before they do it. */}
+              {/* Say what redeeming does before they do it. My Credit is no
+                  longer a way to pay at checkout (phase_bu). */}
               <p className="text-xs text-ink-500 mt-3 max-w-[16rem]">
-                Pays the balance out. You can also leave it here and put it
-                toward a booking at checkout.
+                {t('client.credit.redeemNote')}
               </p>
             </>
           )}

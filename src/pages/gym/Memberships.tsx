@@ -82,8 +82,6 @@ export function GymMemberships() {
   const [busyId, setBusyId] = useState<number | null>(null)
   const [purchases, setPurchases] = useState<GymMembershipPurchaseResponse[]>([])
   const [selectedByClient, setSelectedByClient] = useState<Record<number, number>>({})
-  const [pendingPayments, setPendingPayments] = useState<GymMembershipPurchaseResponse[]>([])
-  const [payBusyId, setPayBusyId] = useState<number | null>(null)
   const [query, setQuery] = useState('')
   const [lifecycle, setLifecycle] = useState<Lifecycle>('active')
   const [expiringOnly, setExpiringOnly] = useState(false)
@@ -92,25 +90,8 @@ export function GymMemberships() {
     if (!profileId) return
     membershipsApi.listForGym(profileId).then(setTiers)
     membershipsApi.listPurchasesForGym(profileId).then(setPurchases).catch(() => {})
-    membershipsApi.listPendingPaymentsForGym(profileId).then(setPendingPayments).catch(() => {})
   }
   useEffect(load, [profileId])
-
-  /** Confirming activates the client's membership; rejecting voids the purchase. */
-  async function handlePaymentDecision(clientMembershipId: number, received: boolean) {
-    setPayBusyId(clientMembershipId)
-    setError(null)
-    try {
-      if (received) await membershipsApi.confirmPayment(clientMembershipId)
-      else await membershipsApi.rejectPayment(clientMembershipId)
-      showToast(t(received ? 'coach.packages.paymentConfirmed' : 'coach.packages.paymentRejected'))
-      setPendingPayments(prev => prev.filter(p => p.id !== clientMembershipId))
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('coach.packages.decisionFailed'))
-    } finally {
-      setPayBusyId(null)
-    }
-  }
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
@@ -190,43 +171,6 @@ export function GymMemberships() {
       <TopHeader title={t('gym.home.memberships')} subtitle={t('gym.memberships.subtitle')} />
       <div className="px-5 space-y-4 pb-6">
         {error && <ErrorBanner message={error} />}
-
-        <CollapsibleSection title={`${t('coach.packages.cashPayments')}${pendingPayments.length ? ` (${pendingPayments.length})` : ''}`}>
-          <div className="pt-3">
-            {pendingPayments.length === 0 ? (
-              <p className="text-sm text-ink-500">
-                Nothing waiting. A membership bought with cash lands here and only activates
-                once you confirm the money arrived.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {pendingPayments.map(p => (
-                  <Card key={p.id} className="border-amber-200 bg-amber-50">
-                    <p className="font-semibold text-ink-900">{p.tierName}</p>
-                    <p className="text-xs text-ink-500 mt-0.5">
-                      <ClientProfileLink clientProfileId={p.clientProfileId} reachable={p.clientProfileReachable}>
-                        {p.clientFullName}
-                      </ClientProfileLink>
-                      {' · '}{fmt.egp(p.pricePaid)} in cash
-                    </p>
-                    <div className="flex gap-2 mt-3">
-                      <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, true)}
-                        className="flex-1 h-10 rounded-pill bg-brand-fill text-on-fill text-sm font-semibold
-                                   disabled:opacity-60">
-                        {payBusyId === p.id ? t('common.saving') : t('coach.packages.paymentReceived')}
-                      </button>
-                      <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, false)}
-                        className="flex-1 h-10 rounded-pill border border-ink-200 text-ink-700 text-sm
-                                   font-semibold disabled:opacity-60">
-                        {t('coach.packages.notPaid')}
-                      </button>
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            )}
-          </div>
-        </CollapsibleSection>
 
         <CollapsibleSection title={t('gym.memberships.newTier')} open={newTierOpen} onOpenChange={setNewTierOpen}>
           <form onSubmit={handleCreate} className="space-y-3 pt-3">

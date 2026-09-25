@@ -430,7 +430,6 @@ export function AdminBookings() {
                       ) : (
                         <p className="text-xs text-ink-500 mt-0.5">
                           {egp(r.price)}{r.paymentMethod && ` · ${r.paymentMethod}`}
-                          {r.paymentConfirmationStatus === 'PENDING' && ' · cash not yet confirmed'}
                         </p>
                       )}
                       <p className="text-xs text-ink-600 mt-1.5">{statusReason(r)}</p>
@@ -528,7 +527,7 @@ function DetailPanel({ detail }: { detail: AdminBookingDetail }) {
             : b.kind === 'PACKAGE' ? `From package #${detail.clientPackageId}`
             : b.kind === 'MEMBERSHIP' || b.paymentMethod === 'MEMBERSHIP'
               ? `Covered by membership #${detail.clientMembershipId}`
-            : b.paymentConfirmationStatus === 'PENDING' ? 'Cash, not yet confirmed' : 'No payment recorded'}
+            : 'No payment recorded'}
         </dd>
         {detail.refundableAmount > 0 && (<>
           <dt className="text-ink-500">Still refundable</dt>

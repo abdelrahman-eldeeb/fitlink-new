@@ -7,19 +7,6 @@ import type {
 } from '../types'
 
 export const packagesApi = {
-  /** Cash purchases awaiting confirmation that the money actually arrived. */
-  listPendingPaymentsForCoach: (coachProfileId: number) =>
-    api.get<ClientPackageResponse[]>(`/api/coaches/${coachProfileId}/package-payments/pending`),
-
-  listPendingPaymentsForGym: (gymId: number) =>
-    api.get<ClientPackageResponse[]>(`/api/gyms/${gymId}/package-payments/pending`),
-
-  confirmPayment: (clientPackageId: number) =>
-    api.patch<ClientPackageResponse>(`/api/client-packages/${clientPackageId}/payment/confirm`),
-
-  rejectPayment: (clientPackageId: number) =>
-    api.patch<ClientPackageResponse>(`/api/client-packages/${clientPackageId}/payment/reject`),
-
   create: (coachProfileId: number, req: CreateCoachPackageRequest) =>
     api.post<CoachPackageResponse>(`/api/coaches/${coachProfileId}/packages`, req),
 

@@ -5,8 +5,6 @@ import { Calendar, Check, Clock, Phone } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Dialog } from '../../components/Dialog'
-import { PendingCashPayments } from '../../components/PendingCashPayments'
-import { cashPaymentsApi } from '../../api/cashPayments'
 import { Card } from '../../components/Card'
 import { Badge } from '../../components/Badge'
 import { BookingStatusBadge } from '../../components/BookingStatusBadge'
@@ -181,21 +179,8 @@ export function CoachMyBookings() {
       )}
       <div className="px-5 pb-6 pt-4">
 
-        {/* Cash still owed on sessions this coach ran. It belongs here as well
-            as on Earnings: Bookings is where a coach looks after a session,
-            which is exactly when the money question comes up. Inside the page
-            container so it picks up the same gutters and sits clear of the
-            status tabs rather than flush against them. */}
         {/* Package walk-ins the coach still has to complete (phase_bs). */}
         {profileId && <PackageVisitsToComplete coachProfileId={profileId} />}
-        {profileId && (
-          <div className="mb-4">
-            <PendingCashPayments
-              title={t('coach.earnings.pendingCash')}
-              load={() => cashPaymentsApi.pendingSessionsForCoach(profileId)}
-            />
-          </div>
-        )}
 
         {/* Type toggle: Sessions | Classes — the same split the client's
             bookings page uses. Only affiliated coaches get assigned classes, so

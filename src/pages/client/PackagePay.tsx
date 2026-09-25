@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { CreditCard, Banknote } from 'lucide-react'
+import { CreditCard, Coins } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -18,6 +18,10 @@ import { deliveryLabelKey } from '../../lib/packageDelivery'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 import { OutstandingDebtModal } from '../../components/OutstandingDebtModal'
 import { isUnpaidFeeError } from '../../lib/blockingErrors'
+import { PayMethodButton } from '../../components/PayMethodButton'
+import { TokenCheckoutSummary } from '../../components/TokenCheckoutSummary'
+import { tokenShortfall, type TokenShortfall } from '../../lib/tokenErrors'
+import type { PayMethod } from '../../types'
 
 export function ClientPackagePay() {
   const { t } = useTranslation()
@@ -35,7 +39,9 @@ export function ClientPackagePay() {
   const [paying, setPaying]   = useState(false)
   const [error, setError]     = useState<string | null>(null)
   const [promo, setPromo]     = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
-  const [payMethod, setPayMethod] = useState<'VISA' | 'CASH'>('VISA')
+  const [payMethod, setPayMethod] = useState<PayMethod>('VISA')
+  const [tokensAffordable, setTokensAffordable] = useState(false)
+  const [shortfall, setShortfall] = useState<TokenShortfall | null>(null)
 
   useEffect(() => {
     if (!coachProfileId || !coachPackageId) return
@@ -63,10 +69,12 @@ export function ClientPackagePay() {
       navigate('/client/packages', { replace: true })
     } catch (err) {
       // The attempt is over; the next one is a new attempt. Without this a
-      // retry that changes anything — card to cash, a promo code added —
+      // retry that changes anything — card to Tokens, a promo code added —
       // would reuse a key whose body no longer matches.
       idempotency.reset()
       if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
+      const short = tokenShortfall(err)
+      if (short) { setShortfall(short); return }
       setError(err instanceof ApiError ? err.message : t('payment.failed'))
     } finally {
       setPaying(false)
@@ -110,40 +118,35 @@ export function ClientPackagePay() {
         <PromoCodeField
           coachProfileId={Number(coachProfileId)}
           amount={price}
-          onApplied={(codeVal, discountAmount, finalAmount) => setPromo({ code: codeVal, discountAmount, finalAmount })}
-          onCleared={() => setPromo(null)}
+          onApplied={(codeVal, discountAmount, finalAmount) => { setPromo({ code: codeVal, discountAmount, finalAmount }); setShortfall(null) }}
+          onCleared={() => { setPromo(null); setShortfall(null) }}
         />
 
         <Card>
           <p className="text-xs font-medium text-ink-600 mb-3">{t('payment.method')}</p>
-          <div className="flex gap-2">
-            {([
-              { value: 'VISA' as const, label: t('payment.visa'), hint: t('payment.payOnlineNow'), icon: <CreditCard className="w-5 h-5 text-brand" /> },
-              { value: 'CASH' as const, label: t('payment.cash'), hint: t('payment.payAtGym'), icon: <Banknote className="w-5 h-5 text-brand" /> },
-            ]).map(m => (
-              <button key={m.value} onClick={() => setPayMethod(m.value)}
-                className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
-                            transition-colors ${
-                  payMethod === m.value ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
-                }`}>
-                {m.icon}
-                <span className={`text-sm font-semibold ${
-                  payMethod === m.value ? 'text-brand' : 'text-ink-900'
-                }`}>{m.label}</span>
-                <span className="text-xs text-ink-500">{m.hint}</span>
-              </button>
-            ))}
+          <div className="flex flex-wrap gap-3">
+            <PayMethodButton selected={payMethod === 'VISA'}
+              onClick={() => { setPayMethod('VISA'); setShortfall(null) }}
+              icon={<CreditCard className="w-5 h-5 text-brand" />}
+              label={t('payment.visa')} hint={t('payment.payOnlineNow')} />
+            <PayMethodButton selected={payMethod === 'TOKENS'}
+              onClick={() => { setPayMethod('TOKENS'); setShortfall(null) }}
+              icon={<Coins className="w-5 h-5 text-brand" />}
+              label={t('tokens.method')} hint={t('tokens.methodHint')} />
           </div>
-          <p className="text-xs text-ink-500 mt-3">
-            {t(payMethod === 'VISA' ? 'payment.viaPaymobDot' : 'client.packagePay.cashNote')}
-          </p>
+          {payMethod === 'VISA' ? (
+            <p className="text-xs text-ink-500 mt-3">{t('payment.viaPaymobDot')}</p>
+          ) : (
+            <TokenCheckoutSummary amountEgp={finalPrice} shortfall={shortfall}
+              onAffordableChange={setTokensAffordable} />
+          )}
         </Card>
       </div>
 
       <div className="px-5 pb-6 pt-3 border-t border-ink-100">
-        <Button fullWidth loading={paying} onClick={handlePay}>
+        <Button fullWidth loading={paying} disabled={payMethod === 'TOKENS' && !tokensAffordable} onClick={handlePay}>
           {paying ? t('payment.processing')
-            : payMethod === 'CASH' ? t('payment.payCash', { amount: fmt.egp(finalPrice) })
+            : payMethod === 'TOKENS' ? t('tokens.checkout.confirm')
             : t('payment.pay', { amount: fmt.egp(finalPrice) })}
         </Button>
       </div>

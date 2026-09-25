@@ -11,7 +11,8 @@ export interface NoCoachParticipant {
   paymentId: number
   clientProfileId: number
   clientName: string
-  paymentMethod: 'VISA' | 'CASH' | 'MEMBERSHIP'
+  /** 'CASH' only on places taken before cash was removed. */
+  paymentMethod: 'VISA' | 'TOKENS' | 'CASH' | 'MEMBERSHIP'
   amountPaid: number
   refundable: number
   status: 'HELD' | 'REFUNDED' | 'PAID_OUT'

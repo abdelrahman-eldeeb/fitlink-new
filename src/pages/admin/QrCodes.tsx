@@ -184,7 +184,7 @@ export function AdminQrCodes() {
                     </div>
 
                     <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[11px] text-ink-500">
-                      <span>{r.settlementMode === 'CONFIRM_CASH' ? 'Confirms cash' : 'Held money — admin sends'}</span>
+                      <span>{r.settlementMode === 'CONFIRM_CASH' ? 'Historical cash code' : 'Held money — admin sends'}</span>
                       <span>{r.singleUse ? 'Single use' : 'Reusable'}</span>
                       <span>Expires {shortTime(r.expiresAt)}</span>
                       {r.usedAt && <span>Used {shortTime(r.usedAt)} by {r.usedByName ?? 'unknown'}</span>}

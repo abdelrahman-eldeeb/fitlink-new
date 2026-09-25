@@ -135,9 +135,6 @@ export function CoachBookingsList({ coachProfileId }: { coachProfileId: number }
                 {b.clientFullName}
                 {b.bookingSource === 'EXTERNAL' && <span className="ms-2"><ExternalBadge /></span>}
               </p>
-              {b.paymentConfirmationStatus === 'PENDING' && (
-                <p className="text-xs text-amber-700 mt-1">{t('cash.notConfirmedYet')}</p>
-              )}
             </Card>
           ))}
         </div>

@@ -3,8 +3,6 @@ import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
 import { Gift, AlertTriangle } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
-import { PendingCashPayments } from '../../components/PendingCashPayments'
-import { cashPaymentsApi } from '../../api/cashPayments'
 import { WaitingPayouts } from '../../components/WaitingPayouts'
 import { payoutsApi } from '../../api/qr'
 import { Card } from '../../components/Card'
@@ -75,21 +73,8 @@ export function GymRevenue() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 space-y-4 pb-8">
 
-        {/* Cash owed to this gym: its own classes, plus sessions run by the
-            coaches affiliated to it — that money changes hands at the desk. */}
-        {profileId && (
-          <>
-            <WaitingPayouts load={() => payoutsApi.waitingForGym(profileId)} />
-            <PendingCashPayments
-              title={t('gym.revenue.pendingClassPayments')}
-              load={() => cashPaymentsApi.pendingClassesForGym(profileId)}
-            />
-            <PendingCashPayments
-              title={t('gym.revenue.pendingSessionPayments')}
-              load={() => cashPaymentsApi.pendingSessionsForGym(profileId)}
-            />
-          </>
-        )}
+        {/* Money FitLink holds for this gym, waiting to be sent. */}
+        {profileId && <WaitingPayouts load={() => payoutsApi.waitingForGym(profileId)} />}
 
         <div className="flex gap-2">
           {PERIODS.map(p => (

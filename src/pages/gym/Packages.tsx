@@ -33,33 +33,10 @@ export function GymPackages() {
   // roster's "Generate package" button lands on that coach the same way.
   const selectedCoach = (location.state as { coach?: CoachProfileResponse } | null)?.coach ?? null
 
-  // Cash purchases across every coach at this gym — the gym settles those,
-  // so they live on the gym-wide view rather than inside one coach's panel.
-  const [pendingPayments, setPendingPayments] = useState<ClientPackageResponse[]>([])
-  const [payBusyId, setPayBusyId] = useState<number | null>(null)
-  const [payError, setPayError] = useState<string | null>(null)
-
   useEffect(() => {
     if (!profileId) return
     gymsApi.listAffiliatedCoaches(profileId).then(setCoaches)
-    packagesApi.listPendingPaymentsForGym(profileId).then(setPendingPayments).catch(() => {})
   }, [profileId])
-
-  /** Confirming activates the client's package; rejecting voids the purchase. */
-  async function handlePaymentDecision(clientPackageId: number, received: boolean) {
-    setPayBusyId(clientPackageId)
-    setPayError(null)
-    try {
-      if (received) await packagesApi.confirmPayment(clientPackageId)
-      else await packagesApi.rejectPayment(clientPackageId)
-      showToast(t(received ? 'coach.packages.paymentConfirmed' : 'coach.packages.paymentRejected'))
-      setPendingPayments(prev => prev.filter(p => p.id !== clientPackageId))
-    } catch (err) {
-      setPayError(err instanceof ApiError ? err.message : t('coach.packages.decisionFailed'))
-    } finally {
-      setPayBusyId(null)
-    }
-  }
 
   if (selectedCoach && profileId) {
     return (
@@ -74,38 +51,6 @@ export function GymPackages() {
     <div>
       <TopHeader title={t('coach.availability.packages')} subtitle={t('gym.packages.subtitle')} />
       <div className="px-5 space-y-4 pb-6">
-        {payError && <ErrorBanner message={payError} />}
-
-        {pendingPayments.length > 0 && (
-          <div>
-            <p className="font-semibold text-ink-900 mb-2">
-              Cash payments to confirm ({pendingPayments.length})
-            </p>
-            <div className="space-y-2">
-              {pendingPayments.map(p => (
-                <Card key={p.id} className="border-amber-200 bg-amber-50">
-                  <p className="font-semibold text-ink-900">{p.packageName}</p>
-                  <p className="text-xs text-ink-500 mt-0.5">
-                    {p.clientName} · with {p.coachName} · {fmt.egp(p.pricePaid)} in cash
-                  </p>
-                  <div className="flex gap-2 mt-3">
-                    <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, true)}
-                      className="flex-1 h-10 rounded-pill bg-brand-fill text-on-fill text-sm font-semibold
-                                 disabled:opacity-60">
-                      {payBusyId === p.id ? t('common.saving') : t('coach.packages.paymentReceived')}
-                    </button>
-                    <button disabled={payBusyId === p.id} onClick={() => handlePaymentDecision(p.id, false)}
-                      className="flex-1 h-10 rounded-pill border border-ink-200 text-ink-700 text-sm
-                                 font-semibold disabled:opacity-60">
-                      {t('coach.packages.notPaid')}
-                    </button>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          </div>
-        )}
-
         {coaches.length === 0 ? (
           <EmptyState icon={<ClipboardList className="w-6 h-6 text-brand" />} title={t('gym.myCoaches.empty')}
             description={t('gym.myCoaches.emptyHint')}

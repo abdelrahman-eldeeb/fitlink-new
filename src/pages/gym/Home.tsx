@@ -11,8 +11,6 @@ import { gymsApi } from '../../api/gyms'
 import { schedulesApi } from '../../api/schedules'
 import { membershipsApi } from '../../api/memberships'
 import { Card } from '../../components/Card'
-import { PendingCashPayments } from '../../components/PendingCashPayments'
-import { cashPaymentsApi } from '../../api/cashPayments'
 import { StatusBadge } from '../../components/Badge'
 import { SectionBody } from '../../components/SectionBody'
 import { SkeletonList, SkeletonStats } from '../../components/Skeleton'
@@ -191,24 +189,6 @@ export function GymHome() {
           </Card>
         </Link>
       </div>
-
-      {/* Cash owed to this gym — its own classes, plus the sessions run by the
-          coaches affiliated to it, since that money changes hands at the desk.
-          On the dashboard rather than only inside Revenue: it is a queue with a
-          one-hour window to act in, and a page you reach by tapping through a
-          revenue card is not where anyone would look for it in time. */}
-      {profileId && (
-        <div className="px-5 mt-6 space-y-3">
-          <PendingCashPayments
-            title={t('gym.revenue.pendingClassPayments')}
-            load={() => cashPaymentsApi.pendingClassesForGym(profileId)}
-          />
-          <PendingCashPayments
-            title={t('gym.revenue.pendingSessionPayments')}
-            load={() => cashPaymentsApi.pendingSessionsForGym(profileId)}
-          />
-        </div>
-      )}
 
       {/* Revenue — the headline card is itself the way into the full breakdown,
           same as the coach dashboard's earnings card. */}

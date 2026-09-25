@@ -17,8 +17,8 @@ export interface ClientClassRegistration {
   coachProfileId: number | null
   coachName: string | null
   gymId: number
-  /** "PENDING" | "CONFIRMED" | "REJECTED" — an unconfirmed cash place can't be
-   *  rated, so the rating prompt waits for the gym to settle it. */
+  /** CONFIRMED for every new place; PENDING / REJECTED only on historical cash
+   *  ones, which can't be rated. */
   paymentConfirmationStatus: 'PENDING' | 'CONFIRMED' | 'REJECTED'
   /** The server's lifecycle status, the same as a session's: UPCOMING,
    *  ACTIVE, ATTENDED (scanned) or COMPLETED (the coach marked it). Cancelled

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { CreditCard, Banknote, ClipboardList, Wallet, ChevronDown, Check, Shuffle, User, BadgeCheck } from 'lucide-react'
+import { CreditCard, Coins, ClipboardList, ChevronDown, Check, Shuffle, User, BadgeCheck } from 'lucide-react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -14,7 +14,6 @@ import { sessionTypesApi } from '../../api/sessionTypes'
 import { packagesApi } from '../../api/packages'
 import { membershipsApi } from '../../api/memberships'
 import { coachesApi } from '../../api/coaches'
-import { usersApi } from '../../api/users'
 import { ApiError } from '../../api/client'
 import { OutstandingDebtModal } from '../../components/OutstandingDebtModal'
 import { isUnpaidFeeError } from '../../lib/blockingErrors'
@@ -22,6 +21,9 @@ import type { AvailabilitySlotResponse, ClientPackageResponse, ClientMembershipR
 import type { PricingResponse } from '../../api/sessionTypes'
 import { coversSession } from '../../lib/packageDelivery'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
+import { PayMethodButton } from '../../components/PayMethodButton'
+import { TokenCheckoutSummary } from '../../components/TokenCheckoutSummary'
+import { tokenShortfall, type TokenShortfall } from '../../lib/tokenErrors'
 
 interface ConfirmState {
   slot: AvailabilitySlotResponse
@@ -44,7 +46,9 @@ function isOnlineSessionType(sessionType: string | undefined) {
   return sessionType?.includes('ONLINE') ?? false
 }
 
-type PayMethod = 'VISA' | 'CASH' | 'PACKAGE' | 'CREDIT' | 'MEMBERSHIP'
+/** Card or FitLink Tokens — or something already bought. Cash and My Credit
+ *  are no longer ways to pay (phase_bu). */
+type PayMethod = 'VISA' | 'TOKENS' | 'PACKAGE' | 'MEMBERSHIP'
 
 export function ClientConfirmBooking() {
   const { t } = useTranslation()
@@ -53,7 +57,7 @@ export function ClientConfirmBooking() {
   const { coachProfileId } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
-  const { user, profileId } = useAuth()
+  const { profileId } = useAuth()
 
   const state = location.state as ConfirmState | null
   const slot         = state?.slot
@@ -74,7 +78,10 @@ export function ClientConfirmBooking() {
   const [usableMemberships, setUsableMemberships] = useState<ClientMembershipResponse[]>([])
   const [selectedMembershipId, setSelectedMembershipId] = useState<number | null>(null)
   const [promo, setPromo] = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
-  const [creditBalance, setCreditBalance] = useState<number | null>(null)
+  // Tokens: whether the balance covers the price (server quote), and the
+  // server's own shortfall when a purchase was refused for it.
+  const [tokensAffordable, setTokensAffordable] = useState(false)
+  const [shortfall, setShortfall] = useState<TokenShortfall | null>(null)
   const [coachChoice, setCoachChoice] = useState<'RANDOM' | 'SPECIFIC' | null>(null)
   const [coachDropdownOpen, setCoachDropdownOpen] = useState(false)
   // The coach's gym is suspended: an in-person session is sold no other way,
@@ -102,7 +109,6 @@ export function ClientConfirmBooking() {
     packagesApi.listForClient(profileId).then(pkgs => {
       const now = new Date()
       const usable = pkgs.filter(p =>
-        // A cash purchase awaiting confirmation can't fund a booking yet.
         p.paymentConfirmationStatus === 'CONFIRMED'
         && p.coachProfileId === Number(coachProfileId)
         // A both-formats package qualifies either way round — the client picks
@@ -116,11 +122,6 @@ export function ClientConfirmBooking() {
     }).catch(() => {})
   }, [profileId, coachProfileId, sessionIsOnline])
 
-  useEffect(() => {
-    if (!user) return
-    usersApi.getClientProfile(user.id).then(p => setCreditBalance(p.creditBalance)).catch(() => {})
-  }, [user])
-
   // Memberships only cover in-person sessions with a coach at the same gym.
   useEffect(() => {
     if (!profileId || !coachProfileId || sessionIsOnline) { setUsableMemberships([]); return }
@@ -132,7 +133,6 @@ export function ClientConfirmBooking() {
       if (coach.affiliatedGymId == null) { setUsableMemberships([]); return }
       const now = new Date()
       setUsableMemberships(memberships.filter(m =>
-        // A cash membership awaiting confirmation can't cover a booking yet.
         m.paymentConfirmationStatus === 'CONFIRMED'
         && m.gymId === coach.affiliatedGymId && new Date(m.expiresAt) > now
       ))
@@ -171,8 +171,7 @@ export function ClientConfirmBooking() {
     return <ErrorBanner message={t('client.confirmBooking.missingDetails')} />
   }
 
-  const insufficientCredit = payMethod === 'CREDIT' && price !== null
-    && (creditBalance ?? 0) < price
+  const tokensBlocked = payMethod === 'TOKENS' && !tokensAffordable
   // Booking through a gym vs. straight from a coach's profile. Packages belong
   // to a coach, memberships to a gym, so each flow offers only its own:
   // gym bookings pay by membership, coach bookings pay by package.
@@ -209,19 +208,10 @@ export function ClientConfirmBooking() {
           randomCoach,
         }, idempotency.next())
         navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
-      } else if (payMethod === 'CREDIT') {
-        if (insufficientCredit) { setError(t('client.confirmBooking.insufficientCredit')); return }
-        const booking = await bookingsApi.createBooking({
-          clientProfileId: profileId!,
-          availabilitySlotId: slot!.id,
-          sessionType: sessionType!,
-          price: price ?? 0,
-          useCredit: true,
-          randomCoach,
-        }, idempotency.next())
-        navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
-      } else if (payMethod === 'CASH') {
-        // Cash: create booking now — no payment needed
+      } else if (payMethod === 'TOKENS') {
+        // Tokens are already in the wallet, so there is no card step: the
+        // server prices it, takes the Tokens and books in one go — or refuses
+        // with its own shortfall, taking nothing.
         const booking = await bookingsApi.createBooking({
           clientProfileId: profileId!,
           availabilitySlotId: slot!.id,
@@ -229,9 +219,7 @@ export function ClientConfirmBooking() {
           price: price ?? 0,
           promoCode: promo?.code ?? null,
           randomCoach,
-          // Cash is never collected online, so a coach cancellation refunds
-          // nothing — the backend needs to know which of the two this was.
-          paymentMethod: 'CASH',
+          paymentMethod: 'TOKENS',
         }, idempotency.next())
         navigate(`/client/booking-confirmed/${booking.id}`, { replace: true })
       } else {
@@ -255,10 +243,12 @@ export function ClientConfirmBooking() {
       }
     } catch (err) {
       // The attempt is over; the next one is a new attempt. Without this a
-      // retry that changes anything — card to cash, a promo code added —
+      // retry that changes anything — card to Tokens, a promo code added —
       // would reuse a key whose body no longer matches.
       idempotency.reset()
       if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
+      const short = tokenShortfall(err)
+      if (short) { setShortfall(short); return }
       setError(err instanceof ApiError ? err.message : t('client.confirmBooking.bookFailed'))
     } finally { setSubmitting(false) }
   }
@@ -358,35 +348,30 @@ export function ClientConfirmBooking() {
           )}
         </Card>
 
-        {payMethod !== 'PACKAGE' && payMethod !== 'CREDIT' && payMethod !== 'MEMBERSHIP' && price !== null && price > 0 && (
+        {payMethod !== 'PACKAGE' && payMethod !== 'MEMBERSHIP' && price !== null && price > 0 && (
           <PromoCodeField
             coachProfileId={Number(coachProfileId)}
             amount={price}
-            onApplied={(codeVal, discountAmount, finalAmount) => setPromo({ code: codeVal, discountAmount, finalAmount })}
-            onCleared={() => setPromo(null)}
+            onApplied={(codeVal, discountAmount, finalAmount) => { setPromo({ code: codeVal, discountAmount, finalAmount }); setShortfall(null) }}
+            onCleared={() => { setPromo(null); setShortfall(null) }}
           />
         )}
 
         <Card>
           <p className="text-xs font-medium text-ink-600 mb-3">{t('payment.method')}</p>
           <div className="flex flex-wrap gap-3">
-            {(pausedToPackage ? [] : ['VISA', 'CASH'] as PayMethod[]).map(m => (
-              <button key={m} onClick={() => setPayMethod(m)}
-                className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
-                            transition-colors ${
-                  payMethod === m ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
-                }`}>
-                {m === 'VISA'
-                  ? <CreditCard className="w-5 h-5 text-brand" />
-                  : <Banknote className="w-5 h-5 text-brand" />}
-                <span className={`text-sm font-semibold ${payMethod === m ? 'text-brand' : 'text-ink-900'}`}>
-                  {t(m === 'VISA' ? 'payment.visa' : 'payment.cash')}
-                </span>
-                <span className="text-xs text-ink-500">
-                  {t(m === 'VISA' ? 'payment.payOnlineNow' : 'client.confirmBooking.payAtSession')}
-                </span>
-              </button>
-            ))}
+            {!pausedToPackage && (
+              <>
+                <PayMethodButton selected={payMethod === 'VISA'}
+                  onClick={() => { setPayMethod('VISA'); setShortfall(null) }}
+                  icon={<CreditCard className="w-5 h-5 text-brand" />}
+                  label={t('payment.visa')} hint={t('payment.payOnlineNow')} />
+                <PayMethodButton selected={payMethod === 'TOKENS'}
+                  onClick={() => { setPayMethod('TOKENS'); setShortfall(null) }}
+                  icon={<Coins className="w-5 h-5 text-brand" />}
+                  label={t('tokens.method')} hint={t('tokens.methodHint')} />
+              </>
+            )}
             {packageAvailable && (
               <button onClick={() => {
                 setPayMethod('PACKAGE')
@@ -402,19 +387,6 @@ export function ClientConfirmBooking() {
                   {t('client.confirmBooking.package')}
                 </span>
                 <span className="text-xs text-ink-500">{t('client.confirmBooking.useCredit')}</span>
-              </button>
-            )}
-            {!pausedToPackage && (creditBalance ?? 0) > 0 && (
-              <button onClick={() => { setPayMethod('CREDIT'); setPromo(null) }}
-                className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
-                            transition-colors ${
-                  payMethod === 'CREDIT' ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
-                }`}>
-                <Wallet className="w-5 h-5 text-brand" />
-                <span className={`text-sm font-semibold ${payMethod === 'CREDIT' ? 'text-brand' : 'text-ink-900'}`}>
-                  {t('client.profile.myCredit.title')}
-                </span>
-                <span className="text-xs text-ink-500">{t('client.confirmBooking.available', { amount: fmt.egp(creditBalance ?? 0) })}</span>
               </button>
             )}
             {membershipAvailable && (
@@ -436,21 +408,9 @@ export function ClientConfirmBooking() {
             )}
           </div>
 
-          {/* Fixable right here by picking another method, so it stays inline and
-              names the way out instead of only stating the shortfall. */}
-          {payMethod === 'CREDIT' && insufficientCredit && (
-            <div className="mt-3 pt-3 border-t border-ink-100">
-              <p className="text-xs text-red-600">
-                {t('client.confirmBooking.insufficientDetail', {
-                  balance: fmt.egp(creditBalance ?? 0),
-                  price: fmt.egp(price ?? 0),
-                })}
-              </p>
-              <button type="button" onClick={() => { setPayMethod('VISA'); setError(null) }}
-                className="text-xs font-semibold text-brand underline underline-offset-2 mt-1.5">
-                {t('client.confirmBooking.payByCard')}
-              </button>
-            </div>
+          {payMethod === 'TOKENS' && price !== null && (
+            <TokenCheckoutSummary amountEgp={promo?.finalAmount ?? price} shortfall={shortfall}
+              onAffordableChange={setTokensAffordable} />
           )}
 
           {payMethod === 'PACKAGE' && packageAvailable && (
@@ -491,12 +451,12 @@ export function ClientConfirmBooking() {
       </div>
 
       <div className="px-5 pb-6 pt-3 border-t border-ink-100">
-        <Button fullWidth loading={submitting} disabled={loadingPrice || insufficientCredit || coachChoiceMissing} onClick={handleConfirm}>
+        <Button fullWidth loading={submitting} disabled={loadingPrice || tokensBlocked || coachChoiceMissing} onClick={handleConfirm}>
           {submitting ? t('client.confirmBooking.booking')
             : payMethod === 'PACKAGE' ? t('client.confirmBooking.bookWithPackage')
             : payMethod === 'MEMBERSHIP' ? t('client.classPay.bookWithMembership')
-            : payMethod === 'CREDIT' ? t('client.confirmBooking.bookWithCredit')
-            : payMethod === 'CASH' ? t('client.classPay.bookCash') : t('client.classPay.proceed')}
+            : payMethod === 'TOKENS' ? t('tokens.checkout.confirm')
+            : t('client.classPay.proceed')}
         </Button>
       </div>
 

@@ -105,6 +105,10 @@ const router = createBrowserRouter([
         lazy: () => import('../pages/client/MyPasses').then(m => ({ Component: m.MyPasses })) },
       { path: 'credit',
         lazy: () => import('../pages/client/Credit').then(m => ({ Component: m.ClientCredit })) },
+      /* The Token wallet and store (phase_bu); also where the card form sends
+         a Token purchase back to, as ?purchase=<id>. */
+      { path: 'tokens',
+        lazy: () => import('../pages/client/Tokens').then(m => ({ Component: m.ClientTokens })) },
       { path: 'packages',
         lazy: () => import('../pages/client/MyPackages').then(m => ({ Component: m.ClientMyPackages })) },
       { path: 'memberships',
@@ -281,6 +285,8 @@ const router = createBrowserRouter([
         lazy: () => import('../pages/admin/Bookings').then(m => ({ Component: m.AdminBookings })) },
       { path: 'finance',
         lazy: () => import('../pages/admin/Finance').then(m => ({ Component: m.AdminFinance })) },
+      { path: 'tokens',
+        lazy: () => import('../pages/admin/Tokens').then(m => ({ Component: m.AdminTokens })) },
       { path: 'no-coach-cancellations',
         lazy: () => import('../pages/admin/NoCoachCancellations').then(m => ({ Component: m.AdminNoCoachCancellations })) },
       { path: 'top-performers',

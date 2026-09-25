@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { CreditCard, Banknote, Wallet } from 'lucide-react'
+import { CreditCard, Coins, Wallet } from 'lucide-react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -19,8 +19,11 @@ import { OutstandingDebtModal } from '../../components/OutstandingDebtModal'
 import { isUnpaidFeeError } from '../../lib/blockingErrors'
 import type { ClassScheduleResponse, ClientMembershipResponse, GymResponse } from '../../types'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
+import { PayMethodButton } from '../../components/PayMethodButton'
+import { TokenCheckoutSummary } from '../../components/TokenCheckoutSummary'
+import { tokenShortfall, type TokenShortfall } from '../../lib/tokenErrors'
 
-type PayMethod = 'VISA' | 'CASH' | 'MEMBERSHIP'
+type PayMethod = 'VISA' | 'TOKENS' | 'MEMBERSHIP'
 
 /**
  * Confirm and pay for a class place — the same shape as a session's Confirm
@@ -29,7 +32,9 @@ type PayMethod = 'VISA' | 'CASH' | 'MEMBERSHIP'
  * depending on whether they picked a coach or a class.
  *
  * Card goes through the shared payment screen, so a place is only taken once
- * the money is in. Cash and membership need no payment step and register here.
+ * the money is in. Tokens and membership need no payment step and register
+ * here — Tokens are already in the wallet, and the server takes them with the
+ * place or refuses both.
  */
 export function ClientClassPay() {
   const { t } = useTranslation()
@@ -51,6 +56,8 @@ export function ClientClassPay() {
   const [error,  setError]    = useState<string | null>(null)
   const [feeBlocked, setFeeBlocked] = useState(false)
   const [promo, setPromo]     = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
+  const [tokensAffordable, setTokensAffordable] = useState(false)
+  const [shortfall, setShortfall] = useState<TokenShortfall | null>(null)
   /* A live membership at this gym whose tier covers classes. */
   const [membership, setMembership] = useState<ClientMembershipResponse | null>(null)
   /* Joining the waitlist of a class waiting for a new coach. */
@@ -111,20 +118,21 @@ export function ClientClassPay() {
 
       await schedulesApi.register(Number(classScheduleId), {
         clientProfileId: profileId,
-        // Cash takes a code too — the discount is on the price, not on how it
-        // reaches the gym, so the desk collects the reduced amount. A
-        // membership doesn't: it was paid for when it was bought.
-        promoCode: payMethod === 'CASH' ? (promo?.code ?? null) : null,
-        paymentMethod: payMethod === 'CASH' ? 'CASH' : null,
+        // Tokens take a code too — the discount is on the price, so fewer
+        // Tokens are taken. A membership doesn't: it was paid for when bought.
+        promoCode: payMethod === 'TOKENS' ? (promo?.code ?? null) : null,
+        paymentMethod: payMethod === 'TOKENS' ? 'TOKENS' : null,
         clientMembershipId: payMethod === 'MEMBERSHIP' ? membership?.id ?? null : null,
       }, idempotency.next())
       navigate('/client/bookings', { replace: true })
     } catch (err) {
       // The attempt is over; the next one is a new attempt. Without this a
-      // retry that changes anything — card to cash, a promo code added —
+      // retry that changes anything — card to Tokens, a promo code added —
       // would reuse a key whose body no longer matches.
       idempotency.reset()
       if (isUnpaidFeeError(err)) { setFeeBlocked(true); return }
+      const short = tokenShortfall(err)
+      if (short) { setShortfall(short); return }
       setError(err instanceof ApiError ? err.message : t('client.classPay.registerFailed'))
     } finally {
       setSubmitting(false)
@@ -238,37 +246,27 @@ export function ClientClassPay() {
           )}
         </Card>
 
-        {/* A discount needs something to come off, which rules out a membership
-            — but not cash: the code just changes what is handed over at the desk. */}
+        {/* A discount needs something to come off, which rules out a membership. */}
         {gymId && price > 0 && payMethod !== 'MEMBERSHIP' && (
           <PromoCodeField
             gymId={gymId}
             amount={price}
-            onApplied={(codeVal, discountAmount, finalAmount) => setPromo({ code: codeVal, discountAmount, finalAmount })}
-            onCleared={() => setPromo(null)}
+            onApplied={(codeVal, discountAmount, finalAmount) => { setPromo({ code: codeVal, discountAmount, finalAmount }); setShortfall(null) }}
+            onCleared={() => { setPromo(null); setShortfall(null) }}
           />
         )}
 
         <Card>
           <p className="text-xs font-medium text-ink-600 mb-3">{t('payment.method')}</p>
           <div className="flex flex-wrap gap-3">
-            {(['VISA', 'CASH'] as PayMethod[]).map(m => (
-              <button key={m} onClick={() => setPayMethod(m)}
-                className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
-                            transition-colors ${
-                  payMethod === m ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
-                }`}>
-                {m === 'VISA'
-                  ? <CreditCard className="w-5 h-5 text-brand" />
-                  : <Banknote className="w-5 h-5 text-brand" />}
-                <span className={`text-sm font-semibold ${payMethod === m ? 'text-brand' : 'text-ink-900'}`}>
-                  {t(m === 'VISA' ? 'payment.visa' : 'payment.cash')}
-                </span>
-                <span className="text-xs text-ink-500">
-                  {t(m === 'VISA' ? 'payment.payOnlineNow' : 'payment.payAtGym')}
-                </span>
-              </button>
-            ))}
+            <PayMethodButton selected={payMethod === 'VISA'}
+              onClick={() => { setPayMethod('VISA'); setShortfall(null) }}
+              icon={<CreditCard className="w-5 h-5 text-brand" />}
+              label={t('payment.visa')} hint={t('payment.payOnlineNow')} />
+            <PayMethodButton selected={payMethod === 'TOKENS'}
+              onClick={() => { setPayMethod('TOKENS'); setShortfall(null) }}
+              icon={<Coins className="w-5 h-5 text-brand" />}
+              label={t('tokens.method')} hint={t('tokens.methodHint')} />
             {/* Only offered when a tier that actually covers classes is live —
                 see the membership lookup above. */}
             {membership && (
@@ -287,14 +285,19 @@ export function ClientClassPay() {
               </button>
             )}
           </div>
+          {payMethod === 'TOKENS' && price > 0 && (
+            <TokenCheckoutSummary amountEgp={finalPrice} shortfall={shortfall}
+              onAffordableChange={setTokensAffordable} />
+          )}
         </Card>
       </div>
 
       <div className="px-5 pb-6 pt-3 border-t border-ink-100">
-        <Button fullWidth loading={submitting} onClick={handleConfirm}>
+        <Button fullWidth loading={submitting}
+          disabled={payMethod === 'TOKENS' && price > 0 && !tokensAffordable} onClick={handleConfirm}>
           {submitting ? t('client.classPay.registering')
             : payMethod === 'MEMBERSHIP' ? t('client.classPay.bookWithMembership')
-            : payMethod === 'CASH' ? t('client.classPay.bookCash')
+            : payMethod === 'TOKENS' ? t('tokens.checkout.confirm')
             : t('client.classPay.proceed')}
         </Button>
       </div>

@@ -27,8 +27,7 @@ interface PendingClass {
   promoCode?: string | null
 }
 
-/** An outstanding penalty balance. Card-only by rule — there is no desk to
- *  hand a fee to, which is why this screen never offers cash. */
+/** An outstanding penalty balance. Card-only by rule. */
 interface PendingPenalty {
   clientProfileId: number
 }
