@@ -38,7 +38,7 @@ SSE (`LiveEventHub`, `GET /api/events/stream`, fetch + bearer header, after
 commit, closed on session revocation). Detail: §0.000000000000.
 
 **Newest (2026-09-26 evening): home-page banners with EN/AR versions,
-phase_bw — committed and pushed.** Detail:
+phase_bw — committed and pushed (backend 12052f3, frontend 0efea20).** Detail:
 §0.00000000000000.
 
 **Open items (owner's):**
@@ -93,7 +93,7 @@ each change.
 
 ---
 
-## 0.00000000000000 2026-09-26 (evening) — home-page banners (phase_bw) — committed and pushed
+## 0.00000000000000 2026-09-26 (evening) — home-page banners (phase_bw) — committed and pushed (backend 12052f3, frontend 0efea20)
 
 Owner brief "FitLink banner management system", with one owner decision that
 overrides the brief's Coach/Gym/Class categories: **banners are per home page —
