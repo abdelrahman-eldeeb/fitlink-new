@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-26** — **start at §0.000000000000** (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
+updated **2026-09-26** — **start at the START HERE block, then §0.000000000000** (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -14,13 +14,14 @@ updated **2026-09-26** — **start at §0.000000000000** (package messaging + li
 
 ---
 
-## ▶ START HERE — state at 2026-09-26 (read this block, then only what your task needs)
+## ▶ START HERE — state at 2026-09-26 end of day (read this block, then only what your task needs)
 
-**Everything is committed and pushed.** Package messaging + live push
-(Feature 6, phase_bv, §0.000000000000): backend `1d4ba76`, frontend `18e1052` + `00db87f` (signed-in fixes).
-Both working trees clean; checked signed in. Graphs updated + merged 2026-09-26 after messaging
-(`graphify-out/merged-graph.json`, 9978 nodes). CI baseline is now
-`baseline_2026_09_26.sql` (94 tables).
+**Everything is committed and pushed; both working trees clean.** Backend code
+`a8a05bc` + this handoff commit (branch `backend`), frontend `00db87f` (branch `frontend`, repo
+`/Users/deeebb/fitlink--frontend`). Graphs updated + merged at those commits
+(`graphify-out/merged-graph.json`, 9978 nodes). CI baseline
+`baseline_2026_09_26.sql` (94 tables, through phase_bv). Last feature: package
+messaging + live push (Feature 6, §0.000000000000), checked signed in.
 
 **Where the product is:** clients pay **by card or FitLink Tokens only** (cash
 gone, My Credit not spendable). Card is still the **mock** provider everywhere.
@@ -29,6 +30,12 @@ payment / membership fee with the coach/gym split; that is the provider's
 pending balance, and admin settles it in Admin → QR codes → Send money (per-share
 send, hold, override "Pay now", Send to client, history in `payout_events`,
 ledger in `financial_transactions`). Detail: §0.00000000000 → §0.00000000.
+**Messaging:** a client and the coach of a package purchase message each other
+(`package_conversations` / `package_messages`), writable only while the package
+is live, history always readable; every message notifies the other side and the
+bell opens that thread. **Live push** for messages and every notification over
+SSE (`LiveEventHub`, `GET /api/events/stream`, fetch + bearer header, after
+commit, closed on session revocation). Detail: §0.000000000000.
 
 **Open items (owner's):**
 1. **Paymob** — only `MockPaymentProvider` exists (readiness blocker B2; needs a
@@ -36,12 +43,22 @@ ledger in `financial_transactions`). Detail: §0.00000000000 → §0.00000000.
 2. **Reversing a payout already sent** — not built.
 3. **Arabic not yet seen signed in** on the client Token screens (strings complete).
 4. Readiness blockers B7 (email), B8 (legal/consent), FL-09 (deployment — last,
-   by owner decision §0.0000). `PRODUCTION_READINESS_REPORT.md`: 🔴 not ready.
+   by owner decision §0.0000). `PRODUCTION_READINESS_REPORT.md`: 🔴 not ready
+   (its header block is still the 2026-09-18 re-issue — refresh when a
+   readiness item changes).
+5. Messaging limits: live push + message rate limit are **in-memory, per
+   instance** (a second backend needs Postgres LISTEN/NOTIFY or Redis behind
+   `LiveEventHub.publish`); the production proxy must not buffer
+   `/api/events/stream` (FL-09); no admin moderation of messages. Two "[Test]"
+   messages sit in `deeebb` conversation 1 (owner's client ↔ Ahmed Tamer).
 
 **Run it:** Postgres.app on **5434** (start by hand after a reboot); backend on
 8080 (owner runs it from IntelliJ); Vite on 5173. Maven with **JDK 21**:
 `JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home ./mvnw -o -Pit verify`.
-Last results: 481 unit, ~519 IT green; frontend `tsc`, `vite build`, `npm test` 28/28.
+Last results (2026-09-26): 481 unit, 542 IT green (1 pre-existing skip);
+frontend `tsc`, `vite build`, `npm test` 33/33; call surface 447 triples, 8
+role-conditional (the test caps that list at 8 — put role-only calls in the
+role's own screen, pass a callback into shared components).
 
 **Traps:**
 - IntelliJ compiling into `target/` during a Maven run gives fake
@@ -54,6 +71,11 @@ Last results: 481 unit, ~519 IT green; frontend `tsc`, `vite build`, `npm test` 
 - Claude may not type passwords: signed-in checks run in the owner's Chrome,
   where the app's session is in localStorage (a new tab is already signed in).
   Native `window.confirm` dialogs freeze the automation — the owner clicks them.
+  Two roles at once: one on `localhost:5173`, the other on `127.0.0.1:5173`
+  (separate localStorage). If the Chrome extension drops, `list_connected_browsers`
+  + `select_browser` reattaches.
+- ITs that open live streams must `LiveEventHub.closeAll()` after each test
+  (ids restart per test, so a stale stream would belong to the next user).
 - Push backend first, frontend only after; GitHub account **abdelrahman-eldeeb**
   (`gh auth switch --user abdelrahman-eldeeb` if "Repository not found").
 
