@@ -80,9 +80,9 @@ jobs:
           echo "Loaded $tables tables."
           # ddl-auto=validate would report a missing table as an entity mapping
           # error halfway through the suite. Failing here says what went wrong.
-          # 95 is the table count of the baseline above; raise it when the
+          # 96 is the table count of the baseline above; raise it when the
           # baseline is re-dumped with more.
-          if [ "$tables" -lt 95 ]; then
+          if [ "$tables" -lt 96 ]; then
             echo "::error::Baseline loaded only $tables tables; expected the full schema."
             exit 1
           fi

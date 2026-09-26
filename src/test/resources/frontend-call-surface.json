@@ -1712,6 +1712,15 @@
  },
  {
   "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/explore/leaderboards",
+  "href": false,
+  "screen": "pages/client/Explore.tsx",
+  "definedIn": "pages/client/Explore.tsx",
+  "via": "leaderboardsApi.get"
+ },
+ {
+  "role": "CLIENT",
   "method": "DELETE",
   "path": "/api/fitness/1",
   "href": false,

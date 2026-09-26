@@ -360,6 +360,11 @@ public final class RolePolicy {
             // request, so this cannot be used to read another role's banners.
             // Writing them is /api/admin/banners/** — ADMIN_ONLY above.
             rule("GET /api/banners/home", ANY),
+            // Explore leaderboards (phase_bx). Public profile cards only —
+            // rank, name, image — ranked server-side; no parameters, so there
+            // is nothing a caller can steer. Only the client app shows them,
+            // but a coach or gym reading who is on them learns nothing private.
+            rule("GET /api/explore/leaderboards", ANY),
             // The welcome slideshow is the platform's, not any one gym's, and
             // the only screen that edits it is admin's. This said GYM until
             // 2026-09-12, which let every gym manager replace the artwork every

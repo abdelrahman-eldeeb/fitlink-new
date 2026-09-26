@@ -2,12 +2,13 @@
 -- FitLink — complete baseline schema.
 --
 -- Snapshot of the local integration database (localhost:5434/fitlink_it) taken
--- 2026-09-26, at which point every migration through phase_bw had been
+-- 2026-09-26, at which point every migration through phase_bx had been
 -- applied (the last ones: phase_bo booking lifecycle, phase_bp class
 -- lifecycle, phase_bq external bookings, phase_br financial_transactions,
 -- phase_bs package_session_used_at + package_visits, phase_bt payout holds +
--- payout_events, phase_bu FitLink Tokens, phase_bv package messaging, phase_bw banners).
--- Re-dumped the day phase_bv was added, and again the same day for phase_bw. Structure only, so the Token store has no packages and token_settings
+-- payout_events, phase_bu FitLink Tokens, phase_bv package messaging, phase_bw banners,
+-- phase_bx leaderboard_state).
+-- Re-dumped the day phase_bv was added, and again the same day for phase_bw and phase_bx. Structure only, so the Token store has no packages and token_settings
 -- no row on a fresh database: admin adds packages, and the Token value falls
 -- back to fitlink.tokens.default-value-egp (100) until admin sets one. Structure only — no
 -- rows. fitlink_it was diffed against the dev database (deeebb) first and
@@ -15,7 +16,7 @@
 --
 -- It replaces baseline_2026_09_25.sql (through phase_bu), which replaced
 -- baseline_2026_08_30.sql. This one is a straight pg_dump, not
--- amended by hand. It creates 95 tables; CI asserts the count after
+-- amended by hand. It creates 96 tables; CI asserts the count after
 -- loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
@@ -2021,6 +2022,17 @@ CREATE SEQUENCE public.idempotency_keys_id_seq
 --
 
 ALTER SEQUENCE public.idempotency_keys_id_seq OWNED BY public.idempotency_keys.id;
+
+
+--
+-- Name: leaderboard_state; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.leaderboard_state (
+    id smallint NOT NULL,
+    activated_at timestamp without time zone NOT NULL,
+    CONSTRAINT chk_leaderboard_state_singleton CHECK ((id = 1))
+);
 
 
 --
@@ -4648,6 +4660,14 @@ ALTER TABLE ONLY public.hero_slides
 
 ALTER TABLE ONLY public.idempotency_keys
     ADD CONSTRAINT idempotency_keys_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: leaderboard_state leaderboard_state_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.leaderboard_state
+    ADD CONSTRAINT leaderboard_state_pkey PRIMARY KEY (id);
 
 
 --
