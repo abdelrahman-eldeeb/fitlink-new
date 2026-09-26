@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-26 night** — **start at the START HERE block, then §0.00000000000000** (home-page banners EN/AR, pushed), §0.0000000000000 (WHOOP, open, paused before code), §0.000000000000 (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
+updated **2026-09-26 night** — **start at the START HERE block, then §0.000000000000000** (Explore leaderboards, pushed), §0.00000000000000 (home-page banners EN/AR, pushed), §0.0000000000000 (WHOOP, open, paused before code), §0.000000000000 (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -16,7 +16,10 @@ updated **2026-09-26 night** — **start at the START HERE block, then §0.00000
 
 ## ▶ START HERE — state at 2026-09-26 night (read this block, then only what your task needs)
 
-**Everything is committed and pushed; both working trees clean.** Backend
+**Everything is committed and pushed; both working trees clean.** Latest:
+Explore leaderboards (phase_bx, §0.000000000000000) — backend `a9cb46b`,
+frontend `cc11183`; 96-table baseline; 488 unit / 570 IT green, frontend
+36/36. Restart the IntelliJ backend to serve `/api/explore/leaderboards`. Backend
 `12052f3` (banners) + handoff commits (branch `backend`), frontend `0efea20`
 (branch `frontend`, repo `/Users/deeebb/fitlink--frontend`). Graphs updated +
 merged after that (`graphify-out/merged-graph.json`, 10167 nodes). CI baseline
@@ -119,6 +122,92 @@ calls in the role's own screen). After adding frontend API calls run
   (`gh auth switch --user abdelrahman-eldeeb` if "Repository not found").
 - After code changes: `graphify update` the repo(s) touched, then
   `graphify merge-graphs graphify-out/graph.json /Users/deeebb/fitlink--frontend/graphify-out/graph.json`.
+
+---
+
+## 0.000000000000000 2026-09-26 (night) — Explore leaderboards (phase_bx) — committed and pushed (backend a9cb46b, frontend cc11183)
+
+Owner brief "LEADERBOARDS": top 10 coaches and top 10 gyms on the client's
+Explore, ranked by performance, hidden until 10 coaches each reach 10,000 EGP
+of qualifying revenue; revenue never shown and never ranked on. Owner
+decisions 2026-09-26: **qualifying revenue = credited earnings** (exactly the
+coach's Earnings screen: own share of sessions + packages + classes, net of
+the gym's cut and refunds, HELD money excluded unless the coach's share was
+sent on its own); **performance window = last 90 days**; **one board per tab,
+as a dropdown** the client opens if they want (Top 10 coaches on the Coaches
+tab, Top 10 gyms on the Gyms tab, above the existing results, collapsed);
+no reference image arrived — built FitLink-native. 0 specialist agents.
+
+**Backend** (`leaderboard/`): `GET /api/explore/leaderboards` (ANY signed-in;
+no parameters) → `{enabled, coaches[], gyms[]}`, each entry
+`{rank, id, name, image}` and nothing else. `enabled:false` → both lists
+empty, no count/threshold/"soon".
+- **Gate:** `leaderboard_state` (phase_bx, one row id=1, `activated_at`). No
+  row → one aggregate over `payments` (the three credited branches mirrored
+  from `PaymentRepository.findCredited{Session,Package,Class}PaymentsByCoachIdSince`)
+  counts coaches ≥ threshold; at ≥ 10 the row is inserted (`ON CONFLICT DO
+  NOTHING`) and the ledger is never read again — **stays on permanently**
+  (to switch off by hand: `DELETE FROM leaderboard_state`). Log line
+  "Explore leaderboards switched on", no figures.
+- **Score** (`LeaderboardScoring`, pure): six components each 0..1 — completed
+  ÷ max among candidates, Bayesian rating (5 prior votes of 3.5★) ÷ 5, clients
+  ÷ max, repeat clients ÷ clients, completed ÷ (completed + provider-cancelled),
+  active weeks ÷ 13. Coach weights .25/.25/.15/.15/.10/.10, gym
+  .25/.25/.20/.10/.10/.10. Tie-break: score (9 dp) → completion → rating →
+  completed → lower id. Money is not an input (`Candidate` has no money field).
+- **Coach activity** (90 days, FitLink only — external bookings excluded):
+  completed bookings, completed places in classes the coach took, completed
+  package visits; provider-cancelled = bookings `cancelled_by='COACH'`
+  (bookings cannot hold 'GYM' — DB check). **Gym activity:** completed class
+  places + membership entries (`qr_scan_events` VALID on a membership
+  credential); provider-cancelled = class places cancelled by GYM or SYSTEM
+  (no-coach cancellation). Only approved, unsuspended providers with ≥ 1
+  completed thing are ranked.
+- **Config:** `fitlink.leaderboard.*` (`LeaderboardProperties`) — activation
+  revenue 10000, coach count 10, window 90, size 10, cache 900 s, rating prior,
+  both weight sets. No admin UI for them (brief: none unless needed).
+- **Cost:** 3 aggregate statements + one name/image read for the 10 winners;
+  in-memory cache 15 min per instance (IT profile: 0). Rankings/activation can
+  therefore lag up to 15 min.
+
+**Frontend:** `api/leaderboards.ts`, `lib/leaderboard.ts` (profile path +
+podium), `components/Leaderboard.tsx` (CollapsibleSection, trophy header,
+#1–#3 gold/silver/bronze medal icons with sr-only "#n", round avatar via
+VenueImage, name, chevron that flips in RTL; renders nothing for an empty
+list), `pages/client/Explore.tsx` (one fetch on mount, failure = nothing).
+Entries link to the existing `/client/coach/:id` and `/client/gym/:id`.
+i18n `client.explore.leaderboard.*` EN/AR.
+
+**Verified:** `LeaderboardScoringTest` 7 (top 10 of 100, identical → lower id
+regardless of input order, tie-break order, each component matters, rating
+smoothing, idle not ranked, bounded). `LeaderboardIT` 15: 9 coaches hidden
+(+ response carries only enabled/coaches/gyms), 10 at exactly 10,000 on (and
+equals `CoachEarningsService` total), 11+ on, 9,999.99 then +0.01 → on, HELD
+not counted until coach share sent, stays on after payouts zeroed, 100
+coaches → top 10 by id among equals, 100 gyms → 10, revenue flood doesn't
+move ranking, coach cancellations cost a place, membership entries count /
+refused scans don't, 90-day window + suspended + external excluded, response
+keys exactly rank/id/name/image and no revenue/score/amount text, ids open
+`/api/coaches/{id}` and `/api/gyms/{id}` 200, anonymous/bad token 401, every
+role 200. Full `-Pit clean verify`: 488 unit / 570 IT green (1 skip: the accepted FL-20 probe). Frontend `tsc && vite build`, `npm test` 36/36
+(new `tests/leaderboard`: links match the router's real client routes and
+Explore's own cards), call surface 458 triples. Baseline re-dumped in place
+(through phase_bx, 96 tables, loads clean); `build.yml` asserts 96. Component
+rendered from a temporary harness (deleted): 375px, 10 entries, long name
+truncation, medals, empty board renders nothing, click → `/client/coach/101`,
+Arabic RTL + dark.
+**Not seen signed in / live:** `deeebb` is not activated (it has nowhere near
+10 coaches at 10,000), so real Explore looks exactly as before — which is the
+intended pre-activation state. To see the boards locally:
+`INSERT INTO leaderboard_state VALUES (1, now());` in `deeebb`, restart the
+backend (or wait 15 min), open Explore as a client; delete the row after if
+the owner wants the real gate back.
+
+**Open / decisions for the owner:** weights and the rating prior are
+reasonable defaults, not owner-tuned; no admin screen for them or for an
+off-switch; ranks show Western digits in Arabic (`#٤` would need a
+formatter); gym score ignores sessions of affiliated coaches (affiliation is
+current-only, not historical).
 
 ---
 
