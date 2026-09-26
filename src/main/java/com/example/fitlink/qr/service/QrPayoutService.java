@@ -105,6 +105,7 @@ public class QrPayoutService {
     private final com.example.fitlink.booking.repository.BookingRepository bookingRepository;
     private final com.example.fitlink.schedule.repository.ClassRegistrationRepository registrationRepository;
     private final com.example.fitlink.payment.repository.PayoutEventRepository eventRepository;
+    private final com.example.fitlink.token.repository.TokenTransactionRepository tokenTransactions;
 
     /** Which share a Send, a hold or a release acts on. */
     public enum Share { COACH, GYM, ALL }
@@ -166,15 +167,22 @@ public class QrPayoutService {
                         ATTEMPT_STATES));
         attempts.putAll(attempts(eventRepository.findByClientMembershipIdInAndNewStateIn(
                 memberships.stream().map(ClientMembership::getId).toList(), ATTEMPT_STATES)));
+        List<java.util.Map.Entry<Payment, Target>> targets = new ArrayList<>();
         for (Payment payment : payments) {
             Target target = targetFor(payment);
             // No-show and admin-cancelled bookings are listed too since
             // 2026-09-25: admin decides; they show sourceStatus and overrideNeeded.
             if (target == null || classWithoutItsCoach(payment)) continue;
-            rows.add(paymentRow(payment, target, attempts));
+            targets.add(java.util.Map.entry(payment, target));
         }
+        // And one query per kind for how many Tokens paid for each row.
+        java.util.Map<FinancialSourceType, List<Long>> sources = new java.util.EnumMap<>(FinancialSourceType.class);
+        targets.stream().map(java.util.Map.Entry::getValue).forEach(t -> sources.computeIfAbsent(t.sourceType(), k -> new ArrayList<>()).add(t.sourceId()));
+        sources.put(FinancialSourceType.MEMBERSHIP, memberships.stream().map(ClientMembership::getId).toList());
+        java.util.Map<String, TokenUse> tokens = tokenUse(sources);
+        targets.forEach(e -> rows.add(paymentRow(e.getKey(), e.getValue(), attempts, tokens)));
         for (ClientMembership membership : memberships) {
-            PayoutResponse row = membershipRow(membership, attempts);
+            PayoutResponse row = membershipRow(membership, attempts, tokens);
             if (row != null) rows.add(row);
         }
         rows.sort((a, b) -> Boolean.compare(!a.readyToSend(), !b.readyToSend()));
@@ -229,10 +237,12 @@ public class QrPayoutService {
 
     private PayoutResponse paymentRow(Payment payment, Target target) {
         return paymentRow(payment, target, attempts(eventRepository.findByPaymentIdInAndNewStateIn(
-                List.of(payment.getId()), ATTEMPT_STATES)));
+                List.of(payment.getId()), ATTEMPT_STATES)),
+                tokenUse(java.util.Map.of(target.sourceType(), List.of(target.sourceId()))));
     }
 
-    private PayoutResponse paymentRow(Payment payment, Target target, java.util.Map<String, Attempt> attempts) {
+    private PayoutResponse paymentRow(Payment payment, Target target, java.util.Map<String, Attempt> attempts,
+                                      java.util.Map<String, TokenUse> tokens) {
         boolean late = lateCancellation(payment);
         Money money = new Money(nz(payment.getAmount()), payment.getPaymobTransactionId(),
                 nz(payment.getCoachPayoutAmount()), nz(payment.getGymPayoutAmount()), payment.getPaidAt(),
@@ -241,7 +251,8 @@ public class QrPayoutService {
                 payment.getGymPayoutHeldAt(), payment.getGymPayoutHoldReason(),
                 clientRefundable(payment),
                 attempts.get(key("P", payment.getId(), PayoutEvent.Recipient.COACH)),
-                attempts.get(key("P", payment.getId(), PayoutEvent.Recipient.GYM)));
+                attempts.get(key("P", payment.getId(), PayoutEvent.Recipient.GYM)),
+                tokens.get(tokenKey(target.sourceType(), target.sourceId())));
         return row("PAYMENT", payment.getId(), target, payment.getClient().getUser().getFullName(),
                 money, late, sourceStatus(payment), overrideNeeded(payment, late));
     }
@@ -307,16 +318,19 @@ public class QrPayoutService {
     /** Null when a dispute or admin refunded the whole fee: there is nothing to send. */
     private PayoutResponse membershipRow(ClientMembership membership) {
         return membershipRow(membership, attempts(eventRepository.findByClientMembershipIdInAndNewStateIn(
-                List.of(membership.getId()), ATTEMPT_STATES)));
+                List.of(membership.getId()), ATTEMPT_STATES)),
+                tokenUse(java.util.Map.of(FinancialSourceType.MEMBERSHIP, List.of(membership.getId()))));
     }
 
-    private PayoutResponse membershipRow(ClientMembership membership, java.util.Map<String, Attempt> attempts) {
+    private PayoutResponse membershipRow(ClientMembership membership, java.util.Map<String, Attempt> attempts,
+                                         java.util.Map<String, TokenUse> tokens) {
         BigDecimal payable = membershipPayable(membership);
         if (payable.signum() <= 0) return null;
         Money money = new Money(nz(membership.getPricePaid()), null, BigDecimal.ZERO, payable,
                 membership.getPurchasedAt(), null, null, null, null,
                 membership.getPayoutHeldAt(), membership.getPayoutHoldReason(), payable,
-                null, attempts.get(key("M", membership.getId(), PayoutEvent.Recipient.GYM)));
+                null, attempts.get(key("M", membership.getId(), PayoutEvent.Recipient.GYM)),
+                tokens.get(tokenKey(FinancialSourceType.MEMBERSHIP, membership.getId())));
         return row("MEMBERSHIP", membership.getId(), membershipTarget(membership),
                 membership.getClient().getUser().getFullName(), money, false, membershipStatus(membership), false);
     }
@@ -735,7 +749,41 @@ public class QrPayoutService {
                          LocalDateTime coachHeldAt, String coachHoldReason,
                          LocalDateTime gymHeldAt, String gymHoldReason,
                          BigDecimal clientRefundable,
-                         Attempt coachAttempt, Attempt gymAttempt) {}
+                         Attempt coachAttempt, Attempt gymAttempt,
+                         TokenUse tokens) {}
+
+    /** Tokens paid for one thing bought, and Tokens handed back for it since. */
+    private record TokenUse(int paid, int refunded) {}
+
+    private static String tokenKey(FinancialSourceType type, Long id) {
+        return type.name() + ":" + id;
+    }
+
+    /** What each purchase was paid in Tokens, by {@link #tokenKey}; absent
+     *  when it was paid by card. One query per kind of purchase. */
+    private java.util.Map<String, TokenUse> tokenUse(java.util.Map<FinancialSourceType, List<Long>> sources) {
+        java.util.Map<String, TokenUse> out = new java.util.HashMap<>();
+        sources.forEach((type, ids) -> {
+            if (ids.isEmpty()) return;
+            var referenceType = switch (type) {
+                case BOOKING -> com.example.fitlink.token.model.TokenTransaction.ReferenceType.BOOKING;
+                case CLASS -> com.example.fitlink.token.model.TokenTransaction.ReferenceType.CLASS_REGISTRATION;
+                case PACKAGE -> com.example.fitlink.token.model.TokenTransaction.ReferenceType.CLIENT_PACKAGE;
+                case MEMBERSHIP -> com.example.fitlink.token.model.TokenTransaction.ReferenceType.CLIENT_MEMBERSHIP;
+                case TOKENS -> null;
+            };
+            if (referenceType == null) return;
+            for (var t : tokenTransactions.findSpendsAndRefunds(referenceType, ids)) {
+                boolean paid = t.getType() == com.example.fitlink.token.model.TokenTransaction.Type.PAYMENT;
+                out.merge(tokenKey(type, t.getReferenceId()),
+                        paid ? new TokenUse(-t.getAmount(), 0) : new TokenUse(0, t.getAmount()),
+                        (a, b) -> new TokenUse(a.paid() + b.paid(), a.refunded() + b.refunded()));
+            }
+        });
+        // A refund with no payment beside it cannot happen; keep only real Token purchases.
+        out.values().removeIf(u -> u.paid() <= 0);
+        return out;
+    }
 
     /** A share's last send attempt: PROCESSING, SENT or FAILED, when, and why it failed. */
     private record Attempt(String state, LocalDateTime at, String failure) {
@@ -964,7 +1012,11 @@ public class QrPayoutService {
                 str(m.coachSentAt()), str(m.gymSentAt()),
                 overrideNeeded, m.clientRefundable(),
                 FAILED.equals(coachAttempt) ? m.coachAttempt().failureMessage() : null,
-                FAILED.equals(gymAttempt) ? m.gymAttempt().failureMessage() : null);
+                FAILED.equals(gymAttempt) ? m.gymAttempt().failureMessage() : null,
+                coachPaid ? target.coach().getId() : null,
+                gymPaid ? target.payeeGym().getId() : null,
+                m.tokens() == null ? null : m.tokens().paid(),
+                m.tokens() == null ? null : m.tokens().refunded());
     }
 
     /** The reply to a Send: what it paid, and each share as it now stands. */
@@ -979,7 +1031,8 @@ public class QrPayoutService {
                 r.paymentReference(), r.coachHeldAt(), r.coachHoldReason(), r.gymHeldAt(), r.gymHoldReason(),
                 coachSent ? now : r.coachSentAt(), gymSent ? now : r.gymSentAt(), r.overrideNeeded(),
                 r.clientRefundable().subtract(sent).max(BigDecimal.ZERO),
-                coachSent ? null : r.coachPayoutError(), gymSent ? null : r.gymPayoutError());
+                coachSent ? null : r.coachPayoutError(), gymSent ? null : r.gymPayoutError(),
+                r.coachProfileId(), r.gymId(), r.tokensPaid(), r.tokensRefunded());
     }
 
     // ── events ──────────────────────────────────────────────────────────────

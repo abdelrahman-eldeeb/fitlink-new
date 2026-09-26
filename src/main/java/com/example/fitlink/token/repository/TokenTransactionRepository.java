@@ -22,6 +22,17 @@ public interface TokenTransactionRepository extends JpaRepository<TokenTransacti
     List<TokenTransaction> findByReferenceTypeAndReferenceIdAndTypeOrderByIdAsc(
             ReferenceType referenceType, Long referenceId, Type type);
 
+    /** The Token payments and refunds of many things bought, in one query —
+     *  for the admin payout queue's "paid with Tokens" (no query per row). */
+    @Query("""
+            SELECT t FROM TokenTransaction t
+             WHERE t.referenceType = :referenceType AND t.referenceId IN :referenceIds
+               AND t.type IN (com.example.fitlink.token.model.TokenTransaction.Type.PAYMENT,
+                              com.example.fitlink.token.model.TokenTransaction.Type.REFUND)
+            """)
+    List<TokenTransaction> findSpendsAndRefunds(@Param("referenceType") ReferenceType referenceType,
+                                                @Param("referenceIds") List<Long> referenceIds);
+
     Page<TokenTransaction> findByClientProfileIdOrderByIdDesc(Long clientProfileId, Pageable pageable);
 
     /** Admin's ledger view: every filter optional. */

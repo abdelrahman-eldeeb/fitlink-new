@@ -5,12 +5,55 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-25** — **start at §0.0000000000** (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
+updated **2026-09-26** — **start at §0.00000000000** (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
 > whole thing. The knowledge graph is faster than grep for "where does X live";
 > see §9.
+
+---
+
+## 0.00000000000 2026-09-26 — Token purchase + provider revenue audit — committed and pushed 2026-09-26
+
+Owner brief "Token purchase + Token revenue settlement — audit and gap-fix".
+Audited the running flow end to end (0 specialists: read-only admin fields on
+an admin-only DTO, no money moved by the change).
+
+**Found already in place (verified, not rebuilt):** server-side Token packages
++ admin CRUD; gateway-first purchase (PENDING → `verifyPayment` or signed
+webhook → one PENDING→PAID claim credits once; `uq_tt_purchase_once`); PURCHASE /
+PAYMENT / REFUND / ADMIN_CREDIT / ADMIN_DEBIT / ADJUSTMENT ledger, append-only,
+balance/sign CHECKs; all four checkouts price server-side and take Tokens last in
+the purchase's transaction (`uq_tt_payment_once`, wallet row lock). **Provider
+revenue = the existing held payment:** a Token purchase records the same HELD
+`payments` row / membership fee and coach/gym split as card (EGP — owner rule
+2026-09-25: providers are paid money, not Tokens), which is the coach's/gym's
+pending balance (`/payouts/waiting`) and is settled by the existing admin Send
+money (per-share claim + unique COACH_/GYM_PAYOUT index, hold, override,
+`payout_events` history). Refunds go through `reverseSplit`, so a full Token
+refund takes the row off the queue.
+
+**Gaps fixed:**
+- The payout queue could not tell a Token-paid purchase from a card one, nor
+  total pending per provider. `PayoutResponse` gained `coachProfileId`, `gymId`,
+  `tokensPaid`, `tokensRefunded` (one `TokenTransactionRepository.findSpendsAndRefunds`
+  query per kind — no N+1; null fields are omitted from the JSON). Admin → QR
+  codes → Send money: "paid with N Tokens (M returned)" on each row, a Card /
+  Tokens filter, and "Pending by coach and gym" (unsent shares per payee, by id;
+  tap filters to that payee).
+- Tests: `TokenCurrencyIT` +4 (`ProviderRevenue`: coach pending → admin settles
+  once, 403 for client/coach, ledger + payout_events; gym class attribution and
+  a card row without Tokens; membership row; full refund removes the pending row).
+
+**Still NOT implemented (owner):** real Paymob (only `MockPaymentProvider`;
+B2 — needs a merchant account + sandbox keys); reversing a payout already sent
+(open since 2026-09-25). Providers' pending balance is EGP by design.
+
+**Verified:** TokenCurrencyIT 31, PayoutOverrideIT 29, QrPayoutIT 23,
+ClientCancellationRefundIT 6 green; unit 481; frontend tsc, vite build, 28/28;
+panel seen in the owner's Chrome (dev backend was still on the old build, so
+the Tokens chip needs a backend restart to show).
 
 ---
 

@@ -641,6 +641,144 @@ class TokenCurrencyIT extends IntegrationTestBase {
         }
     }
 
+    // ── what the provider is owed, and admin settling it (2026-09-26) ───────
+
+    private static com.fasterxml.jackson.databind.JsonNode queueRow(String body, String source, Long id) {
+        try {
+            for (var row : new com.fasterxml.jackson.databind.ObjectMapper().readTree(body)) {
+                if (source.equals(row.get("source").asText()) && id.equals(row.get("id").asLong())) return row;
+            }
+            return null;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private Long paymentOf(String column, Long id) {
+        return jdbc.queryForObject("SELECT id FROM payments WHERE " + column + " = ?", Long.class, id);
+    }
+
+    @Nested
+    @DisplayName("provider revenue from Tokens")
+    class ProviderRevenue {
+
+        @Test
+        @DisplayName("a Token session is the coach's pending money, traced to the Tokens paid; admin settles it once")
+        void coachPendingThenSettledOnce() {
+            Long client = fixtures.client();
+            fixtures.tokens(client, 20);
+            Long coach = fixtures.coach();
+            Long booking = number(bookSession(client, fixtures.slot(coach, 1), "TOKENS").body(), "\"id\":(\\d+)");
+            assertThat(balance(client)).isEqualTo(15);
+            Long paymentId = paymentOf("booking_id", booking);
+            BigDecimal coachShare = jdbc.queryForObject("SELECT coach_payout_amount FROM payments WHERE id = ?",
+                    BigDecimal.class, paymentId);
+            assertThat(coachShare).as("the coach's share of the 500 EGP").isPositive();
+
+            String admin = fixtures.adminToken();
+            var row = queueRow(httpGet("/api/admin/payouts", admin).body(), "PAYMENT", paymentId);
+            assertThat(row).as("in admin's payout queue").isNotNull();
+            assertThat(row.get("tokensPaid").asInt()).isEqualTo(5);
+            assertThat(row.get("tokensRefunded").asInt()).isZero();
+            assertThat(row.get("coachProfileId").asLong()).isEqualTo(coach);
+            assertThat(new BigDecimal(row.get("coachAmount").asText())).isEqualByComparingTo(coachShare);
+            assertThat(row.get("coachStatus").asText()).isEqualTo("READY");
+            assertThat(httpGet("/api/coaches/" + coach + "/payouts/waiting", fixtures.tokenForCoach(coach)).body())
+                    .as("the coach sees it waiting").contains("\"amount\":" + coachShare.stripTrailingZeros().toPlainString());
+
+            // Only admin settles.
+            assertThat(post("/api/admin/payouts/payments/" + paymentId + "/send", fixtures.tokenForClient(client),
+                    null, "{}").status()).isEqualTo(403);
+            assertThat(post("/api/admin/payouts/payments/" + paymentId + "/send", fixtures.tokenForCoach(coach),
+                    null, "{}").status()).isEqualTo(403);
+
+            BigDecimal before = fixtures.coachBalance(coach);
+            var send = post("/api/admin/payouts/payments/" + paymentId + "/send?share=COACH", admin, null,
+                    "{\"reason\":\"IT settle\"}");
+            assertThat(send.status()).as(send.body()).isEqualTo(200);
+            assertThat(fixtures.coachBalance(coach)).isEqualByComparingTo(before.add(coachShare));
+            assertThat(post("/api/admin/payouts/payments/" + paymentId + "/send?share=COACH", admin, null, "{}").status())
+                    .as("never settled twice").isEqualTo(409);
+            assertThat(fixtures.coachBalance(coach)).isEqualByComparingTo(before.add(coachShare));
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM financial_transactions WHERE payment_id = ? "
+                    + "AND type = 'COACH_PAYOUT'", Long.class, paymentId)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM payout_events WHERE payment_id = ? "
+                    + "AND new_state = 'SENT'", Long.class, paymentId)).as("in settlement history").isEqualTo(1);
+            assertThat(balance(client)).as("settling moves no Tokens").isEqualTo(15);
+        }
+
+        @Test
+        @DisplayName("a gym class paid in Tokens is the gym's pending money; a card one shows no Tokens")
+        void gymAttributionAndCardRows() {
+            Long gym = fixtures.gym();
+            Long cls = fixtures.classSchedule(gym, 5);
+            Long tokenClient = fixtures.client();
+            fixtures.tokens(tokenClient, 4);
+            assertThat(post("/api/classes/" + cls + "/registrations", fixtures.tokenForClient(tokenClient), null,
+                    "{\"clientProfileId\":" + tokenClient + ",\"paymentMethod\":\"TOKENS\"}").status()).isIn(200, 201);
+            Long cardClient = fixtures.client();
+            assertThat(post("/api/classes/" + cls + "/registrations", fixtures.tokenForClient(cardClient), null,
+                    "{\"clientProfileId\":" + cardClient + ",\"paymentMethod\":\"VISA\"}").status()).isIn(200, 201);
+
+            String sql = "SELECT p.id FROM payments p JOIN class_registrations r ON r.id = p.class_registration_id "
+                    + "WHERE r.client_profile_id = ?";
+            Long tokenPayment = jdbc.queryForObject(sql, Long.class, tokenClient);
+            Long cardPayment = jdbc.queryForObject(sql, Long.class, cardClient);
+            String body = httpGet("/api/admin/payouts", fixtures.adminToken()).body();
+
+            var tokenRow = queueRow(body, "PAYMENT", tokenPayment);
+            assertThat(tokenRow).isNotNull();
+            assertThat(tokenRow.get("tokensPaid").asInt()).isEqualTo(1);
+            assertThat(tokenRow.get("gymId").asLong()).isEqualTo(gym);
+            assertThat(new BigDecimal(tokenRow.get("gymAmount").asText())).isPositive();
+
+            var cardRow = queueRow(body, "PAYMENT", cardPayment);
+            assertThat(cardRow).isNotNull();
+            assertThat(cardRow.path("tokensPaid").isMissingNode() || cardRow.get("tokensPaid").isNull())
+                    .as("paid by card: no Tokens").isTrue();
+        }
+
+        @Test
+        @DisplayName("a Token membership is the gym's pending money, traced to its Tokens")
+        void membershipRow() {
+            Long client = fixtures.client();
+            fixtures.tokens(client, 50);
+            Long gym = fixtures.gym();
+            Long tier = fixtures.membershipTier(gym, new BigDecimal("1000.00"));
+            var reply = post("/api/client-memberships/purchase", fixtures.tokenForClient(client), null,
+                    "{\"clientProfileId\":" + client + ",\"membershipTierId\":" + tier
+                            + ",\"paymentMethod\":\"TOKENS\"}");
+            assertThat(reply.status()).as(reply.body()).isEqualTo(201);
+            Long membership = jdbc.queryForObject("SELECT id FROM client_memberships WHERE client_profile_id = ?",
+                    Long.class, client);
+
+            var row = queueRow(httpGet("/api/admin/payouts", fixtures.adminToken()).body(), "MEMBERSHIP", membership);
+            assertThat(row).isNotNull();
+            assertThat(row.get("tokensPaid").asInt()).isEqualTo(10);
+            assertThat(row.get("gymId").asLong()).isEqualTo(gym);
+        }
+
+        @Test
+        @DisplayName("a full Token refund takes the pending money off the queue: nothing left to settle")
+        void refundRemovesPending() {
+            Long client = fixtures.client();
+            fixtures.tokens(client, 5);
+            Long coach = fixtures.coach();
+            Long booking = number(bookSession(client, fixtures.slot(coach, 1), "TOKENS").body(), "\"id\":(\\d+)");
+            Long paymentId = paymentOf("booking_id", booking);
+            assertThat(queueRow(httpGet("/api/admin/payouts", fixtures.adminToken()).body(), "PAYMENT", paymentId))
+                    .isNotNull();
+
+            assertThat(patch("/api/bookings/" + booking + "/coach-cancel", fixtures.tokenForCoach(coach), null).status())
+                    .isEqualTo(200);
+            assertThat(balance(client)).isEqualTo(5);
+            assertThat(queueRow(httpGet("/api/admin/payouts", fixtures.adminToken()).body(), "PAYMENT", paymentId))
+                    .as("nothing pending for the coach any more").isNull();
+            assertThat(post("/api/admin/payouts/payments/" + paymentId + "/send", fixtures.adminToken(), null, "{}")
+                    .status()).as("and it cannot be sent").isIn(404, 409);
+        }
+    }
+
     // ── the database's own guards ────────────────────────────────────────────
 
     @Test

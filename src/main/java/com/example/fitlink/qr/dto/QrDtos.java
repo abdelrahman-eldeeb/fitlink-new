@@ -185,7 +185,17 @@ public final class QrDtos {
             BigDecimal clientRefundable,
             /** Why the share's last send FAILED (nothing moved), while it is FAILED. */
             String coachPayoutError,
-            String gymPayoutError
+            String gymPayoutError,
+            // ── Token-paid purchases (2026-09-26) ──
+            /** Who each share is owed to, so admin can total pending money per
+             *  coach and per gym (names are not unique). Null with no share. */
+            Long coachProfileId,
+            Long gymId,
+            /** Tokens the client paid with; null when paid by card. The shares
+             *  above are EGP either way — providers are paid in money. */
+            Integer tokensPaid,
+            /** Tokens given back to the client since (a cancellation or refund). */
+            Integer tokensRefunded
     ) {}
 
     /**
