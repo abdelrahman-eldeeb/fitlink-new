@@ -113,6 +113,7 @@ export function AdminDashboard() {
             { to: '/admin/loyalty-perks', label: 'Loyalty Perks',  desc: 'Configure what clients can redeem loyalty points for' },
             { to: '/admin/flagged-coaches', label: 'Flagged Coaches', desc: 'Coaches auto-flagged for repeated session cancellations' },
             { to: '/admin/specialties', label: 'Specialties',      desc: 'Manage the coach specialty / fitness goal list' },
+            { to: '/admin/banners', label: 'Banners', desc: 'Promotions on the client, coach and gym home pages' },
             { to: '/admin/hero-slides', label: 'Sign-up Slideshow', desc: 'The four photos new visitors see on the welcome screen' },
             { to: '/admin/gym-tours', label: '360° Tours', desc: "Upload panoramas and link walkthroughs on a gym's behalf" },
             { to: '/admin/session-count-options', label: 'Session-Count Options', desc: 'Manage the package sizes clients can search by' },

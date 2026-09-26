@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 import { NotificationBell } from '../../components/NotificationBell'
 import { FLLogo } from '../../components/Logo'
+import { HomeBanners } from '../../components/HomeBanners'
 import { useSection } from '../../lib/useSection'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
@@ -168,6 +169,9 @@ export function CoachHome() {
           <InPersonPausedNotice profile={profile} />
         </div>
       )}
+
+      {/* Admin-managed promotions (Admin → Banners), coach ones only. */}
+      <HomeBanners className="mt-3" />
 
       {/* The desk's main job, one tap from Home. */}
       <div className="px-5 mt-3">

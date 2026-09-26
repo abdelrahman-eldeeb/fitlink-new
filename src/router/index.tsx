@@ -303,6 +303,8 @@ const router = createBrowserRouter([
         lazy: () => import('../pages/admin/NoCoachCancellations').then(m => ({ Component: m.AdminNoCoachCancellations })) },
       { path: 'top-performers',
         lazy: () => import('../pages/admin/TopPerformers').then(m => ({ Component: m.AdminTopPerformers })) },
+      { path: 'banners',
+        lazy: () => import('../pages/admin/Banners').then(m => ({ Component: m.AdminBanners })) },
       { path: 'hero-slides',
         lazy: () => import('../pages/admin/HeroSlides').then(m => ({ Component: m.AdminHeroSlides })) },
       { path: 'gym-tours',

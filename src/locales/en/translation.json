@@ -3111,5 +3111,10 @@
       "COACH_UNAVAILABLE": "This coach isn't available on FitLink right now, so you can't send messages.",
       "CLIENT_UNAVAILABLE": "This client isn't available on FitLink right now, so you can't send messages."
     }
+  },
+  "banners": {
+    "label": "Promotions",
+    "slide": "Banner {{n}} of {{total}}",
+    "goTo": "Show banner {{n}}"
   }
 }

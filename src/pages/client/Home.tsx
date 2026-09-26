@@ -23,6 +23,7 @@ import { Skeleton, SkeletonList } from '../../components/Skeleton'
 import { SectionBody } from '../../components/SectionBody'
 import { Rail } from '../../components/Rail'
 import { VenueCard } from '../../components/VenueCard'
+import { HomeBanners } from '../../components/HomeBanners'
 import type {
   BookingResponse, CoachProfileResponse, GymResponse,
   ClientPackageResponse, ClientMembershipResponse, ClassScheduleResponse, MyQrResponse,
@@ -151,6 +152,9 @@ export function ClientHome() {
         <p className="text-sm text-ink-500 inline-flex items-center gap-1.5">{t('client.home.hey', { name: firstName })} <Hand className="w-4 h-4 text-brand" /></p>
         <h1 className="text-xl font-bold text-ink-900">{t('client.home.greeting')}</h1>
       </div>
+
+      {/* Admin-managed promotions (Admin → Banners), client ones only. */}
+      <HomeBanners className="mb-6" />
 
       {/* The two things a client opens this app to do. Where each one leads
           depends on what they already hold — see sessionTo / classTo. */}
