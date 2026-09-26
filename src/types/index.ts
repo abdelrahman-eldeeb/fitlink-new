@@ -1891,6 +1891,13 @@ export interface PayoutResponse {
   /** Why the share's last send FAILED (nothing moved) — set while FAILED. */
   coachPayoutError: string | null
   gymPayoutError: string | null
+  /** Who each share is owed to (names are not unique). Absent with no share. */
+  coachProfileId?: number | null
+  gymId?: number | null
+  /** Tokens the client paid with — absent when paid by card. Shares are EGP either way. */
+  tokensPaid?: number | null
+  /** Tokens handed back to the client since (a cancellation or refund). */
+  tokensRefunded?: number | null
 }
 
 /** One admin payout action — payout_events (phase_bt), append-only. */

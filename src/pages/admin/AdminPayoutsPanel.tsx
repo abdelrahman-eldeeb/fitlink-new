@@ -70,6 +70,35 @@ const STATUS_FILTERS = [
 ] as const
 
 const SOURCE_FILTERS = ['ALL', 'BOOKING', 'CLASS', 'PACKAGE', 'MEMBERSHIP'] as const
+const PAID_WITH_FILTERS = [
+  { key: 'ALL', label: 'Card or Tokens' },
+  { key: 'TOKENS', label: 'Paid with Tokens' },
+  { key: 'CARD', label: 'Paid by card' },
+] as const
+
+/** A share nobody has sent yet — every status but SENT (ready, held, failed…). */
+function shareUnsent(status: ShareStatus) {
+  return !!status && status !== 'SENT'
+}
+
+interface PayeeTotal { key: string; kind: 'Coach' | 'Gym'; name: string; amount: number; items: number; tokenItems: number }
+
+/** What is still owed to each coach and each gym across the listed rows. */
+function pendingByPayee(rows: PayoutResponse[]): PayeeTotal[] {
+  const totals = new Map<string, PayeeTotal>()
+  const add = (kind: 'Coach' | 'Gym', id: number | null | undefined, name: string | null, amount: number, p: PayoutResponse) => {
+    if (!name || !(amount > 0)) return
+    const key = `${kind}-${id ?? name}`
+    const t = totals.get(key) ?? { key, kind, name, amount: 0, items: 0, tokenItems: 0 }
+    t.amount += amount; t.items += 1; if (p.tokensPaid) t.tokenItems += 1
+    totals.set(key, t)
+  }
+  for (const p of rows) {
+    if (shareUnsent(p.coachStatus)) add('Coach', p.coachProfileId, p.coachName, p.coachAmount, p)
+    if (shareUnsent(p.gymStatus)) add('Gym', p.gymId, p.gymName, p.gymAmount, p)
+  }
+  return [...totals.values()].sort((a, b) => b.amount - a.amount)
+}
 
 function matchesStatus(p: PayoutResponse, key: typeof STATUS_FILTERS[number]['key']): boolean {
   const shares = [p.coachStatus, p.gymStatus]
@@ -119,6 +148,7 @@ export function AdminPayoutsPanel({ payouts, onChanged, onError, onNotice }: {
   const [statusFilter, setStatusFilter] = useState<typeof STATUS_FILTERS[number]['key']>('ALL')
   const [sourceFilter, setSourceFilter] = useState<typeof SOURCE_FILTERS[number]>('ALL')
   const [search, setSearch] = useState('')
+  const [paidWith, setPaidWith] = useState<typeof PAID_WITH_FILTERS[number]['key']>('ALL')
   const [pending, setPending] = useState<Pending | null>(null)
   const [reason, setReason] = useState('')
   const [amount, setAmount] = useState('')
@@ -129,9 +159,11 @@ export function AdminPayoutsPanel({ payouts, onChanged, onError, onNotice }: {
     const q = search.trim().toLowerCase()
     return payouts.filter(p => matchesStatus(p, statusFilter)
       && (sourceFilter === 'ALL' || p.sourceType === sourceFilter)
+      && (paidWith === 'ALL' || (paidWith === 'TOKENS') === !!p.tokensPaid)
       && (!q || [p.clientName, p.coachName, p.gymName, p.itemLabel, p.paymentReference, String(p.sourceId)]
         .some(v => v?.toLowerCase().includes(q))))
-  }, [payouts, statusFilter, sourceFilter, search])
+  }, [payouts, statusFilter, sourceFilter, paidWith, search])
+  const payees = useMemo(() => pendingByPayee(rows), [rows])
 
   function open(next: Pending) {
     setPending(next); setReason('')
@@ -202,10 +234,47 @@ export function AdminPayoutsPanel({ payouts, onChanged, onError, onNotice }: {
               </button>
             ))}
           </div>
+          <div className="flex gap-1.5 mt-2 overflow-x-auto pb-1" role="group" aria-label="Paid with">
+            {PAID_WITH_FILTERS.map(f => (
+              <button key={f.key} type="button" onClick={() => setPaidWith(f.key)} aria-pressed={paidWith === f.key}
+                className={`shrink-0 h-8 px-3 rounded-pill text-[11px] font-semibold ${paidWith === f.key
+                  ? 'bg-surface-tint-1 text-brand border border-border-brand' : 'text-ink-500 border border-ink-100'}`}>
+                {f.label}
+              </button>
+            ))}
+          </div>
           <div className="mt-2">
             <TextField label="Search client, coach, gym or reference" value={search}
               onChange={e => setSearch(e.target.value)} />
           </div>
+
+          {payees.length > 0 && (
+            <details className="mt-3 rounded-card border border-ink-100 px-3 py-2">
+              <summary className="text-xs font-semibold text-ink-900 cursor-pointer">
+                Pending by coach and gym ({payees.length})
+              </summary>
+              <ul className="mt-2 divide-y divide-ink-100">
+                {payees.map(t => (
+                  <li key={t.key}>
+                    <button type="button" onClick={() => setSearch(t.name)}
+                      className="w-full flex items-center justify-between gap-2 py-2 text-start"
+                      aria-label={`Show ${t.kind.toLowerCase()} ${t.name}'s rows`}>
+                      <span className="min-w-0">
+                        <span className="block text-xs text-ink-900 truncate">
+                          <span className="text-ink-500">{t.kind}</span> {t.name}
+                        </span>
+                        <span className="block text-[11px] text-ink-500">
+                          {t.items} {t.items === 1 ? 'item' : 'items'}
+                          {t.tokenItems > 0 ? ` · ${t.tokenItems} paid with Tokens` : ''}
+                        </span>
+                      </span>
+                      <span className="text-xs font-semibold text-ink-900 shrink-0">{formatEGP(t.amount)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
 
           {rows.length === 0 ? (
             <EmptyState icon={<Wallet className="w-6 h-6 text-brand" />}
@@ -427,6 +496,7 @@ function PayoutCard({ p, busy, onAct, onHistory }: {
       <p className="text-[11px] text-ink-500 mt-1">
         Received {formatEGP(p.amountPaid)} {shortTime(p.paidAt)}
         {p.paymentReference ? ` · ref ${p.paymentReference}` : ''}
+        {p.tokensPaid ? ` · paid with ${p.tokensPaid} Tokens${p.tokensRefunded ? ` (${p.tokensRefunded} returned)` : ''}` : ''}
       </p>
       <p className={`text-[11px] mt-1 ${p.overrideNeeded ? 'text-amber-800' : 'text-ink-700'}`}>{sourceLine(p)}</p>
       {p.status === 'LATE_CANCELLATION' && (
