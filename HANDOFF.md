@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-26** — **start at §0.000000000000** (package messaging, NOT committed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
+updated **2026-09-26** — **start at §0.000000000000** (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -16,9 +16,9 @@ updated **2026-09-26** — **start at §0.000000000000** (package messaging, NOT
 
 ## ▶ START HERE — state at 2026-09-26 (read this block, then only what your task needs)
 
-**Package messaging (Feature 6, phase_bv) is built and tested but NOT committed** —
-both working trees carry it (§0.000000000000). Before it: backend `722221c`,
-frontend `d7dc459`, pushed. Graphs updated + merged 2026-09-26 after messaging
+**Everything is committed and pushed.** Package messaging + live push
+(Feature 6, phase_bv, §0.000000000000): backend `1d4ba76`, frontend `18e1052`.
+Both working trees clean. Graphs updated + merged 2026-09-26 after messaging
 (`graphify-out/merged-graph.json`, 9978 nodes). CI baseline is now
 `baseline_2026_09_26.sql` (94 tables).
 
@@ -64,7 +64,7 @@ each change.
 
 ---
 
-## 0.000000000000 2026-09-26 — coach ↔ client package messaging (Feature 6) — NOT committed
+## 0.000000000000 2026-09-26 — coach ↔ client package messaging (Feature 6) + live push — committed and pushed (1d4ba76 / 18e1052)
 
 Owner brief "Feature 6: coach ↔ client package messaging". A client and the
 coach of one package purchase can message each other; each message notifies the
