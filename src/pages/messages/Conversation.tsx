@@ -223,10 +223,12 @@ export function MessagesConversation() {
                   )}
                   <div className={`flex ${m.mine ? 'justify-end' : 'justify-start'}`}>
                     <div className={`max-w-[80%] rounded-2xl px-3.5 py-2 ${
-                      m.mine ? 'bg-brand-strong text-white rounded-ee-md' : 'bg-ink-100 text-ink-900 rounded-es-md'
+                      m.mine ? 'bg-brand-fill text-on-fill rounded-ee-md' : 'bg-ink-100 text-ink-900 rounded-es-md'
                     }`}>
-                      <p className="text-sm whitespace-pre-wrap break-words">{m.content}</p>
-                      <p className={`text-[10px] mt-0.5 text-end ${m.mine ? 'text-white/80' : 'text-ink-500'}`}>
+                      {/* dir="auto": each message reads in its own direction — English in
+                          an Arabic UI (or the reverse) keeps its word and bracket order. */}
+                      <p dir="auto" className="text-sm whitespace-pre-wrap break-words">{m.content}</p>
+                      <p className={`text-[10px] mt-0.5 text-end ${m.mine ? 'text-on-fill opacity-80' : 'text-ink-500'}`}>
                         <span className="sr-only">{m.mine ? t('messages.you') : other} · </span>
                         {fmt.time(m.createdAt, { hour: '2-digit', minute: '2-digit' })}
                       </p>
@@ -247,7 +249,7 @@ export function MessagesConversation() {
             {sendError && <p role="alert" className="text-xs text-red-600 mb-2">{sendError}</p>}
             <div className="flex items-end gap-2">
               <label htmlFor="message-draft" className="sr-only">{t('messages.placeholder')}</label>
-              <textarea id="message-draft" value={draft} rows={1} maxLength={MESSAGE_MAX_LENGTH}
+              <textarea id="message-draft" dir="auto" value={draft} rows={1} maxLength={MESSAGE_MAX_LENGTH}
                 onChange={e => setDraft(e.target.value)}
                 onKeyDown={e => {
                   if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -260,7 +262,7 @@ export function MessagesConversation() {
                            text-sm text-ink-900 focus:outline-none focus:border-brand" />
               <button onClick={() => { void send() }} disabled={sending || !draft.trim()}
                 aria-label={t('messages.send')}
-                className="w-11 h-11 rounded-full bg-brand-strong text-white flex items-center justify-center
+                className="w-11 h-11 rounded-full bg-brand-fill text-on-fill flex items-center justify-center
                            flex-shrink-0 disabled:opacity-40">
                 <SendHorizontal className="w-5 h-5 rtl-mirror" />
               </button>

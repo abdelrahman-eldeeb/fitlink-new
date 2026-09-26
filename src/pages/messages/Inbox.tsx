@@ -81,7 +81,7 @@ export function MessagesInbox() {
                       <div className="min-w-0">
                         <p className={`truncate ${unread ? 'font-bold' : 'font-semibold'} text-ink-900`}>{other}</p>
                         <p className="text-xs text-brand truncate">{c.packageName}</p>
-                        <p className={`text-sm mt-1 truncate ${unread ? 'text-ink-900' : 'text-ink-500'}`}>
+                        <p className={`text-sm mt-1 truncate [unicode-bidi:plaintext] ${unread ? 'text-ink-900' : 'text-ink-500'}`}>
                           {c.lastMessagePreview
                             ? (c.lastMessageMine ? t('messages.youPrefix', { text: c.lastMessagePreview }) : c.lastMessagePreview)
                             : t('messages.noMessagesYet')}
@@ -92,7 +92,7 @@ export function MessagesInbox() {
                           {fmt.date(when, { month: 'short', day: 'numeric' })}
                         </span>
                         {unread && (
-                          <span className="min-w-[20px] h-5 px-1.5 rounded-pill bg-brand-strong text-white
+                          <span className="min-w-[20px] h-5 px-1.5 rounded-pill bg-brand-fill text-on-fill
                                            text-[11px] font-bold flex items-center justify-center"
                             aria-label={t('messages.unreadCount', { count: c.unreadCount })}>
                             {c.unreadCount}
