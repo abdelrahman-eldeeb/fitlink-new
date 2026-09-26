@@ -13,6 +13,10 @@ export interface NotificationResponse {
   messageKey: string | null
   /** Interpolation values for messageKey. */
   params: Record<string, string>
+  /** What the notification is about, when it can be opened — "CONVERSATION"
+   *  with the conversation's id. Absent otherwise (nulls are omitted). */
+  refType?: string | null
+  refId?: number | null
 }
 
 /** Keyed by userId, not profileId — the same inbox serves every role. */

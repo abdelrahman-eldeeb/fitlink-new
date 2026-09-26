@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { ClipboardList } from 'lucide-react'
+import { ClipboardList, MessageSquare } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { RefundIssuedText } from '../../components/RefundIssuedText'
@@ -20,6 +21,7 @@ import { packagesApi } from '../../api/packages'
 import { bookingsApi } from '../../api/bookings'
 import { disputesApi } from '../../api/admin'
 import { ApiError } from '../../api/client'
+import { conversationsApi } from '../../api/conversations'
 import type { BookingResponse, ClientPackageResponse, DisputeResponse } from '../../types'
 import { deliveryLabelKey, hasOnlineComponent } from '../../lib/packageDelivery'
 
@@ -42,6 +44,22 @@ export function ClientMyPackages() {
     myRatings, busyKey, loadError: ratingsError, reload: reloadRatings, ratePackage,
   } = useMyRatings(profileId)
   const { showToast } = useToast()
+  const navigate = useNavigate()
+  const [openingChat, setOpeningChat] = useState<number | null>(null)
+
+  /* The conversation about this package, created on first use by the server —
+     which also decides whether the package is still live enough for one. */
+  async function messageCoach(clientPackageId: number) {
+    setOpeningChat(clientPackageId)
+    try {
+      const conversation = await conversationsApi.openForPackage(clientPackageId)
+      navigate(`/client/messages/${conversation.id}`)
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : t('messages.openFailed'), 'error')
+    } finally {
+      setOpeningChat(null)
+    }
+  }
 
   useEffect(() => {
     if (!profileId) return
@@ -157,6 +175,14 @@ export function ClientMyPackages() {
                       off the same rules the server applies. */}
                   {!expired && !exhausted && !p.coachAssignmentPending && (
                     <PackageRequestActions pkg={p} onDone={() => setReloadKey(k => k + 1)} />
+                  )}
+                  {!expired && !exhausted && !p.coachAssignmentPending && (
+                    <button onClick={() => { void messageCoach(p.id) }} disabled={openingChat === p.id}
+                      className="mt-2 inline-flex items-center gap-1.5 py-1.5 text-sm font-semibold text-brand
+                                 disabled:opacity-50">
+                      <MessageSquare className="w-4 h-4" />
+                      {t('messages.messageCoach', { name: p.coachName })}
+                    </button>
                   )}
 
                   {(rated != null || packageHasEnded(p, bookings)) && (

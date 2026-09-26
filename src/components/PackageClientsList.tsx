@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Users } from 'lucide-react'
+import { MessageSquare, Users } from 'lucide-react'
 import { useFormat } from '../lib/format'
 import { Card } from './Card'
 import { EmptyState } from './EmptyState'
@@ -18,7 +18,14 @@ import type { CoachPackageClientResponse } from '../types'
  * same question asked by two people — the coach chasing a renewal and the gym
  * checking the same coach's book.
  */
-export function PackageClientsList({ coachProfileId }: { coachProfileId: number }) {
+export function PackageClientsList({ coachProfileId, onMessage }: {
+  coachProfileId: number
+  /** The coach's own view: a Message button on each live package, handed the
+   *  client package id. The gym reads the same list but is not part of the
+   *  conversation, so it passes none — and the call stays out of this shared
+   *  component, where the gym's screen would reach it too. */
+  onMessage?: (clientPackageId: number) => Promise<void>
+}) {
   const { t } = useTranslation()
   const fmt = useFormat()
   const [packages, setPackages] = useState<CoachPackageClientResponse[]>([])
@@ -26,6 +33,7 @@ export function PackageClientsList({ coachProfileId }: { coachProfileId: number 
   const [query, setQuery] = useState('')
   const [lifecycle, setLifecycle] = useState<Lifecycle>('active')
   const [expiringOnly, setExpiringOnly] = useState(false)
+  const [openingChat, setOpeningChat] = useState<number | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -105,6 +113,18 @@ export function PackageClientsList({ coachProfileId }: { coachProfileId: number 
                     </span>
                   )}
                 </div>
+                {onMessage && lifecycle === 'active' && (
+                  <button disabled={openingChat === p.id}
+                    onClick={() => {
+                      setOpeningChat(p.id)
+                      void onMessage(p.id).finally(() => setOpeningChat(null))
+                    }}
+                    className="mt-2 inline-flex items-center gap-1.5 py-1.5 text-sm font-semibold text-brand
+                               disabled:opacity-50">
+                    <MessageSquare className="w-4 h-4" />
+                    {t('messages.messageClient')}
+                  </button>
+                )}
               </Card>
             )
           })}

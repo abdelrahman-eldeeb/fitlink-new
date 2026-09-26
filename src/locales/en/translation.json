@@ -2872,6 +2872,12 @@
         "title": "Tokens removed",
         "body": "{{tokens}} FitLink Tokens were removed from your wallet by FitLink: {{reason}}."
       }
+    },
+    "message": {
+      "received": {
+        "title": "New message from {{sender}}",
+        "body": "{{package}}: {{preview}}"
+      }
     }
   },
   "notFound": {
@@ -3066,6 +3072,44 @@
       "ADMIN_CREDIT": "Added by FitLink",
       "ADMIN_DEBIT": "Removed by FitLink",
       "ADJUSTMENT": "Adjustment"
+    }
+  },
+  "messages": {
+    "title": "Messages",
+    "subtitle": "Conversations about your packages",
+    "menuSubtitleClient": "Talk to your coach about a package",
+    "conversation": "Conversation",
+    "aboutPackage": "About {{name}}",
+    "loadFailed": "Couldn't load your messages.",
+    "openFailed": "Couldn't open the conversation.",
+    "sendFailed": "Couldn't send your message. Try again.",
+    "empty": "No conversations yet",
+    "emptyHintClient": "Open one of your packages and tap Message coach to start a conversation.",
+    "emptyHintCoach": "Open Packages and tap Message on a client's package to start a conversation.",
+    "toPackages": "Packages",
+    "noMessagesYet": "No messages yet",
+    "startHint": "Say hello to {{name}} — messages here are about this package.",
+    "youPrefix": "You: {{text}}",
+    "you": "You",
+    "unreadCount_one": "{{count}} unread message",
+    "unreadCount_other": "{{count}} unread messages",
+    "readOnly": "Read-only",
+    "loadEarlier": "Load earlier messages",
+    "placeholder": "Write a message…",
+    "send": "Send",
+    "charactersLeft_one": "{{count}} character left",
+    "charactersLeft_other": "{{count}} characters left",
+    "notFound": "This conversation isn't available.",
+    "messageCoach": "Message {{name}}",
+    "messageClient": "Message",
+    "closed": {
+      "PAYMENT_NOT_CONFIRMED": "Messages open once this package's payment is confirmed.",
+      "COACH_BEING_ASSIGNED": "Messages open once the gym assigns a coach to this package.",
+      "COACH_CHANGED": "This package has a new coach, so this conversation is closed. You can still read it.",
+      "ENDED": "This package has ended, so this conversation is closed. You can still read it.",
+      "USED_UP": "Every session on this package has been used, so this conversation is closed. You can still read it.",
+      "COACH_UNAVAILABLE": "This coach isn't available on FitLink right now, so you can't send messages.",
+      "CLIENT_UNAVAILABLE": "This client isn't available on FitLink right now, so you can't send messages."
     }
   }
 }

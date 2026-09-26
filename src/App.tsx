@@ -2,6 +2,7 @@ import { ThemeProvider } from './context/ThemeContext'
 import { LanguageProvider } from './context/LanguageContext'
 import { AuthProvider } from './context/AuthContext'
 import { NotificationsProvider } from './context/NotificationsContext'
+import { LiveEventsProvider } from './context/LiveEventsProvider'
 import { ToastProvider } from './components/Toast'
 import { AppRouter } from './router'
 
@@ -20,9 +21,12 @@ export default function App() {
       <ToastProvider>
         {/* Inside ToastProvider because it toasts, outside the router because
             notifications arrive wherever the user happens to be. */}
+        {/* The live stream (messages, notification nudges) for the session. */}
+        <LiveEventsProvider>
         <NotificationsProvider>
           <AppRouter />
         </NotificationsProvider>
+        </LiveEventsProvider>
       </ToastProvider>
     </AuthProvider>
     </LanguageProvider>

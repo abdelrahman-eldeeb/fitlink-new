@@ -111,6 +111,12 @@ const router = createBrowserRouter([
         lazy: () => import('../pages/client/Tokens').then(m => ({ Component: m.ClientTokens })) },
       { path: 'packages',
         lazy: () => import('../pages/client/MyPackages').then(m => ({ Component: m.ClientMyPackages })) },
+      /* Package conversations (phase_bv): the inbox, and one thread. Shared
+         with the coach area — the screens work out which one they are in. */
+      { path: 'messages',
+        lazy: () => import('../pages/messages/Inbox').then(m => ({ Component: m.MessagesInbox })) },
+      { path: 'messages/:conversationId',
+        lazy: () => import('../pages/messages/Conversation').then(m => ({ Component: m.MessagesConversation })) },
       { path: 'memberships',
         lazy: () => import('../pages/client/MyMemberships').then(m => ({ Component: m.ClientMyMemberships })) },
       { path: 'inquiries',
@@ -167,6 +173,12 @@ const router = createBrowserRouter([
         lazy: () => import('../pages/coach/DietPlans').then(m => ({ Component: m.CoachDietPlans })) },
       { path: 'grocery-lists',
         lazy: () => import('../pages/coach/GroceryLists').then(m => ({ Component: m.CoachGroceryLists })) },
+      /* Package conversations (phase_bv): the inbox, and one thread. Shared
+         with the coach area — the screens work out which one they are in. */
+      { path: 'messages',
+        lazy: () => import('../pages/messages/Inbox').then(m => ({ Component: m.MessagesInbox })) },
+      { path: 'messages/:conversationId',
+        lazy: () => import('../pages/messages/Conversation').then(m => ({ Component: m.MessagesConversation })) },
       { path: 'packages',
         lazy: () => import('../pages/coach/Packages').then(m => ({ Component: m.CoachPackages })) },
       { path: 'hiring',

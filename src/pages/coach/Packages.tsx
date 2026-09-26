@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
 import { ClipboardList } from 'lucide-react'
@@ -18,6 +19,7 @@ import { packagesApi } from '../../api/packages'
 import { coachesApi } from '../../api/coaches'
 import { certificationsApi } from '../../api/certifications'
 import { ApiError } from '../../api/client'
+import { conversationsApi } from '../../api/conversations'
 import type {
   CoachPackageResponse, ClientPackageResponse, PackageType, NutritionEligibilityResponse,
 } from '../../types'
@@ -31,6 +33,18 @@ export function CoachPackages() {
   const { profileId } = useAuth()
   const [packages, setPackages] = useState<CoachPackageResponse[]>([])
   const { showToast } = useToast()
+  const navigate = useNavigate()
+
+  /* The conversation about a client's package, created on first use by the
+     server — which also decides whether the package is still live enough. */
+  async function messageClient(clientPackageId: number) {
+    try {
+      const conversation = await conversationsApi.openForPackage(clientPackageId)
+      navigate(`/coach/messages/${conversation.id}`)
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : t('messages.openFailed'), 'error')
+    }
+  }
   const [newOpen, setNewOpen] = useState(false)
   const [isGymAffiliated, setIsGymAffiliated] = useState(false)
   const [name, setName] = useState('')
@@ -228,7 +242,7 @@ export function CoachPackages() {
         {profileId && (
           <CollapsibleSection title={t('packageClients.title')}>
             <div className="pt-3">
-              <PackageClientsList coachProfileId={profileId} />
+              <PackageClientsList coachProfileId={profileId} onMessage={messageClient} />
             </div>
           </CollapsibleSection>
         )}

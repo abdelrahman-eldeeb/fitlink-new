@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from './AuthContext'
 import { useToast } from '../components/Toast'
 import { notificationText } from '../lib/notificationText'
+import { onLiveEvent } from '../lib/liveEvents'
 
 /**
  * The one place that talks to the notification inbox, for two reasons.
@@ -19,10 +20,11 @@ import { notificationText } from '../lib/notificationText'
  * poller hitting the same endpoints, the dot went stale the moment a toast
  * fired. One provider, one copy of the state, both surfaces agree.
  *
- * There is no push transport on the backend (no SSE, no WebSocket), so this
- * polls. It leans on /unread-count, which the backend documents as the cheap
- * endpoint meant for exactly this, and only pulls the full list once that
- * number moves.
+ * New notifications are pushed over the live event stream (lib/liveEvents),
+ * which only says "something arrived"; this then fetches the list itself. The
+ * poll stays as the fallback for a dropped stream. It leans on /unread-count,
+ * which the backend documents as the cheap endpoint meant for exactly this,
+ * and only pulls the full list once that number moves.
  */
 
 const POLL_MS = 20000
@@ -139,11 +141,18 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     const timer = setInterval(poll, POLL_MS)
     // Coming back to the tab shouldn't mean waiting out the rest of a tick.
     document.addEventListener('visibilitychange', poll)
+    // Pushed the moment a notification is saved (and on every stream
+    // reconnect, to catch up) — the poll above is only the fallback now.
+    const pushed = () => { if (!cancelled) load(userId!, true).catch(() => {}) }
+    const offNotification = onLiveEvent('notification', pushed)
+    const offReady = onLiveEvent('ready', pushed)
 
     return () => {
       cancelled = true
       clearInterval(timer)
       document.removeEventListener('visibilitychange', poll)
+      offNotification()
+      offReady()
     }
   }, [userId, load])
 

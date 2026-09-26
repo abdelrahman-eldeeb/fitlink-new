@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { X } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import type { NotificationResponse } from '../api/notifications'
 import { BellIcon } from './Icons'
 import { Dialog } from './Dialog'
 import { useNotifications } from '../context/NotificationsContext'
@@ -35,6 +37,19 @@ export function NotificationBell() {
   const { items, unread, refresh, markAllRead, clearOne, clearAll } = useNotifications()
   const [open, setOpen] = useState(false)
   const [clearing, setClearing] = useState(false)
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+
+  /** Where tapping a notification goes, when it is about one thing. A message
+   *  opens its own conversation — never just the inbox — in the area the
+   *  user is signed into. */
+  function targetOf(n: NotificationResponse): string | null {
+    if (n.refType === 'CONVERSATION' && n.refId) {
+      const area = pathname.startsWith('/coach') ? '/coach' : pathname.startsWith('/client') ? '/client' : null
+      return area ? `${area}/messages/${n.refId}` : null
+    }
+    return null
+  }
 
   async function handleOpen() {
     setOpen(true)
@@ -99,11 +114,17 @@ export function NotificationBell() {
                 <div className="space-y-2">
                   {items.map(n => {
                     const text = notificationText(n, t)
+                    const target = targetOf(n)
                     return (
                     <div key={n.id}
-                      className={`rounded-card px-3 py-2.5 border ${
+                      className={`relative rounded-card px-3 py-2.5 border ${
                         n.isRead ? 'border-ink-100' : 'border-border-brand-subtle bg-surface-tint-1'
                       }`}>
+                      {/* The whole card opens its target; dismiss sits above it. */}
+                      {target && (
+                        <button className="absolute inset-0 rounded-card" aria-label={text.title}
+                          onClick={() => { setOpen(false); navigate(target) }} />
+                      )}
                       <div className="flex justify-between items-baseline gap-3">
                         <p className="text-sm font-semibold text-ink-900">{text.title}</p>
                         <div className="flex items-center gap-2 flex-shrink-0">
@@ -112,7 +133,7 @@ export function NotificationBell() {
                           </span>
                           <button onClick={() => { void clearOne(n.id).catch(() => {}) }}
                             aria-label={t('notifications.dismiss')}
-                            className="p-1 -m-1 text-ink-400 hover:text-red-600">
+                            className="relative z-10 p-1 -m-1 text-ink-400 hover:text-red-600">
                             <X className="w-3.5 h-3.5" />
                           </button>
                         </div>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ClipboardList, Wallet, Gift, Mail, Hourglass, Apple, Flag, QrCode, Coins } from 'lucide-react'
+import { ClipboardList, Wallet, Gift, Mail, Hourglass, Apple, Flag, QrCode, Coins, MessageSquare } from 'lucide-react'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TopHeader } from '../../components/TopHeader'
@@ -157,6 +157,19 @@ export function ClientProfile() {
                     : (creditBalance) < 0 ? t('client.profile.myCredit.owing', { amount: fmt.egp(creditBalance) })
                     : fmt.egp(creditBalance)}
                 </p>
+              </div>
+              <ChevronRightIcon />
+            </Card>
+          </Link>
+
+          <Link to="/client/messages">
+            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
+              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
+                <MessageSquare className="w-5 h-5 text-brand" />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-ink-900">{t('messages.title')}</p>
+                <p className="text-xs text-ink-500">{t('messages.menuSubtitleClient')}</p>
               </div>
               <ChevronRightIcon />
             </Card>

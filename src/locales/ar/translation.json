@@ -2995,6 +2995,12 @@
         "title": "خُصمت توكنز",
         "body": "خصمت FitLink {{tokens}} من توكنز محفظتك: {{reason}}."
       }
+    },
+    "message": {
+      "received": {
+        "title": "رسالة جديدة من {{sender}}",
+        "body": "{{package}}: {{preview}}"
+      }
     }
   },
   "notFound": {
@@ -3205,6 +3211,52 @@
       "ADMIN_CREDIT": "إضافة من FitLink",
       "ADMIN_DEBIT": "خصم من FitLink",
       "ADJUSTMENT": "تعديل"
+    }
+  },
+  "messages": {
+    "title": "الرسائل",
+    "subtitle": "محادثات حول باقاتك",
+    "menuSubtitleClient": "تواصل مع مدربك بخصوص باقة",
+    "conversation": "المحادثة",
+    "aboutPackage": "بخصوص {{name}}",
+    "loadFailed": "تعذّر تحميل رسائلك.",
+    "openFailed": "تعذّر فتح المحادثة.",
+    "sendFailed": "تعذّر إرسال رسالتك. حاول مرة أخرى.",
+    "empty": "لا توجد محادثات بعد",
+    "emptyHintClient": "افتح إحدى باقاتك واضغط على «راسل المدرب» لبدء محادثة.",
+    "emptyHintCoach": "افتح الباقات واضغط على «مراسلة» في باقة أحد العملاء لبدء محادثة.",
+    "toPackages": "الباقات",
+    "noMessagesYet": "لا توجد رسائل بعد",
+    "startHint": "ألقِ التحية على {{name}} — الرسائل هنا بخصوص هذه الباقة.",
+    "youPrefix": "أنت: {{text}}",
+    "you": "أنت",
+    "unreadCount_zero": "لا رسائل غير مقروءة",
+    "unreadCount_one": "رسالة واحدة غير مقروءة",
+    "unreadCount_two": "رسالتان غير مقروءتين",
+    "unreadCount_few": "{{count}} رسائل غير مقروءة",
+    "unreadCount_many": "{{count}} رسالة غير مقروءة",
+    "unreadCount_other": "{{count}} رسالة غير مقروءة",
+    "readOnly": "للقراءة فقط",
+    "loadEarlier": "تحميل الرسائل الأقدم",
+    "placeholder": "اكتب رسالة…",
+    "send": "إرسال",
+    "charactersLeft_zero": "لم يتبقَّ أي حرف",
+    "charactersLeft_one": "تبقّى حرف واحد",
+    "charactersLeft_two": "تبقّى حرفان",
+    "charactersLeft_few": "تبقّت {{count}} أحرف",
+    "charactersLeft_many": "تبقّى {{count}} حرفًا",
+    "charactersLeft_other": "تبقّى {{count}} حرف",
+    "notFound": "هذه المحادثة غير متاحة.",
+    "messageCoach": "راسل {{name}}",
+    "messageClient": "مراسلة",
+    "closed": {
+      "PAYMENT_NOT_CONFIRMED": "تُفتح الرسائل بعد تأكيد الدفع لهذه الباقة.",
+      "COACH_BEING_ASSIGNED": "تُفتح الرسائل بعد أن يعيّن النادي مدربًا لهذه الباقة.",
+      "COACH_CHANGED": "لهذه الباقة مدرب جديد، لذا أُغلقت هذه المحادثة. لا يزال بإمكانك قراءتها.",
+      "ENDED": "انتهت هذه الباقة، لذا أُغلقت هذه المحادثة. لا يزال بإمكانك قراءتها.",
+      "USED_UP": "استُخدمت كل جلسات هذه الباقة، لذا أُغلقت هذه المحادثة. لا يزال بإمكانك قراءتها.",
+      "COACH_UNAVAILABLE": "هذا المدرب غير متاح على FitLink حاليًا، لذا لا يمكنك إرسال رسائل.",
+      "CLIENT_UNAVAILABLE": "هذا العميل غير متاح على FitLink حاليًا، لذا لا يمكنك إرسال رسائل."
     }
   }
 }

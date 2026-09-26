@@ -428,6 +428,15 @@ export function CoachProfile() {
         {error && <ErrorBanner message={error} />}
         {/* Workout templates had a route but no way in from the coach's own
             pages — the only entry point was the plan screen for one booking. */}
+        <Link to="/coach/messages" className="block">
+          <Card padded={false} className="overflow-hidden">
+            <div className="w-full flex items-center justify-between px-4 py-3.5">
+              <span className="font-semibold text-ink-900">{t('messages.title')}</span>
+              <ChevronRight className="w-4 h-4 text-ink-400 rtl-mirror" />
+            </div>
+          </Card>
+        </Link>
+
         <Link to="/coach/templates" className="block">
           <Card padded={false} className="overflow-hidden">
             <div className="w-full flex items-center justify-between px-4 py-3.5">

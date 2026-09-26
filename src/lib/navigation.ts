@@ -28,8 +28,9 @@ const RULES: Rule[] = [
   [/^\/client\/(pay|booking-confirmed)\/\d+$/, () => '/client/bookings'],
   [/^\/client\/class-pay\/\d+$/, () => '/client/explore'],
   [/^\/client\/perks$/, () => '/client/referrals'],
+  [/^\/client\/messages\/\d+$/, () => '/client/messages'],
   // Everything else under the client is a Profile menu entry.
-  [/^\/client\/(health|diet|grocery|reports|passes|credit|packages|memberships|inquiries|waitlist|referrals|edit-profile)$/,
+  [/^\/client\/(health|diet|grocery|reports|passes|credit|packages|memberships|inquiries|waitlist|referrals|edit-profile|messages)$/,
     () => '/client/profile'],
 
   // ── coach ──────────────────────────────────────────────────────────────
@@ -39,7 +40,8 @@ const RULES: Rule[] = [
   [/^\/coach\/gyms\/(\d+)\/tour$/, m => `/coach/gyms/${m[1]}`],
   [/^\/coach\/gyms\/\d+$/, () => '/coach/hiring'],
   [/^\/coach\/packages$/, () => '/coach/availability'],
-  [/^\/coach\/(templates|diet-plans|grocery-lists|penalty-pay)$/, () => '/coach/profile'],
+  [/^\/coach\/messages\/\d+$/, () => '/coach/messages'],
+  [/^\/coach\/(templates|diet-plans|grocery-lists|penalty-pay|messages)$/, () => '/coach/profile'],
 
   // ── gym ────────────────────────────────────────────────────────────────
   [/^\/gym\/(scan|revenue|attendance)$/, () => '/gym/home'],
