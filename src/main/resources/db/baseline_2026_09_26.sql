@@ -2,20 +2,20 @@
 -- FitLink — complete baseline schema.
 --
 -- Snapshot of the local integration database (localhost:5434/fitlink_it) taken
--- 2026-09-25, at which point every migration through phase_bu had been
+-- 2026-09-26, at which point every migration through phase_bv had been
 -- applied (the last ones: phase_bo booking lifecycle, phase_bp class
 -- lifecycle, phase_bq external bookings, phase_br financial_transactions,
 -- phase_bs package_session_used_at + package_visits, phase_bt payout holds +
--- payout_events, phase_bu FitLink Tokens). Re-dumped the same day phase_bu was
--- added. Structure only, so the Token store has no packages and token_settings
+-- payout_events, phase_bu FitLink Tokens, phase_bv package messaging).
+-- Re-dumped the day phase_bv was added. Structure only, so the Token store has no packages and token_settings
 -- no row on a fresh database: admin adds packages, and the Token value falls
 -- back to fitlink.tokens.default-value-egp (100) until admin sets one. Structure only — no
 -- rows. fitlink_it was diffed against the dev database (deeebb) first and
 -- matched it apart from how pg_dump prints equivalent CHECK constraints.
 --
--- It replaces baseline_2026_08_30.sql, which had been hand-patched up to
--- phase_bn and then fell behind. This one is a straight pg_dump, not
--- amended by hand. It creates 92 tables; CI asserts the count after
+-- It replaces baseline_2026_09_25.sql (through phase_bu), which replaced
+-- baseline_2026_08_30.sql. This one is a straight pg_dump, not
+-- amended by hand. It creates 94 tables; CI asserts the count after
 -- loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
@@ -40,7 +40,7 @@
 --
 --   createdb -h <host> -p <port> -U <user> <dbname>
 --   psql -h <host> -p <port> -U <user> -d <dbname> -v ON_ERROR_STOP=1 \
---        -f baseline_2026_09_25.sql
+--        -f baseline_2026_09_26.sql
 --
 -- Then, before the application will boot, set the secrets that live outside
 -- the schema — at minimum fitlink.qr.signing-key (openssl rand -base64 32).
@@ -68,7 +68,6 @@
 -- with --no-owner / --no-privileges, no OWNER TO or GRANT, so it loads as any
 -- role into any database.
 -- ═══════════════════════════════════════════════════════════════════════════
---
 --
 -- PostgreSQL database dump
 --
@@ -2132,7 +2131,9 @@ CREATE TABLE public.notifications (
     is_read boolean DEFAULT false NOT NULL,
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     message_key character varying(100),
-    params_json text
+    params_json text,
+    ref_type character varying(30),
+    ref_id bigint
 );
 
 
@@ -2257,6 +2258,80 @@ CREATE SEQUENCE public.package_cancellation_decisions_id_seq
 --
 
 ALTER SEQUENCE public.package_cancellation_decisions_id_seq OWNED BY public.package_cancellation_decisions.id;
+
+
+--
+-- Name: package_conversations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.package_conversations (
+    id bigint NOT NULL,
+    client_package_id bigint NOT NULL,
+    coach_profile_id bigint NOT NULL,
+    client_profile_id bigint NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    last_message_id bigint,
+    last_message_at timestamp without time zone,
+    client_last_read_message_id bigint,
+    coach_last_read_message_id bigint
+);
+
+
+--
+-- Name: package_conversations_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.package_conversations_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: package_conversations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.package_conversations_id_seq OWNED BY public.package_conversations.id;
+
+
+--
+-- Name: package_messages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.package_messages (
+    id bigint NOT NULL,
+    conversation_id bigint NOT NULL,
+    sender_user_id bigint NOT NULL,
+    sender_role character varying(10) NOT NULL,
+    message_type character varying(10) DEFAULT 'TEXT'::character varying NOT NULL,
+    content character varying(2000) NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_pkg_msg_content CHECK ((length(btrim((content)::text)) > 0)),
+    CONSTRAINT ck_pkg_msg_sender_role CHECK (((sender_role)::text = ANY ((ARRAY['CLIENT'::character varying, 'COACH'::character varying])::text[]))),
+    CONSTRAINT ck_pkg_msg_type CHECK (((message_type)::text = 'TEXT'::text))
+);
+
+
+--
+-- Name: package_messages_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.package_messages_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: package_messages_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.package_messages_id_seq OWNED BY public.package_messages.id;
 
 
 --
@@ -3866,6 +3941,20 @@ ALTER TABLE ONLY public.package_cancellation_decisions ALTER COLUMN id SET DEFAU
 
 
 --
+-- Name: package_conversations id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_conversations ALTER COLUMN id SET DEFAULT nextval('public.package_conversations_id_seq'::regclass);
+
+
+--
+-- Name: package_messages id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_messages ALTER COLUMN id SET DEFAULT nextval('public.package_messages_id_seq'::regclass);
+
+
+--
 -- Name: package_ratings id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -4564,6 +4653,22 @@ ALTER TABLE ONLY public.package_cancellation_decisions
 
 
 --
+-- Name: package_conversations package_conversations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_conversations
+    ADD CONSTRAINT package_conversations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: package_messages package_messages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_messages
+    ADD CONSTRAINT package_messages_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: package_ratings package_ratings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4889,6 +4994,14 @@ ALTER TABLE ONLY public.payments
 
 ALTER TABLE ONLY public.package_cancellation_decisions
     ADD CONSTRAINT uq_pkg_cancel_decision_booking UNIQUE (booking_id);
+
+
+--
+-- Name: package_conversations uq_pkg_conv_package_coach; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_conversations
+    ADD CONSTRAINT uq_pkg_conv_package_coach UNIQUE (client_package_id, coach_profile_id);
 
 
 --
@@ -5796,6 +5909,13 @@ CREATE INDEX idx_notifications_user_created ON public.notifications USING btree 
 
 
 --
+-- Name: idx_notifications_user_ref_unread; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_notifications_user_ref_unread ON public.notifications USING btree (user_id, ref_type, ref_id) WHERE (is_read = false);
+
+
+--
 -- Name: idx_oauth_states_expires; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5975,6 +6095,34 @@ CREATE INDEX idx_penalty_charges_coach_profile_id ON public.penalty_charges USIN
 --
 
 CREATE INDEX idx_penalty_charges_gym_id ON public.penalty_charges USING btree (gym_id);
+
+
+--
+-- Name: idx_pkg_conv_client_last; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_pkg_conv_client_last ON public.package_conversations USING btree (client_profile_id, last_message_at DESC);
+
+
+--
+-- Name: idx_pkg_conv_coach_last; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_pkg_conv_coach_last ON public.package_conversations USING btree (coach_profile_id, last_message_at DESC);
+
+
+--
+-- Name: idx_pkg_msg_conversation_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_pkg_msg_conversation_id ON public.package_messages USING btree (conversation_id, id DESC);
+
+
+--
+-- Name: idx_pkg_msg_sender_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_pkg_msg_sender_user ON public.package_messages USING btree (sender_user_id);
 
 
 --
@@ -7309,6 +7457,14 @@ ALTER TABLE ONLY public.payments
 
 
 --
+-- Name: package_conversations fk_pkg_conv_last_message; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_conversations
+    ADD CONSTRAINT fk_pkg_conv_last_message FOREIGN KEY (last_message_id) REFERENCES public.package_messages(id);
+
+
+--
 -- Name: template_exercises fk_template_exercises_template; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7602,6 +7758,46 @@ ALTER TABLE ONLY public.package_cancellation_decisions
 
 ALTER TABLE ONLY public.package_cancellation_decisions
     ADD CONSTRAINT package_cancellation_decisions_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: package_conversations package_conversations_client_package_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_conversations
+    ADD CONSTRAINT package_conversations_client_package_id_fkey FOREIGN KEY (client_package_id) REFERENCES public.client_packages(id);
+
+
+--
+-- Name: package_conversations package_conversations_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_conversations
+    ADD CONSTRAINT package_conversations_client_profile_id_fkey FOREIGN KEY (client_profile_id) REFERENCES public.client_profiles(id);
+
+
+--
+-- Name: package_conversations package_conversations_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_conversations
+    ADD CONSTRAINT package_conversations_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: package_messages package_messages_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_messages
+    ADD CONSTRAINT package_messages_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.package_conversations(id);
+
+
+--
+-- Name: package_messages package_messages_sender_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.package_messages
+    ADD CONSTRAINT package_messages_sender_user_id_fkey FOREIGN KEY (sender_user_id) REFERENCES public.users(id);
 
 
 --

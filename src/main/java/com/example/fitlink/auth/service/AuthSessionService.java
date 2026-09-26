@@ -81,6 +81,8 @@ public class AuthSessionService {
             Set.of(UserRole.CLIENT, UserRole.COACH, UserRole.GYM_MANAGER);
 
     private final AuthSessionRepository sessionRepository;
+    /** A revoked session's live event stream closes with it. */
+    private final com.example.fitlink.common.realtime.LiveEventHub liveEventHub;
     private final SecureRandom secureRandom = new SecureRandom();
 
     /** A new session and the one and only copy of its token. */
@@ -202,6 +204,7 @@ public class AuthSessionService {
             s.setRevokedReason(reason);
             sessionRepository.save(s);
         });
+        liveEventHub.closeSession(sessionId);
     }
 
     /**
@@ -213,7 +216,9 @@ public class AuthSessionService {
      */
     @Transactional
     public int revokeAllForUser(Long userId, String reason) {
-        return sessionRepository.revokeAllForUser(userId, LocalDateTime.now(), reason);
+        int revoked = sessionRepository.revokeAllForUser(userId, LocalDateTime.now(), reason);
+        liveEventHub.closeUser(userId);
+        return revoked;
     }
 
     @Transactional(readOnly = true)

@@ -74,15 +74,15 @@ jobs:
         run: |
           psql -h localhost -p 5432 -U postgres -d fitlink_it \
                -v ON_ERROR_STOP=1 -q \
-               -f src/main/resources/db/baseline_2026_09_25.sql
+               -f src/main/resources/db/baseline_2026_09_26.sql
           tables=$(psql -h localhost -p 5432 -U postgres -d fitlink_it -tAc \
             "select count(*) from information_schema.tables where table_schema='public';")
           echo "Loaded $tables tables."
           # ddl-auto=validate would report a missing table as an entity mapping
           # error halfway through the suite. Failing here says what went wrong.
-          # 92 is the table count of the baseline above; raise it when the
+          # 94 is the table count of the baseline above; raise it when the
           # baseline is re-dumped with more.
-          if [ "$tables" -lt 92 ]; then
+          if [ "$tables" -lt 94 ]; then
             echo "::error::Baseline loaded only $tables tables; expected the full schema."
             exit 1
           fi

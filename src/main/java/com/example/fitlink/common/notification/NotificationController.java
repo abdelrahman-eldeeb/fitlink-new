@@ -24,10 +24,12 @@ public class NotificationController {
      *                   translatable; the client falls back to title/body then.
      * @param params     interpolation values for messageKey, already decoded
      *                   from the stored JSON so the client doesn't parse twice.
+     * @param refType    what the notification is about ("CONVERSATION"), or
+     *                   null; with refId, where tapping it should go.
      */
     public record NotificationResponse(
             Long id, String title, String body, Boolean isRead, LocalDateTime createdAt,
-            String messageKey, Map<String, String> params) {}
+            String messageKey, Map<String, String> params, String refType, Long refId) {}
 
     public record UnreadCountResponse(long unread) {}
 
@@ -48,7 +50,7 @@ public class NotificationController {
                 .findByUserId(userId, PageParams.of(page, size).toPageable()).stream()
                 .map(n -> new NotificationResponse(
                         n.getId(), n.getTitle(), n.getBody(), n.getIsRead(), n.getCreatedAt(),
-                        n.getMessageKey(), readParams(n)))
+                        n.getMessageKey(), readParams(n), n.getRefType(), n.getRefId()))
                 .toList());
     }
 

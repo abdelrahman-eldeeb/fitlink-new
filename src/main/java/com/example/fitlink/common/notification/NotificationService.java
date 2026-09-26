@@ -29,6 +29,13 @@ public interface NotificationService {
                 String messageKey, Map<String, String> params);
 
     /**
+     * The translatable form, pointing at the one thing the notification is
+     * about (see {@link Notification#getRefType()}), so the bell can open it.
+     */
+    void notify(Long userId, String subject, String message,
+                String messageKey, Map<String, String> params, String refType, Long refId);
+
+    /**
      * Untranslated form, kept for anything not yet migrated. A notification
      * sent this way renders in English regardless of the user's language.
      */

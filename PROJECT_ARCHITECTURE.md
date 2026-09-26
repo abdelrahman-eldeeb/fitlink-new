@@ -64,7 +64,7 @@ Coaches and gyms carry an `ApprovalStatus`; approval is an admin action
 | Selling | `pkg` (coach packages, client packages), `membership` (tiers, client memberships), `promo`, `referral` |
 | Money | `payment` (payments, escrow, earnings credit, financial ledger, payout events), `token` (FitLink Tokens: wallet, lots, ledger, store, card purchase, refund routing — phase_bu), `penalty`, `admin` (disputes/refunds), `appeal`, `reporting` (earnings, revenue, PDFs, admin metrics) |
 | QR | `qr` (credentials, verification, settlement, admin payouts, rate limiter, sweeper) |
-| Coaching | `workout`, `nutrition` (diet plans, grocery lists, templates), `health` (metrics, notes, annotations), `inquiry` (coach introductions) |
+| Coaching | `workout`, `nutrition` (diet plans, grocery lists, templates), `health` (metrics, notes, annotations), `inquiry` (coach introductions), `messaging` (coach ↔ client conversations per package purchase — phase_bv) |
 | Loyalty & trust | `loyalty`, `rating`, `classissue` (problem reports), `invitation` (gym→coach) |
 | Integrations | `fitness` (Strava OAuth, My Runs), `provider` (payment/email/sms/storage seams) |
 | Cross-cutting | `common.*` — exceptions, idempotency filter, audit log, notifications, token cipher, scheduler lock, validation policies |
@@ -135,6 +135,18 @@ Main base paths: `/api/auth`, `/api/users`, `/api/coaches/{coachProfileId}/…`,
 - **Penalties** — late cancellation, coach cancellation (historical: refused cash); a signed ledger
   (`penalty_charges`) with appeals.
 - **Loyalty** — points ledger on the client, perks with stock, awarded on scan.
+- **Package messaging** (phase_bv, 2026-09-26) — `package_conversations` (one per purchase and
+  coach) and append-only `package_messages`. Participants are the conversation's client and
+  coach, read from the session (OwnershipGuard `conversationId` + the service; everyone else
+  404). Writable only while the package is live (`PackageMessagingService.closedReason`);
+  history stays readable. Each message notifies the other person through `NotificationService`
+  in the same transaction, with `ref_type=CONVERSATION` so the bell opens that thread.
+  Per-sender limit 20/min, 300/h (`MessageRateLimiter`, in-memory).
+- **Live push** — `common/realtime/LiveEventHub` + `GET /api/events/stream` (server-sent events,
+  bearer header, read with fetch). Package messages arrive the instant they commit; every
+  notification nudges the bell. Published after commit, streams closed on session revocation,
+  10-min lifetime, 25 s heartbeat. In-memory, so per instance — a second instance needs a shared
+  channel. Apps re-sync on reconnect and keep a slow poll as fallback.
 
 ### 3.6 Configuration and secrets
 
@@ -158,7 +170,7 @@ email, SMS or storage providers.
 - PostgreSQL (local 18, Postgres.app on port 5434). **80 tables**, 78 JPA entities,
   `ddl-auto=validate`.
 - **No migration tool.** Schema is hand-run SQL in `src/main/resources/db/`: a fresh database
-  gets `baseline_2026_09_25.sql` (a `pg_dump` carrying every migration through `phase_bs`); the
+  gets `baseline_2026_09_26.sql` (a `pg_dump` carrying every migration through `phase_bs`); the
   `phase_*.sql` files are history. `phase_ar`/`phase_as`/`phase_at` are data/structure updates
   an existing non-local database would need. Column reference: `SCHEMA.md`.
 - 277 indexes including 82 foreign-key indexes (`phase_aq`). Unique constraints carry some

@@ -265,6 +265,19 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
             """)
     long clientPackageVisibleTo(@Param("id") Long id, @Param("userId") Long userId);
 
+    /** A package conversation: its client or its coach, and nobody else — not
+     *  the coach's gym, which can see the package but is not in the
+     *  conversation. The coach is the conversation's own, so a coach a package
+     *  was reassigned away from keeps their history and the new one does not
+     *  inherit it. */
+    @Query("""
+            SELECT COUNT(c) FROM PackageConversation c
+            JOIN c.coach coach JOIN coach.user coachUser
+            JOIN c.client client JOIN client.user clientUser
+            WHERE c.id = :id AND (clientUser.id = :userId OR coachUser.id = :userId)
+            """)
+    long conversationVisibleTo(@Param("id") Long id, @Param("userId") Long userId);
+
     /** Client, or the gym that sold the membership. No coach is involved — a
      *  membership is the gym's product start to finish. */
     @Query("""

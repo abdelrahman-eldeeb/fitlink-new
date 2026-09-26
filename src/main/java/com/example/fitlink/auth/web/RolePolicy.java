@@ -99,6 +99,11 @@ public final class RolePolicy {
             rule("GET /api/users/*/qr", CLIENT),
             rule("GET /api/users/*/qr/*/image", CLIENT),
             rule("/api/users/**", ANY),
+            // The signed-in device's own live event stream (LiveEventHub):
+            // every role gets notifications.
+            rule("GET /api/events/stream", ANY),
+            rule("/api/conversations", CLIENT_OR_COACH),
+            rule("/api/conversations/**", CLIENT_OR_COACH),
             rule("/api/auth/**", ANY),
 
             // ── client-owned data ──────────────────────────────────────────
@@ -255,6 +260,10 @@ public final class RolePolicy {
 
             // ── packages and memberships ───────────────────────────────────
             rule("POST /api/client-packages/purchase", CLIENT),
+            // Package messaging (phase_bv): the package's client and its coach.
+            // Which of the two the caller is — or neither, a 404 — is the
+            // service's call; OwnershipGuard pins the package / conversation.
+            rule("POST /api/client-packages/*/conversation", CLIENT_OR_COACH),
             rule("POST /api/client-packages/*/rating", CLIENT),
             rule("POST /api/client-packages/*/dispute", CLIENT),
             rule("GET /api/client-packages/*/dispute", CLIENT),

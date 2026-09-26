@@ -83,7 +83,7 @@ Cross-cutting concerns live in `common/`:
 
 Postgres. **84 tables.** No Flyway, no Liquibase — `spring.jpa.hibernate.ddl-auto=validate`,
 schema applied by **hand-run SQL** from `src/main/resources/db/`. A fresh database
-gets `baseline_2026_09_25.sql` alone; the `phase_*.sql` files are history.
+gets `baseline_2026_09_26.sql` alone; the `phase_*.sql` files are history.
 
 Local: port **5434**, database `deeebb`, user `postgres`. Integration tests use a
 second throwaway database `fitlink_it` on the same server.
@@ -837,7 +837,7 @@ Owns the token, the cached user, boot restore, the 401 handler and
 rather than trusting localStorage, and that is a security property, not a
 performance choice.
 
-**10. `src/main/resources/db/baseline_2026_09_25.sql`**
+**10. `src/main/resources/db/baseline_2026_09_26.sql`**
 The whole schema, and the only thing CI's integration job loads. Careful with:
 it must keep up with the `phase_*` files, or CI validates the entities against a
 stale schema. It is a straight `pg_dump` of `fitlink_it` (command in its
@@ -860,7 +860,7 @@ Every production policy decision in one file, each with a comment. No secrets.
 | `RolePolicy.java` / `OwnershipGuard.java` | one wrong line is an authorization hole with no visible symptom |
 | `SecurityConfig.java` | `PUBLIC_ENDPOINTS` and the GET-only `PUBLIC_READS` are the internet's entry list; `PublicCatalogueIT` pins the edges of the second |
 | `ProductionSafetyCheck.java` / `ConfigPresenceCheck.java` | they exist to fail loudly; disabling them converts a loud failure into a silent one |
-| `baseline_2026_09_25.sql` and applied `phase_*.sql` | the baseline is a dump — re-dump under a new date, don't hand-edit; phase files are history. Add a new file instead |
+| `baseline_2026_09_26.sql` and applied `phase_*.sql` | the baseline is a dump — re-dump under a new date, don't hand-edit; phase files are history. Add a new file instead |
 | `SentryConfig.java` `beforeSend` | removing a scrub ships a live bearer token to a third party. **Irreversible** |
 | `GlobalExceptionHandler` `handleUnexpected` | it deliberately does not leak `ex.getMessage()` |
 | `EarningsCreditService` / `PaymentServiceImpl.record*` | "paid" and "credited" must not drift |

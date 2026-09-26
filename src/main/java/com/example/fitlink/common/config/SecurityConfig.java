@@ -220,6 +220,11 @@ public class SecurityConfig {
                         // Preflight carries no Authorization header by
                         // definition; refusing it breaks every browser write.
                         .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
+                        // The second dispatch that finishes a live event stream
+                        // (SseEmitter). The request that opened it was already
+                        // authorised; without this the finishing dispatch, which
+                        // carries no token, is refused on a committed response.
+                        .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC).permitAll()
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, PUBLIC_READS).permitAll()
                         // The administrative surface, including the QR admin

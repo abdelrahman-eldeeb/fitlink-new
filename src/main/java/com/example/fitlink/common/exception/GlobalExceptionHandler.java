@@ -61,6 +61,13 @@ public class GlobalExceptionHandler {
 
     /** Any service throwing ConflictException -> HTTP 409 (valid request, but
      *  conflicts with current state - e.g. "this slot is already booked"). */
+    /** A live event stream's device went away mid-write (LiveEventHub). There
+     *  is nobody left to answer, and it is not an error worth a stack trace. */
+    @ExceptionHandler(org.springframework.web.context.request.async.AsyncRequestNotUsableException.class)
+    public void handleClientGone() {
+        // nothing to write: the connection is closed
+    }
+
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<ErrorResponse> handleConflict(ConflictException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)

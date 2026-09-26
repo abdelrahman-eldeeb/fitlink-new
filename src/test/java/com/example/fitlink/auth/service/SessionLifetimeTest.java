@@ -64,7 +64,7 @@ class SessionLifetimeTest {
 
     @BeforeEach
     void setUp() {
-        service = new AuthSessionService(sessionRepository);
+        service = new AuthSessionService(sessionRepository, new com.example.fitlink.common.realtime.LiveEventHub());
         ReflectionTestUtils.setField(service, "sessionTtlDays", TTL_DAYS);
         ReflectionTestUtils.setField(service, "sessionAbsoluteTtlDays", ABSOLUTE_TTL_DAYS);
     }

@@ -43,4 +43,13 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Modifying(clearAutomatically = true)
     @Query("DELETE FROM Notification n WHERE n.id = :id AND n.userId = :userId")
     int deleteOneForUser(@Param("id") Long id, @Param("userId") Long userId);
+
+    /** Everything unread about one thing (see Notification.refType) — e.g. the
+     *  message notifications of a conversation its reader just opened. Scoped
+     *  by userId like the deletes above. */
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Notification n SET n.isRead = true WHERE n.userId = :userId "
+            + "AND n.refType = :refType AND n.refId = :refId AND n.isRead = false")
+    int markReadForRef(@Param("userId") Long userId, @Param("refType") String refType,
+                       @Param("refId") Long refId);
 }

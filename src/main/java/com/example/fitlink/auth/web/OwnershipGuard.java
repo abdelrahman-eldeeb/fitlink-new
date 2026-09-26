@@ -138,6 +138,7 @@ public class OwnershipGuard implements HandlerInterceptor {
     private static final Set<String> PACKAGE_IDS = Set.of("clientPackageId");
     private static final Set<String> MEMBERSHIP_IDS = Set.of("clientMembershipId", "membershipId");
     private static final Set<String> DISPUTE_IDS = Set.of("disputeId");
+    private static final Set<String> CONVERSATION_IDS = Set.of("conversationId");
 
     /**
      * The single-endpoint ids, checked by route rather than by name.
@@ -206,6 +207,8 @@ public class OwnershipGuard implements HandlerInterceptor {
                         accessLinkRepository.clientMembershipVisibleTo(id, me.userId()) > 0)
                 && checkAny(vars, DISPUTE_IDS, id ->
                         accessLinkRepository.disputeVisibleTo(id, me.userId()) > 0)
+                && checkAny(vars, CONVERSATION_IDS, id ->
+                        accessLinkRepository.conversationVisibleTo(id, me.userId()) > 0)
 
                 && checkLongTail(vars, path, request.getMethod(), me);
 

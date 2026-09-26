@@ -162,7 +162,7 @@ becomes spoofable, letting one attacker bypass the per-IP quota.
   application tables; it does not need `CREATE`/`DROP`, and `ddl-auto=validate`
   means Hibernate never asks for them.
 - Schema is hand-run SQL. A fresh database gets
-  `db/baseline_2026_09_25.sql` and nothing else — see HANDOFF §2.
+  `db/baseline_2026_09_26.sql` and nothing else — see HANDOFF §2.
 - Invariants belong in the database where they can: the unique index on
   `lower(email)`, the unique booking-slot constraint, the provider CHECKs.
 - Pool sized by `DB_POOL_MAX` / `DB_POOL_MIN`; Neon's connection ceiling is

@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-26** — **start at §0.00000000000** (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
+updated **2026-09-26** — **start at §0.000000000000** (package messaging, NOT committed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -16,10 +16,11 @@ updated **2026-09-26** — **start at §0.00000000000** (Token revenue audit), t
 
 ## ▶ START HERE — state at 2026-09-26 (read this block, then only what your task needs)
 
-**Everything is committed and pushed.** Backend `23feb7b` (branch `backend`),
-frontend `d7dc459` (branch `frontend`, repo `/Users/deeebb/fitlink--frontend`).
-Both working trees clean. Graphs updated + merged 2026-09-26
-(`graphify-out/merged-graph.json`, 9792 nodes).
+**Package messaging (Feature 6, phase_bv) is built and tested but NOT committed** —
+both working trees carry it (§0.000000000000). Before it: backend `722221c`,
+frontend `d7dc459`, pushed. Graphs updated + merged 2026-09-26 after messaging
+(`graphify-out/merged-graph.json`, 9978 nodes). CI baseline is now
+`baseline_2026_09_26.sql` (94 tables).
 
 **Where the product is:** clients pay **by card or FitLink Tokens only** (cash
 gone, My Credit not spendable). Card is still the **mock** provider everywhere.
@@ -46,9 +47,9 @@ Last results: 481 unit, ~519 IT green; frontend `tsc`, `vite build`, `npm test` 
 - IntelliJ compiling into `target/` during a Maven run gives fake
   `ClassNotFoundException`s for app classes — `clean verify` again.
 - API JSON omits null fields — tests must treat a missing key as null.
-- New migrations → re-dump the CI baseline (`db/baseline_2026_09_25.sql`,
+- New migrations → re-dump the CI baseline (`db/baseline_2026_09_26.sql`,
   pg_dump of `fitlink_it`, never hand-patched) and raise the table count in
-  `.github/workflows/build.yml` (now 92).
+  `.github/workflows/build.yml` (now 94).
 - Never load an entity before its `findByIdForUpdate` in the same transaction.
 - Claude may not type passwords: signed-in checks run in the owner's Chrome,
   where the app's session is in localStorage (a new tab is already signed in).
@@ -60,6 +61,104 @@ Last results: 481 unit, ~519 IT green; frontend `tsc`, `vite build`, `npm test` 
 helps, max 2; Security reviews only for money/auth/QR/entitlement changes.
 Audit first, fix only gaps, verify, stop. Update this file + the graphs after
 each change.
+
+---
+
+## 0.000000000000 2026-09-26 — coach ↔ client package messaging (Feature 6) — NOT committed
+
+Owner brief "Feature 6: coach ↔ client package messaging". A client and the
+coach of one package purchase can message each other; each message notifies the
+other person through the existing notification system and the notification
+opens that exact conversation. Not user-to-user chat: no conversation exists
+without a `client_packages` row both are on. Agents: 1 (Security, targeted).
+
+**Design (from the code, no new states):**
+- `package_conversations` — one per (client package, coach); UNIQUE key makes
+  `POST /api/client-packages/{id}/conversation` (get-or-create, `INSERT … ON
+  CONFLICT DO NOTHING`) race-safe. Coach stored because `assignCoach` can
+  reassign a package's coach at any time: the new coach gets a new thread, the
+  old one turns read-only (`COACH_CHANGED`) for the old coach.
+- `package_messages` — append-only, TEXT only (`message_type` column ready for
+  later), sender = session user, `sender_role` CLIENT/COACH. Read state = one
+  watermark per side on the conversation (unread = other side's messages above it).
+- Writable only while the package is live — `PackageMessagingService.closedReason`:
+  payment CONFIRMED, coach assigned, same coach, not expired (a full refund sets
+  `expiresAt`, so refunded = ENDED), sessions left (stored `sessionsRemaining` >
+  0), neither side suspended (→ 404 `COACH_/CLIENT_UNAVAILABLE`). History is
+  always readable by the two participants; a conversation is only ever *created*
+  while writable.
+- Notifications: `notifications.ref_type/ref_id` added; `NotificationService.notify`
+  overload with a ref. Message + conversation update + notification are one
+  transaction. Sender never notified. Opening/reading a conversation marks its
+  notifications read (`markReadForRef`); replying marks everything before it read.
+- Auth: RolePolicy `/api/conversations/**` + `POST /api/client-packages/*/conversation`
+  CLIENT_OR_COACH; OwnershipGuard `conversationId` → `conversationVisibleTo`;
+  the service re-checks and 404s everyone else (other clients/coaches, the
+  coach's gym, admin).
+- Security review fixes: `MessageRateLimiter` (20/min, 300/h per sender, 429,
+  in-memory like QrRateLimiter); message previews no longer logged by
+  `NotificationServiceImpl`; truncation on code-point boundaries; control chars
+  (NUL etc.) and bidi override/isolate marks stripped.
+- Frontend: `api/conversations.ts`; shared screens `pages/messages/Inbox.tsx`,
+  `Conversation.tsx` at `/client/messages[/:id]` and `/coach/messages[/:id]`
+  (poll 10 s while visible, keyset "load earlier", closed-reason banner, text
+  rendered as text); "Message {coach}" on My Packages (live packages); "Message"
+  on the coach's Packages → clients list (`PackageClientsList onMessage`, the gym's
+  copy has none); Messages in both Profile menus; the bell opens
+  `ref_type=CONVERSATION` notifications at their thread. en + ar.
+
+**Verified:** `PackageMessagingIT` 18 (both directions, no self-notify, notification
+ref → right conversation, two packages → two threads, spoofed body ids ignored,
+other client / other coach / gym / admin / anonymous refused, open race → one row,
+validation incl. 2000/2001 and stripped NUL/bidi, read state + unrelated
+notifications untouched, keyset paging, expired / admin full refund / used up /
+unconfirmed / pending-assignment / coach reassigned / suspended coach, rate limit).
+Full `-Pit clean verify`: 481 unit, 537 IT green (1 skip, pre-existing). Frontend
+`tsc`, `vite build`, `npm test` 28/28, call surface regenerated (447 triples, 8
+role-conditional — unchanged). Baseline re-dumped as `baseline_2026_09_26.sql`,
+loaded into a scratch DB = 94 tables, schema equal to `fitlink_it` apart from
+pg_dump's equivalent CHECK/partial-index reprints; `build.yml` asserts 94.
+Migration applied to `deeebb` and `fitlink_it`.
+
+**Not verified:** live delivery and the screens signed in (owner's Chrome; the dev backend on 8080
+needs a restart from IntelliJ to have the new endpoints) — client: My Packages →
+Message coach → send; coach: bell → tap → same thread, reply; Arabic/RTL; dark mode.
+
+**Live push (owner, same day: "messages should arrive by live push at the
+instant they're sent"):** `common/realtime/LiveEventHub` + `GET /api/events/stream`
+(SSE via `SseEmitter`, RolePolicy ANY). One stream per device session, opened
+with the bearer header — the app reads it with `fetch`, not EventSource, so the
+token never goes in a URL. Events: `ready` (on every (re)connect → screens
+re-sync over HTTP), `message` (each participant's own copy: recipient
+`mine:false`, sender's other devices `mine:true`), `notification` (a nudge from
+`NotificationServiceImpl.notify` — every notification in the app, not only
+messages; the app then fetches its inbox). All published **after commit**
+(`publishAfterCommit`; nothing on rollback, and a failed push can never fail the
+request). `AuthSessionService.revoke` / `revokeAllForUser` close the device's /
+user's streams (sign-out, sign-out everywhere, suspension, password change);
+streams also end after 10 min and reconnect through auth; max 10 per user;
+25 s heartbeat (runs on every instance, no SchedulerLock, by design).
+`SecurityConfig` permits the ASYNC dispatch that finishes a stream;
+`GlobalExceptionHandler` swallows `AsyncRequestNotUsableException` (device gone).
+Frontend: `lib/sse.ts` (parser, tested), `lib/liveEvents.ts` (fetch stream,
+backoff 1→30 s), `context/LiveEventsProvider.tsx`; NotificationsContext,
+Inbox and Conversation subscribe; polls kept only as fallback (conversation
+30 s). Coach reassignment confirmed by owner: old messages stay with the old
+coach, never moved (already the design; `PackageMessagingIT.coachReassigned`).
+Tests: `LiveEventsIT` 5 (both directions delivered < 2 s, sender's other device
+gets its copy and no notification, strangers hear nothing, refused send pushes
+nothing, sign-out ends that device's stream only, suspension ends the rest);
+frontend `tests/live/sse.test.ts` 5 (every split point, CRLF, heartbeats). Full
+`-Pit clean verify`: 481 unit, 542 IT green (1 pre-existing skip); frontend
+tsc, build, 33/33.
+
+**Known limits:** live push is **per instance** (in-memory; a second backend
+instance needs Postgres LISTEN/NOTIFY or Redis behind `LiveEventHub.publish` —
+apps still re-sync on reconnect and by the slow poll); a production reverse
+proxy must not buffer `/api/events/stream` (the endpoint sends
+`X-Accel-Buffering: no` for nginx; FL-09); rate limit is per instance; no admin
+moderation of messages; `assignCoach` has no pending-only guard (pre-existing;
+messaging copes with it).
 
 ---
 

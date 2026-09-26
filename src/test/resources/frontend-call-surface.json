@@ -1108,6 +1108,15 @@
  },
  {
   "role": "CLIENT",
+  "method": "POST",
+  "path": "/api/client-packages/1/conversation",
+  "href": false,
+  "screen": "pages/client/MyPackages.tsx",
+  "definedIn": "pages/client/MyPackages.tsx",
+  "via": "conversationsApi.openForPackage"
+ },
+ {
+  "role": "CLIENT",
   "method": "GET",
   "path": "/api/client-packages/1/dispute",
   "href": false,
@@ -1556,6 +1565,51 @@
   "definedIn": "context/AuthContext.tsx",
   "via": "coachesApi.getByUserId",
   "conditional": "inside switch (user.role); only the COACH branch calls it"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/conversations",
+  "href": false,
+  "screen": "pages/messages/Inbox.tsx",
+  "definedIn": "pages/messages/Inbox.tsx",
+  "via": "conversationsApi.inbox"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/conversations/1",
+  "href": false,
+  "screen": "pages/messages/Conversation.tsx",
+  "definedIn": "pages/messages/Conversation.tsx",
+  "via": "conversationsApi.get"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/conversations/1/messages",
+  "href": false,
+  "screen": "pages/messages/Conversation.tsx",
+  "definedIn": "pages/messages/Conversation.tsx",
+  "via": "conversationsApi.messages"
+ },
+ {
+  "role": "CLIENT",
+  "method": "POST",
+  "path": "/api/conversations/1/messages",
+  "href": false,
+  "screen": "pages/messages/Conversation.tsx",
+  "definedIn": "pages/messages/Conversation.tsx",
+  "via": "conversationsApi.send"
+ },
+ {
+  "role": "CLIENT",
+  "method": "PATCH",
+  "path": "/api/conversations/1/read",
+  "href": false,
+  "screen": "pages/messages/Conversation.tsx",
+  "definedIn": "pages/messages/Conversation.tsx",
+  "via": "conversationsApi.markRead"
  },
  {
   "role": "CLIENT",
@@ -2133,6 +2187,15 @@
   "screen": "pages/coach/MyClasses.tsx",
   "definedIn": "pages/coach/MyClasses.tsx",
   "via": "ratingsApi.markClassAttended"
+ },
+ {
+  "role": "COACH",
+  "method": "POST",
+  "path": "/api/client-packages/1/conversation",
+  "href": false,
+  "screen": "pages/coach/Packages.tsx",
+  "definedIn": "pages/coach/Packages.tsx",
+  "via": "conversationsApi.openForPackage"
  },
  {
   "role": "COACH",
@@ -2758,6 +2821,51 @@
  {
   "role": "COACH",
   "method": "GET",
+  "path": "/api/conversations",
+  "href": false,
+  "screen": "pages/messages/Inbox.tsx",
+  "definedIn": "pages/messages/Inbox.tsx",
+  "via": "conversationsApi.inbox"
+ },
+ {
+  "role": "COACH",
+  "method": "GET",
+  "path": "/api/conversations/1",
+  "href": false,
+  "screen": "pages/messages/Conversation.tsx",
+  "definedIn": "pages/messages/Conversation.tsx",
+  "via": "conversationsApi.get"
+ },
+ {
+  "role": "COACH",
+  "method": "GET",
+  "path": "/api/conversations/1/messages",
+  "href": false,
+  "screen": "pages/messages/Conversation.tsx",
+  "definedIn": "pages/messages/Conversation.tsx",
+  "via": "conversationsApi.messages"
+ },
+ {
+  "role": "COACH",
+  "method": "POST",
+  "path": "/api/conversations/1/messages",
+  "href": false,
+  "screen": "pages/messages/Conversation.tsx",
+  "definedIn": "pages/messages/Conversation.tsx",
+  "via": "conversationsApi.send"
+ },
+ {
+  "role": "COACH",
+  "method": "PATCH",
+  "path": "/api/conversations/1/read",
+  "href": false,
+  "screen": "pages/messages/Conversation.tsx",
+  "definedIn": "pages/messages/Conversation.tsx",
+  "via": "conversationsApi.markRead"
+ },
+ {
+  "role": "COACH",
+  "method": "GET",
   "path": "/api/disputes/booking/1",
   "href": false,
   "screen": "pages/coach/MyBookings.tsx",
@@ -2979,7 +3087,7 @@
   "method": "DELETE",
   "path": "/api/users/1/notifications",
   "href": false,
-  "screen": "pages/coach/Home.tsx",
+  "screen": "pages/messages/Conversation.tsx",
   "definedIn": "context/NotificationsContext.tsx",
   "via": "notificationsApi.clearAll"
  },
@@ -2988,7 +3096,7 @@
   "method": "GET",
   "path": "/api/users/1/notifications",
   "href": false,
-  "screen": "pages/coach/Home.tsx",
+  "screen": "pages/messages/Conversation.tsx",
   "definedIn": "context/NotificationsContext.tsx",
   "via": "notificationsApi.list"
  },
@@ -2997,7 +3105,7 @@
   "method": "DELETE",
   "path": "/api/users/1/notifications/1",
   "href": false,
-  "screen": "pages/coach/Home.tsx",
+  "screen": "pages/messages/Conversation.tsx",
   "definedIn": "context/NotificationsContext.tsx",
   "via": "notificationsApi.clearOne"
  },
@@ -3006,7 +3114,7 @@
   "method": "PATCH",
   "path": "/api/users/1/notifications/read",
   "href": false,
-  "screen": "pages/coach/Home.tsx",
+  "screen": "pages/messages/Conversation.tsx",
   "definedIn": "context/NotificationsContext.tsx",
   "via": "notificationsApi.markAllRead"
  },
@@ -3015,7 +3123,7 @@
   "method": "GET",
   "path": "/api/users/1/notifications/unread-count",
   "href": false,
-  "screen": "pages/coach/Home.tsx",
+  "screen": "pages/messages/Conversation.tsx",
   "definedIn": "context/NotificationsContext.tsx",
   "via": "notificationsApi.unreadCount"
  },

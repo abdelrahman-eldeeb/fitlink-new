@@ -154,6 +154,13 @@ CHECK: `status` ∈ PENDING/APPROVED/REJECTED.
 | body | varchar(1000) | NO | | |
 | is_read | boolean | NO | false | |
 | created_at | timestamp | NO | now() | |
+| message_key | varchar(100) | YES | | |
+| params_json | text | YES | | |
+| ref_type | varchar(30) | YES | | (phase_bv) what it is about, e.g. CONVERSATION |
+| ref_id | bigint | YES | | (phase_bv) that thing's id |
+
+Index `idx_notifications_user_ref_unread (user_id, ref_type, ref_id) WHERE is_read = false` —
+opening a conversation marks its notifications read in one statement.
 
 ### client_previous_trainers
 | Column | Type | Null | Default | Key |
@@ -1282,6 +1289,49 @@ being **online**, checked in the service against the slot's `delivery_mode`
 (falling back to `bookings.session_type`) rather than by a constraint here —
 a booking can be moved between modes, and a CHECK on a column this table
 doesn't own could not follow it.
+
+---
+
+## Package messaging (phase_bv, 2026-09-26)
+
+Coach ↔ client conversations, each about one package purchase. Not user-to-user
+chat: nothing can be created without a `client_packages` row both people are on.
+Whether a conversation may still be written to is derived from the package on
+every request (paid, coach assigned, not expired / refunded / used up, still
+this coach, neither side suspended) — deliberately not stored.
+
+### package_conversations
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| id | bigint | NO | serial | PK |
+| client_package_id | bigint | NO | | FK -> client_packages.id |
+| coach_profile_id | bigint | NO | | FK -> coach_profiles.id |
+| client_profile_id | bigint | NO | | FK -> client_profiles.id |
+| created_at | timestamp | NO | now() | |
+| updated_at | timestamp | NO | now() | |
+| last_message_id | bigint | YES | | FK -> package_messages.id |
+| last_message_at | timestamp | YES | | |
+| client_last_read_message_id | bigint | YES | | read watermark |
+| coach_last_read_message_id | bigint | YES | | read watermark |
+
+UNIQUE `uq_pkg_conv_package_coach (client_package_id, coach_profile_id)` — one per
+purchase and coach; the coach is stored because a gym can reassign a package's
+coach, which starts a new conversation and leaves the old one read-only.
+Indexes `(coach_profile_id, last_message_at DESC)`, `(client_profile_id, last_message_at DESC)`.
+
+### package_messages
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| id | bigint | NO | serial | PK |
+| conversation_id | bigint | NO | | FK -> package_conversations.id |
+| sender_user_id | bigint | NO | | FK -> users.id (always the session) |
+| sender_role | varchar(10) | NO | | CHECK CLIENT / COACH |
+| message_type | varchar(10) | NO | 'TEXT' | CHECK TEXT (widen for attachments) |
+| content | varchar(2000) | NO | | CHECK not blank |
+| created_at | timestamp | NO | now() | |
+
+Append-only. Indexes `(conversation_id, id DESC)` (history pages, unread counts),
+`(sender_user_id)`.
 
 ---
 

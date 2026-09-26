@@ -45,6 +45,16 @@ public class Notification {
     @Column(name = "params_json", columnDefinition = "TEXT")
     private String paramsJson;
 
+    /** What this notification is about, when there is one thing to open —
+     *  e.g. "CONVERSATION" + a package_conversations id. Lets the bell link
+     *  to it, and lets that thing mark its own notifications read. Null on
+     *  everything older and on notifications with nowhere to go. */
+    @Column(name = "ref_type", length = 30)
+    private String refType;
+
+    @Column(name = "ref_id")
+    private Long refId;
+
     @Column(name = "is_read", nullable = false)
     @Builder.Default
     private Boolean isRead = false;

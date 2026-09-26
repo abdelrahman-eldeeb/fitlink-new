@@ -28,6 +28,7 @@ public class NotificationServiceImpl implements NotificationService {
     private static final int MAX_TITLE = 150;
 
     private final NotificationRepository notificationRepository;
+    private final com.example.fitlink.common.realtime.LiveEventHub liveEventHub;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
@@ -40,7 +41,17 @@ public class NotificationServiceImpl implements NotificationService {
     @Transactional
     public void notify(Long userId, String subject, String message,
                        String messageKey, Map<String, String> params) {
-        log.info("[NOTIFICATION -> user {}] {}: {}", userId, subject, message);
+        notify(userId, subject, message, messageKey, params, null, null);
+    }
+
+    @Override
+    @Transactional
+    public void notify(Long userId, String subject, String message,
+                       String messageKey, Map<String, String> params, String refType, Long refId) {
+        // A notification about a conversation carries a private message's
+        // opening words; those stay out of the logs.
+        if (refType == null) log.info("[NOTIFICATION -> user {}] {}: {}", userId, subject, message);
+        else log.info("[NOTIFICATION -> user {}] {} ({} {})", userId, messageKey, refType, refId);
         if (userId == null) return;
 
         notificationRepository.save(Notification.builder()
@@ -49,7 +60,14 @@ public class NotificationServiceImpl implements NotificationService {
                 .body(truncate(message, MAX_BODY))
                 .messageKey(messageKey)
                 .paramsJson(serialize(params, messageKey))
+                .refType(refType)
+                .refId(refId)
                 .build());
+        // Lights the bell now rather than on the next poll — once the
+        // transaction that raised it commits, never for one that rolls back.
+        // Only a nudge: the app fetches the inbox itself, over the ordinary
+        // owner-checked endpoint.
+        liveEventHub.publishAfterCommit(userId, "notification", Map.of("refType", refType == null ? "" : refType));
     }
 
     /**
@@ -79,8 +97,12 @@ public class NotificationServiceImpl implements NotificationService {
         }
     }
 
+    /** Cut on a character boundary, never inside a surrogate pair. */
     private String truncate(String value, int max) {
         if (value == null) return "";
-        return value.length() <= max ? value : value.substring(0, max - 1) + "…";
+        if (value.length() <= max) return value;
+        int end = max - 1;
+        if (Character.isHighSurrogate(value.charAt(end - 1))) end--;
+        return value.substring(0, end) + "…";
     }
 }
