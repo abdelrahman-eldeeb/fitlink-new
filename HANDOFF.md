@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-26** — **start at the START HERE block (open item 6: WHOOP, §0.0000000000000, paused before code), then §0.000000000000** (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
+updated **2026-09-26 night** — **start at the START HERE block, then §0.00000000000000** (home-page banners EN/AR, pushed), §0.0000000000000 (WHOOP, open, paused before code), §0.000000000000 (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -14,82 +14,111 @@ updated **2026-09-26** — **start at the START HERE block (open item 6: WHOOP, 
 
 ---
 
-## ▶ START HERE — state at 2026-09-26 end of day (read this block, then only what your task needs)
+## ▶ START HERE — state at 2026-09-26 night (read this block, then only what your task needs)
 
-**Everything is committed and pushed; both working trees clean.** Backend code
-`a8a05bc` + this handoff commit (branch `backend`), frontend `00db87f` (branch `frontend`, repo
-`/Users/deeebb/fitlink--frontend`). Graphs updated + merged at those commits
-(`graphify-out/merged-graph.json`, 9978 nodes). CI baseline
-`baseline_2026_09_26.sql` (94 tables, through phase_bv). Last feature: package
-messaging + live push (Feature 6, §0.000000000000), checked signed in.
+**Everything is committed and pushed; both working trees clean.** Backend
+`12052f3` (banners) + handoff commits (branch `backend`), frontend `0efea20`
+(branch `frontend`, repo `/Users/deeebb/fitlink--frontend`). Graphs updated +
+merged after that (`graphify-out/merged-graph.json`, 10167 nodes). CI baseline
+`baseline_2026_09_26.sql` (**95 tables, through phase_bw**). Last feature:
+home-page banners with English/Arabic versions (§0.00000000000000), checked
+signed in as admin.
+
+**How the owner wants to work (their pasted operating prompt, 2026-09-26):**
+existing app, never restart or redesign it; understand → smallest safe change
+→ targeted tests → verify → stop. **0 specialist agents by default**, 1 when it
+clearly helps, max 2 (Product Owner / UI-UX / Security / Optimization /
+Marketing — Security only for auth/money/QR/entitlement/admin changes,
+Optimization only with evidence, Marketing only when asked). No speculative
+refactors or audits; document out-of-scope findings instead of fixing them.
+The comprehensive audit is already done (`PRODUCTION_READINESS_REPORT.md`,
+`PROJECT_ARCHITECTURE.md`) — do not redo it unless asked. Ask the owner only
+for real product decisions (e.g. the banners' audience was asked, and changed
+the brief).
 
 **Where the product is:** clients pay **by card or FitLink Tokens only** (cash
 gone, My Credit not spendable). Card is still the **mock** provider everywhere.
-Providers are paid **EGP**: every purchase — card or Tokens — records a HELD
-payment / membership fee with the coach/gym split; that is the provider's
-pending balance, and admin settles it in Admin → QR codes → Send money (per-share
-send, hold, override "Pay now", Send to client, history in `payout_events`,
-ledger in `financial_transactions`). Detail: §0.00000000000 → §0.00000000.
-**Messaging:** a client and the coach of a package purchase message each other
-(`package_conversations` / `package_messages`), writable only while the package
-is live, history always readable; every message notifies the other side and the
-bell opens that thread. **Live push** for messages and every notification over
-SSE (`LiveEventHub`, `GET /api/events/stream`, fetch + bearer header, after
-commit, closed on session revocation). Detail: §0.000000000000.
-
-**Newest (2026-09-26 evening): home-page banners with EN/AR versions,
-phase_bw — committed and pushed (backend 12052f3, frontend 0efea20).** Detail:
+Providers are paid **EGP**: every purchase records a HELD payment / membership
+fee with the coach/gym split; admin settles it in Admin → QR codes → Send money
+(per-share send, hold, override "Pay now", Send to client, `payout_events`,
+ledger `financial_transactions`). Detail: §0.00000000000 → §0.00000000.
+**Messaging:** client ↔ coach per package purchase, writable while the package
+is live; **live push** over SSE (`LiveEventHub`, `GET /api/events/stream`).
+Detail: §0.000000000000. **Banners:** admin-managed 2.6:1 carousel on the
+client, coach and gym home pages — each role sees only its own, and only the
+banners in the app's language (EN/AR, the owner writes the Arabic ones);
+ACTIVE + optional start/end window + target still open; real DELETE; images as
+data URLs in the row (no R2). Admin → Banners (Dashboard link). Detail:
 §0.00000000000000.
 
 **Open items (owner's):**
 1. **Paymob** — only `MockPaymentProvider` exists (readiness blocker B2; needs a
    merchant account + sandbox keys). Token purchases are refused in prod until then.
 2. **Reversing a payout already sent** — not built.
-3. **Arabic not yet seen signed in** on the client Token screens (strings complete).
+3. **Not yet seen signed in:** Arabic on the client Token screens; banners on
+   real client / coach / gym home pages (incl. the Arabic switch swapping them),
+   banner ↑/↓ reorder and edit. **`deeebb` banner 1 "[Test] Home Coaching"**
+   (CLIENT, EN, live) is left for the owner to see on a client home — delete it
+   from Admin → Banners afterwards.
 4. Readiness blockers B7 (email), B8 (legal/consent), FL-09 (deployment — last,
    by owner decision §0.0000). `PRODUCTION_READINESS_REPORT.md`: 🔴 not ready
-   (its header block is still the 2026-09-18 re-issue — refresh when a
-   readiness item changes).
+   (header still the 2026-09-18 re-issue — refresh when a readiness item changes).
 5. Messaging limits: live push + message rate limit are **in-memory, per
-   instance** (a second backend needs Postgres LISTEN/NOTIFY or Redis behind
-   `LiveEventHub.publish`); the production proxy must not buffer
-   `/api/events/stream` (FL-09); no admin moderation of messages. Two "[Test]"
-   messages sit in `deeebb` conversation 1 (owner's client ↔ Ahmed Tamer).
-6. **WHOOP integration — OPEN FEATURE, NOT STARTED IN CODE.** Planned and
-   owner decisions taken; paused by the owner on 2026-09-26 while they register
-   the WHOOP developer app. Everything needed to resume is in §0.0000000000000.
+   instance**; the production proxy must not buffer `/api/events/stream`
+   (FL-09); no admin moderation of messages. Two "[Test]" messages sit in
+   `deeebb` conversation 1 (owner's client ↔ Ahmed Tamer).
+6. **WHOOP integration — OPEN FEATURE, NOT STARTED IN CODE.** Owner decisions
+   taken; paused while they register the WHOOP developer app. Ask which
+   redirect URL they registered. Everything to resume is in §0.0000000000000.
+7. Banner decisions left open: in Arabic the text sits on the right over the
+   photo (photo not mirrored — the owner supplies Arabic photos); no
+   drag-and-drop ordering (↑/↓); no carousel auto-advance.
 
 **Run it:** Postgres.app on **5434** (start by hand after a reboot); backend on
-8080 (owner runs it from IntelliJ); Vite on 5173. Maven with **JDK 21**:
-`JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home ./mvnw -o -Pit verify`.
-Last results (2026-09-26): 481 unit, 542 IT green (1 pre-existing skip);
-frontend `tsc`, `vite build`, `npm test` 33/33; call surface 447 triples, 8
-role-conditional (the test caps that list at 8 — put role-only calls in the
-role's own screen, pass a callback into shared components).
+8080 (owner runs it from IntelliJ — **restart it after backend changes**, it
+does not hot-reload); Vite on 5173. Maven with **JDK 21**:
+`JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home ./mvnw -o -Pit clean verify`.
+Single IT: `-Dit.test=BannerIT -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false`;
+several unit tests: `-Dtest='A,B'` (comma, not `+`). Last results
+(2026-09-26 night): 481 unit, 555 IT green (skips: the accepted FL-20 probe,
+plus `ClassWithoutCoachCancelledIT.guardsInsideTheWindow` which skips itself
+near midnight); frontend `tsc`, `vite build`, `npm test` 33/33; call surface
+457 triples, 8 role-conditional (the test caps that list at 8 — put role-only
+calls in the role's own screen). After adding frontend API calls run
+`npm run call-surface` (writes the backend's `frontend-call-surface.json`).
 
 **Traps:**
 - IntelliJ compiling into `target/` during a Maven run gives fake
   `ClassNotFoundException`s for app classes — `clean verify` again.
 - API JSON omits null fields — tests must treat a missing key as null.
-- New migrations → re-dump the CI baseline (`db/baseline_2026_09_26.sql`,
-  pg_dump of `fitlink_it`, never hand-patched) and raise the table count in
-  `.github/workflows/build.yml` (now 94).
+- Every Bean Validation constraint needs its own `message=` —
+  `ValidationMessageCoverageTest` fails on a bare `@NotNull`.
+- New migrations → apply to `deeebb` and `fitlink_it`, re-dump the CI baseline
+  (`db/baseline_2026_09_26.sql`: keep its hand-written 70-line header, replace
+  the body with `pg_dump -h localhost -p 5434 -d fitlink_it --schema-only
+  --no-owner --no-privileges | grep -vE '^\\(restrict|unrestrict) '`; under a
+  new date on a new day), load it into a scratch DB to count tables, and raise
+  the count in `.github/workflows/build.yml` (now 95).
 - Never load an entity before its `findByIdForUpdate` in the same transaction.
-- Claude may not type passwords: signed-in checks run in the owner's Chrome,
-  where the app's session is in localStorage (a new tab is already signed in).
-  Native `window.confirm` dialogs freeze the automation — the owner clicks them.
-  Two roles at once: one on `localhost:5173`, the other on `127.0.0.1:5173`
-  (separate localStorage). If the Chrome extension drops, `list_connected_browsers`
-  + `select_browser` reattaches.
-- ITs that open live streams must `LiveEventHub.closeAll()` after each test
-  (ids restart per test, so a stale stream would belong to the next user).
+- Images are base64 data URLs in TEXT columns (hero slides, gym covers, coach
+  photos, banners); `StorageProvider` has only an in-memory stand-in (R2 not
+  built). Validate uploads with `StoredDocumentPolicy`.
+- Claude may not type passwords: signed-in checks run in the owner's Chrome via
+  the Claude-in-Chrome extension (its own tab group; localStorage is per origin,
+  so a new tab on the same origin is signed in). Two roles at once: one on
+  `localhost:5173`, the other on `127.0.0.1:5173` — **ask which origin holds
+  which role** rather than guessing (on 2026-09-26 admin was on 127.0.0.1).
+  Native `window.confirm` freezes the automation — the owner clicks those
+  (FitLink's own `ConfirmModal` is fine). `file_upload` on a hidden input works
+  for image uploads from the scratchpad.
+- For a visual check without signing in: a temporary `zz-*.html/.tsx` harness
+  in the frontend root rendering the real component, served by the `frontend`
+  preview (Vite 5174) — delete it afterwards.
+- ITs that open live streams must `LiveEventHub.closeAll()` after each test.
 - Push backend first, frontend only after; GitHub account **abdelrahman-eldeeb**
   (`gh auth switch --user abdelrahman-eldeeb` if "Repository not found").
-
-**Working rules (owner):** fewest agents — 0 by default, 1 when it clearly
-helps, max 2; Security reviews only for money/auth/QR/entitlement changes.
-Audit first, fix only gaps, verify, stop. Update this file + the graphs after
-each change.
+- After code changes: `graphify update` the repo(s) touched, then
+  `graphify merge-graphs graphify-out/graph.json /Users/deeebb/fitlink--frontend/graphify-out/graph.json`.
 
 ---
 
