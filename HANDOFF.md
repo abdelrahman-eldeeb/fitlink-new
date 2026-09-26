@@ -14,6 +14,55 @@ updated **2026-09-26** — **start at §0.00000000000** (Token revenue audit), t
 
 ---
 
+## ▶ START HERE — state at 2026-09-26 (read this block, then only what your task needs)
+
+**Everything is committed and pushed.** Backend `23feb7b` (branch `backend`),
+frontend `d7dc459` (branch `frontend`, repo `/Users/deeebb/fitlink--frontend`).
+Both working trees clean. Graphs updated + merged 2026-09-26
+(`graphify-out/merged-graph.json`, 9792 nodes).
+
+**Where the product is:** clients pay **by card or FitLink Tokens only** (cash
+gone, My Credit not spendable). Card is still the **mock** provider everywhere.
+Providers are paid **EGP**: every purchase — card or Tokens — records a HELD
+payment / membership fee with the coach/gym split; that is the provider's
+pending balance, and admin settles it in Admin → QR codes → Send money (per-share
+send, hold, override "Pay now", Send to client, history in `payout_events`,
+ledger in `financial_transactions`). Detail: §0.00000000000 → §0.00000000.
+
+**Open items (owner's):**
+1. **Paymob** — only `MockPaymentProvider` exists (readiness blocker B2; needs a
+   merchant account + sandbox keys). Token purchases are refused in prod until then.
+2. **Reversing a payout already sent** — not built.
+3. **Arabic not yet seen signed in** on the client Token screens (strings complete).
+4. Readiness blockers B7 (email), B8 (legal/consent), FL-09 (deployment — last,
+   by owner decision §0.0000). `PRODUCTION_READINESS_REPORT.md`: 🔴 not ready.
+
+**Run it:** Postgres.app on **5434** (start by hand after a reboot); backend on
+8080 (owner runs it from IntelliJ); Vite on 5173. Maven with **JDK 21**:
+`JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home ./mvnw -o -Pit verify`.
+Last results: 481 unit, ~519 IT green; frontend `tsc`, `vite build`, `npm test` 28/28.
+
+**Traps:**
+- IntelliJ compiling into `target/` during a Maven run gives fake
+  `ClassNotFoundException`s for app classes — `clean verify` again.
+- API JSON omits null fields — tests must treat a missing key as null.
+- New migrations → re-dump the CI baseline (`db/baseline_2026_09_25.sql`,
+  pg_dump of `fitlink_it`, never hand-patched) and raise the table count in
+  `.github/workflows/build.yml` (now 92).
+- Never load an entity before its `findByIdForUpdate` in the same transaction.
+- Claude may not type passwords: signed-in checks run in the owner's Chrome,
+  where the app's session is in localStorage (a new tab is already signed in).
+  Native `window.confirm` dialogs freeze the automation — the owner clicks them.
+- Push backend first, frontend only after; GitHub account **abdelrahman-eldeeb**
+  (`gh auth switch --user abdelrahman-eldeeb` if "Repository not found").
+
+**Working rules (owner):** fewest agents — 0 by default, 1 when it clearly
+helps, max 2; Security reviews only for money/auth/QR/entitlement changes.
+Audit first, fix only gaps, verify, stop. Update this file + the graphs after
+each change.
+
+---
+
 ## 0.00000000000 2026-09-26 — Token purchase + provider revenue audit — committed and pushed 2026-09-26
 
 Owner brief "Token purchase + Token revenue settlement — audit and gap-fix".
