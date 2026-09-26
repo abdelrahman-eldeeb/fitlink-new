@@ -20,6 +20,69 @@
  {
   "role": "ADMIN",
   "method": "GET",
+  "path": "/api/admin/banners",
+  "href": false,
+  "screen": "pages/admin/Banners.tsx",
+  "definedIn": "pages/admin/Banners.tsx",
+  "via": "bannersApi.adminList"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/banners",
+  "href": false,
+  "screen": "pages/admin/Banners.tsx",
+  "definedIn": "pages/admin/Banners.tsx",
+  "via": "bannersApi.create"
+ },
+ {
+  "role": "ADMIN",
+  "method": "DELETE",
+  "path": "/api/admin/banners/1",
+  "href": false,
+  "screen": "pages/admin/Banners.tsx",
+  "definedIn": "pages/admin/Banners.tsx",
+  "via": "bannersApi.remove"
+ },
+ {
+  "role": "ADMIN",
+  "method": "PATCH",
+  "path": "/api/admin/banners/1",
+  "href": false,
+  "screen": "pages/admin/Banners.tsx",
+  "definedIn": "pages/admin/Banners.tsx",
+  "via": "bannersApi.update"
+ },
+ {
+  "role": "ADMIN",
+  "method": "PATCH",
+  "path": "/api/admin/banners/1/status",
+  "href": false,
+  "screen": "pages/admin/Banners.tsx",
+  "definedIn": "pages/admin/Banners.tsx",
+  "via": "bannersApi.setStatus"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/banners/reorder",
+  "href": false,
+  "screen": "pages/admin/Banners.tsx",
+  "definedIn": "pages/admin/Banners.tsx",
+  "via": "bannersApi.reorder"
+ },
+ {
+  "role": "ADMIN",
+  "method": "GET",
+  "path": "/api/admin/banners/targets",
+  "href": false,
+  "screen": "pages/admin/Banners.tsx",
+  "definedIn": "pages/admin/Banners.tsx",
+  "via": "bannersApi.targets"
+ },
+ {
+  "role": "ADMIN",
+  "method": "GET",
   "path": "/api/admin/bookings/1",
   "href": false,
   "screen": "pages/admin/Bookings.tsx",
@@ -925,6 +988,15 @@
   "screen": "pages/client/Profile.tsx",
   "definedIn": "components/ActiveSessions.tsx",
   "via": "authApi.sessions"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/banners/home",
+  "href": false,
+  "screen": "pages/client/Home.tsx",
+  "definedIn": "components/HomeBanners.tsx",
+  "via": "bannersApi.home"
  },
  {
   "role": "CLIENT",
@@ -2083,6 +2155,15 @@
  {
   "role": "COACH",
   "method": "GET",
+  "path": "/api/banners/home",
+  "href": false,
+  "screen": "pages/coach/Home.tsx",
+  "definedIn": "components/HomeBanners.tsx",
+  "via": "bannersApi.home"
+ },
+ {
+  "role": "COACH",
+  "method": "GET",
   "path": "/api/bookings/1",
   "href": false,
   "screen": "pages/coach/BookingWorkoutPlan.tsx",
@@ -3171,6 +3252,15 @@
   "screen": "pages/gym/Profile.tsx",
   "definedIn": "components/ActiveSessions.tsx",
   "via": "authApi.sessions"
+ },
+ {
+  "role": "GYM_MANAGER",
+  "method": "GET",
+  "path": "/api/banners/home",
+  "href": false,
+  "screen": "pages/gym/Home.tsx",
+  "definedIn": "components/HomeBanners.tsx",
+  "via": "bannersApi.home"
  },
  {
   "role": "GYM_MANAGER",

@@ -37,6 +37,10 @@ bell opens that thread. **Live push** for messages and every notification over
 SSE (`LiveEventHub`, `GET /api/events/stream`, fetch + bearer header, after
 commit, closed on session revocation). Detail: §0.000000000000.
 
+**Newest (2026-09-26 evening): home-page banners with EN/AR versions,
+phase_bw — committed and pushed.** Detail:
+§0.00000000000000.
+
 **Open items (owner's):**
 1. **Paymob** — only `MockPaymentProvider` exists (readiness blocker B2; needs a
    merchant account + sandbox keys). Token purchases are refused in prod until then.
@@ -88,6 +92,84 @@ Audit first, fix only gaps, verify, stop. Update this file + the graphs after
 each change.
 
 ---
+
+## 0.00000000000000 2026-09-26 (evening) — home-page banners (phase_bw) — committed and pushed
+
+Owner brief "FitLink banner management system", with one owner decision that
+overrides the brief's Coach/Gym/Class categories: **banners are per home page —
+client, coach and gym each have their own, nobody sees another role's.**
+
+**Backend** (`banner/`): `banners` table (phase_bw, applied to `deeebb` and
+`fitlink_it`), one row per banner, `audience` CLIENT|COACH|GYM, `display_order`
+per audience, `status` ACTIVE|INACTIVE, optional `starts_at`/`ends_at` (Cairo
+wall time), `destination_type` (`BannerDestination`, each belongs to one
+audience; NONE = no button) + `destination_id` for COACH_PROFILE / GYM_PROFILE /
+CLASS_DETAILS (no FK — three tables; checked on write, and a banner whose
+coach/gym/class is no longer open to clients is hidden on read, batched one
+query per kind). Image = base64 data URL in the row like hero slides / gym
+covers (no object store; validated by `StoredDocumentPolicy` + must be
+`data:image/`). **Delete is a real DELETE** (image goes with the row);
+INACTIVE is the reversible one.
+- `GET /api/banners/home` (ANY signed-in; audience = the session's role, admin
+  gets `[]`) — only ACTIVE, inside the window, target open, by display_order.
+- `/api/admin/banners` (admin only): GET `?audience=`, POST, PATCH `/{id}`
+  (null image = keep), PATCH `/{id}/status`, POST `/reorder` (must list exactly
+  that audience's ids, else 400 "reload"), DELETE `/{id}`, GET `/targets`
+  (picker: approved + unsuspended coaches/gyms, upcoming active classes).
+  Admin rows carry `visibility` LIVE|SCHEDULED|EXPIRED|INACTIVE|TARGET_UNAVAILABLE.
+
+**Frontend:** `components/BannerCard.tsx` (card + carousel, shared by the three
+homes and the admin preview — one implementation), `components/HomeBanners.tsx`
+(renders nothing when empty or on error), `lib/bannerDestinations.ts` (the only
+destination → route map), `pages/admin/Banners.tsx` (tabs per home page, list
+with the real card as thumbnail, edit/activate/deactivate/↑↓/delete with a
+"Delete permanently" ConfirmModal; form as a history-state sub-view with the
+unsaved-changes guard, live preview, photo check 1.7–3.6 ratio ≥ 780px wide,
+entity picker). Card: 2.6 : 1, type sized in `cqw` (container units) to the
+reference screenshot's proportions; title 1 line + description 2 lines,
+ellipsis. Placed under the greeting on client Home, above the scan card on
+coach/gym Home. i18n `banners.*` (aria labels only — banner text is whatever
+admin types, in one language).
+
+**Verified:** `BannerIT` 12 (three audiences independent, response shape,
+inactive/future/expired hidden, suspended target hidden, edit keeps / replaces
+image, toggle, independent reorder + stale list refused, delete gone from DB
+and APIs + 404 after, non-admin 403 on every write and list, all six client
+destinations incl. class → gymId, validation incl. forged image signature 409).
+Full `-Pit clean verify` 481 unit / 554 IT green (1 old skip). Frontend `tsc`,
+`vite build`, `npm test` 33/33, call surface regenerated (457 triples, 8
+role-conditional). Baseline re-dumped in place (`baseline_2026_09_26.sql`,
+now through phase_bw, 95 tables, loads clean); `build.yml` asserts 95. Backend
+booted on 8081 against `deeebb`: schema validates, new routes 401 anonymous.
+Card rendered from the real component (temporary harness, deleted) at 390px,
+320px, dark, RTL, 0/1/3 banners, long text, dot navigation.
+**Signed-in check 2026-09-26 (owner's Chrome, admin on 127.0.0.1:5173, after an
+IntelliJ restart):** created an English client banner (live preview matched the
+reference), created an Arabic client banner (RTL fields + RTL preview, coach
+picker → Ahmed Tamer, row "A coach's profile · Ahmed Tamer"), Deactivate →
+Inactive and kept, Delete → "Delete permanently" dialog → row gone from
+`deeebb`. **Left in `deeebb`: banner 1 "[Test] Home Coaching"** (CLIENT, EN,
+live) for the owner to see on a client home, then delete. **Not seen signed
+in:** ↑/↓ reorder, edit, the carousel on real client/coach/gym home pages, and
+the Arabic switch swapping banners on a real home page (all covered by
+BannerIT + the component harness).
+
+**Language (owner, same evening):** the owner writes the Arabic banners
+themselves. Every banner has `language` EN|AR (column added to phase_bw — it
+was never committed, so the file was amended; it also carries an idempotent
+`ADD COLUMN IF NOT EXISTS` for the local DBs that ran the first cut).
+`GET /api/banners/home?lang=<i18n.language>` returns only that language
+(`ar…` → AR, anything else → EN); `HomeBanners` refetches when the app's
+language switches. Order is per audience AND language; reorder takes
+`language`; changing a banner's language moves it to the end of the other
+list. Admin → Banners has an English/Arabic switch under the home-page tabs,
+a Language field in the form, and Arabic banners preview right-to-left.
+`BannerIT` now 13 (language separation, `ar-EG`, per-language reorder, move
+between languages, `FR` refused). Baseline re-dumped again (95 tables).
+
+**Open / decisions for the owner:** in Arabic the text sits on the right, over the photo's usual
+subject side (the photo is not mirrored); no drag-and-drop ordering (↑/↓
+arrows); no auto-advance on the carousel.
 
 ## 0.0000000000000 2026-09-26 — WHOOP integration — OPEN, paused before any code
 

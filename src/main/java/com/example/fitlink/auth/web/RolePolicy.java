@@ -355,6 +355,11 @@ public final class RolePolicy {
             // be told; buying is under the client's own /tokens path.
             rule("GET /api/tokens/store", ANY),
             rule("GET /api/hero-slides", ANY),
+            // Home-page banners (phase_bw). Every role has a home page; the
+            // controller picks the audience from the session, never the
+            // request, so this cannot be used to read another role's banners.
+            // Writing them is /api/admin/banners/** — ADMIN_ONLY above.
+            rule("GET /api/banners/home", ANY),
             // The welcome slideshow is the platform's, not any one gym's, and
             // the only screen that edits it is admin's. This said GYM until
             // 2026-09-12, which let every gym manager replace the artwork every

@@ -2,12 +2,12 @@
 -- FitLink — complete baseline schema.
 --
 -- Snapshot of the local integration database (localhost:5434/fitlink_it) taken
--- 2026-09-26, at which point every migration through phase_bv had been
+-- 2026-09-26, at which point every migration through phase_bw had been
 -- applied (the last ones: phase_bo booking lifecycle, phase_bp class
 -- lifecycle, phase_bq external bookings, phase_br financial_transactions,
 -- phase_bs package_session_used_at + package_visits, phase_bt payout holds +
--- payout_events, phase_bu FitLink Tokens, phase_bv package messaging).
--- Re-dumped the day phase_bv was added. Structure only, so the Token store has no packages and token_settings
+-- payout_events, phase_bu FitLink Tokens, phase_bv package messaging, phase_bw banners).
+-- Re-dumped the day phase_bv was added, and again the same day for phase_bw. Structure only, so the Token store has no packages and token_settings
 -- no row on a fresh database: admin adds packages, and the Token value falls
 -- back to fitlink.tokens.default-value-egp (100) until admin sets one. Structure only — no
 -- rows. fitlink_it was diffed against the dev database (deeebb) first and
@@ -15,7 +15,7 @@
 --
 -- It replaces baseline_2026_09_25.sql (through phase_bu), which replaced
 -- baseline_2026_08_30.sql. This one is a straight pg_dump, not
--- amended by hand. It creates 94 tables; CI asserts the count after
+-- amended by hand. It creates 95 tables; CI asserts the count after
 -- loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
@@ -227,6 +227,53 @@ CREATE SEQUENCE public.availability_slots_id_seq
 --
 
 ALTER SEQUENCE public.availability_slots_id_seq OWNED BY public.availability_slots.id;
+
+
+--
+-- Name: banners; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.banners (
+    id bigint NOT NULL,
+    audience character varying(10) NOT NULL,
+    title character varying(80) NOT NULL,
+    description character varying(200),
+    image text NOT NULL,
+    cta_text character varying(30),
+    destination_type character varying(30) NOT NULL,
+    destination_id bigint,
+    display_order integer NOT NULL,
+    status character varying(10) NOT NULL,
+    starts_at timestamp without time zone,
+    ends_at timestamp without time zone,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    language character varying(2) DEFAULT 'EN'::character varying NOT NULL,
+    CONSTRAINT chk_banners_audience CHECK (((audience)::text = ANY ((ARRAY['CLIENT'::character varying, 'COACH'::character varying, 'GYM'::character varying])::text[]))),
+    CONSTRAINT chk_banners_language CHECK (((language)::text = ANY ((ARRAY['EN'::character varying, 'AR'::character varying])::text[]))),
+    CONSTRAINT chk_banners_order CHECK ((display_order >= 1)),
+    CONSTRAINT chk_banners_status CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'INACTIVE'::character varying])::text[]))),
+    CONSTRAINT chk_banners_window CHECK (((starts_at IS NULL) OR (ends_at IS NULL) OR (ends_at >= starts_at)))
+);
+
+
+--
+-- Name: banners_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.banners_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: banners_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.banners_id_seq OWNED BY public.banners.id;
 
 
 --
@@ -3591,6 +3638,13 @@ ALTER TABLE ONLY public.availability_slots ALTER COLUMN id SET DEFAULT nextval('
 
 
 --
+-- Name: banners id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.banners ALTER COLUMN id SET DEFAULT nextval('public.banners_id_seq'::regclass);
+
+
+--
 -- Name: booking_status_changes id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -4194,6 +4248,14 @@ ALTER TABLE ONLY public.auth_sessions
 
 ALTER TABLE ONLY public.availability_slots
     ADD CONSTRAINT availability_slots_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: banners banners_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.banners
+    ADD CONSTRAINT banners_pkey PRIMARY KEY (id);
 
 
 --
@@ -5157,6 +5219,13 @@ CREATE INDEX idx_availability_slots_coach_date ON public.availability_slots USIN
 --
 
 CREATE INDEX idx_availability_slots_is_booked ON public.availability_slots USING btree (is_booked);
+
+
+--
+-- Name: idx_banners_audience_lang_order; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_banners_audience_lang_order ON public.banners USING btree (audience, language, status, display_order);
 
 
 --
