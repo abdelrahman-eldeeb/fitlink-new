@@ -17,8 +17,8 @@ updated **2026-09-26** — **start at §0.000000000000** (package messaging + li
 ## ▶ START HERE — state at 2026-09-26 (read this block, then only what your task needs)
 
 **Everything is committed and pushed.** Package messaging + live push
-(Feature 6, phase_bv, §0.000000000000): backend `1d4ba76`, frontend `18e1052`.
-Both working trees clean. Graphs updated + merged 2026-09-26 after messaging
+(Feature 6, phase_bv, §0.000000000000): backend `1d4ba76`, frontend `18e1052` + `00db87f` (signed-in fixes).
+Both working trees clean; checked signed in. Graphs updated + merged 2026-09-26 after messaging
 (`graphify-out/merged-graph.json`, 9978 nodes). CI baseline is now
 `baseline_2026_09_26.sql` (94 tables).
 
@@ -120,9 +120,17 @@ loaded into a scratch DB = 94 tables, schema equal to `fitlink_it` apart from
 pg_dump's equivalent CHECK/partial-index reprints; `build.yml` asserts 94.
 Migration applied to `deeebb` and `fitlink_it`.
 
-**Not verified:** live delivery and the screens signed in (owner's Chrome; the dev backend on 8080
-needs a restart from IntelliJ to have the new endpoints) — client: My Packages →
-Message coach → send; coach: bell → tap → same thread, reply; Arabic/RTL; dark mode.
+**Signed-in check 2026-09-26 (owner's Chrome, client abdelrahmaneldeeb10 ↔ coach
+Ahmed Tamer, package "Idempotency Check", conversation 1 — two "[Test]" messages
+left in `deeebb`):** live push both ways (client → coach instant, coach →
+client < 2 s, fallback poll is 30 s); "New message" toast + bell entry; tapping it
+opens `/client/messages/1`; read state settles (both watermarks at the last
+message, both notifications read); Message buttons only on live packages;
+Arabic/RTL. Two fixes from it, frontend `00db87f`: own bubbles / send / unread
+badge were white on light cyan in dark mode (now `bg-brand-fill text-on-fill`),
+and English text in the Arabic UI lost its bracket order (message `dir="auto"`,
+inbox preview `unicode-bidi: plaintext`). Trick for two roles at once: client on
+`localhost:5173`, coach on `127.0.0.1:5173` — separate localStorage.
 
 **Live push (owner, same day: "messages should arrive by live push at the
 instant they're sent"):** `common/realtime/LiveEventHub` + `GET /api/events/stream`
