@@ -715,7 +715,12 @@
       "tryDifferent": "جرّب اسمًا أو مدينة مختلفة.",
       "classType": "نوع الحصص المتاحة",
       "anyClassType": "أي نوع حصص",
-      "noGyms": "لا توجد جيمات"
+      "noGyms": "لا توجد جيمات",
+      "leaderboard": {
+        "topCoaches": "أفضل ١٠ مدربين",
+        "topGyms": "أفضل ١٠ جيمات",
+        "rank": "#{{rank}}"
+      }
     },
     "confirmBooking": {
       "missingDetails": "بيانات الحجز ناقصة — ارجع واختر موعدًا من جديد.",

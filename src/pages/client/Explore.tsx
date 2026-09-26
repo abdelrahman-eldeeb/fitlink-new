@@ -10,6 +10,7 @@ import { VerifiedBadge } from '../../components/VerifiedBadge'
 import { SkeletonList } from '../../components/Skeleton'
 import { VenueImage } from '../../components/VenueImage'
 import { VenueCard } from '../../components/VenueCard'
+import { Leaderboard } from '../../components/Leaderboard'
 import { useAuth } from '../../context/AuthContext'
 import { coachesApi } from '../../api/coaches'
 import { gymsApi } from '../../api/gyms'
@@ -17,6 +18,7 @@ import { schedulesApi } from '../../api/schedules'
 import { specialtiesApi } from '../../api/specialties'
 import { sessionCountOptionsApi } from '../../api/sessionCountOptions'
 import { sessionTypesApi } from '../../api/sessionTypes'
+import { leaderboardsApi, type LeaderboardsResponse } from '../../api/leaderboards'
 import type { CoachProfileResponse, GymResponse, Specialty, SessionCountOption, SessionTypeResponse } from '../../types'
 
 type Tab = 'coaches' | 'gyms'
@@ -131,8 +133,13 @@ export function ClientExplore() {
   const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
   const [loadingCoaches, setLoadingCoaches] = useState(false)
 
+  // Top coaches / top gyms. Until the server switches them on it answers
+  // enabled: false and nothing renders — Explore looks exactly as before.
+  const [leaderboards, setLeaderboards] = useState<LeaderboardsResponse | null>(null)
+
   // Load specialties + session-count options + gym class types once for the Refine controls
   useEffect(() => {
+    leaderboardsApi.get().then(setLeaderboards).catch(() => { /* no boards is a fine Explore */ })
     specialtiesApi.listActive().then(setSpecialties).catch(() => {})
     sessionCountOptionsApi.listActive().then(setSessionCountOptions).catch(() => {})
     sessionTypesApi.listActive('GYM').then(setGymClassTypes).catch(() => {})
@@ -237,6 +244,14 @@ export function ClientExplore() {
           aria-label={t(tab === 'coaches' ? 'client.explore.coachNamePlaceholder' : 'client.explore.gymNamePlaceholder')}
           className="w-full h-11 px-4 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand"
         />
+
+        {tab === 'coaches' && leaderboards?.enabled && (
+          <Leaderboard kind="coaches" entries={leaderboards.coaches} />
+        )}
+
+        {tab === 'gyms' && leaderboards?.enabled && (
+          <Leaderboard kind="gyms" entries={leaderboards.gyms} />
+        )}
 
         {tab === 'coaches' && profileId && (
           <div>

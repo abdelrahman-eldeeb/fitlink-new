@@ -675,7 +675,12 @@
       "tryDifferent": "Try a different name or city.",
       "classType": "Type of classes offered",
       "anyClassType": "Any class type",
-      "noGyms": "No gyms found"
+      "noGyms": "No gyms found",
+      "leaderboard": {
+        "topCoaches": "Top 10 coaches",
+        "topGyms": "Top 10 gyms",
+        "rank": "#{{rank}}"
+      }
     },
     "confirmBooking": {
       "missingDetails": "Missing booking details — go back and pick a slot again.",
