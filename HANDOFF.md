@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-26** — **start at the START HERE block, then §0.000000000000** (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
+updated **2026-09-26** — **start at the START HERE block (open item 6: WHOOP, §0.0000000000000, paused before code), then §0.000000000000** (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -51,6 +51,9 @@ commit, closed on session revocation). Detail: §0.000000000000.
    `LiveEventHub.publish`); the production proxy must not buffer
    `/api/events/stream` (FL-09); no admin moderation of messages. Two "[Test]"
    messages sit in `deeebb` conversation 1 (owner's client ↔ Ahmed Tamer).
+6. **WHOOP integration — OPEN FEATURE, NOT STARTED IN CODE.** Planned and
+   owner decisions taken; paused by the owner on 2026-09-26 while they register
+   the WHOOP developer app. Everything needed to resume is in §0.0000000000000.
 
 **Run it:** Postgres.app on **5434** (start by hand after a reboot); backend on
 8080 (owner runs it from IntelliJ); Vite on 5173. Maven with **JDK 21**:
@@ -83,6 +86,92 @@ role's own screen, pass a callback into shared components).
 helps, max 2; Security reviews only for money/auth/QR/entitlement changes.
 Audit first, fix only gaps, verify, stop. Update this file + the graphs after
 each change.
+
+---
+
+## 0.0000000000000 2026-09-26 — WHOOP integration — OPEN, paused before any code
+
+Owner brief "FITLINK — WHOOP INTEGRATION" (connect WHOOP → store recovery /
+sleep / strain / HRV / RHR → FitLink readiness interpretation → coach view +
+session planning). **No code, migration or config has been written.** Paused by
+the owner while they do the manual WHOOP registration.
+
+**Owner decisions (2026-09-26):**
+1. Reversing the earlier "no wearables" decision (javadoc on
+   `FitnessProviderType`) is **intended** — update that comment when WHOOP lands.
+2. On disconnect, **delete** the client's stored WHOOP records (not kept).
+3. A coach sees WHOOP data **only while they share a live package** with the
+   client (same liveness rule as `PackageMessagingService.closedReason`), plus a
+   client-side sharing switch. No 1:1-booking coaches. Admin sees connection
+   health only, never the health numbers.
+
+**Manual steps (owner) — status:**
+- In progress: app at https://developer-dashboard.whoop.com (team → Create App).
+  Scopes: `read:recovery read:cycles read:sleep read:workout read:profile offline`
+  (`read:profile` only for the WHOOP user id that webhooks are keyed by; no
+  `read:body_measurement`).
+- **No domain needed yet.** Privacy-policy field: leave blank if it saves (only
+  approval needs it); else a free hosted page (GitHub Pages / public Notion) —
+  never a fake URL. The real policy is blocker B8.
+- Redirect URL: try `http://localhost:8080/api/fitness/whoop/callback`; if the
+  dashboard rejects http/localhost, use a stable free HTTPS tunnel (ngrok free
+  static domain) `https://<name>.ngrok-free.app/api/fitness/whoop/callback`, and
+  then set `fitlink.backend.base-url` in `application-local.properties` to that
+  tunnel origin (must match exactly). **Ask the owner which URL was registered.**
+- Webhook URL (optional at first, needs public HTTPS): `…/api/fitness/whoop/webhook`,
+  model version **v2**.
+- The owner pastes the keys themselves into gitignored
+  `application-local.properties` as `fitlink.fitness.whoop.client-id` /
+  `fitlink.fitness.whoop.client-secret` (Claude adds the empty lines; never
+  handles the values). Prod: `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET` (FL-09).
+- Sandbox tier = max **10** connected WHOOP members until WHOOP approves
+  (approval needs privacy-policy URL, one tested member, brand-guideline compliance).
+
+**WHOOP facts (verified from developer.whoop.com, 2026-09-26):** auth
+`https://api.prod.whoop.com/oauth/oauth2/auth`, token `…/oauth/oauth2/token`;
+`state` ≥ 8 chars; refresh token only with `offline`; access token ~1 h;
+**refresh tokens rotate** (old one dies on use — refresh must be serialized per
+connection); revoke `DELETE /v2/user/access`. Data (v2): `/v2/recovery`,
+`/v2/activity/sleep`, `/v2/cycle` (strain), `/v2/activity/workout`,
+`/v2/user/profile/basic`; paging `limit` ≤ 25, `start`, `end`, `nextToken`.
+429 on rate limit, no published numbers. Webhooks: events
+`recovery|sleep|workout.updated|deleted`, body `{user_id, id, type, trace_id}`;
+verify `X-WHOOP-Signature` = base64(HMAC-SHA256(client secret,
+`X-WHOOP-Signature-Timestamp` + raw body)); answer 2xx within ~1 s, work async;
+WHOOP retries 5× over ~1 h; dedupe on `trace_id`.
+
+**Code plan (build on the existing `fitness` module, not a parallel system):**
+1. `WHOOP` in `FitnessProviderType`, a `WhoopProvider` on
+   `AbstractOAuth2FitnessProvider` (reuses `oauth_states`, encrypted tokens,
+   `/api/fitness/{provider}/connect|callback|DELETE`); rotating-refresh handled
+   under a row lock; disconnect revokes at WHOOP then deletes data (decision 2);
+   refuses cleanly when keys are blank.
+2. Migration: provider-neutral daily recovery / sleep / strain tables, UNIQUE
+   (client, provider, external id) for idempotent upserts; sync cursor + status
+   on the connection; webhook-event table for `trace_id` dedupe; nothing on
+   `users`. Re-dump the CI baseline + raise the table count.
+3. Sync: initial backfill, scheduled incremental, rate-limited manual refresh;
+   429 / timeout / expired / partial handling.
+4. Webhook endpoint: public, signature + timestamp window checked, deduped,
+   fast 2xx then async fetch; handles `.deleted`.
+5. Readiness engine: normalized daily readiness + guidance (rest / low /
+   moderate / high / hard), thresholds in admin settings, decision-support
+   wording only, never medical.
+6. Coach access per decision 3, 404 for everyone else (RolePolicy +
+   OwnershipGuard + service re-check, like messaging).
+7. Notifications via `NotificationService`: client connected / authorization
+   expired / repeated sync failure; no coach notifications for metric changes.
+8. Frontend (en + ar): WHOOP card in client Profile (connect, status, last sync
+   + freshness, disconnect, sharing switch, what is shared); client readiness
+   dashboard with 7/14/30-day trends; coach client readiness panel; a readiness
+   strip where the coach plans workouts (find that screen in `workout` first);
+   follow WHOOP brand guidelines.
+9. Tests: OAuth, tokens never in responses/logs, duplicates, webhook signature,
+   incremental sync, disconnect, IDOR (other coach / other client / gym / admin).
+10. Docs + this file + graphs. Agents: **one targeted Security review** (tokens,
+    health data, public webhook, coach access); no others.
+Build against a simulated WHOOP first; real data needs the owner's keys and a
+real WHOOP account checked in the owner's Chrome.
 
 ---
 
