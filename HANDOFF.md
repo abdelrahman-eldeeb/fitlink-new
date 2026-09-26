@@ -19,11 +19,11 @@ updated **2026-09-26 night** — **start at the START HERE block, then §0.00000
 **Everything is committed and pushed; both working trees clean.** Latest:
 Explore leaderboards (phase_bx, §0.000000000000000) — backend `a9cb46b`,
 frontend `cc11183`; 96-table baseline; 488 unit / 570 IT green, frontend
-36/36. Restart the IntelliJ backend to serve `/api/explore/leaderboards`. Backend
-`12052f3` (banners) + handoff commits (branch `backend`), frontend `0efea20`
-(branch `frontend`, repo `/Users/deeebb/fitlink--frontend`). Graphs updated +
-merged after that (`graphify-out/merged-graph.json`, 10167 nodes). CI baseline
-`baseline_2026_09_26.sql` (**95 tables, through phase_bw**). Last feature:
+36/36. Restart the IntelliJ backend to serve `/api/explore/leaderboards`.
+Branches: `backend` (this repo) and `frontend` (repo
+`/Users/deeebb/fitlink--frontend`). Graphs updated + merged after the push
+(`graphify-out/merged-graph.json`, 10274 nodes). CI baseline
+`baseline_2026_09_26.sql` (**96 tables, through phase_bx**). Previous feature:
 home-page banners with English/Arabic versions (§0.00000000000000), checked
 signed in as admin.
 
@@ -52,7 +52,11 @@ client, coach and gym home pages — each role sees only its own, and only the
 banners in the app's language (EN/AR, the owner writes the Arabic ones);
 ACTIVE + optional start/end window + target still open; real DELETE; images as
 data URLs in the row (no R2). Admin → Banners (Dashboard link). Detail:
-§0.00000000000000.
+§0.00000000000000. **Leaderboards:** Top 10 coaches (Coaches tab) / Top 10
+gyms (Gyms tab) on client Explore, collapsed dropdowns, ranked on 90-day
+performance, never money; hidden until 10 coaches each have 10,000 EGP
+credited earnings, then latched on (`leaderboard_state`). Detail:
+§0.000000000000000.
 
 **Open items (owner's):**
 1. **Paymob** — only `MockPaymentProvider` exists (readiness blocker B2; needs a
@@ -76,6 +80,13 @@ data URLs in the row (no R2). Admin → Banners (Dashboard link). Detail:
 7. Banner decisions left open: in Arabic the text sits on the right over the
    photo (photo not mirrored — the owner supplies Arabic photos); no
    drag-and-drop ordering (↑/↓); no carousel auto-advance.
+8. **Leaderboards — not seen live:** `deeebb` has 6 coaches, so the boards are
+   hidden there (correct pre-activation state). To see them:
+   `INSERT INTO leaderboard_state VALUES (1, now());` in `deeebb`, restart
+   the backend, open Explore as a client; delete the row after. Owner
+   decisions left open: score weights are defaults (`fitlink.leaderboard.*`),
+   no admin screen / off-switch (delete the row), ranks show "#4" not Arabic
+   digits, gym score ignores affiliated coaches' sessions.
 
 **Run it:** Postgres.app on **5434** (start by hand after a reboot); backend on
 8080 (owner runs it from IntelliJ — **restart it after backend changes**, it
@@ -83,10 +94,10 @@ does not hot-reload); Vite on 5173. Maven with **JDK 21**:
 `JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home ./mvnw -o -Pit clean verify`.
 Single IT: `-Dit.test=BannerIT -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false`;
 several unit tests: `-Dtest='A,B'` (comma, not `+`). Last results
-(2026-09-26 night): 481 unit, 555 IT green (skips: the accepted FL-20 probe,
+(2026-09-26 night, after phase_bx): 488 unit, 570 IT green (skips: the accepted FL-20 probe,
 plus `ClassWithoutCoachCancelledIT.guardsInsideTheWindow` which skips itself
-near midnight); frontend `tsc`, `vite build`, `npm test` 33/33; call surface
-457 triples, 8 role-conditional (the test caps that list at 8 — put role-only
+near midnight); frontend `tsc`, `vite build`, `npm test` 36/36; call surface
+458 triples, 8 role-conditional (the test caps that list at 8 — put role-only
 calls in the role's own screen). After adding frontend API calls run
 `npm run call-surface` (writes the backend's `frontend-call-surface.json`).
 
@@ -101,7 +112,7 @@ calls in the role's own screen). After adding frontend API calls run
   the body with `pg_dump -h localhost -p 5434 -d fitlink_it --schema-only
   --no-owner --no-privileges | grep -vE '^\\(restrict|unrestrict) '`; under a
   new date on a new day), load it into a scratch DB to count tables, and raise
-  the count in `.github/workflows/build.yml` (now 95).
+  the count in `.github/workflows/build.yml` (now 96).
 - Never load an entity before its `findByIdForUpdate` in the same transaction.
 - Images are base64 data URLs in TEXT columns (hero slides, gym covers, coach
   photos, banners); `StorageProvider` has only an in-memory stand-in (R2 not
