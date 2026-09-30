@@ -104,6 +104,34 @@
             <artifactId>sentry-spring-boot-starter-jakarta</artifactId>
             <version>7.18.0</version>
         </dependency>
+        <!-- Cloudflare R2 object storage (phase_bz), through R2's S3-compatible
+             API. Only the S3 module and the JDK's own HTTP connection: the
+             default Netty and Apache (4 and 5) transports are excluded because nothing
+             here streams at a volume that needs them. -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <version>2.46.7</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>netty-nio-client</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>apache-client</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>apache5-client</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>url-connection-client</artifactId>
+            <version>2.46.7</version>
+        </dependency>
     </dependencies>
 
     <build>

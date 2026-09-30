@@ -107,8 +107,8 @@ running instance, not only in tests.
 | **No decompression-bomb defence** | Image dimensions are read from the header — PNG's IHDR, JPEG's start-of-frame segment — and capped at 12000 per side and 40 megapixels total. A PNG declaring 40000×40000 compresses to a few kilobytes and expands to about 6 GB of pixels: under the byte cap, fatal to whatever decodes it. Verified live: → 409. |
 | **Polyglots** | A file matching more than one allowed signature is refused outright. `RIFF` also now has to be followed by `WEBP`, since `RIFF` alone is equally AVI and WAV. |
 | **No proof every entry point validates** | **Solved structurally rather than by a test.** Validation moved into `@PrePersist`/`@PreUpdate` on the five entities that hold these fields, so Hibernate runs it on every insert and update. Service-level validation was correct and incomplete — it holds for the call sites that exist and says nothing about the next endpoint, admin tool or import script. Checked against the live database first: every existing row already conforms, so nothing stored becomes unsaveable. |
-| **No malware scanning** | **Still open, and cannot be closed here.** A well-formed PDF that exploits a reader is accepted, and no in-process check can tell. It needs an out-of-band scanner, which needs the object storage in §4 to scan. |
-| **Documents live in the database** | **Still open by design.** 5 MB rows in `TEXT` columns bloat backups and every `SELECT *`. Object storage is the answer and is the subject of §4. |
+| **No malware scanning** | **Still open.** A well-formed PDF that exploits a reader is accepted, and no in-process check can tell. Object storage now exists (§4a), so a scanner can be added; `files.processing_status` is where its verdict goes. |
+| **Documents live in the database** | **Closed 2026-09-30 (phase_bz).** New uploads go to Cloudflare R2; existing inline files are copied at startup. See §4a. |
 
 **A limit worth knowing.** The size filter reads the *declared* `Content-Length`.
 A chunked request declares nothing and this cannot stop one — the answer for
@@ -117,7 +117,8 @@ application does. This is defence in depth beneath that, not a replacement.
 
 ## 4. The target architecture — Cloudflare R2
 
-Not built. This is the shape to build, and the constraints that make it worth
+**Built on 2026-09-30 — see §4a for what differs.** The original design follows:
+the shape to build, and the constraints that make it worth
 building rather than extending what exists.
 
 ### Storage model
@@ -178,6 +179,72 @@ real pipeline: streaming size enforcement before the bytes are buffered;
 malware scanning between `PENDING` and `CLEAN`; and re-encoding images to strip
 EXIF, which otherwise carries the GPS coordinates of a client's progress
 photo.
+
+## 4a. What was built — phase_bz, 2026-09-30
+
+§4 is built, with the differences listed here. Code: `file/` (FilePurpose,
+StoredFile, FileStorageService, ImageMetadataStripper, InlineFileMigrator) and
+`provider/storage/` (R2StorageProvider, R2StorageConfig). Migration:
+`db/phase_bz_object_storage.sql`.
+
+**Two buckets, not one.** R2 has no per-object ACL, so PUBLIC and PRIVATE are
+separate buckets (`fitlink-dev-public` / `fitlink-dev-private` in development;
+production gets its own pair and its own token). A private object cannot be made
+public by a wrong header — it is in a bucket nothing serves.
+
+**Classification** (`FilePurpose`, repeated in `chk_files_visibility`):
+
+| Private — 15-minute signed URL | Public — permanent URL |
+|---|---|
+| Coach certificates (bytes kept after delete) | Coach profile photo |
+| Health-note PDFs | Gym cover |
+| Portfolio (transformation) photos — other people's bodies, shared on consent | Gym panoramas |
+| Penalty-appeal evidence (bytes kept after delete) | Hero slides, banners |
+
+**The API did not change shape.** Screens still send a base64 data URL in the
+JSON body; the response field that used to echo it back now holds a URL.
+Certificate and admin-document responses gained `contentType`, because the URL
+no longer says whether it is a picture or a PDF.
+
+**Differences from §4, and why:**
+- **No `storage_key` column.** The key is `<id>.<ext>`, derived from the id and
+  the verified type — nothing to store, nothing to get out of step.
+- **No `resource_type` / `resource_id`.** The link is a `*_file_id` foreign key on
+  the resource (unique, so a file belongs to one slot); `purpose` says what kind.
+- **No `GET /api/files/{id}` redirect endpoint.** The endpoint that already
+  authorises the resource (a certificate list, a health note) signs the URL while
+  building its response. A generic file endpoint would have to re-derive each
+  resource's access rule; embedding the signature reuses the rule that exists.
+  A screen opened again gets a fresh URL.
+- **`processing_status` has one value, `VALIDATED`**: passed StoredDocumentPolicy
+  and had metadata stripped. Not malware-scanned (§3).
+- **Metadata is stripped by editing bytes, not re-encoding** — no quality loss,
+  no full decode, and WebP works (Java cannot encode it). JPEG keeps only its
+  orientation; everything after end-of-image (phone motion photos, gain maps) is
+  dropped; APP2 is kept only as an ICC profile. PNG loses text/eXIf/tIME chunks;
+  WebP loses EXIF/XMP.
+- **Uploads are refused (503) when storage is not configured** rather than kept
+  somewhere that does not persist. Production refuses to boot without the six
+  R2 settings, or with an `r2.dev` public URL (rate-limited, not for production).
+
+**Newly validated on the way:** health-note PDFs, portfolio photos, penalty
+evidence and hero slides had no validation at all before this — any bytes, any
+type. All uploads now go through the same checks.
+
+**Still open after phase_bz** (from the targeted security review, 2026-09-30):
+- **Anonymous coach sign-up — rate-limited 2026-09-30.** `CoachSignupLimiter`:
+  5 successful coach sign-ups per IP per hour (429 after; failures do not count,
+  since a failed sign-up leaves no file). In memory, per instance. Still open:
+  what happens to the bytes of sign-ups that are rejected or abandoned, and the
+  chunked-body gap in §3.
+- **PDF document metadata** (author, producer, XMP) is not stripped.
+- **A `*_file_id` column is not constrained to its purpose** in the database;
+  `FileStorageService` is the only writer, so this is defence in depth only.
+- **A signed URL names the account id, private bucket and access-key id** — not
+  the secret. Inherent to S3 signing; a separate read-only signing key would hide
+  them.
+- **Inline copies are kept** as the rollback path until the owner has checked the
+  migrated files; a later phase clears the old TEXT columns.
 
 ## 5. The 360° tour
 

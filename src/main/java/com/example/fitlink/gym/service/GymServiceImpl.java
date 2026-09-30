@@ -1,6 +1,5 @@
 package com.example.fitlink.gym.service;
 
-import com.example.fitlink.common.validation.StoredUrlPolicy;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.geo.GeoPoint;
@@ -17,6 +16,7 @@ import com.example.fitlink.user.repository.UserRepository;
 import com.example.fitlink.user.service.GoogleAuthService;
 import com.example.fitlink.user.service.GoogleTokenVerifier.GoogleIdentity;
 import com.example.fitlink.user.service.RegistrationValidator;
+import com.example.fitlink.file.model.FilePurpose;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -35,6 +35,7 @@ public class GymServiceImpl implements GymService {
     private final PasswordEncoder passwordEncoder;
     private final RegistrationValidator registrationValidator;
     private final GoogleAuthService googleAuthService;
+    private final com.example.fitlink.file.service.FileStorageService files;
 
     @Override
     @Transactional
@@ -156,9 +157,11 @@ public class GymServiceImpl implements GymService {
         if (request.governorate() != null)    gym.setGovernorate(request.governorate());
         if (request.googleMapsUrl() != null)  gym.setGoogleMapsUrl(request.googleMapsUrl());
         if (request.bio() != null)            gym.setBio(request.bio());
-        if (request.coverImage() != null) {
-            StoredUrlPolicy.validate(request.coverImage(), "Cover image URL");
-            gym.setCoverImage(request.coverImage());
+        if (request.coverImage() != null
+                && !files.isUnchanged(gym.getCoverFile(), gym.getCoverImage(), request.coverImage())) {
+            gym.setCoverFile(files.replace(gym.getCoverFile(), gym.getCoverImage(),
+                    request.coverImage(), FilePurpose.GYM_COVER, gym.getManager().getId()));
+            gym.setCoverImage(null);
         }
         if (request.autoAssignCoaches() != null) gym.setAutoAssignCoaches(request.autoAssignCoaches());
         // Keep the legacy display string in step with the structured parts it
@@ -234,7 +237,7 @@ public class GymServiceImpl implements GymService {
                 gym.getGovernorate(),
                 gym.getGoogleMapsUrl(),
                 gym.getBio(),
-                gym.getCoverImage(),
+                files.urlOrInline(gym.getCoverFile(), gym.getCoverImage()),
                 gym.getApprovalStatus().name(),
                 pendingRejection,
                 gym.getAverageRating(),

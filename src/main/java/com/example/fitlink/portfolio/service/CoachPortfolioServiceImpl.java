@@ -7,6 +7,8 @@ import com.example.fitlink.portfolio.model.CoachPortfolioPhoto;
 import com.example.fitlink.portfolio.repository.CoachPortfolioPhotoRepository;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.CoachProfileRepository;
+import com.example.fitlink.file.model.FilePurpose;
+import com.example.fitlink.file.service.FileStorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +24,7 @@ class CoachPortfolioServiceImpl {
 
     private final CoachPortfolioPhotoRepository repo;
     private final CoachProfileRepository coachProfileRepository;
+    private final FileStorageService files;
 
     @Transactional(readOnly = true)
     List<PortfolioPhotoResponse> list(Long coachProfileId) {
@@ -36,7 +39,9 @@ class CoachPortfolioServiceImpl {
         CoachProfile coach = coachProfileRepository.findById(coachProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + coachProfileId));
         return toResponse(repo.save(CoachPortfolioPhoto.builder()
-                .coach(coach).imageData(request.imageData()).caption(request.caption())
+                .coach(coach)
+                .imageFile(files.store(request.imageData(), FilePurpose.PORTFOLIO_PHOTO, coach.getUser().getId()))
+                .caption(request.caption())
                 .consentConfirmed(true).build()));
     }
 
@@ -46,14 +51,19 @@ class CoachPortfolioServiceImpl {
                 .orElseThrow(() -> new ResourceNotFoundException("Photo not found: " + photoId));
         if (!photo.getCoach().getId().equals(coachProfileId))
             throw new ResourceNotFoundException("Photo does not belong to this coach.");
+        // Removing a photo is how consent is withdrawn, so the bytes go too.
+        files.discard(photo.getImageFile());
         repo.delete(photo);
     }
 
     PortfolioPhotoResponse toResponse(CoachPortfolioPhoto p) {
-        return new PortfolioPhotoResponse(p.getId(), p.getCoach().getId(), p.getImageData(), p.getCaption());
+        return new PortfolioPhotoResponse(p.getId(), p.getCoach().getId(),
+                files.urlOrInline(p.getImageFile(), p.getImageData()), p.getCaption());
     }
 }
 
+/** imageData is a signed R2 URL that expires in minutes (portfolio photos are
+ *  private — see FilePurpose), or the data URL of a photo added before R2. */
 record PortfolioPhotoResponse(Long id, Long coachProfileId, String imageData, String caption) {}
 
 record CreatePortfolioPhotoRequest(String imageData, String caption, Boolean consentConfirmed) {}

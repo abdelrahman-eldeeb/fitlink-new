@@ -1,6 +1,7 @@
 package com.example.fitlink.it;
 
 import com.example.fitlink.it.support.IntegrationTestBase;
+import com.example.fitlink.it.support.TestStorage;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +28,9 @@ class BannerIT extends IntegrationTestBase {
             "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
     private static final String OTHER_PNG =
             "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private TestStorage.Recording storage;
 
     private String admin;
     private String clientToken;
@@ -133,7 +137,8 @@ class BannerIT extends IntegrationTestBase {
         Long id = created("CLIENT", "Train with a coach", "COACH_PROFILE", coach);
         JsonNode b = json(httpGet("/api/banners/home", clientToken)).get(0);
         assertThat(b.get("id").asLong()).isEqualTo(id);
-        assertThat(b.get("image").asText()).isEqualTo(PNG);
+        // A public R2 URL (phase_bz), not the data URL that was uploaded.
+        assertThat(b.get("image").asText()).startsWith(TestStorage.PUBLIC_BASE).endsWith(".png");
         assertThat(b.get("ctaText").asText()).isEqualTo("GO");
         assertThat(b.get("destinationType").asText()).isEqualTo("COACH_PROFILE");
         assertThat(b.get("destinationId").asLong()).isEqualTo(coach);
@@ -218,18 +223,50 @@ class BannerIT extends IntegrationTestBase {
     void editAndReplaceImage() {
         Long id = created("CLIENT", "Old", "COACH_LIST", null);
 
+        String originalUrl = json(httpGet("/api/admin/banners", admin)).get(0).get("image").asText();
+
         HttpReply edited = patch("/api/admin/banners/" + id, admin,
                 body("CLIENT", "New", "GYM_LIST", null, "ACTIVE", null, null, null));
         assertThat(edited.status()).as(edited.body()).isEqualTo(200);
         assertThat(json(edited).get("title").asText()).isEqualTo("New");
         assertThat(json(edited).get("destinationType").asText()).isEqualTo("GYM_LIST");
-        assertThat(json(edited).get("image").asText()).isEqualTo(PNG);
+        assertThat(json(edited).get("image").asText()).isEqualTo(originalUrl);
+
+        // The edit form sends back the URL it loaded: nothing is re-uploaded.
+        HttpReply echoed = patch("/api/admin/banners/" + id, admin,
+                body("CLIENT", "New", "GYM_LIST", null, "ACTIVE", null, null, originalUrl));
+        assertThat(echoed.status()).as(echoed.body()).isEqualTo(200);
+        assertThat(json(echoed).get("image").asText()).isEqualTo(originalUrl);
 
         HttpReply replaced = patch("/api/admin/banners/" + id, admin,
                 body("CLIENT", "New", "GYM_LIST", null, "ACTIVE", null, null, OTHER_PNG));
         assertThat(replaced.status()).as(replaced.body()).isEqualTo(200);
-        assertThat(jdbc.queryForObject("SELECT image FROM banners WHERE id = ?", String.class, id))
-                .isEqualTo(OTHER_PNG);
+        String newUrl = json(replaced).get("image").asText();
+        assertThat(newUrl).startsWith(TestStorage.PUBLIC_BASE).isNotEqualTo(originalUrl);
+        // The old picture's object is gone and its row is marked deleted.
+        assertThat(storage.objects).doesNotContainKey(originalUrl.substring(TestStorage.PUBLIC_BASE.length()))
+                .containsKey(newUrl.substring(TestStorage.PUBLIC_BASE.length()));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM files WHERE purpose = 'BANNER' "
+                + "AND deleted_at IS NOT NULL AND bytes_removed_at IS NOT NULL", Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT image FROM banners WHERE id = ?", String.class, id)).isNull();
+    }
+
+    @Test
+    @DisplayName("a banner picture must be uploaded, not linked from elsewhere")
+    void externalImageLinkRefused() {
+        Long id = created("CLIENT", "Old", "COACH_LIST", null);
+        HttpReply linked = patch("/api/admin/banners/" + id, admin,
+                body("CLIENT", "Old", "COACH_LIST", null, "ACTIVE", null, null, "https://example.com/a.png"));
+        assertThat(linked.status()).as(linked.body()).isEqualTo(400);
+    }
+
+    @Test
+    @DisplayName("deleting a banner removes its picture from storage")
+    void deleteRemovesTheObject() {
+        Long id = created("CLIENT", "Gone", "COACH_LIST", null);
+        String url = json(httpGet("/api/admin/banners", admin)).get(0).get("image").asText();
+        assertThat(delete("/api/admin/banners/" + id, admin).status()).isEqualTo(204);
+        assertThat(storage.objects).doesNotContainKey(url.substring(TestStorage.PUBLIC_BASE.length()));
     }
 
     @Test

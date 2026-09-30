@@ -32,6 +32,10 @@ Fix blockers (all four need owner action: gateway, email, legal, hosting)
 ══════════════════════════════════════
 ```
 
+**Update 2026-09-30 (not a re-audit):** file storage now exists (Cloudflare R2, phase_bz) — FL-39 is
+partly fixed, and uploads that had no validation (health-note PDFs, portfolio photos, penalty evidence,
+hero slides) are now validated. Status, counts and percentage below are unchanged from 2026-09-18.
+
 **Re-issued 2026-09-18, after remediation round 1** (uncommitted working tree on top of backend `8e8af1b` /
 frontend `a6972fa`). The initial audit's text is kept below for the record; this section and the header
 are the current state.
@@ -437,8 +441,8 @@ Severity after cross-review. Source IDs point into the agent reports.
 | FL-35 | MEDIUM | PRE-LAUNCH | No metrics/alerts; audit trail is log lines | Lead |
 | FL-36 | MEDIUM | POST-LAUNCH | 87 of 92 list endpoints unpaginated | Lead |
 | FL-37 | MEDIUM | PRE-LAUNCH | Online sessions sold with no meeting link — add or hide for v1 | MKT-012 |
-| FL-38 | MEDIUM | POST-LAUNCH | No map/nearby; gym/coach promo codes admin-only; 360 tours blocked | PO, UX-025, MKT-015 |
-| FL-39 | MEDIUM | PRE-LAUNCH | Certificates approved as links — no file storage | HANDOFF §0.2 |
+| FL-38 | MEDIUM | POST-LAUNCH | No map/nearby; gym/coach promo codes admin-only; 360 tours blocked. **2026-09-30:** map/nearby built (phase_by); tours no longer blocked on storage (phase_bz) but still untested | PO, UX-025, MKT-015 |
+| FL-39 | MEDIUM | PRE-LAUNCH | Certificates approved as links — no file storage. **Storage built 2026-09-30 (phase_bz, Cloudflare R2, FILE_SECURITY §4a).** Coach sign-up now capped at 5 per IP per hour. Still open: malware scanning, production bucket pair + custom domain, bytes of rejected/abandoned sign-ups | HANDOFF §0.2, FILE_SECURITY §4a |
 | FL-40 | LOW | POST-LAUNCH | Negative class price; non-affiliated coach on class | SEC-008 |
 | FL-41 | LOW | PRE-LAUNCH | Old DB password in (private) git history — confirm not reused, rotate | SEC-010 |
 | FL-42 | LOW | PRE-LAUNCH | Penalty appeal filed under body-supplied user id | SEC-013 |

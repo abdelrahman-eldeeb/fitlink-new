@@ -28,6 +28,7 @@ import java.util.stream.Collectors;
 class LeaderboardQueries {
 
     private final JdbcTemplate jdbc;
+    private final com.example.fitlink.file.service.FileStorageService files;
 
     // ── activation ───────────────────────────────────────────────────────────
 
@@ -201,19 +202,31 @@ class LeaderboardQueries {
     /** Public card fields for the ranked coaches only: name and photo. */
     Map<Long, Card> coachCards(Collection<Long> ids) {
         return cards("""
-                SELECT c.id, u.full_name AS name, c.photo_image AS image
+                SELECT c.id, u.full_name AS name, c.photo_image AS image,
+                       f.id AS file_id, f.content_type AS file_type
                   FROM coach_profiles c JOIN users u ON u.id = c.user_id
+                  LEFT JOIN files f ON f.id = c.photo_file_id
                  WHERE c.id = ANY (?)
                 """, ids);
     }
 
     /** Public card fields for the ranked gyms only: business name and cover. */
     Map<Long, Card> gymCards(Collection<Long> ids) {
-        return cards("SELECT g.id, g.business_name AS name, g.cover_image AS image FROM gyms g WHERE g.id = ANY (?)",
-                ids);
+        return cards("""
+                SELECT g.id, g.business_name AS name, g.cover_image AS image,
+                       f.id AS file_id, f.content_type AS file_type
+                  FROM gyms g LEFT JOIN files f ON f.id = g.cover_file_id
+                 WHERE g.id = ANY (?)
+                """, ids);
     }
 
     record Card(String name, String image) {}
+
+    /** The R2 picture when there is one (both are public), else the pre-R2 inline value. */
+    private String image(java.sql.ResultSet rs) throws java.sql.SQLException {
+        java.util.UUID fileId = rs.getObject("file_id", java.util.UUID.class);
+        return fileId != null ? files.publicUrl(fileId, rs.getString("file_type")) : rs.getString("image");
+    }
 
     private Map<Long, Card> cards(String sql, Collection<Long> ids) {
         if (ids.isEmpty()) return Map.of();
@@ -221,7 +234,7 @@ class LeaderboardQueries {
                     var ps = con.prepareStatement(sql);
                     ps.setArray(1, con.createArrayOf("bigint", ids.toArray()));
                     return ps;
-                }, (rs, i) -> Map.entry(rs.getLong("id"), new Card(rs.getString("name"), rs.getString("image"))))
+                }, (rs, i) -> Map.entry(rs.getLong("id"), new Card(rs.getString("name"), image(rs))))
                 .stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 }

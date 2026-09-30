@@ -33,6 +33,12 @@ public class PenaltyAppeal {
     @Column(name = "evidence", columnDefinition = "text")
     private String evidence;
 
+    /** The file in R2 (phase_bz). When set it wins over {@link #evidence}, which
+     *  only still holds a value for rows created before R2. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "evidence_file_id")
+    private com.example.fitlink.file.model.StoredFile evidenceFile;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     @Builder.Default

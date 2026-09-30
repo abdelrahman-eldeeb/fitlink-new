@@ -1,7 +1,8 @@
 package com.example.fitlink.certification.service;
 
 import jakarta.validation.Valid;
-import com.example.fitlink.common.validation.StoredDocumentPolicy;
+import com.example.fitlink.file.model.FilePurpose;
+import com.example.fitlink.file.service.FileStorageService;
 import com.example.fitlink.certification.model.CoachCertification;
 import com.example.fitlink.certification.repository.CoachCertificationRepository;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
@@ -20,6 +21,7 @@ import java.util.List;
 class CoachCertificationServiceImpl {
 
     private final CoachCertificationRepository repo;
+    private final FileStorageService files;
 
     @Transactional(readOnly = true)
     List<CertificationResponse> list(Long coachProfileId, boolean approvedOnly) {
@@ -32,7 +34,8 @@ class CoachCertificationServiceImpl {
     @Transactional
     CertificationResponse add(Long coachProfileId, CreateCertificationRequest req, CoachProfile coach) {
         return toResponse(repo.save(CoachCertification.builder()
-                .coach(coach).title(req.title()).pdfData(CertificationDocuments.validated(req.pdfData()))
+                .coach(coach).title(req.title())
+                .documentFile(files.store(req.pdfData(), FilePurpose.COACH_CERTIFICATE, coach.getUser().getId()))
                 .kind(normalizeKind(req.kind())).status("PENDING").build()));
     }
 
@@ -50,12 +53,17 @@ class CoachCertificationServiceImpl {
                 .orElseThrow(() -> new ResourceNotFoundException("Certification not found: " + certId));
         if (!cert.getCoach().getId().equals(coachProfileId))
             throw new ResourceNotFoundException("Certification does not belong to this coach.");
+        // Soft-deletes the file row; a certificate's bytes are kept as the
+        // record an approval may have rested on (FilePurpose.keepsBytes).
+        files.discard(cert.getDocumentFile());
         repo.delete(cert);
     }
 
     CertificationResponse toResponse(CoachCertification c) {
         return new CertificationResponse(c.getId(), c.getCoach().getId(), c.getTitle(), c.getKind(),
-                c.getStatus(), c.getRejectionReason(), c.getUploadedAt().toString(), c.getPdfData());
+                c.getStatus(), c.getRejectionReason(), c.getUploadedAt().toString(),
+                files.urlOrInline(c.getDocumentFile(), c.getPdfData()),
+                FileStorageService.contentTypeOf(c.getDocumentFile(), c.getPdfData()));
     }
 }
 
@@ -65,19 +73,15 @@ record CertificationResponse(
         String kind,
         String status,
         String rejectionReason, String uploadedAt,
-        String pdfData   // full data URL — PDF or image
+        /** Where to load the document: a signed R2 URL that expires in minutes,
+         *  or the inline data URL of a certificate uploaded before R2. */
+        String pdfData,
+        /** application/pdf, image/png, image/jpeg or image/webp — the URL no
+         *  longer says which, and the screens show images and PDFs differently. */
+        String contentType
 ) {}
 
 record CreateCertificationRequest(String title, String pdfData, String kind) {}
-
-/** Size, declared type, and the file's own signature — see StoredDocumentPolicy. */
-final class CertificationDocuments {
-    private CertificationDocuments() {}
-    static String validated(String pdfData) {
-        StoredDocumentPolicy.validate(pdfData, "Certification");
-        return pdfData;
-    }
-}
 
 @RestController
 @RequestMapping("/api/coaches/{coachProfileId}/certifications")

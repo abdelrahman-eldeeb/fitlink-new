@@ -53,7 +53,7 @@ import java.util.function.Supplier;
 // context rather than two.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("it")
-@Import({NoBackgroundJobs.class, Fixtures.class})
+@Import({NoBackgroundJobs.class, Fixtures.class, TestStorage.class})
 public abstract class IntegrationTestBase {
 
     /** The only catalog this suite may touch. See {@link #assertThrowawayDatabase}. */
@@ -64,6 +64,7 @@ public abstract class IntegrationTestBase {
 
     @Autowired protected JdbcTemplate jdbc;
     @Autowired protected Fixtures fixtures;
+    @Autowired private com.example.fitlink.auth.service.CoachSignupLimiter coachSignupLimiter;
     @Autowired private PlatformTransactionManager transactionManager;
 
     /**
@@ -76,6 +77,9 @@ public abstract class IntegrationTestBase {
     @BeforeEach
     void resetDatabase() {
         assertThrowawayDatabase();
+        // Every request here comes from 127.0.0.1; a sign-up cap left over from
+        // another test would make this one fail for a reason it cannot see.
+        coachSignupLimiter.reset();
         jdbc.execute("""
                 DO $$
                 DECLARE stmt text;

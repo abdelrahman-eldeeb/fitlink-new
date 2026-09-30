@@ -4,7 +4,6 @@ import com.example.fitlink.common.geo.GeoPoint;
 import com.example.fitlink.common.geo.LocationRequest;
 import com.example.fitlink.common.geo.NearbyQuery;
 import com.example.fitlink.common.geo.ProviderLocations;
-import com.example.fitlink.common.validation.StoredUrlPolicy;
 import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
@@ -29,6 +28,7 @@ import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.model.CoachProfile;
 import com.example.fitlink.user.repository.ClientProfileRepository;
 import com.example.fitlink.user.repository.CoachProfileRepository;
+import com.example.fitlink.file.model.FilePurpose;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,6 +59,7 @@ public class CoachServiceImpl implements CoachService {
     private final CoachSessionPricingRepository coachSessionPricingRepository;
     private final GymSessionPricingRepository gymSessionPricingRepository;
     private final SessionPricingResolver      sessionPricing;
+    private final com.example.fitlink.file.service.FileStorageService files;
 
     @Override
     @Transactional(readOnly = true)
@@ -140,9 +141,11 @@ public class CoachServiceImpl implements CoachService {
         // Null-guarded unlike the fields above: the photo is uploaded from its
         // own control, so the profile form's save must not wipe it by omitting
         // it from the payload.
-        if (request.photoImage() != null) {
-            StoredUrlPolicy.validate(request.photoImage(), "Photo URL");
-            coach.setPhotoImage(request.photoImage());
+        if (request.photoImage() != null
+                && !files.isUnchanged(coach.getPhotoFile(), coach.getPhotoImage(), request.photoImage())) {
+            coach.setPhotoFile(files.replace(coach.getPhotoFile(), coach.getPhotoImage(),
+                    request.photoImage(), FilePurpose.COACH_PHOTO, coach.getUser().getId()));
+            coach.setPhotoImage(null);
         }
 
         // Replace-all, and only when the caller sent a list — the photo-upload
@@ -441,7 +444,7 @@ public class CoachServiceImpl implements CoachService {
                 coach.getUser().getId(),
                 coach.getUser().getFullName(),
                 coach.getBio(),
-                coach.getPhotoImage(),
+                files.urlOrInline(coach.getPhotoFile(), coach.getPhotoImage()),
                 coach.getExperienceYears(),
                 trainingHistoryRepository.findByCoachId(coach.getId()).stream()
                         .map(CoachServiceImpl::toHistoryEntry).toList(),

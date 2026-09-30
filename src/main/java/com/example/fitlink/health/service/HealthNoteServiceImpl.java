@@ -10,6 +10,9 @@ import com.example.fitlink.health.model.NoteType;
 import com.example.fitlink.health.repository.HealthNoteRepository;
 import com.example.fitlink.user.model.ClientProfile;
 import com.example.fitlink.user.repository.ClientProfileRepository;
+import com.example.fitlink.file.model.FilePurpose;
+import com.example.fitlink.file.model.StoredFile;
+import com.example.fitlink.file.service.FileStorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +28,7 @@ public class HealthNoteServiceImpl implements HealthNoteService {
 
     private final HealthNoteRepository healthNoteRepository;
     private final ClientProfileRepository clientProfileRepository;
+    private final FileStorageService files;
 
     @Override
     @Transactional
@@ -43,7 +47,7 @@ public class HealthNoteServiceImpl implements HealthNoteService {
                 .client(client)
                 .noteType(noteType)
                 .description(request.description())
-                .pdfAttachment(request.pdfAttachment())
+                .pdfFile(storePdf(request.pdfAttachment(), client))
                 .build());
 
         return toResponse(note);
@@ -57,11 +61,25 @@ public class HealthNoteServiceImpl implements HealthNoteService {
                 .toList();
     }
 
+    /**
+     * The screen sends the PDF as bare base64 rather than a data URL. It was
+     * stored exactly as sent — no size cap, no check that it was a PDF at all.
+     * It now goes through the same validation as every other upload.
+     */
+    private StoredFile storePdf(String pdfAttachment, ClientProfile client) {
+        if (pdfAttachment == null || pdfAttachment.isBlank()) return null;
+        String dataUrl = pdfAttachment.startsWith("data:")
+                ? pdfAttachment
+                : "data:application/pdf;base64," + pdfAttachment;
+        return files.store(dataUrl, FilePurpose.HEALTH_NOTE_PDF, client.getUser().getId());
+    }
+
     private HealthNoteResponse toResponse(HealthNote note) {
+        boolean hasPdf = note.getPdfFile() != null || note.getPdfAttachment() != null;
         return new HealthNoteResponse(
                 note.getId(), note.getNoteType().name(), note.getDescription(),
-                note.getPdfAttachment(),
-                note.getPdfAttachment() != null ? note.getPdfStatus() : null,
+                files.urlOrInline(note.getPdfFile(), note.getPdfAttachment()),
+                hasPdf ? note.getPdfStatus() : null,
                 note.getPdfRejection(),
                 note.getRecordedAt());
     }

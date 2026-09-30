@@ -3,7 +3,7 @@ package com.example.fitlink.provider.storage;
 import java.time.Duration;
 
 /**
- * Object storage — Cloudflare R2, when it exists.
+ * Object storage — Cloudflare R2 ({@code R2StorageProvider}).
  *
  * <p>The target architecture is already designed in
  * {@code FILE_SECURITY.md} §4 and this interface is shaped to it rather than
@@ -19,8 +19,9 @@ import java.time.Duration;
  *       way to prevent it is to make it unsayable.</li>
  *   <li><b>Private reads are short-lived signatures, issued after an
  *       authorization check.</b> {@link #signedUrl} takes a duration and has no
- *       "permanent" option. The frontend never receives R2 credentials, a
- *       bucket name, or a URL that outlives the decision that granted it.</li>
+ *       "permanent" option. The frontend never receives the secret key or a
+ *       URL that outlives the decision that granted it. (A signed URL
+ *       does name the bucket and the access-key id; neither grants access.)</li>
  *   <li><b>Visibility is a parameter of the write, not a property discovered
  *       later.</b> Anything not explicitly public is private.</li>
  * </ol>
@@ -29,10 +30,10 @@ import java.time.Duration;
  * returns credentials. Neither has a legitimate caller in this application, and
  * both are how a private bucket stops being private.
  *
- * <p>The {@code files} table that FILE_SECURITY §4 describes is <em>not</em>
- * built and is not this interface's business: this moves bytes, and the
- * database row that records what they are, who owns them and whether they have
- * been scanned belongs to the phase that builds uploads.
+ * <p>The {@code files} table that FILE_SECURITY §4 describes is not this
+ * interface's business: this moves bytes, and the row that records what they
+ * are and who owns them is {@code StoredFile}, written by
+ * {@code FileStorageService} — the only caller of this interface.
  */
 public interface StorageProvider {
 
@@ -52,12 +53,21 @@ public interface StorageProvider {
      *                    bytes' own signature by {@code StoredDocumentPolicy}
      *                    — this does not re-check it and must not be trusted to
      * @param content     the bytes
-     * @param visibility  explicit; there is no default, by design
+     * @param visibility  explicit; there is no default, by design. On R2 it
+     *                    picks the bucket: R2 has no per-object ACL, so public
+     *                    and private live in two buckets rather than one.
      */
     void put(String storageKey, String contentType, byte[] content, Visibility visibility);
 
     /**
-     * A URL that works for {@code ttl} and then stops.
+     * The permanent address of a {@link Visibility#PUBLIC} object. Computed,
+     * not looked up — nothing to authorise, so nothing to check.
+     */
+    String publicUrl(String storageKey);
+
+    /**
+     * A URL to a {@link Visibility#PRIVATE} object that works for {@code ttl}
+     * and then stops.
      *
      * <p>Call this <em>after</em> deciding the caller may have the file, never
      * before: the signature is the grant, so issuing one is the authorization
@@ -69,9 +79,8 @@ public interface StorageProvider {
     String signedUrl(String storageKey, Duration ttl);
 
     /** Reads an object back. For server-side work — scanning, re-encoding —
-     *  never for streaming a file to a browser, which is what signed URLs are
-     *  for. */
-    byte[] get(String storageKey);
+     *  never for streaming a file to a browser, which is what URLs are for. */
+    byte[] get(String storageKey, Visibility visibility);
 
     /**
      * Removes an object.
@@ -81,7 +90,7 @@ public interface StorageProvider {
      * approval decision must not vanish from the record. This method is the
      * hard removal of bytes, which is a separate and rarer act.
      */
-    void delete(String storageKey);
+    void delete(String storageKey, Visibility visibility);
 
     class StorageException extends RuntimeException {
         public StorageException(String message, Throwable cause) {

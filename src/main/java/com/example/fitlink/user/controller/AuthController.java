@@ -37,6 +37,7 @@ public class AuthController {
     private final GoogleAuthService googleAuthService;
     private final SessionIssuer sessionIssuer;
     private final LoginRateLimiter loginRateLimiter;
+    private final com.example.fitlink.auth.service.CoachSignupLimiter coachSignupLimiter;
     private final AuditLog auditLog;
 
     /** US-01a. @Valid @RequestBody deserializes the incoming JSON into a
@@ -57,10 +58,14 @@ public class AuthController {
     @PostMapping("/register/coach")
     public ResponseEntity<AuthenticatedResponse> registerCoach(
             @Valid @RequestBody RegisterCoachRequest request, HttpServletRequest http) {
+        // Anonymous, and it uploads certificates R2 keeps: capped per address.
+        String ip = com.example.fitlink.auth.web.SessionController.clientIp(http);
+        coachSignupLimiter.check(ip);
+        UserResponse coach = authService.registerCoach(request);
+        coachSignupLimiter.recordSuccess(ip);
         // A coach signs in immediately even though their profile is PENDING —
         // they need a session in order to see that it is pending.
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(sessionIssuer.issue(authService.registerCoach(request), http));
+        return ResponseEntity.status(HttpStatus.CREATED).body(sessionIssuer.issue(coach, http));
     }
 
     /**

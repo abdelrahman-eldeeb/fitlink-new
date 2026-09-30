@@ -59,7 +59,7 @@ public final class HealthDtos {
             @NotBlank(message = "Choose whether this is an injury or a medical note.") String noteType,
             @NotBlank(message = "Describe the note.")
             @Size(max = 2000, message = "A note can be at most 2,000 characters.") String description,
-            String pdfAttachment  // optional base64-encoded PDF; bounded by StoredDocumentPolicy
+            String pdfAttachment  // optional PDF, base64 or a data URL; validated and stored in R2
     ) {
     }
 
@@ -67,6 +67,8 @@ public final class HealthDtos {
             Long id,
             String noteType,
             String description,
+            /** A signed R2 URL that expires in minutes — or, for a note written
+             *  before R2, the PDF as bare base64. */
             String pdfAttachment,
             /** null if no PDF was uploaded; PENDING/APPROVED/REJECTED otherwise */
             String pdfStatus,

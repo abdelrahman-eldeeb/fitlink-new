@@ -23,6 +23,7 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
 
     private final CoachProfileRepository coachProfileRepository;
     private final GymRepository          gymRepository;
+    private final com.example.fitlink.file.service.FileStorageService files;
     private final com.example.fitlink.common.notification.NotificationService notificationService;
 
     @Override @Transactional(readOnly = true)
@@ -125,7 +126,7 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
 
         return new CoachProfileResponse(
                 c.getId(), c.getUser().getId(), c.getUser().getFullName(), c.getBio(),
-                c.getPhotoImage(),
+                files.urlOrInline(c.getPhotoFile(), c.getPhotoImage()),
                 c.getExperienceYears(),
                 // Admin approval screens don't render the history, so the extra
                 // per-coach query isn't worth paying for on a list endpoint.
@@ -154,7 +155,7 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
                 && Boolean.FALSE.equals(g.getRejectionSeen())) ? g.getRejectionReason() : null;
         return new GymResponse(g.getId(), g.getBusinessName(), g.getBuildingNumber(),
                 g.getStreetName(), g.getArea(), g.getAddress(), g.getCity(),
-                g.getGovernorate(), g.getGoogleMapsUrl(), g.getBio(), g.getCoverImage(),
+                g.getGovernorate(), g.getGoogleMapsUrl(), g.getBio(), files.urlOrInline(g.getCoverFile(), g.getCoverImage()),
                 g.getApprovalStatus().name(),
                 pendingRejection, g.getAverageRating(), g.getRatingCount(), g.getAutoAssignCoaches(),
                 g.getLatitude(), g.getLongitude(), null);

@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The stand-in until R2 exists.
+ * The stand-in when R2 is not configured.
  *
  * <p>It keeps bytes in a map, which is exactly as durable as it sounds: a
  * restart loses everything. That is not a defect to fix here — it is what makes
@@ -46,12 +46,17 @@ public class InMemoryStorageProvider implements StorageProvider {
     }
 
     @Override
+    public String publicUrl(String storageKey) {
+        return "memory://unconfigured-storage/" + storageKey;
+    }
+
+    @Override
     public String signedUrl(String storageKey, Duration ttl) {
         return "memory://unconfigured-storage/" + storageKey + "?ttlSeconds=" + ttl.toSeconds();
     }
 
     @Override
-    public byte[] get(String storageKey) {
+    public byte[] get(String storageKey, Visibility visibility) {
         Stored stored = objects.get(storageKey);
         if (stored == null) {
             throw new StorageException("No object under " + storageKey, null);
@@ -60,7 +65,7 @@ public class InMemoryStorageProvider implements StorageProvider {
     }
 
     @Override
-    public void delete(String storageKey) {
+    public void delete(String storageKey, Visibility visibility) {
         objects.remove(storageKey);
     }
 }

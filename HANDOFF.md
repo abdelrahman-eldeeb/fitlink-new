@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-30** — **start at the START HERE block, then §0.0000000000000000** (location-aware discovery + Explore maps, pushed), §0.000000000000000 (Explore leaderboards, pushed), §0.00000000000000 (home-page banners EN/AR, pushed), §0.0000000000000 (WHOOP, open, paused before code), §0.000000000000 (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
+updated **2026-09-30** — **start at the START HERE block, then §0.00000000000000000** (R2 object storage, NOT committed), §0.0000000000000000 (location-aware discovery + Explore maps, pushed), §0.000000000000000 (Explore leaderboards, pushed), §0.00000000000000 (home-page banners EN/AR, pushed), §0.0000000000000 (WHOOP, open, paused before code), §0.000000000000 (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -16,7 +16,17 @@ updated **2026-09-30** — **start at the START HERE block, then §0.00000000000
 
 ## ▶ START HERE — state at 2026-09-30 (read this block, then only what your task needs)
 
-**Everything is committed and pushed; both working trees clean.** Latest:
+**NEWEST, NOT COMMITTED: Cloudflare R2 object storage (phase_bz, §0.00000000000000000)** —
+backend and frontend working trees carry it; migration applied to `deeebb` and
+`fitlink_it`; CI baseline now `baseline_2026_09_30.sql` (97 tables); 509 unit (1 skip: the opt-in live R2 test) /
+591 IT green (+ opt-in live R2 test green), frontend `tsc`/build/56 tests green.
+The owner restarted the backend on 2026-09-30 and the startup copy moved all 9
+inline files in `deeebb` (4 certificates, 4 hero slides, 1 banner) into the dev
+buckets (checked: every row has a file id, public URL serves). Coach sign-up is
+now rate-limited (5 per IP per hour, `CoachSignupLimiter`) — restart again to
+serve it.
+
+Before that, everything was committed and pushed. Latest then:
 sign-up gender 500 fixed (backend only, §0.0000000000000000 "Gender 500
 fixed") — backend `58a5f56`; 496 unit / 581 IT green; graphs merged (10426 nodes). Before it:
 optional sign-up pins (gym and coach sign-up forms, §0.0000000000000000
@@ -30,8 +40,8 @@ Restart the IntelliJ backend to serve it. Before that: Explore leaderboards
 Branches: `backend` (this repo) and `frontend` (repo
 `/Users/deeebb/fitlink--frontend`). Graphs updated + merged
 (`graphify-out/merged-graph.json`, 10404 nodes). CI baseline
-`baseline_2026_09_29.sql` (**96 tables, through phase_by** — phase_by adds
-columns only). Earlier: home-page banners with English/Arabic versions
+`baseline_2026_09_30.sql` (**97 tables, through phase_bz** — phase_bz adds
+the `files` table). Earlier: home-page banners with English/Arabic versions
 (§0.00000000000000), checked signed in as admin.
 
 **How the owner wants to work (their pasted operating prompt, 2026-09-26):**
@@ -66,6 +76,13 @@ credited earnings, then latched on (`leaderboard_state`). Detail:
 §0.000000000000000.
 
 **Open items (owner's):**
+R2. **Object storage follow-ups (phase_bz, §0.00000000000000000):** (a) after
+   the backend restart, check the migrated pictures/certificates show, then a
+   later phase clears the old inline TEXT columns; (b) add a CORS rule to
+   `fitlink-dev-public` for the 360 tour viewer (JSON in that section);
+   (c) before launch: production bucket pair + its own token + a custom domain
+   on the public bucket (prod refuses `r2.dev`); (d) coach sign-up rate limit
+   DONE (5/IP/hour); still open: bytes of rejected/abandoned sign-ups.
 0. **Location feature — not yet seen signed in.** No gym or coach in `deeebb`
    has a pin yet, so no distances or map pins show until one does. As a gym:
    Profile → "Location on the map" → drop the pin → Save (same as a coach). As
@@ -124,15 +141,18 @@ calls in the role's own screen). After adding frontend API calls run
 - Every Bean Validation constraint needs its own `message=` —
   `ValidationMessageCoverageTest` fails on a bare `@NotNull`.
 - New migrations → apply to `deeebb` and `fitlink_it`, re-dump the CI baseline
-  (`db/baseline_2026_09_29.sql`: keep its hand-written 70-line header, replace
+  (`db/baseline_2026_09_30.sql`: keep its hand-written 70-line header, replace
   the body with `pg_dump -h localhost -p 5434 -d fitlink_it --schema-only
   --no-owner --no-privileges | grep -vE '^\\(restrict|unrestrict) '`; under a
   new date on a new day), load it into a scratch DB to count tables, and raise
-  the count in `.github/workflows/build.yml` (now 96).
+  the count in `.github/workflows/build.yml` (now 97).
 - Never load an entity before its `findByIdForUpdate` in the same transaction.
-- Images are base64 data URLs in TEXT columns (hero slides, gym covers, coach
-  photos, banners); `StorageProvider` has only an in-memory stand-in (R2 not
-  built). Validate uploads with `StoredDocumentPolicy`.
+- Files live in Cloudflare R2 (phase_bz). Screens still send base64 data URLs;
+  store them only through `FileStorageService.store/replace` (never set a
+  `*_file_id` yourself), and read them with `files.urlOrInline(file, inline)` —
+  inside a transaction, the `StoredFile` association is lazy. Private files come
+  back as 15-minute signed URLs, so never cache or persist a URL.
+  Without the R2 keys in `application-local.properties`, uploads get a 503.
 - Claude may not type passwords: signed-in checks run in the owner's Chrome via
   the Claude-in-Chrome extension (its own tab group; localStorage is per origin,
   so a new tab on the same origin is signed in). Two roles at once: one on
@@ -151,6 +171,68 @@ calls in the role's own screen). After adding frontend API calls run
   `graphify merge-graphs graphify-out/graph.json /Users/deeebb/fitlink--frontend/graphify-out/graph.json`.
 
 ---
+
+## 0.00000000000000000 2026-09-30 — Cloudflare R2 object storage (phase_bz) — NOT committed
+
+**What:** every uploaded file moves out of base64 TEXT columns into Cloudflare
+R2. Nine columns: certificates, health-note PDFs, portfolio photos, penalty
+evidence (PRIVATE: 15-minute signed URLs) and coach photo, gym cover, panoramas,
+hero slides, banners (PUBLIC: permanent URLs). Full design and its differences
+from the original plan: FILE_SECURITY.md §4a.
+
+**Owner decisions (2026-09-30):** all columns now; portfolio photos private;
+copy existing files into R2. Dev buckets `fitlink-dev-public` /
+`fitlink-dev-private`, public URL `https://pub-8a05335db706421ba19551b647557fbc.r2.dev`,
+keys in `application-local.properties` (dev token, bucket-scoped; the owner
+accepted that the dev keys were pasted in chat — never do that with prod).
+
+**Code:** `file/` (FilePurpose, StoredFile, FileStorageService,
+ImageMetadataStripper, InlineFileMigrator), `provider/storage/` (R2StorageProvider,
+R2StorageConfig; StorageProvider gained `publicUrl` and a visibility on get/delete),
+`db/phase_bz_object_storage.sql`, AWS SDK v2 `s3` + `url-connection-client`
+2.46.7 in the pom (Netty/Apache transports excluded). ProductionSafetyCheck
+requires the six `fitlink.storage.r2.*` settings (env `R2_*`) and refuses an
+`r2.dev` public URL. Frontend: `src/lib/storedFile.ts` (`fileSrc`, `isImageDoc`);
+certificate/admin-document viewers use the new `contentType` field; the
+health-note download link uses `fileSrc`.
+
+**API:** unchanged shape. Upload fields still take data URLs; the same fields
+now return URLs. Certificate responses and admin document detail gained
+`contentType`. A picture field accepts: a data URL (new upload, old object
+deleted after commit), its own current URL (no change — edit forms echo it), or
+blank (remove). Any other link → 400. Wrong file type for the slot → 400.
+
+**Behaviour changes worth knowing:** health-note PDFs, portfolio photos, penalty
+evidence and hero slides are now validated (they were not); photo metadata is
+stripped (GPS etc.; JPEG orientation kept); deleting a banner, portfolio photo,
+panorama or replacing a picture removes the object; certificates and penalty
+evidence keep their bytes (soft-deleted row only). A failed request deletes the
+object it uploaded.
+
+**Startup copy:** `InlineFileMigrator` runs on ApplicationReadyEvent when R2 is
+configured (`fitlink.storage.migrate-inline-files`, off in ITs): rows with an
+inline value and no file id are copied, one transaction each; failures stay
+inline and retry next start; the inline value is kept as the rollback.
+
+**Tests:** `FileStorageIT` (7), `ImageMetadataStripperTest` (10),
+ProductionSafetyCheckTest `Storage` (2), BannerIT updated (+2), frontend
+`tests/files/storedFile.test.ts` (4). ITs use `it/support/TestStorage` (recording
+fake, reports configured). Live: `./mvnw test -Dtest=R2StorageProviderLiveTest -Dr2.live=true`
+round-trips both dev buckets (green 2026-09-30).
+
+**Security review (1 targeted specialist):** fixed — WebP stripping was
+quadratic in crafted input (anonymous DoS via coach sign-up; now linear, VP8X
+must be first and single); JPEG trailers after end-of-image and non-ICC APP2
+(MPF) were kept (now dropped). Then, on the owner's go-ahead, coach sign-up
+was capped at 5 successful sign-ups per IP per hour (`CoachSignupLimiter`, 429;
+failures do not count; `LocationDiscoveryIT.coachSignUpRateLimited`).
+Documented, not fixed (FILE_SECURITY §4a): PDF metadata, file-id/purpose DB constraint,
+signed-URL names.
+
+**Manual, owner:** CORS on `fitlink-dev-public` (Settings → CORS policy) so
+the tour viewer can fetch panoramas:
+`[{"AllowedOrigins":["http://localhost:5173","http://127.0.0.1:5173","capacitor://localhost"],"AllowedMethods":["GET","HEAD"],"AllowedHeaders":["*"],"MaxAgeSeconds":3600}]`
+(add the production origin later).
 
 ## 0.0000000000000000 2026-09-29 — Location-aware discovery + Explore maps (phase_by) — committed and pushed (backend 8a48bb6, frontend 9c9e35d)
 

@@ -191,6 +191,26 @@ public class ProductionSafetyCheck implements EnvironmentPostProcessor {
                     + "Generate one with: openssl rand -base64 32");
         }
 
+        // ── file storage ───────────────────────────────────────────────────
+        // Without R2 every upload is refused, so a missing key is a broken
+        // product rather than a degraded one.
+        for (String key : List.of("account-id", "access-key-id", "secret-access-key",
+                "public-bucket", "private-bucket", "public-base-url")) {
+            if (env.getProperty("fitlink.storage.r2." + key, "").isBlank()) {
+                problems.add("fitlink.storage.r2." + key + " is unset — uploads (certificates, "
+                        + "photos, banners) would all be refused.");
+            }
+        }
+        String publicBase = env.getProperty("fitlink.storage.r2.public-base-url", "");
+        if (!publicBase.isBlank() && !publicBase.startsWith("https://")) {
+            problems.add("fitlink.storage.r2.public-base-url must be https.");
+        }
+        if (publicBase.contains(".r2.dev")) {
+            problems.add("fitlink.storage.r2.public-base-url is an r2.dev address, which "
+                    + "Cloudflare rate-limits and does not support for production. Connect a "
+                    + "custom domain to the public bucket.");
+        }
+
         if (!problems.isEmpty()) {
             String message = "Refusing to start: the 'prod' profile is active but "
                     + problems.size() + " setting(s) are unsafe.\n  - "

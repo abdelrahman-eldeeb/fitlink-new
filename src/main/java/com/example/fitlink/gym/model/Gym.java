@@ -76,6 +76,12 @@ public class Gym {
     @Column(name = "cover_image", columnDefinition = "TEXT")
     private String coverImage;
 
+    /** The file in R2 (phase_bz). When set it wins over {@link #coverImage}, which
+     *  only still holds a value for rows created before R2. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cover_file_id")
+    private com.example.fitlink.file.model.StoredFile coverFile;
+
     private Double latitude;
     private Double longitude;
 

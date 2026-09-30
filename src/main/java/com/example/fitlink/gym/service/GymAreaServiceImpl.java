@@ -1,7 +1,6 @@
 package com.example.fitlink.gym.service;
 
 import jakarta.validation.Valid;
-import com.example.fitlink.common.validation.StoredUrlPolicy;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.gym.model.Gym;
@@ -11,6 +10,7 @@ import com.example.fitlink.gym.model.TourDirection;
 import com.example.fitlink.gym.repository.GymAreaLinkRepository;
 import com.example.fitlink.gym.repository.GymAreaRepository;
 import com.example.fitlink.gym.repository.GymRepository;
+import com.example.fitlink.file.model.FilePurpose;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,6 +28,7 @@ class GymAreaServiceImpl {
     private final GymAreaRepository repo;
     private final GymAreaLinkRepository linkRepo;
     private final GymRepository gymRepository;
+    private final com.example.fitlink.file.service.FileStorageService files;
 
     @Transactional(readOnly = true)
     List<GymAreaResponse> list(Long gymId) {
@@ -40,13 +41,14 @@ class GymAreaServiceImpl {
                 .orElseThrow(() -> new ResourceNotFoundException("Gym not found: " + gymId));
         int nextIndex = repo.countByGymId(gymId);
         return toResponse(repo.save(GymArea.builder()
-                .gym(gym).areaName(req.areaName()).panoramaImage(validatedPanorama(req.panoramaImage()))
+                .gym(gym).areaName(req.areaName()).panoramaFile(files.store(req.panoramaImage(), FilePurpose.GYM_PANORAMA, gym.getManager().getId()))
                 .orderIndex(nextIndex).build()));
     }
 
     @Transactional
     void delete(Long gymId, Long areaId) {
         GymArea area = requireOwnedArea(gymId, areaId);
+        files.discard(area.getPanoramaFile());
         repo.delete(area); // gym_area_links rows referencing it (either side) cascade at the DB level
     }
 
@@ -86,26 +88,17 @@ class GymAreaServiceImpl {
         List<GymAreaLinkResponse> links = linkRepo.findByFromAreaId(a.getId()).stream()
                 .map(this::toLinkResponse).toList();
         return new GymAreaResponse(a.getId(), a.getGym().getId(), a.getAreaName(),
-                a.getPanoramaImage(), a.getOrderIndex(), links);
+                files.urlOrInline(a.getPanoramaFile(), a.getPanoramaImage()), a.getOrderIndex(), links);
     }
 
     private GymAreaLinkResponse toLinkResponse(GymAreaLink l) {
         return new GymAreaLinkResponse(l.getId(), l.getDirection(), l.getToArea().getId(), l.getToArea().getAreaName());
     }
-
-    /**
-     * A 360 panorama is rendered inside the tour viewer, which is the most
-     * script-adjacent place a stored URL ends up. See FILE_SECURITY.md.
-     */
-    private static String validatedPanorama(String url) {
-        StoredUrlPolicy.validate(url, "Panorama image URL");
-        return url;
-    }
 }
 
 record GymAreaResponse(
         Long id, Long gymId, String areaName,
-        String panoramaImage,   // full data URL
+        String panoramaImage,   // public R2 URL, or the data URL of an area added before R2
         Integer orderIndex,
         List<GymAreaLinkResponse> links
 ) {}

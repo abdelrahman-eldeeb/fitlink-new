@@ -20,6 +20,8 @@ import com.example.fitlink.user.dto.UserDtos.*;
 import com.example.fitlink.user.model.*;
 import com.example.fitlink.user.repository.*;
 import com.example.fitlink.user.service.GoogleTokenVerifier.GoogleIdentity;
+import com.example.fitlink.file.model.FilePurpose;
+import com.example.fitlink.file.service.FileStorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -43,6 +45,7 @@ public class AuthServiceImpl implements AuthService {
     private final RegistrationValidator          registrationValidator;
     private final CoachTrainingHistoryWriter     trainingHistoryWriter;
     private final GoogleAuthService              googleAuthService;
+    private final FileStorageService             fileStorageService;
 
     // ── Client ─────────────────────────────────────────────────────────────────
 
@@ -154,6 +157,8 @@ public class AuthServiceImpl implements AuthService {
 
         // Public endpoint. Before this, an anonymous caller could write an
         // unbounded blob of anything into pdf_data, as many times as they liked.
+        // Both documents are checked before either is stored, so a bad second
+        // file refuses the sign-up without an upload to clean up.
         StoredDocumentPolicy.validate(request.certificationPdf(), "Certification");
         StoredDocumentPolicy.validate(
                 request.nutritionCertificationPdf(), "Nutrition certification");
@@ -161,7 +166,8 @@ public class AuthServiceImpl implements AuthService {
         coachCertificationRepository.save(CoachCertification.builder()
                 .coach(coach)
                 .title("Registration Certification")
-                .pdfData(request.certificationPdf())
+                .documentFile(fileStorageService.store(
+                        request.certificationPdf(), FilePurpose.COACH_CERTIFICATE, user.getId()))
                 .kind("TRAINING")
                 .status("PENDING")
                 .build());
@@ -174,7 +180,8 @@ public class AuthServiceImpl implements AuthService {
             coachCertificationRepository.save(CoachCertification.builder()
                     .coach(coach)
                     .title("Registration Nutrition Certification")
-                    .pdfData(request.nutritionCertificationPdf())
+                    .documentFile(fileStorageService.store(
+                            request.nutritionCertificationPdf(), FilePurpose.COACH_CERTIFICATE, user.getId()))
                     .kind(NutritionEligibility.NUTRITION)
                     .status("PENDING")
                     .build());

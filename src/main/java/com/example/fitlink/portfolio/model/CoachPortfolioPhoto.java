@@ -24,8 +24,14 @@ public class CoachPortfolioPhoto {
     private CoachProfile coach;
 
     /** Base64-encoded image (data URL). */
-    @Column(name = "image_data", nullable = false, columnDefinition = "TEXT")
+    @Column(name = "image_data", columnDefinition = "TEXT")
     private String imageData;
+
+    /** The file in R2 (phase_bz). When set it wins over {@link #imageData}, which
+     *  only still holds a value for rows created before R2. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "image_file_id")
+    private com.example.fitlink.file.model.StoredFile imageFile;
 
     @Column(length = 300)
     private String caption;

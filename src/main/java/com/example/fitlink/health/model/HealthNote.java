@@ -41,6 +41,12 @@ public class HealthNote {
     @Column(name = "pdf_attachment", columnDefinition = "TEXT")
     private String pdfAttachment;
 
+    /** The file in R2 (phase_bz). When set it wins over {@link #pdfAttachment}, which
+     *  only still holds a value for rows created before R2. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "pdf_file_id")
+    private com.example.fitlink.file.model.StoredFile pdfFile;
+
     /** PENDING until admin explicitly approves or rejects. The attachment
      *  is shown to the client in PENDING/APPROVED; hidden when REJECTED. */
     @Column(name = "pdf_status", length = 10)

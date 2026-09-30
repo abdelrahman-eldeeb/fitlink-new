@@ -2,24 +2,25 @@
 -- FitLink — complete baseline schema.
 --
 -- Snapshot of the local integration database (localhost:5434/fitlink_it) taken
--- 2026-09-29, at which point every migration through phase_by had been
+-- 2026-09-30, at which point every migration through phase_bz had been
 -- applied (the last ones: phase_bo booking lifecycle, phase_bp class
 -- lifecycle, phase_bq external bookings, phase_br financial_transactions,
 -- phase_bs package_session_used_at + package_visits, phase_bt payout holds +
 -- payout_events, phase_bu FitLink Tokens, phase_bv package messaging, phase_bw banners,
 -- phase_bx leaderboard_state, phase_by provider locations: coach_profiles
--- latitude/longitude + both location CHECKs).
--- The 2026-09-26 cut was re-dumped for phase_bv, phase_bw and phase_bx; this one
--- adds phase_by. Structure only, so the Token store has no packages and token_settings
+-- latitude/longitude + both location CHECKs, phase_bz object storage: the
+-- files table + a *_file_id column beside each of the nine inline file columns).
+-- The 2026-09-29 cut added phase_by; this one adds phase_bz. Structure only, so the Token store has no packages and token_settings
 -- no row on a fresh database: admin adds packages, and the Token value falls
 -- back to fitlink.tokens.default-value-egp (100) until admin sets one. Structure only — no
 -- rows. fitlink_it was diffed against the dev database (deeebb) first and
 -- matched it apart from how pg_dump prints equivalent CHECK constraints.
 --
--- It replaces baseline_2026_09_26.sql (through phase_bx), which replaced
+-- It replaces baseline_2026_09_29.sql (through phase_by), which replaced
+-- baseline_2026_09_26.sql (through phase_bx), which replaced
 -- baseline_2026_09_25.sql (through phase_bu), which replaced
 -- baseline_2026_08_30.sql. This one is a straight pg_dump, not
--- amended by hand. It creates 96 tables; CI asserts the count after
+-- amended by hand. It creates 97 tables; CI asserts the count after
 -- loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
@@ -72,7 +73,6 @@
 -- with --no-owner / --no-privileges, no OWNER TO or GRANT, so it loads as any
 -- role into any database.
 -- ═══════════════════════════════════════════════════════════════════════════
---
 --
 -- PostgreSQL database dump
 --
@@ -243,7 +243,7 @@ CREATE TABLE public.banners (
     audience character varying(10) NOT NULL,
     title character varying(80) NOT NULL,
     description character varying(200),
-    image text NOT NULL,
+    image text,
     cta_text character varying(30),
     destination_type character varying(30) NOT NULL,
     destination_id bigint,
@@ -254,7 +254,9 @@ CREATE TABLE public.banners (
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     updated_at timestamp without time zone DEFAULT now() NOT NULL,
     language character varying(2) DEFAULT 'EN'::character varying NOT NULL,
+    image_file_id uuid,
     CONSTRAINT chk_banners_audience CHECK (((audience)::text = ANY ((ARRAY['CLIENT'::character varying, 'COACH'::character varying, 'GYM'::character varying])::text[]))),
+    CONSTRAINT chk_banners_image CHECK (((image IS NOT NULL) OR (image_file_id IS NOT NULL))),
     CONSTRAINT chk_banners_language CHECK (((language)::text = ANY ((ARRAY['EN'::character varying, 'AR'::character varying])::text[]))),
     CONSTRAINT chk_banners_order CHECK ((display_order >= 1)),
     CONSTRAINT chk_banners_status CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'INACTIVE'::character varying])::text[]))),
@@ -768,11 +770,13 @@ CREATE TABLE public.coach_certifications (
     id bigint NOT NULL,
     coach_profile_id bigint NOT NULL,
     title character varying(200) DEFAULT 'Certification'::character varying NOT NULL,
-    pdf_data text NOT NULL,
+    pdf_data text,
     status character varying(10) DEFAULT 'PENDING'::character varying NOT NULL,
     rejection_reason character varying(300),
     uploaded_at timestamp without time zone DEFAULT now() NOT NULL,
     kind character varying(20) DEFAULT 'TRAINING'::character varying NOT NULL,
+    document_file_id uuid,
+    CONSTRAINT chk_coach_certifications_document CHECK (((pdf_data IS NOT NULL) OR (document_file_id IS NOT NULL))),
     CONSTRAINT chk_coach_certifications_kind CHECK (((kind)::text = ANY (ARRAY[('TRAINING'::character varying)::text, ('NUTRITION'::character varying)::text]))),
     CONSTRAINT coach_certifications_status_check CHECK (((status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('APPROVED'::character varying)::text, ('REJECTED'::character varying)::text])))
 );
@@ -879,10 +883,12 @@ ALTER SEQUENCE public.coach_packages_id_seq OWNED BY public.coach_packages.id;
 CREATE TABLE public.coach_portfolio_photos (
     id bigint NOT NULL,
     coach_profile_id bigint NOT NULL,
-    image_data text NOT NULL,
+    image_data text,
     caption character varying(300),
     consent_confirmed boolean NOT NULL,
-    created_at timestamp without time zone DEFAULT now() NOT NULL
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    image_file_id uuid,
+    CONSTRAINT chk_coach_portfolio_photos_image CHECK (((image_data IS NOT NULL) OR (image_file_id IS NOT NULL)))
 );
 
 
@@ -937,6 +943,7 @@ CREATE TABLE public.coach_profiles (
     photo_image text,
     latitude double precision,
     longitude double precision,
+    photo_file_id uuid,
     CONSTRAINT chk_coach_profiles_location CHECK ((((latitude IS NULL) AND (longitude IS NULL)) OR ((latitude IS NOT NULL) AND (longitude IS NOT NULL) AND ((latitude >= ('-90'::integer)::double precision) AND (latitude <= (90)::double precision)) AND ((longitude >= ('-180'::integer)::double precision) AND (longitude <= (180)::double precision))))),
     CONSTRAINT coach_profiles_approval_status_check CHECK (((approval_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('APPROVED'::character varying)::text, ('REJECTED'::character varying)::text]))),
     CONSTRAINT coach_profiles_experience_years_check CHECK ((experience_years >= 0)),
@@ -1349,6 +1356,32 @@ ALTER SEQUENCE public.exercises_id_seq OWNED BY public.exercises.id;
 
 
 --
+-- Name: files; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.files (
+    id uuid NOT NULL,
+    purpose character varying(30) NOT NULL,
+    visibility character varying(10) NOT NULL,
+    content_type character varying(100) NOT NULL,
+    size_bytes bigint NOT NULL,
+    sha256 character varying(64) NOT NULL,
+    owner_user_id bigint,
+    uploaded_by_user_id bigint,
+    processing_status character varying(20) NOT NULL,
+    created_at timestamp without time zone NOT NULL,
+    deleted_at timestamp without time zone,
+    bytes_removed_at timestamp without time zone,
+    CONSTRAINT chk_files_bytes_removed CHECK (((bytes_removed_at IS NULL) OR (deleted_at IS NOT NULL))),
+    CONSTRAINT chk_files_content_type CHECK (((content_type)::text = ANY ((ARRAY['application/pdf'::character varying, 'image/png'::character varying, 'image/jpeg'::character varying, 'image/webp'::character varying])::text[]))),
+    CONSTRAINT chk_files_purpose CHECK (((purpose)::text = ANY ((ARRAY['COACH_CERTIFICATE'::character varying, 'HEALTH_NOTE_PDF'::character varying, 'PORTFOLIO_PHOTO'::character varying, 'PENALTY_EVIDENCE'::character varying, 'COACH_PHOTO'::character varying, 'GYM_COVER'::character varying, 'GYM_PANORAMA'::character varying, 'HERO_SLIDE'::character varying, 'BANNER'::character varying])::text[]))),
+    CONSTRAINT chk_files_size CHECK (((size_bytes > 0) AND (size_bytes <= 5242880))),
+    CONSTRAINT chk_files_status CHECK (((processing_status)::text = 'VALIDATED'::text)),
+    CONSTRAINT chk_files_visibility CHECK (((((visibility)::text = 'PRIVATE'::text) AND ((purpose)::text = ANY ((ARRAY['COACH_CERTIFICATE'::character varying, 'HEALTH_NOTE_PDF'::character varying, 'PORTFOLIO_PHOTO'::character varying, 'PENALTY_EVIDENCE'::character varying])::text[]))) OR (((visibility)::text = 'PUBLIC'::text) AND ((purpose)::text = ANY ((ARRAY['COACH_PHOTO'::character varying, 'GYM_COVER'::character varying, 'GYM_PANORAMA'::character varying, 'HERO_SLIDE'::character varying, 'BANNER'::character varying])::text[])))))
+);
+
+
+--
 -- Name: financial_transactions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1674,9 +1707,11 @@ CREATE TABLE public.gym_areas (
     id bigint NOT NULL,
     gym_id bigint NOT NULL,
     area_name character varying(200) NOT NULL,
-    panorama_image text NOT NULL,
+    panorama_image text,
     order_index integer DEFAULT 0 NOT NULL,
-    created_at timestamp without time zone DEFAULT now() NOT NULL
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    panorama_file_id uuid,
+    CONSTRAINT chk_gym_areas_panorama CHECK (((panorama_image IS NOT NULL) OR (panorama_file_id IS NOT NULL)))
 );
 
 
@@ -1854,6 +1889,7 @@ CREATE TABLE public.gyms (
     auto_assign_coaches boolean DEFAULT true NOT NULL,
     credit_balance numeric(10,2) DEFAULT 0 NOT NULL,
     cover_image text,
+    cover_file_id uuid,
     CONSTRAINT chk_gyms_location CHECK ((((latitude IS NULL) AND (longitude IS NULL)) OR ((latitude IS NOT NULL) AND (longitude IS NOT NULL) AND ((latitude >= ('-90'::integer)::double precision) AND (latitude <= (90)::double precision)) AND ((longitude >= ('-180'::integer)::double precision) AND (longitude <= (180)::double precision))))),
     CONSTRAINT gyms_approval_status_check CHECK (((approval_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('APPROVED'::character varying)::text, ('REJECTED'::character varying)::text])))
 );
@@ -1960,6 +1996,7 @@ CREATE TABLE public.health_notes (
     pdf_attachment text,
     pdf_status character varying(10) DEFAULT 'PENDING'::character varying NOT NULL,
     pdf_rejection character varying(300),
+    pdf_file_id uuid,
     CONSTRAINT health_notes_note_type_check CHECK (((note_type)::text = ANY (ARRAY[('INJURY'::character varying)::text, ('MEDICAL'::character varying)::text]))),
     CONSTRAINT health_notes_pdf_status_check CHECK (((pdf_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('APPROVED'::character varying)::text, ('REJECTED'::character varying)::text])))
 );
@@ -1990,7 +2027,8 @@ ALTER SEQUENCE public.health_notes_id_seq OWNED BY public.health_notes.id;
 
 CREATE TABLE public.hero_slides (
     slot character varying(20) NOT NULL,
-    image text
+    image text,
+    image_file_id uuid
 );
 
 
@@ -2639,6 +2677,7 @@ CREATE TABLE public.penalty_appeals (
     reversed_amount numeric(10,2),
     submitted_at timestamp without time zone DEFAULT now() NOT NULL,
     responded_at timestamp without time zone,
+    evidence_file_id uuid,
     CONSTRAINT penalty_appeals_status_check CHECK (((status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('APPROVED'::character varying)::text, ('REJECTED'::character varying)::text])))
 );
 
@@ -4503,6 +4542,14 @@ ALTER TABLE ONLY public.exercises
 
 
 --
+-- Name: files files_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.files
+    ADD CONSTRAINT files_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: financial_transactions financial_transactions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5677,6 +5724,20 @@ CREATE INDEX idx_exercises_plan ON public.exercises USING btree (workout_plan_id
 
 
 --
+-- Name: idx_files_owner_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_files_owner_user_id ON public.files USING btree (owner_user_id);
+
+
+--
+-- Name: idx_files_uploaded_by_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_files_uploaded_by_user_id ON public.files USING btree (uploaded_by_user_id);
+
+
+--
 -- Name: idx_fitness_connections_expiry; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6559,6 +6620,13 @@ CREATE UNIQUE INDEX uq_appeals_one_pending_per_user ON public.appeals USING btre
 
 
 --
+-- Name: uq_banners_image_file_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_banners_image_file_id ON public.banners USING btree (image_file_id);
+
+
+--
 -- Name: uq_bookings_slot_client; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6570,6 +6638,27 @@ CREATE UNIQUE INDEX uq_bookings_slot_client ON public.bookings USING btree (avai
 --
 
 CREATE UNIQUE INDEX uq_class_registrations_schedule_client_live ON public.class_registrations USING btree (class_schedule_id, client_profile_id) WHERE ((status)::text <> 'CANCELLED'::text);
+
+
+--
+-- Name: uq_coach_certifications_document_file_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_coach_certifications_document_file_id ON public.coach_certifications USING btree (document_file_id);
+
+
+--
+-- Name: uq_coach_portfolio_photos_image_file_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_coach_portfolio_photos_image_file_id ON public.coach_portfolio_photos USING btree (image_file_id);
+
+
+--
+-- Name: uq_coach_profiles_photo_file_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_coach_profiles_photo_file_id ON public.coach_profiles USING btree (photo_file_id);
 
 
 --
@@ -6643,6 +6732,13 @@ CREATE UNIQUE INDEX uq_grocery_lists_client_date ON public.grocery_lists USING b
 
 
 --
+-- Name: uq_gym_areas_panorama_file_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_gym_areas_panorama_file_id ON public.gym_areas USING btree (panorama_file_id);
+
+
+--
 -- Name: uq_gym_invitation; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6657,6 +6753,13 @@ CREATE UNIQUE INDEX uq_gym_ratings_membership ON public.gym_ratings USING btree 
 
 
 --
+-- Name: uq_gyms_cover_file_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_gyms_cover_file_id ON public.gyms USING btree (cover_file_id);
+
+
+--
 -- Name: uq_gyms_registration_number; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6668,6 +6771,20 @@ CREATE UNIQUE INDEX uq_gyms_registration_number ON public.gyms USING btree (regi
 --
 
 CREATE UNIQUE INDEX uq_health_metrics_per_day ON public.health_metrics USING btree (client_profile_id, ((recorded_at)::date));
+
+
+--
+-- Name: uq_health_notes_pdf_file_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_health_notes_pdf_file_id ON public.health_notes USING btree (pdf_file_id);
+
+
+--
+-- Name: uq_hero_slides_image_file_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_hero_slides_image_file_id ON public.hero_slides USING btree (image_file_id);
 
 
 --
@@ -6710,6 +6827,13 @@ CREATE UNIQUE INDEX uq_payments_class_registration_id ON public.payments USING b
 --
 
 CREATE UNIQUE INDEX uq_payments_client_package_id ON public.payments USING btree (client_package_id) WHERE (client_package_id IS NOT NULL);
+
+
+--
+-- Name: uq_penalty_appeals_evidence_file_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_penalty_appeals_evidence_file_id ON public.penalty_appeals USING btree (evidence_file_id);
 
 
 --
@@ -6831,6 +6955,14 @@ ALTER TABLE ONLY public.appeals
 
 ALTER TABLE ONLY public.auth_sessions
     ADD CONSTRAINT auth_sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: banners banners_image_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.banners
+    ADD CONSTRAINT banners_image_file_id_fkey FOREIGN KEY (image_file_id) REFERENCES public.files(id);
 
 
 --
@@ -7010,6 +7142,14 @@ ALTER TABLE ONLY public.coach_certifications
 
 
 --
+-- Name: coach_certifications coach_certifications_document_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_certifications
+    ADD CONSTRAINT coach_certifications_document_file_id_fkey FOREIGN KEY (document_file_id) REFERENCES public.files(id);
+
+
+--
 -- Name: coach_inquiries coach_inquiries_client_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7039,6 +7179,22 @@ ALTER TABLE ONLY public.coach_packages
 
 ALTER TABLE ONLY public.coach_portfolio_photos
     ADD CONSTRAINT coach_portfolio_photos_coach_profile_id_fkey FOREIGN KEY (coach_profile_id) REFERENCES public.coach_profiles(id);
+
+
+--
+-- Name: coach_portfolio_photos coach_portfolio_photos_image_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_portfolio_photos
+    ADD CONSTRAINT coach_portfolio_photos_image_file_id_fkey FOREIGN KEY (image_file_id) REFERENCES public.files(id);
+
+
+--
+-- Name: coach_profiles coach_profiles_photo_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.coach_profiles
+    ADD CONSTRAINT coach_profiles_photo_file_id_fkey FOREIGN KEY (photo_file_id) REFERENCES public.files(id);
 
 
 --
@@ -7167,6 +7323,22 @@ ALTER TABLE ONLY public.diet_templates
 
 ALTER TABLE ONLY public.disputes
     ADD CONSTRAINT disputes_class_registration_id_fkey FOREIGN KEY (class_registration_id) REFERENCES public.class_registrations(id) ON DELETE CASCADE;
+
+
+--
+-- Name: files files_owner_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.files
+    ADD CONSTRAINT files_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: files files_uploaded_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.files
+    ADD CONSTRAINT files_uploaded_by_user_id_fkey FOREIGN KEY (uploaded_by_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -7706,6 +7878,14 @@ ALTER TABLE ONLY public.gym_areas
 
 
 --
+-- Name: gym_areas gym_areas_panorama_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_areas
+    ADD CONSTRAINT gym_areas_panorama_file_id_fkey FOREIGN KEY (panorama_file_id) REFERENCES public.files(id);
+
+
+--
 -- Name: gym_ratings gym_ratings_class_registration_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7730,6 +7910,14 @@ ALTER TABLE ONLY public.gym_ratings
 
 
 --
+-- Name: gyms gyms_cover_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gyms
+    ADD CONSTRAINT gyms_cover_file_id_fkey FOREIGN KEY (cover_file_id) REFERENCES public.files(id);
+
+
+--
 -- Name: health_metric_annotations health_metric_annotations_coach_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7743,6 +7931,22 @@ ALTER TABLE ONLY public.health_metric_annotations
 
 ALTER TABLE ONLY public.health_metric_annotations
     ADD CONSTRAINT health_metric_annotations_health_metric_id_fkey FOREIGN KEY (health_metric_id) REFERENCES public.health_metrics(id);
+
+
+--
+-- Name: health_notes health_notes_pdf_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.health_notes
+    ADD CONSTRAINT health_notes_pdf_file_id_fkey FOREIGN KEY (pdf_file_id) REFERENCES public.files(id);
+
+
+--
+-- Name: hero_slides hero_slides_image_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hero_slides
+    ADD CONSTRAINT hero_slides_image_file_id_fkey FOREIGN KEY (image_file_id) REFERENCES public.files(id);
 
 
 --
@@ -7999,6 +8203,14 @@ ALTER TABLE ONLY public.payments
 
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_gym_id_fkey FOREIGN KEY (gym_id) REFERENCES public.gyms(id);
+
+
+--
+-- Name: penalty_appeals penalty_appeals_evidence_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.penalty_appeals
+    ADD CONSTRAINT penalty_appeals_evidence_file_id_fkey FOREIGN KEY (evidence_file_id) REFERENCES public.files(id);
 
 
 --

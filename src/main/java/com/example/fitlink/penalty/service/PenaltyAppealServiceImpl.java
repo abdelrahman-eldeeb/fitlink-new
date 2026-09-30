@@ -20,6 +20,7 @@ import com.example.fitlink.gym.repository.GymRepository;
 import com.example.fitlink.user.repository.ClientProfileRepository;
 import com.example.fitlink.user.repository.CoachProfileRepository;
 import com.example.fitlink.user.repository.UserRepository;
+import com.example.fitlink.file.model.FilePurpose;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -46,6 +47,7 @@ class PenaltyAppealServiceImpl implements PenaltyAppealService {
     private final CoachProfileRepository coachProfileRepository;
     private final GymRepository gymRepository;
     private final NotificationService notificationService;
+    private final com.example.fitlink.file.service.FileStorageService files;
     private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
 
     @Override
@@ -80,7 +82,8 @@ class PenaltyAppealServiceImpl implements PenaltyAppealService {
                 .penaltyCharge(charge)
                 .submittedBy(user)
                 .reason(request.reason())
-                .evidence(request.evidence())
+                .evidenceFile(request.evidence() == null || request.evidence().isBlank() ? null
+                        : files.store(request.evidence(), FilePurpose.PENALTY_EVIDENCE, user.getId()))
                 .status(PenaltyAppealStatus.PENDING)
                 .build());
         return toResponse(appeal);
@@ -217,7 +220,7 @@ class PenaltyAppealServiceImpl implements PenaltyAppealService {
                 a.getSubmittedBy().getId(),
                 a.getSubmittedBy().getFullName(),
                 a.getReason(),
-                a.getEvidence(),
+                files.urlOrInline(a.getEvidenceFile(), a.getEvidence()),
                 a.getStatus().name(),
                 a.getAdminNotes(),
                 a.getReversedAmount(),

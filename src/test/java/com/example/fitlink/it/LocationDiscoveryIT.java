@@ -322,6 +322,26 @@ class LocationDiscoveryIT extends IntegrationTestBase {
     }
 
     @Test
+    @DisplayName("coach sign-up is capped at five successful accounts an hour per address; failures do not count")
+    void coachSignUpRateLimited() {
+        // A failed attempt stores nothing, so it does not use up the allowance.
+        HttpReply bad = post("/api/auth/register/coach", null, null,
+                coachSignup("limit-bad@it.test", ",\"latitude\":95,\"longitude\":29.9"));
+        assertThat(bad.status()).isEqualTo(400);
+        for (int i = 1; i <= 5; i++) {
+            HttpReply ok = post("/api/auth/register/coach", null, null, coachSignup("limit-" + i + "@it.test", ""));
+            assertThat(ok.status()).as(ok.body()).isEqualTo(201);
+        }
+        HttpReply sixth = post("/api/auth/register/coach", null, null, coachSignup("limit-6@it.test", ""));
+        assertThat(sixth.status()).as(sixth.body()).isEqualTo(429);
+        // Refused before anything was created or uploaded.
+        assertThat(accounts("limit-6@it.test")).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM files", Long.class)).isEqualTo(5);
+        // Client sign-up is not affected.
+        assertThat(post("/api/auth/register/client", null, null, "{}").status()).isNotEqualTo(429);
+    }
+
+    @Test
     @DisplayName("sign-up: a malformed pin is refused before any account exists")
     void signUpWithABadPin() {
         for (String bad : List.of(",\"latitude\":95,\"longitude\":29.9", ",\"latitude\":31.2",

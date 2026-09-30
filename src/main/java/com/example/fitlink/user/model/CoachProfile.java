@@ -36,6 +36,12 @@ public class CoachProfile {
     @Column(name = "photo_image", columnDefinition = "TEXT")
     private String photoImage;
 
+    /** The file in R2 (phase_bz). When set it wins over {@link #photoImage}, which
+     *  only still holds a value for rows created before R2. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "photo_file_id")
+    private com.example.fitlink.file.model.StoredFile photoFile;
+
     @Column(name = "is_independent", nullable = false)
     @Builder.Default
     private Boolean isIndependent = true;

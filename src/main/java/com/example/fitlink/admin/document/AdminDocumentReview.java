@@ -1,6 +1,7 @@
 package com.example.fitlink.admin.document;
 
 import jakarta.validation.Valid;
+import com.example.fitlink.file.service.FileStorageService;
 import com.example.fitlink.certification.model.CoachCertification;
 import com.example.fitlink.certification.repository.CoachCertificationRepository;
 import com.example.fitlink.certification.service.NutritionEligibility;
@@ -45,8 +46,13 @@ record DocumentDetailResponse(
         String entityName,
         String status,
         String rejectionReason,
+        /** A signed R2 URL that expires in minutes, or the inline value of a
+         *  document uploaded before R2 (a data URL, or bare base64 for an old
+         *  health-note PDF). */
         String pdfBase64,
-        String kind
+        String kind,
+        /** The document's type, since a URL does not say it. */
+        String contentType
 ) {}
 
 record ReviewDocumentRequest(
@@ -62,6 +68,7 @@ class AdminDocumentService {
 
     private final CoachCertificationRepository certRepository;
     private final HealthNoteRepository noteRepository;
+    private final FileStorageService files;
     private final com.example.fitlink.common.notification.NotificationService notificationService;
 
     @Transactional(readOnly = true)
@@ -80,7 +87,7 @@ class AdminDocumentService {
 
         // Health note PDFs
         noteRepository.findAll().stream()
-                .filter(n -> n.getPdfAttachment() != null)
+                .filter(n -> n.getPdfFile() != null || n.getPdfAttachment() != null)
                 .filter(n -> statusFilter == null || n.getPdfStatus().equals(statusFilter))
                 .forEach(n -> result.add(new PendingDocumentResponse(
                         n.getId(), "HEALTH_NOTE_PDF", n.getId(),
@@ -102,20 +109,23 @@ class AdminDocumentService {
         return new DocumentDetailResponse(
                 c.getId(), "COACH_CERTIFICATION", c.getId(),
                 c.getCoach().getUser().getFullName() + " — " + c.getTitle(),
-                c.getStatus(), c.getRejectionReason(), c.getPdfData(), c.getKind());
+                c.getStatus(), c.getRejectionReason(),
+                files.urlOrInline(c.getDocumentFile(), c.getPdfData()), c.getKind(),
+                FileStorageService.contentTypeOf(c.getDocumentFile(), c.getPdfData()));
     }
 
     @Transactional(readOnly = true)
     DocumentDetailResponse getNoteDetail(Long noteId) {
         HealthNote n = noteRepository.findById(noteId)
                 .orElseThrow(() -> new ResourceNotFoundException("Health note not found: " + noteId));
-        if (n.getPdfAttachment() == null)
+        if (n.getPdfFile() == null && n.getPdfAttachment() == null)
             throw new ConflictException("This health note has no PDF attachment.");
         return new DocumentDetailResponse(
                 n.getId(), "HEALTH_NOTE_PDF", n.getId(),
                 n.getClient().getUser().getFullName()
                         + " — " + n.getNoteType().name() + " note",
-                n.getPdfStatus(), n.getPdfRejection(), n.getPdfAttachment(), null);
+                n.getPdfStatus(), n.getPdfRejection(),
+                files.urlOrInline(n.getPdfFile(), n.getPdfAttachment()), null, "application/pdf");
     }
 
     @Transactional

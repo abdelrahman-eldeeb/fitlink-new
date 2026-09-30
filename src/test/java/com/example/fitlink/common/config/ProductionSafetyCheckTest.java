@@ -40,7 +40,13 @@ class ProductionSafetyCheckTest {
                 .withProperty("fitlink.qr.signing-key",
                         "0123456789abcdef0123456789abcdef0123456789=")
                 .withProperty("fitlink.time-zone", "Africa/Cairo")
-                .withProperty("spring.jackson.time-zone", "Africa/Cairo");
+                .withProperty("spring.jackson.time-zone", "Africa/Cairo")
+                .withProperty("fitlink.storage.r2.account-id", "acc")
+                .withProperty("fitlink.storage.r2.access-key-id", "key")
+                .withProperty("fitlink.storage.r2.secret-access-key", "secret")
+                .withProperty("fitlink.storage.r2.public-bucket", "fitlink-public")
+                .withProperty("fitlink.storage.r2.private-bucket", "fitlink-private")
+                .withProperty("fitlink.storage.r2.public-base-url", "https://assets.fitlink.app");
     }
 
     /**
@@ -64,6 +70,25 @@ class ProductionSafetyCheckTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Refusing to start")
                 .hasMessageContaining(expectedMention);
+    }
+
+    @Nested
+    @DisplayName("file storage (phase_bz)")
+    class Storage {
+
+        @Test
+        @DisplayName("production cannot start without R2 credentials")
+        void missingR2KeyRefused() {
+            assertRefuses(safeConfig().withProperty(
+                    "fitlink.storage.r2.secret-access-key", ""), "secret-access-key");
+        }
+
+        @Test
+        @DisplayName("production cannot serve pictures from the rate-limited r2.dev address")
+        void r2DevRefused() {
+            assertRefuses(safeConfig().withProperty(
+                    "fitlink.storage.r2.public-base-url", "https://pub-abc.r2.dev"), "r2.dev");
+        }
     }
 
     @Nested

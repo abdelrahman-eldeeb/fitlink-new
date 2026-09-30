@@ -32,8 +32,14 @@ public class CoachCertification {
     private String kind = "TRAINING";
 
     /** Base64-encoded PDF. */
-    @Column(name = "pdf_data", nullable = false, columnDefinition = "TEXT")
+    @Column(name = "pdf_data", columnDefinition = "TEXT")
     private String pdfData;
+
+    /** The file in R2 (phase_bz). When set it wins over {@link #pdfData}, which
+     *  only still holds a value for rows created before R2. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "document_file_id")
+    private com.example.fitlink.file.model.StoredFile documentFile;
 
     /** PENDING until admin explicitly approves or rejects.
      *  Visible to the coach and admin while PENDING or APPROVED;

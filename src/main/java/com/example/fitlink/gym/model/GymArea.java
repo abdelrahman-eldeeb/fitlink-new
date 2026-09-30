@@ -29,8 +29,14 @@ public class GymArea {
     private String areaName;
 
     /** Base64-encoded 360° equirectangular image (data URL). */
-    @Column(name = "panorama_image", nullable = false, columnDefinition = "TEXT")
+    @Column(name = "panorama_image", columnDefinition = "TEXT")
     private String panoramaImage;
+
+    /** The file in R2 (phase_bz). When set it wins over {@link #panoramaImage}, which
+     *  only still holds a value for rows created before R2. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "panorama_file_id")
+    private com.example.fitlink.file.model.StoredFile panoramaFile;
 
     @Column(name = "order_index", nullable = false)
     @Builder.Default

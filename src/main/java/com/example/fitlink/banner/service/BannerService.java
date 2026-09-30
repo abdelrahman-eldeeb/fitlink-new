@@ -13,8 +13,9 @@ import com.example.fitlink.banner.model.BannerStatus;
 import com.example.fitlink.banner.repository.BannerRepository;
 import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
-import com.example.fitlink.common.validation.StoredDocumentPolicy;
 import com.example.fitlink.schedule.model.ClassSchedule;
+import com.example.fitlink.file.model.FilePurpose;
+import com.example.fitlink.file.service.FileStorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,7 @@ import java.util.stream.Collectors;
 public class BannerService {
 
     private final BannerRepository bannerRepository;
+    private final FileStorageService files;
 
     // ── the home pages ────────────────────────────────────────────────────
 
@@ -52,7 +54,8 @@ public class BannerService {
         return banners.stream()
                 .filter(targets::isOpen)
                 .map(b -> new BannerResponse(
-                        b.getId(), b.getAudience().name(), b.getLanguage().name(), b.getTitle(), b.getDescription(), b.getImage(),
+                        b.getId(), b.getAudience().name(), b.getLanguage().name(), b.getTitle(), b.getDescription(),
+                        files.urlOrInline(b.getImageFile(), b.getImage()),
                         b.getCtaText(), b.getDestinationType().name(), b.getDestinationId(),
                         targets.gymIdOf(b), b.getDisplayOrder()))
                 .toList();
@@ -133,10 +136,12 @@ public class BannerService {
         return listForAdmin(audience.name(), language.name());
     }
 
-    /** Permanent. The image is a column of this row, so it goes with it. */
+    /** Permanent: the row goes, and its picture is removed from storage. */
     @Transactional
     public void delete(Long id) {
-        bannerRepository.delete(find(id));
+        Banner banner = find(id);
+        files.discard(banner.getImageFile());
+        bannerRepository.delete(banner);
     }
 
     /** The picker behind a destination that opens one record. */
@@ -187,12 +192,14 @@ public class BannerService {
             throw new BadRequestException("The end date cannot be before the start date.");
         }
 
-        if (r.image() != null && !r.image().isBlank()) {
-            if (!r.image().startsWith("data:image/")) {
-                throw new BadRequestException("The banner image must be a PNG, JPEG or WebP picture.");
-            }
-            StoredDocumentPolicy.validate(r.image(), "The banner image");
-            banner.setImage(r.image());
+        // An edit that keeps the picture sends back the URL it loaded; only a
+        // new data URL is an upload. The old picture's object goes once the
+        // edit commits.
+        if (r.image() != null && !r.image().isBlank()
+                && !files.isUnchanged(banner.getImageFile(), banner.getImage(), r.image())) {
+            banner.setImageFile(files.replace(banner.getImageFile(), banner.getImage(),
+                    r.image(), FilePurpose.BANNER, null));
+            banner.setImage(null);
         }
 
         String title = r.title().trim();
@@ -326,7 +333,7 @@ public class BannerService {
         return toAdmin(b, resolve(List.of(b)), LocalDateTime.now());
     }
 
-    private static AdminBannerResponse toAdmin(Banner b, Targets targets, LocalDateTime now) {
+    private AdminBannerResponse toAdmin(Banner b, Targets targets, LocalDateTime now) {
         String visibility;
         if (b.getStatus() == BannerStatus.INACTIVE) visibility = "INACTIVE";
         else if (b.getStartsAt() != null && b.getStartsAt().isAfter(now)) visibility = "SCHEDULED";
@@ -336,7 +343,8 @@ public class BannerService {
 
         return new AdminBannerResponse(
                 b.getId(), b.getAudience().name(), b.getLanguage().name(), b.getTitle(), b.getDescription(),
-                b.getImage(), b.getCtaText(), b.getDestinationType().name(), b.getDestinationId(), targets.labelOf(b),
+                files.urlOrInline(b.getImageFile(), b.getImage()), b.getCtaText(),
+                b.getDestinationType().name(), b.getDestinationId(), targets.labelOf(b),
                 targets.gymIdOf(b), b.getDisplayOrder(), b.getStatus().name(), visibility,
                 b.getStartsAt(), b.getEndsAt(), b.getCreatedAt(), b.getUpdatedAt());
     }

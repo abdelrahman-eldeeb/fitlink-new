@@ -56,8 +56,14 @@ public class Banner {
     @Column(length = DESCRIPTION_MAX)
     private String description;
 
-    @Column(nullable = false, columnDefinition = "TEXT")
+    @Column(columnDefinition = "TEXT")
     private String image;
+
+    /** The file in R2 (phase_bz). When set it wins over {@link #image}, which
+     *  only still holds a value for rows created before R2. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "image_file_id")
+    private com.example.fitlink.file.model.StoredFile imageFile;
 
     /** Null exactly when the destination is NONE. */
     @Column(name = "cta_text", length = CTA_MAX)
