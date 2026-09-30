@@ -15,6 +15,7 @@ import { certificationsApi, CertificationResponse } from '../../api/certificatio
 import { usersApi } from '../../api/users'
 import { ApiError } from '../../api/client'
 import type { CoachProfileResponse, UserResponse } from '../../types'
+import { fileSrc, isImageDoc } from '../../lib/storedFile'
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -22,16 +23,11 @@ import type { CoachProfileResponse, UserResponse } from '../../types'
 // fields entirely (spring.jackson.default-property-inclusion=non_null), so a
 // missing document reaches here as undefined at runtime. Guard rather than let
 // it throw — this renders inside a route with no error boundary, so an
-// exception here white-screens the entire admin page.
-function toDataUrl(raw: string): string {
-  if (!raw) return ''
-  return raw.startsWith('data:') ? raw : `data:application/pdf;base64,${raw}`
-}
-
-function isImage(raw: string) { return !!raw && raw.startsWith('data:image/') }
-
-function DocumentViewer({ title, raw, onClose }: { title: string; raw: string; onClose: () => void }) {
-  const url = toDataUrl(raw)
+// exception here white-screens the entire admin page — fileSrc handles it.
+function DocumentViewer({ title, raw, contentType, onClose }: {
+  title: string; raw: string; contentType?: string; onClose: () => void
+}) {
+  const url = fileSrc(raw)
   return (
     <Dialog label={title} onClose={onClose} className="fixed inset-0 z-50 flex flex-col bg-surface">
       <div className="flex items-center gap-3 px-4 py-3 border-b border-ink-100 flex-shrink-0">
@@ -43,7 +39,7 @@ function DocumentViewer({ title, raw, onClose }: { title: string; raw: string; o
       <div className="flex-1 overflow-auto bg-ink-50 flex items-start justify-center">
         {!url ? (
           <p className="text-sm text-ink-500 p-8">This document could not be loaded.</p>
-        ) : isImage(url) ? (
+        ) : isImageDoc(url, contentType) ? (
           <img src={url} alt={title} className="max-w-full h-auto" />
         ) : (
           <iframe src={url} title={title} className="w-full h-full border-none" style={{ minHeight: '80vh' }} />
@@ -81,7 +77,7 @@ function CoachCard({
   const [user, setUser]         = useState<UserResponse | null>(null)
   const [certs, setCerts]       = useState<CertificationResponse[]>([])
   const [loadingCerts, setLoadingCerts] = useState(false)
-  const [viewingCert, setViewingCert] = useState<{ title: string; raw: string } | null>(null)
+  const [viewingCert, setViewingCert] = useState<{ title: string; raw: string; contentType?: string } | null>(null)
   const { showToast } = useToast()
 
   async function loadProfile() {
@@ -107,7 +103,7 @@ function CoachCard({
   function viewCert(certId: number) {
     const cert = certs.find(c => c.id === certId)
     if (cert?.pdfData) {
-      setViewingCert({ title: cert.title, raw: cert.pdfData })
+      setViewingCert({ title: cert.title, raw: cert.pdfData, contentType: cert.contentType })
     } else {
       showToast('Preview unavailable — open it from the Documents tab.', 'error')
     }
@@ -116,7 +112,8 @@ function CoachCard({
   return (
     <>
       {viewingCert && (
-        <DocumentViewer title={viewingCert.title} raw={viewingCert.raw} onClose={() => setViewingCert(null)} />
+        <DocumentViewer title={viewingCert.title} raw={viewingCert.raw}
+          contentType={viewingCert.contentType} onClose={() => setViewingCert(null)} />
       )}
       <Card>
       {/* Header row */}

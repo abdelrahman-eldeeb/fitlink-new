@@ -13,7 +13,11 @@ export interface CertificationResponse {
   status: 'PENDING' | 'APPROVED' | 'REJECTED'
   rejectionReason: string | null
   uploadedAt: string
-  pdfData?: string   // full data URL; returned by every certifications endpoint
+  /** Where to load the document: a signed R2 URL that expires after ~15
+   *  minutes, or the data URL of a certificate uploaded before R2. */
+  pdfData?: string
+  /** application/pdf or an image type — the URL no longer says which. */
+  contentType?: string
 }
 
 export const certificationsApi = {

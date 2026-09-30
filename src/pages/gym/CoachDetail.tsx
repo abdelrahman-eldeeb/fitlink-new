@@ -18,6 +18,7 @@ import { portfolioApi } from '../../api/portfolio'
 import { ratingsApi } from '../../api/ratings'
 import type { CoachProfileResponse, PortfolioPhotoResponse, CoachRatingResponse, PackageRatingResponse } from '../../types'
 import { CertModal } from '../../components/CertModal'
+import { isImageDoc } from '../../lib/storedFile'
 
 
 function InfoRow({ label, value }: { label: string; value: string | number | null | undefined }) {
@@ -221,7 +222,7 @@ export function GymCoachDetail() {
                                border border-ink-100 hover:border-border-brand-subtle hover:bg-surface-tint-1
                                transition-colors text-start">
                     <div className="flex items-center gap-2">
-                      {cert?.pdfData?.startsWith('data:image/') ?? false
+                      {isImageDoc(cert?.pdfData, cert?.contentType)
                         ? <Image className="w-4 h-4 text-brand flex-shrink-0" />
                         : <FileText className="w-4 h-4 text-brand flex-shrink-0" />}
                       <p className="text-sm font-medium text-ink-900">{cert.title}</p>

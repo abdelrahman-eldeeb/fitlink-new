@@ -25,6 +25,7 @@ import { healthApi } from '../../api/health'
 import { workoutsApi } from '../../api/workouts'
 import { bookingsApi } from '../../api/bookings'
 import { ApiError } from '../../api/client'
+import { fileSrc } from '../../lib/storedFile'
 import type {
   ActivityLevel, HealthMetricResponse, HealthMetricAnnotationResponse, HealthNoteResponse, NoteType,
   BookingResponse, WorkoutPlanResponse, WorkoutLogResponse, LoggedExerciseItem,
@@ -435,8 +436,9 @@ export function ClientHealth() {
                     </div>
                     <p className="text-sm text-ink-700 mt-2">{n.description}</p>
                     {(n as any).pdfAttachment && (
-                      <a href={`data:application/pdf;base64,${(n as any).pdfAttachment}`}
+                      <a href={fileSrc((n as any).pdfAttachment)}
                         download={`health-note-${n.id}.pdf`}
+                        target="_blank" rel="noopener noreferrer"
                         className="text-xs text-brand font-semibold mt-1 inline-flex items-center gap-1">
                         <Paperclip className="w-3.5 h-3.5" /> {t('client.health.downloadAttachment')}
                       </a>

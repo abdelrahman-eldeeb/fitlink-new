@@ -34,6 +34,7 @@ import type {
 import { deliveryLabelKey, hasOnlineComponent } from '../../lib/packageDelivery'
 import { holdsInPersonPackage } from '../../lib/passes'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
+import { isImageDoc } from '../../lib/storedFile'
 
 type Panel = 'PROFILE' | 'REVIEWS' | 'PACKAGES' | 'BOOK'
 
@@ -501,7 +502,7 @@ export function ClientCoachDetail() {
                                    border border-ink-100 hover:border-border-brand-subtle hover:bg-surface-tint-1
                                    transition-colors text-start">
                         <div className="flex items-center gap-2">
-                          {cert?.pdfData?.startsWith('data:image/') ?? false
+                          {isImageDoc(cert?.pdfData, cert?.contentType)
                             ? <Image className="w-4 h-4 text-brand flex-shrink-0" />
                             : <FileText className="w-4 h-4 text-brand flex-shrink-0" />}
                           <p className="text-sm font-medium text-ink-900">{cert.title}</p>

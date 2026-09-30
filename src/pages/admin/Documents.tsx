@@ -10,6 +10,7 @@ import { PromptModal } from '../../components/PromptModal'
 import { SkeletonList } from '../../components/Skeleton'
 import { api } from '../../api/client'
 import { ApiError } from '../../api/client'
+import { fileSrc, isImageDoc } from '../../lib/storedFile'
 
 interface PendingDocument {
   id: number
@@ -25,7 +26,9 @@ interface PendingDocument {
 }
 
 interface DocumentDetail extends PendingDocument {
+  /** An R2 URL (signed, ~15 minutes), or a pre-R2 data URL / bare base64. */
   pdfBase64: string
+  contentType?: string
 }
 
 const statusTone = (s: string) =>
@@ -49,23 +52,14 @@ const docApi = {
     ),
 }
 
-// Builds a viewable data URL from whatever format is stored:
-// - New format: full data URL already e.g. "data:image/jpeg;base64,..."
-// - Legacy format: bare base64 → assume PDF
-// Guarded: the API omits null fields entirely, so an absent document arrives as
-// undefined despite the string type. Without this an exception white-screens the
-// whole admin route — there is no error boundary above it.
-function toDataUrl(raw: string): string {
-  if (!raw) return ''
-  return raw.startsWith('data:') ? raw : `data:application/pdf;base64,${raw}`
-}
-
-function isImage(raw: string): boolean {
-  return !!raw && raw.startsWith('data:image/')
-}
-
-function DocumentViewer({ title, raw, onClose }: { title: string; raw: string; onClose: () => void }) {
-  const url = toDataUrl(raw)
+// `raw` is whatever the API holds for the document — an R2 URL, or a pre-R2
+// data URL / bare base64 (see lib/storedFile). fileSrc is guarded: the API omits
+// null fields entirely, so an absent document arrives as undefined despite the
+// string type, and an exception here white-screens the whole admin route.
+function DocumentViewer({ title, raw, contentType, onClose }: {
+  title: string; raw: string; contentType?: string; onClose: () => void
+}) {
+  const url = fileSrc(raw)
   return (
     <Dialog label={title} onClose={onClose} className="fixed inset-0 z-50 flex flex-col bg-surface">
       <div className="flex items-center gap-3 px-4 py-3 border-b border-ink-100 flex-shrink-0">
@@ -77,7 +71,7 @@ function DocumentViewer({ title, raw, onClose }: { title: string; raw: string; o
       <div className="flex-1 overflow-auto bg-ink-50 flex items-start justify-center">
         {!url ? (
           <p className="text-sm text-ink-500 p-8">This document could not be loaded.</p>
-        ) : isImage(url) ? (
+        ) : isImageDoc(url, contentType) ? (
           <img src={url} alt={title} className="max-w-full h-auto" />
         ) : (
           <iframe src={url} title={title} className="w-full h-full border-none" style={{ minHeight: '80vh' }} />
@@ -96,7 +90,7 @@ export function AdminDocuments() {
   const [busyId, setBusyId]       = useState<string | null>(null)
   const [filter, setFilter]       = useState<FilterTab>('PENDING')
   const [rejectingDoc, setRejectingDoc] = useState<PendingDocument | null>(null)
-  const [viewingDoc, setViewingDoc] = useState<{ title: string; raw: string } | null>(null)
+  const [viewingDoc, setViewingDoc] = useState<{ title: string; raw: string; contentType?: string } | null>(null)
 
   function load() {
     setLoading(true)
@@ -113,7 +107,7 @@ export function AdminDocuments() {
     setBusyId(key)
     try {
       const detail = await docApi.getDetail(doc.documentType, doc.entityId)
-      setViewingDoc({ title: doc.entityName, raw: detail.pdfBase64 })
+      setViewingDoc({ title: doc.entityName, raw: detail.pdfBase64, contentType: detail.contentType })
     } catch (err) {
       setError('Could not load document.')
     } finally {
@@ -155,7 +149,8 @@ export function AdminDocuments() {
   return (
     <div>
       {viewingDoc && (
-        <DocumentViewer title={viewingDoc.title} raw={viewingDoc.raw} onClose={() => setViewingDoc(null)} />
+        <DocumentViewer title={viewingDoc.title} raw={viewingDoc.raw}
+          contentType={viewingDoc.contentType} onClose={() => setViewingDoc(null)} />
       )}
       <TopHeader
         title="Documents"
