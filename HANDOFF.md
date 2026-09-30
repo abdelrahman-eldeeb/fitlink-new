@@ -85,8 +85,9 @@ credited earnings, then latched on (`leaderboard_state`). Detail:
 **Open items (owner's):**
 R2. **Object storage follow-ups (phase_bz, §0.00000000000000000):** (a) after
    the backend restart, check the migrated pictures/certificates show, then a
-   later phase clears the old inline TEXT columns; (b) add a CORS rule to
-   `fitlink-dev-public` for the 360 tour viewer (JSON in that section);
+   later phase clears the old inline TEXT columns; (b) CORS rule on
+   `fitlink-dev-public` DONE 2026-09-30 (verified: the three dev origins get
+   Allow-Origin, others none);
    (c) before launch: production bucket pair + its own token + a custom domain
    on the public bucket (prod refuses `r2.dev`); (d) coach sign-up rate limit
    DONE (5/IP/hour); rejected certificates deleted after 30 days DONE
@@ -250,7 +251,7 @@ PENDING sign-ups are never deleted (they wait on admin, not abandoned); an
 upload younger than 30 days is kept even for a rejected coach; rejected
 health-note PDFs are not covered. Tests: FileStorageIT +3.
 
-**Manual, owner:** CORS on `fitlink-dev-public` so the tour viewer can fetch
+**Manual, owner — DONE 2026-09-30, verified:** CORS on `fitlink-dev-public` so the tour viewer can fetch
 panoramas — dashboard → R2 Object Storage → `fitlink-dev-public` → Settings →
 CORS Policy → Add CORS policy → JSON tab → paste → Save. Check with
 `curl -sI -H "Origin: http://localhost:5173" <a public file URL>`: the reply
