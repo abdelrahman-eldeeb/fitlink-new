@@ -1,4 +1,5 @@
 import { api } from './client'
+import { setNearby } from './nearby'
 import type {
   CoachApplicationResponse,
   CoachProfileResponse,
@@ -15,6 +16,8 @@ import type {
   ReportPeriod,
   ReviewApplicationRequest,
   RegisterGymRequest,
+  LocationRequest,
+  NearbyParams,
   UpdateGymRequest,
 } from '../types'
 
@@ -48,13 +51,18 @@ export const gymsApi = {
   getByManagerId: (userId: number) =>
     api.get<GymResponse>(`/api/gyms/manager/${userId}`),
 
-  search: (params: { search?: string; city?: string; classTypeId?: number | null }) => {
+  search: (params: { search?: string; city?: string; classTypeId?: number | null; near?: NearbyParams | null }) => {
     const q = new URLSearchParams()
     if (params.search)      q.set('search', params.search)
     if (params.city)        q.set('city', params.city)
     if (params.classTypeId) q.set('classTypeId', String(params.classTypeId))
+    setNearby(q, params.near)
     return api.get<GymResponse[]>(`/api/gyms/search?${q}`)
   },
+
+  /** The gym's own fixed location — the pin on its profile. */
+  updateLocation: (gymId: number, req: LocationRequest) =>
+    api.put<GymResponse>(`/api/gyms/${gymId}/location`, req),
 
   /** The public, narrow list for signed-out coach sign-up. Signed-in screens
    *  keep search(), which is not public and carries far more. */

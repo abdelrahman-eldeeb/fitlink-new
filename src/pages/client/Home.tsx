@@ -13,6 +13,7 @@ import { packagesApi } from '../../api/packages'
 import { membershipsApi } from '../../api/memberships'
 import { schedulesApi } from '../../api/schedules'
 import { useSection } from '../../lib/useSection'
+import { useCurrentLocation } from '../../lib/useCurrentLocation'
 import { Card } from '../../components/Card'
 import { StatusBadge } from '../../components/Badge'
 import { EmptyState } from '../../components/EmptyState'
@@ -59,6 +60,16 @@ export function ClientHome() {
   const fmt = useFormat()
   const { user, profileId } = useAuth()
   const [upcoming, setUpcoming]   = useState<BookingResponse[]>([])
+
+  /* The client's current position, when they share it: both discovery rails
+     then come back nearest first, measured by the server from the gyms' and
+     coaches' fixed pins. Without it the rails keep their usual order. */
+  const location = useCurrentLocation()
+  const near = location.point ? { ...location.point, sort: 'distance' as const } : null
+  /* A position known to be on its way (permission already given) is worth a
+     moment's skeleton rather than a fallback list that reorders itself; a
+     pending promise keeps the section loading until it arrives. */
+  const waitForLocation = () => new Promise<never>(() => {})
   const [loading, setLoading]     = useState(true)
 
   /* What the two primary buttons should do depends on what the client already
@@ -112,12 +123,15 @@ export function ClientHome() {
   /* Discovery rails. Each loads on its own so a slow recommendation query never
      holds up the schedule, and a failing one costs only its own row. */
   const coachesSection = useSection(
-    () => (profileId ? coachesApi.recommend({ clientProfileId: profileId }) : null),
-    [profileId], [] as CoachProfileResponse[], t('client.home.recommendationsFailed'),
+    () => (!profileId ? null
+      : !location.settled ? waitForLocation()
+      : coachesApi.recommend({ clientProfileId: profileId, near })),
+    [profileId, location.settled, location.pointKey], [] as CoachProfileResponse[], t('client.home.recommendationsFailed'),
   )
   const gymsSection = useSection(
-    () => gymsApi.search({}).then(list => [...list].sort(byRating).slice(0, 10)),
-    [], [] as GymResponse[], t('client.home.gymsFailed'),
+    () => (!location.settled ? waitForLocation()
+      : gymsApi.search({ near }).then(list => (near ? list : [...list].sort(byRating)).slice(0, 10))),
+    [location.settled, location.pointKey], [] as GymResponse[], t('client.home.gymsFailed'),
   )
   const classesSection = useSection(
     () => schedulesApi.listUpcomingAcrossGyms(12),
@@ -248,7 +262,7 @@ export function ClientHome() {
       {/* Discovery — the reason to open the app on a day with nothing booked. */}
       <Rail
         title={t('client.home.pickedTitle')}
-        subtitle={t('client.home.pickedSubtitle')}
+        subtitle={t(near ? 'client.home.pickedSubtitleNear' : 'client.home.pickedSubtitle')}
         seeAllTo="/client/explore?tab=coaches"
       >
         <SectionBody section={coachesSection} skeleton={<RailSkeleton />}>
@@ -260,6 +274,7 @@ export function ClientHome() {
               image={c.photoImage}
               meta={c.specialtyNames.slice(0, 3).join(' · ') || t('client.home.personalTraining')}
               location={c.city}
+              distance={c.distanceKm != null ? fmt.distance(c.distanceKm) : null}
               rating={c.averageRating}
               ratingCount={c.ratingCount}
               badge={c.offersOnline ? t('deliveryMode.online') : undefined}
@@ -283,8 +298,8 @@ export function ClientHome() {
       </Rail>
 
       <Rail
-        title={t('client.home.gymsTitle')}
-        subtitle={t('client.home.gymsSubtitle')}
+        title={t(near ? 'client.home.gymsNearTitle' : 'client.home.gymsTitle')}
+        subtitle={t(near ? 'client.home.gymsNearSubtitle' : 'client.home.gymsSubtitle')}
         seeAllTo="/client/explore?tab=gyms"
       >
         <SectionBody section={gymsSection} skeleton={<RailSkeleton />}>
@@ -296,6 +311,7 @@ export function ClientHome() {
               image={g.coverImage}
               meta={g.area ?? g.city}
               location={g.governorate ?? g.city}
+              distance={g.distanceKm != null ? fmt.distance(g.distanceKm) : null}
               rating={g.averageRating != null ? Number(g.averageRating) : null}
               ratingCount={g.ratingCount}
             />

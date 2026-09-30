@@ -1,6 +1,7 @@
 import { api } from './client'
+import { setNearby } from './nearby'
 import type {
-  TrainingHistoryEntry, CoachEarningsResponse, CoachOperationalStatsResponse, CoachProfileResponse, ReportPeriod, CoachCancellationStatusResponse, FlaggedCoachResponse } from '../types'
+  TrainingHistoryEntry, CoachEarningsResponse, CoachOperationalStatsResponse, CoachProfileResponse, ReportPeriod, CoachCancellationStatusResponse, FlaggedCoachResponse, LocationRequest, NearbyParams } from '../types'
 
 export const coachesApi = {
   getById: (coachProfileId: number) =>
@@ -16,8 +17,10 @@ export const coachesApi = {
     onlineOnly?: boolean
     minRating?: number | null
     availableOnly?: boolean
+    near?: NearbyParams | null
   }) => {
     const q = new URLSearchParams()
+    setNearby(q, params.near)
     if (params.search)      q.set('search', params.search)
     if (params.city)        q.set('city', params.city)
     if (params.specialtyId) q.set('specialtyId', String(params.specialtyId))
@@ -39,6 +42,7 @@ export const coachesApi = {
     packageValue?: number | null
     packageMinPrice?: number | null
     packageMaxPrice?: number | null
+    near?: NearbyParams | null
   }) => {
     const q = new URLSearchParams()
     q.set('clientProfileId', String(params.clientProfileId))
@@ -52,8 +56,13 @@ export const coachesApi = {
     if (params.packageValue != null) q.set('packageValue', String(params.packageValue))
     if (params.packageMinPrice != null) q.set('packageMinPrice', String(params.packageMinPrice))
     if (params.packageMaxPrice != null) q.set('packageMaxPrice', String(params.packageMaxPrice))
+    setNearby(q, params.near)
     return api.get<CoachProfileResponse[]>(`/api/coaches/recommended?${q}`)
   },
+
+  /** The coach's own fixed location — the pin on their profile. */
+  updateLocation: (coachProfileId: number, req: LocationRequest) =>
+    api.put<CoachProfileResponse>(`/api/coaches/${coachProfileId}/location`, req),
 
   updateSpecialties: (coachProfileId: number, specialtyIds: number[]) =>
     api.put<CoachProfileResponse>(`/api/coaches/${coachProfileId}/specialties`, {

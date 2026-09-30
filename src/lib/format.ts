@@ -42,6 +42,14 @@ export function useFormat() {
        *  which keeps its ungrouped pattern above. */
       count: (value: number) => value.toLocaleString(locale, { maximumFractionDigits: 0 }),
 
+      /** A distance the server computed — "450 m", "2.4 km", "18 km". */
+      distance: (km: number) =>
+        km < 1
+          ? t('common.distanceM', { m: (Math.max(10, Math.round(km * 100) * 10)).toLocaleString(locale) })
+          : t('common.distanceKm', {
+              km: km.toLocaleString(locale, { maximumFractionDigits: km < 10 ? 1 : 0 }),
+            }),
+
       /** Same as egp() but without forced decimals, for whole-pound figures. */
       egpWhole: (amount: number | null | undefined) =>
         t('common.currency.egp', { amount: String(amount ?? 0) }),

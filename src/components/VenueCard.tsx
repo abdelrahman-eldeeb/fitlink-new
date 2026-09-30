@@ -15,6 +15,7 @@ export function VenueCard({
   image,
   meta,
   location,
+  distance,
   rating,
   ratingCount,
   badge,
@@ -26,6 +27,8 @@ export function VenueCard({
   /** Category line — specialties for a coach, offerings for a gym. */
   meta?: string
   location?: string | null
+  /** Already formatted ("2.4 km") — from the server's distance, never computed here. */
+  distance?: string | null
   rating?: number | null
   ratingCount?: number
   /** Optional corner flag ("Online", "Sponsored"). */
@@ -69,7 +72,13 @@ export function VenueCard({
       <div className="pt-2.5">
         <p className="font-semibold text-ink-900 leading-tight truncate">{name}</p>
         {meta && <p className="text-xs text-ink-600 mt-1 truncate">{meta}</p>}
-        {location && <p className="text-xs text-ink-400 mt-0.5 truncate">{location}</p>}
+        {(distance || location) && (
+          <p className="text-xs text-ink-400 mt-0.5 truncate">
+            {distance && <span className="font-semibold text-brand">{distance}</span>}
+            {distance && location && ' · '}
+            {location}
+          </p>
+        )}
       </div>
     </Link>
   )

@@ -1,3 +1,4 @@
+import { LocationPicker } from '../../components/map/LocationPicker'
 import { useEffect, useRef, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
@@ -460,6 +461,21 @@ export function GymProfile() {
             </Button>
           </form>
         </CollapsibleSection>
+
+        {/* The gym's fixed location — what clients' distances and Explore's
+            map pins are measured from. Its own save, apart from the form. */}
+        {gym && profileId && (
+          <CollapsibleSection title={t('location.sectionTitle')}>
+            <div className="pt-3">
+              <LocationPicker
+                latitude={gym.latitude}
+                longitude={gym.longitude}
+                hint={t('location.gymHint')}
+                onSave={req => gymsApi.updateLocation(profileId, req).then(setGym)}
+              />
+            </div>
+          </CollapsibleSection>
+        )}
 
         <CollapsibleSection title={t('gym.profile.coachAssignment')}>
           <p className="text-xs text-ink-500 mb-3 pt-3">

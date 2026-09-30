@@ -26,6 +26,7 @@ import { portfolioApi } from '../../api/portfolio'
 import { penaltyApi } from '../../api/penalty'
 import { PenaltyChargesList } from '../../components/PenaltyChargesList'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
+import { LocationPicker } from '../../components/map/LocationPicker'
 import { TrainingHistoryEditor } from '../../components/TrainingHistoryEditor'
 import { SkeletonList } from '../../components/Skeleton'
 import { useToast } from '../../components/Toast'
@@ -571,6 +572,24 @@ export function CoachProfile() {
             {savingBasics ? t('common.saving') : t('coach.profile.saveProfile')}
           </Button>
         </CollapsibleSection>
+
+        {/* Where the coach trains — what clients' distances and Explore's map
+            pin are measured from. A gym-employed coach without their own pin
+            is shown at their gym (server-side fallback, not a copy). */}
+        {profile && profileId && (
+          <CollapsibleSection title={t('location.sectionTitle')}>
+            <div className="pt-3">
+              <LocationPicker
+                latitude={profile.locationFromGym ? null : profile.latitude}
+                longitude={profile.locationFromGym ? null : profile.longitude}
+                hint={profile.locationFromGym && profile.affiliatedGymDisplay
+                  ? t('location.coachGymFallback', { gym: profile.affiliatedGymDisplay })
+                  : t('location.coachHint')}
+                onSave={req => coachesApi.updateLocation(profileId, req).then(setProfile)}
+              />
+            </div>
+          </CollapsibleSection>
+        )}
 
         {/* Job offers toggle */}
         <CollapsibleSection title={t('coach.profile.jobOffers')}>

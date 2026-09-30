@@ -42,7 +42,9 @@
       "message": "Changes you haven't saved will be lost.",
       "leave": "Leave",
       "stay": "Keep editing"
-    }
+    },
+    "distanceKm": "{{km}} km",
+    "distanceM": "{{m}} m"
   },
   "welcome": {
     "chooseHighlight": "Choose a highlight",
@@ -396,7 +398,10 @@
       "passesTitle": "Your passes",
       "passesHint": "Show the QR code at the desk or the gym door",
       "moreSessions_one": "+{{count}} more session →",
-      "moreSessions_other": "+{{count}} more sessions →"
+      "moreSessions_other": "+{{count}} more sessions →",
+      "pickedSubtitleNear": "Coaches matched to your goals, nearest first.",
+      "gymsNearTitle": "Gyms near you",
+      "gymsNearSubtitle": "The closest places to train, from where you are now."
     },
     "debt": {
       "title": "You owe money",
@@ -3121,5 +3126,43 @@
     "label": "Promotions",
     "slide": "Banner {{n}} of {{total}}",
     "goTo": "Show banner {{n}}"
+  },
+  "map": {
+    "unavailable": "The map couldn't load. The list still has every result.",
+    "label": "Map of results",
+    "recenter": "Show all results",
+    "viewLabel": "Show results as",
+    "view": {
+      "list": "List",
+      "map": "Map"
+    },
+    "distance": "Distance",
+    "anyDistance": "Any distance",
+    "withinKm": "Within {{km}} km",
+    "nearestFirst": "Nearest first",
+    "nearYou": "Near you",
+    "useMyLocation": "Use my location",
+    "tapAPin": "Tap a pin to see who's there.",
+    "notOnMap_one": "{{count}} result hasn't set a location yet, so it's only in the list.",
+    "notOnMap_other": "{{count}} results haven't set a location yet, so they're only in the list.",
+    "viewCoach": "View coach",
+    "viewGym": "View gym"
+  },
+  "location": {
+    "sectionTitle": "Location on the map",
+    "title": "Where clients find you",
+    "hint": "Drop a pin where you train. Clients see it on the map and how far away you are.",
+    "gymHint": "Drop a pin on your gym's entrance. Clients see it on the map and how far away you are.",
+    "coachHint": "Drop a pin where you train clients — your studio or usual venue, not your home. Clients see it on the map and how far away you are.",
+    "coachGymFallback": "Until you set your own, clients see you at {{gym}}. Drop a pin only if you train somewhere else.",
+    "pinLabel": "Your location",
+    "mapLabel": "Map for choosing your location",
+    "tapToSet": "Tap the map to drop your pin.",
+    "tapToMove": "Tap elsewhere or drag the pin to move it.",
+    "save": "Save location",
+    "remove": "Remove pin",
+    "saved": "Location saved",
+    "removed": "Pin removed",
+    "saveFailed": "Couldn't save the location. Try again."
   }
 }

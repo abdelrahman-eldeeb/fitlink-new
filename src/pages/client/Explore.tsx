@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Dumbbell, Building2, Sparkles, SlidersHorizontal } from 'lucide-react'
+import { Dumbbell, Building2, Sparkles, SlidersHorizontal, List, Map as MapIcon, MapPin } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -19,9 +19,19 @@ import { specialtiesApi } from '../../api/specialties'
 import { sessionCountOptionsApi } from '../../api/sessionCountOptions'
 import { sessionTypesApi } from '../../api/sessionTypes'
 import { leaderboardsApi, type LeaderboardsResponse } from '../../api/leaderboards'
-import type { CoachProfileResponse, GymResponse, Specialty, SessionCountOption, SessionTypeResponse } from '../../types'
+import { useCurrentLocation } from '../../lib/useCurrentLocation'
+import { useFormat } from '../../lib/format'
+import { toMarkers } from '../../lib/mapMarkers'
+import { ProviderMap } from '../../components/map/ProviderMap'
+import { Button } from '../../components/Button'
+import type { CoachProfileResponse, GymResponse, NearbyParams, Specialty, SessionCountOption, SessionTypeResponse } from '../../types'
 
 type Tab = 'coaches' | 'gyms'
+type View = 'list' | 'map'
+
+/** Distance chips in Refine. No radius is the default: a tight one would
+ *  empty the list while few providers have dropped their pin. */
+const RADIUS_OPTIONS = [2, 5, 10, 25]
 type PackageFilter = 'ANY' | 'TIME_BASED' | 'SESSION_COUNT' | 'INDIVIDUAL_SESSION'
 
 /* months is the interpolation value, not a pre-built label — Arabic needs
@@ -35,6 +45,7 @@ const DURATION_OPTIONS: { months: number; days: number }[] = [
 
 function CoachCard({ c, onClick }: { c: CoachProfileResponse; onClick: () => void }) {
   const { t } = useTranslation()
+  const fmt = useFormat()
   return (
     <button onClick={onClick} className="w-full text-start group">
       <VenueImage
@@ -69,7 +80,11 @@ function CoachCard({ c, onClick }: { c: CoachProfileResponse; onClick: () => voi
         {c.specialtyNames.length > 0 && (
           <p className="text-xs text-ink-600 mt-1 truncate">{c.specialtyNames.join(' · ')}</p>
         )}
-        <p className="text-xs text-ink-400 mt-0.5">{c.city}</p>
+        <p className="text-xs text-ink-400 mt-0.5">
+          {c.distanceKm != null && <span className="font-semibold text-brand">{fmt.distance(c.distanceKm)}</span>}
+          {c.distanceKm != null && c.city && ' · '}
+          {c.city}
+        </p>
       </div>
     </button>
   )
@@ -81,12 +96,28 @@ export function ClientExplore() {
   const { profileId } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const [tab, setTab] = useState<Tab>(searchParams.get('tab') === 'gyms' ? 'gyms' : 'coaches')
+  const fmt = useFormat()
+
+  /* Location: the same current position Home uses, sent as search input.
+     The list and the map below are one result set from one request. */
+  const location = useCurrentLocation()
+  const [view, setView] = useState<View>('list')
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [nearestFirst, setNearestFirst] = useState(true)
+  const [coachRadius, setCoachRadius] = useState<number | null>(null)
+  const [gymRadius, setGymRadius] = useState<number | null>(null)
+
+  function nearParams(radiusKm: number | null): NearbyParams | null {
+    if (!location.point) return null
+    return { ...location.point, radiusKm, sort: nearestFirst ? 'distance' : null }
+  }
 
   // Keep the URL in sync with the selected tab so browsing back from a gym/
   // coach's profile restores the tab the client was actually on, instead of
   // always resetting to the Coaches default.
   function selectTab(t: Tab) {
     setTab(t)
+    setSelectedId(null)
     setSearchParams(t === 'gyms' ? { tab: 'gyms' } : {})
   }
 
@@ -147,19 +178,25 @@ export function ClientExplore() {
 
   // Single ranked coach search — every Refine criterion (plus the name
   // search box) feeds this one call, closest-to-farthest.
+  // Waits (skeleton) only while a position is known to be on its way — see
+  // isSettled — and refetches when the client has moved (~100 m).
   useEffect(() => {
     if (tab !== 'coaches' || !profileId) return
+    if (!location.settled) { setLoadingCoaches(true); return }
     const id = setTimeout(runRecommend, 300) // 300ms debounce
     return () => clearTimeout(id)
   }, [tab, profileId, search, city, specialtyId, onlineOnly, minRating,
-      availableOnly, packageFilter, packageDays, packageSessionCount, packageMinPrice, packageMaxPrice])
+      availableOnly, packageFilter, packageDays, packageSessionCount, packageMinPrice, packageMaxPrice,
+      location.settled, location.pointKey, nearestFirst, coachRadius])
 
   // Gyms tab has its own Refine: rating, city, and class type offered.
   useEffect(() => {
     if (tab !== 'gyms') return
+    if (!location.settled) { setLoading(true); return }
     const id = setTimeout(runGymSearch, 300)
     return () => clearTimeout(id)
-  }, [tab, search, gymCity, gymMinRating, gymClassTypeId, withClassesOnly])
+  }, [tab, search, gymCity, gymMinRating, gymClassTypeId, withClassesOnly,
+      location.settled, location.pointKey, nearestFirst, gymRadius])
 
   async function runRecommend() {
     if (!profileId) return
@@ -179,6 +216,7 @@ export function ClientExplore() {
           : null,
         packageMinPrice: packageFilter !== 'ANY' && packageMinPrice ? Number(packageMinPrice) : null,
         packageMaxPrice: packageFilter !== 'ANY' && packageMaxPrice ? Number(packageMaxPrice) : null,
+        near: nearParams(coachRadius),
       })
       setCoaches(results)
     } catch {
@@ -191,7 +229,7 @@ export function ClientExplore() {
   async function runGymSearch() {
     setLoading(true)
     try {
-      const results = await gymsApi.search({ search, city: gymCity, classTypeId: gymClassTypeId })
+      const results = await gymsApi.search({ search, city: gymCity, classTypeId: gymClassTypeId, near: nearParams(gymRadius) })
       // Minimum rating is a hard cutoff here too — gyms below the chosen
       // rating are excluded entirely, not just ranked lower.
       let filtered = gymMinRating === '' ? results : results.filter(g => (g.averageRating ?? 0) >= gymMinRating)
@@ -245,6 +283,21 @@ export function ClientExplore() {
           className="w-full h-11 px-4 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand"
         />
 
+        {/* List or map — two views of the same results. */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="inline-flex gap-1 bg-ink-100 p-1 rounded-full" role="group" aria-label={t('map.viewLabel')}>
+            {(['list', 'map'] as View[]).map(v => (
+              <button key={v} onClick={() => { setView(v); setSelectedId(null) }} aria-pressed={view === v}
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded-full inline-flex items-center gap-1.5 transition-colors ${
+                  view === v ? 'bg-brand-fill text-on-fill' : 'text-ink-600'}`}>
+                {v === 'list' ? <List className="w-3.5 h-3.5" /> : <MapIcon className="w-3.5 h-3.5" />}
+                {t(`map.view.${v}`)}
+              </button>
+            ))}
+          </div>
+          <LocationStatus location={location} />
+        </div>
+
         {tab === 'coaches' && leaderboards?.enabled && (
           <Leaderboard kind="coaches" entries={leaderboards.coaches} />
         )}
@@ -274,6 +327,10 @@ export function ClientExplore() {
 
             {showRefine && (
               <Card className="mb-3 space-y-4">
+                {location.point && (
+                  <DistanceRefine radius={coachRadius} onRadius={setCoachRadius}
+                    nearestFirst={nearestFirst} onNearestFirst={setNearestFirst} />
+                )}
                 <div>
                   <p className="text-xs font-medium text-ink-600 mb-1">{t('auth.field.city')}</p>
                   <input type="text" value={city} onChange={e => setCity(e.target.value)}
@@ -383,7 +440,9 @@ export function ClientExplore() {
               </Card>
             )}
 
-            {loadingCoaches ? (
+            {/* The map stays up through a refetch (showing the previous results)
+                so a new search never throws away the client's pan and zoom. */}
+            {loadingCoaches && (view === 'list' || coaches.length === 0) ? (
               <SkeletonList rows={3} />
             ) : coaches.length === 0 ? (
               <EmptyState icon={<Dumbbell className="w-6 h-6 text-brand" />} title={t('gym.browseCoaches.empty')}
@@ -392,8 +451,26 @@ export function ClientExplore() {
                   setSearch(''); setCity(''); setMinRating(''); setAvailableOnly(false)
                   setSpecialtyId(null); setOnlineOnly(false); setPackageFilter('ANY')
                   setPackageDays(null); setPackageSessionCount(null)
-                  setPackageMinPrice(''); setPackageMaxPrice('')
+                  setPackageMinPrice(''); setPackageMaxPrice(''); setCoachRadius(null)
                 } }} />
+            ) : view === 'map' ? (
+              <ResultsMap
+                rows={coaches}
+                label={c => c.fullName}
+                me={location.position}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                preview={c => (
+                  <MapPreview
+                    title={c.fullName}
+                    meta={c.specialtyNames.slice(0, 3).join(' · ') || c.city}
+                    distance={c.distanceKm != null ? fmt.distance(c.distanceKm) : null}
+                    rating={c.ratingCount > 0 ? c.averageRating : null}
+                    action={t('map.viewCoach')}
+                    onOpen={() => navigate(`/client/coach/${c.id}`)}
+                  />
+                )}
+              />
             ) : (
               <div className="space-y-3">
                 {coaches.map(c => (
@@ -413,6 +490,10 @@ export function ClientExplore() {
 
             {showGymRefine && (
               <Card className="mb-3 space-y-4">
+                {location.point && (
+                  <DistanceRefine radius={gymRadius} onRadius={setGymRadius}
+                    nearestFirst={nearestFirst} onNearestFirst={setNearestFirst} />
+                )}
                 <div>
                   <p className="text-xs font-medium text-ink-600 mb-1">{t('auth.field.city')}</p>
                   <input type="text" value={gymCity} onChange={e => setGymCity(e.target.value)}
@@ -458,14 +539,32 @@ export function ClientExplore() {
               />
             )}
 
-            {loading ? (
+            {loading && (view === 'list' || gyms.length === 0) ? (
               <SkeletonList rows={3} />
             ) : gyms.length === 0 ? (
               <EmptyState icon={<Building2 className="w-6 h-6 text-brand" />} title={t('client.explore.noGyms')}
                 description={t('client.explore.tryDifferent')}
                 action={{ label: t('coach.clearFilters'), onClick: () => {
-                  setSearch(''); setGymCity(''); setGymMinRating(''); setGymClassTypeId(null)
+                  setSearch(''); setGymCity(''); setGymMinRating(''); setGymClassTypeId(null); setGymRadius(null)
                 } }} />
+            ) : view === 'map' ? (
+              <ResultsMap
+                rows={gyms}
+                label={g => g.businessName}
+                me={location.position}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                preview={g => (
+                  <MapPreview
+                    title={g.businessName}
+                    meta={[g.area, g.city].filter(Boolean).join(' · ')}
+                    distance={g.distanceKm != null ? fmt.distance(g.distanceKm) : null}
+                    rating={g.averageRating != null ? Number(g.averageRating) : null}
+                    action={t('map.viewGym')}
+                    onOpen={() => navigate(`/client/gym/${g.id}`)}
+                  />
+                )}
+              />
             ) : (
               <div className="space-y-5">
                 {gyms.map(g => (
@@ -477,6 +576,7 @@ export function ClientExplore() {
                     image={g.coverImage}
                     meta={g.area ?? undefined}
                     location={g.city}
+                    distance={g.distanceKm != null ? fmt.distance(g.distanceKm) : null}
                     rating={g.averageRating != null ? Number(g.averageRating) : null}
                     ratingCount={g.ratingCount}
                   />
@@ -507,5 +607,114 @@ function FilterChip({ label, onClear }: { label: string; onClear: () => void }) 
         </button>
       </span>
     </div>
+  )
+}
+
+/** Radius chips and the nearest-first switch; shown only once the client's
+ *  position is known, since both need one. */
+function DistanceRefine({ radius, onRadius, nearestFirst, onNearestFirst }: {
+  radius: number | null
+  onRadius: (km: number | null) => void
+  nearestFirst: boolean
+  onNearestFirst: (on: boolean) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="space-y-3">
+      <div>
+        <p className="text-xs font-medium text-ink-600 mb-1">{t('map.distance')}</p>
+        <div className="flex gap-2 flex-wrap">
+          {[null, ...RADIUS_OPTIONS].map(km => (
+            <button key={km ?? 'any'} onClick={() => onRadius(km)}
+              className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
+                radius === km ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-700'
+              }`}>
+              {km == null ? t('map.anyDistance') : t('map.withinKm', { km })}
+            </button>
+          ))}
+        </div>
+      </div>
+      <label className="flex items-center gap-2 text-sm text-ink-700">
+        <input type="checkbox" checked={nearestFirst} onChange={e => onNearestFirst(e.target.checked)}
+          className="accent-brand-fill" />
+        {t('map.nearestFirst')}
+      </label>
+    </div>
+  )
+}
+
+/** A one-line account of where results are measured from, and the client's
+ *  own way to switch location on after refusing. */
+function LocationStatus({ location }: { location: ReturnType<typeof useCurrentLocation> }) {
+  const { t } = useTranslation()
+  if (location.point) {
+    return (
+      <span className="text-[11px] text-ink-500 inline-flex items-center gap-1 truncate">
+        <MapPin className="w-3.5 h-3.5 text-brand shrink-0" /> {t('map.nearYou')}
+      </span>
+    )
+  }
+  if (location.status === 'denied' || location.status === 'error') {
+    return (
+      <button onClick={location.retry} className="text-[11px] font-semibold text-brand py-2 -my-2 truncate">
+        {t('map.useMyLocation')}
+      </button>
+    )
+  }
+  return null
+}
+
+/**
+ * The map view of a result list: pins for exactly these rows (a row with no
+ * location is counted, not pinned), the client's own dot, and a preview of the
+ * selected pin that opens the provider's existing profile.
+ */
+function ResultsMap<T extends { id: number; latitude?: number | null; longitude?: number | null }>({
+  rows, label, me, selectedId, onSelect, preview,
+}: {
+  rows: T[]
+  label: (row: T) => string
+  me: { latitude: number; longitude: number; accuracy: number | null } | null
+  selectedId: number | null
+  onSelect: (id: number | null) => void
+  preview: (row: T) => React.ReactNode
+}) {
+  const { t } = useTranslation()
+  const { markers, unlocated } = useMemo(() => toMarkers(rows, label), [rows]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A pin whose row a filter just removed has nothing to preview.
+  const selected = rows.find(r => r.id === selectedId) ?? null
+  return (
+    <div className="space-y-3">
+      <ProviderMap markers={markers} me={me} selectedId={selected?.id ?? null} onSelect={onSelect} />
+      {selected ? preview(selected) : (
+        <p className="text-xs text-ink-500">{t('map.tapAPin')}</p>
+      )}
+      {unlocated > 0 && (
+        <p className="text-xs text-ink-400">{t('map.notOnMap', { count: unlocated })}</p>
+      )}
+    </div>
+  )
+}
+
+function MapPreview({ title, meta, distance, rating, action, onOpen }: {
+  title: string
+  meta?: string | null
+  distance: string | null
+  rating: number | null
+  action: string
+  onOpen: () => void
+}) {
+  return (
+    <Card className="flex items-center gap-3">
+      <div className="flex-1 min-w-0">
+        <p className="font-semibold text-ink-900 truncate">{title}</p>
+        {meta && <p className="text-xs text-ink-600 mt-0.5 truncate">{meta}</p>}
+        <p className="text-xs text-ink-500 mt-0.5 inline-flex items-center gap-1.5">
+          {distance && <span className="font-semibold text-brand">{distance}</span>}
+          {rating != null && <span className="inline-flex items-center gap-0.5"><StarIcon size={11} /> {rating.toFixed(1)}</span>}
+        </p>
+      </div>
+      <Button onClick={onOpen}>{action}</Button>
+    </Card>
   )
 }

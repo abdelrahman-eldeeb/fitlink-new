@@ -106,6 +106,15 @@ export interface CoachProfileResponse {
   /** The coach's gym is suspended, so their in-person slots and packages can't
    *  be booked or bought; online still can (owner decision 2026-09-19). */
   inPersonPaused?: boolean
+  /** Registered location — fixed, set only by the provider's own pin.
+   *  Omitted (API drops nulls) until one is set. */
+  latitude?: number | null
+  longitude?: number | null
+  /** Km from the position the client searched from — only on discovery
+   *  results that were sent one. */
+  distanceKm?: number | null
+  /** latitude/longitude are the employing gym's, not the coach's own pin. */
+  locationFromGym?: boolean
 }
 
 // ---------------------------------------------------------------------
@@ -279,6 +288,13 @@ export interface GymResponse {
   averageRating: number | null
   ratingCount: number
   autoAssignCoaches: boolean
+  /** Registered location — fixed, set only by the provider's own pin.
+   *  Omitted (API drops nulls) until one is set. */
+  latitude?: number | null
+  longitude?: number | null
+  /** Km from the position the client searched from — only on discovery
+   *  results that were sent one. */
+  distanceKm?: number | null
 }
 
 export interface RegisterGymRequest {
@@ -298,6 +314,22 @@ export interface RegisterGymRequest {
   city: string
   governorate: string
   googleMapsUrl: string | null
+  latitude: number | null
+  longitude: number | null
+}
+
+/** The client's position, sent as search input on discovery calls. Never
+ *  stored; see lib/location.ts for where it comes from. */
+export interface NearbyParams {
+  latitude: number
+  longitude: number
+  radiusKm?: number | null
+  /** 'distance' = nearest first. Without it the endpoint's own order stands. */
+  sort?: 'distance' | null
+}
+
+/** A provider setting its own fixed location. Both null clears it. */
+export interface LocationRequest {
   latitude: number | null
   longitude: number | null
 }
