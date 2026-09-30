@@ -17,7 +17,7 @@ updated **2026-09-30** — **start at the START HERE block, then §0.00000000000
 ## ▶ START HERE — state at 2026-09-30 (read this block, then only what your task needs)
 
 **Everything is committed and pushed; both working trees clean.** Latest:
-location-aware discovery + Explore maps (phase_by, §0.0000000000000000) —
+location-aware discovery + Explore maps (phase_by, §0.0000000000000000) — backend `8a48bb6`, frontend `9c9e35d` —
 migration applied to `deeebb` and `fitlink_it`; 496 unit / 577 IT green (1
 accepted skip), frontend 52/52; call surface 460 triples / 8 role-conditional.
 Restart the IntelliJ backend to serve it. Before that: Explore leaderboards
@@ -147,7 +147,7 @@ calls in the role's own screen). After adding frontend API calls run
 
 ---
 
-## 0.0000000000000000 2026-09-29 — Location-aware discovery + Explore maps (phase_by) — committed and pushed
+## 0.0000000000000000 2026-09-29 — Location-aware discovery + Explore maps (phase_by) — committed and pushed (backend 8a48bb6, frontend 9c9e35d)
 
 Owner brief 2026-09-29 ("LOCATION-AWARE DISCOVERY + MAP FEATURE"). The client's
 phone gives their CURRENT position; gyms and coaches have FIXED pins; Home's
