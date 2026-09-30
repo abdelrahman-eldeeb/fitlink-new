@@ -18,7 +18,7 @@ updated **2026-09-30** — **start at the START HERE block, then §0.00000000000
 
 **Everything is committed and pushed; both working trees clean.** Latest:
 optional sign-up pins (gym and coach sign-up forms, §0.0000000000000000
-"Sign-up pins") — 496 unit / 579 IT green, frontend 52/52; graphs merged
+"Sign-up pins") — backend `2349576`, frontend `c6ebe8c`; 496 unit / 579 IT green, frontend 52/52; graphs merged
 (10416 nodes). Restart the IntelliJ backend to serve it.
 Before that: location-aware discovery + Explore maps (phase_by, §0.0000000000000000) — backend `8a48bb6`, frontend `9c9e35d` —
 migration applied to `deeebb` and `fitlink_it`; call surface 460 triples / 8
