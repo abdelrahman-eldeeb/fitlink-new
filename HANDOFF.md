@@ -16,8 +16,10 @@ updated **2026-09-30** — **start at the START HERE block, then §0.00000000000
 
 ## ▶ START HERE — state at 2026-09-30 (read this block, then only what your task needs)
 
-**NEWEST, NOT COMMITTED: rejected certificates deleted after 30 days (phase_ca,
-end of §0.00000000000000000)** — migration applied to `deeebb` and `fitlink_it`,
+**Everything is committed and pushed; both working trees clean.** Latest:
+**rejected certificates deleted after 30 days (phase_ca, end of
+§0.00000000000000000)** — backend `0e474bc` (frontend unchanged, `7f2fe65`);
+migration applied to `deeebb` and `fitlink_it`,
 baseline re-dumped (still 97 tables), 509 unit / 594 IT green. Restart the
 backend to schedule the daily sweep (03:30).
 
@@ -88,7 +90,7 @@ R2. **Object storage follow-ups (phase_bz, §0.00000000000000000):** (a) after
    (c) before launch: production bucket pair + its own token + a custom domain
    on the public bucket (prod refuses `r2.dev`); (d) coach sign-up rate limit
    DONE (5/IP/hour); rejected certificates deleted after 30 days DONE
-   (phase_ca, not committed).
+   (phase_ca, pushed `0e474bc`).
 0. **Location feature — not yet seen signed in.** No gym or coach in `deeebb`
    has a pin yet, so no distances or map pins show until one does. As a gym:
    Profile → "Location on the map" → drop the pin → Save (same as a coach). As
@@ -248,8 +250,11 @@ PENDING sign-ups are never deleted (they wait on admin, not abandoned); an
 upload younger than 30 days is kept even for a rejected coach; rejected
 health-note PDFs are not covered. Tests: FileStorageIT +3.
 
-**Manual, owner:** CORS on `fitlink-dev-public` (Settings → CORS policy) so
-the tour viewer can fetch panoramas:
+**Manual, owner:** CORS on `fitlink-dev-public` so the tour viewer can fetch
+panoramas — dashboard → R2 Object Storage → `fitlink-dev-public` → Settings →
+CORS Policy → Add CORS policy → JSON tab → paste → Save. Check with
+`curl -sI -H "Origin: http://localhost:5173" <a public file URL>`: the reply
+should carry `access-control-allow-origin`. Policy:
 `[{"AllowedOrigins":["http://localhost:5173","http://127.0.0.1:5173","capacitor://localhost"],"AllowedMethods":["GET","HEAD"],"AllowedHeaders":["*"],"MaxAgeSeconds":3600}]`
 (add the production origin later).
 
