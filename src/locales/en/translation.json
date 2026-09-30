@@ -3163,6 +3163,9 @@
     "remove": "Remove pin",
     "saved": "Location saved",
     "removed": "Pin removed",
-    "saveFailed": "Couldn't save the location. Try again."
+    "saveFailed": "Couldn't save the location. Try again.",
+    "signupTitle": "Your spot on the map (optional)",
+    "tapToSetOptional": "Tap the map to drop your pin, or skip and add it from your profile later.",
+    "signupCoachAtGym": "Leave it empty and clients see you at {{gym}}. Drop a pin only if you train somewhere else."
   }
 }

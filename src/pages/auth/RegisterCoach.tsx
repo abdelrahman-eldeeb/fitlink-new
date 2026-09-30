@@ -1,3 +1,5 @@
+import { SignupPinField } from '../../components/map/LocationPicker'
+import type { Pin } from '../../components/map/PinMap'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check } from 'lucide-react'
@@ -40,6 +42,7 @@ export function RegisterCoach() {
   const [trainingHistory, setTrainingHistory]         = useState<TrainingHistoryEntry[]>([])
   const [experienceDescription, setExperienceDescription] = useState('')
   const [offersOnline, setOffersOnline]               = useState(false)
+  const [pin, setPin]                                 = useState<Pin | null>(null)
   const [certFile, setCertFile]                       = useState<File | null>(null)
   const [nutritionCertFile, setNutritionCertFile]     = useState<File | null>(null)
   const [specialties, setSpecialties]                 = useState<Specialty[]>([])
@@ -65,7 +68,7 @@ export function RegisterCoach() {
   // are not their work, so they only count once changed.
   const dirty = fullName !== (googleSignup?.profile.fullName ?? '') || email !== (googleSignup?.profile.email ?? '')
     || [phoneNumber, password, dateOfBirth, gender, city, bio, experienceDescription, otherGymName].some(v => v !== '')
-    || trainingHistory.length > 0 || offersOnline || certFile !== null || nutritionCertFile !== null
+    || trainingHistory.length > 0 || offersOnline || certFile !== null || nutritionCertFile !== null || pin !== null
     || selectedSpecialties.size > 0 || isAffiliated !== null
   const { prompt: unsavedPrompt, allowLeave } = useUnsavedChangesGuard(dirty)
 
@@ -174,6 +177,8 @@ export function RegisterCoach() {
         affiliatedGymId:   selectedGym?.id ?? null,
         affiliatedGymName: isOtherGym ? otherGymName.trim() : null,
         specialtyIds: [...selectedSpecialties],
+        latitude: pin?.[0] ?? null,
+        longitude: pin?.[1] ?? null,
       })
       clearPendingGoogleSignup()
       await completeSession(user)
@@ -375,6 +380,14 @@ export function RegisterCoach() {
             onChange={e => setOffersOnline(e.target.checked)} className="w-4 h-4" />
           {t('auth.register.coach.offersOnline')}
         </label>
+
+        {/* Optional: where clients find this coach on Explore's map. A coach
+            employed by a platform gym who skips it is shown at that gym. */}
+        <SignupPinField
+          value={pin}
+          onChange={setPin}
+          hint={selectedGym ? t('location.signupCoachAtGym', { gym: selectedGym.businessName }) : t('location.coachHint')}
+        />
 
         {/* Google is the credential on a Google signup — see RegisterClient. */}
         {!googleSignup && (

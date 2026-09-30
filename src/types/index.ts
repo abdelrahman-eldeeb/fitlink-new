@@ -170,6 +170,9 @@ export interface RegisterCoachRequest {
   /** Required at signup — at least one. Search, recommendations and fitness-goal
    *  matching all rank on these, so a coach with none can't be found. */
   specialtyIds: number[]
+  /** Optional sign-up pin — where the coach trains. Both or neither. */
+  latitude?: number | null
+  longitude?: number | null
 }
 
 /** Verified profile fields echoed back on REGISTRATION_REQUIRED, only to

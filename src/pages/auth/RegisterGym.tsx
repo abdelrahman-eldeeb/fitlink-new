@@ -1,3 +1,5 @@
+import { SignupPinField } from '../../components/map/LocationPicker'
+import type { Pin } from '../../components/map/PinMap'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -42,6 +44,7 @@ export function RegisterGym() {
   const [city, setCity] = useState('')
   const [governorate, setGovernorate] = useState('')
   const [googleMapsUrl, setGoogleMapsUrl] = useState('')
+  const [pin, setPin] = useState<Pin | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -49,7 +52,7 @@ export function RegisterGym() {
   // are not their work, so they only count once changed.
   const dirty = fullName !== (googleSignup?.profile.fullName ?? '') || email !== (googleSignup?.profile.email ?? '')
     || [phoneNumber, password, dateOfBirth, gender, businessName, registrationNumber, buildingNumber,
-        streetName, area, city, governorate, googleMapsUrl].some(v => v !== '')
+        streetName, area, city, governorate, googleMapsUrl].some(v => v !== '') || pin !== null
   const { prompt: unsavedPrompt, allowLeave } = useUnsavedChangesGuard(dirty)
 
   // Every required field on the form, so the submit button stays grey until the
@@ -82,7 +85,7 @@ export function RegisterGym() {
         businessName, registrationNumber,
         buildingNumber, streetName, area, city, governorate,
         googleMapsUrl: googleMapsUrl || null,
-        latitude: null, longitude: null,
+        latitude: pin?.[0] ?? null, longitude: pin?.[1] ?? null,
       })
       /* Gym signup registers, then signs in to get the session. On a
          Google signup there is no password to sign in WITH, so the same
@@ -154,6 +157,9 @@ export function RegisterGym() {
           onChange={(e) => setGoogleMapsUrl(e.target.value)}
           placeholder="https://maps.google.com/…"
         />
+
+        {/* Optional: the gym's pin on Explore's map; can be set from the profile later. */}
+        <SignupPinField value={pin} onChange={setPin} hint={t('location.gymHint')} />
 
         <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide pt-2">{t('auth.register.gym.accountSecurity')}</p>
         {/* Google is the credential on a Google signup — see RegisterClient. */}
