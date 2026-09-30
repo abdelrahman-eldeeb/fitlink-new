@@ -67,7 +67,19 @@ public class RegistrationValidator {
             throw new BadRequestException("Date of birth is required and cannot be in the future.");
         if (Period.between(dob, LocalDate.now()).getYears() < 16)
             throw new BadRequestException("You must be at least 16 years old to register.");
-        if (gender == null || (!gender.equalsIgnoreCase("male") && !gender.equalsIgnoreCase("female")))
+        if (gender == null || gender.isBlank())
             throw new BadRequestException("Gender is required.");
+        if (!gender.trim().equalsIgnoreCase("male") && !gender.trim().equalsIgnoreCase("female"))
+            throw new BadRequestException("Gender must be male or female.");
+    }
+
+    /**
+     * The stored spelling. Validation accepts any case ("MALE", " Female "),
+     * but users.gender is CHECKed against lowercase 'male'/'female' — storing
+     * the value as sent turned an accepted "MALE" into a 500 at the insert.
+     * Call only after {@link #validate}.
+     */
+    public static String gender(String gender) {
+        return gender == null ? null : gender.trim().toLowerCase(java.util.Locale.ROOT);
     }
 }

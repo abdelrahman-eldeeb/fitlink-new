@@ -65,7 +65,7 @@ public class AuthServiceImpl implements AuthService {
                 .phoneNumber(request.phoneNumber())
                 .profileImageUrl(validatedProfileImage(request.profileImageUrl()))
                 .dateOfBirth(request.dateOfBirth())
-                .gender(request.gender())
+                .gender(RegistrationValidator.gender(request.gender()))
                 .role(UserRole.CLIENT)
                 .build());
 
@@ -75,7 +75,7 @@ public class AuthServiceImpl implements AuthService {
 
         ClientProfile clientProfile = clientProfileRepository.save(ClientProfile.builder()
                 .user(user)
-                .gender(request.gender())
+                .gender(RegistrationValidator.gender(request.gender()))
                 .fitnessGoals(fitnessGoals)
                 .referralCode(referralService.generateUniqueReferralCode())
                 .build());
@@ -108,7 +108,7 @@ public class AuthServiceImpl implements AuthService {
                 .phoneNumber(request.phoneNumber())
                 .profileImageUrl(validatedProfileImage(request.profileImageUrl()))
                 .dateOfBirth(request.dateOfBirth())
-                .gender(request.gender())
+                .gender(RegistrationValidator.gender(request.gender()))
                 .role(UserRole.COACH)
                 .build());
 

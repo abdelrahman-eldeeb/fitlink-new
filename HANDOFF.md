@@ -17,9 +17,11 @@ updated **2026-09-30** — **start at the START HERE block, then §0.00000000000
 ## ▶ START HERE — state at 2026-09-30 (read this block, then only what your task needs)
 
 **Everything is committed and pushed; both working trees clean.** Latest:
+sign-up gender 500 fixed (backend only, §0.0000000000000000 "Gender 500
+fixed") — 496 unit / 581 IT green; graphs merged (10426 nodes). Before it:
 optional sign-up pins (gym and coach sign-up forms, §0.0000000000000000
-"Sign-up pins") — backend `2349576`, frontend `c6ebe8c`; 496 unit / 579 IT green, frontend 52/52; graphs merged
-(10416 nodes). Restart the IntelliJ backend to serve it.
+"Sign-up pins") — backend `2349576`, frontend `c6ebe8c`, frontend 52/52.
+Restart the IntelliJ backend to serve both.
 Before that: location-aware discovery + Explore maps (phase_by, §0.0000000000000000) — backend `8a48bb6`, frontend `9c9e35d` —
 migration applied to `deeebb` and `fitlink_it`; call surface 460 triples / 8
 role-conditional.
@@ -222,8 +224,12 @@ Profile's `LocationPicker`). Gym sign-up already accepted latitude/longitude;
 before anything is written, so a bad pin is a 400 with no account created.
 A coach who picked a platform gym is told they'll be shown at that gym if they
 skip it. `LocationDiscoveryIT` +2 (sign-up with / without / with a bad pin).
-Noted, not fixed: a gender outside male/female reaches the DB check and is a
-500, not a 400 (RegistrationValidator only checks it is present).
+**Gender 500 fixed (2026-09-30, committed and pushed):** `RegistrationValidator`
+accepted any case ("MALE") but `users.gender` is CHECKed lowercase, so an
+accepted value failed at the insert. All sign-up paths now store
+`RegistrationValidator.gender(...)` (trimmed, lowercase); a value other than
+male/female is a 400 "Gender must be male or female." before anything is
+written. `RegistrationGenderIT` (2). 496 unit / 581 IT green.
 
 **Also fixed (test-only):** `ClassLifecycleIT.endedAgo` straddled midnight
 between 00:00 and 03:00 (chk_class_schedules_time) — now clamps like

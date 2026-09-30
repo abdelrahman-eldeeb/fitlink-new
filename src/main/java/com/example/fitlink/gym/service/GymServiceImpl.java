@@ -67,7 +67,7 @@ public class GymServiceImpl implements GymService {
                 .fullName(request.fullName())
                 .phoneNumber(request.phoneNumber())
                 .dateOfBirth(request.dateOfBirth())
-                .gender(request.gender())
+                .gender(RegistrationValidator.gender(request.gender()))
                 .role(UserRole.GYM_MANAGER)
                 .build());
 
