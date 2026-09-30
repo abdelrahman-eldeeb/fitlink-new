@@ -3,6 +3,7 @@ package com.example.fitlink.it;
 import com.example.fitlink.file.model.FilePurpose;
 import com.example.fitlink.file.service.FileStorageService;
 import com.example.fitlink.file.service.InlineFileMigrator;
+import com.example.fitlink.file.service.RejectedCertificateSweeper;
 import com.example.fitlink.file.service.TestImages;
 import com.example.fitlink.it.support.IntegrationTestBase;
 import com.example.fitlink.it.support.TestStorage;
@@ -14,7 +15,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.time.LocalDateTime;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 
 import static com.example.fitlink.file.service.TestImages.SECRET;
@@ -39,6 +42,7 @@ class FileStorageIT extends IntegrationTestBase {
     @Autowired private TestStorage.Recording storage;
     @Autowired private FileStorageService files;
     @Autowired private InlineFileMigrator migrator;
+    @Autowired private RejectedCertificateSweeper sweeper;
 
     @BeforeEach
     void emptyBucket() {
@@ -232,5 +236,99 @@ class FileStorageIT extends IntegrationTestBase {
         json(reply).forEach(slide -> bySlot.put(slide.get("slot").asText(), slide.path("image").asText(null)));
         assertThat(bySlot.get("CLIENT_COACH")).startsWith(TestStorage.PUBLIC_BASE);
         assertThat(bySlot.get("COACH")).isEqualTo("data:image/png;base64,AAAA");
+    }
+
+    // ── rejected certificates are deleted after 30 days (phase_ca) ────────
+
+    private String certificate(Long coach) {
+        HttpReply added = post("/api/coaches/" + coach + "/certifications", fixtures.tokenForCoach(coach), null,
+                "{\"title\":\"CPR\",\"pdfData\":\"" + PDF + "\"}");
+        assertThat(added.status()).as(added.body()).isEqualTo(201);
+        return keyOf(json(added).get("pdfData").asText(), TestStorage.PRIVATE_BASE);
+    }
+
+    private static String idOf(String key) {
+        return key.substring(0, key.indexOf('.'));
+    }
+
+    /** Moves an upload into the past, as a month passing would. */
+    private void age(String key, int days) {
+        jdbc.update("UPDATE files SET created_at = now() - make_interval(days => ?) WHERE id = CAST(? AS uuid)",
+                days, idOf(key));
+    }
+
+    @Test
+    @DisplayName("admin rejecting a certificate or a coach records when; approving clears it")
+    void rejectionIsTimed() {
+        Long coach = fixtures.coach();
+        String admin = fixtures.adminToken();
+        certificate(coach);
+        Long certId = jdbc.queryForObject("SELECT id FROM coach_certifications", Long.class);
+
+        assertThat(patch("/api/admin/documents/certification/" + certId + "/review", admin,
+                "{\"decision\":\"REJECTED\",\"reason\":\"Blurry\"}").status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT rejected_at FROM coach_certifications", Object.class)).isNotNull();
+        assertThat(patch("/api/admin/documents/certification/" + certId + "/review", admin,
+                "{\"decision\":\"APPROVED\"}").status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT rejected_at FROM coach_certifications", Object.class)).isNull();
+
+        assertThat(patch("/api/admin/coaches/" + coach + "/reject", admin, "{\"reason\":\"No\"}").status())
+                .isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT rejected_at FROM coach_profiles WHERE id = ?", Object.class, coach))
+                .isNotNull();
+        assertThat(patch("/api/admin/coaches/" + coach + "/approve", admin, null).status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT rejected_at FROM coach_profiles WHERE id = ?", Object.class, coach))
+                .isNull();
+    }
+
+    @Test
+    @DisplayName("a certificate rejected 30+ days ago loses its document; recent, pending and approved ones keep theirs")
+    void rejectedCertificatesPurgedAfterThirtyDays() {
+        Long rejectedCoach = fixtures.coach();
+        Long otherCoach = fixtures.coach();
+        String ofRejectedAccount = certificate(rejectedCoach);
+        String oldRejectedCert = certificate(otherCoach);
+        String recentRejectedCert = certificate(otherCoach);
+        String oldPending = certificate(otherCoach);
+        for (String key : List.of(ofRejectedAccount, oldRejectedCert, recentRejectedCert, oldPending)) age(key, 40);
+
+        jdbc.update("UPDATE coach_profiles SET approval_status = 'REJECTED', "
+                + "rejected_at = now() - interval '31 days' WHERE id = ?", rejectedCoach);
+        jdbc.update("UPDATE coach_certifications SET status = 'REJECTED', rejected_at = now() - interval '31 days', "
+                + "pdf_data = ? WHERE document_file_id = CAST(? AS uuid)", PDF, idOf(oldRejectedCert));
+        jdbc.update("UPDATE coach_certifications SET status = 'REJECTED', rejected_at = now() - interval '10 days' "
+                + "WHERE document_file_id = CAST(? AS uuid)", idOf(recentRejectedCert));
+
+        assertThat(sweeper.purge(LocalDateTime.now())).isEqualTo(2);
+
+        assertThat(storage.objects).doesNotContainKeys(ofRejectedAccount, oldRejectedCert)
+                .containsKeys(recentRejectedCert, oldPending);
+        assertThat(fileRow(oldRejectedCert).get("bytes_removed_at")).isNotNull();
+        // The pre-R2 inline copy goes too; the certificate row and its decision stay.
+        assertThat(jdbc.queryForObject("SELECT pdf_data FROM coach_certifications "
+                + "WHERE document_file_id = CAST(? AS uuid)", String.class, idOf(oldRejectedCert))).isNull();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM coach_certifications", Long.class)).isEqualTo(4);
+
+        // The coach's own list shows no link for the deleted one.
+        JsonNode mine = json(httpGet("/api/coaches/" + otherCoach + "/certifications",
+                fixtures.tokenForCoach(otherCoach)));
+        int withDocument = 0;
+        for (JsonNode c : mine) if (c.hasNonNull("pdfData")) withDocument++;
+        assertThat(withDocument).isEqualTo(2);
+
+        // Nothing left on a second run.
+        assertThat(sweeper.purge(LocalDateTime.now())).isZero();
+    }
+
+    @Test
+    @DisplayName("a rejected coach's newly uploaded certificate gets its own 30 days")
+    void freshUploadOfRejectedCoachKept() {
+        Long coach = fixtures.coach();
+        String fresh = certificate(coach);
+        jdbc.update("UPDATE coach_profiles SET approval_status = 'REJECTED', "
+                + "rejected_at = now() - interval '60 days' WHERE id = ?", coach);
+
+        assertThat(sweeper.purge(LocalDateTime.now())).isZero();
+        assertThat(storage.objects).containsKey(fresh);
     }
 }

@@ -442,7 +442,7 @@ Severity after cross-review. Source IDs point into the agent reports.
 | FL-36 | MEDIUM | POST-LAUNCH | 87 of 92 list endpoints unpaginated | Lead |
 | FL-37 | MEDIUM | PRE-LAUNCH | Online sessions sold with no meeting link — add or hide for v1 | MKT-012 |
 | FL-38 | MEDIUM | POST-LAUNCH | No map/nearby; gym/coach promo codes admin-only; 360 tours blocked. **2026-09-30:** map/nearby built (phase_by); tours no longer blocked on storage (phase_bz) but still untested | PO, UX-025, MKT-015 |
-| FL-39 | MEDIUM | PRE-LAUNCH | Certificates approved as links — no file storage. **Storage built 2026-09-30 (phase_bz, Cloudflare R2, FILE_SECURITY §4a).** Coach sign-up now capped at 5 per IP per hour. Still open: malware scanning, production bucket pair + custom domain, bytes of rejected/abandoned sign-ups | HANDOFF §0.2, FILE_SECURITY §4a |
+| FL-39 | MEDIUM | PRE-LAUNCH | Certificates approved as links — no file storage. **Storage built 2026-09-30 (phase_bz, Cloudflare R2, FILE_SECURITY §4a).** Coach sign-up capped at 5 per IP per hour; rejected certificates deleted after 30 days. Still open: malware scanning, production bucket pair + custom domain | HANDOFF §0.2, FILE_SECURITY §4a |
 | FL-40 | LOW | POST-LAUNCH | Negative class price; non-affiliated coach on class | SEC-008 |
 | FL-41 | LOW | PRE-LAUNCH | Old DB password in (private) git history — confirm not reused, rotate | SEC-010 |
 | FL-42 | LOW | PRE-LAUNCH | Penalty appeal filed under body-supplied user id | SEC-013 |

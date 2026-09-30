@@ -163,7 +163,9 @@ public class FileStorageService {
      * for a private file, the signature issued here is the access grant.
      */
     public String url(StoredFile file) {
-        if (file == null) return null;
+        // Bytes removed (a rejected certificate after 30 days): no URL, so the
+        // screens say "not available" instead of loading a dead link.
+        if (file == null || file.getBytesRemovedAt() != null) return null;
         return file.getVisibility() == Visibility.PUBLIC
                 ? storage.publicUrl(file.storageKey())
                 : storage.signedUrl(file.storageKey(), PRIVATE_URL_TTL);

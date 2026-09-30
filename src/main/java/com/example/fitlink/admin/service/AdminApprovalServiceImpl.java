@@ -35,7 +35,7 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
     @Override @Transactional
     public CoachProfileResponse approveCoach(Long coachProfileId) {
         CoachProfile c = findCoach(coachProfileId);
-        c.setApprovalStatus(ApprovalStatus.APPROVED); c.setRejectionReason(null);
+        c.setApprovalStatus(ApprovalStatus.APPROVED); c.setRejectionReason(null); c.setRejectedAt(null);
         // Approval is the moment a coach can finally publish availability and
         // sell — and nothing on their own screens announces it, so until now
         // they found out by checking back on the off chance.
@@ -50,6 +50,8 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
         CoachProfile c = findCoach(coachProfileId);
         c.setApprovalStatus(ApprovalStatus.REJECTED);
         c.setRejectionReason(request.reason()); c.setRejectionSeen(false);
+        // Starts the 30 days after which the certificates are deleted (phase_ca).
+        c.setRejectedAt(java.time.LocalDateTime.now());
         notificationService.notify(c.getUser().getId(), "Your account wasn't approved",
                 "An admin reviewed your coach account: " + request.reason(),
                 "account.coachRejected", java.util.Map.of("reason", String.valueOf(request.reason())));

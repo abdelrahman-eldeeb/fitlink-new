@@ -16,7 +16,12 @@ updated **2026-09-30** — **start at the START HERE block, then §0.00000000000
 
 ## ▶ START HERE — state at 2026-09-30 (read this block, then only what your task needs)
 
-**Everything is committed and pushed; both working trees clean.** Latest:
+**NEWEST, NOT COMMITTED: rejected certificates deleted after 30 days (phase_ca,
+end of §0.00000000000000000)** — migration applied to `deeebb` and `fitlink_it`,
+baseline re-dumped (still 97 tables), 509 unit / 594 IT green. Restart the
+backend to schedule the daily sweep (03:30).
+
+Before that, pushed:
 **Cloudflare R2 object storage (phase_bz, §0.00000000000000000)** — backend
 `270dff2`, frontend `7f2fe65`; graphs merged (10598 nodes); migration applied to `deeebb` and
 `fitlink_it`; CI baseline now `baseline_2026_09_30.sql` (97 tables); 509 unit (1 skip: the opt-in live R2 test) /
@@ -82,7 +87,8 @@ R2. **Object storage follow-ups (phase_bz, §0.00000000000000000):** (a) after
    `fitlink-dev-public` for the 360 tour viewer (JSON in that section);
    (c) before launch: production bucket pair + its own token + a custom domain
    on the public bucket (prod refuses `r2.dev`); (d) coach sign-up rate limit
-   DONE (5/IP/hour); still open: bytes of rejected/abandoned sign-ups.
+   DONE (5/IP/hour); rejected certificates deleted after 30 days DONE
+   (phase_ca, not committed).
 0. **Location feature — not yet seen signed in.** No gym or coach in `deeebb`
    has a pin yet, so no distances or map pins show until one does. As a gym:
    Profile → "Location on the map" → drop the pin → Save (same as a coach). As
@@ -228,6 +234,19 @@ was capped at 5 successful sign-ups per IP per hour (`CoachSignupLimiter`, 429;
 failures do not count; `LocationDiscoveryIT.coachSignUpRateLimited`).
 Documented, not fixed (FILE_SECURITY §4a): PDF metadata, file-id/purpose DB constraint,
 signed-URL names.
+
+**Rejected certificates after 30 days (phase_ca, owner decision 2026-09-30,
+"delete after 30 days"):** `db/phase_ca_rejected_certificate_retention.sql` adds
+`rejected_at` to `coach_profiles` and `coach_certifications` (set on reject,
+cleared on approve; rows already rejected got the migration date).
+`RejectedCertificateSweeper` (daily 03:30, SchedulerLock) deletes the R2 object
+and any inline `pdf_data` of a certificate rejected 30+ days ago, or of any
+certificate of a coach account rejected 30+ days ago; the rows stay with
+`files.bytes_removed_at` set, and `FileStorageService.url` returns null for such
+a file so screens show "not available". Taken by default and worth confirming:
+PENDING sign-ups are never deleted (they wait on admin, not abandoned); an
+upload younger than 30 days is kept even for a rejected coach; rejected
+health-note PDFs are not covered. Tests: FileStorageIT +3.
 
 **Manual, owner:** CORS on `fitlink-dev-public` (Settings → CORS policy) so
 the tour viewer can fetch panoramas:

@@ -135,6 +135,8 @@ class AdminDocumentService {
         applyDecision(req);
         c.setStatus(req.decision().toUpperCase());
         c.setRejectionReason("REJECTED".equalsIgnoreCase(req.decision()) ? req.reason() : null);
+        // Starts the 30 days after which the document is deleted (phase_ca).
+        c.setRejectedAt("REJECTED".equals(c.getStatus()) ? java.time.LocalDateTime.now() : null);
         certRepository.save(c);
 
         // A nutrition certificate is called out by name because approving it

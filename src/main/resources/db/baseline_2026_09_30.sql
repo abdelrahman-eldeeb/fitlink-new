@@ -2,15 +2,16 @@
 -- FitLink — complete baseline schema.
 --
 -- Snapshot of the local integration database (localhost:5434/fitlink_it) taken
--- 2026-09-30, at which point every migration through phase_bz had been
+-- 2026-09-30, at which point every migration through phase_ca had been
 -- applied (the last ones: phase_bo booking lifecycle, phase_bp class
 -- lifecycle, phase_bq external bookings, phase_br financial_transactions,
 -- phase_bs package_session_used_at + package_visits, phase_bt payout holds +
 -- payout_events, phase_bu FitLink Tokens, phase_bv package messaging, phase_bw banners,
 -- phase_bx leaderboard_state, phase_by provider locations: coach_profiles
 -- latitude/longitude + both location CHECKs, phase_bz object storage: the
--- files table + a *_file_id column beside each of the nine inline file columns).
--- The 2026-09-29 cut added phase_by; this one adds phase_bz. Structure only, so the Token store has no packages and token_settings
+-- files table + a *_file_id column beside each of the nine inline file columns,
+-- phase_ca: rejected_at on coach_profiles and coach_certifications).
+-- The 2026-09-29 cut added phase_by; this one adds phase_bz and phase_ca. Structure only, so the Token store has no packages and token_settings
 -- no row on a fresh database: admin adds packages, and the Token value falls
 -- back to fitlink.tokens.default-value-egp (100) until admin sets one. Structure only — no
 -- rows. fitlink_it was diffed against the dev database (deeebb) first and
@@ -776,6 +777,7 @@ CREATE TABLE public.coach_certifications (
     uploaded_at timestamp without time zone DEFAULT now() NOT NULL,
     kind character varying(20) DEFAULT 'TRAINING'::character varying NOT NULL,
     document_file_id uuid,
+    rejected_at timestamp without time zone,
     CONSTRAINT chk_coach_certifications_document CHECK (((pdf_data IS NOT NULL) OR (document_file_id IS NOT NULL))),
     CONSTRAINT chk_coach_certifications_kind CHECK (((kind)::text = ANY (ARRAY[('TRAINING'::character varying)::text, ('NUTRITION'::character varying)::text]))),
     CONSTRAINT coach_certifications_status_check CHECK (((status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('APPROVED'::character varying)::text, ('REJECTED'::character varying)::text])))
@@ -944,6 +946,7 @@ CREATE TABLE public.coach_profiles (
     latitude double precision,
     longitude double precision,
     photo_file_id uuid,
+    rejected_at timestamp without time zone,
     CONSTRAINT chk_coach_profiles_location CHECK ((((latitude IS NULL) AND (longitude IS NULL)) OR ((latitude IS NOT NULL) AND (longitude IS NOT NULL) AND ((latitude >= ('-90'::integer)::double precision) AND (latitude <= (90)::double precision)) AND ((longitude >= ('-180'::integer)::double precision) AND (longitude <= (180)::double precision))))),
     CONSTRAINT coach_profiles_approval_status_check CHECK (((approval_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('APPROVED'::character varying)::text, ('REJECTED'::character varying)::text]))),
     CONSTRAINT coach_profiles_experience_years_check CHECK ((experience_years >= 0)),

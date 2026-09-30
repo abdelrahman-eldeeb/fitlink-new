@@ -234,9 +234,14 @@ type. All uploads now go through the same checks.
 **Still open after phase_bz** (from the targeted security review, 2026-09-30):
 - **Anonymous coach sign-up — rate-limited 2026-09-30.** `CoachSignupLimiter`:
   5 successful coach sign-ups per IP per hour (429 after; failures do not count,
-  since a failed sign-up leaves no file). In memory, per instance. Still open:
-  what happens to the bytes of sign-ups that are rejected or abandoned, and the
-  chunked-body gap in §3.
+  since a failed sign-up leaves no file). In memory, per instance.
+- **Rejected certificates are deleted after 30 days (phase_ca, 2026-09-30).**
+  `RejectedCertificateSweeper`, daily 03:30: a certificate rejected by admin, or
+  any certificate of a coach account rejected, loses its R2 object (and any
+  inline copy) 30 days after `rejected_at`; the certificate and `files` rows
+  stay with `bytes_removed_at` set, and the screens show "not available".
+  Pending sign-ups are never touched; an upload younger than 30 days is not
+  touched either. Still open: the chunked-body gap in §3.
 - **PDF document metadata** (author, producer, XMP) is not stripped.
 - **A `*_file_id` column is not constrained to its purpose** in the database;
   `FileStorageService` is the only writer, so this is defence in depth only.

@@ -51,6 +51,11 @@ public class CoachCertification {
     @Column(name = "rejection_reason", length = 300)
     private String rejectionReason;
 
+    /** When admin rejected this certificate; null otherwise. Thirty days on,
+     *  its document is deleted from storage (phase_ca). */
+    @Column(name = "rejected_at")
+    private LocalDateTime rejectedAt;
+
     @CreationTimestamp
     @Column(name = "uploaded_at", updatable = false)
     private LocalDateTime uploadedAt;

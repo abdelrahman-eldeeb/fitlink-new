@@ -88,6 +88,11 @@ public class CoachProfile {
     @Column(name = "rejection_reason", length = 500)
     private String rejectionReason;
 
+    /** When the account was rejected; null otherwise. Thirty days on, the
+     *  coach's certificates are deleted from storage (phase_ca). */
+    @Column(name = "rejected_at")
+    private java.time.LocalDateTime rejectedAt;
+
     @Column(name = "rejection_seen", nullable = false)
     @Builder.Default
     private Boolean rejectionSeen = false;
