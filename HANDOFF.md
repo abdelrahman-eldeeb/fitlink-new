@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-30** — **start at the START HERE block, then §0.00000000000000000** (R2 object storage, NOT committed), §0.0000000000000000 (location-aware discovery + Explore maps, pushed), §0.000000000000000 (Explore leaderboards, pushed), §0.00000000000000 (home-page banners EN/AR, pushed), §0.0000000000000 (WHOOP, open, paused before code), §0.000000000000 (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
+updated **2026-09-30** — **start at the START HERE block, then §0.00000000000000000** (R2 object storage, pushed), §0.0000000000000000 (location-aware discovery + Explore maps, pushed), §0.000000000000000 (Explore leaderboards, pushed), §0.00000000000000 (home-page banners EN/AR, pushed), §0.0000000000000 (WHOOP, open, paused before code), §0.000000000000 (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -16,8 +16,9 @@ updated **2026-09-30** — **start at the START HERE block, then §0.00000000000
 
 ## ▶ START HERE — state at 2026-09-30 (read this block, then only what your task needs)
 
-**NEWEST, NOT COMMITTED: Cloudflare R2 object storage (phase_bz, §0.00000000000000000)** —
-backend and frontend working trees carry it; migration applied to `deeebb` and
+**Everything is committed and pushed; both working trees clean.** Latest:
+**Cloudflare R2 object storage (phase_bz, §0.00000000000000000)** — backend
+`270dff2`, frontend `7f2fe65`; graphs merged (10598 nodes); migration applied to `deeebb` and
 `fitlink_it`; CI baseline now `baseline_2026_09_30.sql` (97 tables); 509 unit (1 skip: the opt-in live R2 test) /
 591 IT green (+ opt-in live R2 test green), frontend `tsc`/build/56 tests green.
 The owner restarted the backend on 2026-09-30 and the startup copy moved all 9
@@ -26,8 +27,7 @@ buckets (checked: every row has a file id, public URL serves). Coach sign-up is
 now rate-limited (5 per IP per hour, `CoachSignupLimiter`) — restart again to
 serve it.
 
-Before that, everything was committed and pushed. Latest then:
-sign-up gender 500 fixed (backend only, §0.0000000000000000 "Gender 500
+Before that: sign-up gender 500 fixed (backend only, §0.0000000000000000 "Gender 500
 fixed") — backend `58a5f56`; 496 unit / 581 IT green; graphs merged (10426 nodes). Before it:
 optional sign-up pins (gym and coach sign-up forms, §0.0000000000000000
 "Sign-up pins") — backend `2349576`, frontend `c6ebe8c`, frontend 52/52.
@@ -172,7 +172,7 @@ calls in the role's own screen). After adding frontend API calls run
 
 ---
 
-## 0.00000000000000000 2026-09-30 — Cloudflare R2 object storage (phase_bz) — NOT committed
+## 0.00000000000000000 2026-09-30 — Cloudflare R2 object storage (phase_bz) — committed and pushed (backend 270dff2, frontend 7f2fe65)
 
 **What:** every uploaded file moves out of base64 TEXT columns into Cloudflare
 R2. Nine columns: certificates, health-note PDFs, portfolio photos, penalty
