@@ -18,7 +18,7 @@ updated **2026-09-30** — **start at the START HERE block, then §0.00000000000
 
 **Everything is committed and pushed; both working trees clean.** Latest:
 sign-up gender 500 fixed (backend only, §0.0000000000000000 "Gender 500
-fixed") — 496 unit / 581 IT green; graphs merged (10426 nodes). Before it:
+fixed") — backend `58a5f56`; 496 unit / 581 IT green; graphs merged (10426 nodes). Before it:
 optional sign-up pins (gym and coach sign-up forms, §0.0000000000000000
 "Sign-up pins") — backend `2349576`, frontend `c6ebe8c`, frontend 52/52.
 Restart the IntelliJ backend to serve both.
