@@ -42,8 +42,22 @@ public final class GymDtos {
             String pendingRejectionReason,
             java.math.BigDecimal averageRating,   // US-13b — null until first rating
             Integer ratingCount,
-            Boolean autoAssignCoaches
-    ) {}
+            Boolean autoAssignCoaches,
+            /** The gym's registered location — fixed, set only by the gym
+             *  (PUT /api/gyms/{id}/location). Null until it drops a pin. */
+            Double latitude,
+            Double longitude,
+            /** Kilometres from the position the client searched from; only on
+             *  discovery results that were given one, null otherwise. The
+             *  client's own coordinates are never part of a response. */
+            Double distanceKm
+    ) {
+        public GymResponse withDistance(Double km) {
+            return new GymResponse(id, businessName, buildingNumber, streetName, area, address, city,
+                    governorate, googleMapsUrl, bio, coverImage, approvalStatus, pendingRejectionReason,
+                    averageRating, ratingCount, autoAssignCoaches, latitude, longitude, km);
+        }
+    }
 
     /**
      * A gym as the signed-out coach sign-up form needs it: enough to pick one

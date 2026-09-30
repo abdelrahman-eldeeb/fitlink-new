@@ -62,7 +62,11 @@ public class SentryConfig implements io.sentry.Sentry.OptionsConfiguration<Sentr
     /** Substrings that mark a field as never-send, matched case-insensitively. */
     private static final List<String> SCRUBBED_FIELDS = List.of(
             "password", "token", "secret", "otp", "pin", "credential",
-            "card", "cvv", "iban", "pdfdata", "signing-key");
+            "card", "cvv", "iban", "pdfdata", "signing-key",
+            // A client's current position rides discovery queries as
+            // ?latitude=&longitude= (phase_by) — personal data, not a secret,
+            // but no reason for an error report to carry it.
+            "latitude", "longitude");
 
     @Override
     public void configure(SentryOptions options) {

@@ -2649,6 +2649,15 @@
  },
  {
   "role": "COACH",
+  "method": "PUT",
+  "path": "/api/coaches/1/location",
+  "href": false,
+  "screen": "pages/coach/Profile.tsx",
+  "definedIn": "pages/coach/Profile.tsx",
+  "via": "coachesApi.updateLocation"
+ },
+ {
+  "role": "COACH",
   "method": "GET",
   "path": "/api/coaches/1/loyalty-perks/analytics",
   "href": false,
@@ -3659,6 +3668,15 @@
   "screen": "pages/gym/Coaches.tsx",
   "definedIn": "pages/gym/Positions.tsx",
   "via": "invitationsApi.send"
+ },
+ {
+  "role": "GYM_MANAGER",
+  "method": "PUT",
+  "path": "/api/gyms/1/location",
+  "href": false,
+  "screen": "pages/gym/Profile.tsx",
+  "definedIn": "pages/gym/Profile.tsx",
+  "via": "gymsApi.updateLocation"
  },
  {
   "role": "GYM_MANAGER",

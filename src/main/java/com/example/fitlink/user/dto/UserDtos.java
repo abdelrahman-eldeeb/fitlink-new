@@ -177,8 +177,29 @@ public final class UserDtos {
             /** The coach's gym is suspended, so their in-person slots and
              *  packages can't be booked or bought; online still can (owner
              *  decision 2026-09-19). False for an independent coach. */
-            boolean inPersonPaused
-    ) {}
+            boolean inPersonPaused,
+            /** Where clients find this coach — their own pin, or, for a
+             *  gym-employed coach who has not set one, their gym's. Fixed:
+             *  changed only by the coach (PUT /api/coaches/{id}/location) or,
+             *  for the fallback, by the gym. Null when neither exists. */
+            Double latitude,
+            Double longitude,
+            /** True when latitude/longitude are the employing gym's, not the
+             *  coach's own pin. */
+            boolean locationFromGym,
+            /** Kilometres from the position the client searched from; only on
+             *  discovery results that were given one. */
+            Double distanceKm
+    ) {
+        public CoachProfileResponse withDistance(Double km) {
+            return new CoachProfileResponse(id, userId, fullName, bio, photoImage, experienceYears,
+                    trainingHistory, experienceDescription, isIndependent, offersOnline, city,
+                    approvalStatus, pendingRejectionReason, specialtyNames, gymRevenueSharePercentage,
+                    certificationPdfStatus, certificationPdfRejection, dateOfBirth, affiliatedGymDisplay,
+                    phoneNumber, averageRating, ratingCount, isVerifiedTopCoach, affiliatedGymId,
+                    blockJobOffers, minNoticeHours, inPersonPaused, latitude, longitude, locationFromGym, km);
+        }
+    }
 
     /**
      * One place a coach trained clients. Exactly one of gymId / gymName is set:

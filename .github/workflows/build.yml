@@ -74,7 +74,7 @@ jobs:
         run: |
           psql -h localhost -p 5432 -U postgres -d fitlink_it \
                -v ON_ERROR_STOP=1 -q \
-               -f src/main/resources/db/baseline_2026_09_26.sql
+               -f src/main/resources/db/baseline_2026_09_29.sql
           tables=$(psql -h localhost -p 5432 -U postgres -d fitlink_it -tAc \
             "select count(*) from information_schema.tables where table_schema='public';")
           echo "Loaded $tables tables."

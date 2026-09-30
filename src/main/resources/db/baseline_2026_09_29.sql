@@ -2,19 +2,22 @@
 -- FitLink — complete baseline schema.
 --
 -- Snapshot of the local integration database (localhost:5434/fitlink_it) taken
--- 2026-09-26, at which point every migration through phase_bx had been
+-- 2026-09-29, at which point every migration through phase_by had been
 -- applied (the last ones: phase_bo booking lifecycle, phase_bp class
 -- lifecycle, phase_bq external bookings, phase_br financial_transactions,
 -- phase_bs package_session_used_at + package_visits, phase_bt payout holds +
 -- payout_events, phase_bu FitLink Tokens, phase_bv package messaging, phase_bw banners,
--- phase_bx leaderboard_state).
--- Re-dumped the day phase_bv was added, and again the same day for phase_bw and phase_bx. Structure only, so the Token store has no packages and token_settings
+-- phase_bx leaderboard_state, phase_by provider locations: coach_profiles
+-- latitude/longitude + both location CHECKs).
+-- The 2026-09-26 cut was re-dumped for phase_bv, phase_bw and phase_bx; this one
+-- adds phase_by. Structure only, so the Token store has no packages and token_settings
 -- no row on a fresh database: admin adds packages, and the Token value falls
 -- back to fitlink.tokens.default-value-egp (100) until admin sets one. Structure only — no
 -- rows. fitlink_it was diffed against the dev database (deeebb) first and
 -- matched it apart from how pg_dump prints equivalent CHECK constraints.
 --
--- It replaces baseline_2026_09_25.sql (through phase_bu), which replaced
+-- It replaces baseline_2026_09_26.sql (through phase_bx), which replaced
+-- baseline_2026_09_25.sql (through phase_bu), which replaced
 -- baseline_2026_08_30.sql. This one is a straight pg_dump, not
 -- amended by hand. It creates 96 tables; CI asserts the count after
 -- loading it.
@@ -41,7 +44,7 @@
 --
 --   createdb -h <host> -p <port> -U <user> <dbname>
 --   psql -h <host> -p <port> -U <user> -d <dbname> -v ON_ERROR_STOP=1 \
---        -f baseline_2026_09_26.sql
+--        -f baseline_2026_09_29.sql
 --
 -- Then, before the application will boot, set the secrets that live outside
 -- the schema — at minimum fitlink.qr.signing-key (openssl rand -base64 32).
@@ -69,6 +72,7 @@
 -- with --no-owner / --no-privileges, no OWNER TO or GRANT, so it loads as any
 -- role into any database.
 -- ═══════════════════════════════════════════════════════════════════════════
+--
 --
 -- PostgreSQL database dump
 --
@@ -931,6 +935,9 @@ CREATE TABLE public.coach_profiles (
     flagged_for_review boolean DEFAULT false NOT NULL,
     allow_client_workout_logging boolean DEFAULT false NOT NULL,
     photo_image text,
+    latitude double precision,
+    longitude double precision,
+    CONSTRAINT chk_coach_profiles_location CHECK ((((latitude IS NULL) AND (longitude IS NULL)) OR ((latitude IS NOT NULL) AND (longitude IS NOT NULL) AND ((latitude >= ('-90'::integer)::double precision) AND (latitude <= (90)::double precision)) AND ((longitude >= ('-180'::integer)::double precision) AND (longitude <= (180)::double precision))))),
     CONSTRAINT coach_profiles_approval_status_check CHECK (((approval_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('APPROVED'::character varying)::text, ('REJECTED'::character varying)::text]))),
     CONSTRAINT coach_profiles_experience_years_check CHECK ((experience_years >= 0)),
     CONSTRAINT coach_profiles_gym_revenue_share_percentage_check CHECK (((gym_revenue_share_percentage >= (0)::numeric) AND (gym_revenue_share_percentage <= (100)::numeric)))
@@ -1847,6 +1854,7 @@ CREATE TABLE public.gyms (
     auto_assign_coaches boolean DEFAULT true NOT NULL,
     credit_balance numeric(10,2) DEFAULT 0 NOT NULL,
     cover_image text,
+    CONSTRAINT chk_gyms_location CHECK ((((latitude IS NULL) AND (longitude IS NULL)) OR ((latitude IS NOT NULL) AND (longitude IS NOT NULL) AND ((latitude >= ('-90'::integer)::double precision) AND (latitude <= (90)::double precision)) AND ((longitude >= ('-180'::integer)::double precision) AND (longitude <= (180)::double precision))))),
     CONSTRAINT gyms_approval_status_check CHECK (((approval_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('APPROVED'::character varying)::text, ('REJECTED'::character varying)::text])))
 );
 

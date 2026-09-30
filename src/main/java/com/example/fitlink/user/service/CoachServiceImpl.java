@@ -1,5 +1,9 @@
 package com.example.fitlink.user.service;
 
+import com.example.fitlink.common.geo.GeoPoint;
+import com.example.fitlink.common.geo.LocationRequest;
+import com.example.fitlink.common.geo.NearbyQuery;
+import com.example.fitlink.common.geo.ProviderLocations;
 import com.example.fitlink.common.validation.StoredUrlPolicy;
 import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
 import com.example.fitlink.common.exception.ConflictException;
@@ -76,19 +80,25 @@ public class CoachServiceImpl implements CoachService {
     @Override
     @Transactional(readOnly = true)
     public List<CoachProfileResponse> search(String search, String city, Long specialtyId, boolean onlineOnly,
-            BigDecimal minRating, boolean availableOnly) {
+            BigDecimal minRating, boolean availableOnly, NearbyQuery nearby) {
         String trimmed = search == null ? "" : search.trim();
         String namePattern = trimmed.toLowerCase() + "%";
         String trimmedCity = city == null ? "" : city.trim();
         String cityPattern = trimmedCity.isEmpty() ? null : "%" + trimmedCity.toLowerCase() + "%";
-        return coachProfileRepository
+        return located(coachProfileRepository
                 .search(trimmed, namePattern, cityPattern, specialtyId, onlineOnly)
                 .stream()
                 .filter(c -> minRating == null
                         || (c.getAverageRating() != null && c.getAverageRating().compareTo(minRating) >= 0))
                 .filter(c -> !availableOnly || hasUpcomingOpenSlot(c.getId()))
                 .sorted(Comparator.comparing(c -> c.getUser().getFullName()))
-                .map(this::toResponse)
+                .toList(), nearby);
+    }
+
+    /** Location runs last, over what every other filter kept — see NearbyQuery. */
+    private List<CoachProfileResponse> located(List<CoachProfile> coaches, NearbyQuery nearby) {
+        return nearby.apply(coaches, ProviderLocations::of).stream()
+                .map(r -> toResponse(r.item()).withDistance(r.distanceKm()))
                 .toList();
     }
 
@@ -158,6 +168,21 @@ public class CoachServiceImpl implements CoachService {
                 h.getEndYear());
     }
 
+    /**
+     * The coach setting (or clearing, with both null) their own fixed
+     * location. The only write path for a coach's coordinates; discovery
+     * requests carry a client's position but never reach here.
+     */
+    @Override
+    @Transactional
+    public CoachProfileResponse updateLocation(Long coachProfileId, LocationRequest request) {
+        CoachProfile coach = findCoach(coachProfileId);
+        GeoPoint at = GeoPoint.ofNullable(request.latitude(), request.longitude());
+        coach.setLatitude(at == null ? null : at.latitude());
+        coach.setLongitude(at == null ? null : at.longitude());
+        return toResponse(coachProfileRepository.save(coach));
+    }
+
     @Override
     @Transactional
     public CoachProfileResponse acknowledgeRejection(Long coachProfileId) {
@@ -206,7 +231,7 @@ public class CoachServiceImpl implements CoachService {
     public List<CoachProfileResponse> recommend(Long clientProfileId, BigDecimal minRating,
             Boolean availableOnly, String search, String cityFilter, Long specialtyId, Boolean onlineOnly,
             String packageType, Integer packageValue,
-            BigDecimal packageMinPrice, BigDecimal packageMaxPrice) {
+            BigDecimal packageMinPrice, BigDecimal packageMaxPrice, NearbyQuery nearby) {
         ClientProfile client = clientProfileRepository.findById(clientProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + clientProfileId));
 
@@ -231,7 +256,7 @@ public class CoachServiceImpl implements CoachService {
         List<CoachProfile> candidates = coachProfileRepository
                 .search(trimmed, lower + "%", cityFilterPattern, specialtyId, Boolean.TRUE.equals(onlineOnly));
 
-        return candidates.stream()
+        return located(candidates.stream()
                 // "Pick for you" honours the client's chosen specialties: once
                 // they have picked any, only coaches who actually cover at least
                 // one are recommended — ranking alone still surfaced unrelated
@@ -256,8 +281,10 @@ public class CoachServiceImpl implements CoachService {
                 .sorted(Comparator.comparingDouble((CoachProfile c) -> matchScore(
                         c, goalIds, clientCity, minRating, packageType, packageValue,
                         packageMinPrice, packageMaxPrice, individualSessionTypeId)).reversed())
-                .map(this::toResponse)
-                .toList();
+                .toList(),
+                // With sort=distance the match order survives as the tie-break
+                // (a stable sort) and for coaches with no location.
+                nearby);
     }
 
     /** Whether this coach lists at least one of the client's fitness goals. */
@@ -407,6 +434,7 @@ public class CoachServiceImpl implements CoachService {
         } else if (coach.getAffiliatedGymName() != null && !coach.getAffiliatedGymName().isBlank()) {
             affiliatedGymDisplay = coach.getAffiliatedGymName();
         }
+        GeoPoint location = ProviderLocations.of(coach);
 
         return new CoachProfileResponse(
                 coach.getId(),
@@ -436,7 +464,11 @@ public class CoachServiceImpl implements CoachService {
                 coach.getAffiliatedGym() != null ? coach.getAffiliatedGym().getId() : null,
                 coach.getBlockJobOffers(),
                 coach.getMinNoticeHours(),
-                com.example.fitlink.common.util.SuspensionGate.inPersonPaused(coach)
+                com.example.fitlink.common.util.SuspensionGate.inPersonPaused(coach),
+                location == null ? null : location.latitude(),
+                location == null ? null : location.longitude(),
+                location != null && ProviderLocations.ownOf(coach) == null,
+                null
         );
     }
 }

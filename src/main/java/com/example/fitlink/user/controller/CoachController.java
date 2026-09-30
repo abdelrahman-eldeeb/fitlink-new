@@ -1,5 +1,7 @@
 package com.example.fitlink.user.controller;
 
+import com.example.fitlink.common.geo.LocationRequest;
+import com.example.fitlink.common.geo.NearbyQuery;
 import jakarta.validation.Valid;
 import com.example.fitlink.user.dto.UserDtos.CoachProfileResponse;
 import com.example.fitlink.user.dto.UserDtos.UpdateCoachProfileRequest;
@@ -42,8 +44,15 @@ public class CoachController {
             @RequestParam(required = false) Long specialtyId,
             @RequestParam(required = false, defaultValue = "false") boolean onlineOnly,
             @RequestParam(required = false) BigDecimal minRating,
-            @RequestParam(required = false, defaultValue = "false") boolean availableOnly) {
-        return ResponseEntity.ok(coachService.search(search, city, specialtyId, onlineOnly, minRating, availableOnly));
+            @RequestParam(required = false, defaultValue = "false") boolean availableOnly,
+            // The client's current position — search input only, never stored.
+            // See NearbyQuery for what radiusKm and sort=distance do.
+            @RequestParam(required = false) Double latitude,
+            @RequestParam(required = false) Double longitude,
+            @RequestParam(required = false) Double radiusKm,
+            @RequestParam(required = false) String sort) {
+        return ResponseEntity.ok(coachService.search(search, city, specialtyId, onlineOnly, minRating, availableOnly,
+                NearbyQuery.of(latitude, longitude, radiusKm, sort)));
     }
 
     /** US-26a/US-26b — recommended coaches for a client, ranked by fitness-goal
@@ -66,10 +75,17 @@ public class CoachController {
             @RequestParam(required = false) String packageType,
             @RequestParam(required = false) Integer packageValue,
             @RequestParam(required = false) BigDecimal packageMinPrice,
-            @RequestParam(required = false) BigDecimal packageMaxPrice) {
+            @RequestParam(required = false) BigDecimal packageMaxPrice,
+            // The client's current position — search input only, never stored.
+            // See NearbyQuery for what radiusKm and sort=distance do.
+            @RequestParam(required = false) Double latitude,
+            @RequestParam(required = false) Double longitude,
+            @RequestParam(required = false) Double radiusKm,
+            @RequestParam(required = false) String sort) {
         return ResponseEntity.ok(coachService.recommend(
                 sessionOwnership.requireOwnClientProfile(clientProfileId), minRating, availableOnly,
-                search, city, specialtyId, onlineOnly, packageType, packageValue, packageMinPrice, packageMaxPrice));
+                search, city, specialtyId, onlineOnly, packageType, packageValue, packageMinPrice, packageMaxPrice,
+                NearbyQuery.of(latitude, longitude, radiusKm, sort)));
     }
 
     @PutMapping("/{coachProfileId}/specialties")
@@ -84,6 +100,15 @@ public class CoachController {
             @PathVariable Long coachProfileId,
             @Valid @RequestBody UpdateCoachProfileRequest request) {
         return ResponseEntity.ok(coachService.updateProfile(coachProfileId, request));
+    }
+
+    /** The coach's own fixed location. Owner-only like every coach write
+     *  (RolePolicy "/api/coaches/**" COACH + OwnershipGuard on {coachProfileId}). */
+    @PutMapping("/{coachProfileId}/location")
+    public ResponseEntity<CoachProfileResponse> updateLocation(
+            @PathVariable Long coachProfileId,
+            @RequestBody LocationRequest request) {
+        return ResponseEntity.ok(coachService.updateLocation(coachProfileId, request));
     }
 
     @PatchMapping("/{coachProfileId}/acknowledge-rejection")

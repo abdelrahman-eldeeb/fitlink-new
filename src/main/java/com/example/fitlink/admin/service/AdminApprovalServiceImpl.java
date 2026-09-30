@@ -144,7 +144,8 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
                 c.getAffiliatedGym() != null ? c.getAffiliatedGym().getId() : null,
                 c.getBlockJobOffers(),
                 c.getMinNoticeHours(),
-                com.example.fitlink.common.util.SuspensionGate.inPersonPaused(c)
+                com.example.fitlink.common.util.SuspensionGate.inPersonPaused(c),
+                c.getLatitude(), c.getLongitude(), false, null
         );
     }
 
@@ -155,6 +156,7 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
                 g.getStreetName(), g.getArea(), g.getAddress(), g.getCity(),
                 g.getGovernorate(), g.getGoogleMapsUrl(), g.getBio(), g.getCoverImage(),
                 g.getApprovalStatus().name(),
-                pendingRejection, g.getAverageRating(), g.getRatingCount(), g.getAutoAssignCoaches());
+                pendingRejection, g.getAverageRating(), g.getRatingCount(), g.getAutoAssignCoaches(),
+                g.getLatitude(), g.getLongitude(), null);
     }
 }

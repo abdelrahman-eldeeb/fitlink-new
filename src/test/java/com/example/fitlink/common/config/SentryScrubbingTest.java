@@ -32,7 +32,7 @@ class SentryScrubbingTest {
         @ValueSource(strings = {
                 "password", "Password", "user_password", "resetToken", "token",
                 "apiSecret", "otp", "PIN", "cardNumber", "cvv", "iban",
-                "pdfData", "signing-key", "signingKey",
+                "pdfData", "signing-key", "signingKey", "latitude", "longitude",
         })
         @DisplayName("fields that look like secrets are recognised, however they are spelled")
         void sensitiveFieldsRecognised(String field) {

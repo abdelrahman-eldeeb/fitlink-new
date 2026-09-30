@@ -59,6 +59,14 @@ public class CoachProfile {
     @JoinColumn(name = "affiliated_gym_id")
     private Gym affiliatedGym;
 
+    /**
+     * Where the coach trains — their fixed registered location, set only by
+     * the coach (a pin on their profile). Never a client's position, never the
+     * coach's device GPS. Both null or both set (chk_coach_profiles_location).
+     */
+    private Double latitude;
+    private Double longitude;
+
     /** Name of a gym that is NOT on the FitLink platform ("Other" option). */
     @Column(name = "affiliated_gym_name", length = 200)
     private String affiliatedGymName;

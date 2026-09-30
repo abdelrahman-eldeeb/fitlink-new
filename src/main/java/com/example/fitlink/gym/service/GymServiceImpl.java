@@ -3,6 +3,10 @@ package com.example.fitlink.gym.service;
 import com.example.fitlink.common.validation.StoredUrlPolicy;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
+import com.example.fitlink.common.geo.GeoPoint;
+import com.example.fitlink.common.geo.LocationRequest;
+import com.example.fitlink.common.geo.NearbyQuery;
+import com.example.fitlink.common.geo.ProviderLocations;
 import com.example.fitlink.common.model.ApprovalStatus;
 import com.example.fitlink.gym.dto.GymDtos.*;
 import com.example.fitlink.gym.model.Gym;
@@ -51,6 +55,9 @@ public class GymServiceImpl implements GymService {
         registrationValidator.validate(request.email(), request.password(),
                 request.phoneNumber(), request.dateOfBirth(), request.gender(),
                 google == null);
+        // Range- and pair-checked like the profile pin, before anything is
+        // written, so sign-up cannot store a location the pin could not.
+        GeoPoint signupLocation = GeoPoint.ofNullable(request.latitude(), request.longitude());
 
         User manager = userRepository.save(User.builder()
                 .googleId(google != null ? google.subject() : null)
@@ -74,8 +81,8 @@ public class GymServiceImpl implements GymService {
                 .address(composeAddress(request))
                 .city(request.city())
                 .governorate(request.governorate())
-                .latitude(request.latitude())
-                .longitude(request.longitude())
+                .latitude(signupLocation == null ? null : signupLocation.latitude())
+                .longitude(signupLocation == null ? null : signupLocation.longitude())
                 .googleMapsUrl(request.googleMapsUrl())
                 .approvalStatus(ApprovalStatus.PENDING)
                 .build());
@@ -108,13 +115,18 @@ public class GymServiceImpl implements GymService {
      */
     @Override
     @Transactional(readOnly = true)
-    public List<GymResponse> search(String search, String city, Long classTypeId) {
+    public List<GymResponse> search(String search, String city, Long classTypeId, NearbyQuery nearby) {
         String trimmed = search == null ? "" : search.trim();
         String namePattern = "%" + trimmed.toLowerCase() + "%";
         String trimmedCity = city == null ? "" : city.trim();
         String cityPattern = trimmedCity.isEmpty() ? null : "%" + trimmedCity.toLowerCase() + "%";
-        return gymRepository.search(trimmed, namePattern, cityPattern, classTypeId)
-                .stream().map(this::toResponse).toList();
+        // Location runs last, over what the other filters kept: it narrows
+        // (radius) and reorders (nearest first), never widens.
+        return nearby.apply(gymRepository.search(trimmed, namePattern, cityPattern, classTypeId),
+                        ProviderLocations::of)
+                .stream()
+                .map(r -> toResponse(r.item()).withDistance(r.distanceKm()))
+                .toList();
     }
 
     /**
@@ -153,6 +165,21 @@ public class GymServiceImpl implements GymService {
         // is derived from, otherwise an address edit leaves `address` stale.
         gym.setAddress(composeAddress(gym.getBuildingNumber(), gym.getStreetName(),
                 gym.getArea(), gym.getCity()));
+        return toResponse(gymRepository.save(gym));
+    }
+
+    /**
+     * The gym setting (or clearing, with both null) its own fixed location.
+     * The only write path for a gym's coordinates besides sign-up; discovery
+     * requests carry a client's position but never reach here.
+     */
+    @Override
+    @Transactional
+    public GymResponse updateLocation(Long gymId, LocationRequest request) {
+        Gym gym = findGym(gymId);
+        GeoPoint at = GeoPoint.ofNullable(request.latitude(), request.longitude());
+        gym.setLatitude(at == null ? null : at.latitude());
+        gym.setLongitude(at == null ? null : at.longitude());
         return toResponse(gymRepository.save(gym));
     }
 
@@ -212,7 +239,10 @@ public class GymServiceImpl implements GymService {
                 pendingRejection,
                 gym.getAverageRating(),
                 gym.getRatingCount(),
-                gym.getAutoAssignCoaches()
+                gym.getAutoAssignCoaches(),
+                gym.getLatitude(),
+                gym.getLongitude(),
+                null
         );
     }
 }

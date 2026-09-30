@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-26 night** — **start at the START HERE block, then §0.000000000000000** (Explore leaderboards, pushed), §0.00000000000000 (home-page banners EN/AR, pushed), §0.0000000000000 (WHOOP, open, paused before code), §0.000000000000 (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
+updated **2026-09-30** — **start at the START HERE block, then §0.0000000000000000** (location-aware discovery + Explore maps, pushed), §0.000000000000000 (Explore leaderboards, pushed), §0.00000000000000 (home-page banners EN/AR, pushed), §0.0000000000000 (WHOOP, open, paused before code), §0.000000000000 (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -14,18 +14,20 @@ updated **2026-09-26 night** — **start at the START HERE block, then §0.00000
 
 ---
 
-## ▶ START HERE — state at 2026-09-26 night (read this block, then only what your task needs)
+## ▶ START HERE — state at 2026-09-30 (read this block, then only what your task needs)
 
 **Everything is committed and pushed; both working trees clean.** Latest:
-Explore leaderboards (phase_bx, §0.000000000000000) — backend `a9cb46b`,
-frontend `cc11183`; 96-table baseline; 488 unit / 570 IT green, frontend
-36/36. Restart the IntelliJ backend to serve `/api/explore/leaderboards`.
+location-aware discovery + Explore maps (phase_by, §0.0000000000000000) —
+migration applied to `deeebb` and `fitlink_it`; 496 unit / 577 IT green (1
+accepted skip), frontend 52/52; call surface 460 triples / 8 role-conditional.
+Restart the IntelliJ backend to serve it. Before that: Explore leaderboards
+(phase_bx) — backend `a9cb46b`, frontend `cc11183`.
 Branches: `backend` (this repo) and `frontend` (repo
-`/Users/deeebb/fitlink--frontend`). Graphs updated + merged after the push
-(`graphify-out/merged-graph.json`, 10274 nodes). CI baseline
-`baseline_2026_09_26.sql` (**96 tables, through phase_bx**). Previous feature:
-home-page banners with English/Arabic versions (§0.00000000000000), checked
-signed in as admin.
+`/Users/deeebb/fitlink--frontend`). Graphs updated + merged
+(`graphify-out/merged-graph.json`, 10404 nodes). CI baseline
+`baseline_2026_09_29.sql` (**96 tables, through phase_by** — phase_by adds
+columns only). Earlier: home-page banners with English/Arabic versions
+(§0.00000000000000), checked signed in as admin.
 
 **How the owner wants to work (their pasted operating prompt, 2026-09-26):**
 existing app, never restart or redesign it; understand → smallest safe change
@@ -59,6 +61,15 @@ credited earnings, then latched on (`leaderboard_state`). Detail:
 §0.000000000000000.
 
 **Open items (owner's):**
+0. **Location feature — not yet seen signed in.** No gym or coach in `deeebb`
+   has a pin yet, so no distances or map pins show until one does. As a gym:
+   Profile → "Location on the map" → drop the pin → Save (same as a coach). As
+   a client: allow location → Home says "Gyms near you" with km; Explore → Map.
+   Pins are set on the Profile only — sign-up has no picker (offered to add;
+   owner has not answered). Decisions taken by default (§0.0000000000000000):
+   Leaflet + OSM tiles, pin picker (no provider GPS), gym coach falls back to
+   the gym's pin, no default radius. **OSM's tile policy forbids heavy
+   production use** — pick a tile provider before launch (`TILE_URL`).
 1. **Paymob** — only `MockPaymentProvider` exists (readiness blocker B2; needs a
    merchant account + sandbox keys). Token purchases are refused in prod until then.
 2. **Reversing a payout already sent** — not built.
@@ -108,7 +119,7 @@ calls in the role's own screen). After adding frontend API calls run
 - Every Bean Validation constraint needs its own `message=` —
   `ValidationMessageCoverageTest` fails on a bare `@NotNull`.
 - New migrations → apply to `deeebb` and `fitlink_it`, re-dump the CI baseline
-  (`db/baseline_2026_09_26.sql`: keep its hand-written 70-line header, replace
+  (`db/baseline_2026_09_29.sql`: keep its hand-written 70-line header, replace
   the body with `pg_dump -h localhost -p 5434 -d fitlink_it --schema-only
   --no-owner --no-privileges | grep -vE '^\\(restrict|unrestrict) '`; under a
   new date on a new day), load it into a scratch DB to count tables, and raise
@@ -135,6 +146,74 @@ calls in the role's own screen). After adding frontend API calls run
   `graphify merge-graphs graphify-out/graph.json /Users/deeebb/fitlink--frontend/graphify-out/graph.json`.
 
 ---
+
+## 0.0000000000000000 2026-09-29 — Location-aware discovery + Explore maps (phase_by) — committed and pushed
+
+Owner brief 2026-09-29 ("LOCATION-AWARE DISCOVERY + MAP FEATURE"). The client's
+phone gives their CURRENT position; gyms and coaches have FIXED pins; Home's
+rails, Explore's lists and Explore's new maps all rank by the same server-side
+distance. The owner interrupted the product questions and re-sent the brief, so
+these were **decided by default** — revisit if the owner disagrees:
+- **Map library: Leaflet 1.9 + OpenStreetMap tiles**, lazy chunk (43 KB gz),
+  no API key. Production needs a tile provider (OSM usage policy) —
+  `src/components/map/leaflet.ts` `TILE_URL`.
+- **Providers set their pin on a map** (gym Profile / coach Profile → "Location
+  on the map"), never from device GPS (brief). Own endpoints
+  `PUT /api/gyms/{id}/location`, `PUT /api/coaches/{id}/location`
+  (`{latitude, longitude}`, both null clears) — owner-only through the existing
+  RolePolicy catch-alls + OwnershipGuard (other owner → 404, wrong role → 403).
+- **A gym-employed coach without their own pin is shown at their gym's** —
+  derived at read time (`ProviderLocations.of`), `locationFromGym: true`.
+- **No default radius**; `sort=distance` = nearest first, unpinned providers
+  last in their previous order. Explore Refine has Distance chips (2/5/10/25 km)
+  and a "Nearest first" switch, shown only when a position is known.
+
+**Backend.** `common/geo`: `GeoPoint` (validates range, both-or-neither),
+`GeoDistance` (Haversine, km, 2 dp), `NearbyQuery` (latitude, longitude,
+radiusKm ≤ 200, sort=distance; applied LAST over what every other filter kept),
+`ProviderLocations`, `LocationRequest`. Wired into `GET /api/gyms/search`,
+`GET /api/coaches/search`, `GET /api/coaches/recommended` (optional params —
+old callers unchanged). `GymResponse` / `CoachProfileResponse` gained
+`latitude`, `longitude`, `distanceKm` (+ coach `locationFromGym`); the client's
+own coordinates are never in a response. Distance is computed in Java over the
+list the existing query already loads (Alexandria-only, no N+1 added) — the
+migration header says when to move it into SQL/PostGIS. Gym sign-up's lat/lng
+is now range-checked. `MethodArgumentTypeMismatchException` → 400 (was 500
+app-wide, e.g. `?latitude=abc`). Sentry scrubs `latitude`/`longitude` from
+query strings. Migration `phase_by_provider_locations.sql`:
+`coach_profiles.latitude/longitude` + `chk_gyms_location` /
+`chk_coach_profiles_location` (pair + range). Existing rows keep no
+coordinates — nothing geocoded or guessed.
+
+**Frontend.** `lib/location.ts` (framework-free store: idle / requesting /
+granted / denied / unavailable / error; one request at a time; reuses a fix
+< 60 s; refresh on screen open, app foreground, and every 2 min while visible;
+no watchPosition; memory only; sends the position rounded to 3 dp ≈ 100 m) +
+`lib/useCurrentLocation.ts` (one app-wide store). `isSettled`: a screen waits
+for a position only when permission is already granted (bounded 10 s), else it
+fetches the ordinary list at once and refetches once a position arrives.
+`lib/mapMarkers.ts` derives pins from the exact list rows (list ↔ map one
+dataset). `components/map/ProviderMap.tsx` (Explore; re-frames only when the
+result set changes, never on pan/position refresh; auto-frame is un-animated —
+Leaflet drops a view change made mid-animation; ResizeObserver →
+invalidateSize) and `LocationPicker.tsx`. Explore: List | Map switch, marker
+→ preview card → existing profile page; the map stays mounted through a
+refetch. Home: "Gyms near you" / "nearest first" copy and km on cards when
+located. EN + AR strings. iOS `NSLocationWhenInUseUsageDescription` added.
+
+**Tests.** `GeoDistanceTest` (6), `LocationDiscoveryIT` (7: movement A→B for
+gyms and coaches with stored coords unchanged, radius, unpinned last,
+validation 400s ×14 per endpoint, owner-only pin writes, PATCH /gyms ignores
+coordinates, gym-coach fallback), `SentryScrubbingTest` (+2),
+`tests/location/*.test.ts` (16). Browser: a zz harness (deleted) drove the
+real hook/map/picker under StrictMode with a stubbed GPS — 1 GPS call + 1
+search on load, +1 each on a move, 0 on re-renders; filter removes the pin;
+denied/timeout fall back to one plain search. Signed-in pages NOT seen.
+`npm audit` reports 12 findings, all pre-existing (none from Leaflet).
+
+**Also fixed (test-only):** `ClassLifecycleIT.endedAgo` straddled midnight
+between 00:00 and 03:00 (chk_class_schedules_time) — now clamps like
+`startsIn`.
 
 ## 0.000000000000000 2026-09-26 (night) — Explore leaderboards (phase_bx) — committed and pushed (backend a9cb46b, frontend cc11183)
 

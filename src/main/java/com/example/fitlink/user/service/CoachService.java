@@ -5,6 +5,9 @@ import com.example.fitlink.user.dto.UserDtos.UpdateCoachProfileRequest;
 import com.example.fitlink.user.dto.UserDtos.SetCoachSessionShareRequest;
 import com.example.fitlink.user.dto.UserDtos.UpdateCoachSpecialtiesRequest;
 
+import com.example.fitlink.common.geo.LocationRequest;
+import com.example.fitlink.common.geo.NearbyQuery;
+
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -12,7 +15,7 @@ public interface CoachService {
     CoachProfileResponse getByCoachProfileId(Long coachProfileId);
     CoachProfileResponse getByUserId(Long userId);
     List<CoachProfileResponse> search(String search, String city, Long specialtyId, boolean onlineOnly,
-            BigDecimal minRating, boolean availableOnly);
+            BigDecimal minRating, boolean availableOnly, NearbyQuery nearby);
     List<CoachProfileResponse> listByGym(Long gymId);
     CoachProfileResponse updateSpecialties(Long coachProfileId, UpdateCoachSpecialtiesRequest request);
     CoachProfileResponse updateProfile(Long coachProfileId, UpdateCoachProfileRequest request);
@@ -33,5 +36,8 @@ public interface CoachService {
     List<CoachProfileResponse> recommend(Long clientProfileId, BigDecimal minRating,
             Boolean availableOnly, String search, String city, Long specialtyId, Boolean onlineOnly,
             String packageType, Integer packageValue,
-            BigDecimal packageMinPrice, BigDecimal packageMaxPrice);
+            BigDecimal packageMinPrice, BigDecimal packageMaxPrice, NearbyQuery nearby);
+
+    /** The coach's own fixed location — the pin on their profile. */
+    CoachProfileResponse updateLocation(Long coachProfileId, LocationRequest request);
 }

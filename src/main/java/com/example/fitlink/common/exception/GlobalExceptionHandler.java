@@ -198,6 +198,16 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of(400, "BAD_REQUEST", ex.getMessage()));
     }
 
+    /** A query or path value that isn't the type the endpoint takes
+     *  ({@code ?latitude=abc}). The caller's mistake, so 400, naming only the
+     *  parameter — never the value or the exception text. */
+    @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.of(400, "BAD_REQUEST", "Invalid value for '" + ex.getName() + "'"));
+    }
+
     /** Catch-all safety net: anything we didn't anticipate -> HTTP 500.
      *  Deliberately doesn't leak ex.getMessage() to the client here -
      *  unexpected errors might contain internal details we don't want exposed.

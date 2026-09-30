@@ -2,6 +2,8 @@ package com.example.fitlink.gym.controller;
 
 import jakarta.validation.Valid;
 import com.example.fitlink.gym.dto.GymDtos.*;
+import com.example.fitlink.common.geo.LocationRequest;
+import com.example.fitlink.common.geo.NearbyQuery;
 import com.example.fitlink.gym.service.GymService;
 import com.example.fitlink.user.dto.UserDtos.CoachProfileResponse;
 import com.example.fitlink.user.dto.UserDtos.SetCoachSessionShareRequest;
@@ -64,8 +66,15 @@ public class GymController {
     public ResponseEntity<List<GymResponse>> search(
             @RequestParam(required = false, defaultValue = "") String search,
             @RequestParam(required = false) String city,
-            @RequestParam(required = false) Long classTypeId) {
-        return ResponseEntity.ok(gymService.search(search, city, classTypeId));
+            @RequestParam(required = false) Long classTypeId,
+            // The client's current position — search input only, never stored.
+            // See NearbyQuery for what radiusKm and sort=distance do.
+            @RequestParam(required = false) Double latitude,
+            @RequestParam(required = false) Double longitude,
+            @RequestParam(required = false) Double radiusKm,
+            @RequestParam(required = false) String sort) {
+        return ResponseEntity.ok(gymService.search(search, city, classTypeId,
+                NearbyQuery.of(latitude, longitude, radiusKm, sort)));
     }
 
     /**
@@ -86,6 +95,15 @@ public class GymController {
             @PathVariable Long gymId,
             @Valid @RequestBody UpdateGymRequest request) {
         return ResponseEntity.ok(gymService.updateGym(gymId, request));
+    }
+
+    /** The gym's own fixed location. Owner-only like every gym write
+     *  (RolePolicy "/api/gyms/**" GYM + OwnershipGuard on {gymId}). */
+    @PutMapping("/{gymId}/location")
+    public ResponseEntity<GymResponse> updateLocation(
+            @PathVariable Long gymId,
+            @RequestBody LocationRequest request) {
+        return ResponseEntity.ok(gymService.updateLocation(gymId, request));
     }
 
     @PatchMapping("/{gymId}/acknowledge-rejection")

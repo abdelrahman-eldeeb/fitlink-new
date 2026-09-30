@@ -223,6 +223,10 @@ class ClassLifecycleIT extends IntegrationTestBase {
     private void endedAgo(Long cls, long minutes) {
         LocalDateTime end = LocalDateTime.now().minusMinutes(minutes);
         LocalDateTime start = end.minusMinutes(60);
+        // A class lives on one date: shortly after midnight the hour before `end`
+        // is yesterday, so clip the start to 00:00 rather than straddle the date
+        // (chk_class_schedules_time) — same rule as startsIn.
+        if (start.toLocalDate().isBefore(end.toLocalDate())) start = end.toLocalDate().atStartOfDay();
         jdbc.update("UPDATE class_schedules SET class_date = ?, start_time = ?, end_time = ? WHERE id = ?",
                 start.toLocalDate(), start.toLocalTime(), end.toLocalTime(), cls);
     }
