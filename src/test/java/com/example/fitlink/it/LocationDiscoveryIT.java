@@ -267,6 +267,74 @@ class LocationDiscoveryIT extends IntegrationTestBase {
         assertThat(distances(atA).get(gymA)).isNull();
     }
 
+    // ── sign-up ───────────────────────────────────────────────────────────
+
+    private static final java.util.concurrent.atomic.AtomicInteger SIGNUPS = new java.util.concurrent.atomic.AtomicInteger();
+
+    private static String pdf() {
+        return "data:application/pdf;base64," + java.util.Base64.getEncoder()
+                .encodeToString("%PDF-1.4\nreal enough\n%%EOF".getBytes());
+    }
+
+    private String coachSignup(String email, String location) {
+        int n = SIGNUPS.incrementAndGet();
+        Long specialty = jdbc.queryForObject(
+                "INSERT INTO specialties (name) VALUES (?) RETURNING id", Long.class, "Strength " + n);
+        return "{\"email\":\"" + email + "\",\"password\":\"Str0ng!Pass\",\"fullName\":\"Pin Coach\","
+                + "\"phoneNumber\":\"0101" + String.format("%07d", n) + "\",\"dateOfBirth\":\"1995-01-01\","
+                + "\"gender\":\"male\",\"trainingHistory\":[{\"gymName\":\"Somewhere\",\"startYear\":2018,\"endYear\":2022}],"
+                + "\"certificationPdf\":\"" + pdf() + "\",\"specialtyIds\":[" + specialty + "],"
+                + "\"isIndependent\":true,\"offersOnline\":false,\"city\":\"Alexandria\"" + location + "}";
+    }
+
+    private String gymSignup(String email, String location) {
+        int n = SIGNUPS.incrementAndGet();
+        return "{\"email\":\"" + email + "\",\"password\":\"Str0ng!Pass\",\"fullName\":\"Pin Manager\","
+                + "\"phoneNumber\":\"0102" + String.format("%07d", n) + "\",\"dateOfBirth\":\"1990-01-01\","
+                + "\"gender\":\"female\",\"businessName\":\"Pin Gym " + n + "\",\"registrationNumber\":\"PIN-" + n + "\","
+                + "\"buildingNumber\":\"1\",\"streetName\":\"Corniche\",\"area\":\"Sidi Gaber\",\"city\":\"Alexandria\","
+                + "\"governorate\":\"Alexandria\"" + location + "}";
+    }
+
+    private int accounts(String email) {
+        return jdbc.queryForObject("SELECT count(*) FROM users WHERE email = ?", Integer.class, email);
+    }
+
+    @Test
+    @DisplayName("sign-up: a coach and a gym can drop their pin while registering; it is their fixed location")
+    void signUpWithAPin() {
+        HttpReply coach = post("/api/auth/register/coach", null, null,
+                coachSignup("pin-coach@it.test", ",\"latitude\":31.2190,\"longitude\":29.9410"));
+        assertThat(coach.status()).as(coach.body()).isEqualTo(201);
+        assertThat(jdbc.queryForMap("SELECT c.latitude, c.longitude FROM coach_profiles c JOIN users u ON u.id = c.user_id "
+                + "WHERE u.email = 'pin-coach@it.test'")).containsEntry("latitude", 31.2190).containsEntry("longitude", 29.9410);
+
+        HttpReply gym = post("/api/gyms/register", null, null,
+                gymSignup("pin-gym@it.test", ",\"latitude\":31.2861,\"longitude\":30.0162"));
+        assertThat(gym.status()).as(gym.body()).isIn(200, 201);
+        assertThat(json(gym).get("latitude").asDouble()).isEqualTo(31.2861);
+
+        // No pin is still a valid sign-up — it can be set from the profile later.
+        HttpReply noPin = post("/api/auth/register/coach", null, null, coachSignup("no-pin@it.test", ""));
+        assertThat(noPin.status()).as(noPin.body()).isEqualTo(201);
+        assertThat(jdbc.queryForMap("SELECT c.latitude FROM coach_profiles c JOIN users u ON u.id = c.user_id "
+                + "WHERE u.email = 'no-pin@it.test'").get("latitude")).isNull();
+    }
+
+    @Test
+    @DisplayName("sign-up: a malformed pin is refused before any account exists")
+    void signUpWithABadPin() {
+        for (String bad : List.of(",\"latitude\":95,\"longitude\":29.9", ",\"latitude\":31.2",
+                ",\"latitude\":31.2,\"longitude\":-181")) {
+            HttpReply coach = post("/api/auth/register/coach", null, null, coachSignup("bad-coach@it.test", bad));
+            assertThat(coach.status()).as(bad + " → " + coach.body()).isEqualTo(400);
+            HttpReply gym = post("/api/gyms/register", null, null, gymSignup("bad-gym@it.test", bad));
+            assertThat(gym.status()).as(bad + " → " + gym.body()).isEqualTo(400);
+        }
+        assertThat(accounts("bad-coach@it.test")).isZero();
+        assertThat(accounts("bad-gym@it.test")).isZero();
+    }
+
     // ── security ──────────────────────────────────────────────────────────
 
     @Test

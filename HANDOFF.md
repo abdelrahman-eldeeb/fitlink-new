@@ -17,9 +17,12 @@ updated **2026-09-30** — **start at the START HERE block, then §0.00000000000
 ## ▶ START HERE — state at 2026-09-30 (read this block, then only what your task needs)
 
 **Everything is committed and pushed; both working trees clean.** Latest:
-location-aware discovery + Explore maps (phase_by, §0.0000000000000000) — backend `8a48bb6`, frontend `9c9e35d` —
-migration applied to `deeebb` and `fitlink_it`; 496 unit / 577 IT green (1
-accepted skip), frontend 52/52; call surface 460 triples / 8 role-conditional.
+optional sign-up pins (gym and coach sign-up forms, §0.0000000000000000
+"Sign-up pins") — 496 unit / 579 IT green, frontend 52/52; graphs merged
+(10416 nodes). Restart the IntelliJ backend to serve it.
+Before that: location-aware discovery + Explore maps (phase_by, §0.0000000000000000) — backend `8a48bb6`, frontend `9c9e35d` —
+migration applied to `deeebb` and `fitlink_it`; call surface 460 triples / 8
+role-conditional.
 Restart the IntelliJ backend to serve it. Before that: Explore leaderboards
 (phase_bx) — backend `a9cb46b`, frontend `cc11183`.
 Branches: `backend` (this repo) and `frontend` (repo
@@ -65,8 +68,8 @@ credited earnings, then latched on (`leaderboard_state`). Detail:
    has a pin yet, so no distances or map pins show until one does. As a gym:
    Profile → "Location on the map" → drop the pin → Save (same as a coach). As
    a client: allow location → Home says "Gyms near you" with km; Explore → Map.
-   Pins are set on the Profile only — sign-up has no picker (offered to add;
-   owner has not answered). Decisions taken by default (§0.0000000000000000):
+   Pins can be dropped at sign-up (optional) or later on the Profile.
+   Decisions taken by default (§0.0000000000000000):
    Leaflet + OSM tiles, pin picker (no provider GPS), gym coach falls back to
    the gym's pin, no default radius. **OSM's tile policy forbids heavy
    production use** — pick a tile provider before launch (`TILE_URL`).
@@ -210,6 +213,17 @@ real hook/map/picker under StrictMode with a stubbed GPS — 1 GPS call + 1
 search on load, +1 each on a move, 0 on re-renders; filter removes the pin;
 denied/timeout fall back to one plain search. Signed-in pages NOT seen.
 `npm audit` reports 12 findings, all pre-existing (none from Leaflet).
+
+**Sign-up pins (2026-09-30, owner: "add pin picker option").** Gym and coach
+sign-up forms have an optional "Your spot on the map" pin (`SignupPinField`;
+the map itself is now `components/map/PinMap.tsx`, controlled, shared with the
+Profile's `LocationPicker`). Gym sign-up already accepted latitude/longitude;
+`RegisterCoachRequest` gained them. Both go through `GeoPoint.ofNullable`
+before anything is written, so a bad pin is a 400 with no account created.
+A coach who picked a platform gym is told they'll be shown at that gym if they
+skip it. `LocationDiscoveryIT` +2 (sign-up with / without / with a bad pin).
+Noted, not fixed: a gender outside male/female reaches the DB check and is a
+500, not a 400 (RegistrationValidator only checks it is present).
 
 **Also fixed (test-only):** `ClassLifecycleIT.endedAgo` straddled midnight
 between 00:00 and 03:00 (chk_class_schedules_time) — now clamps like

@@ -61,7 +61,11 @@ public final class UserDtos {
              * so a coach with none is invisible to the feature that is supposed
              * to find them.
              */
-            List<Long> specialtyIds
+            List<Long> specialtyIds,
+            /** Optional pin for where the coach trains (phase_by) — the same
+             *  fixed location the profile's picker sets later. Both or neither. */
+            Double latitude,
+            Double longitude
     ) {}
 
     public record PasswordLoginRequest(String email, String password) {}

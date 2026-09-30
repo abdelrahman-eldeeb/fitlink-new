@@ -1,5 +1,6 @@
 package com.example.fitlink.user.service;
 
+import com.example.fitlink.common.geo.GeoPoint;
 import com.example.fitlink.common.validation.StoredUrlPolicy;
 import com.example.fitlink.common.validation.StoredDocumentPolicy;
 import com.example.fitlink.certification.model.CoachCertification;
@@ -96,6 +97,8 @@ public class AuthServiceImpl implements AuthService {
                 request.phoneNumber(), request.dateOfBirth(), request.gender(),
                 google == null);
         validateCoachRegistration(request);
+        // Checked before anything is written, like the gym's sign-up pin.
+        GeoPoint signupLocation = GeoPoint.ofNullable(request.latitude(), request.longitude());
 
         User user = userRepository.save(User.builder()
                 .googleId(google != null ? google.subject() : null)
@@ -130,6 +133,8 @@ public class AuthServiceImpl implements AuthService {
                 .affiliatedGym(affiliatedGym)
                 .affiliatedGymName(
                         affiliatedGym == null ? request.affiliatedGymName() : null)
+                .latitude(signupLocation == null ? null : signupLocation.latitude())
+                .longitude(signupLocation == null ? null : signupLocation.longitude())
                 .approvalStatus(ApprovalStatus.PENDING)
                 .build());
 
