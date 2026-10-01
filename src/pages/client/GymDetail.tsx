@@ -34,8 +34,7 @@ import { tokenShortfall, type TokenShortfall } from '../../lib/tokenErrors'
 import type {
   ClassScheduleResponse, GymResponse, GymRatingResponse, MembershipTierResponse,
   CoachProfileResponse, CoachPackageResponse, CoachRatingResponse, PackageRatingResponse,
-  AvailabilitySlotResponse, ClientMembershipResponse, ClientPackageResponse, GymAreaResponse,
-} from '../../types'
+  AvailabilitySlotResponse, ClientMembershipResponse, ClientPackageResponse, } from '../../types'
 
 type PayMethod = 'VISA' | 'TOKENS'
 type Panel = 'PROFILE' | 'REVIEWS' | 'MEMBERSHIPS' | 'CLASSES' | 'BOOK' | 'TOUR'
@@ -75,7 +74,7 @@ export function ClientGymDetail() {
   const [packageReviews, setPackageReviews] = useState<PackageRatingResponse[]>([])
   const [ownedMemberships, setOwnedMemberships] = useState<ClientMembershipResponse[]>([])
   const [ownedPackages, setOwnedPackages] = useState<ClientPackageResponse[]>([])
-  const [tourAreas, setTourAreas] = useState<GymAreaResponse[]>([])
+  const [hasTour, setHasTour] = useState(false)
   const [error,   setError]   = useState<string | null>(null)
   // Blocked by something fixed on another screen — gets a modal, not a banner.
   const [feeBlocked, setFeeBlocked] = useState(false)
@@ -138,7 +137,8 @@ export function ClientGymDetail() {
     membershipsApi.listForGym(id).then(list => setTiers(list.filter(t => t.isActive))).catch(() => {})
     gymsApi.listAffiliatedCoaches(id).then(setCoaches).catch(() => {})
     packagesApi.listGymUsePackages(id).then(setGymPackages).catch(() => {})
-    gymsApi.listAreas(id).then(setTourAreas).catch(() => {})
+    // 404 = no published tour: the tour entry simply isn't shown.
+    gymsApi.getTour(id).then(tour => setHasTour(tour.areas.length > 0)).catch(() => setHasTour(false))
     if (profileId) membershipsApi.listForClient(profileId).then(setOwnedMemberships).catch(() => {})
     if (profileId) packagesApi.listForClient(profileId).then(setOwnedPackages).catch(() => {})
   }, [gymId, profileId])
@@ -358,7 +358,7 @@ export function ClientGymDetail() {
 
   const PANELS: { key: Panel; label: string; icon: React.ReactNode }[] = [
     { key: 'PROFILE',     label: t('client.profile.title'),      icon: <User className="w-4 h-4" /> },
-    ...(tourAreas.length > 0 ? [{ key: 'TOUR' as Panel, label: t('gym.tour.title'), icon: <View className="w-4 h-4" /> }] : []),
+    ...(hasTour ? [{ key: 'TOUR' as Panel, label: t('gym.tour.title'), icon: <View className="w-4 h-4" /> }] : []),
     { key: 'REVIEWS',     label: t('coachDetail.reviews'),           icon: <Star className="w-4 h-4" /> },
     { key: 'MEMBERSHIPS', label: t('gym.home.memberships'),          icon: <Wallet className="w-4 h-4" /> },
     { key: 'CLASSES',     label: t('nav.classes'),                   icon: <ClipboardList className="w-4 h-4" /> },
@@ -426,12 +426,12 @@ export function ClientGymDetail() {
 
         {activePanel === 'TOUR' && (
           <Card>
-            <p className="font-semibold text-ink-900 mb-1">360° Tour</p>
+            <p className="font-semibold text-ink-900 mb-1">{t('client.gymTour.cardTitle')}</p>
             <p className="text-sm text-ink-500 mb-3">
-              {tourAreas.length} area{tourAreas.length !== 1 ? 's' : ''} to explore — walk through {gym.businessName} before you visit.
+              {t('client.gymTour.cardClient', { gym: gym.businessName })}
             </p>
             <Button fullWidth onClick={() => navigate(`/client/gym/${gym.id}/tour`)}>
-              Start 360° Tour
+              {t('client.gymTour.start')}
             </Button>
           </Card>
         )}

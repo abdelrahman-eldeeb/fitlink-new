@@ -3,10 +3,7 @@ import { setNearby } from './nearby'
 import type {
   CoachApplicationResponse,
   CoachProfileResponse,
-  CreateGymAreaLinkRequest,
-  CreateGymAreaRequest,
-  GymAreaLinkResponse,
-  GymAreaResponse,
+  GymTourResponse,
   GymAttendanceChurnResponse,
   GymDirectoryEntry,
   GymPositionResponse,
@@ -126,18 +123,8 @@ export const gymsApi = {
 
   // ── 360 tour ──────────────────────────────────────────────────────────────
 
-  listAreas: (gymId: number) =>
-    api.get<GymAreaResponse[]>(`/api/gyms/${gymId}/areas`),
-
-  addArea: (gymId: number, req: CreateGymAreaRequest) =>
-    api.post<GymAreaResponse>(`/api/gyms/${gymId}/areas`, req),
-
-  deleteArea: (gymId: number, areaId: number) =>
-    api.delete<void>(`/api/gyms/${gymId}/areas/${areaId}`),
-
-  addAreaLink: (gymId: number, areaId: number, req: CreateGymAreaLinkRequest) =>
-    api.post<GymAreaLinkResponse>(`/api/gyms/${gymId}/areas/${areaId}/links`, req),
-
-  deleteAreaLink: (gymId: number, areaId: number, linkId: number) =>
-    api.delete<void>(`/api/gyms/${gymId}/areas/${areaId}/links/${linkId}`),
+  /** The published tour; also a draft for admin and the gym's own manager.
+   *  404 when there is nothing to show. */
+  getTour: (gymId: number) =>
+    api.get<GymTourResponse>(`/api/gyms/${gymId}/tour`),
 }

@@ -1,88 +1,88 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { EmptyState } from '../../components/EmptyState'
-import { PanoramaViewer } from '../../components/PanoramaViewer'
+import { ErrorBanner } from '../../components/Spinner'
+import { TourViewer, useTourViewerLabels } from '../../components/TourViewer'
+import { TourAreaStrip } from '../../components/TourAreaStrip'
+import { TourHelp } from '../../components/TourHelp'
 import { SectionBody } from '../../components/SectionBody'
 import { SkeletonMedia } from '../../components/Skeleton'
 import { useSection } from '../../lib/useSection'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
-import type { GymAreaResponse } from '../../types'
+import { ApiError } from '../../api/client'
+import { startAreaOf } from '../../lib/tour'
+import type { GymTourResponse } from '../../types'
 
 /**
  * US-28a/US-28b — the gym's own view of its 360° tour.
  *
  * Read-only by design: tours are curated centrally, so an admin uploads the
- * panoramas and links the walkthrough (Admin → 360° Tours). What a gym manager
- * needs here is to see exactly what a visitor sees, which is why this renders
- * the same viewer the client and coach get rather than a management console.
+ * panoramas and places the arrows (Admin → 360° Tours). What a gym manager
+ * needs here is to see exactly what a visitor sees — a draft included, which
+ * nobody else outside the FitLink team can.
  */
 export function GymTour() {
   const { t } = useTranslation()
+  const labels = useTourViewerLabels()
   const { profileId } = useAuth()
-  const [currentAreaId, setCurrentAreaId] = useState<number | null>(null)
+  const [areaId, setAreaId] = useState<number | null>(null)
+  const [viewError, setViewError] = useState(false)
+  const [viewerKey, setViewerKey] = useState(0)
+  const [helpOpen, setHelpOpen] = useState(false)
 
-  const areasSection = useSection(
-    () => (profileId ? gymsApi.listAreas(profileId) : null),
+  // No tour is not an error here: 404 reads as "none yet".
+  const tourSection = useSection(
+    () => (profileId
+      ? gymsApi.getTour(profileId).catch(err => {
+          if (err instanceof ApiError && err.status === 404) return null
+          throw err
+        })
+      : null),
     [profileId],
-    [] as GymAreaResponse[],
+    null as GymTourResponse | null,
     t('gym.tour.loadFailed'),
   )
-
-  const areas = areasSection.data
-  const current = areas.find(a => a.id === currentAreaId) ?? areas[0] ?? null
+  const tour = tourSection.data
+  const shownId = areaId ?? (tour ? startAreaOf(tour)?.id ?? null : null)
+  const current = tour?.areas.find(a => a.id === shownId) ?? null
+  const onViewError = useCallback(() => setViewError(true), [])
+  const onHelp = useCallback(() => setHelpOpen(true), [])
 
   return (
     <div>
       <TopHeader title={t('gym.tour.title')} subtitle={t('gym.tour.subtitle')} />
       <div className="px-5 space-y-3 pb-8">
-        <SectionBody section={areasSection} skeleton={<SkeletonMedia />}>
-          {areas.length === 0 || !current ? (
-            <EmptyState
-              icon="🌐"
-              title={t('gym.tour.empty')}
-              description={t('gym.tour.emptyHint')}
-            />
+        <SectionBody section={tourSection} skeleton={<SkeletonMedia />}>
+          {!tour || tour.areas.length === 0 ? (
+            <EmptyState icon="🌐" title={t('gym.tour.empty')} description={t('gym.tour.emptyHint')} />
           ) : (
             <>
-              {areas.length > 1 && (
-                <div className="flex gap-2 overflow-x-auto pb-1">
-                  {areas.map(a => (
-                    <button key={a.id} onClick={() => setCurrentAreaId(a.id)}
-                      className={`shrink-0 px-3 h-11 rounded-pill text-xs font-medium border ${
-                        current.id === a.id ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
-                      }`}>
-                      {a.areaName}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <PanoramaViewer
-                panorama={current.panoramaImage}
-                className="w-full h-[60vh] rounded-card overflow-hidden"
-                links={current.links.map(l => ({ id: l.id, direction: l.direction, label: l.toAreaName }))}
-                onNavigate={linkId => {
-                  const link = current.links.find(l => l.id === linkId)
-                  if (link) setCurrentAreaId(link.toAreaId)
-                }}
-              />
-              <p className="text-xs text-ink-400 text-center">
-                Drag to look around{current.links.length > 0 ? ' · tap an arrow to walk through' : ''}
+              <p className={`text-xs font-medium ${tour.status === 'PUBLISHED' ? 'text-brand' : 'text-ink-500'}`}>
+                {tour.status === 'PUBLISHED' ? t('gym.tour.publishedNote') : t('gym.tour.draftNote')}
               </p>
-
+              {viewError && (
+                <ErrorBanner message={t('client.gymTour.viewError')}
+                  onRetry={() => { setViewError(false); setViewerKey(k => k + 1) }} />
+              )}
+              <TourViewer key={viewerKey} tour={tour} areaId={shownId} labels={labels}
+                onAreaChange={setAreaId} onError={onViewError} onHelp={onHelp}
+                className="w-full h-[60vh] rounded-card overflow-hidden" />
+              <TourAreaStrip areas={tour.areas} currentId={shownId} onSelect={setAreaId}
+                label={t('client.gymTour.areas')} />
+              <p className="text-xs text-ink-400 text-center">
+                {current && current.links.length > 0 ? t('client.gymTour.hint') : t('client.gymTour.hintNoLinks')}
+              </p>
               <Card>
-                <p className="text-sm text-ink-700">
-                  Something out of date? Tours are managed by the FitLink team — contact us
-                  and we'll update the panoramas for you.
-                </p>
+                <p className="text-sm text-ink-700">{t('gym.tour.contact')}</p>
               </Card>
             </>
           )}
         </SectionBody>
       </div>
+      <TourHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
   )
 }

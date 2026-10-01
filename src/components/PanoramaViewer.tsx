@@ -3,102 +3,123 @@ import { Viewer } from '@photo-sphere-viewer/core'
 import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin'
 import '@photo-sphere-viewer/core/index.css'
 import '@photo-sphere-viewer/markers-plugin/index.css'
-import type { TourDirection } from '../types'
+import { hotspotElement, toObjectUrl } from './panoramaShared'
 
-// Base64 data URLs are converted to a fresh blob: URL per mount rather than
-// passed straight through. React 18 StrictMode's dev-mode double-invoke of
-// this effect destroys the first Viewer mid-fetch; if the second Viewer
-// re-requests the *same* data: URI, the browser's network cache treats it as
-// the same (aborted) request and it never resolves. A unique object URL per
-// mount guarantees the second attempt is a genuinely fresh fetch.
-function toObjectUrl(dataUrl: string): { url: string; revoke: () => void } {
-  const match = dataUrl.match(/^data:([^;]+);base64,(.*)$/s)
-  if (!match) return { url: dataUrl, revoke: () => {} }
-  const [, mime, base64] = match
-  const bytes = atob(base64)
-  const arr = new Uint8Array(bytes.length)
-  for (let i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i)
-  const url = URL.createObjectURL(new Blob([arr], { type: mime }))
-  return { url, revoke: () => URL.revokeObjectURL(url) }
-}
-
-export interface PanoramaLink {
+export interface PanoramaHotspot {
   id: number
-  direction: TourDirection
+  yaw: number
+  pitch: number
   label: string
 }
 
-// Fixed cardinal mapping so "walk right" always sits to the visual right of
-// wherever the viewer is currently facing when the panorama loads.
-const DIRECTION_YAW: Record<TourDirection, number> = {
-  FORWARD: 0,
-  RIGHT: Math.PI / 2,
-  BACK: Math.PI,
-  LEFT: -Math.PI / 2,
+export interface PanoramaHandle {
+  /** Where the camera is looking right now. */
+  getPosition: () => { yaw: number; pitch: number }
 }
 
-// Street-View-style "walk this way" chevrons: a pair of stacked open
-// double-chevrons floating on the ground, rather than an app-styled badge -
-// this is what a real 360° tour's directional navigation looks like.
-const CHEVRON_SVG = `
-  <svg width="34" height="20" viewBox="0 0 34 20" xmlns="http://www.w3.org/2000/svg">
-    <path d="M3 17 L17 3 L31 17" stroke="#ffffff" stroke-width="4.5"
-          fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-  </svg>`
-
-function markerHtml(label: string): string {
-  return `
-    <div style="display:flex;flex-direction:column;align-items:center;cursor:pointer;
-                filter:drop-shadow(0 1px 3px rgba(0,0,0,0.7))">
-      <div>${CHEVRON_SVG}</div>
-      <div style="margin-top:-9px">${CHEVRON_SVG}</div>
-      <span style="color:#fff;font-size:11px;font-weight:600;margin-top:2px;
-                   text-shadow:0 1px 3px rgba(0,0,0,0.85);white-space:nowrap">${label}</span>
-    </div>`
-}
-
-/** US-28a/US-28b — renders a single 360° equirectangular panorama (base64
- *  data URL or plain URL). Re-mounts the viewer whenever the image changes.
- *  Optionally renders clickable directional markers (US-tour-walkthrough)
- *  so a client can "walk" straight into a linked area. */
+/**
+ * One 360° panorama with its hotspots drawn where they were placed — the
+ * admin's tour editor (phase_cb). Hotspots are shown, selected and placed
+ * here; walking the tour is TourViewer's job.
+ *
+ * While `picking` is on, a click or tap on the panorama reports its yaw/pitch
+ * through `onPick` instead of doing nothing, so an arrow is placed by pointing
+ * at the doorway rather than by typing angles. `pending` draws where the new
+ * arrow will go before it is saved.
+ */
 export function PanoramaViewer({
-  panorama, className, links, onNavigate,
+  panorama, initialView, hotspots = [], selectedId, pending, picking, onPick, onSelect, onReady, className,
 }: {
   panorama: string
+  initialView?: { yaw: number; pitch: number }
+  hotspots?: PanoramaHotspot[]
+  selectedId?: number | null
+  pending?: { yaw: number; pitch: number } | null
+  picking?: boolean
+  onPick?: (position: { yaw: number; pitch: number }) => void
+  onSelect?: (hotspotId: number) => void
+  onReady?: (handle: PanoramaHandle) => void
   className?: string
-  links?: PanoramaLink[]
-  onNavigate?: (linkId: number) => void
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const viewerRef = useRef<Viewer | null>(null)
+  const pickingRef = useRef(picking)
+  const onPickRef = useRef(onPick)
+  const onSelectRef = useRef(onSelect)
+  const onReadyRef = useRef(onReady)
+  pickingRef.current = picking
+  onPickRef.current = onPick
+  onSelectRef.current = onSelect
+  onReadyRef.current = onReady
+  const initialViewRef = useRef(initialView)
+  initialViewRef.current = initialView
 
+  // One viewer per panorama image.
   useEffect(() => {
     if (!containerRef.current) return
     const { url, revoke } = toObjectUrl(panorama)
-    const hasLinks = links != null && links.length > 0
     const viewer = new Viewer({
       container: containerRef.current,
       panorama: url,
       navbar: ['zoom', 'fullscreen'],
       defaultZoomLvl: 0,
-      plugins: hasLinks
-        ? [[MarkersPlugin, {
-            markers: links!.map(l => ({
-              id: String(l.id),
-              position: { yaw: DIRECTION_YAW[l.direction], pitch: -0.35 },
-              html: markerHtml(l.label),
-              anchor: 'bottom center' as const,
-            })),
-          }]]
-        : [],
+      defaultYaw: initialViewRef.current?.yaw ?? 0,
+      defaultPitch: initialViewRef.current?.pitch ?? 0,
+      touchmoveTwoFingers: false,
+      mousewheelCtrlKey: false,
+      plugins: [MarkersPlugin],
+    })
+    viewerRef.current = viewer
+
+    viewer.addEventListener('click', ({ data }) => {
+      if (!pickingRef.current || data.rightclick) return
+      // A tap on an existing arrow selects it (below), it does not place a new one.
+      if ((data.target as HTMLElement | undefined)?.closest?.('.psv-marker')) return
+      onPickRef.current?.({ yaw: data.yaw, pitch: data.pitch })
+    })
+    const markers = viewer.getPlugin(MarkersPlugin) as MarkersPlugin
+    markers.addEventListener('select-marker', ({ marker }) => {
+      if (marker.id === 'pending') return
+      onSelectRef.current?.(Number(marker.id))
+    })
+    onReadyRef.current?.({
+      getPosition: () => {
+        const p = viewer.getPosition()
+        return { yaw: p.yaw, pitch: p.pitch }
+      },
     })
 
-    if (hasLinks && onNavigate) {
-      const markersPlugin = viewer.getPlugin(MarkersPlugin) as MarkersPlugin
-      markersPlugin.addEventListener('select-marker', ({ marker }) => onNavigate(Number(marker.id)))
+    return () => {
+      viewerRef.current = null
+      viewer.destroy()
+      revoke()
     }
+  }, [panorama])
 
-    return () => { viewer.destroy(); revoke() }
-  }, [panorama, links, onNavigate])
+  // Markers redrawn in place: selecting or moving one does not reload the image.
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer) return
+    const markers = viewer.getPlugin(MarkersPlugin) as MarkersPlugin
+    const list = hotspots.map(h => ({
+      id: String(h.id),
+      position: { yaw: h.yaw, pitch: h.pitch },
+      element: hotspotElement(h.label, { selected: h.id === selectedId }),
+      anchor: 'center center' as const,
+    }))
+    if (pending) {
+      list.push({
+        id: 'pending',
+        position: pending,
+        element: hotspotElement('', { selected: true, pending: true }),
+        anchor: 'center center' as const,
+      })
+    }
+    markers.setMarkers(list)
+  }, [panorama, hotspots, selectedId, pending])
 
-  return <div ref={containerRef} className={className ?? 'w-full h-72 rounded-card overflow-hidden'} />
+  return (
+    <div ref={containerRef}
+      className={(className ?? 'w-full h-80 rounded-card overflow-hidden') + ' isolate' + (picking ? ' cursor-crosshair' : '')} />
+  )
 }

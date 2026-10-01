@@ -1458,32 +1458,64 @@ export interface TopPerformersResponse {
 // ---------------------------------------------------------------------
 // 360 gym tour (US-28a/US-28b)
 // ---------------------------------------------------------------------
-export type TourDirection = 'FORWARD' | 'RIGHT' | 'BACK' | 'LEFT'
+// 360° gym tour (phase_cb). Angles are radians: yaw in [0, 2π) clockwise
+// from the panorama's centre, pitch in [-π/2, π/2] (0 = horizon).
 
-export interface GymAreaLinkResponse {
+export type TourStatus = 'DRAFT' | 'PUBLISHED'
+
+export interface TourLinkResponse {
   id: number
-  direction: TourDirection
   toAreaId: number
   toAreaName: string
+  yaw: number
+  pitch: number
+  label?: string | null
 }
 
-export interface GymAreaResponse {
+export interface TourAreaResponse {
   id: number
-  gymId: number
   areaName: string
-  panoramaImage: string // data URL
+  panoramaUrl: string
+  thumbnailUrl?: string | null
+  initialYaw: number
+  initialPitch: number
   orderIndex: number
-  links: GymAreaLinkResponse[]
+  links: TourLinkResponse[]
 }
 
-export interface CreateGymAreaRequest {
+export interface GymTourResponse {
+  /** null for a gym with no tour yet (admin's editor only). */
+  id?: number | null
+  gymId: number
+  status: TourStatus
+  startAreaId?: number | null
+  publishedAt?: string | null
+  areas: TourAreaResponse[]
+}
+
+export interface CreateTourAreaRequest {
   areaName: string
   panoramaImage: string
+  thumbnailImage?: string
 }
 
-export interface CreateGymAreaLinkRequest {
+/** Every field optional; omitted fields stay as they are. */
+export interface UpdateTourAreaRequest {
+  areaName?: string
+  panoramaImage?: string
+  thumbnailImage?: string
+  initialYaw?: number
+  initialPitch?: number
+}
+
+export interface SaveTourLinkRequest {
   toAreaId: number
-  direction: TourDirection
+  yaw: number
+  pitch: number
+  label?: string
+  /** New arrows only: also draw the way back in the destination, behind the
+   *  visitor, unless it already leads back here. */
+  withReturn?: boolean
 }
 
 // ---------------------------------------------------------------------

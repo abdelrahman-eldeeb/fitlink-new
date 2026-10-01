@@ -274,3 +274,19 @@ html[lang='ar'] body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* 360° tour fullscreen on iPhone. iPhone Safari and the iOS app's web view
+   have no element Fullscreen API, so Photo Sphere Viewer fakes it: the viewer
+   becomes a fixed box over the whole screen (.psv-fullscreen-emulation). That
+   box still carries the card's rounded corners, and its control bar sits
+   under the home indicator — and, in landscape, under the notch. */
+.psv-fullscreen-emulation {
+  border-radius: 0 !important;
+}
+.psv-fullscreen-emulation .psv-navbar {
+  box-sizing: border-box;
+  height: calc(40px + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}

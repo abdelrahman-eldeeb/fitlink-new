@@ -11,7 +11,7 @@ import { ErrorBanner } from '../../components/Spinner'
 import { gymsApi } from '../../api/gyms'
 import { ApiError } from '../../api/client'
 import { unavailableMessage } from '../../lib/unavailable'
-import type { GymResponse, GymAreaResponse } from '../../types'
+import type { GymResponse } from '../../types'
 
 function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
   if (!value) return null
@@ -28,7 +28,7 @@ export function CoachGymDetail() {
   const { gymId } = useParams()
   const navigate = useNavigate()
   const [gym, setGym] = useState<GymResponse | null>(null)
-  const [tourAreas, setTourAreas] = useState<GymAreaResponse[]>([])
+  const [hasTour, setHasTour] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
@@ -40,7 +40,8 @@ export function CoachGymDetail() {
       .catch(err => setLoadError(unavailableMessage(err, 'gym', t)
         ?? (err instanceof ApiError ? err.message : t('gym.detail.loadFailed'))))
       .finally(() => setLoading(false))
-    gymsApi.listAreas(id).then(setTourAreas).catch(() => {})
+    // 404 = no published tour: the tour entry simply isn't shown.
+    gymsApi.getTour(id).then(tour => setHasTour(tour.areas.length > 0)).catch(() => setHasTour(false))
   }, [gymId, reloadKey])
 
   // Keeps the header (and its back button) on screen while the page's own
@@ -91,15 +92,15 @@ export function CoachGymDetail() {
           </Card>
         )}
 
-        {tourAreas.length > 0 && (
+        {hasTour && (
           <Card>
-            <p className="font-semibold text-ink-900 mb-1">360° Tour</p>
+            <p className="font-semibold text-ink-900 mb-1">{t('client.gymTour.cardTitle')}</p>
             <p className="text-sm text-ink-500 mb-3">
-              {tourAreas.length} area{tourAreas.length !== 1 ? 's' : ''} to explore before you apply or visit.
+              {t('client.gymTour.cardCoach', { gym: gym.businessName })}
             </p>
             <Button fullWidth onClick={() => navigate(`/coach/gyms/${gym.id}/tour`)}>
               <span className="inline-flex items-center justify-center gap-1.5">
-                <View className="w-4 h-4" /> Start 360° Tour
+                <View className="w-4 h-4" /> {t('client.gymTour.start')}
               </span>
             </Button>
           </Card>

@@ -458,9 +458,30 @@
       "respondFailed": "Could not respond."
     },
     "gymTour": {
-      "loadFailed": "Could not load this tour.",
+      "loadFailed": "Unable to load this tour. Please try again.",
       "empty": "No tour available",
-      "emptyHint": "This gym hasn't uploaded a 360° tour yet."
+      "emptyHint": "360° tour isn't available for this gym yet.",
+      "loadingTour": "Loading 360° tour...",
+      "loadingView": "Loading view...",
+      "viewError": "Unable to load this view. Please try again.",
+      "hint": "Drag to look around · tap an arrow to walk through",
+      "hintNoLinks": "Drag to look around",
+      "areas": "Areas",
+      "help": "Help",
+      "gyroscope": "Look around by moving your phone",
+      "fullscreen": "Fullscreen",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "helpTitle": "How to explore",
+      "helpLook": "Drag or swipe to look around. Pinch or scroll to zoom.",
+      "helpWalk": "Tap an arrow to walk to the next area.",
+      "helpMotion": "On a phone, tap the phone icon and move your phone to look around.",
+      "helpJump": "Use the area list below to jump anywhere.",
+      "gotIt": "Got it",
+      "cardTitle": "360° Tour",
+      "cardClient": "Walk through {{gym}} before you visit.",
+      "cardCoach": "Look around {{gym}} before you apply or visit.",
+      "start": "Start 360° Tour"
     },
     "perks": {
       "title": "Redeem Perks",
@@ -1935,7 +1956,10 @@
       "subtitle": "What visitors see when they explore your gym",
       "empty": "No tour yet",
       "loadFailed": "Could not load your tour.",
-      "emptyHint": "Tours are set up by the FitLink team. Get in touch and we'll photograph your gym and publish the walkthrough."
+      "emptyHint": "Tours are set up by the FitLink team. Get in touch and we'll photograph your gym and publish the walkthrough.",
+      "draftNote": "Draft — only you and the FitLink team can see it until it's published.",
+      "publishedNote": "Published — clients and coaches can open it from your gym page.",
+      "contact": "Something out of date? Tours are managed by the FitLink team — contact us and we'll update the panoramas for you."
     },
     "detail": {
       "loadFailed": "Could not load this gym.",
