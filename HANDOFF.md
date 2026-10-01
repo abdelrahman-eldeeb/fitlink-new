@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-30** — **start at the START HERE block, then §0.000000000000000000** (360° gym tour, phase_cb, NOT committed), §0.00000000000000000 (R2 object storage, pushed), §0.0000000000000000 (location-aware discovery + Explore maps, pushed), §0.000000000000000 (Explore leaderboards, pushed), §0.00000000000000 (home-page banners EN/AR, pushed), §0.0000000000000 (WHOOP, open, paused before code), §0.000000000000 (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
+updated **2026-09-30** — **start at the START HERE block, then §0.000000000000000000** (360° gym tour, phase_cb, pushed), §0.00000000000000000 (R2 object storage, pushed), §0.0000000000000000 (location-aware discovery + Explore maps, pushed), §0.000000000000000 (Explore leaderboards, pushed), §0.00000000000000 (home-page banners EN/AR, pushed), §0.0000000000000 (WHOOP, open, paused before code), §0.000000000000 (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -14,15 +14,16 @@ updated **2026-09-30** — **start at the START HERE block, then §0.00000000000
 
 ---
 
-## ▶ START HERE — state at 2026-09-30 (read this block, then only what your task needs)
+## ▶ START HERE — state at 2026-10-01 (read this block, then only what your task needs)
 
-**NOT COMMITTED — the 360° gym tour (phase_cb, §0.000000000000000000) is built and tested in
-both working trees, awaiting the owner's look and commit.** Migration applied to
-`deeebb` and `fitlink_it`; baseline re-dumped (**98 tables**, build.yml raised);
-509 unit / 605 IT green (then GymTourIT 12/12 after the security fixes);
-frontend `tsc`/build/66 tests green; call surface 466 triples / 8
-role-conditional; graphs merged (10724 nodes). **Restart the backend** to serve
-it — the old `/api/gyms/{id}/areas` routes are gone.
+**Pushed 2026-10-01 — the 360° gym tour (phase_cb, §0.000000000000000000):**
+backend `8192cc3`, frontend `0976b01`. Migration applied to `deeebb` and
+`fitlink_it`; baseline re-dumped (**98 tables**, build.yml raised). Before the
+commit: 509 unit, GymTourIT 13/13, frontend `tsc`/build/66 tests green (full IT
+605 green earlier). **Restart the backend** to serve it — the old
+`/api/gyms/{id}/areas` routes are gone. **Left uncommitted on purpose:**
+frontend `ios/` — the bundle id changed `fitlinkapp.net` → `fitlinkapp.org`
+(and an Info.plist key reorder); not tour work, the owner's to confirm.
 
 Before that, pushed: **rejected certificates deleted after 30 days (phase_ca, end of
 §0.00000000000000000)** — backend `0e474bc` (frontend unchanged, `7f2fe65`);
@@ -193,7 +194,7 @@ calls in the role's own screen). After adding frontend API calls run
 
 ---
 
-## 0.000000000000000000 2026-09-30 — 360° gym virtual tour (phase_cb) — NOT COMMITTED
+## 0.000000000000000000 2026-09-30 — 360° gym virtual tour (phase_cb) — pushed 8192cc3 / 0976b01
 
 **Brief:** owner's "360° gym virtual tour implementation" prompt — a Street-View
 style multi-scene tour: admin uploads panoramas, places arrows visually,
