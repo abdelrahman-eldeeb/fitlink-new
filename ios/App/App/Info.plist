@@ -24,10 +24,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>FitLink uses your location while the app is open to show gyms and coaches near you. It isn't saved or shared.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>FitLink uses the camera to scan QR codes at gyms and sessions, and to take photos you choose to upload.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>FitLink uses your location while the app is open to show gyms and coaches near you. It isn't saved or shared.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
