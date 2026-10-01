@@ -21,9 +21,8 @@ backend `8192cc3`, frontend `0976b01`. Migration applied to `deeebb` and
 `fitlink_it`; baseline re-dumped (**98 tables**, build.yml raised). Before the
 commit: 509 unit, GymTourIT 13/13, frontend `tsc`/build/66 tests green (full IT
 605 green earlier). **Restart the backend** to serve it — the old
-`/api/gyms/{id}/areas` routes are gone. **Left uncommitted on purpose:**
-frontend `ios/` — the bundle id changed `fitlinkapp.net` → `fitlinkapp.org`
-(and an Info.plist key reorder); not tour work, the owner's to confirm.
+`/api/gyms/{id}/areas` routes are gone. Frontend `ios/`: bundle id `fitlinkapp.net` → `fitlinkapp.org`
+(owner's change), pushed separately as `9057271`.
 
 Before that, pushed: **rejected certificates deleted after 30 days (phase_ca, end of
 §0.00000000000000000)** — backend `0e474bc` (frontend unchanged, `7f2fe65`);
