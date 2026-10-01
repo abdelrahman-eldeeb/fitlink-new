@@ -128,7 +128,7 @@ public class OwnershipGuard implements HandlerInterceptor {
     /** The same for gyms — what a client needs in order to choose one. */
     private static final Set<String> PUBLIC_GYM_READS = Set.of(
             "", "classes", "coaches", "membership-tiers", "ratings", "pricing",
-            "positions", "coach-packages");
+            "positions", "coach-packages", "tour");
 
     // Every spelling in use. Verified against the whole controller surface
     // rather than guessed — see the note on checkAny.
@@ -329,12 +329,9 @@ public class OwnershipGuard implements HandlerInterceptor {
             case "itemId":
                 return path.contains("/items/")
                     && accessLinkRepository.groceryItemVisibleTo(id, userId) > 0;
-            case "areaId":
-                return path.contains("/areas/")
-                    && accessLinkRepository.gymAreaOwnedBy(id, userId) > 0;
-            case "linkId":
-                return path.contains("/links/")
-                    && accessLinkRepository.areaLinkOwnedBy(id, userId) > 0;
+            // areaId / linkId: the 360° tour is written only under
+            // /api/admin/gyms/{gymId}/tour (phase_cb), which only admin reaches;
+            // anyone else falls to the default and is refused.
             case "certId":
                 return path.contains("/certifications/")
                     && accessLinkRepository.certificationOwnedBy(id, userId) > 0;

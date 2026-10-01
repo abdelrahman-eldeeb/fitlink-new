@@ -2,7 +2,7 @@
 -- FitLink — complete baseline schema.
 --
 -- Snapshot of the local integration database (localhost:5434/fitlink_it) taken
--- 2026-09-30, at which point every migration through phase_ca had been
+-- 2026-09-30, at which point every migration through phase_cb had been
 -- applied (the last ones: phase_bo booking lifecycle, phase_bp class
 -- lifecycle, phase_bq external bookings, phase_br financial_transactions,
 -- phase_bs package_session_used_at + package_visits, phase_bt payout holds +
@@ -10,8 +10,9 @@
 -- phase_bx leaderboard_state, phase_by provider locations: coach_profiles
 -- latitude/longitude + both location CHECKs, phase_bz object storage: the
 -- files table + a *_file_id column beside each of the nine inline file columns,
--- phase_ca: rejected_at on coach_profiles and coach_certifications).
--- The 2026-09-29 cut added phase_by; this one adds phase_bz and phase_ca. Structure only, so the Token store has no packages and token_settings
+-- phase_ca: rejected_at on coach_profiles and coach_certifications,
+-- phase_cb: gym_tours + tour hotspot/initial-view columns).
+-- The 2026-09-29 cut added phase_by; this one adds phase_bz, phase_ca and phase_cb. Structure only, so the Token store has no packages and token_settings
 -- no row on a fresh database: admin adds packages, and the Token value falls
 -- back to fitlink.tokens.default-value-egp (100) until admin sets one. Structure only — no
 -- rows. fitlink_it was diffed against the dev database (deeebb) first and
@@ -21,7 +22,7 @@
 -- baseline_2026_09_26.sql (through phase_bx), which replaced
 -- baseline_2026_09_25.sql (through phase_bu), which replaced
 -- baseline_2026_08_30.sql. This one is a straight pg_dump, not
--- amended by hand. It creates 97 tables; CI asserts the count after
+-- amended by hand. It creates 98 tables; CI asserts the count after
 -- loading it.
 --
 -- ── Use this INSTEAD OF the phase_* files, not before them ────────────────
@@ -1676,8 +1677,13 @@ CREATE TABLE public.gym_area_links (
     id bigint NOT NULL,
     from_area_id bigint NOT NULL,
     to_area_id bigint NOT NULL,
-    direction character varying(20) NOT NULL,
+    direction character varying(20),
     created_at timestamp without time zone DEFAULT now(),
+    yaw double precision NOT NULL,
+    pitch double precision NOT NULL,
+    label character varying(60),
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT chk_gym_area_links_position CHECK (((yaw >= (0)::double precision) AND (yaw < (6.2832)::double precision) AND ((pitch >= ('-1.5708'::numeric)::double precision) AND (pitch <= (1.5708)::double precision)))),
     CONSTRAINT gym_area_links_direction_check CHECK (((direction)::text = ANY (ARRAY[('FORWARD'::character varying)::text, ('RIGHT'::character varying)::text, ('BACK'::character varying)::text, ('LEFT'::character varying)::text]))),
     CONSTRAINT gym_area_links_no_self_link CHECK ((from_area_id <> to_area_id))
 );
@@ -1714,7 +1720,12 @@ CREATE TABLE public.gym_areas (
     order_index integer DEFAULT 0 NOT NULL,
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     panorama_file_id uuid,
-    CONSTRAINT chk_gym_areas_panorama CHECK (((panorama_image IS NOT NULL) OR (panorama_file_id IS NOT NULL)))
+    initial_yaw double precision DEFAULT 0 NOT NULL,
+    initial_pitch double precision DEFAULT 0 NOT NULL,
+    thumbnail_file_id uuid,
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT chk_gym_areas_panorama CHECK (((panorama_image IS NOT NULL) OR (panorama_file_id IS NOT NULL))),
+    CONSTRAINT chk_gym_areas_view CHECK (((initial_yaw >= (0)::double precision) AND (initial_yaw < (6.2832)::double precision) AND ((initial_pitch >= ('-1.5708'::numeric)::double precision) AND (initial_pitch <= (1.5708)::double precision))))
 );
 
 
@@ -1862,6 +1873,42 @@ CREATE TABLE public.gym_session_pricing (
     price_egp numeric(10,2) NOT NULL,
     CONSTRAINT gym_session_pricing_price_egp_check CHECK ((price_egp >= (0)::numeric))
 );
+
+
+--
+-- Name: gym_tours; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.gym_tours (
+    id bigint NOT NULL,
+    gym_id bigint NOT NULL,
+    status character varying(10) DEFAULT 'DRAFT'::character varying NOT NULL,
+    start_area_id bigint,
+    published_at timestamp without time zone,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT chk_gym_tours_published_start CHECK ((((status)::text <> 'PUBLISHED'::text) OR (start_area_id IS NOT NULL))),
+    CONSTRAINT chk_gym_tours_status CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'PUBLISHED'::character varying])::text[])))
+);
+
+
+--
+-- Name: gym_tours_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.gym_tours_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: gym_tours_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.gym_tours_id_seq OWNED BY public.gym_tours.id;
 
 
 --
@@ -3966,6 +4013,13 @@ ALTER TABLE ONLY public.gym_ratings ALTER COLUMN id SET DEFAULT nextval('public.
 
 
 --
+-- Name: gym_tours id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_tours ALTER COLUMN id SET DEFAULT nextval('public.gym_tours_id_seq'::regclass);
+
+
+--
 -- Name: gyms id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -4625,14 +4679,6 @@ ALTER TABLE ONLY public.gym_area_links
 
 
 --
--- Name: gym_area_links gym_area_links_unique_direction; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.gym_area_links
-    ADD CONSTRAINT gym_area_links_unique_direction UNIQUE (from_area_id, direction);
-
-
---
 -- Name: gym_areas gym_areas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4670,6 +4716,14 @@ ALTER TABLE ONLY public.gym_ratings
 
 ALTER TABLE ONLY public.gym_session_pricing
     ADD CONSTRAINT gym_session_pricing_pkey PRIMARY KEY (gym_id, session_type_id);
+
+
+--
+-- Name: gym_tours gym_tours_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_tours
+    ADD CONSTRAINT gym_tours_pkey PRIMARY KEY (id);
 
 
 --
@@ -5105,11 +5159,27 @@ ALTER TABLE ONLY public.coach_ratings
 
 
 --
+-- Name: gym_area_links uq_gym_area_links_target; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_area_links
+    ADD CONSTRAINT uq_gym_area_links_target UNIQUE (from_area_id, to_area_id);
+
+
+--
 -- Name: gym_ratings uq_gym_ratings_class_reg; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.gym_ratings
     ADD CONSTRAINT uq_gym_ratings_class_reg UNIQUE (class_registration_id);
+
+
+--
+-- Name: gym_tours uq_gym_tours_gym; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_tours
+    ADD CONSTRAINT uq_gym_tours_gym UNIQUE (gym_id);
 
 
 --
@@ -5951,6 +6021,13 @@ CREATE INDEX idx_gym_session_pricing_session_type_id ON public.gym_session_prici
 
 
 --
+-- Name: idx_gym_tours_start_area_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_gym_tours_start_area_id ON public.gym_tours USING btree (start_area_id);
+
+
+--
 -- Name: idx_gyms_approval_status; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6739,6 +6816,13 @@ CREATE UNIQUE INDEX uq_grocery_lists_client_date ON public.grocery_lists USING b
 --
 
 CREATE UNIQUE INDEX uq_gym_areas_panorama_file_id ON public.gym_areas USING btree (panorama_file_id);
+
+
+--
+-- Name: uq_gym_areas_thumbnail_file_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_gym_areas_thumbnail_file_id ON public.gym_areas USING btree (thumbnail_file_id);
 
 
 --
@@ -7889,6 +7973,14 @@ ALTER TABLE ONLY public.gym_areas
 
 
 --
+-- Name: gym_areas gym_areas_thumbnail_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_areas
+    ADD CONSTRAINT gym_areas_thumbnail_file_id_fkey FOREIGN KEY (thumbnail_file_id) REFERENCES public.files(id);
+
+
+--
 -- Name: gym_ratings gym_ratings_class_registration_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7910,6 +8002,22 @@ ALTER TABLE ONLY public.gym_ratings
 
 ALTER TABLE ONLY public.gym_ratings
     ADD CONSTRAINT gym_ratings_gym_id_fkey FOREIGN KEY (gym_id) REFERENCES public.gyms(id);
+
+
+--
+-- Name: gym_tours gym_tours_gym_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_tours
+    ADD CONSTRAINT gym_tours_gym_id_fkey FOREIGN KEY (gym_id) REFERENCES public.gyms(id);
+
+
+--
+-- Name: gym_tours gym_tours_start_area_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gym_tours
+    ADD CONSTRAINT gym_tours_start_area_id_fkey FOREIGN KEY (start_area_id) REFERENCES public.gym_areas(id) ON DELETE SET NULL;
 
 
 --

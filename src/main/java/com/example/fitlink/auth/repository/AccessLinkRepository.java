@@ -564,24 +564,6 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
 
     // ── the rest of the long tail ───────────────────────────────────────────
 
-    /** The gym whose virtual tour it is. */
-    @Query("""
-            SELECT COUNT(a) FROM GymArea a
-            LEFT JOIN a.gym gym LEFT JOIN gym.manager manager
-            WHERE a.id = :id AND manager.id = :userId
-            """)
-    long gymAreaOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
-
-    /** Reached through the area it leaves from, so a link can only be deleted
-     *  by the gym that drew it. */
-    @Query("""
-            SELECT COUNT(l) FROM GymAreaLink l
-            LEFT JOIN l.fromArea area LEFT JOIN area.gym gym
-            LEFT JOIN gym.manager manager
-            WHERE l.id = :id AND manager.id = :userId
-            """)
-    long areaLinkOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
-
     /** The coach who uploaded it. Admins review certifications and reach them
      *  by the route rule, not through here. */
     @Query("""

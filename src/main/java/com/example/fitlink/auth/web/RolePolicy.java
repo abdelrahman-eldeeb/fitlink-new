@@ -193,7 +193,9 @@ public final class RolePolicy {
             rule("GET /api/gyms/*/pricing", ANY),
             rule("GET /api/gyms/*/positions", ANY),
             rule("GET /api/gyms/*/coach-packages", ANY),
-            rule("GET /api/gyms/*/areas", ANY),
+            // Published tours for everyone; the service shows a draft only
+            // to admin and the gym's own manager. Writing is /api/admin/**.
+            rule("GET /api/gyms/*/tour", ANY),
             rule("/api/gyms/**", GYM),
 
             // ── bookings ───────────────────────────────────────────────────

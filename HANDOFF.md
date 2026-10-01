@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-30** — **start at the START HERE block, then §0.00000000000000000** (R2 object storage, pushed), §0.0000000000000000 (location-aware discovery + Explore maps, pushed), §0.000000000000000 (Explore leaderboards, pushed), §0.00000000000000 (home-page banners EN/AR, pushed), §0.0000000000000 (WHOOP, open, paused before code), §0.000000000000 (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
+updated **2026-09-30** — **start at the START HERE block, then §0.000000000000000000** (360° gym tour, phase_cb, NOT committed), §0.00000000000000000 (R2 object storage, pushed), §0.0000000000000000 (location-aware discovery + Explore maps, pushed), §0.000000000000000 (Explore leaderboards, pushed), §0.00000000000000 (home-page banners EN/AR, pushed), §0.0000000000000 (WHOOP, open, paused before code), §0.000000000000 (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -16,8 +16,15 @@ updated **2026-09-30** — **start at the START HERE block, then §0.00000000000
 
 ## ▶ START HERE — state at 2026-09-30 (read this block, then only what your task needs)
 
-**Everything is committed and pushed; both working trees clean.** Latest:
-**rejected certificates deleted after 30 days (phase_ca, end of
+**NOT COMMITTED — the 360° gym tour (phase_cb, §0.000000000000000000) is built and tested in
+both working trees, awaiting the owner's look and commit.** Migration applied to
+`deeebb` and `fitlink_it`; baseline re-dumped (**98 tables**, build.yml raised);
+509 unit / 605 IT green (then GymTourIT 12/12 after the security fixes);
+frontend `tsc`/build/66 tests green; call surface 466 triples / 8
+role-conditional; graphs merged (10724 nodes). **Restart the backend** to serve
+it — the old `/api/gyms/{id}/areas` routes are gone.
+
+Before that, pushed: **rejected certificates deleted after 30 days (phase_ca, end of
 §0.00000000000000000)** — backend `0e474bc` (frontend unchanged, `7f2fe65`);
 migration applied to `deeebb` and `fitlink_it`,
 baseline re-dumped (still 97 tables), 509 unit / 594 IT green. Restart the
@@ -83,6 +90,11 @@ credited earnings, then latched on (`leaderboard_state`). Detail:
 §0.000000000000000.
 
 **Open items (owner's):**
+T. **360° tour (phase_cb, §0.000000000000000000) — not yet seen signed in or with real
+   panoramas.** No gym in `deeebb` has a tour. Steps are in that section.
+   Defaults taken, owner may change: edits to a published tour are live at
+   once (unpublish to rework privately — no separate draft copy); no tour
+   name/description; server-mediated upload (not direct-to-R2 presigned).
 R2. **Object storage follow-ups (phase_bz, §0.00000000000000000):** (a) after
    the backend restart, check the migrated pictures/certificates show, then a
    later phase clears the old inline TEXT columns; (b) CORS rule on
@@ -178,6 +190,111 @@ calls in the role's own screen). After adding frontend API calls run
   (`gh auth switch --user abdelrahman-eldeeb` if "Repository not found").
 - After code changes: `graphify update` the repo(s) touched, then
   `graphify merge-graphs graphify-out/graph.json /Users/deeebb/fitlink--frontend/graphify-out/graph.json`.
+
+---
+
+## 0.000000000000000000 2026-09-30 — 360° gym virtual tour (phase_cb) — NOT COMMITTED
+
+**Brief:** owner's "360° gym virtual tour implementation" prompt — a Street-View
+style multi-scene tour: admin uploads panoramas, places arrows visually,
+previews, publishes; clients/coaches walk it on the phone (gyroscope,
+fullscreen, zoom); only PUBLISHED tours visible.
+
+**What existed:** `gym_areas` (one R2 panorama per area) + `gym_area_links`
+(max one per FORWARD/RIGHT/BACK/LEFT, drawn at fixed yaws), Photo Sphere Viewer
+5.15 pages for admin/gym/client/coach. Found on inspection: **clients and
+coaches got 403 on `GET /api/gyms/{id}/areas`** ("areas" was never in
+OwnershipGuard.PUBLIC_GYM_READS — why the tour "never worked"), every gym
+manager could write its own tour through the API although the screens said
+"curated by FitLink", no draft/publish, no tests.
+
+**Data (`phase_cb_gym_tours.sql`, idempotent):** new `gym_tours` (one per gym:
+status DRAFT|PUBLISHED, `start_area_id` ON DELETE SET NULL, `published_at`;
+CHECK published ⇒ start set). `gym_areas` += `initial_yaw`/`initial_pitch`
+(radians, CHECKed), `thumbnail_file_id` (files FK, unique), `updated_at`.
+`gym_area_links` += `yaw`/`pitch` (backfilled from direction; NOT NULL,
+CHECKed), `label` (60), `updated_at`; `direction` now nullable/legacy; unique
+per direction → **unique (from_area_id, to_area_id)**. Gyms that already had
+areas would get a PUBLISHED tour (none did). Table names kept — no duplicates.
+
+**Backend (`gym/`):** `GymTourService` (only writer; every write takes
+`findByGymIdForUpdate`, the first upload locks the gym row; returns the whole
+tour), `GymTourController` `GET /api/gyms/{gymId}/tour` (published for all
+roles; draft only admin + that gym's manager; otherwise the same 404 as "no
+tour"), `AdminGymTourController` `/api/admin/gyms/{gymId}/tour`: GET, DELETE,
+POST publish|unpublish, PUT start, POST/PATCH/DELETE areas, POST/PUT/DELETE
+areas/{areaId}/links[/{linkId}]. Publish refuses: no areas, no start, a
+missing panorama, a cross-gym arrow. Deleting the start area moves start to
+the next; deleting the last area drops the tour to DRAFT. Uploads stay on the
+house path (base64 → `FileStorageService.store`, purpose GYM_PANORAMA,
+public) — **not** presigned direct upload, which would skip the byte checks and
+EXIF/GPS stripping. Panorama must be JPEG/PNG, 1.9–2.1:1, ≥2048 wide
+(`StoredDocumentPolicy.imageDimensions`, new); thumbnail ≤1024 wide.
+Removed: `GymAreaServiceImpl` (+ its /areas controller), OwnershipGuard
+`areaId`/`linkId` cases and their AccessLinkRepository queries (admin-only now;
+non-admins fall to `default: false`). RolePolicy `GET /api/gyms/*/tour` ANY.
+
+**Frontend:** `@photo-sphere-viewer/virtual-tour-plugin` + `gyroscope-plugin`
+added; all four PSV packages **pinned to exactly 5.15.0** (TourViewer clears the
+plugin's private `state.loadingNode` on unmount to stop an uncaught TypeError
+when a scene is still loading — re-check on any upgrade). `TourViewer` (2D
+hotspots at their yaw/pitch, fade + turn toward the arrow, keeps heading, picker
+jumps face the opening view, preloads only linked scenes, gyroscope button
+hidden where unsupported, ? help, fullscreen), `PanoramaViewer` (editor:
+tap-to-place, selected/pending markers), `panoramaShared` (hotspot DOM,
+labels via textContent), `TourAreaStrip`, `TourHelp`, `lib/tour.ts` (pure, tested;
+area names HTML-escaped before PSV — its tooltip/gallery would render them as
+HTML), `api/gymTours.ts`. Pages: admin `GymTours.tsx` rewritten (status +
+publish/unpublish/preview/delete, add area with 2:1 check + thumbnail, area
+editor: Add navigation point → tap → destination/label; select arrow → move /
+retarget / delete; Opening view = current camera; Make start; rename; replace);
+client/coach `GymTour.tsx`, gym `Tour.tsx` (shows Draft/Published note), both
+GymDetail pages show the tour only when `getTour` returns one. EN/AR strings
+under `client.gymTour.*` and `gym.tour.*` (admin English-only).
+
+**Tests:** `GymTourIT` 12 (5-area walk-through, only-admin-writes ×4 roles,
+old routes gone, draft visibility, no-tour, link rules, panorama validation +
+R2 objects, area edits, publish rules, start area, delete tour, first-upload
+race); `tests/tour/tour.test.ts` 10. Visual check in a temporary harness
+(deleted): arrow walk Entrance→Reception, strip jumps, tap-to-place yaw,
+help dialog above the viewer at 375 px — two fixes came from it (`isolate`
+on the viewer; exit fullscreen before help).
+
+**Security review (1 specialist, targeted):** no critical/high. Fixed: the
+first-upload race (gym-row lock + test), WebP skipping the shape checks (JPEG/PNG
+only now), latent XSS via PSV node names (escaped). Accepted: draft panoramas
+sit in the public bucket under unguessable UUID keys (panoramas are public by
+design); an unpublished tour's already-loaded URLs keep working.
+
+**To see it (owner, after restarting the backend):** admin → Dashboard → 360°
+Tours → pick a gym → upload 2+ real equirectangular JPEGs (2:1, e.g.
+4096×2048) → open an area → Add navigation point → turn to the doorway → tap →
+pick destination → Save; repeat back the other way; Opening view; Preview;
+Publish. Then as a client: the gym → 360° Tour tab → Start. On a phone, the
+compass-like navbar icon turns on motion (iOS asks permission). The R2 CORS
+rule on `fitlink-dev-public` (done) is what lets the viewer fetch panoramas.
+
+**Way back (2026-10-01):** a new arrow can also draw the return arrow
+(`SaveTourLinkRequest.withReturn`, checkbox ticked by default in the "New
+arrow" card). It goes in the destination at the same pitch and yaw + π — behind
+the visitor, since walking in keeps their heading — and is skipped when the
+destination already leads back. A guess: right when both panoramas were shot
+facing the same way, otherwise the admin moves it. GymTourIT 13.
+
+**iPhone / iOS app (2026-10-01):** iPhone WebKit has no element Fullscreen API,
+so PSV fakes fullscreen with a fixed box (`.psv-fullscreen-emulation`);
+`index.css` now squares its corners and pads its navbar by the safe-area
+insets (home indicator, landscape notch). Capacitor already grants motion
+permission (`WebViewDelegationHandler`) and enables element fullscreen; the R2
+CORS rule already allows `capacitor://localhost`. Checked on the iPhone 17 Pro
+simulator in Safari with a temporary harness: renders, motion button shown,
+fullscreen, tap-arrow walk. Not yet run inside the built app (needs
+`npm run ios:build` + a signed-in account).
+
+**Not built / limits:** no progressive low→high-res load (thumbnail shows in
+lists only); no drag-to-move (select → Move → tap); area order is upload order;
+production needs the prod bucket + custom domain (R2 item c) and that domain in
+the prod CORS rule.
 
 ---
 

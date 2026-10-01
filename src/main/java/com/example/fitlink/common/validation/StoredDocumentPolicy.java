@@ -184,6 +184,22 @@ public final class StoredDocumentPolicy {
         }
     }
 
+    /**
+     * width, height of a PNG or JPEG data URL that has already passed
+     * {@link #validate} — or null when the type is another one or the header
+     * does not say. For callers with a shape rule of their own (a 360°
+     * panorama must be 2:1).
+     */
+    public static int[] imageDimensions(String dataUrl) {
+        int comma = dataUrl.indexOf(',');
+        if (!dataUrl.startsWith("data:") || comma < 0) return null;
+        String mime = dataUrl.substring(5, comma).toLowerCase(Locale.ROOT);
+        byte[] decoded = Base64.getDecoder().decode(dataUrl.substring(comma + 1));
+        if (mime.startsWith("image/png;")) return pngDimensions(decoded);
+        if (mime.startsWith("image/jpeg;")) return jpegDimensions(decoded);
+        return null;
+    }
+
     /** width, height — or null when the header does not say. */
     private static int[] pngDimensions(byte[] d) {
         // 8-byte signature, 4-byte length, "IHDR", then width and height.

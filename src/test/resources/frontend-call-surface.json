@@ -325,6 +325,105 @@
  },
  {
   "role": "ADMIN",
+  "method": "DELETE",
+  "path": "/api/admin/gyms/1/tour",
+  "href": false,
+  "screen": "pages/admin/GymTours.tsx",
+  "definedIn": "pages/admin/GymTours.tsx",
+  "via": "gymToursApi.deleteTour"
+ },
+ {
+  "role": "ADMIN",
+  "method": "GET",
+  "path": "/api/admin/gyms/1/tour",
+  "href": false,
+  "screen": "pages/admin/GymTours.tsx",
+  "definedIn": "pages/admin/GymTours.tsx",
+  "via": "gymToursApi.get"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/gyms/1/tour/areas",
+  "href": false,
+  "screen": "pages/admin/GymTours.tsx",
+  "definedIn": "pages/admin/GymTours.tsx",
+  "via": "gymToursApi.addArea"
+ },
+ {
+  "role": "ADMIN",
+  "method": "DELETE",
+  "path": "/api/admin/gyms/1/tour/areas/1",
+  "href": false,
+  "screen": "pages/admin/GymTours.tsx",
+  "definedIn": "pages/admin/GymTours.tsx",
+  "via": "gymToursApi.deleteArea"
+ },
+ {
+  "role": "ADMIN",
+  "method": "PATCH",
+  "path": "/api/admin/gyms/1/tour/areas/1",
+  "href": false,
+  "screen": "pages/admin/GymTours.tsx",
+  "definedIn": "pages/admin/GymTours.tsx",
+  "via": "gymToursApi.updateArea"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/gyms/1/tour/areas/1/links",
+  "href": false,
+  "screen": "pages/admin/GymTours.tsx",
+  "definedIn": "pages/admin/GymTours.tsx",
+  "via": "gymToursApi.addLink"
+ },
+ {
+  "role": "ADMIN",
+  "method": "DELETE",
+  "path": "/api/admin/gyms/1/tour/areas/1/links/1",
+  "href": false,
+  "screen": "pages/admin/GymTours.tsx",
+  "definedIn": "pages/admin/GymTours.tsx",
+  "via": "gymToursApi.deleteLink"
+ },
+ {
+  "role": "ADMIN",
+  "method": "PUT",
+  "path": "/api/admin/gyms/1/tour/areas/1/links/1",
+  "href": false,
+  "screen": "pages/admin/GymTours.tsx",
+  "definedIn": "pages/admin/GymTours.tsx",
+  "via": "gymToursApi.updateLink"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/gyms/1/tour/publish",
+  "href": false,
+  "screen": "pages/admin/GymTours.tsx",
+  "definedIn": "pages/admin/GymTours.tsx",
+  "via": "gymToursApi.publish"
+ },
+ {
+  "role": "ADMIN",
+  "method": "PUT",
+  "path": "/api/admin/gyms/1/tour/start",
+  "href": false,
+  "screen": "pages/admin/GymTours.tsx",
+  "definedIn": "pages/admin/GymTours.tsx",
+  "via": "gymToursApi.setStart"
+ },
+ {
+  "role": "ADMIN",
+  "method": "POST",
+  "path": "/api/admin/gyms/1/tour/unpublish",
+  "href": false,
+  "screen": "pages/admin/GymTours.tsx",
+  "definedIn": "pages/admin/GymTours.tsx",
+  "via": "gymToursApi.unpublish"
+ },
+ {
+  "role": "ADMIN",
   "method": "GET",
   "path": "/api/admin/gyms/pending",
   "href": false,
@@ -853,51 +952,6 @@
   "screen": "pages/admin/Disputes.tsx",
   "definedIn": "pages/admin/Disputes.tsx",
   "via": "disputesApi.listOpen"
- },
- {
-  "role": "ADMIN",
-  "method": "GET",
-  "path": "/api/gyms/1/areas",
-  "href": false,
-  "screen": "pages/admin/GymTours.tsx",
-  "definedIn": "pages/admin/GymTours.tsx",
-  "via": "gymsApi.listAreas"
- },
- {
-  "role": "ADMIN",
-  "method": "POST",
-  "path": "/api/gyms/1/areas",
-  "href": false,
-  "screen": "pages/admin/GymTours.tsx",
-  "definedIn": "pages/admin/GymTours.tsx",
-  "via": "gymsApi.addArea"
- },
- {
-  "role": "ADMIN",
-  "method": "DELETE",
-  "path": "/api/gyms/1/areas/1",
-  "href": false,
-  "screen": "pages/admin/GymTours.tsx",
-  "definedIn": "pages/admin/GymTours.tsx",
-  "via": "gymsApi.deleteArea"
- },
- {
-  "role": "ADMIN",
-  "method": "POST",
-  "path": "/api/gyms/1/areas/1/links",
-  "href": false,
-  "screen": "pages/admin/GymTours.tsx",
-  "definedIn": "pages/admin/GymTours.tsx",
-  "via": "gymsApi.addAreaLink"
- },
- {
-  "role": "ADMIN",
-  "method": "DELETE",
-  "path": "/api/gyms/1/areas/1/links/1",
-  "href": false,
-  "screen": "pages/admin/GymTours.tsx",
-  "definedIn": "pages/admin/GymTours.tsx",
-  "via": "gymsApi.deleteAreaLink"
  },
  {
   "role": "ADMIN",
@@ -1767,15 +1821,6 @@
  {
   "role": "CLIENT",
   "method": "GET",
-  "path": "/api/gyms/1/areas",
-  "href": false,
-  "screen": "pages/client/GymDetail.tsx",
-  "definedIn": "pages/client/GymDetail.tsx",
-  "via": "gymsApi.listAreas"
- },
- {
-  "role": "CLIENT",
-  "method": "GET",
   "path": "/api/gyms/1/classes",
   "href": false,
   "screen": "pages/client/GymDetail.tsx",
@@ -1817,6 +1862,15 @@
   "screen": "pages/client/GymDetail.tsx",
   "definedIn": "pages/client/GymDetail.tsx",
   "via": "ratingsApi.listGymRatings"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/gyms/1/tour",
+  "href": false,
+  "screen": "pages/client/GymDetail.tsx",
+  "definedIn": "pages/client/GymDetail.tsx",
+  "via": "gymsApi.getTour"
  },
  {
   "role": "CLIENT",
@@ -2982,15 +3036,6 @@
  },
  {
   "role": "COACH",
-  "method": "GET",
-  "path": "/api/gyms/1/areas",
-  "href": false,
-  "screen": "pages/client/GymTour.tsx",
-  "definedIn": "pages/client/GymTour.tsx",
-  "via": "gymsApi.listAreas"
- },
- {
-  "role": "COACH",
   "method": "POST",
   "path": "/api/gyms/1/penalty/pay",
   "href": false,
@@ -2998,6 +3043,15 @@
   "definedIn": "pages/PenaltyPay.tsx",
   "via": "penaltyApi.payOffGym",
   "conditional": "chosen by the payer prop; the router passes payer=\"COACH\" under /coach"
+ },
+ {
+  "role": "COACH",
+  "method": "GET",
+  "path": "/api/gyms/1/tour",
+  "href": false,
+  "screen": "pages/client/GymTour.tsx",
+  "definedIn": "pages/client/GymTour.tsx",
+  "via": "gymsApi.getTour"
  },
  {
   "role": "COACH",
@@ -3519,15 +3573,6 @@
  {
   "role": "GYM_MANAGER",
   "method": "GET",
-  "path": "/api/gyms/1/areas",
-  "href": false,
-  "screen": "pages/gym/Tour.tsx",
-  "definedIn": "pages/gym/Tour.tsx",
-  "via": "gymsApi.listAreas"
- },
- {
-  "role": "GYM_MANAGER",
-  "method": "GET",
   "path": "/api/gyms/1/attendance-churn",
   "href": false,
   "screen": "pages/gym/Home.tsx",
@@ -3830,6 +3875,15 @@
   "screen": "pages/gym/Revenue.tsx",
   "definedIn": "pages/gym/Revenue.tsx",
   "via": "gymsApi.exportRevenue"
+ },
+ {
+  "role": "GYM_MANAGER",
+  "method": "GET",
+  "path": "/api/gyms/1/tour",
+  "href": false,
+  "screen": "pages/gym/Tour.tsx",
+  "definedIn": "pages/gym/Tour.tsx",
+  "via": "gymsApi.getTour"
  },
  {
   "role": "GYM_MANAGER",

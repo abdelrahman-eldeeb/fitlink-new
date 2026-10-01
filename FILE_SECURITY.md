@@ -253,9 +253,14 @@ type. All uploads now go through the same checks.
 
 ## 5. The 360° tour
 
-The tour is **not functional and has not been tested** — stated by the project
-owner, and the model here is written accordingly. `gym_areas.panorama_image` is
-a URL string, `gym_area_links` join areas, and nothing else exists yet.
+Built as phase_cb (2026-09-30, HANDOFF §0.000000000000000000). Panoramas and
+their thumbnails are GYM_PANORAMA files in the **public** R2 bucket (served from
+the bucket's own origin, not the app's), stored only through
+FileStorageService (JPEG/PNG, 2:1, byte and pixel caps, metadata stripped).
+Only admin writes a tour (`/api/admin/gyms/{gymId}/tour`); a DRAFT is readable
+by admin and the gym's own manager only. Tour metadata is rows, never uploaded
+JSON; admin-typed area names and labels reach the viewer as text (textContent,
+or HTML-escaped where the viewer library builds HTML).
 
 The one rule that matters, before anything is built:
 
