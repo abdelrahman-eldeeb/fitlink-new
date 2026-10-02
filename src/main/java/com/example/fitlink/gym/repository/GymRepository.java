@@ -15,8 +15,9 @@ public interface GymRepository extends JpaRepository<Gym, Long> {
 
     List<Gym> findByApprovalStatus(ApprovalStatus status);
 
-    /** City is an independent Refine filter (AND), not folded into the
-     *  free-text name search (OR) - see CoachProfileRepository.search for
+    /** The free-text search matches the gym's name, area or city (Explore's
+     *  "Search gyms or areas"). City is also an independent filter (AND), not
+     *  folded into the free-text search (OR) - see CoachProfileRepository.search for
      *  the same split. classTypeId matches gyms that have at least one
      *  active class of that session type, the same "does this profile
      *  offer X" EXISTS pattern used for coach specialties. Approved and not
@@ -26,7 +27,8 @@ public interface GymRepository extends JpaRepository<Gym, Long> {
             JOIN g.manager m
             WHERE g.approvalStatus = 'APPROVED'
               AND m.status <> 'SUSPENDED'
-              AND (:search = '' OR LOWER(g.businessName) LIKE :namePattern)
+              AND (:search = '' OR LOWER(g.businessName) LIKE :namePattern
+                   OR LOWER(g.area) LIKE :namePattern OR LOWER(g.city) LIKE :namePattern)
               AND (:cityPattern IS NULL OR LOWER(g.city) LIKE :cityPattern)
               AND (
                 :classTypeId IS NULL

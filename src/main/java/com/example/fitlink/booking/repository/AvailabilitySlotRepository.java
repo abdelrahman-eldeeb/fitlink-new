@@ -10,6 +10,7 @@ import com.example.fitlink.workinghours.model.DeliveryMode;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -60,6 +61,21 @@ public interface AvailabilitySlotRepository extends JpaRepository<AvailabilitySl
             @Param("coachProfileId") Long coachProfileId,
             @Param("today")          LocalDate today,
             @Param("currentTime")    LocalTime currentTime);
+
+    /** Of these coaches, the ones with an open slot still to start on `day` —
+     *  Explore's "Available today". Same open/not-started rule as
+     *  findUpcomingOpenSlots, one query for the whole list. */
+    @Query("""
+            SELECT DISTINCT s.coach.id FROM AvailabilitySlot s
+            WHERE s.coach.id IN :coachProfileIds
+              AND s.isBooked = false
+              AND s.slotDate = :day
+              AND s.startTime >= :currentTime
+            """)
+    List<Long> findCoachIdsWithOpenSlotOn(
+            @Param("coachProfileIds") Collection<Long> coachProfileIds,
+            @Param("day")             LocalDate day,
+            @Param("currentTime")     LocalTime currentTime);
 
     /** US-43a — same window as findUpcomingOpenSlots but includes booked
      *  slots too, so a client can see a taken slot and join its waitlist. */

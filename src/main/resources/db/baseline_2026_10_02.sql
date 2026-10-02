@@ -2,7 +2,7 @@
 -- FitLink — complete baseline schema.
 --
 -- Snapshot of the local integration database (localhost:5434/fitlink_it) taken
--- 2026-09-30, at which point every migration through phase_cb had been
+-- 2026-10-02, at which point every migration through phase_cc had been
 -- applied (the last ones: phase_bo booking lifecycle, phase_bp class
 -- lifecycle, phase_bq external bookings, phase_br financial_transactions,
 -- phase_bs package_session_used_at + package_visits, phase_bt payout holds +
@@ -11,14 +11,16 @@
 -- latitude/longitude + both location CHECKs, phase_bz object storage: the
 -- files table + a *_file_id column beside each of the nine inline file columns,
 -- phase_ca: rejected_at on coach_profiles and coach_certifications,
--- phase_cb: gym_tours + tour hotspot/initial-view columns).
--- The 2026-09-29 cut added phase_by; this one adds phase_bz, phase_ca and phase_cb. Structure only, so the Token store has no packages and token_settings
+-- phase_cb: gym_tours + tour hotspot/initial-view columns,
+-- phase_cc: client_profiles.avatar_key).
+-- The 2026-09-30 cut added phase_bz, phase_ca and phase_cb; this one adds phase_cc. Structure only, so the Token store has no packages and token_settings
 -- no row on a fresh database: admin adds packages, and the Token value falls
 -- back to fitlink.tokens.default-value-egp (100) until admin sets one. Structure only — no
 -- rows. fitlink_it was diffed against the dev database (deeebb) first and
 -- matched it apart from how pg_dump prints equivalent CHECK constraints.
 --
--- It replaces baseline_2026_09_29.sql (through phase_by), which replaced
+-- It replaces baseline_2026_09_30.sql (through phase_cb), which replaced
+-- baseline_2026_09_29.sql (through phase_by), which replaced
 -- baseline_2026_09_26.sql (through phase_bx), which replaced
 -- baseline_2026_09_25.sql (through phase_bu), which replaced
 -- baseline_2026_08_30.sql. This one is a straight pg_dump, not
@@ -674,7 +676,8 @@ CREATE TABLE public.client_profiles (
     city character varying(100),
     referral_code character varying(20),
     loyalty_points integer DEFAULT 0 NOT NULL,
-    no_show_strikes integer DEFAULT 0 NOT NULL
+    no_show_strikes integer DEFAULT 0 NOT NULL,
+    avatar_key character varying(32)
 );
 
 

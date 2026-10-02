@@ -95,7 +95,9 @@ public final class UserDtos {
             /** Every trainer/gym the client named. Supersedes the singular
              *  fields above, which are kept only for older clients. */
             List<TrainingBackgroundEntry> previousTrainers,
-            List<TrainingBackgroundEntry> trainingGyms
+            List<TrainingBackgroundEntry> trainingGyms,
+            /** phase_cc — the picked FitLink avatar, null until one is picked. */
+            String avatarKey
     ) {}
 
     /** Returned from GET /api/clients/{clientProfileId} and GET
@@ -128,7 +130,11 @@ public final class UserDtos {
              *  Null leaves the existing entries untouched, so a caller that
              *  doesn't know about these fields can't wipe them. */
             List<TrainingBackgroundEntry> previousTrainers,
-            List<TrainingBackgroundEntry> trainingGyms
+            List<TrainingBackgroundEntry> trainingGyms,
+            /** phase_cc — key of a FitLink avatar. Null leaves it untouched. */
+            @jakarta.validation.constraints.Pattern(regexp = "[a-z0-9-]{1,32}",
+                    message = "Avatar must be one of the FitLink avatars")
+            String avatarKey
     ) {}
 
     /** PUT /api/coaches/{id}/profile — coach-editable fields that are shown on
@@ -193,7 +199,17 @@ public final class UserDtos {
             boolean locationFromGym,
             /** Kilometres from the position the client searched from; only on
              *  discovery results that were given one. */
-            Double distanceKm
+            Double distanceKm,
+            /** The cheapest one-to-one price the client can buy right now — the
+             *  lower of the in-person and online prices that are set (the gym's
+             *  blanket price standing in for a gym coach's own). Only on the
+             *  client's recommended list; null when nothing is priced. */
+            BigDecimal startingPriceEgp,
+            /** Has an open slot later today. Only on the client's recommended
+             *  list; null elsewhere. */
+            Boolean availableToday,
+            /** When the coach signed up — Explore's "New coaches" order. */
+            LocalDateTime joinedAt
     ) {
         public CoachProfileResponse withDistance(Double km) {
             return new CoachProfileResponse(id, userId, fullName, bio, photoImage, experienceYears,
@@ -201,7 +217,18 @@ public final class UserDtos {
                     approvalStatus, pendingRejectionReason, specialtyNames, gymRevenueSharePercentage,
                     certificationPdfStatus, certificationPdfRejection, dateOfBirth, affiliatedGymDisplay,
                     phoneNumber, averageRating, ratingCount, isVerifiedTopCoach, affiliatedGymId,
-                    blockJobOffers, minNoticeHours, inPersonPaused, latitude, longitude, locationFromGym, km);
+                    blockJobOffers, minNoticeHours, inPersonPaused, latitude, longitude, locationFromGym, km,
+                    startingPriceEgp, availableToday, joinedAt);
+        }
+
+        public CoachProfileResponse withDiscovery(BigDecimal startingPrice, boolean today) {
+            return new CoachProfileResponse(id, userId, fullName, bio, photoImage, experienceYears,
+                    trainingHistory, experienceDescription, isIndependent, offersOnline, city,
+                    approvalStatus, pendingRejectionReason, specialtyNames, gymRevenueSharePercentage,
+                    certificationPdfStatus, certificationPdfRejection, dateOfBirth, affiliatedGymDisplay,
+                    phoneNumber, averageRating, ratingCount, isVerifiedTopCoach, affiliatedGymId,
+                    blockJobOffers, minNoticeHours, inPersonPaused, latitude, longitude, locationFromGym,
+                    distanceKm, startingPrice, today, joinedAt);
         }
     }
 

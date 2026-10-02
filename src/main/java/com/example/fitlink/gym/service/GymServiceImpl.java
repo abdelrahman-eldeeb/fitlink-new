@@ -22,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -36,6 +37,7 @@ public class GymServiceImpl implements GymService {
     private final RegistrationValidator registrationValidator;
     private final GoogleAuthService googleAuthService;
     private final com.example.fitlink.file.service.FileStorageService files;
+    private final com.example.fitlink.membership.repository.MembershipTierRepository membershipTierRepository;
 
     @Override
     @Transactional
@@ -127,7 +129,25 @@ public class GymServiceImpl implements GymService {
                         ProviderLocations::of)
                 .stream()
                 .map(r -> toResponse(r.item()).withDistance(r.distanceKm()))
-                .toList();
+                .collect(Collectors.collectingAndThen(Collectors.toList(), this::withMonthlyPrices));
+    }
+
+    /**
+     * Each gym's cheapest gym-wide membership as a monthly equivalent, for the
+     * Explore card's "From EGP … / month". One query for the whole list.
+     * Coach-specific tiers are left out: they buy one coach, not the gym.
+     */
+    private List<GymResponse> withMonthlyPrices(List<GymResponse> rows) {
+        if (rows.isEmpty()) return rows;
+        java.util.Map<Long, BigDecimal> cheapest = new java.util.HashMap<>();
+        membershipTierRepository.findActiveGymWideByGymIds(rows.stream().map(GymResponse::id).toList())
+                .forEach(t -> {
+                    if (t.getPrice() == null || t.getDurationDays() == null || t.getDurationDays() <= 0) return;
+                    BigDecimal monthly = t.getPrice().multiply(BigDecimal.valueOf(30))
+                            .divide(BigDecimal.valueOf(t.getDurationDays()), 0, java.math.RoundingMode.CEILING);
+                    cheapest.merge(t.getGym().getId(), monthly, BigDecimal::min);
+                });
+        return rows.stream().map(r -> r.withMonthlyPrice(cheapest.get(r.id()))).toList();
     }
 
     /**
@@ -245,6 +265,7 @@ public class GymServiceImpl implements GymService {
                 gym.getAutoAssignCoaches(),
                 gym.getLatitude(),
                 gym.getLongitude(),
+                null,
                 null
         );
     }

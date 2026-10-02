@@ -42,6 +42,11 @@ public class ClientProfile {
     @Column(length = 10)
     private String gender;
 
+    /** phase_cc — key of the FitLink avatar the client picked (artwork ships
+     *  with the frontend). Null until they pick one. */
+    @Column(name = "avatar_key", length = 32)
+    private String avatarKey;
+
     /** US-26a — client's location, used to rank coach recommendations by
      *  proximity (coach.city match) alongside fitness-goal overlap. */
     @Column(length = 100)

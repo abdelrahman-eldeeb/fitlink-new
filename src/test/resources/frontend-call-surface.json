@@ -1045,15 +1045,6 @@
  },
  {
   "role": "CLIENT",
-  "method": "GET",
-  "path": "/api/banners/home",
-  "href": false,
-  "screen": "pages/client/Home.tsx",
-  "definedIn": "components/HomeBanners.tsx",
-  "via": "bannersApi.home"
- },
- {
-  "role": "CLIENT",
   "method": "POST",
   "path": "/api/bookings",
   "href": false,

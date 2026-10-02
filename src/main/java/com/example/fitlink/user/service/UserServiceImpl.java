@@ -120,6 +120,9 @@ public class UserServiceImpl implements UserService {
             profile.setBlockCoachInquiries(request.blockCoachInquiries());
         }
         profile.setCity(request.city());
+        if (request.avatarKey() != null) {
+            profile.setAvatarKey(request.avatarKey());
+        }
 
         clientProfileRepository.save(profile);
         replaceTrainingBackground(profile, request);
@@ -347,7 +350,8 @@ public class UserServiceImpl implements UserService {
                 goals.stream().map(Specialty::getName).toList(),
                 profile.getCity(),
                 trainersFor(profile.getId()),
-                gymsFor(profile.getId())
+                gymsFor(profile.getId()),
+                profile.getAvatarKey()
         );
     }
 

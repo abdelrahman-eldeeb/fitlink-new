@@ -148,7 +148,8 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
                 c.getBlockJobOffers(),
                 c.getMinNoticeHours(),
                 com.example.fitlink.common.util.SuspensionGate.inPersonPaused(c),
-                c.getLatitude(), c.getLongitude(), false, null
+                c.getLatitude(), c.getLongitude(), false, null,
+                null, null, c.getCreatedAt()
         );
     }
 
@@ -160,6 +161,6 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
                 g.getGovernorate(), g.getGoogleMapsUrl(), g.getBio(), files.urlOrInline(g.getCoverFile(), g.getCoverImage()),
                 g.getApprovalStatus().name(),
                 pendingRejection, g.getAverageRating(), g.getRatingCount(), g.getAutoAssignCoaches(),
-                g.getLatitude(), g.getLongitude(), null);
+                g.getLatitude(), g.getLongitude(), null, null);
     }
 }

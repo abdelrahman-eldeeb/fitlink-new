@@ -50,12 +50,23 @@ public final class GymDtos {
             /** Kilometres from the position the client searched from; only on
              *  discovery results that were given one, null otherwise. The
              *  client's own coordinates are never part of a response. */
-            Double distanceKm
+            Double distanceKm,
+            /** The cheapest gym-wide membership, as a monthly equivalent (price
+             *  × 30 / duration, rounded up to a whole pound). Only on client
+             *  gym search; null when the gym sells no active gym-wide tier. */
+            java.math.BigDecimal startingMonthlyPriceEgp
     ) {
         public GymResponse withDistance(Double km) {
             return new GymResponse(id, businessName, buildingNumber, streetName, area, address, city,
                     governorate, googleMapsUrl, bio, coverImage, approvalStatus, pendingRejectionReason,
-                    averageRating, ratingCount, autoAssignCoaches, latitude, longitude, km);
+                    averageRating, ratingCount, autoAssignCoaches, latitude, longitude, km,
+                    startingMonthlyPriceEgp);
+        }
+
+        public GymResponse withMonthlyPrice(java.math.BigDecimal monthly) {
+            return new GymResponse(id, businessName, buildingNumber, streetName, area, address, city,
+                    governorate, googleMapsUrl, bio, coverImage, approvalStatus, pendingRejectionReason,
+                    averageRating, ratingCount, autoAssignCoaches, latitude, longitude, distanceKm, monthly);
         }
     }
 

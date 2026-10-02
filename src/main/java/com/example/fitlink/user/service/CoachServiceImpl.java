@@ -36,8 +36,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import com.example.fitlink.workinghours.model.DeliveryMode;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -259,7 +261,7 @@ public class CoachServiceImpl implements CoachService {
         List<CoachProfile> candidates = coachProfileRepository
                 .search(trimmed, lower + "%", cityFilterPattern, specialtyId, Boolean.TRUE.equals(onlineOnly));
 
-        return located(candidates.stream()
+        return withDiscoveryFacts(candidates, located(candidates.stream()
                 // "Pick for you" honours the client's chosen specialties: once
                 // they have picked any, only coaches who actually cover at least
                 // one are recommended — ranking alone still surfaced unrelated
@@ -287,7 +289,72 @@ public class CoachServiceImpl implements CoachService {
                 .toList(),
                 // With sort=distance the match order survives as the tie-break
                 // (a stable sort) and for coaches with no location.
-                nearby);
+                nearby));
+    }
+
+    /**
+     * Adds what a client's Explore card shows beyond the profile: the cheapest
+     * one-to-one price they can buy, and whether there is an open slot later
+     * today. Two batched lookups for the whole list, not per coach.
+     */
+    private List<CoachProfileResponse> withDiscoveryFacts(List<CoachProfile> coaches,
+            List<CoachProfileResponse> rows) {
+        if (rows.isEmpty()) return rows;
+        Map<Long, CoachProfile> byId = coaches.stream()
+                .collect(Collectors.toMap(CoachProfile::getId, c -> c, (a, b) -> a));
+        List<Long> ids = rows.stream().map(CoachProfileResponse::id).toList();
+
+        Long inPersonType = sessionPricing.sessionTypeIdFor(DeliveryMode.IN_PERSON);
+        Long onlineType = sessionPricing.sessionTypeIdFor(DeliveryMode.ONLINE);
+        List<Long> typeIds = java.util.stream.Stream.of(inPersonType, onlineType)
+                .filter(java.util.Objects::nonNull).toList();
+
+        // coachId -> typeId -> price, and gymId -> typeId -> price (the fallback
+        // for a gym coach, as in SessionPricingResolver.resolve).
+        Map<Long, Map<Long, BigDecimal>> coachPrices = new java.util.HashMap<>();
+        Map<Long, Map<Long, BigDecimal>> gymPrices = new java.util.HashMap<>();
+        if (!typeIds.isEmpty()) {
+            coachSessionPricingRepository.findByCoachIdInAndSessionTypeIdIn(ids, typeIds).forEach(p ->
+                    coachPrices.computeIfAbsent(p.getCoach().getId(), k -> new java.util.HashMap<>())
+                            .put(p.getSessionType().getId(), p.getPriceEgp()));
+            List<Long> gymIds = ids.stream().map(byId::get)
+                    .filter(c -> c != null && c.getAffiliatedGym() != null)
+                    .map(c -> c.getAffiliatedGym().getId()).distinct().toList();
+            if (!gymIds.isEmpty()) {
+                gymSessionPricingRepository.findByGymIdInAndSessionTypeIdIn(gymIds, typeIds).forEach(p ->
+                        gymPrices.computeIfAbsent(p.getGym().getId(), k -> new java.util.HashMap<>())
+                                .put(p.getSessionType().getId(), p.getPriceEgp()));
+            }
+        }
+
+        Set<Long> openToday = Set.copyOf(availabilitySlotRepository
+                .findCoachIdsWithOpenSlotOn(ids, LocalDate.now(), LocalTime.now()));
+
+        return rows.stream().map(r -> {
+            CoachProfile c = byId.get(r.id());
+            BigDecimal from = null;
+            if (c != null) {
+                Long gymId = c.getAffiliatedGym() == null ? null : c.getAffiliatedGym().getId();
+                // Only modes the client can actually buy today count.
+                if (!r.inPersonPaused()) from = lower(from, priceOf(coachPrices, gymPrices, c.getId(), gymId, inPersonType));
+                if (Boolean.TRUE.equals(c.getOffersOnline())) from = lower(from, priceOf(coachPrices, gymPrices, c.getId(), gymId, onlineType));
+            }
+            return r.withDiscovery(from, openToday.contains(r.id()));
+        }).toList();
+    }
+
+    private static BigDecimal priceOf(Map<Long, Map<Long, BigDecimal>> coachPrices,
+            Map<Long, Map<Long, BigDecimal>> gymPrices, Long coachId, Long gymId, Long typeId) {
+        if (typeId == null) return null;
+        BigDecimal own = coachPrices.getOrDefault(coachId, Map.of()).get(typeId);
+        if (own != null) return own;
+        return gymId == null ? null : gymPrices.getOrDefault(gymId, Map.of()).get(typeId);
+    }
+
+    private static BigDecimal lower(BigDecimal a, BigDecimal b) {
+        if (a == null) return b;
+        if (b == null) return a;
+        return a.min(b);
     }
 
     /** Whether this coach lists at least one of the client's fitness goals. */
@@ -471,7 +538,10 @@ public class CoachServiceImpl implements CoachService {
                 location == null ? null : location.latitude(),
                 location == null ? null : location.longitude(),
                 location != null && ProviderLocations.ownOf(coach) == null,
-                null
+                null,
+                null,
+                null,
+                coach.getCreatedAt()
         );
     }
 }
