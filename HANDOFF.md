@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-09-30** — **start at the START HERE block, then §0.000000000000000000** (360° gym tour, phase_cb, pushed), §0.00000000000000000 (R2 object storage, pushed), §0.0000000000000000 (location-aware discovery + Explore maps, pushed), §0.000000000000000 (Explore leaderboards, pushed), §0.00000000000000 (home-page banners EN/AR, pushed), §0.0000000000000 (WHOOP, open, paused before code), §0.000000000000 (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
+updated **2026-10-02** — **start at the START HERE block, then §0.000000000000000000000** (nine trainee utility screens, pushed), §0.00000000000000000000 (trainee profile / progress / diet + FitLink avatars, phase_cc, pushed), §0.0000000000000000000 (client UI redesign + Explore discovery facts, pushed), §0.000000000000000000 (360° gym tour, phase_cb, pushed), §0.00000000000000000 (R2 object storage, pushed), §0.0000000000000000 (location-aware discovery + Explore maps, pushed), §0.000000000000000 (Explore leaderboards, pushed), §0.00000000000000 (home-page banners EN/AR, pushed), §0.0000000000000 (WHOOP, open, paused before code), §0.000000000000 (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -14,7 +14,43 @@ updated **2026-09-30** — **start at the START HERE block, then §0.00000000000
 
 ---
 
-## ▶ START HERE — state at 2026-10-01 (read this block, then only what your task needs)
+## ▶ START HERE — state at 2026-10-02 (read this block, then only what your task needs)
+
+**Everything is committed and pushed (2026-10-02): backend `8e05d12`,
+frontend `2b6fe6a`.** Three client UI redesign batches from owner drafts,
+0 specialist agents, all checked at 375 px in stubbed `zz-*` harnesses but
+**not yet seen signed in with real data**:
+1. §0.0000000000000000000 — onboarding, client Home, glass nav, Explore + backend discovery
+   facts (coach starting price / available today / joined; gym monthly price;
+   gym search by area/city).
+2. §0.00000000000000000000 — My Profile overview + sub-screens, **FitLink avatars**
+   (`client_profiles.avatar_key`, migration **phase_cc**, applied to `deeebb`
+   and `fitlink_it`, CI baseline now `baseline_2026_10_02.sql`, 98 tables),
+   My Progress hub, Health & Steps, Diet.
+3. §0.000000000000000000000 — Waitlist, Coach Inquiries, Memberships, Packages, Reported
+   sessions, Groceries (photo-led); Loyalty / Credit / Tokens (icon-led).
+
+Last results: **509 unit, 616 IT** (1 accepted skip), frontend `tsc` / build /
+**66 tests** green; call surface 465 triples; graphs merged (**10887 nodes**).
+**Restart the IntelliJ backend** to serve the avatar field and discovery facts.
+Open from these batches: the admin CLIENT-banner audience question (§0.0000000000000000000);
+Diet subtitle / empty hints still mention the removed own food/grocery logging;
+coach screens still show clients as initials (avatar not on
+`ClientDetailResponse`); higher-res photos if the owner wants sharper art.
+
+**How the next session should start:** read this block, then `graphify query
+"<question>" --graph graphify-out/merged-graph.json`; the owner's operating
+prompt (0 specialists by default, smallest safe change, targeted tests, stop)
+is summarised below and still applies. New UI work: map every draft element to
+real data, say plainly what doesn't exist, verify in a `zz-*` harness (stubbed
+fetch + fake session in localStorage on the `frontend` preview, port 5174 —
+stub `/api/clients/{id}/my-ratings` as an object or the post-session prompt
+crashes the layout), delete the harness after.
+
+**Pushed 2026-10-01 before those batches:** 360° tour backend `8192cc3` + handoff
+`367c3be`, frontend `0976b01`; iOS bundle id `fitlinkapp.org` frontend
+`9057271`, handoff `c35e006`.
+
 
 **Pushed 2026-10-01 — the 360° gym tour (phase_cb, §0.000000000000000000):**
 backend `8192cc3`, frontend `0976b01`. Migration applied to `deeebb` and
@@ -162,11 +198,11 @@ calls in the role's own screen). After adding frontend API calls run
 - Every Bean Validation constraint needs its own `message=` —
   `ValidationMessageCoverageTest` fails on a bare `@NotNull`.
 - New migrations → apply to `deeebb` and `fitlink_it`, re-dump the CI baseline
-  (`db/baseline_2026_09_30.sql`: keep its hand-written 70-line header, replace
+  (`db/baseline_2026_10_02.sql`: keep its hand-written ~80-line header, replace
   the body with `pg_dump -h localhost -p 5434 -d fitlink_it --schema-only
   --no-owner --no-privileges | grep -vE '^\\(restrict|unrestrict) '`; under a
   new date on a new day), load it into a scratch DB to count tables, and raise
-  the count in `.github/workflows/build.yml` (now 97).
+  the count in `.github/workflows/build.yml` (now 98).
 - Never load an entity before its `findByIdForUpdate` in the same transaction.
 - Files live in Cloudflare R2 (phase_bz). Screens still send base64 data URLs;
   store them only through `FileStorageService.store/replace` (never set a
@@ -190,6 +226,235 @@ calls in the role's own screen). After adding frontend API calls run
   (`gh auth switch --user abdelrahman-eldeeb` if "Repository not found").
 - After code changes: `graphify update` the repo(s) touched, then
   `graphify merge-graphs graphify-out/graph.json /Users/deeebb/fitlink--frontend/graphify-out/graph.json`.
+
+---
+
+## 0.000000000000000000000 2026-10-02 — nine trainee utility screens (owner drafts) — pushed 2b6fe6a
+
+Owner brief: the SECOND draft image is the master for Waitlist, Coach
+Inquiries, My Memberships, My Packages, Reported sessions and Diet/Groceries
+(photo-led cards); Loyalty Points, My Credit and Token Wallet stay deliberately
+icon-led (no photography). 0 specialist agents. Frontend only.
+
+- New shared pieces: `components/PhotoCard.tsx` (`PhotoCard` — provider
+  picture via `VenueImage` with title/subtitle overlay, status pill, round
+  `PhotoAction` buttons, white body; `StatusPill`; `InfoLine`),
+  `hooks/useProviderImages.ts` (coach photo / gym cover by id, each looked up
+  once via `coachesApi.getById` / `gymsApi.getById`, failures remembered as
+  null → fallback), `components/DayStrip.tsx` (5-day ‹ › strip, picked day in
+  the middle; tapping it opens the native calendar), now used by Meals and
+  Groceries (replaces the batch-2 `DateStepper`).
+- **Memberships:** gym cover card → `/client/gym/{id}`; expiry + purchase
+  lines; existing `CardRating` / dispute verdict unchanged.
+- **Packages:** coach photo card → `/client/coach/{id}`; message is now a
+  round button on the photo (the text "Message X" button was removed as a
+  duplicate); session progress bar; `PackageUsagePanel`,
+  `PackageRequestActions`, rating, disputes unchanged.
+- **Coach Inquiries:** avatar (coach photo or silhouette), status pill, "View
+  coach profile →" (existing route), date, quoted message; Accept/Decline kept.
+- **Waitlist:** hero `public/img/waitlist-hero.jpg` (cropped from the owner's
+  draft, its baked-in text blurred away; our hourglass icon sits over the
+  ghost of the draft's), Active offers (with countdown/claim as before),
+  "Your waitlist" list with Leave; empty state keeps Browse gyms & classes.
+- **Reported sessions:** compact cards with a provider thumbnail — the ids come
+  from the client's own bookings / packages / memberships / class
+  registrations, fetched only for report kinds present. **No date on open
+  reports**: `DisputeResponse` has no created date (only `resolvedAt`).
+- **Groceries:** DayStrip, "Today's groceries" + "x of y" bar,
+  `public/img/groceries.jpg` (cropped from the draft) on the empty day, Ask
+  <coach> when eligible. **The draft's "+ Add items" / "write your own list" is
+  NOT offered** — own grocery lists were removed earlier.
+- **Loyalty / Credit / Tokens:** big icon + balance, no card around it;
+  Loyalty's referral link is an expandable row (copy / unavailable message as
+  before); Credit's explainer in a tinted info box; Token packages as icon
+  cards with Buy; history in one rounded list. Purchase/redeem/pay logic
+  untouched.
+- Checked at 375 px in a `zz-utility` harness (stubbed fetch, fake session):
+  all nine screens. Harness deleted. **Not seen signed in with real data.**
+
+---
+
+## 0.00000000000000000000 2026-10-02 — trainee profile / progress / diet redesign + avatars (phase_cc) — pushed 8e05d12 / 2b6fe6a
+
+Owner brief (pasted prompt + a 12-panel draft image). 0 specialist agents.
+Owner answers (asked first): avatar **saved on the server**; **Claude draws an
+SVG set**; weight logs and notes stay **add-only** (no edit/delete — the draft's
+trash/pencil icons and Recovery/Wellbeing/General note categories were left out:
+a note is still Injury or Medical); **Health & Steps and Diet** redesigned too;
+**no photos** cropped from the draft (too small) — goals and workouts use icons.
+
+**Backend (phase_cc):** `client_profiles.avatar_key VARCHAR(32)` nullable.
+`UpdateClientProfileRequest.avatarKey` — `@Pattern [a-z0-9-]{1,32}` with a
+message; **null leaves it untouched** (older callers can't wipe it).
+`ClientProfileResponse.avatarKey` (own profile only — not on
+`ClientDetailResponse`, so coaches don't see it yet). `ClientAvatarIT`: save +
+read back, omitted keeps it, bad key 400 + unchanged, another client 403/404.
+
+**Frontend:**
+- `components/FitAvatar.tsx` — 12 flat SVG avatars (keys `a01`–`a12`; keys
+  must stay stable), `FitAvatar` (null → neutral brand silhouette),
+  `CoachAvatar` (coach photo, else the silhouette — never an initial),
+  `AvatarPicker` bottom sheet (preview, radio grid, "Use this avatar"; saves
+  through the existing PATCH with gender + saved city, training lists omitted).
+- `pages/client/EditProfile.tsx` rewritten as **My Profile overview** (avatar,
+  name, city, email; Age/Gender/Born strip; "Your fitness focus" tiles; About
+  you rows; Training background rows) + sub-screens in `location.state.view`:
+  `about` (city save), `goals` (2-col icon grid, sticky "Save N goals"),
+  `inquiries` (two radio rows, saves on tap as before; "Blocked" renamed
+  **Private** in the copy only), `coaches` / `gyms` (current list with remove,
+  FitLink|Other switch, search, results selectable in place with a check, Add +
+  Save). All save calls unchanged. **Guard:** the unsaved-changes guard still
+  fires on leaving a sub-screen; choosing Leave reverts that screen's drafts to
+  the last-saved values (effect on `view`).
+- `Profile.tsx` (tab) — header is now the avatar + name, linking to My Profile.
+- `pages/client/Health.tsx` rewritten as a **hub** (overview: latest weight +
+  change since first entry, height, activity; workouts-logged / notes counts;
+  rows with previews: Log, Weight + sparkline, Notes, Workouts, Health & Steps;
+  My Runs last) + views `log` (unit fields, activity bottom sheet; save goes to
+  `weight`, replacing the entry), `weight` (1M/3M/6M/1Y, current + change, SVG
+  area chart, recent logs with coach annotations, BMR at the end), `notes`
+  (All/Injury/Medical filter, timeline, PDF link; add in a bottom sheet),
+  `workouts` (Upcoming|Completed segmented; rows with an icon from the plan
+  name — `lib/fitnessIcons.tsx` — date · time · duration · coach; expand in
+  place; Completed is now a list instead of the date dropdown), `steps`
+  (`<HealthSteps embedded />`). All data loading/logic unchanged.
+- `components/HealthSteps.tsx` — `embedded` prop; connect/web prompts restyled
+  with a "What you'll get" list limited to what exists (today's steps, 7 days,
+  stays on the phone). Draft's distance / active time / calories **not shown —
+  FitLink reads steps only.**
+- `pages/client/Diet.tsx` — shared `components/Segmented.tsx` for Meals |
+  Groceries and the history buckets, ‹ date › stepper (native picker behind
+  the calendar), empty-day composition with "Ask <coach>" when eligible. No
+  "Log a meal" (own food logging was removed earlier).
+- `index.css` — `fl-sheet-up / fl-fade-in / fl-pop / fl-view-in` (cut by the
+  existing reduced-motion rule). Locale keys under `client.avatar.*` and new
+  top-level `trainee.*` (EN + AR, Arabic plurals).
+- Checked at 375 px in a `zz-trainee` harness (stubbed fetch, fake session):
+  every view, guard + revert, avatar save, log → weight, Arabic RTL, dark mode,
+  empty states. Harness deleted. **Not seen signed in with real data.**
+
+**Left for the owner / out of scope (noted, not changed):** the Diet subtitle
+and its "Upcoming" empty hint still say "your own" / "log your food" though own
+logging was removed; coach-side screens still show clients as initials (the
+avatar isn't on `ClientDetailResponse`); the draft's per-goal photos and hero
+photos need higher-res images if wanted.
+
+---
+
+## 0.0000000000000000000 2026-10-02 — client UI redesign batch + Explore discovery facts — pushed 8e05d12 / 2b6fe6a
+
+Owner drafts (photos in chat) applied screen by screen; 0 specialist agents.
+All checked at 375 px in temporary `zz-*.html/.tsx` harnesses (real components,
+a stubbed `fetch` + fake session in localStorage on the 5174 preview origin —
+cleared afterwards, files deleted). Signed-in checks with real data NOT done.
+
+**Onboarding (`pages/auth/`):**
+- `Welcome.tsx` — slides: logo top; dots, then the bold headline directly
+  above Get started; "Already have an account? Log in" below it. The slide
+  body sentence was removed (keys `welcome.slide.*.body` deleted).
+- Get started → **role picture** (`public/img/join-roles.jpg`, the owner's
+  740×1600 three-panel image with baked-in English headlines) as a history
+  entry (`state.roles`), its own Back pill. The picture arrives as a
+  **layered diagonal wipe** (cyan slice leads each photo slice, alternating
+  sides, ~0.8 s) only when Get started is pressed (a `wipeIn` ref), not on
+  Back/refresh/reduced motion. Tap areas are SVG polygons in image pixels
+  (`components/JoinArt.tsx`: `JOIN_PANELS` points + zoom `frame`s).
+- Tapping a panel zooms into it (viewBox rAF, 650 ms, then blur 8px + scrim)
+  and opens `/register/{client,coach,gym}` with `state.fromRoles`; the sign-up
+  pages are wrapped in `components/SignupScene.tsx` (same frame as background,
+  blurred because the crop is small and carries headline text; form on a
+  translucent sheet that slides up). Old white role tiles removed.
+- `Login.tsx` — `public/img/login-bg.jpg` is the whole background; content
+  in a `dark` subtree (dark tokens), inputs transparent with light outlines
+  (`[&_input]:!bg-transparent`), no card. The account-link prompt branch is
+  untouched (light status bar only via a child `LightStatusBarText`).
+- Owner may still send: an Arabic role picture, higher-res (≥1290 wide)
+  role/login/hero photos, clean per-role sign-up photos (would allow less blur).
+
+**Client Home (`pages/client/Home.tsx`)** — draft layout: header (logo, bell,
+"Hey, X", "Your week" + See all pill), **WeekStrip** (Mon–Sun, today picked,
+dots on days with CONFIRMED future bookings, side panel = picked day's session
+or "Next: …"; Arabic uses narrow weekday names), compact **Your passes** row
+(same `hasPasses` rule), **HeroBanner** (`public/img/home-hero.jpg`, cropped
+from the draft, 448×286 — soft; live EN/AR "TRAIN ON YOUR TERMS." text),
+**What are you looking for?** (labels: Private training / Class / Gym
+membership; keeps the entitlement-aware `sessionTo`/`classTo` routing), rails
+restyled (`VenueCard` variants `rail` / `overlay`, icon fallback instead of
+the giant initial via `VenueImage.fallbackIcon`; class cards use the gym's
+cover when that gym is in the gyms rail). **`HomeBanners` removed from the
+client home** (owner: "replace existing banner") — Admin → Banners can still
+create CLIENT banners that now show nowhere: **open owner question** (hide the
+CLIENT audience in admin, or show them elsewhere?). `Rail` got `scroll-px-5`
+(first card used to snap to the screen edge). Old PrimaryAction tiles and the
+upcoming-sessions list are gone (keys deleted).
+
+**Bottom nav (`components/BottomNav.tsx`, all four roles)** — floating glass
+bar (color-mix surface 62% + backdrop blur), a frosted lens behind the active
+tab (`inset-inline-start` transition, RTL-safe), **drag along the bar** moves
+the lens live and opens the tab under it on release (click swallowed after a
+drag; `navigator.vibrate` tick on Android). Swipe is on the bar only — page
+swipe would fight the Home rails and the Explore map (offered to the owner).
+Fixed the inactive colour (`text-ink-400` is not a defined shade → was
+near-black). Only the client's 4-tab bar was looked at in the browser.
+
+**Explore (`pages/client/Explore.tsx`, rewritten)** — header (title, coaches-tab
+subtitle, Map/List toggle = existing `ProviderMap`), Coaches|Gyms switch ABOVE
+search, search (coaches: name; gyms: **name, area or city** — backend), quick
+chips (Near you = nearest-first toggle or the location prompt; 4.5+; Filters
+with active-count badge), **Explore shortcut cards** per tab (coaches: Near You
+→ coach map, Top Rated → highest first, Available Today → `availableToday`,
+New Coaches → `joinedAt` desc; gyms: Near You → gym map, Top Rated → ≥4.5,
+highest first), "Recommended for you" (6 then See all). **Bug fixed:** Near You
+on Coaches used to jump to the gyms map. Coach card: photo, rating, ● Online,
+avatar (same photo — only one exists), name + Top Coach, specialty, distance ·
+Available today, bio line, tags, **From EGP X / session**, chevron. Gym card:
+photo, rating, area · city, tags = classes the gym runs (from
+`listUpcomingAcrossGyms(200)`), distance, **From EGP X / month**. **Filters
+sheet** (`Dialog` bottom sheet): coaches = min rating, open-slots switch,
+specialty (search + lead chips, no "Popular", See all), session format
+(Online = `onlineOnly`; In-person = client-side `!inPersonPaused`), packages
+(+durations/counts/price range); gyms = min rating, "running classes" switch,
+class type. **No location section, no distance/radius, no city field**
+(owner: the map covers location). "Show N results" = live count. No heart
+(no favorites feature), no "Open now" / facilities (no gym hours or amenities
+data) — told to the owner. Category images cropped from the owner's photos
+(`public/img/explore-*.jpg`). `tests/leaderboard` assertion updated to the new
+`navigate(\`/client/gym/${g.id}\`)`.
+
+**Backend (no migration):**
+- `CoachProfileResponse` += `startingPriceEgp`, `availableToday`, `joinedAt`
+  (record order: after `distanceKm`; `withDiscovery(...)`). Filled on
+  `GET /api/coaches/recommended` only, by `CoachServiceImpl.withDiscoveryFacts`
+  — two batched queries: `CoachSessionPricingRepository.findByCoachIdInAndSessionTypeIdIn`
+  (+ `GymSessionPricingRepository.findByGymIdInAndSessionTypeIdIn` fallback for
+  gym coaches) and `AvailabilitySlotRepository.findCoachIdsWithOpenSlotOn`.
+  Starting price = lower of in-person (unless `inPersonPaused`) and online
+  (only if `offersOnline`) one-to-one prices. `joinedAt` = coach_profiles
+  `created_at` (also on `toResponse` and the admin copy).
+- `GymResponse` += `startingMonthlyPriceEgp` (cheapest active gym-wide tier,
+  price × 30 / duration, CEILING to whole EGP; coach-specific and inactive
+  tiers excluded) on `GET /api/gyms/search` via `GymServiceImpl.withMonthlyPrices`
+  + `MembershipTierRepository.findActiveGymWideByGymIds`. `GymRepository.search`
+  free text now matches name OR area OR city (also affects the coach sign-up
+  gym directory — harmless).
+- ITs: `CoachDiscoveryFactsIT` (3; the today test skips after 22:00),
+  `GymDiscoveryFactsIT` (2).
+
+**My Bookings (`pages/client/MyBookings.tsx`)** — new shared
+`components/BookingCard.tsx` (shell, header with floated status, DetailRow,
+CardActions/CardAction). Session card: coach photo/name/specialty (each coach
+fetched once via `coachesApi.getById`), bold date, time | In person/Online,
+gym link, **Included in package / Included in membership** or the real price
+(never "EGP 0.00"), View coach profile / View workout plan (still expands in
+place), `CardRating` (new optional `starSize`/`roomy` props) — pick a star →
+review + Submit → existing endpoint; verified no POST on pick. Class card: gym
+cover (via `gymsApi.getById`) as the image, class name, "with coach", date,
+time, gym, View gym profile; no price line (no data). All disputes / redeem /
+cancel / report / reschedule branches kept.
+
+**To finish:** owner's commit (backend first as abdelrahman-eldeeb), a
+signed-in look at each screen with real data, the open banner question, and
+optionally the photo upgrades above.
 
 ---
 
