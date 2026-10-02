@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
+import { SignupScene } from '../../components/SignupScene'
 import { TextField, SelectField } from '../../components/Fields'
 import { PasswordField } from '../../components/PasswordField'
 import { Button } from '../../components/Button'
@@ -90,7 +91,7 @@ export function RegisterClient() {
   }
 
   return (
-    <div className="app-page overflow-y-auto">
+    <SignupScene role="client">
       {unsavedPrompt}
       <TopHeader title={t('auth.register.client.title')} showBack />
       {error && <ErrorBanner message={error} />}
@@ -153,6 +154,6 @@ export function RegisterClient() {
           </Button>
         </div>
       </form>
-    </div>
+    </SignupScene>
   )
 }

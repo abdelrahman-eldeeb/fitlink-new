@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
+import { SignupScene } from '../../components/SignupScene'
 import { TextField, SelectField } from '../../components/Fields'
 import { PasswordField } from '../../components/PasswordField'
 import { Button } from '../../components/Button'
@@ -113,7 +114,7 @@ export function RegisterGym() {
   }
 
   return (
-    <div className="app-page overflow-y-auto">
+    <SignupScene role="gym">
       {unsavedPrompt}
       <TopHeader title={t('auth.register.gym.title')} subtitle={t('auth.register.gym.subtitle')} />
       {error && <ErrorBanner message={error} />}
@@ -170,6 +171,6 @@ export function RegisterGym() {
           {submitting ? t('common.submitting') : t('auth.register.gym.submit')}
         </Button>
       </form>
-    </div>
+    </SignupScene>
   )
 }

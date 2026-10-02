@@ -42,7 +42,7 @@ describe('leaderboard profile links', () => {
     const path = leaderboardProfilePath('gyms', 7)
     assert.equal(path, '/client/gym/7')
     assert.ok(clientRoutes().some(r => r === '/client/gym/:gymId' && matches(r, path)))
-    assert.ok(exploreSource.includes('to={`/client/gym/${g.id}`}'), 'Explore gym cards moved')
+    assert.ok(exploreSource.includes('navigate(`/client/gym/${g.id}`)'), 'Explore gym cards moved')
   })
 })
 

@@ -3,7 +3,7 @@ import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Link } from 'react-router-dom'
-import { Copy, Check, Gift, Ticket, ChevronRight } from 'lucide-react'
+import { Copy, Check, Gift, Ticket, ChevronRight, ChevronDown, Link2 } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -31,6 +31,7 @@ export function ClientReferrals() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [copied, setCopied] = useState(false)
+  const [linkOpen, setLinkOpen] = useState(false)
   const { showToast } = useToast()
 
   useEffect(() => {
@@ -91,43 +92,60 @@ export function ClientReferrals() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 space-y-4 pb-8">
 
-        <Card className="flex flex-col items-center text-center py-8">
-          <div className="w-14 h-14 rounded-full bg-surface-tint-1 flex items-center justify-center mb-3">
-            <Gift className="w-6 h-6 text-brand" />
-          </div>
-          <p className="text-sm text-ink-500">{t('client.profile.loyalty.title')}</p>
-          <p className="text-3xl font-bold mt-1 text-brand">{summary.loyaltyPoints}</p>
-        </Card>
+        {/* Icon-led on purpose (owner, 2026-10-02): no photography here. */}
+        <div className="flex flex-col items-center text-center pt-4 pb-2 fl-fade-in">
+          <span className="w-20 h-20 rounded-full bg-surface-tint-1 flex items-center justify-center" aria-hidden>
+            <Gift className="w-9 h-9 text-brand" />
+          </span>
+          <p className="text-sm text-ink-500 mt-4">{t('client.profile.loyalty.title')}</p>
+          <p className="text-[44px] leading-none font-bold mt-1 text-brand tabular-nums">{summary.loyaltyPoints}</p>
+        </div>
 
-        <Link to="/client/perks">
-          <Card className="flex items-center justify-between hover:shadow-card-md transition-shadow">
-            <div>
-              <p className="font-semibold text-ink-900">{t('client.referrals.redeemPoints')}</p>
-              <p className="text-xs text-ink-500">{t('client.referrals.redeemHint')}</p>
-            </div>
-            <ChevronRight className="w-5 h-5 text-ink-400 flex-shrink-0 rtl-mirror" />
-          </Card>
-        </Link>
+        <div className="rounded-[22px] border border-ink-100 shadow-card overflow-hidden divide-y divide-ink-100">
+          <Link to="/client/perks" className="flex items-center gap-3.5 px-4 py-4 active:bg-ink-100">
+            <span className="w-11 h-11 rounded-full bg-brand-fill text-on-fill flex items-center justify-center shrink-0" aria-hidden>
+              <Gift className="w-5 h-5" />
+            </span>
+            <span className="flex-1 min-w-0">
+              <span className="block font-semibold text-ink-900">{t('client.referrals.redeemPoints')}</span>
+              <span className="block text-xs text-ink-500 mt-0.5">{t('client.referrals.redeemHint')}</span>
+            </span>
+            <ChevronRight className="w-5 h-5 text-ink-500 shrink-0 rtl-mirror" />
+          </Link>
 
-        <Card>
-          <p className="text-sm font-semibold text-ink-900 mb-1">{t('client.referrals.yourLink')}</p>
-          <p className="text-xs text-ink-500 mb-3">{t('client.referrals.shareHint')}</p>
-          {!referralLink ? (
-            <p className="text-xs text-ink-500">{t('client.referrals.linkUnavailable')}</p>
-          ) : (
-            <div className="flex items-center gap-2">
-              <div id="referral-link"
-                className="flex-1 min-w-0 bg-ink-50 rounded-xl px-3 py-2.5 text-xs text-ink-700 truncate">
-                {referralLink}
+          <div>
+            <button type="button" onClick={() => setLinkOpen(o => !o)} aria-expanded={linkOpen}
+              className="w-full flex items-center gap-3.5 px-4 py-4 text-start active:bg-ink-100">
+              <span className="w-11 h-11 rounded-full bg-surface-tint-1 text-brand flex items-center justify-center shrink-0" aria-hidden>
+                <Link2 className="w-5 h-5" />
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block font-semibold text-ink-900">{t('client.referrals.yourLink')}</span>
+                <span className="block text-xs text-ink-500 mt-0.5">{t('client.referrals.shareHint')}</span>
+              </span>
+              <ChevronDown className={`w-5 h-5 text-ink-500 shrink-0 transition-transform duration-200 ${linkOpen ? 'rotate-180' : ''}`} />
+            </button>
+            {linkOpen && (
+              <div className="px-4 pb-4 fl-fade-in">
+                {!referralLink ? (
+                  <p className="text-sm text-ink-500 rounded-xl bg-surface-tint-1 px-3 py-3">{t('client.referrals.linkUnavailable')}</p>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <div id="referral-link"
+                      className="flex-1 min-w-0 bg-ink-100 rounded-xl px-3 py-2.5 text-xs text-ink-700 truncate">
+                      {referralLink}
+                    </div>
+                    <Button className="h-11 px-3 flex-shrink-0" onClick={handleCopy}>
+                      {copied
+                        ? <span className="inline-flex items-center gap-1.5"><Check className="w-4 h-4" /> {t('client.referrals.copied')}</span>
+                        : <span className="inline-flex items-center gap-1.5"><Copy className="w-4 h-4" /> {t('client.referrals.copy')}</span>}
+                    </Button>
+                  </div>
+                )}
               </div>
-              <Button className="h-11 px-3 flex-shrink-0" onClick={handleCopy}>
-                {copied
-                  ? <span className="inline-flex items-center gap-1.5"><Check className="w-4 h-4" /> {t('client.referrals.copied')}</span>
-                  : <span className="inline-flex items-center gap-1.5"><Copy className="w-4 h-4" /> {t('client.referrals.copy')}</span>}
-              </Button>
-            </div>
-          )}
-        </Card>
+            )}
+          </div>
+        </div>
 
         {summary.promoCodes.length > 0 && (
           <div>

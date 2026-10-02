@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { Wallet } from 'lucide-react'
+import { Building2, Hourglass, Receipt, Wallet } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
-import { Card } from '../../components/Card'
+import { PhotoCard, StatusPill, InfoLine } from '../../components/PhotoCard'
+import { useProviderImages } from '../../hooks/useProviderImages'
 import { RefundIssuedText } from '../../components/RefundIssuedText'
 import { CardRating } from '../../components/CardRating'
 import { EmptyState } from '../../components/EmptyState'
@@ -36,6 +37,7 @@ export function ClientMyMemberships() {
     myRatings, busyKey, loadError: ratingsError, reload: reloadRatings, rateMembership,
   } = useMyRatings(profileId)
   const { showToast } = useToast()
+  const { gymCover, loadGyms } = useProviderImages()
 
   useEffect(() => {
     if (!profileId) return
@@ -43,6 +45,9 @@ export function ClientMyMemberships() {
       .catch(err => setLoadError(err instanceof ApiError ? err.message : t('client.memberships.loadFailed')))
       .finally(() => setLoading(false))
   }, [profileId, reloadKey])
+
+  // Each card leads with its gym's own cover picture.
+  useEffect(() => { void loadGyms(memberships.map(m => m.gymId)) }, [memberships, loadGyms])
 
   /* Which memberships already carry a report — a dispute is one per
      membership, same as a class registration. */
@@ -90,48 +95,48 @@ export function ClientMyMemberships() {
             description={t('client.memberships.emptyHint')}
             action={{ label: t('client.memberships.browseGyms'), to: '/client/explore' }} />
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {activeMemberships.map(m => {
               const expired = new Date(m.expiresAt) < new Date()
               const rated = myRatings.membershipStars[m.id] ?? null
               return (
-                <Card key={m.id}>
-                  <div className="flex justify-between items-start mb-1">
-                    <p className="font-semibold text-ink-900">{m.tierName}</p>
-                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-pill ${
-                      expired ? 'bg-ink-100 text-ink-700' : 'bg-surface-tint-2 text-brand'
-                    }`}>
-                      {t(expired ? 'client.packages.expired' : 'client.packages.active')}
+                <PhotoCard key={m.id} name={m.gymName} image={gymCover[m.gymId]}
+                  title={m.tierName} subtitle={m.gymName} to={`/client/gym/${m.gymId}`}
+                  fallbackIcon={<Building2 className="w-8 h-8" />}
+                  pill={<StatusPill tone={expired ? 'expired' : 'active'} onPhoto>
+                    {t(expired ? 'client.packages.expired' : 'client.packages.active')}
+                  </StatusPill>}>
+                  <InfoLine icon={Hourglass}>
+                    <span className="font-medium text-ink-900">
+                      {t(expired ? 'client.packages.expired' : 'client.memberships.accessUntilLabel')} {fmt.date(m.expiresAt, {
+                        month: 'short', day: 'numeric', year: 'numeric',
+                      })}
                     </span>
-                  </div>
-                  <p className="text-sm text-ink-500">{m.gymName}</p>
-                  <p className="text-sm font-medium text-ink-900 mt-2">
-                    {t(expired ? 'client.packages.expired' : 'client.memberships.accessUntilLabel')} {fmt.date(m.expiresAt, {
-                      month: 'short', day: 'numeric', year: 'numeric',
-                    })}
-                  </p>
-                  <p className="text-xs text-ink-400 mt-1">
+                  </InfoLine>
+                  <InfoLine icon={Receipt}>
                     {t('client.memberships.purchasedOn')} {fmt.date(m.purchasedAt, {
                       month: 'short', day: 'numeric', year: 'numeric',
-                    })} · {formatEGP(m.pricePaid)}
-                  </p>
+                    })} · <bdi>{formatEGP(m.pricePaid)}</bdi>
+                  </InfoLine>
                   {/* Only once it has run out — the server refuses to rate a
                       membership the client is still using. This list is already
                       CONFIRMED-only, so payment needs no second check. */}
                   {(rated != null || expired) && (
-                    <CardRating
-                      stars={rated}
-                      busy={busyKey === `rate-membership-${m.id}`}
-                      onRate={async (n, review, report) => {
-                        if (await rateMembership(m.id, n, review) && report) setDisputeMembershipId(m.id)
-                      }}
-                      canReport
-                      reported={!!disputes[m.id]}
-                      onReport={() => setDisputeMembershipId(m.id)}
-                      prompt={t('rating.rateMembership')}
-                      unavailable={!!ratingsError}
-                      onRetry={reloadRatings}
-                    />
+                    <div className="mt-1 pt-1 border-t border-ink-100">
+                      <CardRating
+                        stars={rated}
+                        busy={busyKey === `rate-membership-${m.id}`}
+                        onRate={async (n, review, report) => {
+                          if (await rateMembership(m.id, n, review) && report) setDisputeMembershipId(m.id)
+                        }}
+                        canReport
+                        reported={!!disputes[m.id]}
+                        onReport={() => setDisputeMembershipId(m.id)}
+                        prompt={t('rating.rateMembership')}
+                        unavailable={!!ratingsError}
+                        onRetry={reloadRatings}
+                      />
+                    </div>
                   )}
                   {disputes[m.id]?.resolvedAt && (
                     <p className={`text-xs font-semibold mt-1.5 ${
@@ -142,7 +147,7 @@ export function ClientMyMemberships() {
                         : t('dispute.noRefund')}
                     </p>
                   )}
-                </Card>
+                </PhotoCard>
               )
             })}
           </div>

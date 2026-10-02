@@ -9,6 +9,7 @@ import { ThemeToggle } from '../../components/ThemeToggle'
 import { LanguageToggle } from '../../components/LanguageToggle'
 import { ActiveSessions } from '../../components/ActiveSessions'
 import { ChartIcon, WalletIcon, ProfileIcon, ChevronRightIcon } from '../../components/Icons'
+import { FitAvatar } from '../../components/FitAvatar'
 import { useAuth } from '../../context/AuthContext'
 import { usersApi } from '../../api/users'
 import { referralApi } from '../../api/referral'
@@ -22,10 +23,11 @@ export function ClientProfile() {
   const [creditBalance, setCreditBalance] = useState<number | null>(null)
   const [loyaltyPoints, setLoyaltyPoints] = useState<number | null>(null)
   const [tokenBalance, setTokenBalance] = useState<number | null>(null)
+  const [avatarKey, setAvatarKey] = useState<string | null>(null)
 
   useEffect(() => {
     if (!user) return
-    usersApi.getClientProfile(user.id).then(p => setCreditBalance(p.creditBalance)).catch(() => {})
+    usersApi.getClientProfile(user.id).then(p => { setCreditBalance(p.creditBalance); setAvatarKey(p.avatarKey ?? null) }).catch(() => {})
   }, [user])
 
   useEffect(() => {
@@ -40,15 +42,14 @@ export function ClientProfile() {
       <div className="px-5 space-y-4">
 
         {/* Avatar + info */}
-        <Card className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-full bg-surface-tint-2 flex items-center justify-center text-xl font-bold text-brand flex-shrink-0">
-            {user?.fullName.charAt(0)}
-          </div>
+        <Link to="/client/edit-profile" className="flex items-center gap-4 py-1">
+          <FitAvatar avatarKey={avatarKey} size={64} rounded="squircle" />
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-ink-900 truncate">{user?.fullName}</p>
+            <p className="text-lg font-bold text-ink-900 truncate">{user?.fullName}</p>
             <p className="text-sm text-ink-500 truncate">{user?.email}</p>
           </div>
-        </Card>
+          <ChevronRightIcon />
+        </Link>
 
         {/* My sections */}
         <div className="space-y-2">

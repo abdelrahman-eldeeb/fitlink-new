@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Check } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
+import { SignupScene } from '../../components/SignupScene'
 import { TextField, TextArea, SelectField } from '../../components/Fields'
 import { PasswordField } from '../../components/PasswordField'
 import { Button } from '../../components/Button'
@@ -190,7 +191,7 @@ export function RegisterCoach() {
   }
 
   return (
-    <div className="app-page overflow-y-auto">
+    <SignupScene role="coach">
       {unsavedPrompt}
       <TopHeader title={t('auth.register.coach.title')} subtitle={t('auth.register.gym.subtitle')} />
       {error && <ErrorBanner message={error} />}
@@ -397,6 +398,6 @@ export function RegisterCoach() {
           {submitting ? t('common.submitting') : t('auth.register.gym.submit')}
         </Button>
       </form>
-    </div>
+    </SignupScene>
   )
 }

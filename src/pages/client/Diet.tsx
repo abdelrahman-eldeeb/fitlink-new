@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Apple, CalendarPlus, CheckCircle2 } from 'lucide-react'
+import { Apple, CalendarPlus, CheckCircle2, Salad } from 'lucide-react'
 import { useFormat } from '../../lib/format'
 import { TopHeader } from '../../components/TopHeader'
 import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Badge } from '../../components/Badge'
-import { TextField, TextArea } from '../../components/Fields'
+import { Segmented } from '../../components/Segmented'
+import { DayStrip } from '../../components/DayStrip'
+import { TextArea } from '../../components/Fields'
 import { EmptyState } from '../../components/EmptyState'
 import { ErrorBanner } from '../../components/Spinner'
 import { SkeletonList } from '../../components/Skeleton'
@@ -144,9 +146,9 @@ function MealsPanel() {
 
       <div className="px-5 pb-8">
         {/* ── The chosen day ─────────────────────────────────────────────── */}
-        <Card className="mb-4">
-          <TextField label={t('client.diet.pickDay')} type="date" value={selectedDate}
-            onChange={e => setSelectedDate(e.target.value)} />
+        <DayStrip value={selectedDate} onChange={setSelectedDate} />
+
+        <Card className="mb-4 mt-3">
 
           {dayLoading ? (
             <p className="text-sm text-ink-500 mt-3">{t('common.loading')}</p>
@@ -199,18 +201,27 @@ function MealsPanel() {
             /* An empty day now has one route out: ask the coach. Logging your
                own food was removed — a diet plan is something a packaged,
                nutrition-approved coach prescribes. */
-            <div className="mt-3">
-              <p className="text-sm text-ink-500">{t('client.diet.emptyDay')}</p>
-              <div className="flex flex-wrap gap-2 mt-3">
-                {day?.eligibleClientPackageId ? (
-                  <Button variant="ghost" className="h-10 px-4" onClick={() => setRequesting(true)}>
-                    <CalendarPlus className="w-4 h-4 me-1.5" />
-                    {t('client.diet.askCoach', { name: day.eligibleCoachName })}
-                  </Button>
-                ) : null}
-              </div>
+            <div className="flex flex-col items-center text-center py-4">
+              <span className="relative w-24 h-24 rounded-full bg-surface-tint-1 flex items-center justify-center" aria-hidden>
+                <Salad className="w-10 h-10 text-brand" />
+                <span className="absolute -bottom-1 -end-1 w-10 h-10 rounded-full bg-surface shadow-card flex items-center justify-center">
+                  <Apple className="w-5 h-5 text-brand" />
+                </span>
+              </span>
+              <p className="text-lg font-bold text-ink-900 mt-5">
+                {t(selectedDate === today ? 'trainee.diet.nothingToday' : 'trainee.diet.nothingDay')}
+              </p>
+              <p className="text-sm text-ink-500 mt-1 max-w-[270px]">
+                {day?.eligibleClientPackageId ? t('trainee.diet.askHint') : t('client.diet.emptyDay')}
+              </p>
+              {day?.eligibleClientPackageId ? (
+                <Button fullWidth className="mt-5" onClick={() => setRequesting(true)}>
+                  <CalendarPlus className="w-4 h-4 me-1.5 inline" />
+                  {t('client.diet.askCoach', { name: day.eligibleCoachName })}
+                </Button>
+              ) : null}
               {!day?.eligibleClientPackageId && day?.requestBlockedReason && (
-                <p className="text-xs text-ink-500 mt-2">
+                <p className="text-xs text-ink-500 mt-3 max-w-[280px]">
                   {day.requestBlockedCode
                     ? t(`client.diet.blocked.${day.requestBlockedCode}`, { defaultValue: day.requestBlockedReason })
                     : day.requestBlockedReason}
@@ -221,17 +232,9 @@ function MealsPanel() {
         </Card>
 
         {/* ── History ────────────────────────────────────────────────────── */}
-        <div className="flex gap-2 mb-4">
-          {BUCKETS.map(b => (
-            <button key={b} onClick={() => setTab(b)}
-              className={`flex-1 h-11 rounded-pill text-xs font-medium border transition-colors ${
-                tab === b
-                  ? 'bg-brand-fill text-on-fill border-border-brand'
-                  : 'border-ink-200 text-ink-600'
-              }`}>
-              {t(`diet.bucket.${b}`)}
-            </button>
-          ))}
+        <div className="mb-4">
+          <Segmented value={tab} onChange={v => setTab(v as Bucket)}
+            options={BUCKETS.map(b => ({ value: b, label: t(`diet.bucket.${b}`) }))} />
         </div>
 
         {visible.length === 0 ? (
@@ -321,17 +324,9 @@ export function ClientDiet({ initialView = 'meals' }: { initialView?: DietView }
       <TopHeader title={t('client.diet.title')} subtitle={t(`client.diet.tabHint.${view}`)} />
 
       <div className="px-5">
-        <div className="flex gap-2 mb-4">
-          {DIET_VIEWS.map(v => (
-            <button key={v} onClick={() => setView(v)}
-              className={`flex-1 h-11 rounded-pill text-sm font-medium border transition-colors ${
-                view === v
-                  ? 'bg-brand-fill text-on-fill border-border-brand'
-                  : 'border-ink-200 text-ink-600'
-              }`}>
-              {t(`client.diet.tab.${v}`)}
-            </button>
-          ))}
+        <div className="mb-4">
+          <Segmented value={view} onChange={v => setView(v as DietView)}
+            options={DIET_VIEWS.map(v => ({ value: v, label: t(`client.diet.tab.${v}`) }))} />
         </div>
       </div>
 

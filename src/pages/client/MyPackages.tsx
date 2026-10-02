@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { ClipboardList, MessageSquare } from 'lucide-react'
+import { CalendarClock, ClipboardList, Dumbbell, MessageSquare, Receipt } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
-import { Card } from '../../components/Card'
+import { PhotoCard, PhotoAction, StatusPill, InfoLine } from '../../components/PhotoCard'
+import { useProviderImages } from '../../hooks/useProviderImages'
 import { RefundIssuedText } from '../../components/RefundIssuedText'
 import { CardRating } from '../../components/CardRating'
 import { EmptyState } from '../../components/EmptyState'
@@ -23,7 +24,7 @@ import { disputesApi } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import { conversationsApi } from '../../api/conversations'
 import type { BookingResponse, ClientPackageResponse, DisputeResponse } from '../../types'
-import { deliveryLabelKey, hasOnlineComponent } from '../../lib/packageDelivery'
+import { deliveryLabelKey } from '../../lib/packageDelivery'
 
 function formatEGP(p: number | string) {
   return `EGP ${parseFloat(String(p)).toFixed(2)}`
@@ -46,6 +47,10 @@ export function ClientMyPackages() {
   const { showToast } = useToast()
   const navigate = useNavigate()
   const [openingChat, setOpeningChat] = useState<number | null>(null)
+  const { coachPhoto, loadCoaches } = useProviderImages()
+
+  // Each card leads with its coach's own photo.
+  useEffect(() => { void loadCoaches(packages.map(p => p.coachProfileId)) }, [packages, loadCoaches])
 
   /* The conversation about this package, created on first use by the server —
      which also decides whether the package is still live enough for one. */
@@ -124,51 +129,60 @@ export function ClientMyPackages() {
             description={t('client.packages.emptyHint')}
             action={{ label: t('client.home.findCoach'), to: '/client/explore' }} />
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {activePackages.map(p => {
               const expired = p.expiresAt != null && new Date(p.expiresAt) < new Date()
               const exhausted = p.sessionsRemaining != null && p.sessionsRemaining <= 0
               const rated = myRatings.packageStars[p.id] ?? null
               return (
-                <Card key={p.id}>
-                  <div className="flex justify-between items-start mb-1">
-                    <p className="font-semibold text-ink-900">{p.packageName}</p>
-                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-pill ${
-                      expired || exhausted ? 'bg-ink-100 text-ink-700' : 'bg-surface-tint-2 text-brand'
-                    }`}>
-                      {t(expired ? 'client.packages.expired' : exhausted ? 'client.packages.usedUp' : 'client.packages.active')}
-                    </span>
-                  </div>
-                  <p className="text-sm text-ink-500">
+                <PhotoCard key={p.id} name={p.coachName} image={coachPhoto[p.coachProfileId]}
+                  title={p.packageName} to={`/client/coach/${p.coachProfileId}`}
+                  fallbackIcon={<Dumbbell className="w-8 h-8" />}
+                  subtitle={<>
                     {t('client.packages.withCoach', { name: p.coachName })}
                     {' · '}
-                    <span className={hasOnlineComponent(p.deliveryMode, p.isOnline) ? 'text-brand' : 'text-ink-500'}>
-                      {t(deliveryLabelKey(p.deliveryMode, p.isOnline))}
+                    {t(deliveryLabelKey(p.deliveryMode, p.isOnline))}
+                  </>}
+                  pill={<StatusPill tone={expired || exhausted ? 'expired' : 'active'} onPhoto>
+                    {t(expired ? 'client.packages.expired' : exhausted ? 'client.packages.usedUp' : 'client.packages.active')}
+                  </StatusPill>}
+                  actions={!expired && !exhausted && !p.coachAssignmentPending ? (
+                    <PhotoAction label={t('messages.messageCoach', { name: p.coachName })}
+                      disabled={openingChat === p.id} onClick={() => { void messageCoach(p.id) }}>
+                      <MessageSquare className="w-5 h-5" />
+                    </PhotoAction>
+                  ) : undefined}>
+                  <InfoLine icon={CalendarClock}>
+                    <span className="font-medium text-ink-900">
+                      {p.packageType === 'SESSION_COUNT'
+                        ? t('client.packages.sessionsRemaining', { count: p.sessionsRemaining ?? 0 })
+                        : p.expiresAt
+                          ? t('client.packages.accessUntil', {
+                              date: fmt.date(p.expiresAt, { month: 'short', day: 'numeric', year: 'numeric' }),
+                            })
+                          : t('client.packages.unlimited')}
                     </span>
-                  </p>
-                  <p className="text-sm font-medium text-ink-900 mt-2">
-                    {p.packageType === 'SESSION_COUNT'
-                      ? t('client.packages.sessionsRemaining', { count: p.sessionsRemaining ?? 0 })
-                      : p.expiresAt
-                        ? t('client.packages.accessUntil', {
-                            date: fmt.date(p.expiresAt, { month: 'short', day: 'numeric', year: 'numeric' }),
-                          })
-                        : t('client.packages.unlimited')}
-                  </p>
+                  </InfoLine>
                   {p.packageType === 'SESSION_COUNT' && p.sessionsPurchased != null && (
-                    <p className="text-xs text-ink-500 mt-0.5">
-                      {t('client.packages.usage.sessions', {
-                        bought: p.sessionsPurchased, used: p.sessionsUsed ?? 0,
-                        left: p.sessionsLeft ?? 0, held: p.sessionsReserved ?? 0,
-                      })}
-                    </p>
+                    <>
+                      <div className="h-1.5 rounded-full bg-ink-100 overflow-hidden mt-1.5 mb-1" aria-hidden>
+                        <div className="h-full rounded-full bg-brand-fill transition-[width] duration-500"
+                          style={{ width: `${Math.min(100, ((p.sessionsUsed ?? 0) / Math.max(1, p.sessionsPurchased)) * 100)}%` }} />
+                      </div>
+                      <p className="text-xs text-ink-500">
+                        {t('client.packages.usage.sessions', {
+                          bought: p.sessionsPurchased, used: p.sessionsUsed ?? 0,
+                          left: p.sessionsLeft ?? 0, held: p.sessionsReserved ?? 0,
+                        })}
+                      </p>
+                    </>
                   )}
-                  <p className="text-xs text-ink-400 mt-1">
+                  <InfoLine icon={Receipt}>
                     {t('client.packages.purchased', {
                       date: fmt.date(p.purchasedAt, { month: 'short', day: 'numeric', year: 'numeric' }),
                       amount: fmt.egp(Number(p.pricePaid)),
                     })}
-                  </p>
+                  </InfoLine>
                   {profileId && <PackageUsagePanel clientProfileId={profileId} clientPackageId={p.id} />}
                   {/* Only while the package is still usable — asking for a plan
                       against one that has expired or run out would just bounce
@@ -176,14 +190,7 @@ export function ClientMyPackages() {
                   {!expired && !exhausted && !p.coachAssignmentPending && (
                     <PackageRequestActions pkg={p} onDone={() => setReloadKey(k => k + 1)} />
                   )}
-                  {!expired && !exhausted && !p.coachAssignmentPending && (
-                    <button onClick={() => { void messageCoach(p.id) }} disabled={openingChat === p.id}
-                      className="mt-2 inline-flex items-center gap-1.5 py-1.5 text-sm font-semibold text-brand
-                                 disabled:opacity-50">
-                      <MessageSquare className="w-4 h-4" />
-                      {t('messages.messageCoach', { name: p.coachName })}
-                    </button>
-                  )}
+                  {/* Messaging is the round button on the coach's photo above. */}
 
                   {(rated != null || packageHasEnded(p, bookings)) && (
                     <CardRating
@@ -211,7 +218,7 @@ export function ClientMyPackages() {
                         : t('dispute.noRefund')}
                     </p>
                   )}
-                </Card>
+                </PhotoCard>
               )
             })}
           </div>

@@ -6,7 +6,9 @@ import { Card } from '../../components/Card'
 import { Dialog } from '../../components/Dialog'
 import { Button } from '../../components/Button'
 import { Badge } from '../../components/Badge'
-import { TextField, TextArea } from '../../components/Fields'
+import { TextArea } from '../../components/Fields'
+import { Segmented } from '../../components/Segmented'
+import { DayStrip } from '../../components/DayStrip'
 import { EmptyState } from '../../components/EmptyState'
 import { ErrorBanner } from '../../components/Spinner'
 import { SkeletonList } from '../../components/Skeleton'
@@ -165,14 +167,30 @@ export function GroceryPanel() {
 
       <div className="px-5 pb-8">
         {/* ── The chosen day ─────────────────────────────────────────────── */}
-        <Card className="mb-4">
-          <TextField label={t('grocery.pickDay')} type="date" value={selectedDate}
-            onChange={e => setSelectedDate(e.target.value)} />
+        <DayStrip value={selectedDate} onChange={setSelectedDate} />
 
+        <div className="flex items-end justify-between mt-5 mb-2">
+          <h2 className="text-base font-bold text-ink-900">
+            {t(selectedDate === today ? 'trainee.grocery.today' : 'trainee.grocery.forDay', { date: dayLabel(selectedDate) })}
+          </h2>
+          {day?.list && (
+            <div className="text-end">
+              <p className="text-xs text-ink-500 tabular-nums">
+                {t('trainee.grocery.count', { bought: day.list.purchasedCount, total: day.list.itemCount })}
+              </p>
+              <div className="w-20 h-1.5 rounded-full bg-ink-100 overflow-hidden mt-1" aria-hidden>
+                <div className="h-full rounded-full bg-brand-fill transition-[width] duration-500"
+                  style={{ width: `${day.list.itemCount ? (day.list.purchasedCount / day.list.itemCount) * 100 : 0}%` }} />
+              </div>
+            </div>
+          )}
+        </div>
+
+        <Card className="mb-5 overflow-hidden" padded={!(!dayLoading && !day?.list && !day?.pendingRequest)}>
           {dayLoading ? (
-            <p className="text-sm text-ink-500 mt-3">{t('common.loading')}</p>
+            <p className="text-sm text-ink-500">{t('common.loading')}</p>
           ) : day?.list ? (
-            <div className="mt-3">
+            <div>
               <div className="flex justify-between items-start gap-2">
                 <p className="font-semibold text-ink-900">{day.list.title}</p>
                 <Badge tone={bucketTone(day.list.bucket)}>
@@ -183,12 +201,8 @@ export function GroceryPanel() {
                 {day.list.source === 'COACH'
                   ? t('grocery.fromCoach', { name: day.list.coachName })
                   : t('grocery.ownList')}
-                {' · '}
-                {t('grocery.progress', {
-                  bought: day.list.purchasedCount, total: day.list.itemCount,
-                })}
               </p>
-              {day.list.notes && <p className="text-sm text-ink-600 mt-1">{day.list.notes}</p>}
+              {day.list.notes && <p className="text-sm text-ink-700 mt-1">{day.list.notes}</p>}
 
               {/* Tappable rows on the coach's list as much as the client's own:
                   what you bought is yours to report either way. */}
@@ -210,7 +224,7 @@ export function GroceryPanel() {
               )}
             </div>
           ) : day?.pendingRequest ? (
-            <div className="mt-3">
+            <div>
               <p className="text-sm text-ink-900 font-medium">
                 {t('grocery.awaitingCoach', { name: day.pendingRequest.coachName })}
               </p>
@@ -225,41 +239,38 @@ export function GroceryPanel() {
               </Button>
             </div>
           ) : (
-            /* An empty day now has one route out: ask the coach. Writing your
-               own list was removed alongside the client's own diet log. */
-            <div className="mt-3">
-              <p className="text-sm text-ink-500">{t('grocery.emptyDay')}</p>
-              <div className="flex flex-wrap gap-2 mt-3">
+            /* An empty day has one route out: ask the coach. Writing your own
+               list was removed alongside the client's own diet log, so the
+               draft's "Add items" is not offered. */
+            <div className="text-center">
+              <img src="/img/groceries.jpg" alt="" className="w-full h-[140px] object-cover" />
+              <div className="px-5 pt-4 pb-5">
+                <p className="text-lg font-bold text-ink-900">{t('trainee.grocery.nothing')}</p>
+                <p className="text-sm text-ink-500 mt-1">
+                  {day?.eligibleClientPackageId ? t('trainee.grocery.askHint') : t('grocery.emptyDay')}
+                </p>
                 {day?.eligibleClientPackageId ? (
-                  <Button variant="ghost" className="h-10 px-4" onClick={() => setRequesting(true)}>
-                    <CalendarPlus className="w-4 h-4 me-1.5" />
+                  <Button fullWidth className="mt-4" onClick={() => setRequesting(true)}>
+                    <CalendarPlus className="w-4 h-4 me-1.5 inline" />
                     {t('grocery.askCoach', { name: day.eligibleCoachName })}
                   </Button>
                 ) : null}
+                {!day?.eligibleClientPackageId && day?.requestBlockedReason && (
+                  <p className="text-xs text-ink-500 mt-3">
+                    {day.requestBlockedCode
+                      ? t(`grocery.blocked.${day.requestBlockedCode}`, { defaultValue: day.requestBlockedReason })
+                      : day.requestBlockedReason}
+                  </p>
+                )}
               </div>
-              {!day?.eligibleClientPackageId && day?.requestBlockedReason && (
-                <p className="text-xs text-ink-500 mt-2">
-                  {day.requestBlockedCode
-                    ? t(`grocery.blocked.${day.requestBlockedCode}`, { defaultValue: day.requestBlockedReason })
-                    : day.requestBlockedReason}
-                </p>
-              )}
             </div>
           )}
         </Card>
 
         {/* ── History ────────────────────────────────────────────────────── */}
-        <div className="flex gap-2 mb-4">
-          {BUCKETS.map(b => (
-            <button key={b} onClick={() => setTab(b)}
-              className={`flex-1 h-11 rounded-pill text-xs font-medium border transition-colors ${
-                tab === b
-                  ? 'bg-brand-fill text-on-fill border-border-brand'
-                  : 'border-ink-200 text-ink-600'
-              }`}>
-              {t(`grocery.bucket.${b}`)}
-            </button>
-          ))}
+        <div className="mb-4">
+          <Segmented value={tab} onChange={v => setTab(v as Bucket)}
+            options={BUCKETS.map(b => ({ value: b, label: t(`grocery.bucket.${b}`) }))} />
         </div>
 
         {visible.length === 0 ? (

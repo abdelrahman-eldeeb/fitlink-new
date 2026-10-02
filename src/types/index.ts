@@ -46,6 +46,8 @@ export interface ClientProfileResponse {
   city: string | null
   previousTrainers: TrainingBackgroundEntry[]
   trainingGyms: TrainingBackgroundEntry[]
+  /** phase_cc — key of the FitLink avatar the client picked (components/FitAvatar). */
+  avatarKey?: string | null
 }
 
 /** Read-only client profile as seen by a coach/gym, looked up by clientProfileId. */
@@ -115,6 +117,13 @@ export interface CoachProfileResponse {
   distanceKm?: number | null
   /** latitude/longitude are the employing gym's, not the coach's own pin. */
   locationFromGym?: boolean
+  /** Cheapest one-to-one price the client can buy (lower of in-person and
+   *  online). Only on the recommended list; omitted when nothing is priced. */
+  startingPriceEgp?: number | null
+  /** Has an open slot later today. Only on the recommended list. */
+  availableToday?: boolean | null
+  /** When the coach signed up — Explore's "New coaches" order. */
+  joinedAt?: string | null
 }
 
 // ---------------------------------------------------------------------
@@ -226,6 +235,8 @@ export interface UpdateClientProfileRequest {
   /** Replace-all. Omit to leave existing entries untouched. */
   previousTrainers?: TrainingBackgroundEntry[]
   trainingGyms?: TrainingBackgroundEntry[]
+  /** phase_cc — omit to leave the avatar as it is. */
+  avatarKey?: string
 }
 
 export interface UpdateCoachSpecialtiesRequest {
@@ -298,6 +309,9 @@ export interface GymResponse {
   /** Km from the position the client searched from — only on discovery
    *  results that were sent one. */
   distanceKm?: number | null
+  /** Cheapest gym-wide membership as a monthly price. Only on gym search;
+   *  omitted when the gym sells no active gym-wide tier. */
+  startingMonthlyPriceEgp?: number | null
 }
 
 export interface RegisterGymRequest {

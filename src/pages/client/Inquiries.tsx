@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { Mail } from 'lucide-react'
+import { CalendarDays, Mail } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
-import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { StatusBadge } from '../../components/Badge'
+import { StatusPill } from '../../components/PhotoCard'
+import { CoachAvatar } from '../../components/FitAvatar'
+import { useProviderImages } from '../../hooks/useProviderImages'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { SkeletonList } from '../../components/Skeleton'
@@ -27,6 +28,9 @@ export function ClientInquiries() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<number | null>(null)
+  const { coachPhoto, loadCoaches } = useProviderImages()
+
+  useEffect(() => { void loadCoaches(inquiries.map(i => i.coachProfileId)) }, [inquiries, loadCoaches])
 
   function load() {
     if (!profileId) return
@@ -73,20 +77,28 @@ export function ClientInquiries() {
         ) : (
           <div className="space-y-3 mt-3">
             {inquiries.map(inq => (
-              <Card key={inq.id}>
-                <div className="flex justify-between items-start mb-2">
-                  <div>
-                    <p className="font-semibold text-ink-900">{inq.coachName}</p>
-                    <Link to={`/client/coach/${inq.coachProfileId}`} className="inline-block py-1 text-xs text-ink-500 font-medium underline">
+              <article key={inq.id} className="rounded-[22px] bg-surface shadow-card border border-ink-100 p-4 fl-fade-in">
+                <div className="flex items-start gap-3.5">
+                  <CoachAvatar size={64} image={coachPhoto[inq.coachProfileId]} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-[17px] font-bold text-ink-900 leading-tight truncate">{inq.coachName}</p>
+                      <StatusPill tone={inq.status === 'DECLINED' ? 'declined' : inq.status === 'ACCEPTED' ? 'active' : 'open'}>
+                        {t(`status.${inq.status}`, { defaultValue: inq.status })}
+                      </StatusPill>
+                    </div>
+                    <Link to={`/client/coach/${inq.coachProfileId}`}
+                      className="inline-flex items-center gap-1 py-1 text-sm font-semibold text-brand">
                       {t('client.myBookings.viewCoachProfile')}
                     </Link>
-                    <p className="text-xs text-ink-500">{fmt.date(inq.sentAt)}</p>
+                    <p className="flex items-center gap-1.5 text-xs text-ink-500">
+                      <CalendarDays className="w-3.5 h-3.5" aria-hidden /> {fmt.date(inq.sentAt, { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </p>
+                    {inq.message && <p dir="auto" className="text-[15px] text-ink-900 mt-2 text-start">"{inq.message}"</p>}
                   </div>
-                  <StatusBadge status={inq.status} />
                 </div>
-                {inq.message && <p className="text-sm text-ink-700 mb-3">"{inq.message}"</p>}
                 {inq.status === 'PENDING' && (
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 mt-4">
                     <Button className="flex-1 h-11" disabled={busyId === inq.id} onClick={() => respond(inq.id, 'ACCEPTED')}>
                       {t('client.inquiries.accept')}
                     </Button>
@@ -95,7 +107,7 @@ export function ClientInquiries() {
                     </Button>
                   </div>
                 )}
-              </Card>
+              </article>
             ))}
           </div>
         )}

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { Check } from 'lucide-react'
+import { Check, Info } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { useToast } from '../../components/Toast'
@@ -89,7 +89,7 @@ export function ClientCredit() {
   return (
     <div>
       <TopHeader title={t('client.profile.myCredit.title')} />
-      <div className="px-5 pb-8 space-y-4">
+      <div className="px-5 pb-8 space-y-5">
 
         <SectionBody section={balanceSection} skeleton={
           <Card className="flex flex-col items-center gap-3 py-8">
@@ -98,18 +98,19 @@ export function ClientCredit() {
             <Skeleton className="h-7 w-32 rounded-lg" />
           </Card>
         }>
-        <Card className="flex flex-col items-center text-center py-8">
-          <div className={`w-14 h-14 rounded-full flex items-center justify-center mb-3 ${
+        {/* Icon-led on purpose (owner, 2026-10-02): no photography here. */}
+        <div className="flex flex-col items-center text-center pt-4 pb-2 fl-fade-in">
+          <span className={`w-20 h-20 rounded-full flex items-center justify-center ${
             owed ? 'bg-red-50' : 'bg-surface-tint-1'
-          }`}>
-            <WalletIcon active size={26} />
-          </div>
-          <p className="text-sm text-ink-500">{t(owed ? 'client.credit.amountOwed' : 'client.credit.availableBalance')}</p>
-          <p className={`text-3xl font-bold mt-1 ${owed ? 'text-red-600' : 'text-brand'}`}>
-            {fmt.egp(creditBalance)}
+          }`} aria-hidden>
+            <WalletIcon active size={34} />
+          </span>
+          <p className="text-sm text-ink-500 mt-4">{t(owed ? 'client.credit.amountOwed' : 'client.credit.availableBalance')}</p>
+          <p className={`text-[40px] leading-none font-bold mt-1 tabular-nums ${owed ? 'text-red-600' : 'text-brand'}`}>
+            <bdi>{fmt.egp(creditBalance)}</bdi>
           </p>
           {owed && (
-            <Button className="mt-4" onClick={goToPayment}>
+            <Button className="mt-5 px-8" onClick={goToPayment}>
               <span className="inline-flex items-center justify-center gap-1.5">
                 <Check className="w-4 h-4" /> {t('gym.profile.payNow')}
               </span>
@@ -117,7 +118,7 @@ export function ClientCredit() {
           )}
           {redeemable && (
             <>
-              <Button className="mt-4 px-8" loading={redeeming} onClick={handleRedeem}>
+              <Button className="mt-5 px-8" loading={redeeming} onClick={handleRedeem}>
                 {redeeming ? t('client.credit.redeeming') : t('client.credit.redeem')}
               </Button>
               {/* Say what redeeming does before they do it. My Credit is no
@@ -127,14 +128,15 @@ export function ClientCredit() {
               </p>
             </>
           )}
-        </Card>
+        </div>
         </SectionBody>
 
-        <Card>
-          <p className="text-sm text-ink-700">
+        <div className="flex gap-3 rounded-2xl bg-surface-tint-1 px-4 py-4">
+          <Info className="w-5 h-5 text-brand shrink-0 mt-0.5" aria-hidden />
+          <p className="text-sm text-ink-700 leading-relaxed">
             {t(owed ? 'client.credit.explainerOwed' : 'client.credit.explainerCredit')}
           </p>
-        </Card>
+        </div>
 
         <SectionBody section={chargesSection} skeleton={<SkeletonRows rows={3} />}>
           {user && <PenaltyChargesList charges={charges} userId={user.id} />}

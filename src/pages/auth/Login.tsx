@@ -14,6 +14,7 @@ import { GoogleSignInButton } from '../../components/GoogleSignInButton'
 import { isGoogleConfigured } from '../../lib/googleIdentity'
 import { isNativeApp } from '../../lib/platform'
 import { setPendingGoogleSignup } from '../../lib/googleSignup'
+import { useLightStatusBarText } from '../../lib/statusBar'
 import type { UserRole } from '../../types'
 
 const ROLE_HOME: Record<UserRole, string> = {
@@ -177,21 +178,39 @@ export function Login() {
   }
 
   return (
-    <div className="app-shell">
+    // The photo is the whole background, dark in every theme, so the form is
+    // always drawn in the dark palette (`dark` scopes the theme tokens to this
+    // subtree) straight on it, and its inputs are see-through outlines.
+    <div
+      className="dark app-page relative flex flex-col
+                 [&_input]:!bg-transparent [&_input:not(:focus)]:!border-white/45"
+      style={{ background: 'transparent' }}
+    >
+      <LightStatusBarText />
+      <div
+        aria-hidden
+        className="fixed inset-y-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] overflow-hidden bg-black"
+      >
+        <img src="/img/login-bg.jpg" alt="" className="w-full h-full object-cover object-[50%_60%]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/15 to-black/80" />
+      </div>
       {/* Back to Welcome, where sign-in is opened from. Only here, on the form:
           Welcome is the entry point and has none, and signing in replaces this
           screen in history, so Back from a home screen never returns to it. */}
-      <div className="px-5 pt-5">
-        <BackButton fallback="/welcome" />
+      <div className="relative px-5 pt-5">
+        <BackButton fallback="/welcome" className="!bg-white/15 hover:!bg-white/25 backdrop-blur-sm" />
       </div>
       {/* Header with logo */}
-      <div className="px-6 pt-1 pb-6 flex flex-col items-center text-center">
+      <div className="relative px-6 pt-1 pb-6 flex flex-col items-center text-center">
         <FLLogo size={56} className="mb-4" />
         <h1 className="text-2xl font-extrabold text-ink-900">{t('auth.login.title')}</h1>
         <p className="text-sm text-ink-500 mt-1">{t('auth.login.subtitle')}</p>
       </div>
 
-      <div className="px-6 flex-1 space-y-4">
+      {/* The people in the photo show between the header and the form. */}
+      <div className="flex-1 min-h-[8vh]" />
+
+      <div className="relative px-6 pb-6 space-y-4">
         {error && <ErrorBanner message={error} />}
 
         {/* Real Google sign-in.
@@ -268,4 +287,11 @@ export function Login() {
       </div>
     </div>
   )
+}
+
+/** The sign-in form's photo runs under the iOS status bar — but only that
+ *  screen: the account-link prompt above is a plain light page. */
+function LightStatusBarText() {
+  useLightStatusBarText()
+  return null
 }

@@ -49,44 +49,31 @@
   "welcome": {
     "chooseHighlight": "اختر عرضًا",
     "getStarted": "ابدأ الآن",
-    "joinAs": "سجّل كـ",
     "haveAccount": "لديك حساب بالفعل؟ <1>تسجيل الدخول</1>",
     "slide": {
       "coach": {
         "headline": "اكتشف <1>مدربًا</1> جديدًا ومميزًا",
-        "body": "احجز تمارينك مع مدربين معتمدين، حضوريًا أو أونلاين.",
         "tab": "اكتشف مدربًا جديدًا ومميزًا"
       },
       "gym": {
         "headline": "تعرّف على <1>الجيم</1> المفضل لديك",
-        "body": "تصفح الجيمات، انضم لحصة، وشاهدها من الداخل قبل ما تروح.",
         "tab": "تعرّف على الجيم المفضل لديك"
       },
       "clientBase": {
         "headline": "وسّع <1>قاعدة عملائك</1>",
-        "body": "خلّي العملاء يلاقوك، نظّم حجوزاتك، وجهّز خطط التمرين في مكان واحد.",
         "tab": "وسّع قاعدة عملائك"
       },
       "growGym": {
         "headline": "املأ حصصك، ووسّع <1>جيمك</1>",
-        "body": "اعرض جيمك، وظّف مدربين، وحافظ على جدولك مليان.",
         "tab": "املأ حصصك، ووسّع جيمك"
       }
     },
     "role": {
-      "client": {
-        "title": "عميل",
-        "subtitle": "ابحث عن مدربين وجيمات، واحجز تمارينك"
-      },
-      "coach": {
-        "title": "مدرب",
-        "subtitle": "احصل على فرص عمل، وأدر عملاءك وخططك"
-      },
-      "gym": {
-        "title": "مدير جيم",
-        "subtitle": "اعرض جيمك، وظّف مدربين، ونظّم الحصص"
-      }
-    }
+      "client": "تبحث عن جيمات ومدربين جدد؟ سجّل كعميل",
+      "coach": "تبحث عن عميلك القادم؟ سجّل كمدرب",
+      "gym": "تبحث عن أعضاء جدد؟ سجّل كمدير جيم"
+    },
+    "chooseRole": "اختر كيف ستستخدم FitLink"
   },
   "settings": {
     "theme": {
@@ -375,19 +362,13 @@
       }
     },
     "home": {
-      "greeting": "مستعد تحقق أهدافك النهاردة؟",
-      "bookSession": "احجز تمرين",
-      "bookClass": "احجز حصة",
       "withCoach": "مع {{name}}",
       "atGym": "في {{name}}",
       "yourCoach": "مدربك",
       "findCoach": "ابحث عن مدرب",
-      "findGym": "ابحث عن جيم",
-      "mySchedule": "جدولي",
       "noSessions": "لا توجد تمارين قادمة",
-      "noSessionsHint": "ابحث عن مدرب لتحجز أول تمرين لك.",
-      "pickedTitle": "مختار لأهدافك",
-      "pickedSubtitle": "مدربون يناسبون التخصصات المذكورة في ملفك.",
+      "pickedTitle": "مدربون لك",
+      "pickedSubtitle": "يناسبون التخصصات المذكورة في ملفك.",
       "personalTraining": "تدريب شخصي",
       "noCoaches": "لا يوجد مدربون يناسبون أهدافك بعد.",
       "classesTitle": "حصص قريبة منك",
@@ -406,14 +387,36 @@
       "passesTitle": "تصاريحك",
       "passesHint": "اعرض رمز QR عند الاستقبال أو عند باب الجيم",
       "moreSessions_zero": "لا توجد تمارين أخرى",
-      "moreSessions_one": "+ تمرين واحد آخر ←",
       "moreSessions_two": "+ تمرينان آخران ←",
       "moreSessions_few": "+ {{count}} تمارين أخرى ←",
       "moreSessions_many": "+ {{count}} تمرينًا آخر ←",
-      "moreSessions_other": "+ {{count}} تمرين آخر ←",
-      "pickedSubtitleNear": "مدربون يناسبون أهدافك، الأقرب أولًا.",
+      "pickedSubtitleNear": "يناسبون أهدافك، الأقرب أولًا.",
       "gymsNearTitle": "جيمات بالقرب منك",
-      "gymsNearSubtitle": "أقرب أماكن للتمرين من مكانك الآن."
+      "gymsNearSubtitle": "أقرب أماكن للتمرين من مكانك الآن.",
+      "weekTitle": "أسبوعك",
+      "weekSubtitle": "حافظ على انتظامك. إليك ما هو قادم.",
+      "noSessionsDay": "لا توجد تمارين بعد",
+      "noSessionsDayHint": "ابحث عن مدرب أو حصة لتبدأ.",
+      "nextSession": "التالي: {{when}}",
+      "moreOnDay_one": "+ {{count}} آخر",
+      "moreOnDay_other": "+ {{count}} أخرى",
+      "hero": {
+        "title": "تمرّن<br/>على <1>طريقتك.</1>",
+        "body": "اعثر على مدربين وحصص وجيمات حولك.",
+        "cta": "استكشف القريب منك"
+      },
+      "lookingFor": "عن ماذا تبحث؟",
+      "look": {
+        "coach": "تدريب خاص",
+        "coachHint": "تدريب شخصي",
+        "class": "حصة",
+        "classHint": "تمرّن مع آخرين",
+        "gym": "اشتراك جيم",
+        "gymHint": "اعثر على مكان"
+      },
+      "away": "على بُعد {{distance}}",
+      "today": "اليوم",
+      "tomorrow": "غدًا"
     },
     "debt": {
       "title": "عليك مبلغ مستحق",
@@ -718,10 +721,7 @@
         "coaches": "المدربون",
         "gyms": "الجيمات"
       },
-      "coachNamePlaceholder": "اسم المدرب…",
-      "gymNamePlaceholder": "اسم الجيم…",
       "recommended": "مقترح لك",
-      "refine": "تصفية",
       "bookableChip": "مدربون لديهم تمارين فردية متاحة",
       "withClassesChip": "جيمات تقدّم حصصًا",
       "packageFilter": {
@@ -738,7 +738,7 @@
       "months_other": "{{count}} شهر",
       "minPrice": "أقل سعر",
       "maxPrice": "أعلى سعر",
-      "tryDifferent": "جرّب اسمًا أو مدينة مختلفة.",
+      "tryDifferent": "جرّب اسمًا آخر أو فلاتر أقل.",
       "classType": "نوع الحصص المتاحة",
       "anyClassType": "أي نوع حصص",
       "noGyms": "لا توجد جيمات",
@@ -746,7 +746,53 @@
         "topCoaches": "أفضل ١٠ مدربين",
         "topGyms": "أفضل ١٠ جيمات",
         "rank": "#{{rank}}"
-      }
+      },
+      "subtitle": "اعثر على المدربين والجيمات والبرامج المناسبة بالقرب منك.",
+      "searchCoaches": "ابحث عن مدربين…",
+      "searchGyms": "ابحث عن جيمات أو مناطق…",
+      "showLess": "عرض أقل",
+      "clearCategory": "مسح",
+      "availableToday": "متاح اليوم",
+      "fromPrice": "من <1>{{price}}</1> / تمرين",
+      "allGyms": "كل الجيمات",
+      "filters": {
+        "title": "الفلاتر",
+        "reset": "إعادة ضبط",
+        "availability": "التوفر",
+        "specialty": "التخصص",
+        "searchSpecialties": "ابحث في التخصصات…",
+        "allSpecialties": "عرض كل التخصصات",
+        "noSpecialty": "لا يوجد تخصص مطابق.",
+        "format": "نوع التمرين",
+        "show_zero": "عرض {{count}} نتيجة",
+        "show_one": "عرض نتيجة واحدة",
+        "show_two": "عرض نتيجتين",
+        "show_few": "عرض {{count}} نتائج",
+        "show_many": "عرض {{count}} نتيجة",
+        "show_other": "عرض {{count}} نتيجة"
+      },
+      "categories": {
+        "title": "استكشف",
+        "near": {
+          "title": "بالقرب منك",
+          "subtitle": "المدربون على الخريطة",
+          "gymSubtitle": "الجيمات على الخريطة"
+        },
+        "top": {
+          "title": "الأعلى تقييمًا",
+          "subtitle": "الأعلى تقييمًا أولًا",
+          "gymSubtitle": "4.5+ ★"
+        },
+        "today": {
+          "title": "متاح اليوم",
+          "subtitle": "مواعيد متاحة اليوم"
+        },
+        "new": {
+          "title": "مدربون جدد",
+          "subtitle": "انضموا مؤخرًا"
+        }
+      },
+      "fromMonthly": "من <1>{{price}}</1> / شهر"
     },
     "confirmBooking": {
       "missingDetails": "بيانات الحجز ناقصة — ارجع واختر موعدًا من جديد.",
@@ -855,7 +901,9 @@
       "yesCancel": "نعم، ألغِ",
       "redeemedToCredit": "تم استلام الاسترداد",
       "cancelRegistration": "إلغاء التسجيل",
-      "awaitingCoachReschedule": "في انتظار رد كابتنك على طلب تغيير الموعد."
+      "awaitingCoachReschedule": "في انتظار رد كابتنك على طلب تغيير الموعد.",
+      "includedInPackage": "ضمن الباقة",
+      "includedInMembership": "ضمن الاشتراك"
     },
     "health": {
       "weightFailed": "تعذّر تحميل سجلات وزنك.",
@@ -1200,6 +1248,16 @@
     "classAttended": {
       "label": "تم الحضور",
       "note": "لقد حضرت هذه الحصة بالفعل."
+    },
+    "avatar": {
+      "title": "اختر صورتك الرمزية",
+      "hint": "اختر الصورة التي تشبهك. يمكنك تغييرها في أي وقت.",
+      "option": "صورة رمزية {{n}}",
+      "use": "استخدم هذه الصورة",
+      "saved": "تم تحديث صورتك الرمزية",
+      "failed": "تعذّر حفظ صورتك الرمزية.",
+      "change": "غيّر صورتك الرمزية",
+      "choose": "اختر صورة رمزية"
     }
   },
   "status": {
@@ -3307,10 +3365,6 @@
       "list": "قائمة",
       "map": "خريطة"
     },
-    "distance": "المسافة",
-    "anyDistance": "أي مسافة",
-    "withinKm": "في حدود {{km}} كم",
-    "nearestFirst": "الأقرب أولًا",
     "nearYou": "بالقرب منك",
     "useMyLocation": "استخدم موقعي",
     "tapAPin": "اضغط على علامة لترى من هناك.",
@@ -3342,5 +3396,140 @@
     "signupTitle": "مكانك على الخريطة (اختياري)",
     "tapToSetOptional": "اضغط على الخريطة لوضع علامتك، أو تخطَّ ذلك وأضفها من ملفك لاحقًا.",
     "signupCoachAtGym": "اتركها فارغة وسيراك العملاء في {{gym}}. ضع علامة فقط إذا كنت تدرّب في مكان آخر."
+  },
+  "trainee": {
+    "profile": {
+      "aboutYou": "عنك",
+      "addCity": "أضف مدينتك",
+      "age": "العمر",
+      "years_zero": "{{count}} سنة",
+      "years_one": "سنة واحدة",
+      "years_two": "سنتان",
+      "years_few": "{{count}} سنوات",
+      "years_many": "{{count}} سنة",
+      "years_other": "{{count}} سنة",
+      "born": "تاريخ الميلاد",
+      "focus": "تركيزك الرياضي",
+      "edit": "تعديل",
+      "focusEmpty": "اختر ما تتدرّب من أجله وسنرشّح لك مدربين متخصصين فيه.",
+      "chooseGoals": "اختر أهدافك",
+      "training": "خلفيتك التدريبية"
+    },
+    "goals": {
+      "heading": "ما الذي تتدرّب من أجله؟",
+      "sub": "اختر المجالات الأهم بالنسبة لك.",
+      "save_zero": "حفظ — بلا أهداف",
+      "save_one": "حفظ هدف واحد",
+      "save_two": "حفظ هدفين",
+      "save_few": "حفظ {{count}} أهداف",
+      "save_many": "حفظ {{count}} هدفًا",
+      "save_other": "حفظ {{count}} هدف"
+    },
+    "inquiries": {
+      "private": "خاص",
+      "sub": "تحكّم في من يمكنه العثور عليك والتواصل معك.",
+      "note": "تبدأ الحسابات الجديدة بوضع خاص. يمكنك تغيير ذلك متى شئت."
+    },
+    "background": {
+      "noCoaches": "لم تُضف أي مدرب بعد.",
+      "noGyms": "لم تُضف أي صالة بعد.",
+      "addCoach": "أضف مدربًا",
+      "addGym": "أضف صالة",
+      "other": "خارج FitLink",
+      "onFitlink": "على FitLink",
+      "andMore_zero": "{{name}}",
+      "andMore_one": "{{name}} وواحد آخر",
+      "andMore_two": "{{name}} واثنان آخران",
+      "andMore_few": "{{name}} و{{count}} آخرين",
+      "andMore_many": "{{name}} و{{count}} آخرين",
+      "andMore_other": "{{name}} و{{count}} آخرين"
+    },
+    "progress": {
+      "log": "تسجيل",
+      "heading": "تقدّمك",
+      "sub": "تابع رحلتك وحافظ على الاستمرارية.",
+      "weight": "الوزن",
+      "height": "الطول",
+      "activity": "النشاط",
+      "startTitle": "ابدأ تتبّع تقدّمك",
+      "startHint": "سجّل وزنك وطولك وسيبني FitLink سجلّ تقدّمك.",
+      "workoutsDone": "تمارين مسجّلة",
+      "notesCount": "ملاحظات للمدرب",
+      "logTitle": "سجّل تقدّم اليوم",
+      "logSub": "الوزن والطول والهدف والنشاط",
+      "since": "منذ {{date}}",
+      "weightEmpty": "لا توجد قياسات بعد"
+    },
+    "notes": {
+      "add": "إضافة",
+      "title": "ملاحظات لمدربك",
+      "emptyTitle": "اجعل مدربك على اطّلاع",
+      "sub": "الإصابات والتفاصيل الطبية التي يجب أن يعرفها مدربوك قبل تدريبك.",
+      "all": "الكل",
+      "noneOfType": "لا توجد ملاحظات من هذا النوع."
+    },
+    "workouts": {
+      "next": "جاهز للتسجيل: {{name}} · {{date}}",
+      "counts": "{{upcoming}} بانتظار التسجيل · {{completed}} مكتمل",
+      "emptyTitle": "تدريبك يبدأ من هنا",
+      "session": "جلسة",
+      "minutes_zero": "{{count}} دقيقة",
+      "minutes_one": "دقيقة واحدة",
+      "minutes_two": "دقيقتان",
+      "minutes_few": "{{count}} دقائق",
+      "minutes_many": "{{count}} دقيقة",
+      "minutes_other": "{{count}} دقيقة",
+      "withCoach": "مع {{name}}",
+      "removeExercise": "إزالة التمرين"
+    },
+    "steps": {
+      "hubSub": "خطواتك اليومية من Apple Health أو Health Connect",
+      "getTitle": "ما ستحصل عليه",
+      "getToday": "عدد خطوات اليوم، يتحدّث عند فتحه",
+      "getWeek": "آخر 7 أيام في لمحة",
+      "getPrivate": "تبقى على هاتفك — لا تُرسل إلى FitLink"
+    },
+    "log": {
+      "heading": "سجّل تقدّم اليوم",
+      "sub": "طريقة سريعة لمتابعة رحلتك.",
+      "weight": "الوزن",
+      "height": "الطول",
+      "save": "حفظ التقدّم",
+      "clearActivity": "إلغاء الاختيار",
+      "title": "تسجيل التقدّم",
+      "activityTitle": "مستوى النشاط"
+    },
+    "weight": {
+      "emptyHint": "سجّل وزنك الأول وسيبني FitLink سجلّ تقدّمك.",
+      "range": {
+        "1M": "شهر",
+        "3M": "3 أشهر",
+        "6M": "6 أشهر",
+        "1Y": "سنة"
+      },
+      "current": "الوزن الحالي",
+      "notEnough": "لا توجد قياسات كافية في هذه الفترة لرسم الاتجاه.",
+      "recent": "آخر القياسات"
+    },
+    "diet": {
+      "nothingToday": "لا توجد خطة لليوم",
+      "nothingDay": "لا توجد خطة لهذا اليوم",
+      "askHint": "مدربك هو من يكتب خطتك. اطلبها منه لهذا اليوم.",
+      "prevDay": "اليوم السابق",
+      "nextDay": "اليوم التالي"
+    },
+    "waitlist": {
+      "heroTitle": "كن أول من يعرف",
+      "heroSub": "انضم إلى قائمة الانتظار للحصص الممتلئة أو مواعيد المدربين.",
+      "offersHint": "عندما يتوفّر مكان، يظهر عرضك هنا مع مؤقّت.",
+      "yours": "قائمة انتظارك"
+    },
+    "grocery": {
+      "today": "مشتريات اليوم",
+      "forDay": "مشتريات {{date}}",
+      "count": "{{bought}} من {{total}}",
+      "nothing": "لا شيء لشرائه في هذا اليوم بعد.",
+      "askHint": "مدربك هو من يكتب قائمة مشترياتك. اطلبها منه لهذا اليوم."
+    }
   }
 }

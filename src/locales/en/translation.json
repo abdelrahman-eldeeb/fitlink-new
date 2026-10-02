@@ -49,44 +49,31 @@
   "welcome": {
     "chooseHighlight": "Choose a highlight",
     "getStarted": "Get started",
-    "joinAs": "Join as",
     "haveAccount": "Already have an account? <1>Log in</1>",
     "slide": {
       "coach": {
         "headline": "Discover a great new <1>coach</1>",
-        "body": "Book sessions with certified coaches, in person or online.",
         "tab": "Discover a great new coach"
       },
       "gym": {
         "headline": "Meet your new favorite <1>gym</1>",
-        "body": "Browse gyms, join a class, and walk through it before you go.",
         "tab": "Meet your new favorite gym"
       },
       "clientBase": {
         "headline": "Grow your <1>client base</1>",
-        "body": "Get discovered, manage your bookings, and build training plans in one place.",
         "tab": "Grow your client base"
       },
       "growGym": {
         "headline": "Pack your classes, Grow your <1>gym</1>",
-        "body": "List your gym, hire coaches, and keep your schedule full.",
         "tab": "Pack your classes, Grow your gym"
       }
     },
     "role": {
-      "client": {
-        "title": "Client",
-        "subtitle": "Find coaches & gyms, book sessions"
-      },
-      "coach": {
-        "title": "Coach",
-        "subtitle": "Get hired, manage clients & plans"
-      },
-      "gym": {
-        "title": "Gym Manager",
-        "subtitle": "List your gym, hire coaches, run classes"
-      }
-    }
+      "client": "Looking for new gyms and coaches? Sign up as a client",
+      "coach": "Looking for your next client? Sign up as a coach",
+      "gym": "Looking for new members? Sign up as a gym manager"
+    },
+    "chooseRole": "Choose how you will use FitLink"
   },
   "settings": {
     "theme": {
@@ -367,19 +354,13 @@
       }
     },
     "home": {
-      "greeting": "Ready to crush your goals today?",
-      "bookSession": "Book a session",
-      "bookClass": "Book a class",
       "withCoach": "with {{name}}",
       "atGym": "at {{name}}",
       "yourCoach": "your coach",
       "findCoach": "Find a coach",
-      "findGym": "Find a gym",
-      "mySchedule": "My Schedule",
       "noSessions": "No upcoming sessions",
-      "noSessionsHint": "Find a coach to book your first session.",
-      "pickedTitle": "Picked for your goals",
-      "pickedSubtitle": "Coaches matched to the specialties on your profile.",
+      "pickedTitle": "Coaches for you",
+      "pickedSubtitle": "Matched to the specialties on your profile.",
       "personalTraining": "Personal training",
       "noCoaches": "No coaches match your goals yet.",
       "classesTitle": "Classes near you",
@@ -397,11 +378,33 @@
       "hey": "Hey, {{name}}",
       "passesTitle": "Your passes",
       "passesHint": "Show the QR code at the desk or the gym door",
-      "moreSessions_one": "+{{count}} more session →",
-      "moreSessions_other": "+{{count}} more sessions →",
-      "pickedSubtitleNear": "Coaches matched to your goals, nearest first.",
+      "pickedSubtitleNear": "Matched to your goals, nearest first.",
       "gymsNearTitle": "Gyms near you",
-      "gymsNearSubtitle": "The closest places to train, from where you are now."
+      "gymsNearSubtitle": "The closest places to train, from where you are now.",
+      "weekTitle": "Your week",
+      "weekSubtitle": "Stay consistent. Here’s what’s next.",
+      "noSessionsDay": "No sessions yet",
+      "noSessionsDayHint": "Find a coach or class to get started.",
+      "nextSession": "Next: {{when}}",
+      "moreOnDay_one": "+{{count}} more",
+      "moreOnDay_other": "+{{count}} more",
+      "hero": {
+        "title": "Train<br/>on your<br/><1>terms.</1>",
+        "body": "Find coaches, classes and gyms around you.",
+        "cta": "Explore nearby"
+      },
+      "lookingFor": "What are you looking for?",
+      "look": {
+        "coach": "Private training",
+        "coachHint": "Personal training",
+        "class": "Class",
+        "classHint": "Train with others",
+        "gym": "Gym membership",
+        "gymHint": "Find a place"
+      },
+      "away": "{{distance}} away",
+      "today": "Today",
+      "tomorrow": "Tomorrow"
     },
     "debt": {
       "title": "You owe money",
@@ -682,10 +685,7 @@
         "coaches": "Coaches",
         "gyms": "Gyms"
       },
-      "coachNamePlaceholder": "Coach name…",
-      "gymNamePlaceholder": "Gym name…",
       "recommended": "Recommended for you",
-      "refine": "Refine",
       "bookableChip": "Coaches with individual sessions open",
       "withClassesChip": "Gyms running classes",
       "packageFilter": {
@@ -698,7 +698,7 @@
       "months_other": "{{count}} months",
       "minPrice": "Min EGP",
       "maxPrice": "Max EGP",
-      "tryDifferent": "Try a different name or city.",
+      "tryDifferent": "Try a different name or fewer filters.",
       "classType": "Type of classes offered",
       "anyClassType": "Any class type",
       "noGyms": "No gyms found",
@@ -706,7 +706,49 @@
         "topCoaches": "Top 10 coaches",
         "topGyms": "Top 10 gyms",
         "rank": "#{{rank}}"
-      }
+      },
+      "subtitle": "Find the right coaches, gyms and programs near you.",
+      "searchCoaches": "Search coaches…",
+      "searchGyms": "Search gyms or areas…",
+      "showLess": "Show less",
+      "clearCategory": "Clear",
+      "availableToday": "Available today",
+      "fromPrice": "From <1>{{price}}</1> / session",
+      "allGyms": "All gyms",
+      "filters": {
+        "title": "Filters",
+        "reset": "Reset",
+        "availability": "Availability",
+        "specialty": "Specialty",
+        "searchSpecialties": "Search specialties…",
+        "allSpecialties": "See all specialties",
+        "noSpecialty": "No specialty matches that.",
+        "format": "Session format",
+        "show_one": "Show {{count}} result",
+        "show_other": "Show {{count}} results"
+      },
+      "categories": {
+        "title": "Explore",
+        "near": {
+          "title": "Near You",
+          "subtitle": "Coaches on the map",
+          "gymSubtitle": "Gyms on the map"
+        },
+        "top": {
+          "title": "Top Rated",
+          "subtitle": "Highest rated first",
+          "gymSubtitle": "4.5+ ★"
+        },
+        "today": {
+          "title": "Available Today",
+          "subtitle": "Open slots today"
+        },
+        "new": {
+          "title": "New Coaches",
+          "subtitle": "Recently joined"
+        }
+      },
+      "fromMonthly": "From <1>{{price}}</1> / month"
     },
     "confirmBooking": {
       "missingDetails": "Missing booking details — go back and pick a slot again.",
@@ -807,7 +849,9 @@
       "yesCancel": "Yes, cancel",
       "redeemedToCredit": "Refund claimed",
       "cancelRegistration": "Cancel registration",
-      "awaitingCoachReschedule": "Waiting for your coach to answer your reschedule request."
+      "awaitingCoachReschedule": "Waiting for your coach to answer your reschedule request.",
+      "includedInPackage": "Included in package",
+      "includedInMembership": "Included in membership"
     },
     "health": {
       "weightFailed": "Could not load your weight logs.",
@@ -1140,6 +1184,16 @@
     "classAttended": {
       "label": "Attended",
       "note": "You've already attended this class."
+    },
+    "avatar": {
+      "title": "Choose your avatar",
+      "hint": "Pick the one that feels like you. You can change it any time.",
+      "option": "Avatar {{n}}",
+      "use": "Use this avatar",
+      "saved": "Avatar updated",
+      "failed": "Could not save your avatar.",
+      "change": "Change your avatar",
+      "choose": "Choose an avatar"
     }
   },
   "status": {
@@ -3160,10 +3214,6 @@
       "list": "List",
       "map": "Map"
     },
-    "distance": "Distance",
-    "anyDistance": "Any distance",
-    "withinKm": "Within {{km}} km",
-    "nearestFirst": "Nearest first",
     "nearYou": "Near you",
     "useMyLocation": "Use my location",
     "tapAPin": "Tap a pin to see who's there.",
@@ -3191,5 +3241,125 @@
     "signupTitle": "Your spot on the map (optional)",
     "tapToSetOptional": "Tap the map to drop your pin, or skip and add it from your profile later.",
     "signupCoachAtGym": "Leave it empty and clients see you at {{gym}}. Drop a pin only if you train somewhere else."
+  },
+  "trainee": {
+    "profile": {
+      "aboutYou": "About you",
+      "addCity": "Add your city",
+      "age": "Age",
+      "years_one": "{{count}} year",
+      "years_other": "{{count}} years",
+      "born": "Born",
+      "focus": "Your fitness focus",
+      "edit": "Edit",
+      "focusEmpty": "Pick what you train for and we'll match you with coaches who specialise in it.",
+      "chooseGoals": "Choose goals",
+      "training": "Training background"
+    },
+    "goals": {
+      "heading": "What are you training for?",
+      "sub": "Choose the areas that matter most to you.",
+      "save_one": "Save {{count}} goal",
+      "save_other": "Save {{count}} goals",
+      "save_zero": "Save — no goals"
+    },
+    "inquiries": {
+      "private": "Private",
+      "sub": "Control who can discover and contact you.",
+      "note": "New accounts start private. You can change this whenever you like."
+    },
+    "background": {
+      "noCoaches": "No coaches added yet.",
+      "noGyms": "No gyms added yet.",
+      "addCoach": "Add a coach",
+      "addGym": "Add a gym",
+      "other": "Not on FitLink",
+      "onFitlink": "On FitLink",
+      "andMore_one": "{{name}} and {{count}} more",
+      "andMore_other": "{{name}} and {{count}} more"
+    },
+    "progress": {
+      "log": "Log",
+      "heading": "Your progress",
+      "sub": "Track your journey and stay consistent.",
+      "weight": "Weight",
+      "height": "Height",
+      "activity": "Activity",
+      "startTitle": "Start tracking your progress",
+      "startHint": "Log your weight and height and FitLink builds your progress history.",
+      "workoutsDone": "Workouts logged",
+      "notesCount": "Coach notes",
+      "logTitle": "Log today's progress",
+      "logSub": "Weight, height, goal and activity",
+      "since": "since {{date}}",
+      "weightEmpty": "No entries yet"
+    },
+    "notes": {
+      "add": "Add",
+      "title": "Notes for your coach",
+      "emptyTitle": "Keep your coach in the loop",
+      "sub": "Injuries and medical details your coaches should know about before training you.",
+      "all": "All",
+      "noneOfType": "No notes of this kind."
+    },
+    "workouts": {
+      "next": "Ready to log: {{name}} · {{date}}",
+      "counts": "{{upcoming}} to log · {{completed}} completed",
+      "emptyTitle": "Your training starts here",
+      "session": "Session",
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "withCoach": "With {{name}}",
+      "removeExercise": "Remove exercise"
+    },
+    "steps": {
+      "hubSub": "Daily steps from Apple Health or Health Connect",
+      "getTitle": "What you'll get",
+      "getToday": "Today's step count, updated when you open it",
+      "getWeek": "Your last 7 days at a glance",
+      "getPrivate": "Stays on your phone — never sent to FitLink"
+    },
+    "log": {
+      "heading": "Log today's progress",
+      "sub": "A quick way to keep track of your journey.",
+      "weight": "Weight",
+      "height": "Height",
+      "save": "Save progress",
+      "clearActivity": "Clear selection",
+      "title": "Log progress",
+      "activityTitle": "Activity level"
+    },
+    "weight": {
+      "emptyHint": "Log your first weight and FitLink will build your progress history.",
+      "range": {
+        "1M": "1M",
+        "3M": "3M",
+        "6M": "6M",
+        "1Y": "1Y"
+      },
+      "current": "Current weight",
+      "notEnough": "Not enough entries in this period to draw a trend.",
+      "recent": "Recent logs"
+    },
+    "diet": {
+      "nothingToday": "Nothing planned for today",
+      "nothingDay": "Nothing planned for this day",
+      "askHint": "Your coach writes your plan. Ask them for this day.",
+      "prevDay": "Previous day",
+      "nextDay": "Next day"
+    },
+    "waitlist": {
+      "heroTitle": "Be the first to know",
+      "heroSub": "Join a waitlist for full classes or coach slots.",
+      "offersHint": "When a spot opens, your offer shows up here with a timer.",
+      "yours": "Your waitlist"
+    },
+    "grocery": {
+      "today": "Today's groceries",
+      "forDay": "Groceries for {{date}}",
+      "count": "{{bought}} of {{total}}",
+      "nothing": "Nothing to buy on this day yet.",
+      "askHint": "Your coach writes your grocery list. Ask them for this day."
+    }
   }
 }

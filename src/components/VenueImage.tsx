@@ -17,6 +17,7 @@ export function VenueImage({
   aspect = '16/9',
   className = '',
   rounded = 'rounded-card',
+  fallbackIcon,
   children,
 }: {
   name: string
@@ -24,6 +25,9 @@ export function VenueImage({
   aspect?: '16/9' | '4/3' | '1/1'
   className?: string
   rounded?: string
+  /** Drawn on the gradient instead of the initial — for the home screen's
+   *  photo-led rails, where a giant letter would be the card's whole face. */
+  fallbackIcon?: React.ReactNode
   /** Overlaid content — a rating chip, a favourite toggle. */
   children?: React.ReactNode
 }) {
@@ -50,9 +54,13 @@ export function VenueImage({
           className="absolute inset-0 flex items-center justify-center"
           style={{ background: resolved.gradient }}
         >
-          <span className="text-white/90 text-3xl font-bold tracking-tight">
-            {resolved.initial}
-          </span>
+          {fallbackIcon ? (
+            <span className="text-white/55">{fallbackIcon}</span>
+          ) : (
+            <span className="text-white/90 text-3xl font-bold tracking-tight">
+              {resolved.initial}
+            </span>
+          )}
         </div>
       )}
 

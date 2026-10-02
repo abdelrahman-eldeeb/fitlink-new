@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 import { useAuth } from '../../context/AuthContext'
 import { directionOf } from '../../i18n'
@@ -8,7 +8,7 @@ import type { HeroSlot } from '../../api/heroSlides'
 import { Spinner } from '../../components/Spinner'
 import { FLLogo } from '../../components/Logo'
 import { useLightStatusBarText } from '../../lib/statusBar'
-import { ProfileIcon, BuildingIcon, BriefcaseIcon } from '../../components/Icons'
+import { JoinArt, JOIN_ART, JOIN_BLUR_PX, JOIN_PANELS, FULL_FRAME, type Box, type JoinRole } from '../../components/JoinArt'
 import type { UserRole } from '../../types'
 
 const ROLE_HOME: Record<UserRole, string> = {
@@ -70,8 +70,14 @@ export function Welcome() {
   const { t, i18n } = useTranslation()
   const { user, loading } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [index, setIndex] = useState(0)
-  const [rolesOpen, setRolesOpen] = useState(false)
+  // The role picker is its own history entry, so the phone's Back, the
+  // screen's Back and a refresh all agree on which screen is showing.
+  const rolesOpen = (location.state as { roles?: boolean } | null)?.roles === true
+  // Set by "Get started" only, so the role picture slices in when it's asked
+  // for — not when Back returns to it from a sign-up page, or on a refresh.
+  const wipeIn = useRef(false)
   const [images, setImages] = useState<Partial<Record<HeroSlot, string>>>({})
   // Live finger offset, in px, while a swipe is in progress.
   const [dragDx, setDragDx] = useState(0)
@@ -159,7 +165,7 @@ export function Welcome() {
 
   const slide = SLIDES[index]
 
-  return (
+  const slideshow = (
     <div
       className="app-shell relative overflow-hidden"
       // pan-y keeps vertical browser gestures alive while we take the
@@ -210,27 +216,17 @@ export function Welcome() {
         )
       })}
 
-      {/* Scrim: the headline sits top-left and the CTA bottom, so both ends are
-          darkened rather than the middle where the subject usually is. */}
+      {/* Scrim: the logo sits top and the headline + CTA bottom, so both ends
+          are darkened rather than the middle where the subject usually is. */}
       <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/25 to-black/85" />
 
       <div className="relative flex flex-col h-full px-6 pt-8 pb-8">
         {/* White: this one sits on photography, not on the app's white shell. */}
         <FLLogo size={44} tone="light" />
 
-        <div className="mt-7">
-          <h1 className="text-[34px] leading-[1.12] font-extrabold text-white tracking-tight">
-            <Trans
-              i18nKey={`welcome.slide.${slide.id}.headline`}
-              components={{ 1: <span className="text-teal-300" /> }}
-            />
-          </h1>
-          <p className="text-sm text-white/85 mt-3 max-w-[19rem] leading-relaxed">
-            {t(`welcome.slide.${slide.id}.body`)}
-          </p>
-        </div>
+        <div className="flex-1" />
 
-        <div className="mt-5 flex gap-1.5" role="tablist" aria-label={t('welcome.chooseHighlight')}>
+        <div className="flex gap-1.5" role="tablist" aria-label={t('welcome.chooseHighlight')}>
           {SLIDES.map((s, i) => (
             <button
               key={s.id}
@@ -252,83 +248,237 @@ export function Welcome() {
           ))}
         </div>
 
-        <div className="flex-1" />
+        <h1 className="mt-4 mb-6 text-[34px] leading-[1.12] font-extrabold text-white tracking-tight">
+          <Trans
+            i18nKey={`welcome.slide.${slide.id}.headline`}
+            components={{ 1: <span className="text-teal-300" /> }}
+          />
+        </h1>
 
-        {rolesOpen ? (
-          <div className="space-y-2.5">
-            <p className="text-xs font-semibold text-white/70 uppercase tracking-wider text-center mb-1">
-              {t('welcome.joinAs')}
-            </p>
-            <Link to="/register/client">
-              <RoleTile icon={<ProfileIcon size={20} active />} title={t('welcome.role.client.title')}
-                subtitle={t('welcome.role.client.subtitle')} />
-            </Link>
-            <Link to="/register/coach">
-              <RoleTile icon={<BriefcaseIcon size={20} active />} title={t('welcome.role.coach.title')}
-                subtitle={t('welcome.role.coach.subtitle')} />
-            </Link>
-            <Link to="/register/gym">
-              <RoleTile icon={<BuildingIcon size={20} active />} title={t('welcome.role.gym.title')}
-                subtitle={t('welcome.role.gym.subtitle')} />
-            </Link>
-            <button
-              onClick={() => setRolesOpen(false)}
-              className="w-full h-11 text-sm font-semibold text-white/70"
-            >
-              {t('common.back')}
-            </button>
-          </div>
-        ) : (
-          <>
-            <button
-              onClick={() => setRolesOpen(true)}
-              className="w-full h-14 rounded-pill bg-brand-fill text-on-fill font-semibold
-                         shadow-card-md active:scale-[0.98] transition-transform
-                         hover:bg-brand-fill"
-            >
-              {t('welcome.getStarted')}
-            </button>
-            {/* One Trans string rather than a sentence plus a link glued on:
-                Arabic puts the link at the other end of the clause. */}
-            <p className="text-center text-sm text-white/75 mt-4">
-              <Trans
-                i18nKey="welcome.haveAccount"
-                components={{
-                  1: <Link to="/login" className="font-semibold text-white underline underline-offset-2" />,
-                }}
-              />
-            </p>
-          </>
-        )}
+        <button
+          onClick={() => {
+            wipeIn.current = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            navigate(location.pathname, { state: { roles: true } })
+          }}
+          className="w-full h-14 rounded-pill bg-brand-fill text-on-fill font-semibold
+                     shadow-card-md active:scale-[0.98] transition-transform
+                     hover:bg-brand-fill"
+        >
+          {t('welcome.getStarted')}
+        </button>
+        {/* One Trans string rather than a sentence plus a link glued on:
+            Arabic puts the link at the other end of the clause. */}
+        <p className="text-center text-sm text-white/75 mt-4">
+          <Trans
+            i18nKey="welcome.haveAccount"
+            components={{
+              1: <Link to="/login" className="font-semibold text-white underline underline-offset-2" />,
+            }}
+          />
+        </p>
       </div>
     </div>
   )
+
+  if (rolesOpen) {
+    const intro = wipeIn.current
+    return (
+      <RolePicker
+        intro={intro}
+        // The slices land on top of the slideshow, so it stays beneath them
+        // until they have covered it.
+        underlay={intro ? slideshow : null}
+        onIntroDone={() => { wipeIn.current = false }}
+        onBack={() => {
+          // Pushed from the slideshow, so stepping back lands on it; a restored
+          // tab with no entry behind it is sent there directly instead of
+          // leaving FitLink.
+          if (location.key !== 'default') navigate(-1)
+          else navigate(location.pathname, { replace: true, state: null })
+        }}
+      />
+    )
+  }
+
+  return slideshow
 }
 
-function RoleTile({
-  icon,
-  title,
-  subtitle,
+/** Long enough to read as the panel opening up, short enough not to stall a tap. */
+const ZOOM_MS = 650
+
+/**
+ * The way in from "Get started": the three panels arrive one after another,
+ * from alternating sides, each led by a brand-cyan slice of the same shape —
+ * so the picture is assembled along its own diagonals over the slideshow.
+ */
+const WIPE = { stagger: 110, accentMs: 480, photoLag: 90, photoMs: 520 }
+const WIPE_TOTAL_MS = WIPE.stagger * (JOIN_PANELS.length - 1) + WIPE.photoLag + WIPE.photoMs
+const BRAND_CYAN = '#00C4CC'
+
+const lerpBox = (a: Box, b: Box, k: number): Box => ({
+  x: a.x + (b.x - a.x) * k,
+  y: a.y + (b.y - a.y) * k,
+  w: a.w + (b.w - a.w) * k,
+  h: a.h + (b.h - a.h) * k,
+})
+
+/**
+ * "Get started" opens one full-screen picture of three diagonal panels — client,
+ * coach, gym — each a link to that role's sign-up. The picture carries its own
+ * headlines, so the tap areas are polygons in its pixel space drawn in the same
+ * SVG, which keeps them aligned however `slice` crops it to the phone.
+ *
+ * A tap zooms into that panel and softens it, then opens the sign-up page,
+ * which starts on exactly that frame (see SignupScene) — the photo becomes the
+ * page's background without a cut.
+ */
+function RolePicker({
+  intro,
+  underlay,
+  onIntroDone,
+  onBack,
 }: {
-  icon: React.ReactNode
-  title: string
-  subtitle: string
+  intro: boolean
+  underlay: React.ReactNode
+  onIntroDone: () => void
+  onBack: () => void
 }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const [frame, setFrame] = useState<Box>(FULL_FRAME)
+  const [chosen, setChosen] = useState<JoinRole | null>(null)
+  const raf = useRef(0)
+  // 'off' (no intro) → 'ready' (slices parked off-screen) → 'in' (moving) → 'off'.
+  const [wipe, setWipe] = useState<'off' | 'ready' | 'in'>(intro ? 'ready' : 'off')
+  const introDone = useRef(onIntroDone)
+  introDone.current = onIntroDone
+
+  useEffect(() => {
+    if (wipe !== 'ready') return
+    // Two frames: the parked slices must paint once before they can move.
+    let inner = 0
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => setWipe('in'))
+    })
+    return () => {
+      cancelAnimationFrame(outer)
+      cancelAnimationFrame(inner)
+    }
+  }, [wipe])
+
+  useEffect(() => {
+    if (wipe !== 'in') return
+    const timer = setTimeout(() => {
+      setWipe('off')
+      introDone.current()
+    }, WIPE_TOTAL_MS + 40)
+    return () => clearTimeout(timer)
+  }, [wipe])
+
+  useEffect(() => {
+    // Fetch the three sign-up screens now, so the zoom isn't followed by a
+    // wait for the page it opens onto.
+    import('./RegisterClient')
+    import('./RegisterCoach')
+    import('./RegisterGym')
+    return () => cancelAnimationFrame(raf.current)
+  }, [])
+
+  function choose(panel: (typeof JOIN_PANELS)[number]) {
+    if (chosen || wipe !== 'off') return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      navigate(panel.to)
+      return
+    }
+    setChosen(panel.role)
+    const start = performance.now()
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - start) / ZOOM_MS)
+      setFrame(lerpBox(FULL_FRAME, panel.frame, 1 - Math.pow(1 - k, 3)))
+      if (k < 1) raf.current = requestAnimationFrame(tick)
+      else navigate(panel.to, { state: { fromRoles: true } })
+    }
+    raf.current = requestAnimationFrame(tick)
+  }
+
   return (
-    <div className="flex items-center gap-3.5 p-3.5 rounded-card bg-white/95 backdrop-blur-sm
-                    shadow-card active:scale-[0.99] transition-transform">
-      <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
-        {icon}
+    <div className="app-shell relative overflow-hidden bg-black">
+      {wipe !== 'off' && <div className="absolute inset-0">{underlay}</div>}
+      <div
+        className="absolute inset-0"
+        style={{
+          // Ends exactly where SignupScene's background begins.
+          filter: chosen ? `blur(${JOIN_BLUR_PX}px)` : 'none',
+          transform: chosen ? 'scale(1.06)' : 'none',
+          transition: `filter 400ms ease-in 250ms, transform ${ZOOM_MS}ms ease-out`,
+        }}
+      >
+        <JoinArt frame={frame} showImage={wipe === 'off'} className="absolute inset-0 w-full h-full">
+          {wipe !== 'off' && JOIN_PANELS.map((p, i) => {
+            // Top and bottom come in from the right, the middle from the left.
+            const from = i % 2 === 0 ? '100%' : '-100%'
+            const slide = (delay: number, ms: number): React.CSSProperties => ({
+              transformBox: 'fill-box',
+              transform: wipe === 'in' ? 'none' : `translateX(${from})`,
+              transition: `transform ${ms}ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms`,
+            })
+            const delay = i * WIPE.stagger
+            return (
+              <g key={p.role} aria-hidden>
+                <clipPath id={`join-slice-${p.role}`}>
+                  <polygon points={p.points} />
+                </clipPath>
+                <polygon points={p.points} fill={BRAND_CYAN} style={slide(delay, WIPE.accentMs)} />
+                <g style={slide(delay + WIPE.photoLag, WIPE.photoMs)}>
+                  <image
+                    href={JOIN_ART.src}
+                    width={JOIN_ART.w}
+                    height={JOIN_ART.h}
+                    clipPath={`url(#join-slice-${p.role})`}
+                  />
+                </g>
+              </g>
+            )
+          })}
+          <g role="group" aria-label={t('welcome.chooseRole')}>
+            {JOIN_PANELS.map(p => (
+              <polygon
+                key={p.role}
+                points={p.points}
+                role="link"
+                tabIndex={chosen ? -1 : 0}
+                aria-label={t(`welcome.role.${p.role}`)}
+                onClick={() => choose(p)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    choose(p)
+                  }
+                }}
+                className="cursor-pointer fill-transparent outline-none active:fill-white/10
+                           focus-visible:stroke-white focus-visible:[stroke-width:6]"
+              />
+            ))}
+          </g>
+        </JoinArt>
       </div>
-      <div className="min-w-0">
-        <p className="font-semibold text-ink-900">{title}</p>
-        <p className="text-xs text-ink-500 mt-0.5 truncate">{subtitle}</p>
-      </div>
-      <div className="ms-auto">
-        <svg className="rtl-mirror" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#CBD5E1"
-          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M9 18l6-6-6-6" />
-        </svg>
+      <div
+        aria-hidden
+        className="absolute inset-0 bg-black/25 pointer-events-none transition-opacity duration-500 delay-150"
+        style={{ opacity: chosen ? 1 : 0 }}
+      />
+      <div
+        className="absolute inset-x-0 bottom-0 flex justify-center transition-opacity duration-200"
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 20px)', opacity: chosen || wipe !== 'off' ? 0 : 1 }}
+      >
+        <button
+          onClick={onBack}
+          disabled={!!chosen}
+          className="h-11 px-7 rounded-pill bg-black/55 backdrop-blur-sm text-sm font-semibold
+                     text-white active:scale-[0.98] transition-transform"
+        >
+          {t('common.back')}
+        </button>
       </div>
     </div>
   )

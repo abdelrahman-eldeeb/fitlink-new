@@ -35,6 +35,8 @@ export function CardRating({
   reviewSpentNote,
   unavailable = false,
   onRetry,
+  starSize = 18,
+  roomy = false,
 }: {
   /** Stars already submitted, or null if this hasn't been rated yet. */
   stars: number | null
@@ -70,6 +72,10 @@ export function CardRating({
    */
   unavailable?: boolean
   onRetry?: () => void
+  /** Bigger stars and label, for the My Bookings cards. */
+  starSize?: number
+  /** More room above the strip, matching those cards' spacing. */
+  roomy?: boolean
 }) {
   const { t } = useTranslation()
   const rated = stars != null
@@ -79,7 +85,7 @@ export function CardRating({
   // Nothing is known about this rating, so nothing is offered or claimed.
   if (unavailable && !rated) {
     return (
-      <div className="mt-2 pt-2 border-t border-ink-100">
+      <div className={`${roomy ? 'mt-1 pt-3' : 'mt-2 pt-2'} border-t border-ink-100`}>
         <p className="text-xs text-ink-500 inline-flex items-center gap-1.5">
           <AlertCircle className="w-3.5 h-3.5 text-amber-500" />
           {t('rating.loadFailed')}
@@ -94,17 +100,17 @@ export function CardRating({
   }
 
   return (
-    <div className="mt-2 pt-2 border-t border-ink-100">
+    <div className={`${roomy ? 'mt-1 pt-3' : 'mt-2 pt-2'} border-t border-ink-100`}>
       <div className="flex items-center gap-2">
-        <span className="text-xs text-ink-500 inline-flex items-center gap-1">
-          <Star className="w-3.5 h-3.5 text-amber-500" />
+        <span className={`${roomy ? 'text-sm me-1' : 'text-xs'} text-ink-500 inline-flex items-center gap-1`}>
+          <Star className={`${roomy ? 'w-[18px] h-[18px]' : 'w-3.5 h-3.5'} text-amber-500`} />
           {rated ? (label ?? t('rating.yourRating')) : (prompt ?? t('rating.rateThis'))}
         </span>
         {/* Omitting onChange is what makes StarRating read-only. */}
         <StarRating
           value={rated ? stars : picked}
           onChange={rated || busy ? undefined : setPicked}
-          size={18}
+          size={starSize}
         />
         {busy && <span className="text-xs text-ink-400">{t('common.saving')}</span>}
       </div>

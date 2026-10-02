@@ -41,7 +41,7 @@ export function Rail({
       {/* -mx/px pair lets cards bleed to the screen edge while keeping the first
           card aligned with the page gutter. */}
       <div
-        className="mt-3 flex gap-3 overflow-x-auto px-5 pb-1 snap-x snap-mandatory
+        className="mt-3 flex gap-3 overflow-x-auto px-5 scroll-px-5 pb-1 snap-x snap-mandatory
                    [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {children}

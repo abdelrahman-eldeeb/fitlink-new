@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Activity, Footprints, RefreshCw, ShieldCheck, Smartphone, Unlink } from 'lucide-react'
+import { Activity, CalendarDays, Check, Footprints, Heart, Lock, RefreshCw, ShieldCheck, Smartphone, Unlink } from 'lucide-react'
 import { CollapsibleSection } from './CollapsibleSection'
-import { EmptyState } from './EmptyState'
 import { Button } from './Button'
 import { Badge } from './Badge'
 import { Dialog } from './Dialog'
@@ -25,8 +24,13 @@ import type { HealthStatus, StepData, StepSource } from '../lib/health'
  * In a browser this shows what the feature is and where it works. It shows no
  * step count, no "connected" and no sync time, because a browser has none.
  */
-export function HealthSteps() {
+export function HealthSteps({ embedded = false }: {
+  /** On its own screen (My Progress → Health & Steps) there is no section to
+   *  open, so the body renders — and reads the health store — straight away. */
+  embedded?: boolean
+} = {}) {
   const { t } = useTranslation()
+  if (embedded) return <OpenBody />
   return (
     <CollapsibleSection title={t('client.healthSteps.title')}
       icon={<Activity className="w-4 h-4 text-brand" />}>
@@ -128,24 +132,25 @@ function Unavailable({ health, status }: {
     // What the feature is, and where it works — with no number, badge or
     // button pretending the browser can do it.
     return (
-      <div>
-        <EmptyState icon={<Smartphone className="w-6 h-6 text-brand" />}
-          title={t('client.healthSteps.webTitle')}
-          description={t('client.healthSteps.webHint')} />
-        <div className="space-y-2 -mt-6">
-          {(['apple_health', 'health_connect'] as const).map(source => (
-            <div key={source} className="border border-ink-100 rounded-card p-3 flex items-center justify-between gap-3">
-              <div>
-                <p className="font-medium text-ink-900 text-sm">{storeName(t, source)}</p>
-                <p className="text-xs text-ink-500">
+      <div className="space-y-5">
+        <div className="rounded-3xl bg-surface-tint-1 px-5 pt-6 pb-5 text-center">
+          <span className="mx-auto w-14 h-14 rounded-full bg-surface flex items-center justify-center shadow-card" aria-hidden>
+            <Smartphone className="w-6 h-6 text-brand" />
+          </span>
+          <p className="font-bold text-ink-900 text-lg mt-4">{t('client.healthSteps.webTitle')}</p>
+          <p className="text-sm text-ink-700 mt-1">{t('client.healthSteps.webHint')}</p>
+          <div className="grid grid-cols-2 gap-2 mt-5">
+            {(['apple_health', 'health_connect'] as const).map(source => (
+              <div key={source} className="rounded-2xl bg-surface px-3 py-3 text-start">
+                <p className="font-semibold text-ink-900 text-sm">{storeName(t, source)}</p>
+                <p className="text-xs text-ink-500 mt-0.5">
                   {t(source === 'apple_health' ? 'client.healthSteps.onIphone' : 'client.healthSteps.onAndroid')}
                 </p>
               </div>
-              <Badge tone="gray">{t('client.healthSteps.mobileOnly')}</Badge>
-            </div>
-          ))}
-          <p className="text-xs text-ink-500 pt-1">{t('client.healthSteps.privacy')}</p>
+            ))}
+          </div>
         </div>
+        <WhatYouGet />
       </div>
     )
   }
@@ -358,7 +363,7 @@ function DisconnectLink({ health, source }: { health: HealthStepsState; source: 
   )
 }
 
-/** EmptyState's layout with room for more than one action. */
+/** A connect / allow / fix step: one clear panel, then what the feature gives. */
 function Prompt({ icon, title, description, action, privacy = false }: {
   icon: React.ReactNode
   title: string
@@ -366,16 +371,45 @@ function Prompt({ icon, title, description, action, privacy = false }: {
   action?: React.ReactNode
   privacy?: boolean
 }) {
-  const { t } = useTranslation()
   return (
-    <div>
-      <EmptyState icon={icon} title={title} description={description} />
-      {(action || privacy) && (
-        <div className="-mt-6 space-y-2 max-w-[260px] mx-auto">
-          {action}
-          {privacy && <p className="text-xs text-ink-500 text-center pt-1">{t('client.healthSteps.privacy')}</p>}
-        </div>
-      )}
+    <div className="space-y-5">
+      <div className="rounded-3xl bg-surface-tint-1 px-5 pt-6 pb-5 text-center">
+        <span className="mx-auto w-14 h-14 rounded-full bg-surface flex items-center justify-center shadow-card" aria-hidden>
+          {privacy ? <Heart className="w-6 h-6 text-red-500 fill-red-500" /> : icon}
+        </span>
+        <p className="font-bold text-ink-900 text-lg mt-4">{title}</p>
+        <p className="text-sm text-ink-700 mt-1">{description}</p>
+        {action && <div className="mt-5 space-y-2">{action}</div>}
+      </div>
+      {privacy && <WhatYouGet />}
+    </div>
+  )
+}
+
+/** Only what the feature really does: today's count, the week, and where the
+ *  data stays. */
+function WhatYouGet() {
+  const { t } = useTranslation()
+  const items = [
+    { icon: Footprints, text: t('trainee.steps.getToday') },
+    { icon: CalendarDays, text: t('trainee.steps.getWeek') },
+    { icon: Lock, text: t('trainee.steps.getPrivate') },
+  ]
+  return (
+    <div className="rounded-2xl border border-ink-100 px-4 py-4">
+      <p className="text-sm font-semibold text-ink-900 mb-3">{t('trainee.steps.getTitle')}</p>
+      <ul className="space-y-2.5">
+        {items.map(({ icon: Icon, text }) => (
+          <li key={text} className="flex items-start gap-2.5 text-sm text-ink-700">
+            <span className="mt-0.5 w-5 h-5 rounded-full bg-surface-tint-1 flex items-center justify-center shrink-0" aria-hidden>
+              <Check className="w-3 h-3 text-brand" strokeWidth={3} />
+            </span>
+            <span className="flex-1">{text}</span>
+            <Icon className="w-4 h-4 text-ink-500 mt-0.5 shrink-0" aria-hidden />
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-ink-500 mt-3">{t('client.healthSteps.privacy')}</p>
     </div>
   )
 }

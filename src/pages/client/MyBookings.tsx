@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { Check, Clock, Dumbbell } from 'lucide-react'
+import { CalendarDays, Check, Clock, Dumbbell, MapPin, Monitor, Tag, User, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Dialog } from '../../components/Dialog'
-import { Card } from '../../components/Card'
+import { BookingCard, BookingCardHeader, CardAction, CardActions, DetailRow } from '../../components/BookingCard'
 import { RefundIssuedText } from '../../components/RefundIssuedText'
 import { Badge, StatusBadge } from '../../components/Badge'
 import { BookingStatusBadge } from '../../components/BookingStatusBadge'
@@ -25,13 +25,15 @@ import {
   CLASS_DONE_KEY, CLASS_RATED_KEY, SESSION_DONE_KEY, getDone, markDone,
 } from '../../lib/rating'
 import { bookingsApi } from '../../api/bookings'
+import { coachesApi } from '../../api/coaches'
+import { gymsApi } from '../../api/gyms'
 import { schedulesApi } from '../../api/schedules'
 import type { ClientClassRegistration } from '../../api/schedules'
 import { disputesApi } from '../../api/admin'
 import { rescheduleApi } from '../../api/reschedule'
 import { workoutsApi } from '../../api/workouts'
 import type {
-  BookingResponse, DisputeResponse, MyRatingsResponse, RescheduleRequestResponse,
+  BookingResponse, CoachProfileResponse, DisputeResponse, GymResponse, MyRatingsResponse, RescheduleRequestResponse,
   WorkoutPlanResponse,
 } from '../../types'
 
@@ -119,6 +121,26 @@ export function ClientMyBookings() {
   const [expandedPlanId, setExpandedPlanId] = useState<number | null>(null)
   const [planByBooking, setPlanByBooking] = useState<Record<number, WorkoutPlanResponse | null>>({})
 
+  /* The cards' pictures and the coach's specialty aren't on a booking or a
+     class place, so each coach and gym is looked up once, through the same
+     public profile reads Explore uses. A failed lookup (a coach no longer on
+     FitLink) just leaves the card on its fallback picture. */
+  const [coachById, setCoachById] = useState<Record<number, CoachProfileResponse | null>>({})
+  const [gymById, setGymById] = useState<Record<number, GymResponse | null>>({})
+
+  async function loadCoaches(ids: number[]) {
+    const missing = [...new Set(ids)].filter(id => !(id in coachById))
+    if (missing.length === 0) return
+    const found = await Promise.all(missing.map(id => coachesApi.getById(id).catch(() => null)))
+    setCoachById(prev => ({ ...prev, ...Object.fromEntries(missing.map((id, i) => [id, found[i]])) }))
+  }
+  async function loadGyms(ids: number[]) {
+    const missing = [...new Set(ids)].filter(id => !(id in gymById))
+    if (missing.length === 0) return
+    const found = await Promise.all(missing.map(id => gymsApi.getById(id).catch(() => null)))
+    setGymById(prev => ({ ...prev, ...Object.fromEntries(missing.map((id, i) => [id, found[i]])) }))
+  }
+
 
   async function toggleWorkoutPlan(bookingId: number) {
     if (expandedPlanId === bookingId) {
@@ -144,6 +166,7 @@ export function ClientMyBookings() {
     try {
       const list = await bookingsApi.listForClient(profileId)
       setBookings(list)
+      void loadCoaches(list.map(b => b.coachProfileId))
 
       // COMPLETED sessions are looked up too, not just CONFIRMED ones: a low
       // rating can raise a problem report after the session is over, and the
@@ -184,6 +207,7 @@ export function ClientMyBookings() {
       const regs = await schedulesApi.getClientRegistrations(profileId)
         .catch(() => [] as ClientClassRegistration[])
       setClassRegs(regs)
+      void loadGyms(regs.map(r => r.gymId))
 
       // ATTENDED registrations included for the same reason as COMPLETED
       // sessions above — rating a class is what flips it to ATTENDED, and the
@@ -334,55 +358,77 @@ export function ClientMyBookings() {
                 const done    = getSessionDone()
                 const finalized = b.status !== 'CONFIRMED' || done.has(b.id)
                 const rated   = myRatings.sessionStars[b.id] ?? null
+                const coach   = coachById[b.coachProfileId] ?? null
+                const online  = b.deliveryMode
+                  ? b.deliveryMode === 'ONLINE'
+                  : b.sessionType.includes('ONLINE')
                 return (
-                  <Card key={b.id}>
-                    <div className="flex justify-between items-start mb-1">
-                      <p className="font-semibold text-ink-900">
-                        {fmt.date(b.scheduledStart, {
-                          weekday: 'short', month: 'short', day: 'numeric',
-                        })}
-                      </p>
-                      {dispute && dispute.status === 'OPEN'
+                  <BookingCard key={b.id}>
+                    <BookingCardHeader
+                      name={b.coachFullName ?? coach?.fullName ?? ''}
+                      image={coach?.photoImage}
+                      title={b.coachFullName ?? coach?.fullName ?? t('client.home.yourCoach')}
+                      subtitle={coach?.specialtyNames[0]}
+                      fallbackIcon={<User className="w-6 h-6" />}
+                      status={dispute && dispute.status === 'OPEN'
                         ? <Badge tone="amber">{t('coach.bookings.awaitingReview')}</Badge>
-                        : <BookingStatusBadge status={b.lifecycleStatus} />
-                      }
+                        : <BookingStatusBadge status={b.lifecycleStatus} />}
+                    />
+
+                    <div className="mt-4 space-y-3">
+                      <DetailRow icon={<CalendarDays className="w-5 h-5" />}>
+                        <p className="font-bold text-ink-900 text-[17px] leading-tight">
+                          {fmt.date(b.scheduledStart, { weekday: 'short', month: 'short', day: 'numeric' })}
+                        </p>
+                        <p className="text-sm text-ink-500 mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                          <span>
+                            {fmt.time(b.scheduledStart, { hour: '2-digit', minute: '2-digit' })}
+                            {' – '}
+                            {fmt.time(b.scheduledEnd, { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                          <span className="w-px h-4 bg-ink-100" aria-hidden />
+                          {/* deliveryMode is the slot's own flag. sessionType alone
+                              was wrong: only the legacy value is 'IN_PERSON', so an
+                              INDIVIDUAL session was being labelled Online. */}
+                          <span className="inline-flex items-center gap-1">
+                            {online
+                              ? <><Monitor className="w-4 h-4" aria-hidden /> {t('deliveryMode.online')}</>
+                              : <><MapPin className="w-4 h-4" aria-hidden /> {t('deliveryMode.inPerson')}</>}
+                          </span>
+                        </p>
+                        {/* An in-person session with an affiliated coach happens on
+                            their gym's floor, so the gym is part of what was booked.
+                            Online sessions have no venue, and an independent coach
+                            has no gym — neither gets a link. */}
+                        {b.coachGymId && !online && (
+                          <Link to={`/client/gym/${b.coachGymId}`}
+                            className="text-sm text-brand font-medium mt-1 inline-block">
+                            {b.coachGymName ?? t('client.myBookings.viewGymProfile').replace(/\s*[→←]\s*$/, '')}
+                          </Link>
+                        )}
+                      </DetailRow>
+                      {/* A package or membership session costs nothing at the
+                          door — "EGP 0.00" would read as a free session. */}
+                      {(b.clientPackageId != null || b.clientMembershipId != null || Number(b.price) > 0) && (
+                        <DetailRow icon={<Tag className="w-5 h-5" />}>
+                          <p className="text-sm font-semibold text-brand">
+                            {b.clientPackageId != null ? t('client.myBookings.includedInPackage')
+                              : b.clientMembershipId != null ? t('client.myBookings.includedInMembership')
+                              : fmt.egp(Number(b.price))}
+                          </p>
+                        </DetailRow>
+                      )}
                     </div>
-                    <p className="text-sm text-ink-500">
-                      {fmt.time(b.scheduledStart, {
-                        hour: '2-digit', minute: '2-digit',
-                      })}
-                      {' – '}
-                      {fmt.time(b.scheduledEnd, {
-                        hour: '2-digit', minute: '2-digit',
-                      })}
-                      {/* deliveryMode is the slot's own flag. sessionType alone
-                          was wrong: only the legacy value is 'IN_PERSON', so an
-                          INDIVIDUAL session was being labelled Online. */}
-                      {' · '}{(b.deliveryMode
-                        ? b.deliveryMode === 'ONLINE'
-                        : b.sessionType.includes('ONLINE')) ? t('deliveryMode.online') : t('deliveryMode.inPerson')}
-                    </p>
-                    <p className="text-sm font-semibold text-brand mt-1">{fmt.egp(Number(b.price))}</p>
-                    <Link to={`/client/coach/${b.coachProfileId}`} className="text-xs text-ink-500 font-medium mt-1 inline-block">
-                      {t('client.myBookings.viewCoachProfile')}
-                    </Link>
-                    {/* An in-person session with an affiliated coach happens on
-                        their gym's floor, so the gym is part of what was booked.
-                        Online sessions have no venue, and an independent coach
-                        has no gym — neither gets a link. */}
-                    {b.coachGymId && b.deliveryMode !== 'ONLINE' && (
-                      <Link to={`/client/gym/${b.coachGymId}`}
-                        className="text-xs text-ink-500 font-medium mt-1 inline-block ms-3">
-                        {t('client.myBookings.viewGymProfile')}
-                      </Link>
-                    )}
-                    <button onClick={() => toggleWorkoutPlan(b.id)}
-                      className="text-xs text-brand font-semibold mt-1 flex items-center gap-1">
-                      <Dumbbell className="w-3.5 h-3.5" />
-                      {t(expandedPlanId === b.id ? 'client.myBookings.hidePlan' : 'client.myBookings.viewPlan')}
-                    </button>
+
+                    <CardActions>
+                      <CardAction to={`/client/coach/${b.coachProfileId}`}
+                        icon={<User className="w-[18px] h-[18px]" />} label={t('client.myBookings.viewCoachProfile')} />
+                      <CardAction onClick={() => toggleWorkoutPlan(b.id)} expanded={expandedPlanId === b.id}
+                        icon={<Dumbbell className="w-[18px] h-[18px]" />}
+                        label={t(expandedPlanId === b.id ? 'client.myBookings.hidePlan' : 'client.myBookings.viewPlan')} />
+                    </CardActions>
                     {expandedPlanId === b.id && (
-                      <div className="mt-2 pt-2 border-t border-ink-100">
+                      <div className="mb-2 pt-2 border-t border-ink-100">
                         {planByBooking[b.id] === undefined ? (
                           <p className="text-xs text-ink-500">Loading…</p>
                         ) : planByBooking[b.id] === null ? (
@@ -455,6 +501,8 @@ export function ClientMyBookings() {
                         reported={!!dispute}
                         onReport={() => setDisputeBookingId(b.id)}
                         prompt={t('client.myBookings.rateSession')}
+                        starSize={24}
+                        roomy
                         canWriteReview={!myRatings.reviewedCoachIds.includes(b.coachProfileId)}
                         reviewSpentNote={t('client.myBookings.reviewSpentCoach')}
                         unavailable={!!ratingsError}
@@ -463,7 +511,7 @@ export function ClientMyBookings() {
                     )}
 
                     {!finalized && (
-                      <div className="flex gap-3 mt-2">
+                      <div className="flex gap-4 mt-2">
                         {b.lifecycleStatus === 'UPCOMING' && (
                           <button onClick={() => setCancelBookingId(b.id)}
                             className="text-xs text-red-600 font-semibold">
@@ -490,7 +538,7 @@ export function ClientMyBookings() {
                     {b.lifecycleStatus === 'UPCOMING' && profileId && (
                       <RescheduleWidget booking={b} myRole="CLIENT" myProfileId={profileId} onChanged={load} />
                     )}
-                  </Card>
+                  </BookingCard>
                 )
               })}
             </div>
@@ -511,26 +559,42 @@ export function ClientMyBookings() {
                 const classRated   = myRatings.classStars[r.id] ?? null
                 const classReview  = classReviewEligibility(r, myRatings)
                 return (
-                  <Card key={r.id}>
-                    <div className="flex justify-between items-start mb-1">
-                      <p className="font-semibold text-ink-900">{r.className}</p>
-                      {classDispute && !classDispute.resolvedAt
+                  <BookingCard key={r.id}>
+                    {/* A class has no picture of its own; its gym's cover is the
+                        closest real one. */}
+                    <BookingCardHeader
+                      name={r.className}
+                      image={gymById[r.gymId]?.coverImage}
+                      title={r.className}
+                      subtitle={r.coachName ? t('client.home.withCoach', { name: r.coachName }) : undefined}
+                      fallbackIcon={<Users className="w-6 h-6" />}
+                      status={classDispute && !classDispute.resolvedAt
                         ? <Badge tone="amber">{t('coach.bookings.awaitingReview')}</Badge>
-                        : <BookingStatusBadge status={r.lifecycleStatus} />
-                      }
+                        : <BookingStatusBadge status={r.lifecycleStatus} />}
+                    />
+
+                    <div className="mt-4 space-y-3">
+                      <DetailRow icon={<CalendarDays className="w-5 h-5" />}>
+                        <p className="font-bold text-ink-900 text-[17px] leading-tight">
+                          {fmt.date(r.classDate, { weekday: 'short', month: 'short', day: 'numeric' })}
+                        </p>
+                        <p className="text-sm text-ink-500 mt-1">
+                          {fmt.time(classStart(r), { hour: '2-digit', minute: '2-digit' })}
+                          {' – '}
+                          {fmt.time(classEnd(r), { hour: '2-digit', minute: '2-digit' })}
+                        </p>
+                      </DetailRow>
+                      <DetailRow icon={<MapPin className="w-5 h-5" />}>
+                        <p className="text-sm text-ink-900">{r.gymName}</p>
+                      </DetailRow>
                     </div>
-                    <p className="text-sm text-ink-500">
-                      {fmt.date(r.classDate, {
-                        weekday: 'short', month: 'short', day: 'numeric',
-                      })}
-                      {' · '}{r.startTime} – {r.endTime}
-                    </p>
+
                     {/* On every tab, not just upcoming — a client looking back at
                         a class they took still wants the gym behind it. */}
-                    <Link to={`/client/gym/${r.gymId}`}
-                      className="text-xs font-semibold text-brand mt-0.5 inline-block">
-                      {r.gymName} · View gym profile →
-                    </Link>
+                    <CardActions>
+                      <CardAction to={`/client/gym/${r.gymId}`}
+                        icon={<MapPin className="w-5 h-5" />} label={t('client.myBookings.viewGymProfile')} />
+                    </CardActions>
 
                     {classDispute?.resolvedAt && (
                       <div className={`mt-2 rounded-xl p-3 text-xs ${
@@ -574,6 +638,8 @@ export function ClientMyBookings() {
                         reported={!!classDispute}
                         onReport={() => setDisputeClassReg(r)}
                         prompt={t('client.myBookings.rateClass')}
+                        starSize={24}
+                        roomy
                         canWriteReview={classReview.canWrite}
                         reviewTargetNote={reviewTargetNote(t, classReview.gym, classReview.coachName)}
                         // Two whole sentences rather than a name spliced into one:
@@ -603,7 +669,7 @@ export function ClientMyBookings() {
                         </button>
                       )}
                     </div>
-                  </Card>
+                  </BookingCard>
                 )
               })}
             </div>

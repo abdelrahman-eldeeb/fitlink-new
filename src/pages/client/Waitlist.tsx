@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { Hourglass, Bell } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { Hourglass, Bell, BadgePercent, CalendarClock, Dumbbell, Users } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Dialog } from '../../components/Dialog'
-import { Card } from '../../components/Card'
-import { Button } from '../../components/Button'
-import { EmptyState } from '../../components/EmptyState'
+import { Button, buttonClass } from '../../components/Button'
 import { ErrorBanner } from '../../components/Spinner'
 import { SkeletonList } from '../../components/Skeleton'
 import { useToast } from '../../components/Toast'
@@ -169,7 +167,7 @@ export function ClientWaitlist() {
     <div>
       <TopHeader title={tr('client.profile.waitlist.title')} subtitle={tr('client.profile.waitlist.subtitle')} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); load() }} />}
-      <div className="px-5 space-y-4 pb-8">
+      <div className="px-5 space-y-6 pb-8">
         {error && (
           <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3">
             {error}
@@ -204,54 +202,93 @@ export function ClientWaitlist() {
           </Dialog>
         )}
 
-        <div>
-          <p className="font-bold text-ink-900 mb-3 inline-flex items-center gap-1.5">
-            <Bell className="w-4 h-4 text-amber-600" /> {tr('client.waitlist.activeOffers')}
-          </p>
+        {/* The hero: what a waitlist is for. The photo is the owner's draft
+            artwork (public/img/waitlist-hero.jpg); the icon sits where the
+            draft placed it. */}
+        <div className="relative w-full overflow-hidden rounded-[24px] bg-ink-900 fl-fade-in" style={{ aspectRatio: '824 / 512' }}>
+          <img src="/img/waitlist-hero.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" aria-hidden />
+          <span className="absolute w-14 h-14 rounded-full bg-surface-tint-1 text-brand flex items-center justify-center shadow-card"
+            style={{ left: '16.2%', top: '55.6%', transform: 'translate(-50%, -50%)' }} aria-hidden>
+            <Hourglass className="w-6 h-6" />
+          </span>
+          <div className="absolute inset-x-5 bottom-4 text-start">
+            <p className="text-[22px] font-bold text-white leading-tight">{tr('trainee.waitlist.heroTitle')}</p>
+            <p className="text-sm text-white/85 mt-1">{tr('trainee.waitlist.heroSub')}</p>
+          </div>
+        </div>
+
+        <section>
+          <h2 className="font-bold text-ink-900 mb-2.5 inline-flex items-center gap-2">
+            <Bell className="w-[18px] h-[18px] text-amber-600" /> {tr('client.waitlist.activeOffers')}
+          </h2>
           {offers.length === 0 ? (
-            <p className="text-sm text-ink-500">{tr('client.waitlist.noOffers')}</p>
+            <div className="flex items-center gap-3 rounded-2xl border border-ink-100 px-4 py-3.5">
+              <span className="w-10 h-10 rounded-xl bg-surface-tint-1 text-brand flex items-center justify-center shrink-0" aria-hidden>
+                <BadgePercent className="w-5 h-5" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-medium text-ink-900">{tr('client.waitlist.noOffers')}</span>
+                <span className="block text-xs text-ink-500 mt-0.5">{tr('trainee.waitlist.offersHint')}</span>
+              </span>
+            </div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {offers.map(e => (
-                <Card key={e.id} className="border-amber-200 bg-amber-50">
-                  <p className="text-sm font-semibold text-ink-900">{targetLabel(e)}</p>
-                  <p className="text-xs mt-1">
-                    {tr('client.waitlist.spotOpened')} {e.offerExpiresAt && <Countdown expiresAt={e.offerExpiresAt} />}
-                  </p>
+                <article key={e.id} className="rounded-2xl border border-amber-200 bg-amber-50 p-4 fl-fade-in">
+                  <div className="flex items-start gap-3">
+                    <span className="w-10 h-10 rounded-xl bg-surface text-amber-700 flex items-center justify-center shrink-0" aria-hidden>
+                      {e.targetType === 'COACH_SLOT' ? <Dumbbell className="w-5 h-5" /> : <Users className="w-5 h-5" />}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-ink-900">{targetLabel(e)}</p>
+                      <p className="text-xs mt-1">
+                        {tr('client.waitlist.spotOpened')} {e.offerExpiresAt && <Countdown expiresAt={e.offerExpiresAt} />}
+                      </p>
+                    </div>
+                  </div>
                   <Button
-                    fullWidth className="mt-3 h-10" disabled={busyId === e.id}
+                    fullWidth className="mt-3 h-11" disabled={busyId === e.id}
                     onClick={() => e.targetType === 'COACH_SLOT' ? openSlotConfirm(e) : handleConfirmClass(e)}
                   >
                     {busyId === e.id ? tr('client.waitlist.confirming') : tr('client.waitlist.claimSpot')}
                   </Button>
-                </Card>
+                </article>
               ))}
             </div>
           )}
-        </div>
+        </section>
 
-        <div>
-          <p className="font-bold text-ink-900 mb-3 inline-flex items-center gap-1.5">
-            <Hourglass className="w-4 h-4 text-ink-500" /> {tr('client.waitlist.waiting')}
-          </p>
+        <section>
+          <h2 className="font-bold text-ink-900 mb-2.5 inline-flex items-center gap-2">
+            <Hourglass className="w-[18px] h-[18px] text-brand" /> {tr('trainee.waitlist.yours')}
+          </h2>
           {waiting.length === 0 ? (
-            <EmptyState icon={<Hourglass className="w-6 h-6 text-brand" />} title={tr('client.waitlist.empty')}
-              description={tr('client.waitlist.emptyHint')}
-              action={{ label: tr('client.memberships.browseGyms'), to: '/client/explore?tab=gyms' }} />
+            <div className="rounded-[22px] border border-ink-100 shadow-card px-5 pt-6 pb-5 text-center">
+              <CalendarClock className="w-7 h-7 text-brand mx-auto" aria-hidden />
+              <p className="font-bold text-ink-900 mt-3">{tr('client.waitlist.empty')}</p>
+              <p className="text-sm text-ink-500 mt-1">{tr('client.waitlist.emptyHint')}</p>
+              <Link to="/client/explore?tab=gyms" className={buttonClass({ fullWidth: true, className: 'mt-5 inline-flex items-center justify-center' })}>
+                {tr('client.memberships.browseGyms')}
+              </Link>
+            </div>
           ) : (
-            <div className="space-y-2">
+            <ul className="rounded-[22px] border border-ink-100 shadow-card divide-y divide-ink-100 overflow-hidden">
               {waiting.map(e => (
-                <Card key={e.id} className="flex justify-between items-center">
-                  <p className="text-sm font-medium text-ink-900">{targetLabel(e)}</p>
+                <li key={e.id} className="flex items-center gap-3 px-4 py-3.5 fl-fade-in">
+                  <span className="w-10 h-10 rounded-xl bg-surface-tint-1 text-brand flex items-center justify-center shrink-0" aria-hidden>
+                    {e.targetType === 'COACH_SLOT' ? <Dumbbell className="w-5 h-5" /> : <Users className="w-5 h-5" />}
+                  </span>
+                  <p className="flex-1 min-w-0 text-sm font-medium text-ink-900">{targetLabel(e)}</p>
                   <button onClick={() => handleLeave(e.id)} disabled={busyId === e.id}
-                    className="text-xs text-red-600 font-semibold flex-shrink-0 ms-2">
+                    className="h-9 px-3 rounded-full text-xs text-red-600 font-semibold shrink-0 hover:bg-red-50">
                     {busyId === e.id ? '…' : tr('client.waitlist.leave')}
                   </button>
-                </Card>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
-        </div>
+        </section>
       </div>
       <OutstandingDebtModal open={feeBlocked} onDismiss={() => setFeeBlocked(false)} />
     </div>
