@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Camera, Check, X, Clock, AlertTriangle, ChevronRight } from 'lucide-react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import {
+  Camera, Check, X, Clock, AlertTriangle, MapPin, Dumbbell, FileText,
+  ShoppingCart, Wallet, BadgeCheck, Images, Star, BriefcaseBusiness, Info, ChevronRight,
+  BicepsFlexed, Weight, Flower2, PersonStanding, Apple, Move, Baby, Laptop, Bandage, Flame, Target,
+} from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { ThemeToggle } from '../../components/ThemeToggle'
 import { LanguageToggle } from '../../components/LanguageToggle'
-import { ActiveSessions } from '../../components/ActiveSessions'
-import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Badge, StatusBadge } from '../../components/Badge'
 import { TextField, TextArea, SelectField } from '../../components/Fields'
 import { ErrorBanner, Spinner } from '../../components/Spinner'
 import { RejectionModal } from '../../components/RejectionModal'
-import { WalletIcon } from '../../components/Icons'
 import { useAuth } from '../../context/AuthContext'
 import { coachesApi } from '../../api/coaches'
 import { specialtiesApi } from '../../api/specialties'
@@ -25,7 +26,7 @@ import { CertModal } from '../../components/CertModal'
 import { portfolioApi } from '../../api/portfolio'
 import { penaltyApi } from '../../api/penalty'
 import { PenaltyChargesList } from '../../components/PenaltyChargesList'
-import { CollapsibleSection } from '../../components/CollapsibleSection'
+import { NavRow, SectionLabel } from '../../components/CoachUI'
 import { LocationPicker } from '../../components/map/LocationPicker'
 import { TrainingHistoryEditor } from '../../components/TrainingHistoryEditor'
 import { SkeletonList } from '../../components/Skeleton'
@@ -35,6 +36,11 @@ import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard'
 import type {
   CoachCancellationStatusResponse, CoachProfileResponse, PenaltyChargeResponse, PortfolioPhotoResponse, Specialty, TrainingHistoryEntry, GymResponse,
 }  from '../../types'
+
+/** The profile hub plus its sub-screens. Each sub-screen is a history entry
+ *  (location.state.view), so the header Back, the phone's Back and a refresh
+ *  agree — the pattern Availability and My Progress use. */
+type View = 'hub' | 'credit' | 'edit' | 'location' | 'jobOffers' | 'specialties' | 'certs' | 'portfolio'
 
 const certStatusTone = (s: string) =>
   s === 'APPROVED' ? 'teal' : s === 'REJECTED' ? 'red' : 'amber'
@@ -51,6 +57,9 @@ export function CoachProfile() {
   const fmt = useFormat()
   const { user, profileId, logout } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const view: View = (location.state as { view?: View } | null)?.view ?? 'hub'
+  const openView = (v: View) => navigate(location.pathname, { state: { view: v } })
   const [profile, setProfile] = useState<CoachProfileResponse | null>(null)
   const { showToast } = useToast()
   const [allSpecialties, setAllSpecialties] = useState<Specialty[]>([])
@@ -75,18 +84,18 @@ export function CoachProfile() {
   /**
    * Both seeded from the query string, so "Upload a nutrition certification"
    * on the locked Diet plans screen lands on the upload itself rather than at
-   * the top of a long profile with the form collapsed several sections down.
-   * CollapsibleSection scrolls itself into view when it's driven from outside,
-   * so arriving with it already open is the whole redirect.
+   * the hub. `?section=certifications` is swapped for the certifications
+   * sub-screen in place, so Back returns to the screen that sent the coach.
    */
   const [searchParams] = useSearchParams()
-  const [certsOpen, setCertsOpen] = useState(
-    () => searchParams.get('section') === 'certifications')
   /** Nutrition uploads go through the same review queue as training ones; only
    *  an approved nutrition certificate unlocks diet plans. */
   const [certKind, setCertKind] = useState<CertificationKind>(
     () => (searchParams.get('certKind') === 'NUTRITION' ? 'NUTRITION' : 'TRAINING'))
   const [certFileChosen, setCertFileChosen] = useState(false)
+  /** Display only — the upload still reads the file from the input's ref. */
+  const [certFileName, setCertFileName] = useState('')
+  const [photoFileName, setPhotoFileName] = useState('')
   const certFileRef = useRef<HTMLInputElement>(null)
 
   // US-44 — minimum booking notice period
@@ -112,6 +121,35 @@ export function CoachProfile() {
   const [penaltyCharges, setPenaltyCharges] = useState<PenaltyChargeResponse[]>([])
   const [compensation, setCompensation] = useState<PenaltyChargeResponse[]>([])
   const [redeeming, setRedeeming] = useState(false)
+
+  useEffect(() => {
+    if (searchParams.get('section') === 'certifications') {
+      navigate(location.pathname, { replace: true, state: { view: 'certs' } })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  /* Leaving a sub-screen discards what wasn't saved there — the unsaved-changes
+     guard has already asked. Without this the profile would stay "dirty" and
+     every later tap would ask again. */
+  useEffect(() => {
+    document.querySelector('.app-scroll')?.scrollTo(0, 0)
+    setError(null)
+    if (!profile) return
+    // Edit Profile now leads on to Specialties etc., so each form is reset
+    // whenever its own screen is left, not only on the way back to the hub.
+    if (view !== 'edit') {
+      setBio(profile.bio ?? '')
+      setHistory(profile.trainingHistory ?? [])
+      setExperienceDescription(profile.experienceDescription ?? '')
+      setCity(profile.city ?? '')
+      setMinNoticeHours(profile.minNoticeHours != null ? String(profile.minNoticeHours) : '')
+    }
+    if (view !== 'specialties') {
+      setSelected(new Set(allSpecialties.filter(s => profile.specialtyNames.includes(s.name)).map(s => s.id)))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view])
 
   function loadCerts() {
     if (profileId) certificationsApi.list(profileId).then(setCerts).catch(() => {})
@@ -281,6 +319,7 @@ export function CoachProfile() {
       setCertKind('TRAINING')
       if (certFileRef.current) certFileRef.current.value = ''
       setCertFileChosen(false)
+      setCertFileName('')
       loadCerts()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('coach.profile.certUploadFailed'))
@@ -322,6 +361,7 @@ export function CoachProfile() {
       setPhotoCaption('')
       setConsentConfirmed(false)
       if (photoFileRef.current) photoFileRef.current.value = ''
+      setPhotoFileName('')
       loadPhotos()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('coach.profile.photoUploadFailed'))
@@ -379,442 +419,497 @@ export function CoachProfile() {
     </div>
   )
 
+  const balance = cancellationStatus?.creditBalance ?? 0
+  const owed = balance < 0
+
+  const titles: Record<View, string> = {
+    hub: t('client.profile.title'),
+    credit: t('client.profile.myCredit.title'),
+    edit: t('coach.profile.editProfile'),
+    location: t('location.sectionTitle'),
+    jobOffers: t('coach.profile.jobOffers'),
+    specialties: t('coachDetail.specialties'),
+    certs: t('coachDetail.certifications'),
+    portfolio: t('coachDetail.portfolio'),
+  }
+
+  const subtitles: Partial<Record<View, string>> = {
+    hub: t('coachUi.profileSubtitle'),
+    specialties: t('coachUi.specialties.subtitle'),
+    certs: t('coachUi.certs.subtitle'),
+    portfolio: t('coachUi.portfolio.subtitle'),
+  }
+
   return (
     <div>
       {unsavedPrompt}
       {showRejection && profile.pendingRejectionReason && (
         <RejectionModal role="coach" reason={profile.pendingRejectionReason} onAcknowledge={handleAcknowledgeRejection} />
       )}
-      <TopHeader title={t('client.profile.title')} showBack={false} />
-      <div className="px-5 space-y-4 pb-6">
-        <Card className="flex items-center gap-3">
-          {/* The photo is what clients see on every search result, so it's
-              edited here on the identity card rather than inside a form. */}
-          <button
-            type="button"
-            onClick={() => profilePhotoRef.current?.click()}
-            disabled={uploadingProfilePhoto}
-            aria-label={t(profile.photoImage ? 'coach.profile.changePhoto' : 'coach.profile.addPhotoAria')}
-            className="relative w-14 h-14 rounded-full overflow-hidden shrink-0
-                       bg-surface-tint-2 flex items-center justify-center
-                       text-xl font-bold text-brand"
-          >
-            {profile.photoImage
-              ? <img src={profile.photoImage} alt="" className="w-full h-full object-cover" />
-              : user?.fullName.charAt(0)}
-            <span className="absolute inset-x-0 bottom-0 h-4 bg-black/50 flex items-center justify-center">
-              {uploadingProfilePhoto
-                ? <Spinner inline tone="light" />
-                : <Camera className="w-3 h-3 text-white" />}
-            </span>
-          </button>
-          <input
-            ref={profilePhotoRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={e => {
-              const file = e.target.files?.[0]
-              if (file) handleUploadProfilePhoto(file)
-              e.target.value = ''
-            }}
-          />
-          <div className="flex-1">
-            <p className="font-semibold text-ink-900">{user?.fullName}</p>
-            <p className="text-sm text-ink-500">{profile.city}</p>
-          </div>
-          <StatusBadge status={profile.approvalStatus} />
-        </Card>
+      {view === 'hub'
+        ? <TopHeader title={titles.hub} subtitle={subtitles.hub} showBack={false} />
+        : <TopHeader title={titles[view]} subtitle={subtitles[view]} backFallback="/coach/profile" />}
 
+      <div className="px-5 pb-8">
         {error && <ErrorBanner message={error} />}
-        {/* Workout templates had a route but no way in from the coach's own
-            pages — the only entry point was the plan screen for one booking. */}
-        <Link to="/coach/messages" className="block">
-          <Card padded={false} className="overflow-hidden">
-            <div className="w-full flex items-center justify-between px-4 py-3.5">
-              <span className="font-semibold text-ink-900">{t('messages.title')}</span>
-              <ChevronRight className="w-4 h-4 text-ink-400 rtl-mirror" />
-            </div>
-          </Card>
-        </Link>
 
-        <Link to="/coach/templates" className="block">
-          <Card padded={false} className="overflow-hidden">
-            <div className="w-full flex items-center justify-between px-4 py-3.5">
-              <span className="font-semibold text-ink-900">{t('coach.profile.workoutTemplates')}</span>
-              <ChevronRight className="w-4 h-4 text-ink-400 rtl-mirror" />
-            </div>
-          </Card>
-        </Link>
-
-        {/* Shown to every coach, not just the certified ones: the screen itself
-            explains where their nutrition certificate stands, which is exactly
-            what a coach who hasn't been approved yet needs to see. */}
-        <Link to="/coach/diet-plans" className="block">
-          <Card padded={false} className="overflow-hidden">
-            <div className="w-full flex items-center justify-between px-4 py-3.5">
-              <span className="font-semibold text-ink-900">{t('coach.profile.dietPlans')}</span>
-              <ChevronRight className="w-4 h-4 text-ink-400 rtl-mirror" />
-            </div>
-          </Card>
-        </Link>
-
-        {/* Same door policy as diet plans: every coach sees it, and the screen
-            itself explains where their nutrition certificate stands. */}
-        <Link to="/coach/grocery-lists" className="block">
-          <Card padded={false} className="overflow-hidden">
-            <div className="w-full flex items-center justify-between px-4 py-3.5">
-              <span className="font-semibold text-ink-900">{t('coach.profile.groceryLists')}</span>
-              <ChevronRight className="w-4 h-4 text-ink-400 rtl-mirror" />
-            </div>
-          </Card>
-        </Link>
-
-
-        <CollapsibleSection title={t('client.profile.myCredit.title')}>
-          <div className="pt-3 space-y-4">
-            {(() => {
-              const balance = cancellationStatus?.creditBalance ?? 0
-              const owed = balance < 0
-              return (
-                <Card className="flex flex-col items-center text-center py-8">
-                  <div className={`w-14 h-14 rounded-full flex items-center justify-center mb-3 ${
-                    owed ? 'bg-red-50' : 'bg-surface-tint-1'
-                  }`}>
-                    <WalletIcon active size={26} />
-                  </div>
-                  <p className="text-sm text-ink-500">{t(owed ? 'client.credit.amountOwed' : 'client.credit.availableBalance')}</p>
-                  <p className={`text-3xl font-bold mt-1 ${owed ? 'text-red-600' : 'text-brand'}`}>
-                    {fmt.egp(balance)}
-                  </p>
-                  {balance > 0 && (
-                    <Button className="mt-4 px-8" loading={redeeming} onClick={handleRedeemCredit}>
-                      {redeeming ? t('client.credit.redeeming') : t('client.credit.redeem')}
-                    </Button>
+        {view === 'hub' && (
+          <>
+            {/* Identity. The photo is what clients see on every search result,
+                so it's changed right here; the rest of the line opens Edit Profile. */}
+            <div className="flex items-center gap-3.5 pb-1">
+              <button
+                type="button"
+                onClick={() => profilePhotoRef.current?.click()}
+                disabled={uploadingProfilePhoto}
+                aria-label={t(profile.photoImage ? 'coach.profile.changePhoto' : 'coach.profile.addPhotoAria')}
+                className="relative w-16 h-16 shrink-0"
+              >
+                <span className="w-16 h-16 rounded-full overflow-hidden bg-surface-tint-1 flex items-center justify-center
+                                 text-2xl font-bold text-brand-strong">
+                  {profile.photoImage
+                    ? <img src={profile.photoImage} alt="" className="w-full h-full object-cover" />
+                    : user?.fullName.charAt(0)}
+                </span>
+                <span className="absolute -bottom-0.5 -end-0.5 w-6 h-6 rounded-full bg-brand-fill text-on-fill
+                                 border-2 border-[var(--color-bg)] flex items-center justify-center">
+                  {uploadingProfilePhoto
+                    ? <Spinner inline tone="light" />
+                    : <Camera className="w-3 h-3" aria-hidden />}
+                </span>
+              </button>
+              <input
+                ref={profilePhotoRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={e => {
+                  const file = e.target.files?.[0]
+                  if (file) handleUploadProfilePhoto(file)
+                  e.target.value = ''
+                }}
+              />
+              <button type="button" onClick={() => openView('edit')}
+                aria-label={t('coach.profile.editProfile')}
+                className="flex-1 min-w-0 flex items-center gap-2 text-start active:opacity-70">
+                <span className="flex-1 min-w-0">
+                  <span className="block text-lg font-bold text-ink-900 leading-tight break-words">{user?.fullName}</span>
+                  {profile.city && (
+                    <span className="text-sm text-ink-500 mt-1 inline-flex items-center gap-1">
+                      <MapPin className="w-3.5 h-3.5 text-brand shrink-0" aria-hidden /> {profile.city}
+                    </span>
                   )}
-                  {owed && (
-                    <>
-                      <p className="text-xs text-red-600 mt-3 max-w-[15rem]">
-                        {t('coach.profile.availabilityPaused')}
-                      </p>
-                      <Button className="mt-3 px-8"
-                        onClick={() => navigate('/coach/penalty-pay', { state: { owed: balance } })}>
-                        {t('gym.profile.payNow')}
-                      </Button>
-                    </>
-                  )}
-                  {cancellationStatus && cancellationStatus.cancellationStrikes > 0 && (
-                    <p className={`text-xs mt-3 font-medium inline-flex items-center gap-1 ${
-                      cancellationStatus.flaggedForReview ? 'text-red-600' : 'text-amber-600'
-                    }`}>
-                      <AlertTriangle className="w-3.5 h-3.5" />
-                      {t('coach.profile.strikes', { count: cancellationStatus.cancellationStrikes })}
-                      {cancellationStatus.flaggedForReview && ` · ${t('coach.profile.flagged')}`}
-                    </p>
-                  )}
-                </Card>
-              )
-            })()}
+                </span>
+                <StatusBadge status={profile.approvalStatus} />
+                <ChevronRight className="w-4 h-4 text-ink-400 rtl-mirror shrink-0" aria-hidden />
+              </button>
+            </div>
 
-            <Card>
-              <p className="text-sm text-ink-700">
-                {t('coach.profile.penaltyExplainer')}
-              </p>
-            </Card>
+            <section className="mt-5">
+              <GroupLabel>{t('coachUi.section.coaching')}</GroupLabel>
+              <NavRow to="/coach/templates" icon={<Dumbbell className="w-[22px] h-[22px]" />}
+                label={t('coach.profile.workoutTemplates')} hint={t('coachUi.templatesHint')} />
+              {/* Shown to every coach, not just the certified ones: each screen
+                  explains where their nutrition certificate stands. */}
+              <NavRow to="/coach/diet-plans" icon={<FileText className="w-[22px] h-[22px]" />}
+                label={t('coach.profile.dietPlans')} hint={t('coachUi.dietHint')} />
+              <NavRow to="/coach/grocery-lists" icon={<ShoppingCart className="w-[22px] h-[22px]" />}
+                label={t('coach.profile.groceryLists')} hint={t('coachUi.groceryHint')} />
+            </section>
 
-            {user && (
-              <PenaltyChargesList charges={compensation} userId={user.id} mode="earned"
-                title={t('gym.profile.compensationReceived')} />
-            )}
-            {user && <PenaltyChargesList charges={penaltyCharges} userId={user.id} title={t('coach.profile.cancellationFees')} />}
-          </div>
-        </CollapsibleSection>
+            <section className="mt-5">
+              <GroupLabel>{t('coachUi.section.accountOnly')}</GroupLabel>
+              <NavRow onClick={() => openView('credit')} icon={<Wallet className="w-[22px] h-[22px]" />}
+                label={t('client.profile.myCredit.title')} hint={t('coachUi.creditHint')} />
+            </section>
 
-        {/* Basic profile — bio, experience, city (shown on the client-facing profile) */}
-        <CollapsibleSection title={t('coach.profile.editProfile')}>
-          <div className="pt-3 space-y-3">
-            <TextField label={t('auth.field.city')} value={city} onChange={e => setCity(e.target.value)}
-              placeholder={t('governorate.Alexandria')} />
-            {/* Where you've trained — the source of truth for experience. */}
-            <TrainingHistoryEditor
-              history={history}
-              gyms={gyms}
-              onChange={setHistory}
-            />
-
-            {/* Read-only: typing a number here and listing three gyms elsewhere
-                would give two different answers to the same question. */}
-            <div>
-              <span className="text-sm font-medium text-ink-700 mb-1.5 block">
-                {t('coach.profile.yearsOfExperience')}
-              </span>
-              <div className="w-full h-12 px-4 rounded-xl border border-ink-200 bg-ink-100
-                              flex items-center text-base text-ink-700">
-                {t('coachDetail.years', { count: derivedYears })}
+            <section className="mt-5">
+              <GroupLabel>{t('coachUi.section.app')}</GroupLabel>
+              <div className="divide-y divide-ink-100">
+                <LanguageToggle bare />
+                <ThemeToggle bare />
               </div>
-              <p className="text-xs text-ink-500 mt-1.5">
-                {t('coach.profile.yearsHint')}
-              </p>
+            </section>
+
+            <Button variant="ghost" fullWidth onClick={logout} className="mt-6">
+              {t('common.signOut')}
+            </Button>
+          </>
+        )}
+
+        {/* Saves on tap (handleSetBlockJobOffers sends the stored profile with
+            only this flag changed), so there is no Save button here. */}
+        {view === 'jobOffers' && (
+          <>
+            <p className="text-sm text-ink-500 mb-4">{t('coach.profile.jobOffersHint')}</p>
+            <div role="radiogroup" aria-label={t('coach.profile.jobOffers')} className="flex gap-3">
+              {([[false, 'openToOffers', 'openToOffersHint'], [true, 'blocked', 'blockedHint']] as const).map(([value, label, hint]) => {
+                const on = blockJobOffers === value
+                return (
+                  <button key={label} type="button" role="radio" aria-checked={on}
+                    onClick={() => handleSetBlockJobOffers(value)} disabled={savingJobOffers}
+                    className={`flex-1 py-3.5 px-3 rounded-2xl border text-sm font-semibold text-center transition-colors disabled:opacity-60 ${
+                      on ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
+                    }`}>
+                    {t(`coach.profile.${label}`)}
+                    <span className="block text-xs font-normal text-ink-500 mt-0.5">{t(`coach.profile.${hint}`)}</span>
+                  </button>
+                )
+              })}
             </div>
-            <TextArea label={t('auth.field.bio')} value={bio} onChange={e => setBio(e.target.value)}
-              placeholder={t('coach.profile.bioPlaceholder')} />
-            <TextArea label={t('coachDetail.experience')} value={experienceDescription}
-              onChange={e => setExperienceDescription(e.target.value)}
-              placeholder={t('coach.profile.experiencePlaceholder')} />
-            <TextField label={t('coach.profile.minNotice')} type="number" min={0} value={minNoticeHours}
-              onChange={e => setMinNoticeHours(e.target.value)}
-              placeholder={t('coach.profile.minNoticePlaceholder')} />
-          </div>
-          {/* Required, so the form can't be saved into a state where the
-              derived experience figure has nothing behind it. */}
-          <Button fullWidth loading={savingBasics} onClick={handleSaveBasics} className="mt-3"
-            disabled={!historyValid}>
-            {savingBasics ? t('common.saving') : t('coach.profile.saveProfile')}
-          </Button>
-        </CollapsibleSection>
+          </>
+        )}
+
+        {view === 'credit' && (
+          <>
+            {/* The balance is the one thing on this screen; the policy and the
+                charges below it are supporting detail. */}
+            <div className={`rounded-3xl px-5 pt-5 pb-5 ${owed ? 'bg-red-50' : 'bg-surface-tint-1 dark:bg-ink-100'}`}>
+              <div className="flex items-start justify-between gap-3">
+                <p className={`text-sm font-semibold ${owed ? 'text-red-700' : 'text-ink-700'}`}>
+                  {t(owed ? 'client.credit.amountOwed' : 'client.credit.availableBalance')}
+                </p>
+                <Wallet className={`w-6 h-6 shrink-0 ${owed ? 'text-red-600' : 'text-brand'}`} aria-hidden />
+              </div>
+              <p className={`text-[34px] leading-none font-bold tabular-nums mt-2 ${owed ? 'text-red-600' : 'text-ink-900'}`}>
+                {fmt.egp(balance)}
+              </p>
+              {balance > 0 && (
+                <Button fullWidth className="mt-5" loading={redeeming} onClick={handleRedeemCredit}>
+                  {redeeming ? t('client.credit.redeeming') : t('client.credit.redeem')}
+                </Button>
+              )}
+              {owed && (
+                <>
+                  <p className="text-xs text-red-700 mt-3">{t('coach.profile.availabilityPaused')}</p>
+                  <Button fullWidth className="mt-4"
+                    onClick={() => navigate('/coach/penalty-pay', { state: { owed: balance } })}>
+                    {t('gym.profile.payNow')}
+                  </Button>
+                </>
+              )}
+              {cancellationStatus && cancellationStatus.cancellationStrikes > 0 && (
+                <p className={`text-xs mt-3 font-semibold inline-flex items-center gap-1 ${
+                  cancellationStatus.flaggedForReview ? 'text-red-600' : 'text-amber-700'
+                }`}>
+                  <AlertTriangle className="w-3.5 h-3.5" aria-hidden />
+                  {t('coach.profile.strikes', { count: cancellationStatus.cancellationStrikes })}
+                  {cancellationStatus.flaggedForReview && ` · ${t('coach.profile.flagged')}`}
+                </p>
+              )}
+            </div>
+
+            <section className="mt-7">
+              <SectionLabel className="mb-2">{t('coachUi.cancellationPolicy')}</SectionLabel>
+              <p className="flex gap-2.5 text-sm text-ink-700 leading-relaxed">
+                <Info className="w-4 h-4 text-brand shrink-0 mt-0.5" aria-hidden />
+                <span>{t('coach.profile.penaltyExplainer')}</span>
+              </p>
+            </section>
+
+            <div className="mt-6 space-y-4">
+              {user && (
+                <PenaltyChargesList charges={compensation} userId={user.id} mode="earned"
+                  title={t('gym.profile.compensationReceived')} />
+              )}
+              {user && <PenaltyChargesList charges={penaltyCharges} userId={user.id} title={t('coach.profile.cancellationFees')} />}
+            </div>
+          </>
+        )}
+
+        {view === 'edit' && (
+          <>
+            <section>
+              <SectionLabel className="mb-2">{t('coachUi.section.profile')}</SectionLabel>
+              <TextField label={t('auth.field.city')} value={city} onChange={e => setCity(e.target.value)}
+                placeholder={t('governorate.Alexandria')} />
+            </section>
+
+            <section className="mt-7">
+              <SectionLabel className="mb-2">{t('coachUi.section.experience')}</SectionLabel>
+              {/* Where you've trained — the source of truth for experience. */}
+              <TrainingHistoryEditor
+                history={history}
+                gyms={gyms}
+                onChange={setHistory}
+              />
+              {/* Read-only: typing a number here and listing three gyms elsewhere
+                  would give two different answers to the same question. Shown
+                  as a figure, not a field, so it doesn't invite typing. */}
+              <div className="mt-4 flex items-baseline justify-between gap-3 py-3 border-y border-ink-100">
+                <span className="text-sm font-medium text-ink-700">{t('coach.profile.yearsOfExperience')}</span>
+                <span className="text-lg font-bold text-ink-900 tabular-nums">
+                  {t('coachDetail.years', { count: derivedYears })}
+                </span>
+              </div>
+              <p className="text-xs text-ink-500 mt-1.5">{t('coach.profile.yearsHint')}</p>
+            </section>
+
+            <section className="mt-7 space-y-3">
+              <SectionLabel className="mb-2">{t('coachUi.section.about')}</SectionLabel>
+              <TextArea label={t('auth.field.bio')} value={bio} onChange={e => setBio(e.target.value)}
+                placeholder={t('coach.profile.bioPlaceholder')} />
+              <TextArea label={t('coachDetail.experience')} value={experienceDescription}
+                onChange={e => setExperienceDescription(e.target.value)}
+                placeholder={t('coach.profile.experiencePlaceholder')} />
+            </section>
+
+            <section className="mt-7">
+              <SectionLabel className="mb-2">{t('coachUi.section.booking')}</SectionLabel>
+              <TextField label={t('coach.profile.minNotice')} type="number" min={0} value={minNoticeHours}
+                onChange={e => setMinNoticeHours(e.target.value)}
+                placeholder={t('coach.profile.minNoticePlaceholder')} />
+            </section>
+
+            {/* Required, so the form can't be saved into a state where the
+                derived experience figure has nothing behind it. */}
+            <Button fullWidth loading={savingBasics} onClick={handleSaveBasics} className="mt-7"
+              disabled={!historyValid}>
+              {savingBasics ? t('common.saving') : t('coach.profile.saveProfile')}
+            </Button>
+
+            {/* The rest of the profile clients and gyms see. Each saves on its
+                own screen, so they sit below this form's Save, not inside it. */}
+            <section className="mt-9">
+              <SectionLabel className="mb-1">{t('coachUi.section.professional')}</SectionLabel>
+              <NavRow onClick={() => openView('location')} icon={<MapPin className="w-[22px] h-[22px]" />}
+                label={t('location.sectionTitle')} />
+              <NavRow onClick={() => openView('jobOffers')} icon={<BriefcaseBusiness className="w-[22px] h-[22px]" />}
+                label={t('coach.profile.jobOffers')} />
+              <NavRow onClick={() => openView('specialties')} icon={<Star className="w-[22px] h-[22px]" />}
+                label={t('coachDetail.specialties')} />
+              <NavRow onClick={() => openView('certs')} icon={<BadgeCheck className="w-[22px] h-[22px]" />}
+                label={t('coachDetail.certifications')} />
+              <NavRow onClick={() => openView('portfolio')} icon={<Images className="w-[22px] h-[22px]" />}
+                label={t('coachDetail.portfolio')} />
+            </section>
+          </>
+        )}
 
         {/* Where the coach trains — what clients' distances and Explore's map
             pin are measured from. A gym-employed coach without their own pin
             is shown at their gym (server-side fallback, not a copy). */}
-        {profile && profileId && (
-          <CollapsibleSection title={t('location.sectionTitle')}>
-            <div className="pt-3">
-              <LocationPicker
-                latitude={profile.locationFromGym ? null : profile.latitude}
-                longitude={profile.locationFromGym ? null : profile.longitude}
-                hint={profile.locationFromGym && profile.affiliatedGymDisplay
-                  ? t('location.coachGymFallback', { gym: profile.affiliatedGymDisplay })
-                  : t('location.coachHint')}
-                onSave={req => coachesApi.updateLocation(profileId, req).then(setProfile)}
-              />
-            </div>
-          </CollapsibleSection>
+        {view === 'location' && profileId && (
+          <LocationPicker
+            latitude={profile.locationFromGym ? null : profile.latitude}
+            longitude={profile.locationFromGym ? null : profile.longitude}
+            hint={profile.locationFromGym && profile.affiliatedGymDisplay
+              ? t('location.coachGymFallback', { gym: profile.affiliatedGymDisplay })
+              : t('location.coachHint')}
+            onSave={req => coachesApi.updateLocation(profileId, req).then(setProfile)}
+          />
         )}
 
-        {/* Job offers toggle */}
-        <CollapsibleSection title={t('coach.profile.jobOffers')}>
-          <p className="text-xs text-ink-500 mb-3 pt-3">
-            {t('coach.profile.jobOffersHint')}
-          </p>
-          <div className="flex gap-3">
-            <button onClick={() => handleSetBlockJobOffers(false)} disabled={savingJobOffers || !profile}
-              className={`flex-1 py-3 rounded-card border-2 text-sm font-semibold transition-colors ${
-                !blockJobOffers ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
-              }`}>
-              {t('coach.profile.openToOffers')}
-              <span className="block text-xs font-normal text-ink-500 mt-0.5">{t('coach.profile.openToOffersHint')}</span>
-            </button>
-            <button onClick={() => handleSetBlockJobOffers(true)} disabled={savingJobOffers || !profile}
-              className={`flex-1 py-3 rounded-card border-2 text-sm font-semibold transition-colors ${
-                blockJobOffers ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
-              }`}>
-              {t('coach.profile.blocked')}
-              <span className="block text-xs font-normal text-ink-500 mt-0.5">{t('coach.profile.blockedHint')}</span>
-            </button>
-          </div>
-        </CollapsibleSection>
-
-        {/* Specialties */}
-        <CollapsibleSection title={t('coachDetail.specialties')}>
-          <div className="flex flex-wrap gap-2 mb-3 pt-3">
-            {allSpecialties.map(s => (
-              <button
-                key={s.id}
-                onClick={() => toggle(s.id)}
-                className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${
-                  selected.has(s.id)
-                    ? 'bg-brand-fill text-on-fill border-border-brand'
-                    : 'border-ink-300 text-ink-700'
-                }`}
-              >
-                {s.name}
-              </button>
-            ))}
-          </div>
-          {/* A coach with no specialty is unsearchable — they'd vanish from every
-              filtered result and from the client recommendation feed. */}
-          {selected.size === 0 && (
-            <p className="text-xs text-red-600 mb-2">{t('coach.profile.pickSpecialty')}</p>
-          )}
-          <Button fullWidth loading={saving} disabled={selected.size === 0}
-            onClick={handleSaveSpecialties}>
-            {saving ? t('common.saving') : t('coach.profile.saveSpecialties')}
-          </Button>
-        </CollapsibleSection>
-
-        {/* Certifications */}
-        <CollapsibleSection title={t('coachDetail.certifications')}
-          open={certsOpen} onOpenChange={setCertsOpen}>
-          {/* Existing certs */}
-          {certs.length > 0 && (
-            <div className="space-y-2 mb-4 pt-3">
-              {certs.map(cert => (
-                <div
-                  key={cert.id}
-                  className="flex items-center justify-between p-3 rounded-xl border border-ink-100"
-                >
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-ink-900 truncate">{cert.title}</p>
-                    {/* Which qualification this is matters to the coach: only
-                        the nutrition one unlocks diet plans, so an approved
-                        training certificate must not read as both. */}
-                    <p className="text-xs text-ink-500 mt-0.5">
-                      {t(`coach.profile.certKind.${cert.kind ?? 'TRAINING'}`)}
-                    </p>
-                    {cert.status === 'REJECTED' && cert.rejectionReason && (
-                      <p className="text-xs text-red-600 mt-0.5">{t('coach.profile.rejectedReason', { reason: cert.rejectionReason })}</p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 ms-2">
-                    <Badge tone={certStatusTone(cert.status) as any}>
-                      <CertStatusLabel status={cert.status} />
-                    </Badge>
-                    {/* The document itself. Clients and gyms could already open
-                        a coach's certificate; the coach could not open their
-                        own, even though the same pdfData was already on this
-                        response — so there was no way to check what had
-                        actually been submitted, or why it was rejected. */}
-                    {cert.pdfData && (
-                      <button
-                        onClick={() => setViewingCert(cert)}
-                        className="py-2 -my-2 text-xs text-brand font-semibold"
-                      >
-                        {t('common.view')}
-                      </button>
-                    )}
-                    <button
-                      onClick={() => handleDeleteCert(cert.id)}
-                      className="py-2 -my-2 text-xs text-red-600 font-semibold"
-                    >
-                      {t('common.remove')}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Upload new */}
-          <div className={`space-y-2 ${certs.length > 0 ? 'pt-2 border-t border-ink-100' : 'pt-3'}`}>
-            <p className="text-sm font-medium text-ink-700">{t('coach.profile.addCert')}</p>
-            <input
-              type="text"
-              placeholder={t('coach.profile.certTitlePlaceholder')}
-              aria-label={t('coach.profile.certTitlePlaceholder')}
-              value={certTitle}
-              onChange={e => setCertTitle(e.target.value)}
-              className="w-full h-11 px-4 rounded-xl border border-ink-300 text-sm outline-none focus:border-border-brand"
-            />
-            {/* The kind is picked before the file, because it changes what the
-                admin is being asked to approve — and a nutrition certificate
-                filed as a training one silently never unlocks diet plans. */}
-            <div className="flex gap-2">
-              {(['TRAINING', 'NUTRITION'] as CertificationKind[]).map(k => (
-                <button key={k} type="button" onClick={() => setCertKind(k)}
-                  className={`flex-1 h-10 rounded-pill text-xs font-medium border transition-colors ${
-                    certKind === k
-                      ? 'bg-brand-fill text-on-fill border-border-brand'
-                      : 'border-ink-200 text-ink-600'
-                  }`}>
-                  {t(`coach.profile.certKind.${k}`)}
-                </button>
-              ))}
-            </div>
-            {certKind === 'NUTRITION' && (
-              <p className="text-xs text-ink-500">{t('coach.profile.nutritionCertHint')}</p>
-            )}
-            <input
-              ref={certFileRef}
-              type="file"
-              accept=".pdf"
-              aria-label={t('coach.profile.addCert')}
-              className="text-sm text-ink-700"
-              onChange={e => setCertFileChosen(!!e.target.files?.length)}
-            />
-            {/* Disabled until a file exists: pressing Upload with nothing
-                selected used to return silently, which reads as a dead button. */}
-            <Button
-              fullWidth
-              loading={uploading}
-              disabled={!certFileChosen}
-              onClick={handleUploadCert}
-              className="h-10"
-            >
-              {uploading ? t('gym.profile.uploading') : t('coach.profile.uploadPdf')}
-            </Button>
-            {!certFileChosen && (
-              <p className="text-xs text-ink-500">{t('coach.profile.choosePdf')}</p>
-            )}
-          </div>
-        </CollapsibleSection>
-
-        {/* Portfolio — transformation photos */}
-        <CollapsibleSection title={t('coachDetail.portfolio')}>
-          <p className="text-xs text-ink-500 mb-3 pt-3">
-            {t('coach.profile.portfolioHint')}
-          </p>
-
-          {photos.length > 0 && (
-            <div className="grid grid-cols-2 gap-2 mb-4">
-              {photos.map(photo => (
-                <div key={photo.id} className="relative rounded-xl overflow-hidden border border-ink-100">
-                  <img src={photo.imageData} alt={photo.caption ?? t('coachDetail.portfolioPhoto')} loading="lazy" decoding="async" className="w-full h-32 object-cover" />
-                  {photo.caption && (
-                    <p className="text-[11px] text-ink-600 px-2 py-1 truncate">{photo.caption}</p>
-                  )}
+        {view === 'specialties' && (
+          <>
+            <h2 className="text-base font-bold text-ink-900">{t('coachUi.specialties.heading')}</h2>
+            <p className="text-sm text-ink-500 mt-1 mb-4">{t('coachUi.specialties.body')}</p>
+            <div className="grid grid-cols-2 gap-2.5 mb-4">
+              {orderSpecialties(allSpecialties).map(s => {
+                const on = selected.has(s.id)
+                return (
                   <button
-                    onClick={() => handleDeletePhoto(photo.id)}
-                    className="absolute top-1 end-1 bg-white/90 rounded-full w-6 h-6 flex items-center
-                               justify-center text-red-600 text-xs font-bold"
+                    key={s.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggle(s.id)}
+                    className={`min-h-[64px] flex items-center gap-2.5 px-2.5 py-2 rounded-2xl border text-start transition-colors ${
+                      on
+                        ? 'border-border-brand bg-surface-tint-1 text-brand'
+                        : 'border-ink-200 bg-surface text-ink-900'
+                    }`}
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <span aria-hidden className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center text-brand ${
+                      on ? '' : 'bg-surface-tint-1'}`}>
+                      <SpecialtyIcon name={s.name} />
+                    </span>
+                    <span className="text-sm font-medium leading-snug">{s.name}</span>
                   </button>
-                </div>
-              ))}
+                )
+              })}
             </div>
-          )}
-
-          <div className="space-y-2 pt-2 border-t border-ink-100">
-            <p className="text-sm font-medium text-ink-700">{t('coach.profile.addPhoto')}</p>
-            <input
-              type="text"
-              placeholder={t('coach.profile.captionOptional')}
-              aria-label={t('coach.profile.captionOptional')}
-              value={photoCaption}
-              onChange={e => setPhotoCaption(e.target.value)}
-              className="w-full h-11 px-4 rounded-xl border border-ink-300 text-sm outline-none focus:border-border-brand"
-            />
-            <input
-              ref={photoFileRef}
-              type="file"
-              accept="image/*"
-              aria-label={t('coach.profile.addPhoto')}
-              className="text-sm text-ink-700"
-            />
-            <label className="flex items-start gap-2 text-xs text-ink-700 pt-1">
-              <input type="checkbox" checked={consentConfirmed}
-                onChange={e => setConsentConfirmed(e.target.checked)}
-                className="accent-brand-fill mt-0.5" />
-              <span>{t('coach.profile.consentLabel')}</span>
-            </label>
-            <Button
-              fullWidth
-              disabled={uploadingPhoto || !consentConfirmed}
-              onClick={handleUploadPhoto}
-              className="h-10"
-            >
-              {uploadingPhoto ? t('gym.profile.uploading') : t('coach.profile.uploadPhoto')}
+            {/* A coach with no specialty is unsearchable — they'd vanish from every
+                filtered result and from the client recommendation feed. */}
+            {selected.size === 0 && (
+              <p className="text-sm text-red-600 mb-3">{t('coach.profile.pickSpecialty')}</p>
+            )}
+            <Button fullWidth loading={saving} disabled={selected.size === 0}
+              onClick={handleSaveSpecialties}>
+              {saving ? t('common.saving') : t('coach.profile.saveSpecialties')}
             </Button>
-          </div>
-        </CollapsibleSection>
+          </>
+        )}
 
-        <LanguageToggle />
-        <ThemeToggle />
-        <ActiveSessions />
+        {view === 'certs' && (
+          <>
+            <section>
+              <h2 className="text-base font-bold text-ink-900">{t('coachUi.certs.yours')}</h2>
+              <p className="text-sm text-ink-500 mt-1">{t('coachUi.certs.yoursHint')}</p>
+              {certs.length === 0 ? (
+                <p className="text-sm text-ink-500 py-4 border-b border-ink-100">{t('coachUi.certs.none')}</p>
+              ) : (
+                <ul className="mt-2 border-b border-ink-100">
+                  {certs.map(cert => (
+                    <li key={cert.id} className="flex items-start gap-3 py-4 border-t border-ink-100 first:border-0">
+                      <span aria-hidden className="w-11 h-11 shrink-0 rounded-full bg-surface-tint-1 text-brand flex items-center justify-center">
+                        <FileText className="w-5 h-5" />
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-[15px] font-semibold text-ink-900 truncate">{cert.title}</p>
+                          <Badge tone={certStatusTone(cert.status) as any}>
+                            <CertStatusLabel status={cert.status} />
+                          </Badge>
+                        </div>
+                        {/* Which qualification this is matters to the coach: only
+                            the nutrition one unlocks diet plans, so an approved
+                            training certificate must not read as both. */}
+                        <p className="text-xs text-ink-500 mt-0.5">
+                          {t(`coach.profile.certKind.${cert.kind ?? 'TRAINING'}`)}
+                        </p>
+                        {cert.status === 'REJECTED' && cert.rejectionReason && (
+                          <p className="text-xs text-red-600 mt-0.5">{t('coach.profile.rejectedReason', { reason: cert.rejectionReason })}</p>
+                        )}
+                        <div className="flex items-center mt-2 text-sm font-semibold">
+                          {/* The coach's own document, so they can check what was
+                              submitted and why it was rejected. */}
+                          {cert.pdfData && (
+                            <>
+                              <button onClick={() => setViewingCert(cert)} className="py-2 -my-2 text-brand">
+                                {t('common.view')}
+                              </button>
+                              <span aria-hidden className="w-px h-4 bg-ink-200 mx-4" />
+                            </>
+                          )}
+                          <button onClick={() => handleDeleteCert(cert.id)} className="py-2 -my-2 text-red-600">
+                            {t('common.remove')}
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
 
-        <Button variant="ghost" fullWidth onClick={logout}>
-          {t('common.signOut')}
-        </Button>
+            <section className="mt-7 space-y-4">
+              <div>
+                <h2 className="text-base font-bold text-ink-900">{t('coach.profile.addCert')}</h2>
+                <p className="text-sm text-ink-500 mt-1">{t('coachUi.certs.addHint')}</p>
+              </div>
+              <label className="block">
+                <span className="text-sm font-medium text-ink-700 mb-1.5 block">{t('coachUi.certs.titleLabel')}</span>
+                <input
+                  type="text"
+                  placeholder={t('coachUi.certs.titlePlaceholder')}
+                  value={certTitle}
+                  onChange={e => setCertTitle(e.target.value)}
+                  className="w-full h-12 px-4 rounded-xl border border-ink-200 bg-surface text-base text-ink-900
+                             placeholder:text-ink-500 outline-none focus:border-border-brand"
+                />
+              </label>
+              {/* The kind is picked before the file, because it changes what the
+                  admin is being asked to approve — and a nutrition certificate
+                  filed as a training one silently never unlocks diet plans. */}
+              <div>
+                <span className="text-sm font-medium text-ink-700 mb-1.5 block">{t('coachUi.certs.typeLabel')}</span>
+                <div role="radiogroup" aria-label={t('coachUi.certs.typeLabel')} className="flex gap-2">
+                  {(['TRAINING', 'NUTRITION'] as CertificationKind[]).map(k => (
+                    <button key={k} type="button" role="radio" aria-checked={certKind === k} onClick={() => setCertKind(k)}
+                      className={`flex-1 min-h-[44px] px-2 rounded-full text-[13px] font-semibold border transition-colors ${
+                        certKind === k
+                          ? 'bg-brand-fill text-on-fill border-transparent'
+                          : 'border-ink-200 text-ink-900'
+                      }`}>
+                      {t(`coach.profile.certKind.${k}`)}
+                    </button>
+                  ))}
+                </div>
+                {certKind === 'NUTRITION' && (
+                  <p className="text-xs text-ink-500 mt-2">{t('coach.profile.nutritionCertHint')}</p>
+                )}
+              </div>
+              <div>
+                <span className="text-sm font-medium text-ink-700 mb-1.5 block">{t('coachUi.certs.pdfLabel')}</span>
+                <FilePick inputRef={certFileRef} accept=".pdf" label={t('coach.profile.addCert')} fileName={certFileName}
+                  onPick={f => { setCertFileChosen(!!f); setCertFileName(f?.name ?? '') }} />
+              </div>
+              {/* Disabled until a file exists: pressing Upload with nothing
+                  selected used to return silently, which reads as a dead button. */}
+              <Button fullWidth loading={uploading} disabled={!certFileChosen} onClick={handleUploadCert}>
+                {uploading ? t('gym.profile.uploading') : t('coach.profile.uploadPdf')}
+              </Button>
+              {!certFileChosen && (
+                <p className="text-sm text-ink-500">{t('coach.profile.choosePdf')}</p>
+              )}
+            </section>
+          </>
+        )}
+
+        {view === 'portfolio' && (
+          <>
+            <p className="text-sm text-ink-500 pb-5 border-b border-ink-100">{t('coach.profile.portfolioHint')}</p>
+
+            <section className="pt-5 space-y-4">
+              <h2 className="text-base font-bold text-ink-900">{t('coach.profile.addPhoto')}</h2>
+              <label className="block">
+                <span className="text-sm font-medium text-ink-700 mb-1.5 block">{t('coach.profile.captionOptional')}</span>
+                <input
+                  type="text"
+                  placeholder={t('coachUi.portfolio.captionPlaceholder')}
+                  value={photoCaption}
+                  onChange={e => setPhotoCaption(e.target.value)}
+                  className="w-full h-12 px-4 rounded-xl border border-ink-200 bg-surface text-base text-ink-900
+                             placeholder:text-ink-500 outline-none focus:border-border-brand"
+                />
+              </label>
+              <FilePick inputRef={photoFileRef} accept="image/*" label={t('coach.profile.addPhoto')} fileName={photoFileName}
+                bare onPick={f => setPhotoFileName(f?.name ?? '')} />
+              <label className="flex items-start gap-3 text-sm text-ink-700">
+                <input type="checkbox" checked={consentConfirmed}
+                  onChange={e => setConsentConfirmed(e.target.checked)}
+                  className="accent-brand-fill mt-0.5 w-5 h-5 shrink-0" />
+                <span>{t('coach.profile.consentLabel')}</span>
+              </label>
+              <Button fullWidth disabled={uploadingPhoto || !consentConfirmed} onClick={handleUploadPhoto}>
+                {uploadingPhoto ? t('gym.profile.uploading') : t('coach.profile.uploadPhoto')}
+              </Button>
+            </section>
+
+            <section className="mt-7 pt-6 border-t border-ink-100">
+              <h2 className="text-base font-bold text-ink-900">{t('coachUi.portfolio.yours')}</h2>
+              <p className="text-sm text-ink-500 mt-1">{t('coachUi.portfolio.yoursHint')}</p>
+              {photos.length === 0 ? (
+                <div className="flex flex-col items-center text-center pt-8 pb-4">
+                  <span aria-hidden className="w-20 h-20 rounded-full bg-surface-tint-1 text-brand flex items-center justify-center mb-4">
+                    <Images className="w-8 h-8" strokeWidth={1.75} />
+                  </span>
+                  <p className="font-bold text-ink-900">{t('coachUi.portfolio.emptyTitle')}</p>
+                  <p className="text-sm text-ink-500 mt-1 max-w-[16rem]">{t('coachUi.portfolio.emptyHint')}</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2.5 mt-4">
+                  {photos.map(photo => (
+                    <figure key={photo.id} className="relative rounded-2xl overflow-hidden bg-ink-100">
+                      <img src={photo.imageData} alt={photo.caption ?? t('coachDetail.portfolioPhoto')} loading="lazy" decoding="async" className="w-full h-36 object-cover" />
+                      {photo.caption && (
+                        <figcaption className="text-xs text-ink-700 px-2.5 py-1.5 truncate">{photo.caption}</figcaption>
+                      )}
+                      <button
+                        onClick={() => handleDeletePhoto(photo.id)}
+                        aria-label={t('common.remove')}
+                        className="absolute top-1.5 end-1.5 bg-white/90 rounded-full w-8 h-8 flex items-center
+                                   justify-center text-red-600"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </figure>
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        )}
       </div>
 
       {viewingCert && (
@@ -824,3 +919,83 @@ export function CoachProfile() {
   )
 }
 
+/** Sentence-case group heading on the profile hub (the reference's "Coaching tools"). */
+function GroupLabel({ children }: { children: React.ReactNode }) {
+  return <h2 className="text-[13px] font-semibold text-ink-700 mb-0.5">{children}</h2>
+}
+
+/**
+ * A file input dressed as the reference's "Choose File · no file selected"
+ * row. The real <input> is kept (visually hidden, still in the label), so the
+ * refs the upload handlers read are unchanged. `bare` drops the outer box.
+ */
+function FilePick({ inputRef, accept, label, fileName, onPick, bare = false }: {
+  inputRef: React.RefObject<HTMLInputElement>
+  accept: string
+  label: string
+  fileName: string
+  onPick: (file: File | null) => void
+  bare?: boolean
+}) {
+  const { t } = useTranslation()
+  return (
+    <label className={`flex items-center gap-3 cursor-pointer ${bare ? '' : 'h-14 px-2 rounded-xl border border-ink-200 bg-surface'}`}>
+      <input ref={inputRef} type="file" accept={accept} aria-label={label} className="sr-only"
+        onChange={e => onPick(e.target.files?.[0] ?? null)} />
+      <span className="h-10 px-4 rounded-xl bg-ink-100 text-sm font-semibold text-ink-900 inline-flex items-center shrink-0">
+        {t('coachUi.chooseFile')}
+      </span>
+      <span className={`text-sm truncate ${fileName ? 'text-ink-900' : 'text-ink-500'}`}>
+        {fileName || t('coachUi.noFile')}
+      </span>
+    </label>
+  )
+}
+
+/** The reference's order; a specialty an admin adds later goes at the end. */
+const SPECIALTY_ORDER = [
+  'General Fitness', 'Strength & Conditioning', 'Weight Loss', 'Yoga', 'Pilates', 'Nutrition Coaching',
+  'Mobility & Flexibility', 'Pre/Postnatal Training', 'Online Coaching', 'Rehabilitation Training',
+  'CrossFit', 'Padel Conditioning',
+]
+
+function orderSpecialties<T extends { name: string }>(list: T[]): T[] {
+  const rank = (n: string) => { const i = SPECIALTY_ORDER.indexOf(n); return i < 0 ? SPECIALTY_ORDER.length : i }
+  return [...list].sort((a, b) => rank(a.name) - rank(b.name))
+}
+
+/** One icon per specialty name; anything unknown (admin-added) gets a target. */
+function SpecialtyIcon({ name }: { name: string }) {
+  const cls = 'w-5 h-5'
+  switch (name) {
+    case 'General Fitness': return <Dumbbell className={cls} />
+    case 'Strength & Conditioning': return <BicepsFlexed className={cls} />
+    case 'Weight Loss': return <Weight className={cls} />
+    case 'Yoga': return <Flower2 className={cls} />
+    case 'Pilates': return <PersonStanding className={cls} />
+    case 'Nutrition Coaching': return <Apple className={cls} />
+    case 'Mobility & Flexibility': return <Move className={cls} />
+    case 'Pre/Postnatal Training': return <Baby className={cls} />
+    case 'Online Coaching': return <Laptop className={cls} />
+    case 'Rehabilitation Training': return <Bandage className={cls} />
+    case 'CrossFit': return <Flame className={cls} />
+    case 'Padel Conditioning': return <RacketIcon className={cls} />
+    default: return <Target className={cls} />
+  }
+}
+
+/** lucide has no racket; drawn on its 24px grid with its stroke settings. */
+function RacketIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round"
+      strokeLinejoin="round" className={className} aria-hidden>
+      <ellipse cx="14.5" cy="9.5" rx="6" ry="6.5" transform="rotate(45 14.5 9.5)" />
+      <path d="M10.2 13.8 4 20" />
+      <path d="M3 19l2 2" />
+      <circle cx="13" cy="8" r="0.6" fill="currentColor" />
+      <circle cx="16" cy="11" r="0.6" fill="currentColor" />
+      <circle cx="16" cy="8" r="0.6" fill="currentColor" />
+      <circle cx="13" cy="11" r="0.6" fill="currentColor" />
+    </svg>
+  )
+}

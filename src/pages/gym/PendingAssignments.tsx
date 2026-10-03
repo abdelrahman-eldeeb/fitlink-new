@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { Shuffle, Check, Phone } from 'lucide-react'
+import { Shuffle, Check, Phone, UserCheck } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
@@ -15,8 +15,17 @@ import { packagesApi } from '../../api/packages'
 import { bookingsApi } from '../../api/bookings'
 import { gymsApi } from '../../api/gyms'
 import { ApiError } from '../../api/client'
-import type { ClientPackageResponse, BookingResponse, CoachPackageResponse, CoachProfileResponse } from '../../types'
+import type {
+  ClientPackageResponse, BookingResponse, CoachPackageResponse, CoachProfileResponse, GymResponse,
+} from '../../types'
 
+/**
+ * Coach assignments: how a coach is picked when the client leaves it to the
+ * gym (auto-assign or manual), and the packages and sessions waiting on that
+ * pick. The setting used to sit on the gym Profile and the waiting list on its
+ * own "Random assignments" page; the owner put them together under Coaches
+ * (2026-10-03), since one decides whether the other fills up.
+ */
 export function GymPendingAssignments() {
   const { t } = useTranslation()
   const fmt = useFormat()
@@ -31,6 +40,8 @@ export function GymPendingAssignments() {
   const [assigningPackage, setAssigningPackage] = useState<ClientPackageResponse | null>(null)
   const [packageCoachChoice, setPackageCoachChoice] = useState('')
   const [bookingCoachChoice, setBookingCoachChoice] = useState<Record<number, string>>({})
+  const [gym, setGym] = useState<GymResponse | null>(null)
+  const [savingMode, setSavingMode] = useState(false)
 
   function coachName(coachProfileId: number) {
     return coaches.find(c => c.id === coachProfileId)?.fullName ?? `Coach #${coachProfileId}`
@@ -42,8 +53,36 @@ export function GymPendingAssignments() {
     bookingsApi.listPendingAssignmentsForGym(profileId).then(setBookings).catch(() => {})
     packagesApi.listGymUsePackages(profileId).then(setGymPackages).catch(() => {})
     gymsApi.listAffiliatedCoaches(profileId).then(setCoaches).catch(() => {})
+    gymsApi.getById(profileId).then(setGym).catch(() => {})
   }
   useEffect(load, [profileId])
+
+  /** Saves on tap. updateGym takes the whole details form, so the stored
+   *  details go back unchanged with only the assignment mode flipped. */
+  async function handleSetAutoAssign(value: boolean) {
+    if (!profileId || !gym) return
+    setSavingMode(true)
+    setError(null)
+    try {
+      const updated = await gymsApi.updateGym(profileId, {
+        businessName: gym.businessName,
+        buildingNumber: gym.buildingNumber ?? '',
+        streetName: gym.streetName ?? '',
+        area: gym.area ?? '',
+        city: gym.city,
+        governorate: gym.governorate ?? '',
+        googleMapsUrl: gym.googleMapsUrl || null,
+        bio: gym.bio || null,
+        autoAssignCoaches: value,
+      })
+      setGym(updated)
+      showToast(t('gym.profile.saved'))
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t('gym.profile.settingFailed'))
+    } finally {
+      setSavingMode(false)
+    }
+  }
 
   async function handleAssignPackage() {
     if (!assigningPackage || !packageCoachChoice) return
@@ -82,9 +121,33 @@ export function GymPendingAssignments() {
 
   return (
     <div>
-      <TopHeader title={t('gym.assignments.title')} subtitle={t('gym.assignments.subtitle')} />
+      <TopHeader title={t('gym.assignments.title')} subtitle={t('gym.assignments.subtitle')} backFallback="/gym/coaches?tab=manage" />
       <div className="px-5 space-y-4 pb-6">
         {error && <ErrorBanner message={error} />}
+
+        <section>
+          <p className="font-semibold text-ink-900">{t('gym.assignments.howTitle')}</p>
+          <p className="text-xs text-ink-500 mt-0.5 mb-3">{t('gym.profile.coachAssignmentHint')}</p>
+          <div role="radiogroup" aria-label={t('gym.assignments.howTitle')} className="flex gap-3">
+            {([[true, 'autoAssign', 'autoAssignHint', Shuffle], [false, 'manual', 'manualHint', UserCheck]] as const)
+              .map(([value, label, hint, Icon]) => {
+                const on = gym?.autoAssignCoaches === value
+                return (
+                  <button key={label} type="button" role="radio" aria-checked={on}
+                    onClick={() => { if (!on) handleSetAutoAssign(value) }} disabled={savingMode || !gym}
+                    className={`flex-1 py-3.5 px-3 rounded-2xl border text-sm font-semibold text-center transition-colors disabled:opacity-60 ${
+                      on ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
+                    }`}>
+                    <Icon className="w-5 h-5 mx-auto mb-1" aria-hidden />
+                    {t(`gym.profile.${label}`)}
+                    <span className="block text-xs font-normal text-ink-500 mt-0.5">{t(`gym.profile.${hint}`)}</span>
+                  </button>
+                )
+              })}
+          </div>
+        </section>
+
+        <p className="font-bold text-ink-900 pt-2">{t('gym.assignments.waitingTitle')}</p>
 
         <div>
           <p className="font-semibold text-ink-900 mb-2">{t('coach.availability.packages')}</p>

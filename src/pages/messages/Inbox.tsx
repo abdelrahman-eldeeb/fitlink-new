@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { MessageSquare } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
-import { Card } from '../../components/Card'
+import { Initials } from '../../components/CoachUI'
 import { EmptyState } from '../../components/EmptyState'
 import { ErrorBanner } from '../../components/Spinner'
 import { SkeletonList } from '../../components/Skeleton'
@@ -69,45 +69,47 @@ export function MessagesInbox() {
               ? { label: t('client.profile.myPackages.title'), to: '/client/packages' }
               : { label: t('messages.toPackages'), to: '/coach/packages' }} />
         ) : (
-          <div className="space-y-2">
+          <ul>
             {items.map(c => {
               const other = c.myRole === 'CLIENT' ? c.coachName : c.clientName
               const when = c.lastMessageAt ?? c.createdAt
               const unread = c.unreadCount > 0
               return (
-                <Link key={c.id} to={`${area}/messages/${c.id}`} className="block">
-                  <Card className={`hover:shadow-card-md transition-shadow ${unread ? 'border-border-brand-subtle bg-surface-tint-1' : ''}`}>
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className={`truncate ${unread ? 'font-bold' : 'font-semibold'} text-ink-900`}>{other}</p>
-                        <p className="text-xs text-brand truncate">{c.packageName}</p>
-                        <p className={`text-sm mt-1 truncate [unicode-bidi:plaintext] ${unread ? 'text-ink-900' : 'text-ink-500'}`}>
+                <li key={c.id} className="border-b border-ink-100 last:border-0">
+                  <Link to={`${area}/messages/${c.id}`}
+                    className="flex items-start gap-3 py-3.5 active:opacity-70 transition-opacity">
+                    <Initials name={other} size={44} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <p className={`truncate text-[15px] text-ink-900 ${unread ? 'font-bold' : 'font-semibold'}`}>{other}</p>
+                        <span className={`text-[11px] whitespace-nowrap shrink-0 ${unread ? 'text-brand font-semibold' : 'text-ink-500'}`}>
+                          {fmt.date(when, { month: 'short', day: 'numeric' })}
+                        </span>
+                      </div>
+                      <p className="text-xs text-brand font-medium truncate">{c.packageName}</p>
+                      <div className="flex items-center justify-between gap-3 mt-0.5">
+                        <p className={`text-sm truncate [unicode-bidi:plaintext] ${unread ? 'text-ink-900 font-medium' : 'text-ink-500'}`}>
                           {c.lastMessagePreview
                             ? (c.lastMessageMine ? t('messages.youPrefix', { text: c.lastMessagePreview }) : c.lastMessagePreview)
                             : t('messages.noMessagesYet')}
                         </p>
-                      </div>
-                      <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-                        <span className="text-[11px] text-ink-400 whitespace-nowrap">
-                          {fmt.date(when, { month: 'short', day: 'numeric' })}
-                        </span>
                         {unread && (
                           <span className="min-w-[20px] h-5 px-1.5 rounded-pill bg-brand-fill text-on-fill
-                                           text-[11px] font-bold flex items-center justify-center"
+                                           text-[11px] font-bold flex items-center justify-center shrink-0"
                             aria-label={t('messages.unreadCount', { count: c.unreadCount })}>
                             {c.unreadCount}
                           </span>
                         )}
                       </div>
+                      {!c.canSend && (
+                        <p className="text-[11px] text-ink-500 mt-1">{t('messages.readOnly')}</p>
+                      )}
                     </div>
-                    {!c.canSend && (
-                      <p className="text-[11px] text-ink-500 mt-1.5">{t('messages.readOnly')}</p>
-                    )}
-                  </Card>
-                </Link>
+                  </Link>
+                </li>
               )
             })}
-          </div>
+          </ul>
         )}
       </div>
     </div>

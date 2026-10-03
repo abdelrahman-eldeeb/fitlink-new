@@ -8,7 +8,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)
-        window?.rootViewController = CAPBridgeViewController()
+        // FitLink's subclass, not CAPBridgeViewController: it registers the
+        // app's local plugins (Apple Health steps). This, not Main.storyboard,
+        // is what creates the web view controller.
+        window?.rootViewController = FitLinkBridgeViewController()
         window?.makeKeyAndVisible()
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)

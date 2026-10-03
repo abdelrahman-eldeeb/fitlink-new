@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
 import { Hourglass, Bell, BadgePercent, CalendarClock, Dumbbell, Users } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Dialog } from '../../components/Dialog'
-import { Button, buttonClass } from '../../components/Button'
+import { Button } from '../../components/Button'
 import { ErrorBanner } from '../../components/Spinner'
 import { SkeletonList } from '../../components/Skeleton'
 import { useToast } from '../../components/Toast'
@@ -41,7 +41,8 @@ function Countdown({ expiresAt }: { expiresAt: string }) {
   )
 }
 
-export function ClientWaitlist() {
+/** `embedded`: drawn as the Waitlist tab of My Bookings, which owns the header. */
+export function ClientWaitlist({ embedded = false }: { embedded?: boolean } = {}) {
   const { t: tr } = useTranslation()
   const fmt = useFormat()
   const { profileId } = useAuth()
@@ -149,8 +150,8 @@ export function ClientWaitlist() {
   // shape loads, instead of blanking to a centred spinner.
   if (loading) return (
     <div>
-      <TopHeader title={tr('client.profile.waitlist.title')} subtitle={tr('client.profile.waitlist.subtitle')} />
-      <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
+      {!embedded && <TopHeader title={tr('client.profile.waitlist.title')} subtitle={tr('client.profile.waitlist.subtitle')} />}
+      <div className={embedded ? 'pt-1' : 'px-5 pt-1'}><SkeletonList rows={4} /></div>
     </div>
   )
 
@@ -165,9 +166,9 @@ export function ClientWaitlist() {
 
   return (
     <div>
-      <TopHeader title={tr('client.profile.waitlist.title')} subtitle={tr('client.profile.waitlist.subtitle')} />
+      {!embedded && <TopHeader title={tr('client.profile.waitlist.title')} subtitle={tr('client.profile.waitlist.subtitle')} />}
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); load() }} />}
-      <div className="px-5 space-y-6 pb-8">
+      <div className={`${embedded ? '' : 'px-5 '}space-y-6 pb-8`}>
         {error && (
           <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3">
             {error}
@@ -268,9 +269,6 @@ export function ClientWaitlist() {
               <CalendarClock className="w-7 h-7 text-brand mx-auto" aria-hidden />
               <p className="font-bold text-ink-900 mt-3">{tr('client.waitlist.empty')}</p>
               <p className="text-sm text-ink-500 mt-1">{tr('client.waitlist.emptyHint')}</p>
-              <Link to="/client/explore?tab=gyms" className={buttonClass({ fullWidth: true, className: 'mt-5 inline-flex items-center justify-center' })}>
-                {tr('client.memberships.browseGyms')}
-              </Link>
             </div>
           ) : (
             <ul className="rounded-[22px] border border-ink-100 shadow-card divide-y divide-ink-100 overflow-hidden">

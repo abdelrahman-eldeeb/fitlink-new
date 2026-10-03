@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
 import {
-  Activity, Bandage, Check, ChevronDown, ChevronRight, CircleCheck, Footprints, Gauge, NotebookPen,
+  Activity, Apple, Bandage, Check, ChevronDown, ChevronRight, CircleCheck, Footprints, NotebookPen,
   Paperclip, Plus, Ruler, Scale, Stethoscope, TrendingDown, TrendingUp, X,
 } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
@@ -305,7 +305,6 @@ export function ClientHealth() {
   }
   const headerAction =
     view === 'weight' ? <HeaderAdd label={t('trainee.progress.log')} onClick={() => open('log')} />
-    : view === 'notes' ? <HeaderAdd label={t('trainee.notes.add')} onClick={() => setAddNoteOpen(true)} />
     : undefined
 
   const filteredNotes = noteFilter === 'ALL' ? notes : notes.filter(n => n.noteType === noteFilter)
@@ -328,13 +327,25 @@ export function ClientHealth() {
             </div>
 
             <SectionBody section={metricsSection} skeleton={<div className="px-5 pt-5"><SkeletonRows rows={1} /></div>}>
+              {/* One door for weight: the empty card opens the log form, which
+                  lands on the history once saved; the filled card opens that
+                  history (chart + every entry, with Log in its header). The
+                  separate "Log today's progress" and "Weight Logs" rows went
+                  2026-10-02 as duplicates of this. */}
               {latestMetric ? (
-                <dl className="mx-5 mt-5 grid grid-cols-3 rounded-2xl bg-surface-tint-1 divide-x divide-[var(--color-border-brand-subtle)] rtl:divide-x-reverse">
+                <button type="button" onClick={() => open('weight')}
+                  className="mx-5 mt-5 w-[calc(100%-40px)] block text-start active:opacity-70">
+                <dl className="grid grid-cols-3 rounded-2xl bg-surface-tint-1 divide-x divide-[var(--color-border-brand-subtle)] rtl:divide-x-reverse">
                   <Stat label={t('trainee.progress.weight')} value={`${kg1(latestMetric.weightKg)} kg`}
                     note={overallChange != null && overallChange !== 0 ? <Delta kg={overallChange} /> : null} />
                   <Stat label={t('trainee.progress.height')} value={`${latestMetric.heightCm} cm`} />
                   <Stat label={t('trainee.progress.activity')} value={activityLabel(latestMetric.activityLevel) ?? '—'} small />
                 </dl>
+                <span className="mt-1.5 flex items-center justify-end gap-0.5 text-xs font-semibold text-brand">
+                  {t('client.health.weightLogs')}
+                  <ChevronRight className="w-3.5 h-3.5 rtl-mirror" aria-hidden />
+                </span>
+                </button>
               ) : (
                 <button type="button" onClick={() => open('log')}
                   className="mx-5 mt-5 w-[calc(100%-40px)] text-start rounded-2xl bg-surface-tint-1 p-5 flex items-center gap-4">
@@ -358,19 +369,6 @@ export function ClientHealth() {
             </div>
 
             <ul className="mx-5 mt-6">
-              <HubRow icon={Gauge} title={t('trainee.progress.logTitle')} sub={t('trainee.progress.logSub')}
-                onClick={() => open('log')} />
-              <HubRow icon={Scale} title={t('client.health.weightLogs')} onClick={() => open('weight')}
-                sub={latestMetric
-                  ? <>
-                      <bdi dir="ltr" className="font-semibold text-ink-900">{kg1(latestMetric.weightKg)} kg</bdi>
-                      {overallChange != null && overallChange !== 0 && firstMetric && <>
-                        {' · '}<Delta kg={overallChange} />{' '}
-                        {t('trainee.progress.since', { date: fmt.date(firstMetric.recordedAt, { month: 'short', day: 'numeric' }) })}
-                      </>}
-                    </>
-                  : t('trainee.progress.weightEmpty')}
-                trailing={chronological.length >= 2 ? <Sparkline values={chronological.slice(-8).map(m => m.weightKg)} /> : undefined} />
               <HubRow icon={NotebookPen} title={t('trainee.notes.title')} onClick={() => open('notes')}
                 sub={notes[0]
                   ? <span dir="auto" className="line-clamp-1 text-start">{notes[0].description}</span>
@@ -381,6 +379,10 @@ export function ClientHealth() {
                   : t('trainee.workouts.counts', { upcoming: upcomingPlans.length, completed: completedLogs.length })} />
               <HubRow icon={Footprints} title={t('client.healthSteps.title')} sub={t('trainee.steps.hubSub')}
                 onClick={() => open('steps')} />
+              {/* My diet moved here from the Profile menu. A screen of its own
+                  (its plans / groceries views), so this row navigates to it. */}
+              <HubRow icon={Apple} title={t('client.profile.diet.title')} sub={t('client.profile.diet.subtitle')}
+                onClick={() => navigate('/client/diet')} />
             </ul>
 
             {/* My Runs. Last because it renders nothing at all on a deployment
@@ -578,6 +580,11 @@ export function ClientHealth() {
                     })}
                   </ol>
                   {filteredNotes.length === 0 && <p className="text-sm text-ink-500 py-6 text-center">{t('trainee.notes.noneOfType')}</p>}
+                  {/* In the page, as in the empty state — the header "+ Add"
+                      that used to sit top right went 2026-10-02. */}
+                  <Button variant="outline" fullWidth className="mt-5 h-11" onClick={() => setAddNoteOpen(true)}>
+                    {t('client.health.addANote')}
+                  </Button>
                 </>
               )}
             </SectionBody>
@@ -659,7 +666,7 @@ export function ClientHealth() {
           </div>
         )}
 
-        {/* ── Health & Steps ──────────────────────────────────────────────── */}
+        {/* ── My steps ──────────────────────────────────────────────── */}
         {view === 'steps' && <div className="px-5 pb-8"><HealthSteps embedded /></div>}
       </div>
 
@@ -872,18 +879,6 @@ function HubRow({ icon: Icon, title, sub, trailing, onClick }: {
         <ChevronRight className="w-4 h-4 text-ink-500 shrink-0 rtl-mirror" aria-hidden />
       </button>
     </li>
-  )
-}
-
-function Sparkline({ values }: { values: number[] }) {
-  const w = 56, h = 24
-  const min = Math.min(...values), max = Math.max(...values)
-  const span = max - min || 1
-  const pts = values.map((v, i) => `${(i / (values.length - 1)) * w},${h - 3 - ((v - min) / span) * (h - 6)}`)
-  return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="shrink-0" aria-hidden>
-      <polyline points={pts.join(' ')} fill="none" stroke="var(--color-brand)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-    </svg>
   )
 }
 

@@ -1,9 +1,9 @@
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { CoachJobBoard } from './JobBoard'
 import { CoachInvitations } from './Invitations'
+import { StatusTabs } from '../../components/CoachUI'
 
 type Tab = 'jobs' | 'invites'
 
@@ -20,10 +20,12 @@ type Tab = 'jobs' | 'invites'
 export function CoachHiring() {
   const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [tab, setTab] = useState<Tab>(searchParams.get('tab') === 'invites' ? 'invites' : 'jobs')
+  // Read from the URL on every render, not copied into state once: the
+  // invitations' empty state links to /coach/hiring, which must land on the
+  // positions half even though this screen is already mounted.
+  const tab: Tab = searchParams.get('tab') === 'invites' ? 'invites' : 'jobs'
 
   function selectTab(next: Tab) {
-    setTab(next)
     // Kept in the URL so returning from a position detail lands on the same
     // half the coach left from.
     setSearchParams(next === 'invites' ? { tab: 'invites' } : {}, { replace: true })
@@ -33,20 +35,11 @@ export function CoachHiring() {
     <div>
       <TopHeader title={t('nav.hiring')} subtitle={t('coach.hiring.subtitle')} showBack={false} />
 
-      <div className="px-5">
-        <div className="flex bg-ink-100 rounded-pill p-1">
-          {([['jobs', 'coach.hiring.tab.jobs'], ['invites', 'coach.hiring.tab.invites']] as const).map(([key, labelKey]) => (
-            <button
-              key={key}
-              onClick={() => selectTab(key)}
-              className={`flex-1 h-11 rounded-pill text-sm font-semibold transition-colors ${
-                tab === key ? 'bg-brand-fill text-on-fill' : 'text-ink-700'
-              }`}
-            >
-              {t(labelKey)}
-            </button>
-          ))}
-        </div>
+      <div className="px-5 mb-4">
+        <StatusTabs<Tab> value={tab} onChange={selectTab} options={[
+          { value: 'jobs', label: t('coach.hiring.tab.jobs') },
+          { value: 'invites', label: t('coach.hiring.tab.invites') },
+        ]} />
       </div>
 
       {tab === 'jobs' ? <CoachJobBoard embedded /> : <CoachInvitations embedded />}

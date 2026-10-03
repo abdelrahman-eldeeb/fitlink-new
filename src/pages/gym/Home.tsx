@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { CalendarPlus, Plus, ScanLine } from 'lucide-react'
+import { CalendarPlus, ChevronRight, Plus, QrCode } from 'lucide-react'
 import { NotificationBell } from '../../components/NotificationBell'
 import { FLLogo } from '../../components/Logo'
 import { HomeBanners } from '../../components/HomeBanners'
@@ -11,11 +11,14 @@ import { useSection } from '../../lib/useSection'
 import { gymsApi } from '../../api/gyms'
 import { schedulesApi } from '../../api/schedules'
 import { membershipsApi } from '../../api/memberships'
-import { Card } from '../../components/Card'
 import { StatusBadge } from '../../components/Badge'
 import { SectionBody } from '../../components/SectionBody'
-import { SkeletonList, SkeletonStats } from '../../components/Skeleton'
-import { ChevronRightIcon } from '../../components/Icons'
+import { Skeleton, SkeletonList } from '../../components/Skeleton'
+import { Segmented } from '../../components/Segmented'
+import { VenueImage } from '../../components/VenueImage'
+import {
+  DONUT_COLORS, PeriodSelect, RevenueDonut, Sheet, TodayStat, compact,
+} from '../../components/CoachUI'
 import type {
   ClassScheduleResponse,
   GymAttendanceChurnResponse,
@@ -26,77 +29,15 @@ import type {
   ReportPeriod,
 } from '../../types'
 
-const DASHBOARD_PERIODS: ReportPeriod[] = ['DAY', 'WEEK', 'MONTH']
-
-function periodLabel(p: ReportPeriod) {
-  return `period.${p}`
-}
-
-function windowLabel(p: ReportPeriod) {
-  return `period.label.${p}`
-}
-
-/** Whole pounds — piastres are noise at a glance, and the Revenue page has the
- *  exact figure. */
-/** Day/Week/Month, sized to sit on a section heading's own line. Only Revenue
- *  and Attendance are period questions; classes and memberships are not. */
-function PeriodPills({
-  value, onChange,
-}: { value: ReportPeriod; onChange: (p: ReportPeriod) => void }) {
-  const { t } = useTranslation()
-  return (
-    <div className="flex gap-1">
-      {DASHBOARD_PERIODS.map(p => (
-        <button key={p} onClick={() => onChange(p)}
-          className={`px-2.5 h-8 rounded-pill text-xs font-medium border ${
-            value === p ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
-          }`}>
-          {t(periodLabel(p))}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-function SectionHeading({ title, children }: { title: string; children?: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between mb-3 min-h-8">
-      <p className="font-bold text-ink-900">{title}</p>
-      {children}
-    </div>
-  )
-}
-
-/** Full-width link styled as a secondary button — the "open the whole page"
- *  action under a section that only shows a slice of it. */
-function CtaLink({ to, children }: { to: string; children: React.ReactNode }) {
-  return (
-    <Link to={to}
-      className="w-full h-11 mt-3 rounded-pill border border-border-brand text-brand text-sm
-                 font-semibold flex items-center justify-center gap-2">
-      {children}
-    </Link>
-  )
-}
-
-function MiniStat({ value, label }: { value: string; label: string }) {
-  return (
-    <Card className="text-center py-4">
-      <p className="text-xl font-bold text-ink-900">{value}</p>
-      <p className="text-xs text-ink-500 mt-1">{label}</p>
-    </Card>
-  )
-}
-
 /**
- * The gym dashboard: revenue, attendance, classes and memberships, each its own
- * section rather than a tile in a grid.
+ * The gym dashboard (2026-10-03 redesign, same design language as the coach
+ * Home): who the gym is, the scan action, today at a glance, then revenue,
+ * attendance, classes and memberships — each a section of rows and inline
+ * figures rather than a card.
  *
- * A grid of four equal buttons made every number equally important and none of
- * them actionable. These read top to bottom instead: revenue and attendance
- * answer "how are we doing" over a chosen window, classes and memberships
- * answer "is there anything to set up" — and when the answer is nothing yet,
- * the section is the place to create the first one.
+ * Revenue shows the total and the ring; the parts are one tap away, the same
+ * rule as the coach dashboard. There is no "vs last month" figure: the API has
+ * no previous-period number, and an invented one would mislead.
  */
 export function GymHome() {
   const { t } = useTranslation()
@@ -104,6 +45,7 @@ export function GymHome() {
   const { profileId } = useAuth()
   const [revenuePeriod, setRevenuePeriod] = useState<ReportPeriod>('MONTH')
   const [attendancePeriod, setAttendancePeriod] = useState<ReportPeriod>('MONTH')
+  const [revenueOpen, setRevenueOpen] = useState(false)
 
   const gymSection = useSection(
     () => (profileId ? gymsApi.getById(profileId) : null),
@@ -112,6 +54,11 @@ export function GymHome() {
   const revenueSection = useSection(
     () => (profileId ? gymsApi.getRevenue(profileId, revenuePeriod) : null),
     [profileId, revenuePeriod], null as GymRevenueResponse | null, t('coach.home.revenueFailed'),
+  )
+  // Today's figure for the overview strip, independent of the period picked below.
+  const todaySection = useSection(
+    () => (profileId ? gymsApi.getRevenue(profileId, 'DAY') : null),
+    [profileId], null as GymRevenueResponse | null, t('coach.home.revenueFailed'),
   )
   const attendanceSection = useSection(
     () => (profileId ? gymsApi.getAttendanceChurn(profileId, attendancePeriod) : null),
@@ -140,6 +87,8 @@ export function GymHome() {
   const attendance = attendanceSection.data
   // A deactivated class isn't upcoming as far as the gym is concerned.
   const upcomingClasses = classesSection.data.filter(c => c.isActive !== false)
+  const today = new Date().toDateString()
+  const classesToday = upcomingClasses.filter(c => new Date(`${c.classDate}T00:00`).toDateString() === today)
   const { tiers, purchases } = membershipsSection.data
   const activeTiers = tiers.filter(t => t.isActive)
   const activeMemberships = purchases.filter(p => new Date(p.expiresAt).getTime() > Date.now())
@@ -147,210 +96,323 @@ export function GymHome() {
   if (gymSection.loading) return <div className="px-5 pt-6"><SkeletonList rows={3} /></div>
 
   return (
-    <div className="pb-4">
-      {/* Same top bar the client's Home has. The inbox is keyed by user id, not
-          role, so class-registration, dispute and penalty messages were already
-          landing in the manager's — there was just nowhere to read them. */}
-      <div className="flex items-center justify-between px-5 pt-6 pb-2">
-        <FLLogo size={32} />
+    <div className="pb-6">
+      {/* Same top bar the client's and coach's Home have. */}
+      <div className="flex items-center justify-between px-5 pt-6">
+        <FLLogo size={30} />
         <NotificationBell />
       </div>
 
-      <div className="px-5 mt-3 pb-2">
-        <p className="text-sm text-ink-500">{t('gym.home.title')}</p>
-        <div className="flex items-center gap-2 mt-1">
-          <h1 className="text-xl font-bold text-ink-900">{gym?.businessName}</h1>
-          {gym && <StatusBadge status={gym.approvalStatus} />}
-        </div>
-      </div>
+      {/* Identity — the gym as clients see it; the line opens its profile. */}
+      {gym && (
+        <Link to="/gym/profile" className="mx-5 mt-5 flex items-center gap-3.5 active:opacity-70 transition-opacity">
+          <VenueImage name={gym.businessName} image={gym.coverImage} aspect="1/1" rounded="rounded-2xl"
+            className="w-14 h-14 shrink-0" />
+          <span className="flex-1 min-w-0">
+            <span className="block text-xl font-bold text-ink-900 leading-tight line-clamp-2 break-words">{gym.businessName}</span>
+            <span className="mt-1 block"><StatusBadge status={gym.approvalStatus} /></span>
+          </span>
+          <ChevronRight className="w-4 h-4 text-ink-400 rtl-mirror shrink-0" aria-hidden />
+        </Link>
+      )}
 
       {gym && gym.approvalStatus !== 'APPROVED' && (
-        <div className="px-5 mt-2">
-          <Card className="border border-amber-200 !bg-amber-50">
-            <p className="text-sm font-semibold text-amber-700">{t('coach.home.awaitingApproval')}</p>
-            <p className="text-xs text-amber-700 mt-1">
-              {t('gym.home.approvalHint')}
-            </p>
-          </Card>
+        <div className="mx-5 mt-4 border-s-[3px] border-amber-500 ps-3 py-1">
+          <p className="text-sm font-semibold text-amber-700">{t('coach.home.awaitingApproval')}</p>
+          <p className="text-xs text-ink-500 mt-0.5">{t('gym.home.approvalHint')}</p>
         </div>
       )}
 
-      {/* Admin-managed promotions (Admin → Banners), gym ones only. */}
-      <HomeBanners className="mt-3" />
-
-      {/* The desk's main job, one tap from Home. */}
-      <div className="px-5 mt-3">
-        <Link to="/gym/scan">
-          <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-            <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
-              <ScanLine className="w-5 h-5 text-brand" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-semibold text-ink-900 text-sm">{t('scanner.homeTitle')}</p>
-              <p className="text-xs text-ink-500">{t('scanner.homeHint')}</p>
-            </div>
-            <ChevronRightIcon />
-          </Card>
+      {/* The desk's main job, one tap from Home — the one filled surface. */}
+      <div className="px-5 mt-5">
+        <Link to="/gym/scan"
+          className="flex items-center gap-4 rounded-[20px] bg-brand-fill text-on-fill px-4 py-4 active:opacity-90 transition-opacity">
+          <span className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0" aria-hidden>
+            <QrCode className="w-6 h-6" />
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block font-bold text-[15px]">{t('scanner.homeTitle')}</span>
+            <span className="block text-xs opacity-85 mt-0.5">{t('scanner.homeHint')}</span>
+          </span>
+          <ChevronRight className="w-5 h-5 opacity-85 rtl-mirror" aria-hidden />
         </Link>
       </div>
 
-      {/* Revenue — the headline card is itself the way into the full breakdown,
-          same as the coach dashboard's earnings card. */}
-      <div className="px-5 mt-6">
-        <SectionHeading title={t('nav.revenue')}>
-          <PeriodPills value={revenuePeriod} onChange={setRevenuePeriod} />
-        </SectionHeading>
-        <SectionBody section={revenueSection} skeleton={<SkeletonStats tiles={2} />}>
+      {/* Admin-managed promotions (Admin → Banners), gym ones only. */}
+      <HomeBanners className="mt-4" />
+
+      {/* Today — three numbers on the page, not in boxes. */}
+      <section className="px-5 mt-7" aria-labelledby="today-h">
+        <div className="flex items-baseline justify-between">
+          <h2 id="today-h" className="text-[17px] font-bold text-ink-900">{t('coach.home.todaysOverview')}</h2>
+          <p className="text-xs font-medium text-ink-500">{fmt.date(new Date(), { weekday: 'short', day: 'numeric', month: 'short' })}</p>
+        </div>
+        <dl className="mt-3 grid grid-cols-3 divide-x divide-ink-100 rtl:divide-x-reverse">
+          <TodayStat label={t('gym.home.stat.classes')} loading={classesSection.loading}
+            value={String(classesToday.length)} />
+          <TodayStat label={t('gym.home.stat.members')} loading={membershipsSection.loading}
+            value={String(activeMemberships.length)} />
+          <TodayStat label={t('coach.home.stat.revenue')} loading={todaySection.loading}
+            value={todaySection.data ? fmt.egpWhole(Number(todaySection.data.totalRevenue)) : '—'} small />
+        </dl>
+      </section>
+
+      {/* Revenue — the total and the ring. The breakdown is behind a tap. */}
+      <section className="px-5 mt-8" aria-labelledby="revenue-h">
+        <div className="flex items-center justify-between">
+          <h2 id="revenue-h" className="text-[17px] font-bold text-ink-900">{t('nav.revenue')}</h2>
+          <PeriodSelect value={revenuePeriod} onChange={setRevenuePeriod} />
+        </div>
+        <SectionBody section={revenueSection} skeleton={<Skeleton className="mt-4 h-[116px] w-full rounded-[20px]" />}>
           {revenue && (
-            <Link to="/gym/revenue" className="block">
-              <Card className="!bg-brand-fill text-on-fill">
-                <p className="text-xs font-semibold uppercase opacity-90">
-                  {t(windowLabel(revenuePeriod))}
+            <button type="button" onClick={() => setRevenueOpen(true)}
+              aria-label={t('coach.revenue.open')}
+              className="mt-3 w-full flex items-center gap-4 text-start active:opacity-80 transition-opacity">
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-medium text-ink-500">{t(`period.label.${revenuePeriod}`)}</p>
+                <p className="text-[26px] leading-tight font-bold tracking-tight text-ink-900 tabular-nums mt-0.5 break-words">
+                  <bdi>{fmt.egp(Number(revenue.totalRevenue))}</bdi>
                 </p>
-                <p className="text-3xl font-bold mt-1">
-                  {fmt.egp(Number(revenue.totalRevenue))}
+                <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand">
+                  {t('coach.revenue.breakdownCta')} <ChevronRight className="w-3.5 h-3.5 rtl-mirror" aria-hidden />
                 </p>
-                {/* No "EGP" on the parts — the headline above already carries
-                    it, and repeating it wrapped this onto a second line. */}
-                <p className="text-xs opacity-90 mt-1">
-                  {t('gym.home.membershipRevenue', { amount: Math.round(revenue.membershipRevenue) })}
-                  {' · '}
-                  {t('gym.home.classRevenue', { amount: Math.round(revenue.classRevenue) })}
-                  {' · '}
-                  {t('gym.home.breakdown')}
-                </p>
-              </Card>
-            </Link>
+              </div>
+              <RevenueDonut size={116} stroke={13} segments={gymRevenueParts(revenue).map(p => p.amount)}>
+                <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wide">EGP</span>
+                <span className="text-lg font-bold text-ink-900 tabular-nums leading-tight">
+                  {compact(Number(revenue.totalRevenue))}
+                </span>
+              </RevenueDonut>
+            </button>
           )}
         </SectionBody>
-      </div>
+      </section>
 
-      {/* Attendance — a slice of the analytics page, then the way into all of it. */}
-      <div className="px-5 mt-6">
-        <SectionHeading title={t('gym.attendance.title')}>
-          <PeriodPills value={attendancePeriod} onChange={setAttendancePeriod} />
-        </SectionHeading>
-        <SectionBody section={attendanceSection} skeleton={<SkeletonStats tiles={2} />}>
+      {/* Attendance — two figures and the top class, then the full page. */}
+      <section className="px-5 mt-8" aria-labelledby="attendance-h">
+        <div className="flex items-center justify-between">
+          <h2 id="attendance-h" className="text-[17px] font-bold text-ink-900">{t('gym.attendance.title')}</h2>
+          <PeriodSelect value={attendancePeriod} onChange={setAttendancePeriod} />
+        </div>
+        <SectionBody section={attendanceSection} skeleton={<Skeleton className="mt-4 h-16 w-full rounded-2xl" />}>
           {attendance && (
             <>
-              <div className="grid grid-cols-2 gap-3">
-                <MiniStat value={`${attendance.classAttendanceRatePercent}%`} label={t('gym.home.classAttendance')} />
-                <MiniStat value={`${attendance.retentionRatePercent}%`} label={t('gym.home.retention')} />
-              </div>
+              {/* Class attendance only (owner, 2026-10-03) — retention lives
+                  on the Attendance page behind "View attendance". */}
+              <dl className="mt-3 flex items-end justify-between gap-3">
+                <TodayStat label={t('gym.home.classAttendance')} loading={false}
+                  value={`${attendance.classAttendanceRatePercent}%`} />
+                {attendance.classPlacesBooked > 0 && (
+                  <p className="text-xs text-ink-500 text-end pb-0.5">
+                    {t('gym.home.placesAttended', {
+                      attended: attendance.classPlacesAttended, booked: attendance.classPlacesBooked,
+                    })}
+                  </p>
+                )}
+              </dl>
               {attendance.mostPopularClasses.length > 0 && (
-                <Card className="mt-3 flex justify-between items-center">
-                  <p className="text-sm text-ink-900">
-                    <span className="text-ink-400 me-2">#1</span>
+                <div className="mt-4 flex items-center justify-between gap-3 py-3 border-y border-ink-100">
+                  <p className="text-sm text-ink-900 min-w-0 truncate">
+                    <span className="text-xs font-semibold text-ink-500 me-2">{t('gym.home.topClass')}</span>
                     {attendance.mostPopularClasses[0].className}
                   </p>
-                  <span className="text-sm font-semibold text-brand">
+                  <span className="text-sm font-semibold text-brand shrink-0">
                     {t('gym.home.signups', { count: attendance.mostPopularClasses[0].registrationCount })}
                   </span>
-                </Card>
+                </div>
               )}
-              <CtaLink to="/gym/attendance">{t('gym.home.viewAttendance')}</CtaLink>
+              <SectionLink to="/gym/attendance">{t('gym.home.viewAttendance')}</SectionLink>
             </>
           )}
         </SectionBody>
-      </div>
+      </section>
 
-      {/* Classes — the next few, or the way to create the first one. */}
-      <div className="px-5 mt-6">
-        <SectionHeading title={t('nav.classes')} />
+      {/* Classes — the next few as an agenda, or the way to create the first. */}
+      <section className="px-5 mt-8" aria-labelledby="classes-h">
+        <div className="flex items-baseline justify-between">
+          <h2 id="classes-h" className="text-[17px] font-bold text-ink-900">{t('nav.classes')}</h2>
+          {upcomingClasses.length > 0 && (
+            <Link to="/gym/classes" className="text-xs font-semibold text-brand">{t('gym.home.viewAllClasses')}</Link>
+          )}
+        </div>
         <SectionBody section={classesSection} rows={2}>
           {upcomingClasses.length === 0 ? (
-            <Card className="text-center py-6">
-              <p className="text-sm font-semibold text-ink-900">{t('coach.myClasses.empty.upcoming')}</p>
-              <p className="text-xs text-ink-500 mt-1">
-                {t('gym.home.noClassesHint')}
-              </p>
-              <CtaLink to="/gym/classes">
-                <CalendarPlus className="w-4 h-4" /> {t('gym.attendance.scheduleClass')}
-              </CtaLink>
-            </Card>
+            <div className="mt-3 rounded-[20px] bg-ink-100 px-5 py-5">
+              <p className="font-bold text-ink-900">{t('coach.myClasses.empty.upcoming')}</p>
+              <p className="text-sm text-ink-500 mt-0.5">{t('gym.home.noClassesHint')}</p>
+              <Link to="/gym/classes" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand">
+                <CalendarPlus className="w-4 h-4" aria-hidden /> {t('gym.attendance.scheduleClass')}
+              </Link>
+            </div>
           ) : (
-            <>
-              <div className="space-y-2">
-                {upcomingClasses.slice(0, 3).map(c => (
-                  <Link key={c.id} to="/gym/classes" className="block">
-                    <Card className="flex justify-between items-center">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-ink-900 truncate">{c.className}</p>
-                        <p className="text-xs text-ink-500">
-                          {fmt.date(`${c.classDate}T00:00`, {
-                            weekday: 'short', month: 'short', day: 'numeric',
-                          })}
-                          {' · '}{c.startTime.slice(0, 5)}
-                        </p>
-                      </div>
-                      <span className="text-xs font-medium text-ink-500 flex-shrink-0">
+            <ol className="mt-2 divide-y divide-ink-100">
+              {upcomingClasses.slice(0, 3).map(c => (
+                <li key={c.id}>
+                  <Link to="/gym/classes" className="flex items-center gap-4 py-3 active:opacity-70">
+                    <span className="w-[68px] shrink-0">
+                      <span className="block text-sm font-bold text-ink-900 tabular-nums">{c.startTime.slice(0, 5)}</span>
+                      <span className="block text-[11px] text-ink-500">
+                        {fmt.date(`${c.classDate}T00:00`, { weekday: 'short', day: 'numeric', month: 'short' })}
+                      </span>
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-semibold text-ink-900 truncate">{c.className}</span>
+                      <span className="block text-xs text-ink-500 tabular-nums">
                         {t('gym.home.classFull', { taken: c.totalSlots - c.availableSlots, total: c.totalSlots })}
                       </span>
-                    </Card>
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-ink-300 rtl-mirror" aria-hidden />
                   </Link>
-                ))}
-              </div>
-              <CtaLink to="/gym/classes">{t('gym.home.viewAllClasses')}</CtaLink>
-            </>
+                </li>
+              ))}
+            </ol>
           )}
         </SectionBody>
-      </div>
+      </section>
 
-      {/* Memberships — tiers are the thing a gym creates; purchases are the
-          result, so the empty state points at the tier, not the sale. */}
-      <div className="px-5 mt-6">
-        <SectionHeading title={t('gym.home.memberships')} />
+      {/* Memberships — tiers are what a gym creates; purchases are the result,
+          so the empty state points at the tier, not the sale. */}
+      <section className="px-5 mt-8" aria-labelledby="members-h">
+        <div className="flex items-baseline justify-between">
+          <h2 id="members-h" className="text-[17px] font-bold text-ink-900">{t('gym.home.memberships')}</h2>
+          {tiers.length > 0 && (
+            <Link to="/gym/memberships?tab=tiers&new=1" className="text-xs font-semibold text-brand inline-flex items-center gap-1">
+              <Plus className="w-3.5 h-3.5" aria-hidden /> {t('gym.memberships.newTier')}
+            </Link>
+          )}
+        </div>
         <SectionBody section={membershipsSection} rows={2}>
           {/* "No tiers" and "every tier deactivated" are different problems:
               one needs a first tier, the other needs one put back on sale. */}
           {tiers.length === 0 ? (
-            <Card className="text-center py-6">
-              <p className="text-sm font-semibold text-ink-900">{t('gym.memberships.noTiers')}</p>
-              <p className="text-xs text-ink-500 mt-1">
-                {t('gym.home.noTiersHint')}
-              </p>
-              <CtaLink to="/gym/memberships">
-                <Plus className="w-4 h-4" /> {t('gym.memberships.newTier')}
-              </CtaLink>
-            </Card>
+            <div className="mt-3 rounded-[20px] bg-ink-100 px-5 py-5">
+              <p className="font-bold text-ink-900">{t('gym.memberships.noTiers')}</p>
+              <p className="text-sm text-ink-500 mt-0.5">{t('gym.home.noTiersHint')}</p>
+              <Link to="/gym/memberships?tab=tiers&new=1" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand">
+                <Plus className="w-4 h-4" aria-hidden /> {t('gym.memberships.newTier')}
+              </Link>
+            </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3">
-                <MiniStat value={String(activeMemberships.length)} label={t('gym.home.activeMembers')} />
-                <MiniStat value={String(activeTiers.length)} label={t('gym.home.tiersOnSale')} />
-              </div>
+              <dl className="mt-3 grid grid-cols-2 divide-x divide-ink-100 rtl:divide-x-reverse">
+                <TodayStat label={t('gym.home.activeMembers')} loading={false} value={String(activeMemberships.length)} />
+                <TodayStat label={t('gym.home.tiersOnSale')} loading={false} value={String(activeTiers.length)} />
+              </dl>
               {activeTiers.length === 0 && (
-                // !bg — Card's own bg-surface otherwise wins the cascade.
-                <Card className="mt-3 border border-amber-200 !bg-amber-50">
-                  <p className="text-xs text-amber-700">
-                    {t('gym.home.allTiersOff')}
-                  </p>
-                </Card>
+                <p className="mt-4 border-s-[3px] border-amber-500 ps-3 py-1 text-xs text-amber-700">
+                  {t('gym.home.allTiersOff')}
+                </p>
               )}
-              <Card className="mt-3 !p-0 divide-y divide-ink-100">
-                {/* `tier`, not `t` — the loop variable used to shadow the
-                    translator this row now needs. */}
+              <ul className="mt-3 divide-y divide-ink-100 border-t border-ink-100">
+                {/* `tier`, not `t` — the loop variable used to shadow the translator. */}
                 {tiers.slice(0, 3).map(tier => (
-                  <Link key={tier.id} to="/gym/memberships"
-                    className="flex items-center gap-3 px-4 py-3 active:bg-ink-100/60 transition-colors">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-ink-900 truncate">{tier.name}</p>
-                      {!tier.isActive && <p className="text-[11px] text-ink-400">{t('gym.home.offSale')}</p>}
-                    </div>
-                    <span className="text-xs text-ink-500 flex-shrink-0">
-                      {fmt.egpWhole(Math.round(Number(tier.price)))} · {t('gym.home.days', { count: tier.durationDays })}
-                    </span>
-                    <ChevronRightIcon />
-                  </Link>
+                  <li key={tier.id}>
+                    <Link to="/gym/memberships?tab=tiers" className="flex items-center gap-3 py-3 active:opacity-70">
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-sm font-semibold text-ink-900 truncate">{tier.name}</span>
+                        {!tier.isActive && <span className="block text-[11px] text-ink-500">{t('gym.home.offSale')}</span>}
+                      </span>
+                      <span className="text-xs text-ink-500 tabular-nums shrink-0">
+                        {fmt.egpWhole(Math.round(Number(tier.price)))} · {t('gym.home.days', { count: tier.durationDays })}
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-ink-300 rtl-mirror" aria-hidden />
+                    </Link>
+                  </li>
                 ))}
-              </Card>
-              <CtaLink to="/gym/memberships">
-                <Plus className="w-4 h-4" /> {t('gym.memberships.newTier')}
-              </CtaLink>
+              </ul>
             </>
           )}
         </SectionBody>
-      </div>
+      </section>
+
+      {revenueOpen && profileId && (
+        <GymRevenueSheet gymId={profileId} initialPeriod={revenuePeriod} onClose={() => setRevenueOpen(false)} />
+      )}
     </div>
+  )
+}
+
+/** "View attendance ›" — the way from a slice of a page to all of it. */
+function SectionLink({ to, children }: { to: string; children: React.ReactNode }) {
+  return (
+    <Link to={to} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand">
+      {children} <ChevronRight className="w-4 h-4 rtl-mirror" aria-hidden />
+    </Link>
+  )
+}
+
+interface RevenuePart { key: string; labelKey: string; amount: number }
+
+/** The four streams the server adds up to the total, in that order. */
+function gymRevenueParts(r: GymRevenueResponse): RevenuePart[] {
+  return [
+    { key: 'memberships', labelKey: 'gym.home.memberships', amount: Number(r.membershipRevenue) },
+    { key: 'classes', labelKey: 'nav.classes', amount: Number(r.classRevenue) },
+    { key: 'coachShare', labelKey: 'gym.revenue.coachShare', amount: Number(r.coachRevenueShare) },
+    { key: 'penalties', labelKey: 'gym.revenue.penaltyReceipts', amount: Number(r.penaltyReceipts) },
+  ]
+}
+
+/** The breakdown, one tap from the ring: same colours, now with names. */
+function GymRevenueSheet({ gymId, initialPeriod, onClose }: {
+  gymId: number
+  initialPeriod: ReportPeriod
+  onClose: () => void
+}) {
+  const { t } = useTranslation()
+  const fmt = useFormat()
+  const [period, setPeriod] = useState<ReportPeriod>(initialPeriod)
+  const section = useSection(
+    () => gymsApi.getRevenue(gymId, period),
+    [gymId, period], null as GymRevenueResponse | null, t('coach.home.revenueFailed'),
+  )
+  const r = section.data
+  const parts = r ? gymRevenueParts(r) : []
+  const total = r ? Number(r.totalRevenue) : 0
+  // The ring skips empty parts, so a part's colour is its place among the
+  // non-empty ones; an empty part gets a hollow dot.
+  let colourIndex = -1
+  return (
+    <Sheet label={t('nav.revenue')} onClose={onClose}>
+      <h2 className="text-lg font-bold text-ink-900">{t('nav.revenue')}</h2>
+      <div className="mt-3">
+        <Segmented value={period} onChange={v => setPeriod(v as ReportPeriod)}
+          options={(['DAY', 'WEEK', 'MONTH'] as ReportPeriod[]).map(p => ({ value: p, label: t(`period.label.${p}`) }))} />
+      </div>
+      <SectionBody section={section} skeleton={<Skeleton className="mt-5 h-40 w-full rounded-2xl" />}>
+        {r && (
+          <div className="mt-5 flex items-center gap-5 fl-fade-in" key={period}>
+            <RevenueDonut segments={parts.map(p => p.amount)} size={120} stroke={13}>
+              <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wide">EGP</span>
+              <span className="text-base font-bold text-ink-900 tabular-nums">{compact(total)}</span>
+            </RevenueDonut>
+            <ul className="flex-1 min-w-0 space-y-3">
+              {parts.map(p => {
+                const filled = p.amount > 0
+                if (filled) colourIndex++
+                return (
+                  <li key={p.key} className="flex items-start gap-2.5">
+                    <span aria-hidden className={`mt-1.5 w-2.5 h-2.5 rounded-full shrink-0 ${filled ? '' : 'border border-ink-300'}`}
+                      style={filled ? { background: DONUT_COLORS[colourIndex % DONUT_COLORS.length] } : undefined} />
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-semibold text-ink-900">{t(p.labelKey)}</span>
+                      <span className="block text-xs text-ink-500 tabular-nums">
+                        <bdi>{fmt.egp(p.amount)}</bdi>
+                        {total > 0 && ` · ${Math.round((p.amount / total) * 100)}%`}
+                      </span>
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )}
+        {r && total === 0 && <p className="text-xs text-ink-500 mt-4">{t('coach.revenue.nothingYet')}</p>}
+      </SectionBody>
+      <Link to="/gym/revenue"
+        className="mt-5 h-12 w-full rounded-2xl border border-ink-100 flex items-center justify-center gap-1 text-sm font-semibold text-brand">
+        {t('gym.home.fullRevenueReport')} <ChevronRight className="w-4 h-4 rtl-mirror" aria-hidden />
+      </Link>
+    </Sheet>
   )
 }

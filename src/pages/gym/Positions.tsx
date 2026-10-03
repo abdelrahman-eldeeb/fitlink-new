@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Briefcase, Phone } from 'lucide-react'
+import { Briefcase, ChevronDown, MoreHorizontal, Phone, Plus, XCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
-import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TextField, TextArea, SelectField } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
@@ -11,7 +10,7 @@ import { EmptyState } from '../../components/EmptyState'
 import { Badge, statusTone, StatusBadge } from '../../components/Badge'
 import { PromptModal } from '../../components/PromptModal'
 import { ConfirmModal } from '../../components/ConfirmModal'
-import { CollapsibleSection } from '../../components/CollapsibleSection'
+import { SectionLabel, Sheet, SheetAction, Stepper } from '../../components/CoachUI'
 import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { gymsApi } from '../../api/gyms'
@@ -54,6 +53,7 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
   // goes through a confirmation rather than firing on the first click.
   const [closingPosition, setClosingPosition] = useState<GymPositionResponse | null>(null)
   const [closing, setClosing] = useState(false)
+  const [menuFor, setMenuFor] = useState<GymPositionResponse | null>(null)
 
   function load() {
     if (!profileId) return
@@ -78,6 +78,7 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
         requiredCount: Number(requiredCount) || 1,
       })
       showToast(t('gym.positions.posted'))
+      setPostOpen(false)
       setTitle('')
       setDescription('')
       setRequiredCount('1')
@@ -188,72 +189,83 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
       <div className="px-5 space-y-4 pb-6 pt-4">
         {error && <ErrorBanner message={error} />}
 
-        <CollapsibleSection title={t('gym.positions.postTitle')}
-          open={postOpen} onOpenChange={setPostOpen}>
-          <form onSubmit={handleCreate} className="space-y-3 pt-3">
-            <TextField label={t('gym.positions.jobTitle')} required value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('gym.positions.jobTitlePlaceholder')} />
-            <SelectField label={t('gym.positions.specialtyOptional')} value={specialtyId} onChange={(e) => setSpecialtyId(e.target.value ? Number(e.target.value) : '')}>
-              <option value="">{t('gym.browseCoaches.anySpecialty')}</option>
-              {specialties.map((s) => (
-                <option key={s.id} value={s.id}>{s.name}</option>
-              ))}
-            </SelectField>
-            <TextField
-              label={t('gym.positions.coachesNeeded')}
-              type="number"
-              min={1}
-              value={requiredCount}
-              onChange={(e) => setRequiredCount(e.target.value)}
-            />
-            <TextArea label={t('gym.memberships.description')} value={description} onChange={(e) => setDescription(e.target.value)} />
-            <Button type="submit" fullWidth loading={submitting}>
-              {submitting ? t('gym.positions.posting') : t('gym.positions.post')}
-            </Button>
-          </form>
-        </CollapsibleSection>
+        {/* Posting is occasional; the positions below are the daily view, so
+            the form folds into one row until it is wanted. */}
+        <section className="border-y border-ink-100">
+          <button type="button" onClick={() => setPostOpen(o => !o)} aria-expanded={postOpen}
+            className="w-full flex items-center gap-3 py-3.5 text-start">
+            <Plus className="w-5 h-5 text-brand shrink-0" aria-hidden />
+            <span className="flex-1 text-[15px] font-semibold text-ink-900">{t('gym.positions.postTitle')}</span>
+            <ChevronDown className={`w-4 h-4 text-ink-500 transition-transform ${postOpen ? 'rotate-180' : ''}`} aria-hidden />
+          </button>
+          {postOpen && (
+            <form onSubmit={handleCreate} className="space-y-4 pb-5 fl-fade-in">
+              <TextField label={t('gym.positions.jobTitle')} required value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('gym.positions.jobTitlePlaceholder')} />
+              <SelectField label={t('gym.positions.specialtyOptional')} value={specialtyId} onChange={(e) => setSpecialtyId(e.target.value ? Number(e.target.value) : '')}>
+                <option value="">{t('gym.browseCoaches.anySpecialty')}</option>
+                {specialties.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </SelectField>
+              <div>
+                <span className="text-sm font-medium text-ink-700 mb-1.5 block">{t('gym.positions.coachesNeeded')}</span>
+                <Stepper label={t('gym.positions.coachesNeeded')} value={Number(requiredCount) || 1} min={1} max={50}
+                  onChange={n => setRequiredCount(String(n))} />
+              </div>
+              <TextArea label={t('gym.memberships.description')} value={description} onChange={(e) => setDescription(e.target.value)} />
+              <Button type="submit" fullWidth loading={submitting}>
+                {submitting ? t('gym.positions.posting') : t('gym.positions.post')}
+              </Button>
+            </form>
+          )}
+        </section>
 
-        <CollapsibleSection title={t('gym.positions.yours')}>
-          <div className="pt-3">
+        <section>
+          <SectionLabel className="mb-0">{t('gym.positions.yours')}</SectionLabel>
           {positions.length === 0 ? (
             <EmptyState icon={<Briefcase className="w-6 h-6 text-brand" />}
               title={t('gym.positions.empty')}
               description={t('gym.positions.emptyHint')}
               action={{ label: t('gym.positions.postTitle'), onClick: () => setPostOpen(true) }} />
           ) : (
-            <div className="space-y-2">
+            <ul>
               {positions.map((p) => {
                 const positionInvites = invitations.filter((i) => i.positionId === p.id)
                 return (
-                  <Card key={p.id}>
-                    <div className="flex justify-between items-start cursor-pointer" onClick={() => expand(p.id)}>
-                      <div>
-                        <p className="font-semibold text-ink-900">{p.title}</p>
-                        <p className="text-xs text-ink-500">{p.specialtyName ?? t('gym.browseCoaches.anySpecialty')}</p>
-                      </div>
-                      <Badge tone={statusTone(p.status)}>
-                        {t(`status.${p.status}`, { defaultValue: p.status })} · {p.acceptedCount}/{p.requiredCount}
-                      </Badge>
-                    </div>
-
-                    <div className="flex gap-4 mt-2">
-                      <button onClick={() => expand(p.id)}
-                        className="text-xs text-brand font-semibold">
-                        {t(expandedId === p.id ? 'gym.positions.hideApplicants' : 'gym.positions.viewApplicants')}
-                      </button>
-                      <button onClick={() => toggleInvitePanel(p.id)}
-                        className="py-2 -my-2 text-xs text-brand font-semibold">
-                        {t(invitingForPosition === p.id ? 'gym.positions.hideBrowse' : 'gym.positions.browseCoaches')}
+                  <li key={p.id} className="py-3.5 border-b border-ink-100 last:border-0">
+                    <div className="flex items-start gap-3">
+                      <button type="button" onClick={() => expand(p.id)} className="flex-1 min-w-0 text-start">
+                        <span className="flex items-center gap-2">
+                          <span className="font-semibold text-ink-900 truncate">{p.title}</span>
+                          <Badge tone={statusTone(p.status)}>{t(`status.${p.status}`, { defaultValue: p.status })}</Badge>
+                        </span>
+                        <span className="block text-xs text-ink-500 mt-0.5">
+                          {p.specialtyName ?? t('gym.browseCoaches.anySpecialty')}
+                          {' · '}
+                          <span className="tabular-nums">{t('coach.jobBoard.filled', { filled: p.acceptedCount, required: p.requiredCount })}</span>
+                        </span>
                       </button>
                       {p.status === 'OPEN' && (
-                        <button onClick={() => setClosingPosition(p)}
-                          className="py-2 -my-2 text-xs text-red-600 font-semibold">
-                          {t('gym.positions.close')}
+                        <button type="button" onClick={() => setMenuFor(p)} aria-label={t('coachUi.more')}
+                          className="w-10 h-10 -my-1.5 -me-2 shrink-0 flex items-center justify-center text-ink-500 rounded-full active:bg-ink-100">
+                          <MoreHorizontal className="w-5 h-5" aria-hidden />
                         </button>
                       )}
                     </div>
 
+                    <div className="flex gap-5 mt-1.5">
+                      <button onClick={() => expand(p.id)}
+                        className="h-8 text-sm text-brand font-semibold">
+                        {t(expandedId === p.id ? 'gym.positions.hideApplicants' : 'gym.positions.viewApplicants')}
+                      </button>
+                      <button onClick={() => toggleInvitePanel(p.id)}
+                        className="h-8 text-sm text-brand font-semibold">
+                        {t(invitingForPosition === p.id ? 'gym.positions.hideBrowse' : 'gym.positions.browseCoaches')}
+                      </button>
+                    </div>
+
                     {expandedId === p.id && (
-                      <div className="mt-3 pt-3 border-t border-ink-100 space-y-2">
+                      <div className="mt-2 ps-3 border-s-2 border-border-brand-subtle space-y-1 fl-fade-in">
                         {(applicationsByPosition[p.id] ?? []).length === 0 ? (
                           <p className="text-xs text-ink-500">{t('gym.positions.noApplications')}</p>
                         ) : (
@@ -299,18 +311,20 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
                     )}
 
                     {invitingForPosition === p.id && (
-                      <div className="mt-3 pt-3 border-t border-ink-100 space-y-3">
+                      <div className="mt-2 ps-3 border-s-2 border-border-brand-subtle space-y-3 fl-fade-in">
                         <div className="flex gap-2">
                           <input
                             value={coachSearch}
                             onChange={(e) => setCoachSearch(e.target.value)}
                             placeholder={t('gym.positions.nameOrCity')}
-                            className="flex-1 h-10 px-3 rounded-pill border border-ink-300 text-sm outline-none focus:border-border-brand"
+                            aria-label={t('gym.positions.nameOrCity')}
+                            className="flex-1 min-w-0 h-11 px-3 rounded-xl border border-ink-200 bg-surface text-base outline-none focus:border-border-brand"
                           />
                           <select
                             value={coachSpecialtyId}
                             onChange={(e) => setCoachSpecialtyId(e.target.value ? Number(e.target.value) : '')}
-                            className="h-10 px-2 rounded-pill border border-ink-300 text-sm outline-none focus:border-border-brand"
+                            aria-label={t('gym.positions.specialtyOptional')}
+                            className="h-11 max-w-[45%] px-2 rounded-xl border border-ink-200 bg-surface text-sm outline-none focus:border-border-brand"
                           >
                             <option value="">{t('gym.browseCoaches.anySpecialty')}</option>
                             {specialties.map((s) => (
@@ -322,16 +336,16 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
                         {searchingCoaches ? (
                           <p className="text-xs text-ink-500">{t('auth.register.coach.searching')}</p>
                         ) : coachResults.length > 0 ? (
-                          <div className="space-y-2">
+                          <div className="divide-y divide-ink-100">
                             {coachResults.map((c) => (
-                              <div key={c.id} className="flex items-center justify-between p-2 rounded-xl border border-ink-100">
-                                <div>
-                                  <p className="text-sm font-medium text-ink-900">{c.fullName}</p>
+                              <div key={c.id} className="flex items-center justify-between gap-3 py-2.5">
+                                <div className="min-w-0">
+                                  <p className="text-sm font-semibold text-ink-900 truncate">{c.fullName}</p>
                                   <p className="text-xs text-ink-500">{c.specialtyNames.join(t('common.listSeparator')) || t('gym.positions.general')} · {c.city}</p>
                                 </div>
                                 <button
                                   onClick={() => setInvitingCoach({ coach: c, positionId: p.id })}
-                                  className="text-xs font-semibold text-brand"
+                                  className="h-9 px-3 rounded-full border border-border-brand text-xs font-semibold text-brand shrink-0"
                                 >
                                   {t('gym.positions.invite')}
                                 </button>
@@ -357,14 +371,21 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
                         )}
                       </div>
                     )}
-                  </Card>
+                  </li>
                 )
               })}
-            </div>
+            </ul>
           )}
-          </div>
-        </CollapsibleSection>
+        </section>
       </div>
+
+      {menuFor && (
+        <Sheet label={menuFor.title} onClose={() => setMenuFor(null)}>
+          <p className="text-base font-bold text-ink-900 mb-1 truncate">{menuFor.title}</p>
+          <SheetAction danger icon={<XCircle className="w-5 h-5" />} label={t('gym.positions.close')}
+            onClick={() => { setClosingPosition(menuFor); setMenuFor(null) }} />
+        </Sheet>
+      )}
 
       <ConfirmModal
         open={closingPosition !== null}

@@ -24,7 +24,17 @@ const SWIPE_CLAIM_PX = 8
  * finger, lighting up the tab beneath it, and letting go opens that tab — the
  * swipe-across-the-tabs gesture Instagram's bar has. A plain tap still works.
  */
-export function BottomNav({ items }: { items: NavItem[] }) {
+export function BottomNav({ items, variant = 'glass' }: {
+  items: NavItem[]
+  /** 'docked' (coach, 2026-10-02): a quiet bar attached to the bottom edge, a
+   *  hairline above it and a small tinted mark behind the current icon — no
+   *  floating card, no lens. */
+  variant?: 'glass' | 'docked'
+}) {
+  return variant === 'docked' ? <DockedNav items={items} /> : <GlassNav items={items} />
+}
+
+function GlassNav({ items }: { items: NavItem[] }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -146,6 +156,40 @@ export function BottomNav({ items }: { items: NavItem[] }) {
               <span className="truncate max-w-full px-0.5">{item.labelKey ? t(item.labelKey) : item.label}</span>
             </NavLink>
           ))}
+        </div>
+      </nav>
+    </>
+  )
+}
+
+function DockedNav({ items }: { items: NavItem[] }) {
+  const { t } = useTranslation()
+  const { pathname } = useLocation()
+  const current = items.findIndex(i => pathname === i.to || pathname.startsWith(`${i.to}/`))
+  return (
+    <>
+      <div style={{ height: 'calc(62px + env(safe-area-inset-bottom))' }} />
+      <nav className="fixed inset-x-0 bottom-0 z-50 max-w-[430px] mx-auto border-t border-ink-100
+                      backdrop-blur-xl backdrop-saturate-150"
+        style={{
+          background: 'color-mix(in srgb, var(--color-surface) 88%, transparent)',
+          paddingBottom: 'env(safe-area-inset-bottom)',
+        }}>
+        <div className="flex h-[62px] px-1">
+          {items.map((item, i) => {
+            const on = i === current
+            return (
+              <NavLink key={item.to} to={item.to}
+                className={`flex-1 min-w-[44px] flex flex-col items-center justify-center gap-1 font-semibold
+                            ${items.length > 5 ? 'text-[10px]' : 'text-[11px]'} ${on ? 'text-brand' : 'text-ink-500'}`}>
+                <span className={`h-7 w-12 rounded-full flex items-center justify-center transition-colors duration-200 ${
+                  on ? 'bg-surface-tint-1' : ''}`}>
+                  {renderIcon(item.icon, on)}
+                </span>
+                <span className="truncate max-w-full px-0.5">{item.labelKey ? t(item.labelKey) : item.label}</span>
+              </NavLink>
+            )
+          })}
         </div>
       </nav>
     </>

@@ -86,8 +86,9 @@ export function ClientHome() {
   /* The passes card shows only while My passes has something on it, by that
      screen's own rule: a live session or class code (the endpoint returns live
      ones only), an unexpired membership, or a package that can be scanned —
-     those two passes are drawn on opening. A failed load just leaves the card
-     out; Profile still has the row. */
+     those two passes are drawn on opening. Since 2026-10-02 this card is the
+     only way to My passes (the Profile row is gone); a failed load leaves it
+     out until the next visit. */
   const passesSection = useSection(
     () => (user ? qrApi.mine(user.id) : null),
     [user?.id], [] as MyQrResponse[], t('client.passes.loadFailed'),

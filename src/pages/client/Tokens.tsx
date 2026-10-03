@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Coins, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
+import { CardPaymentScreen } from '../../components/CardPaymentScreen'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { ErrorBanner } from '../../components/Spinner'
@@ -22,8 +23,10 @@ import type { TokenPackage, TokenPurchase, TokenStore, TokenTransaction, TokenWa
  * The client's FitLink Tokens: the balance, the Token store, and every
  * movement in and out (phase_bu).
  *
- * Buying is gateway-first. Pressing a package starts a card checkout on the
- * server and sends the client to the card form; the card form sends them back
+ * Buying is gateway-first. Pressing Buy opens the same Visa checkout screen
+ * sessions and classes use (a history entry, so Back returns to the store);
+ * Pay there starts a card checkout on the server and sends the client to the
+ * card form; the card form sends them back
  * here with `?purchase=<id>`, and only then does the server — asking the
  * provider itself — credit the Tokens. Nothing the browser says counts, so a
  * return that arrives before the charge settles shows as pending, not as paid.
@@ -33,6 +36,9 @@ export function ClientTokens() {
   const fmt = useFormat()
   const { profileId } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  /** The package on the Visa checkout, while that step is open. */
+  const payFor = (location.state as { payFor?: TokenPackage } | null)?.payFor ?? null
   const { showToast } = useToast()
   const idempotency = useIdempotencyKey()
   const [params, setParams] = useSearchParams()
@@ -48,7 +54,6 @@ export function ClientTokens() {
   const [historyLoading, setHistoryLoading] = useState(true)
   const [historyError, setHistoryError] = useState<string | null>(null)
 
-  const [buyingId, setBuyingId] = useState<number | null>(null)
   const [buyError, setBuyError] = useState<string | null>(null)
   const [returned, setReturned] = useState<TokenPurchase | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -103,22 +108,37 @@ export function ClientTokens() {
     }
   }
 
-  async function buy(pkg: TokenPackage) {
-    if (!profileId) return
-    setBuyingId(pkg.id); setBuyError(null); setReturned(null)
-    try {
-      const checkout = await tokensApi.startPurchase(profileId, pkg.id, idempotency.next())
-      idempotency.reset()
-      // The gateway's page — or, with no gateway connected, straight back here.
-      if (checkout.redirectUrl.startsWith('/')) navigate(checkout.redirectUrl)
-      else window.location.assign(checkout.redirectUrl)
-    } catch (err) {
-      idempotency.reset()
-      setBuyError(err instanceof ApiError ? err.message : t('tokens.purchase.startFailed'))
-    } finally {
-      setBuyingId(null)
-    }
+  function buy(pkg: TokenPackage) {
+    setBuyError(null); setReturned(null)
+    navigate(location.pathname, { state: { payFor: pkg } })
   }
+
+  /* Pay on the Visa step. Errors go back to CardPaymentScreen, which shows
+     them; the key is reset either way so a retry is a fresh attempt. */
+  async function pay(pkg: TokenPackage) {
+    if (!profileId) return
+    let checkout
+    try {
+      checkout = await tokensApi.startPurchase(profileId, pkg.id, idempotency.next())
+    } finally {
+      idempotency.reset()
+    }
+    // The gateway's page — or, with no gateway connected, straight back to the
+    // store with ?purchase=<id>. Replace: Back from the store should not
+    // reopen the Visa step for a purchase already started.
+    if (checkout.redirectUrl.startsWith('/')) navigate(checkout.redirectUrl, { replace: true })
+    else window.location.assign(checkout.redirectUrl)
+  }
+
+  if (payFor) return (
+    <CardPaymentScreen
+      title={t('client.pay.title')}
+      description={t('tokens.purchase.buying')}
+      label={t('tokens.count', { count: payFor.tokens })}
+      amount={Number(payFor.priceEgp)}
+      onPay={() => pay(payFor)}
+    />
+  )
 
   const w = wallet.data
 
@@ -189,8 +209,7 @@ export function ClientTokens() {
                         {t('tokens.store.save', { amount: fmt.egp(p.valueEgp - p.priceEgp) })}
                       </p>
                     )}
-                    <Button className="mt-3 w-full h-10 text-sm" loading={buyingId === p.id}
-                      disabled={buyingId != null} onClick={() => buy(p)}>
+                    <Button className="mt-3 w-full h-10 text-sm" onClick={() => buy(p)}>
                       {t('tokens.store.buy')}
                     </Button>
                   </div>

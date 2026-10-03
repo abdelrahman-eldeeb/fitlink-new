@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Users, X, Check, ClipboardList, CalendarClock, CalendarDays } from 'lucide-react'
+import { Users, ClipboardList, CalendarClock, CalendarDays, MoreHorizontal, Star, UserMinus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
-import { Card } from '../../components/Card'
-import { Button } from '../../components/Button'
+import { ConfirmModal } from '../../components/ConfirmModal'
+import { Initials, Sheet, SheetAction } from '../../components/CoachUI'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
-import { StarRating } from '../../components/StarRating'
 import { VerifiedBadge } from '../../components/VerifiedBadge'
 import { SkeletonList } from '../../components/Skeleton'
 import { useToast } from '../../components/Toast'
@@ -36,6 +35,8 @@ export function GymMyCoaches({
   const [error, setError] = useState<string | null>(null)
   const [removingId, setRemovingId] = useState<number | null>(null)
   const [confirmingId, setConfirmingId] = useState<number | null>(null)
+  // The coach whose ⋯ menu is open.
+  const [menuFor, setMenuFor] = useState<CoachProfileResponse | null>(null)
 
   function load() {
     if (!profileId) return
@@ -81,72 +82,81 @@ export function GymMyCoaches({
             description={t('gym.myCoaches.emptyHint')}
             action={{ label: t('gym.coaches.browse'), to: '/gym/browse-coaches' }} />
         ) : (
-          <div className="space-y-2">
+          <ul>
             {coaches.map(c => (
-              <Card key={c.id}>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
+              <li key={c.id} className="py-3.5 border-b border-ink-100 last:border-0">
+                <div className="flex items-start gap-3">
+                  {c.photoImage
+                    ? <img src={c.photoImage} alt="" className="w-11 h-11 rounded-[14px] object-cover shrink-0" />
+                    : <Initials name={c.fullName} />}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5">
                       <p className="font-semibold text-ink-900 truncate">{c.fullName}</p>
                       {c.isVerifiedTopCoach && <VerifiedBadge />}
                     </div>
-                    {c.ratingCount > 0 && (
-                      <div className="flex items-center gap-1 mt-0.5">
-                        <StarRating value={c.averageRating ?? 0} size={12} />
-                        <span className="text-xs text-ink-400">({c.ratingCount})</span>
-                      </div>
-                    )}
-                    {c.specialtyNames.length > 0 && (
-                      <p className="text-xs text-ink-500 truncate">{c.specialtyNames.join(t('common.listSeparator'))}</p>
-                    )}
-                    {c.city && <p className="text-xs text-ink-400">{c.city}</p>}
-                    <div className="flex gap-3 mt-2">
-                      <button onClick={() => navigate('/gym/packages', { state: { coach: c } })}
-                        className="text-xs text-brand font-semibold inline-flex items-center gap-1">
-                        <ClipboardList className="w-3.5 h-3.5" /> {t('gym.myCoaches.generatePackage')}
-                      </button>
+                    <p className="text-xs text-ink-500 mt-0.5 flex flex-wrap items-center gap-x-2">
+                      {c.ratingCount > 0 && (
+                        <span className="inline-flex items-center gap-0.5 text-ink-700 font-semibold">
+                          <Star className="w-3 h-3 text-brand fill-current" aria-hidden />
+                          {(c.averageRating ?? 0).toFixed(1)}
+                          <span className="font-normal text-ink-500">({c.ratingCount})</span>
+                        </span>
+                      )}
+                      {c.specialtyNames.length > 0 && <span className="truncate">{c.specialtyNames.join(t('common.listSeparator'))}</span>}
+                      {c.city && <span>{c.city}</span>}
+                    </p>
+                    {/* Sessions is what the gym does with a coach most; bookings
+                        open as their own page, the way the coach sees them. */}
+                    <div className="flex flex-wrap items-center gap-x-4 mt-2">
                       <button
                         onClick={() => onManageSessions
                           ? onManageSessions(c)
-                          : navigate('/gym/coaches?tab=sessions', { state: { coach: c } })}
-                        className="text-xs text-brand font-semibold inline-flex items-center gap-1">
-                        <CalendarClock className="w-3.5 h-3.5" /> {t('gym.myCoaches.manageSessions')}
+                          : navigate('/gym/coaches?tab=sessions', { state: { coach: c, view: 'sessions' } })}
+                        className="h-8 text-sm text-brand font-semibold inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <CalendarClock className="w-4 h-4" aria-hidden /> {t('gym.myCoaches.manageSessions')}
                       </button>
-                      {/* Opens the coach's bookings as its own page, the way
-                          the coach sees them — not a panel inside Sessions,
-                          which is about slots and opening hours. */}
                       <button onClick={() => navigate(`/gym/coaches/${c.id}/bookings`)}
-                        className="text-xs text-brand font-semibold inline-flex items-center gap-1">
-                        <CalendarDays className="w-3.5 h-3.5" /> {t('nav.bookings')}
+                        className="h-8 text-sm text-ink-700 font-semibold inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <CalendarDays className="w-4 h-4 text-ink-500" aria-hidden /> {t('nav.bookings')}
+                      </button>
+                      {/* The coach's in-person packages — moved here from the
+                          Coaches Manage list (owner, 2026-10-03). */}
+                      <button onClick={() => navigate('/gym/packages', { state: { coach: c } })}
+                        className="h-8 text-sm text-ink-700 font-semibold inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <ClipboardList className="w-4 h-4 text-ink-500" aria-hidden /> {t('gym.myCoaches.packages')}
                       </button>
                     </div>
                   </div>
-
-                  {confirmingId === c.id ? (
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <Button className="h-11 px-3 text-xs" disabled={removingId === c.id}
-                        onClick={() => handleRemove(c.id)}>
-                        {removingId === c.id ? '…' : (
-                          <span className="inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> {t('common.confirm')}</span>
-                        )}
-                      </Button>
-                      <button className="p-1 -m-1 text-xs text-ink-500 font-medium" aria-label={t('common.cancel')}
-                        onClick={() => setConfirmingId(null)}>
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ) : (
-                    <button className="py-2 -my-2 text-xs text-red-600 font-semibold flex-shrink-0"
-                      onClick={() => setConfirmingId(c.id)}>
-                      {t('common.remove')}
-                    </button>
-                  )}
+                  <button type="button" onClick={() => setMenuFor(c)}
+                    aria-label={t('coachUi.more')}
+                    className="w-10 h-10 -me-2 shrink-0 flex items-center justify-center text-ink-500 rounded-full active:bg-ink-100">
+                    <MoreHorizontal className="w-5 h-5" aria-hidden />
+                  </button>
                 </div>
-              </Card>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </div>
+
+      {menuFor && (
+        <Sheet label={menuFor.fullName} onClose={() => setMenuFor(null)}>
+          <p className="text-base font-bold text-ink-900 mb-1 truncate">{menuFor.fullName}</p>
+          <SheetAction danger icon={<UserMinus className="w-5 h-5" />} label={t('common.remove')}
+            onClick={() => { setConfirmingId(menuFor.id); setMenuFor(null) }} />
+        </Sheet>
+      )}
+
+      <ConfirmModal
+        open={confirmingId !== null}
+        title={t('gym.myCoaches.removeTitle', { name: coaches.find(c => c.id === confirmingId)?.fullName ?? '' })}
+        message={t('gym.myCoaches.removeMessage')}
+        confirmLabel={t('common.remove')}
+        destructive
+        busy={removingId !== null}
+        onCancel={() => setConfirmingId(null)}
+        onConfirm={() => { if (confirmingId !== null) handleRemove(confirmingId) }}
+      />
     </div>
   )
 }

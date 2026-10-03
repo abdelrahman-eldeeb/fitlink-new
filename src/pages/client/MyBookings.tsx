@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
 import { CalendarDays, Check, Clock, Dumbbell, MapPin, Monitor, Tag, User, Users } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { ClientWaitlist } from './Waitlist'
 import { TopHeader } from '../../components/TopHeader'
 import { Dialog } from '../../components/Dialog'
 import { BookingCard, BookingCardHeader, CardAction, CardActions, DetailRow } from '../../components/BookingCard'
@@ -77,7 +78,7 @@ function classReviewEligibility(r: ClientClassRegistration, my: MyRatingsRespons
 
 // ── Filter types ──────────────────────────────────────────────────────────────
 
-type TypeTab   = 'sessions' | 'classes'
+type TypeTab   = 'sessions' | 'classes' | 'waitlist'
 type StatusTab = 'upcoming' | 'completed'
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -105,7 +106,9 @@ export function ClientMyBookings() {
   } = useMyRatings(profileId)
 
   // Filter state
-  const [typeTab,   setTypeTab]   = useState<TypeTab>('sessions')
+  // ?tab=waitlist — where the old /client/waitlist address now lands.
+  const [searchParams] = useSearchParams()
+  const [typeTab,   setTypeTab]   = useState<TypeTab>(searchParams.get('tab') === 'waitlist' ? 'waitlist' : 'sessions')
   const [statusTab, setStatusTab] = useState<StatusTab>('upcoming')
 
   // Modals
@@ -315,21 +318,22 @@ export function ClientMyBookings() {
       <TopHeader title={t('client.profile.myBookings.title')} showBack={false} />
       <div className="px-5 pb-6">
 
-        {/* Type toggle: Sessions | Classes */}
+        {/* Type toggle: Sessions | Classes | Waitlist */}
         <div className="flex gap-2 bg-ink-100 p-1 rounded-full mb-3">
           {/* `tab`, not `t` — the loop variable used to shadow the translator. */}
-          {(['sessions', 'classes'] as TypeTab[]).map(tab => (
+          {(['sessions', 'classes', 'waitlist'] as TypeTab[]).map(tab => (
             <button key={tab} onClick={() => setTypeTab(tab)}
               className={`flex-1 py-1.5 text-sm font-semibold rounded-full transition-colors ${
                 typeTab === tab ? 'bg-surface text-ink-900 shadow-sm' : 'text-ink-700'
               }`}>
-              {t(tab === 'sessions' ? 'nav.sessions' : 'nav.classes')}
+              {t(tab === 'sessions' ? 'nav.sessions' : tab === 'classes' ? 'nav.classes' : 'client.profile.waitlist.title')}
             </button>
           ))}
         </div>
 
-        {/* Status toggle: Upcoming | Completed */}
-        <div className="flex gap-2 mb-4">
+        {/* Status toggle: Upcoming | Completed — the waitlist has its own
+            Offers / Waiting split, so it goes without. */}
+        {typeTab !== 'waitlist' && <div className="flex gap-2 mb-4">
           {(['upcoming', 'completed'] as StatusTab[]).map(s => (
             <button key={s} onClick={() => setStatusTab(s)}
               className={`flex-1 h-11 rounded-pill text-xs font-medium border transition-colors ${
@@ -340,9 +344,9 @@ export function ClientMyBookings() {
               {t(`bookings.tab.${s}`)}
             </button>
           ))}
-        </div>
+        </div>}
 
-        {(typeTab === 'sessions' ? sessionsLoading : classesLoading) ? <SkeletonList rows={3} /> : typeTab === 'sessions' ? (
+        {typeTab === 'waitlist' ? <ClientWaitlist embedded /> : (typeTab === 'sessions' ? sessionsLoading : classesLoading) ? <SkeletonList rows={3} /> : typeTab === 'sessions' ? (
           filteredSessions.length === 0 ? (
             <EmptyState
               icon={<CalendarIcon active size={28} />}

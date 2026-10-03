@@ -96,7 +96,8 @@ export function GymAttendance() {
 
         {loading || !data ? <SkeletonStats tiles={4} /> : (
           <>
-            <div className="space-y-3">
+            <section>
+              <h2 className="text-[17px] font-bold text-ink-900 mb-2">{t('gym.home.classAttendance')}</h2>
               {data.classPlacesBooked === 0 ? (
                 <NothingYet text={t('gym.attendance.noClasses')} />
               ) : (
@@ -110,20 +111,9 @@ export function GymAttendance() {
                       : '')}
                 />
               )}
+            </section>
 
-              {data.membershipsExpiredInPeriod === 0 ? (
-                <NothingYet text={t('gym.attendance.noMemberships')} />
-              ) : (
-                <StatLine
-                  count={data.membershipsRenewedInPeriod}
-                  of={data.membershipsExpiredInPeriod}
-                  sentence={t('gym.attendance.renewSentence')}
-                  footnote={t('gym.attendance.didntReturn', { count: data.membershipsExpiredInPeriod - data.membershipsRenewedInPeriod })}
-                />
-              )}
-            </div>
-
-            <div>
+            <section>
               <p className="font-bold text-ink-900 mb-2">{t('gym.attendance.popularClasses')}</p>
               {data.mostPopularClasses.length === 0 ? (
                 <EmptyState icon={<Users className="w-6 h-6 text-brand" />}
@@ -142,7 +132,24 @@ export function GymAttendance() {
                   ))}
                 </div>
               )}
-            </div>
+            </section>
+
+            {/* Retention moved here from the Home summary (owner, 2026-10-03):
+                memberships that ended in the period, and how many renewed. */}
+            <section>
+              <h2 className="text-[17px] font-bold text-ink-900 mb-2">{t('gym.home.retention')}</h2>
+              {data.membershipsExpiredInPeriod === 0 ? (
+                <NothingYet text={t('gym.attendance.noMemberships')} />
+              ) : (
+                <StatLine
+                  count={data.membershipsRenewedInPeriod}
+                  of={data.membershipsExpiredInPeriod}
+                  sentence={t('gym.attendance.renewSentence')}
+                  footnote={t('gym.attendance.retentionFootnote', { percent: data.retentionRatePercent })
+                    + ` · ${t('gym.attendance.didntReturn', { count: data.membershipsExpiredInPeriod - data.membershipsRenewedInPeriod })}`}
+                />
+              )}
+            </section>
           </>
         )}
       </div>

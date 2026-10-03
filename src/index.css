@@ -24,6 +24,10 @@
   --color-brand-strong: #005558;
   --color-border-brand: #00ACB3;
   --color-border-brand-subtle: #B3F2F4;
+  /* Third segment of the coach revenue donut (after brand-fill and brand). */
+  --donut-3: #80E9ED;
+  /* Fourth segment (the gym's penalty receipts): a neutral, not another colour. */
+  --donut-4: #94A3B8;
 
   /* Button fill: white labels on a darker teal, by product decision
      (2026-09-12). The previous #00ACB3 was 2.78:1 with white text and failed
@@ -83,6 +87,8 @@
   --color-brand-strong: #4DDFEA;
   --color-border-brand: #00C4CC;
   --color-border-brand-subtle: #009099;
+  --donut-3: #4DDFEA;
+  --donut-4: #64748B;
 
   /* Same fill as light mode. White labels need the darker teal in either theme
      (#00C4CC was 2.15:1), and #007378 still clears 3:1 against the #0F172A
@@ -278,6 +284,8 @@ html[lang='ar'] body {
 .fl-fade-in  { animation: fl-fade-in 180ms ease-out both }
 .fl-pop      { animation: fl-pop 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both }
 .fl-view-in  { animation: fl-view-in 220ms ease-out both }
+/* Coach revenue donut: each segment fades in a beat after the last. */
+.fl-donut-seg { animation: fl-fade-in 420ms ease-out both }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

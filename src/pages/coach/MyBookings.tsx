@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { Calendar, Check, Clock, Phone } from 'lucide-react'
+import { Calendar, Check, Clock, Phone, UserRound } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Dialog } from '../../components/Dialog'
-import { Card } from '../../components/Card'
+import { Segmented } from '../../components/Segmented'
+import { StatusTabs } from '../../components/CoachUI'
 import { Badge } from '../../components/Badge'
 import { BookingStatusBadge } from '../../components/BookingStatusBadge'
 import { isCompletedBooking, isUpcomingBooking } from '../../lib/bookingLifecycle'
@@ -162,7 +163,7 @@ export function CoachMyBookings() {
 
   return (
     <div>
-      <TopHeader title={t('client.profile.myBookings.title')} showBack={false} />
+      <TopHeader title={t('client.profile.myBookings.title')} subtitle={t('coach.bookings.subtitle')} showBack={false} />
       <div className="px-5 mt-3 empty:hidden"><InPersonPausedNotice /></div>
       {/* Make the narrowed view obvious and easy to leave — otherwise an empty
           tab looks like the coach has no bookings at all. */}
@@ -187,15 +188,11 @@ export function CoachMyBookings() {
             an independent coach never sees the toggle at all rather than
             being offered a tab that is always empty. */}
         {isAffiliated && (
-          <div className="flex gap-2 bg-ink-100 p-1 rounded-full mb-3">
-            {(['sessions', 'classes'] as TypeTab[]).map(tab => (
-              <button key={tab} onClick={() => setTypeTab(tab)}
-                className={`flex-1 py-1.5 text-sm font-semibold rounded-full transition-colors ${
-                  typeTab === tab ? 'bg-surface text-ink-900 shadow-sm' : 'text-ink-500'
-                }`}>
-                {t(tab === 'sessions' ? 'nav.sessions' : 'nav.classes')}
-              </button>
-            ))}
+          <div className="mb-4">
+            <Segmented value={typeTab} onChange={v => setTypeTab(v as TypeTab)}
+              options={(['sessions', 'classes'] as TypeTab[]).map(tab => ({
+                value: tab, label: t(tab === 'sessions' ? 'nav.sessions' : 'nav.classes'),
+              }))} />
           </div>
         )}
 
@@ -204,20 +201,15 @@ export function CoachMyBookings() {
         {typeTab === 'classes' ? <CoachMyClasses embedded /> : (
         <>
         {/* Status toggle: Upcoming | Completed */}
-        <div className="flex gap-2 mb-4">
-          {(['upcoming', 'completed'] as StatusTab[]).map(s => (
-            /* Day resets with the tab: a day that exists among upcoming
-               sessions usually doesn't among completed ones, and carrying the
-               selection over would open the new tab on an empty list. */
-            <button key={s} onClick={() => { setStatusTab(s); setDay(ALL_DAYS) }}
-              className={`flex-1 h-11 rounded-pill text-xs font-medium border transition-colors ${
-                statusTab === s
-                  ? 'bg-brand-fill text-on-fill border-border-brand'
-                  : 'border-ink-200 text-ink-600'
-              }`}>
-              {t(`bookings.tab.${s}`)}
-            </button>
-          ))}
+        {/* Day resets with the tab: a day that exists among upcoming sessions
+            usually doesn't among completed ones. */}
+        <div className="mb-4">
+          <StatusTabs value={statusTab} onChange={v => { setStatusTab(v); setDay(ALL_DAYS) }}
+            options={(['upcoming', 'completed'] as StatusTab[]).map(v => ({
+              value: v, label: t(`bookings.tab.${v}`),
+              count: bookings.filter(b => (slotFilterId == null || b.availabilitySlotId === slotFilterId)
+                && (v === 'upcoming' ? isUpcomingBooking(b) : isCompletedBooking(b))).length,
+            }))} />
         </div>
 
         {/* Present whenever the tab holds anything, for every coach. Hiding
@@ -251,7 +243,7 @@ export function CoachMyBookings() {
             />
           )
         ) : (
-          <div className="space-y-3">
+          <ul className="divide-y divide-ink-100 -mt-1">
             {filtered.map((b) => {
               const dispute = bookingDisputes[b.id]
               /* Booked by the coach outside FitLink (phase_bq): a name and a
@@ -261,12 +253,13 @@ export function CoachMyBookings() {
                  and FitLink holds none for it. */
               const external = b.bookingSource === 'EXTERNAL'
               return (
-                <Card key={b.id}>
-                  <div className="flex justify-between items-start mb-1">
-                    <p className="font-semibold text-ink-900">
+                <li key={b.id} className="py-4">
+                  <div className="flex justify-between items-start gap-2 mb-0.5">
+                    <p className="text-[15px] font-bold text-ink-900">
                       {fmt.date(b.scheduledStart, {
                         weekday: 'short', month: 'short', day: 'numeric',
                       })}
+                      <span className="font-semibold text-ink-500"> · {fmt.time(b.scheduledStart, { hour: '2-digit', minute: '2-digit' })}</span>
                     </p>
                     <div className="flex items-center gap-1.5">
                       {external && <ExternalBadge />}
@@ -277,10 +270,6 @@ export function CoachMyBookings() {
                     </div>
                   </div>
                   <p className="text-sm text-ink-500">
-                    {fmt.time(b.scheduledStart, {
-                      hour: '2-digit', minute: '2-digit',
-                    })}
-                    {' · '}
                     {/* deliveryMode is the slot's own flag; sessionType alone
                         labelled every in-person type but the legacy IN_PERSON
                         as Online. Same rule as the client's list, so the two
@@ -300,7 +289,8 @@ export function CoachMyBookings() {
                       </span>
                     )}
                   </p>
-                  <p className="text-sm text-ink-700 mt-1">
+                  <p className="text-sm text-ink-900 font-semibold mt-1.5 flex items-center gap-1.5 flex-wrap">
+                    <UserRound className="w-4 h-4 text-ink-500" aria-hidden />
                     {b.clientFullName}
                     {/* The profile opens once the coach has run a session with
                         the client or sold them a package — an upcoming booking
@@ -320,7 +310,7 @@ export function CoachMyBookings() {
                   {b.clientPhoneNumber && (
                     <a href={`tel:${b.clientPhoneNumber}`}
                       aria-label={t('coach.bookings.callClient', { name: b.clientFullName })}
-                      className="py-1 -my-1 text-xs text-brand font-medium inline-flex items-center gap-1">
+                      className="py-1 -my-1 me-4 text-xs text-brand font-medium inline-flex items-center gap-1">
                       <Phone className="w-3.5 h-3.5" /> <span dir="ltr">{b.clientPhoneNumber}</span>
                     </a>
                   )}
@@ -424,10 +414,10 @@ export function CoachMyBookings() {
                       <Link to="/coach/scan" className="text-brand font-semibold">{t('coach.bookings.openScanner')} →</Link>
                     </p>
                   )}
-                </Card>
+                </li>
               )
             })}
-          </div>
+          </ul>
         )}
         </>
         )}

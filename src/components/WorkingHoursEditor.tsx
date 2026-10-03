@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ChevronDown, Minus, Plus } from 'lucide-react'
 import { Button } from './Button'
+import { Segmented } from './Segmented'
+import { Switch } from './CoachUI'
 import { useToast } from './Toast'
 import { ApiError } from '../api/client'
 import { workingHoursApi, type DeliveryMode, type WorkingDayEntry } from '../api/workingHours'
@@ -34,22 +37,28 @@ function emptyMode(): ModeState {
  * gives the leftover tail its own shorter slot.
  *
  * In-person and online are edited under their own tabs so a coach can work the
- * same day both ways — mornings at a gym, evenings online. They are saved
- * together because the server replaces a coach's whole schedule on every save;
- * sending only the online days would silently delete the in-person ones.
+ * same day both ways — mornings at a gym, evenings online. An independent
+ * coach saves both together: the server replaces their whole schedule.
+ *
+ * A gym-affiliated week is split between two editors. The gym owns the
+ * in-person half and the coach the online half (owner, 2026-10-03); each side
+ * sends only its own mode, and the server replaces only that mode's rows.
  */
 export function WorkingHoursEditor({
   coachProfileId,
   onlineOnly = false,
+  inPersonOnly = false,
   onSaved,
 }: {
   coachProfileId: number
   /** Gym-affiliated coaches only schedule online; the gym owns their floor time. */
   onlineOnly?: boolean
+  /** A gym sets only its coach's in-person hours; online is the coach's own. */
+  inPersonOnly?: boolean
   onSaved?: () => void
 }) {
   const { t } = useTranslation()
-  const visibleModes = onlineOnly ? (['ONLINE'] as DeliveryMode[]) : MODES
+  const visibleModes: DeliveryMode[] = onlineOnly ? ['ONLINE'] : inPersonOnly ? ['IN_PERSON'] : MODES
   const [activeMode, setActiveMode] = useState<DeliveryMode>(visibleModes[0])
   const [state, setState] = useState<Record<DeliveryMode, ModeState>>({
     IN_PERSON: emptyMode(), ONLINE: emptyMode(),
@@ -118,77 +127,91 @@ export function WorkingHoursEditor({
   }
 
   const m = state[activeMode]
+  const [openDay, setOpenDay] = useState<string | null>(null)
 
   return (
-    <div className="space-y-3 pt-3">
-      <p className="text-xs text-ink-500">
-        {t('workingHours.intro')}
-      </p>
+    <div className="space-y-5 pt-1">
+      <p className="text-sm text-ink-500">{t('workingHours.intro')}</p>
 
       {error && <p className="text-xs text-red-600">{error}</p>}
 
       {visibleModes.length > 1 && (
-        <div className="flex gap-2">
-          {visibleModes.map(mode => (
-            <button key={mode} type="button" onClick={() => setActiveMode(mode)}
-              className={`flex-1 h-10 rounded-pill text-xs font-semibold border transition-colors ${
-                activeMode === mode
-                  ? 'bg-brand-fill text-on-fill border-border-brand'
-                  : 'border-ink-300 text-ink-700'
-              }`}>
-              {t(mode === 'IN_PERSON' ? 'deliveryMode.inPerson' : 'deliveryMode.online')}
-            </button>
-          ))}
-        </div>
+        <Segmented value={activeMode} onChange={v => { setActiveMode(v as DeliveryMode); setOpenDay(null) }}
+          options={visibleModes.map(mode => ({
+            value: mode, label: t(mode === 'IN_PERSON' ? 'deliveryMode.inPerson' : 'deliveryMode.online'),
+          }))} />
       )}
 
-      <div className="flex items-center justify-between gap-3 pb-3 border-b border-ink-100">
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-ink-700">{t('workingHours.slotLength')}</p>
-          <p className="text-[11px] text-ink-400">{t('workingHours.slotLengthHint')}</p>
+      {/* How each shift is cut up — one line, two inline controls. */}
+      <div className="flex items-center gap-3 py-1">
+        <label className="flex-1 min-w-0">
+          <span className="block text-xs text-ink-500">{t('workingHours.slotLength')}</span>
+          <select value={m.slotDuration}
+            onChange={e => patchMode(activeMode, { slotDuration: e.target.value })}
+            className="mt-1 w-full h-10 px-2 rounded-xl border border-ink-100 bg-surface text-sm font-semibold text-ink-900 outline-none focus:border-border-brand">
+            {DURATIONS.map(d => <option key={d} value={d}>{t('workingHours.minutes', { count: d })}</option>)}
+          </select>
+        </label>
+        <div className="flex-1 min-w-0">
+          <span className="block text-xs text-ink-500">{t('workingHours.clientsPerSlot')}</span>
+          <div className="mt-1 flex items-center h-10 rounded-xl border border-ink-100">
+            <button type="button" aria-label={t('coachUi.decrease', { label: t('workingHours.clientsPerSlot') })}
+              disabled={Number(m.maxClients) <= 1}
+              onClick={() => patchMode(activeMode, { maxClients: String(Math.max(1, Number(m.maxClients) - 1)) })}
+              className="w-10 h-full flex items-center justify-center text-ink-700 disabled:opacity-30"><Minus className="w-4 h-4" /></button>
+            <input type="number" min={1} value={m.maxClients} aria-label={t('workingHours.clientsPerSlot')}
+              onChange={e => patchMode(activeMode, { maxClients: e.target.value })}
+              className="flex-1 min-w-0 bg-transparent text-center text-sm font-semibold text-ink-900 outline-none tabular-nums" />
+            <button type="button" aria-label={t('coachUi.increase', { label: t('workingHours.clientsPerSlot') })}
+              onClick={() => patchMode(activeMode, { maxClients: String((Number(m.maxClients) || 0) + 1) })}
+              className="w-10 h-full flex items-center justify-center text-ink-700"><Plus className="w-4 h-4" /></button>
+          </div>
         </div>
-        <select value={m.slotDuration}
-          onChange={e => patchMode(activeMode, { slotDuration: e.target.value })}
-          className="h-9 px-2 rounded-xl border border-ink-200 text-sm outline-none focus:border-border-brand">
-          {DURATIONS.map(d => <option key={d} value={d}>{t('workingHours.minutes', { count: d })}</option>)}
-        </select>
       </div>
+      <p className="text-[11px] text-ink-500 -mt-3">{t('workingHours.slotLengthHint')}</p>
 
-      <div className="flex items-center justify-between gap-3 pb-3 border-b border-ink-100">
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-ink-700">{t('workingHours.clientsPerSlot')}</p>
-          <p className="text-[11px] text-ink-400">{t('workingHours.clientsPerSlotHint')}</p>
-        </div>
-        <input type="number" min={1} value={m.maxClients}
-          onChange={e => patchMode(activeMode, { maxClients: e.target.value })}
-          className="w-16 h-9 px-2 text-center rounded-xl border border-ink-200 text-sm outline-none
-                     focus:border-border-brand" />
-      </div>
-
-      <div className="space-y-2">
+      {/* The week at a glance: switch a day on, tap it to set its hours. */}
+      <ul className="border-y border-ink-100 divide-y divide-ink-100">
         {DAYS.map(day => {
           const d = m.days[day]
+          const open = openDay === day && d.enabled
           return (
-            <div key={day} className="flex items-center gap-2">
-              <button type="button"
-                onClick={() => patchDay(activeMode, day, { enabled: !d.enabled })}
-                className={`w-16 h-11 rounded-pill text-xs font-semibold border flex-shrink-0 ${
-                  d.enabled ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-300 text-ink-500'
-                }`}>
-                {t(`weekday.short.${day}`)}
-              </button>
-              <input type="time" value={d.startTime} disabled={!d.enabled}
-                onChange={e => patchDay(activeMode, day, { startTime: e.target.value })}
-                className="flex-1 min-w-0 h-11 px-2 rounded-xl border border-ink-200 text-sm
-                           outline-none focus:border-border-brand disabled:opacity-40" />
-              <input type="time" value={d.endTime} disabled={!d.enabled}
-                onChange={e => patchDay(activeMode, day, { endTime: e.target.value })}
-                className="flex-1 min-w-0 h-11 px-2 rounded-xl border border-ink-200 text-sm
-                           outline-none focus:border-border-brand disabled:opacity-40" />
-            </div>
+            <li key={day}>
+              <div className="flex items-center gap-3 py-3">
+                <span className={`w-11 text-sm font-bold ${d.enabled ? 'text-ink-900' : 'text-ink-500'}`}>
+                  {t(`weekday.short.${day}`)}
+                </span>
+                <Switch checked={d.enabled} label={t(`weekday.short.${day}`)}
+                  onChange={on => { patchDay(activeMode, day, { enabled: on }); setOpenDay(on ? day : null) }} />
+                <button type="button" disabled={!d.enabled} onClick={() => setOpenDay(open ? null : day)}
+                  aria-expanded={open}
+                  className="flex-1 min-w-0 flex items-center justify-end gap-2 text-sm disabled:cursor-default">
+                  <span className={`tabular-nums ${d.enabled ? 'font-semibold text-ink-900' : 'text-ink-500'}`} dir="ltr">
+                    {d.enabled ? `${d.startTime} – ${d.endTime}` : t('workingHours.unavailable')}
+                  </span>
+                  {d.enabled && <ChevronDown className={`w-4 h-4 text-ink-500 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />}
+                </button>
+              </div>
+              {open && (
+                <div className="grid grid-cols-2 gap-3 pb-3 fl-view-in">
+                  <label>
+                    <span className="block text-xs text-ink-500 mb-1">{t('coach.availability.start')}</span>
+                    <input type="time" value={d.startTime}
+                      onChange={e => patchDay(activeMode, day, { startTime: e.target.value })}
+                      className="w-full h-11 px-3 rounded-xl border border-ink-100 bg-surface text-sm font-semibold text-ink-900 outline-none focus:border-border-brand" />
+                  </label>
+                  <label>
+                    <span className="block text-xs text-ink-500 mb-1">{t('coach.availability.end')}</span>
+                    <input type="time" value={d.endTime}
+                      onChange={e => patchDay(activeMode, day, { endTime: e.target.value })}
+                      className="w-full h-11 px-3 rounded-xl border border-ink-100 bg-surface text-sm font-semibold text-ink-900 outline-none focus:border-border-brand" />
+                  </label>
+                </div>
+              )}
+            </li>
           )
         })}
-      </div>
+      </ul>
 
       <Button fullWidth loading={saving} onClick={handleSave}>
         {saving ? t('common.saving') : t('workingHours.save')}

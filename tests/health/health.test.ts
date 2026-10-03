@@ -17,6 +17,7 @@ import { createConnectionStore, EMPTY_RECORD, type KeyValueStore } from '../../s
 import { createNativeHealthService } from '../../src/lib/health/nativeHealthService.ts'
 import { webHealthService, createUnavailableHealthService } from '../../src/lib/health/webHealthService.ts'
 import { HealthError } from '../../src/lib/health/types.ts'
+import { getNativeRuntime } from '../../src/lib/health/nativeBridge.ts'
 import type { FitLinkHealthPlugin, NativeAuthorization, NativeAvailability, NativeDay } from '../../src/lib/health/nativeBridge.ts'
 
 // ── dates ──────────────────────────────────────────────────────────────────
@@ -277,5 +278,40 @@ describe('web', () => {
   test('a native shell without the plugin says so', async () => {
     const svc = createUnavailableHealthService('ios', 'native_module_missing')
     assert.deepEqual(await svc.getConnectionStatus(), { kind: 'unavailable', platform: 'ios', reason: 'native_module_missing' })
+  })
+})
+
+describe('finding the native plugin', () => {
+  const g = globalThis as { Capacitor?: unknown }
+  function withCapacitor(cap: unknown, fn: () => void) {
+    const before = g.Capacitor
+    g.Capacitor = cap
+    try { fn() } finally { g.Capacitor = before }
+  }
+  const ios = { isNativePlatform: () => true, getPlatform: () => 'ios' }
+
+  // What the simulator showed on 2026-10-02: a natively registered plugin is
+  // only in PluginHeaders until JavaScript registers it.
+  test('a plugin known only from the native headers is registered through Capacitor', () => {
+    const proxy = { readDailySteps: () => Promise.resolve({ days: [] }) }
+    const asked: string[] = []
+    withCapacitor({ ...ios, Plugins: {}, PluginHeaders: [{ name: 'FitLinkHealth' }],
+      registerPlugin: (name: string) => { asked.push(name); return proxy } }, () => {
+      assert.equal(getNativeRuntime()?.plugin, proxy)
+      assert.deepEqual(asked, ['FitLinkHealth'])
+    })
+  })
+
+  test('an app built without the plugin reports none, and registers nothing', () => {
+    let registered = false
+    withCapacitor({ ...ios, Plugins: {}, PluginHeaders: [{ name: 'StatusBar' }],
+      registerPlugin: () => { registered = true; return {} } }, () => {
+      assert.equal(getNativeRuntime()?.plugin, null)
+      assert.equal(registered, false)
+    })
+  })
+
+  test('a plain browser is not a native runtime', () => {
+    withCapacitor(undefined, () => assert.equal(getNativeRuntime(), null))
   })
 })

@@ -1,20 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { CalendarClock, ChevronLeft, Check, Minus, Plus } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
+import { CalendarClock, ChevronDown, Minus, Plus } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
-import { BackButton } from '../../components/BackButton'
-import { Card } from '../../components/Card'
-import { Button } from '../../components/Button'
-import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { WorkingHoursEditor } from '../../components/WorkingHoursEditor'
 import { ErrorBanner } from '../../components/Spinner'
 import { EmptyState } from '../../components/EmptyState'
 import { DayFilter, ALL_DAYS } from '../../components/ListFilters'
 import { useToast } from '../../components/Toast'
-import { useAuth } from '../../context/AuthContext'
-import { gymsApi } from '../../api/gyms'
 import { bookingsApi } from '../../api/bookings'
 import { ApiError } from '../../api/client'
 import type { CoachProfileResponse, AvailabilitySlotResponse } from '../../types'
@@ -23,67 +17,23 @@ import type { CoachProfileResponse, AvailabilitySlotResponse } from '../../types
  *  same window the coach's own Availability page enforces. */
 const SLOT_CANCEL_NOTICE_HOURS = 6
 
-/** `embedded` drops the page header when this renders inside the Coaches tabs. */
-export function GymSessions({ embedded = false }: { embedded?: boolean } = {}) {
-  const { t } = useTranslation()
-  const fmt = useFormat()
-  const { profileId } = useAuth()
+/**
+ * One coach's slots and weekly in-person hours, opened from "Manage sessions"
+ * on the Coaches roster. The coach rides in the history entry, so Back — in
+ * the app or the phone's — returns to the roster. There is no coach picker
+ * any more: the Sessions tab it lived on was removed (owner, 2026-10-03)
+ * because the roster's per-coach button already does that job.
+ */
+export function GymSessions() {
   const location = useLocation()
-  const navigate = useNavigate()
-  const [coaches, setCoaches] = useState<CoachProfileResponse[]>([])
-  // The open coach lives in the history entry, as on gym Packages: picking one
-  // (here, or "Manage sessions" on the roster tab) pushes an entry, and Back —
-  // in the app or the phone's — pops to the picker instead of leaving Coaches.
   const selectedCoach = (location.state as { coach?: CoachProfileResponse } | null)?.coach ?? null
-  const here = `${location.pathname}${location.search}`
-
-  useEffect(() => {
-    if (profileId) gymsApi.listAffiliatedCoaches(profileId).then(setCoaches)
-  }, [profileId])
-
-  if (selectedCoach) {
-    return (
-      <CoachSessionsPanel
-        coach={selectedCoach}
-        embedded={embedded}
-        listPath={here}
-      />
-    )
-  }
-
-  return (
-    <div>
-      {!embedded && (
-        <TopHeader title={t('nav.sessions')} subtitle={t('gym.sessions.subtitle')} showBack={false} />
-      )}
-      <div className="px-5 space-y-4 pb-6 pt-4">
-        {coaches.length === 0 ? (
-          <EmptyState icon={<CalendarClock className="w-6 h-6 text-brand" />} title={t('gym.myCoaches.empty')}
-            description={t('gym.myCoaches.emptyHint')}
-            action={{ label: t('gym.coaches.browse'), to: '/gym/browse-coaches' }} />
-        ) : (
-          <div className="space-y-2">
-            {coaches.map(c => (
-              <button key={c.id} onClick={() => navigate(here, { state: { coach: c } })} className="w-full text-start">
-                <Card className="flex items-center justify-between hover:shadow-card-md transition-shadow">
-                  <div>
-                    <p className="font-semibold text-ink-900">{c.fullName}</p>
-                    {c.city && <p className="text-xs text-ink-500">{c.city}</p>}
-                  </div>
-                  <ChevronLeft className="w-4 h-4 text-ink-400 ltr:rotate-180" />
-                </Card>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  )
+  if (!selectedCoach) return null
+  return <CoachSessionsPanel coach={selectedCoach} listPath="/gym/coaches" />
 }
 
 function CoachSessionsPanel({
-  coach, embedded, listPath,
-}: { coach: CoachProfileResponse; embedded: boolean; listPath: string }) {
+  coach, listPath,
+}: { coach: CoachProfileResponse; listPath: string }) {
   const { t } = useTranslation()
   const fmt = useFormat()
   const [slots, setSlots] = useState<AvailabilitySlotResponse[]>([])
@@ -153,32 +103,28 @@ function CoachSessionsPanel({
 
   return (
     <div>
-      {!embedded && <TopHeader title={coach.fullName} subtitle={t('gym.sessions.slotsSubtitle')} backFallback={listPath} />}
-      <div className="px-5 space-y-4 pb-6 pt-4">
-        {/* Inside the Coaches tabs there is no page header to carry Back, so
-            the same button leads this panel's own title row. */}
-        {embedded && (
-          <div className="flex items-center gap-3">
-            <BackButton fallback={listPath} />
-            <div className="min-w-0">
-              <p className="font-bold text-ink-900">{coach.fullName}</p>
-              <p className="text-xs text-ink-500">{t('gym.sessions.slotsSubtitle')}</p>
-            </div>
-          </div>
-        )}
-
+      <TopHeader title={coach.fullName} subtitle={t('gym.sessions.slotsSubtitle')} backFallback={listPath} />
+      <div className="px-5 space-y-4 pb-6 pt-1">
         {error && <ErrorBanner message={error} />}
 
-        <CollapsibleSection title={t('gym.sessions.weeklyHours')}
-          open={hoursOpen} onOpenChange={setHoursOpen}>
-          <WorkingHoursEditor
-            coachProfileId={coach.id}
-            onSaved={load}
-          />
-        </CollapsibleSection>
+        {/* Weekly hours fold away: they are set once and rarely touched, while
+            the slots below are what the gym checks day to day. */}
+        <section className="border-y border-ink-100">
+          <button type="button" onClick={() => setHoursOpen(o => !o)} aria-expanded={hoursOpen}
+            className="w-full flex items-center gap-3 py-3.5 text-start">
+            <CalendarClock className="w-5 h-5 text-brand shrink-0" aria-hidden />
+            <span className="flex-1 text-[15px] font-semibold text-ink-900">{t('gym.sessions.weeklyHours')}</span>
+            <ChevronDown className={`w-4 h-4 text-ink-500 transition-transform ${hoursOpen ? 'rotate-180' : ''}`} aria-hidden />
+          </button>
+          {hoursOpen && (
+            <div className="pb-4 fl-fade-in">
+              <WorkingHoursEditor coachProfileId={coach.id} inPersonOnly onSaved={load} />
+            </div>
+          )}
+        </section>
 
         <div>
-          <p className="font-semibold text-ink-900 mb-2">{t('coach.availability.upcomingSlots')}</p>
+          <h2 className="text-[17px] font-bold text-ink-900 mb-2">{t('coach.availability.upcomingSlots')}</h2>
           {slotDays.length > 0 && (
             <div className="mb-3">
               <DayFilter value={dayFilter} onChange={setDayFilter} days={slotDays} />
@@ -202,12 +148,12 @@ function CoachSessionsPanel({
             <div className="space-y-4">
               {dates.map(date => (
                 <div key={date}>
-                  <p className="text-xs font-semibold text-ink-500 mb-1.5">
+                  <p className="text-sm font-bold text-ink-900 mb-0.5">
                     {fmt.date(`${date}T00:00`, {
                       weekday: 'long', month: 'short', day: 'numeric',
                     })}
                   </p>
-                  <div className="space-y-2">
+                  <div className="divide-y divide-ink-100">
                     {byDate[date]
                       .slice()
                       .sort((a, b) => a.startTime.localeCompare(b.startTime))
@@ -240,54 +186,53 @@ function SlotRow({
 }) {
   const { t } = useTranslation()
   const full = slot.bookedCount >= slot.maxClients
+  // Online sessions are the coach's own (owner, 2026-10-03): shown so the gym
+  // sees the whole day, but the server refuses a gym's edit, so none is offered.
+  const online = slot.deliveryMode === 'ONLINE'
   return (
-    <Card className="py-3">
-      <div className="flex justify-between items-center">
-        <p className="text-sm font-medium text-ink-900">
+    <div className="flex items-center gap-3 py-3">
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-bold text-ink-900 tabular-nums">
           {slot.startTime.slice(0, 5)} – {slot.endTime.slice(0, 5)}
         </p>
-        <span className={`text-xs font-medium px-2 py-1 rounded-full ${
-          full ? 'text-ink-700 bg-ink-100' : 'text-brand bg-surface-tint-1'
-        }`}>
-          {t('gym.sessions.bookedOf', { booked: slot.bookedCount, total: slot.maxClients })}
-        </span>
-      </div>
-
-      <div className="flex items-center justify-between mt-2">
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-ink-500">{t('gym.sessions.seats')}</span>
-          <button
-            disabled={busy || slot.maxClients <= Math.max(1, slot.bookedCount)}
-            onClick={() => onCapacity(slot.maxClients - 1)}
-            aria-label={t('gym.sessions.fewerSeats')}
-            className="w-7 h-7 rounded-full border border-ink-200 flex items-center justify-center
-                       text-ink-600 disabled:opacity-30">
-            <Minus className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-          <span className="text-sm font-semibold text-ink-900 w-4 text-center">{slot.maxClients}</span>
-          <button
-            disabled={busy}
-            onClick={() => onCapacity(slot.maxClients + 1)}
-            aria-label={t('gym.sessions.moreSeats')}
-            className="w-7 h-7 rounded-full border border-ink-200 flex items-center justify-center
-                       text-ink-600 disabled:opacity-30">
-            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-        </div>
-
-        {slot.bookedCount > 0 ? (
-          <span className="text-[11px] text-ink-400">{t('gym.sessions.bookedLocked')}</span>
-        ) : editable ? (
-          <button disabled={busy} onClick={onDelete}
-            className="text-xs font-semibold text-red-600 disabled:opacity-60">
-            {busy ? t('common.working') : t('gym.sessions.removeSlot')}
-          </button>
-        ) : (
-          <span className="text-[11px] text-ink-400">
-            {t('gym.sessions.lockedWithin', { hours: SLOT_CANCEL_NOTICE_HOURS })}
+        <p className="text-xs mt-0.5">
+          <span className={`font-semibold tabular-nums ${full ? 'text-ink-700' : 'text-brand'}`}>
+            {t('gym.sessions.bookedOf', { booked: slot.bookedCount, total: slot.maxClients })}
           </span>
-        )}
+          <span className="text-ink-500">
+            {' · '}
+            {online ? t('gym.sessions.onlineByCoach')
+              : slot.bookedCount > 0 ? t('gym.sessions.bookedLocked')
+              : editable ? null : t('gym.sessions.lockedWithin', { hours: SLOT_CANCEL_NOTICE_HOURS })}
+          </span>
+          {!online && slot.bookedCount === 0 && editable && (
+            <button disabled={busy} onClick={onDelete}
+              className="font-semibold text-red-600 disabled:opacity-60">
+              {busy ? t('common.working') : t('gym.sessions.removeSlot')}
+            </button>
+          )}
+        </p>
       </div>
-    </Card>
+      {/* Seats: − n +, never below what is already booked. */}
+      {!online && (
+      <div className="flex items-center rounded-full border border-ink-100 shrink-0" aria-label={t('gym.sessions.seats')} role="group">
+        <button
+          disabled={busy || slot.maxClients <= Math.max(1, slot.bookedCount)}
+          onClick={() => onCapacity(slot.maxClients - 1)}
+          aria-label={t('gym.sessions.fewerSeats')}
+          className="w-10 h-10 flex items-center justify-center text-ink-700 disabled:opacity-30">
+          <Minus className="w-4 h-4" aria-hidden="true" />
+        </button>
+        <span className="text-sm font-bold text-ink-900 w-5 text-center tabular-nums">{slot.maxClients}</span>
+        <button
+          disabled={busy}
+          onClick={() => onCapacity(slot.maxClients + 1)}
+          aria-label={t('gym.sessions.moreSeats')}
+          className="w-10 h-10 flex items-center justify-center text-ink-700 disabled:opacity-30">
+          <Plus className="w-4 h-4" aria-hidden="true" />
+        </button>
+      </div>
+      )}
+    </div>
   )
 }

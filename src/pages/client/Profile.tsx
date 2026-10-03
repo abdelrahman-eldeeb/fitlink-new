@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ClipboardList, Wallet, Gift, Mail, Hourglass, Apple, Flag, QrCode, Coins, MessageSquare } from 'lucide-react'
+import { ClipboardList, Mail, Flag } from 'lucide-react'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TopHeader } from '../../components/TopHeader'
 import { ThemeToggle } from '../../components/ThemeToggle'
 import { LanguageToggle } from '../../components/LanguageToggle'
-import { ActiveSessions } from '../../components/ActiveSessions'
-import { ChartIcon, WalletIcon, ProfileIcon, ChevronRightIcon } from '../../components/Icons'
+import { ChartIcon, WalletIcon, ChevronRightIcon } from '../../components/Icons'
 import { FitAvatar } from '../../components/FitAvatar'
 import { useAuth } from '../../context/AuthContext'
 import { usersApi } from '../../api/users'
@@ -36,6 +35,8 @@ export function ClientProfile() {
     tokensApi.wallet(profileId).then(w => setTokenBalance(w.balance)).catch(() => {})
   }, [profileId])
 
+  const owing = (creditBalance ?? 0) < 0
+
   return (
     <div className="pb-6">
       <TopHeader title={t('client.profile.title')} showBack={false} />
@@ -51,210 +52,68 @@ export function ClientProfile() {
           <ChevronRightIcon />
         </Link>
 
-        {/* My sections */}
+        {/* My sections. My Profile is the name row above; My passes is on
+            Home (shown whenever there is a pass on it); My diet is inside My
+            Progress; Waitlist is a tab of Bookings; Messages sit inside My
+            bundles, next to the packages they belong to. */}
         <div className="space-y-2">
-          <Link to="/client/edit-profile">
-            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
-                <ProfileIcon active size={20} />
-              </div>
-              <div className="flex-1">
-                <p className="font-semibold text-ink-900">{t('client.profile.myProfile.title')}</p>
-                <p className="text-xs text-ink-500">{t('client.profile.myProfile.subtitle')}</p>
-              </div>
-              <ChevronRightIcon />
-            </Card>
-          </Link>
+          <MenuRow to="/client/health" icon={<ChartIcon active size={20} />}
+            title={t('client.profile.myProgress.title')} subtitle={t('client.profile.myProgress.subtitle')} />
 
-          {/* The only way to the client's QR codes — the scan that makes a
-              held payment sendable by admin, opens the gym door and earns points.
-              The screen existed from 2026-08-25 with no link to it. */}
-          <Link to="/client/passes">
-            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
-                <QrCode className="w-5 h-5 text-brand" />
-              </div>
-              <div className="flex-1">
-                <p className="font-semibold text-ink-900">{t('client.profile.passes.title')}</p>
-                <p className="text-xs text-ink-500">{t('client.profile.passes.subtitle')}</p>
-              </div>
-              <ChevronRightIcon />
-            </Card>
-          </Link>
+          <MenuRow to="/client/packages" icon={<ClipboardList className="w-5 h-5 text-brand" />}
+            title={t('client.profile.bundles.title')} subtitle={t('client.profile.bundles.subtitle')} />
 
-          <Link to="/client/health">
-            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
-                <ChartIcon active size={20} />
-              </div>
-              <div className="flex-1">
-                <p className="font-semibold text-ink-900">{t('client.profile.myProgress.title')}</p>
-                <p className="text-xs text-ink-500">{t('client.profile.myProgress.subtitle')}</p>
-              </div>
-              <ChevronRightIcon />
-            </Card>
-          </Link>
-
-          <Link to="/client/diet">
-            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
-                <Apple className="w-5 h-5 text-brand" />
-              </div>
-              <div className="flex-1">
-                <p className="font-semibold text-ink-900">{t('client.profile.diet.title')}</p>
-                <p className="text-xs text-ink-500">{t('client.profile.diet.subtitle')}</p>
-              </div>
-              <ChevronRightIcon />
-            </Card>
-          </Link>
+          {/* Tokens, My Credit and loyalty points behind one door. A negative
+              credit balance blocks booking, so the row still turns red and
+              says what is owed rather than hiding it one screen deeper. */}
+          <MenuRow to="/client/wallet" warn={owing}
+            icon={<WalletIcon active size={20} />}
+            title={t('client.profile.wallet.title')}
+            subtitle={owing ? t('client.profile.myCredit.owing', { amount: fmt.egp(creditBalance ?? 0) })
+              : tokenBalance == null || loyaltyPoints == null ? t('client.profile.wallet.subtitle')
+              : `${t('tokens.count', { count: tokenBalance })} · ${t('client.profile.loyalty.points', { count: loyaltyPoints })}`} />
 
           {/* My Bookings lived here as well as in the bottom nav, which is on
               every client screen — two doors to the same page, one of them
               buried. The nav tab is the one that stays. */}
 
-          <Link to="/client/reports">
-            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
-                <Flag className="w-5 h-5 text-brand" />
-              </div>
-              <div className="flex-1">
-                <p className="font-semibold text-ink-900">{t('client.profile.reports.title')}</p>
-                <p className="text-xs text-ink-500">{t('client.profile.reports.subtitle')}</p>
-              </div>
-              <ChevronRightIcon />
-            </Card>
-          </Link>
+          <MenuRow to="/client/inquiries" icon={<Mail className="w-5 h-5 text-brand" />}
+            title={t('client.profile.inquiries.title')} subtitle={t('client.profile.inquiries.subtitle')} />
 
-          <Link to="/client/tokens">
-            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
-                <Coins className="w-5 h-5 text-brand" />
-              </div>
-              <div className="flex-1">
-                <p className="font-semibold text-ink-900">{t('tokens.title')}</p>
-                <p className="text-xs text-ink-500">
-                  {tokenBalance == null ? t('tokens.profileSubtitle') : t('tokens.count', { count: tokenBalance })}
-                </p>
-              </div>
-              <ChevronRightIcon />
-            </Card>
-          </Link>
-
-          <Link to="/client/credit">
-            <Card className={`flex items-center gap-3 hover:shadow-card-md transition-shadow ${
-              (creditBalance ?? 0) < 0 ? 'border border-red-100 bg-red-50' : ''
-            }`}>
-              <div className={`w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0 ${
-                (creditBalance ?? 0) < 0 ? 'bg-red-100' : 'bg-surface-tint-1'
-              }`}>
-                <WalletIcon active size={20} />
-              </div>
-              <div className="flex-1">
-                <p className={`font-semibold ${(creditBalance ?? 0) < 0 ? 'text-red-700' : 'text-ink-900'}`}>
-                  {t('client.profile.myCredit.title')}
-                </p>
-                <p className={`text-xs ${(creditBalance ?? 0) < 0 ? 'text-red-600' : 'text-ink-500'}`}>
-                  {creditBalance == null ? t('client.profile.myCredit.subtitle')
-                    : (creditBalance) < 0 ? t('client.profile.myCredit.owing', { amount: fmt.egp(creditBalance) })
-                    : fmt.egp(creditBalance)}
-                </p>
-              </div>
-              <ChevronRightIcon />
-            </Card>
-          </Link>
-
-          <Link to="/client/messages">
-            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
-                <MessageSquare className="w-5 h-5 text-brand" />
-              </div>
-              <div className="flex-1">
-                <p className="font-semibold text-ink-900">{t('messages.title')}</p>
-                <p className="text-xs text-ink-500">{t('messages.menuSubtitleClient')}</p>
-              </div>
-              <ChevronRightIcon />
-            </Card>
-          </Link>
-
-          <Link to="/client/packages">
-            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
-                <ClipboardList className="w-5 h-5 text-brand" />
-              </div>
-              <div className="flex-1">
-                <p className="font-semibold text-ink-900">{t('client.profile.myPackages.title')}</p>
-                <p className="text-xs text-ink-500">{t('client.profile.myPackages.subtitle')}</p>
-              </div>
-              <ChevronRightIcon />
-            </Card>
-          </Link>
-
-          <Link to="/client/memberships">
-            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
-                <Wallet className="w-5 h-5 text-brand" />
-              </div>
-              <div className="flex-1">
-                <p className="font-semibold text-ink-900">{t('client.profile.myMemberships.title')}</p>
-                <p className="text-xs text-ink-500">{t('client.profile.myMemberships.subtitle')}</p>
-              </div>
-              <ChevronRightIcon />
-            </Card>
-          </Link>
-
-          <Link to="/client/inquiries">
-            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
-                <Mail className="w-5 h-5 text-brand" />
-              </div>
-              <div className="flex-1">
-                <p className="font-semibold text-ink-900">{t('client.profile.inquiries.title')}</p>
-                <p className="text-xs text-ink-500">{t('client.profile.inquiries.subtitle')}</p>
-              </div>
-              <ChevronRightIcon />
-            </Card>
-          </Link>
-
-          <Link to="/client/waitlist">
-            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
-                <Hourglass className="w-5 h-5 text-brand" />
-              </div>
-              <div className="flex-1">
-                <p className="font-semibold text-ink-900">{t('client.profile.waitlist.title')}</p>
-                <p className="text-xs text-ink-500">{t('client.profile.waitlist.subtitle')}</p>
-              </div>
-              <ChevronRightIcon />
-            </Card>
-          </Link>
-
-          <Link to="/client/referrals">
-            <Card className="flex items-center gap-3 hover:shadow-card-md transition-shadow">
-              <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
-                <Gift className="w-5 h-5 text-brand" />
-              </div>
-              <div className="flex-1">
-                <p className="font-semibold text-ink-900">{t('client.profile.loyalty.title')}</p>
-                <p className="text-xs text-ink-500">
-                  {loyaltyPoints == null
-                    ? t('client.profile.loyalty.subtitle')
-                    : t('client.profile.loyalty.points', { count: loyaltyPoints })}
-                </p>
-              </div>
-              <ChevronRightIcon />
-            </Card>
-          </Link>
-
+          <MenuRow to="/client/reports" icon={<Flag className="w-5 h-5 text-brand" />}
+            title={t('client.profile.reports.title')} subtitle={t('client.profile.reports.subtitle')} />
         </div>
 
         <LanguageToggle />
         <ThemeToggle />
-        <ActiveSessions />
 
         <Button variant="ghost" fullWidth onClick={logout}>
           {t('common.signOut')}
         </Button>
       </div>
     </div>
+  )
+}
+
+function MenuRow({ to, icon, title, subtitle, warn = false }: {
+  to: string
+  icon: React.ReactNode
+  title: string
+  subtitle: string
+  warn?: boolean
+}) {
+  return (
+    <Link to={to}>
+      <Card className={`flex items-center gap-3 hover:shadow-card-md transition-shadow ${warn ? 'border border-red-100 bg-red-50' : ''}`}>
+        <div className={`w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0 ${warn ? 'bg-red-100' : 'bg-surface-tint-1'}`}>
+          {icon}
+        </div>
+        <div className="flex-1">
+          <p className={`font-semibold ${warn ? 'text-red-700' : 'text-ink-900'}`}>{title}</p>
+          <p className={`text-xs ${warn ? 'text-red-600' : 'text-ink-500'}`}>{subtitle}</p>
+        </div>
+        <ChevronRightIcon />
+      </Card>
+    </Link>
   )
 }

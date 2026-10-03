@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
 import { GymClassPrompt } from '../components/GymClassPrompt'
 import { HomeIcon, UsersIcon, GridIcon, WalletIcon, BuildingIcon } from '../components/Icons'
@@ -15,8 +15,15 @@ const GYM_NAV = [
   { to: '/gym/profile',     labelKey: 'nav.profile', icon: (a: boolean) => <BuildingIcon active={a} /> },
 ]
 
+const NAV_ROOTS = GYM_NAV.map(i => i.to)
+
 export function GymLayout() {
   const { profileId } = useAuth()
+  const location = useLocation()
+  // Same rule as the client and coach: the bar is for the tab screens only;
+  // nested pages, and sub-views held in history state, use TopHeader's Back.
+  const isNavRoot = NAV_ROOTS.includes(location.pathname)
+    && !(location.state as { view?: string } | null)?.view
   const prompt = useGymClassPrompt(profileId)
 
   return (
@@ -24,7 +31,7 @@ export function GymLayout() {
       <div className="app-scroll flex-1 pb-2 overflow-y-auto">
         <Outlet />
       </div>
-      <BottomNav items={GYM_NAV} />
+      {isNavRoot && <BottomNav items={GYM_NAV} />}
       <GymClassPrompt {...prompt} />
     </div>
   )

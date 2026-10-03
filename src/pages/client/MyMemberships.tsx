@@ -23,7 +23,8 @@ function formatEGP(p: number | string) {
   return `EGP ${parseFloat(String(p)).toFixed(2)}`
 }
 
-export function ClientMyMemberships() {
+/** `embedded`: drawn as a tab of My bundles, which owns the header. */
+export function ClientMyMemberships({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useTranslation()
   const fmt = useFormat()
   const { profileId, user } = useAuth()
@@ -77,7 +78,7 @@ export function ClientMyMemberships() {
   // shape loads, instead of blanking to a centred spinner.
   if (loading) return (
     <div>
-      <TopHeader title={t('client.profile.myMemberships.title')} />
+      {!embedded && <TopHeader title={t('client.profile.myMemberships.title')} />}
       <div className="px-5 pt-1"><SkeletonList rows={4} /></div>
     </div>
   )
@@ -87,7 +88,7 @@ export function ClientMyMemberships() {
 
   return (
     <div>
-      <TopHeader title={t('client.profile.myMemberships.title')} />
+      {!embedded && <TopHeader title={t('client.profile.myMemberships.title')} />}
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 pb-8">
         {activeMemberships.length === 0 ? (

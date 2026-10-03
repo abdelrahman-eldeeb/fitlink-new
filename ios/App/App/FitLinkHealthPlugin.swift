@@ -4,9 +4,8 @@ import Capacitor
 /// Capacitor bridge for `HealthStepStore`. Registered to JavaScript as
 /// "FitLinkHealth" — the name `src/lib/health/nativeBridge.ts` looks up.
 ///
-/// Not compiled yet: FitLink has no iOS project until Capacitor is added.
-/// Written against Capacitor 6/7's `CAPBridgedPlugin` API. See
-/// `native/health/README.md` for where it goes.
+/// Registered by `FitLinkBridgeViewController` (local plugins are not
+/// auto-discovered). Background and design notes: `native/health/README.md`.
 @objc(FitLinkHealthPlugin)
 public class FitLinkHealthPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "FitLinkHealthPlugin"

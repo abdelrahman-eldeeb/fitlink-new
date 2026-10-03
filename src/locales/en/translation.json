@@ -88,22 +88,6 @@
         "en": "EN",
         "ar": "العربية"
       }
-    },
-    "sessions": {
-      "title": "Where you're signed in",
-      "thisDevice": "This device",
-      "unknownDevice": "Unknown device",
-      "lastUsed": "Last used {{when}}",
-      "neverUsed": "Not used since it was created",
-      "seenFrom": "Seen from {{ip}}",
-      "signOutAll": "Sign out of all devices",
-      "onlyThisDevice": "This is the only device signed in.",
-      "otherDevices_one": "{{count}} other device is signed in.",
-      "otherDevices_other": "{{count}} other devices are signed in.",
-      "confirmTitle": "Sign out everywhere?",
-      "confirmMessage": "Every device signed in to this account will be signed out, including this one. You'll need to log in again. Do this if you think someone else has your password.",
-      "loadFailed": "Could not load where you're signed in.",
-      "signOutAllFailed": "Could not sign out of all devices. Nothing was changed — please try again."
     }
   },
   "nav": {
@@ -348,9 +332,14 @@
         "title": "Reported sessions",
         "subtitle": "Reports you raised and what came back"
       },
-      "passes": {
-        "title": "My passes",
-        "subtitle": "QR codes to check in and enter the gym"
+      "wallet": {
+        "title": "Wallet",
+        "subtitle": "Tokens, credit and loyalty points",
+        "owingHint": "Pay this to unblock bookings"
+      },
+      "bundles": {
+        "title": "My bundles",
+        "subtitle": "Packages, memberships and messages"
       }
     },
     "home": {
@@ -748,7 +737,8 @@
           "subtitle": "Recently joined"
         }
       },
-      "fromMonthly": "From <1>{{price}}</1> / month"
+      "fromMonthly": "From <1>{{price}}</1> / month",
+      "refine": "Filters"
     },
     "confirmBooking": {
       "missingDetails": "Missing booking details — go back and pick a slot again.",
@@ -1043,7 +1033,7 @@
       }
     },
     "healthSteps": {
-      "title": "Health & Steps",
+      "title": "My steps",
       "source": {
         "apple_health": "Apple Health",
         "health_connect": "Health Connect"
@@ -1279,7 +1269,8 @@
     "topCoach": "Top Coach"
   },
   "cert": {
-    "notAvailable": "Document not available."
+    "notAvailable": "Document not available.",
+    "pageN": "Page {{n}} of {{count}}"
   },
   "chart": {
     "weekN": "Week {{n}}",
@@ -1398,7 +1389,8 @@
     "minutes": "{{count}} min",
     "save": "Save working hours",
     "saved": "Working hours saved — slots generated",
-    "saveFailed": "Could not save your working hours."
+    "saveFailed": "Could not save your working hours.",
+    "unavailable": "Unavailable"
   },
   "weekday": {
     "short": {
@@ -1521,7 +1513,8 @@
       "emptyHint": "Gyms can invite you directly when you're listed as independent.",
       "browsePositions": "Browse open positions",
       "gymContact": "Gym Contact",
-      "loadFailed": "Could not load your invitations."
+      "loadFailed": "Could not load your invitations.",
+      "viewGym": "View gym"
     },
     "jobBoard": {
       "title": "Job Board",
@@ -1535,7 +1528,13 @@
       "emptyNone": "No gyms are hiring right now. Check back soon.",
       "apply": "Apply",
       "applying": "Applying…",
-      "applyFailed": "Could not apply."
+      "applyFailed": "Could not apply.",
+      "anyCity": "Any city",
+      "specialty": "Specialty",
+      "anySpecialtyShort": "Any specialty",
+      "filled": "{{filled}}/{{required}} filled",
+      "applyFilters": "Apply filters",
+      "reset": "Reset"
     },
     "myClasses": {
       "title": "My Classes",
@@ -1593,7 +1592,19 @@
       "returnCredit": "Return credit",
       "consumeCredit": "Consume credit",
       "nextUp": "Next Up",
-      "nothingComing": "Nothing coming up."
+      "nothingComing": "Nothing coming up.",
+      "welcomeShort": "Welcome back,",
+      "todayLine": "Here's what's happening today.",
+      "stat": {
+        "sessions": "Sessions",
+        "clients": "Clients",
+        "revenue": "Revenue"
+      },
+      "clearBody": "Your schedule is clear.",
+      "viewUpcomingSlots": "View upcoming slots",
+      "allBookings": "All bookings",
+      "sessionKind": "Session",
+      "booked": "{{taken}}/{{total}} booked"
     },
     "clients": {
       "title": "My Clients",
@@ -1611,7 +1622,14 @@
       "noActivePackage": "No active packages",
       "noCompletedPackage": "No completed packages",
       "writeDietPlan": "Diet plan",
-      "writeGroceryList": "Grocery list"
+      "writeGroceryList": "Grocery list",
+      "browse": "Browse",
+      "dietPlan": "Diet plan",
+      "groceryList": "Grocery list",
+      "message": "Message",
+      "packagesCount_one": "{{count}} package",
+      "packagesCount_other": "{{count}} packages",
+      "yourPackages": "Your packages"
     },
     "templates": {
       "title": "Workout Templates",
@@ -1637,7 +1655,9 @@
       "deleteTitle": "Delete \"{{name}}\"?",
       "deleteMessage": "Plans you've already built from this template stay as they are.",
       "deleted": "Template deleted",
-      "deleteFailed": "Could not delete that template."
+      "deleteFailed": "Could not delete that template.",
+      "exercises": "Exercises",
+      "addExerciseLabel": "Add exercise"
     },
     "earnings": {
       "subtitle": "Your revenue and operational stats",
@@ -1687,7 +1707,25 @@
       "addFailed": "Could not add slot.",
       "pricingSaved": "Pricing saved",
       "pricingSaveFailed": "Could not save pricing.",
-      "pricingFailed": "Could not load your pricing."
+      "pricingFailed": "Could not load your pricing.",
+      "hubSub": "Manage how clients can book you",
+      "hoursSub": "Your regular availability, by day",
+      "oneOffSub": "Add a specific date and time",
+      "upcomingSub": "View and manage your open slots",
+      "packagesSub": "Create and manage your packages",
+      "scheduleTitle": "Your schedule",
+      "upcomingSummary_one": "{{count}} open slot · next {{date}}",
+      "upcomingSummary_other": "{{count}} open slots · next {{date}}",
+      "editPrice": "Edit the price for {{name}}",
+      "pickDate": "Pick a date",
+      "pickTimes": "Set a start and end time",
+      "addSlotSummary": "Add slot · {{date}}, {{start}}–{{end}}",
+      "noSlotsHint": "Set your weekly hours and FitLink opens slots for clients to book.",
+      "slotActions": "Slot {{time}}",
+      "cancelClosed": "Closed — within {{hours}}h of the start time",
+      "noHoursYet": "No weekly hours set yet",
+      "hoursSummary_one": "{{count}} day a week · {{days}}",
+      "hoursSummary_other": "{{count}} days a week · {{days}}"
     },
     "bookings": {
       "markedCompleted": "Session marked as completed",
@@ -1715,7 +1753,8 @@
       "manageWorkoutPlan": "Manage workout plan",
       "viewWorkoutPlan": "View workout plan",
       "scanToCheckIn": "The session has started. Scan the client's QR code to check them in — then you can mark it completed.",
-      "openScanner": "Open scanner"
+      "openScanner": "Open scanner",
+      "subtitle": "Your sessions, upcoming and done"
     },
     "plan": {
       "title": "Workout Plan",
@@ -1774,7 +1813,26 @@
       "deactivated": "Package deactivated",
       "deactivateFailed": "Could not deactivate.",
       "includesDietPlan": "Include a diet plan",
-      "includesDietPlanHint": "Clients who buy this can ask you for a diet plan for any day until the package runs out."
+      "includesDietPlanHint": "Clients who buy this can ask you for a diet plan for any day until the package runs out.",
+      "active": "Active",
+      "createTitle": "Create package",
+      "createSub": "A product your clients can buy",
+      "daysUnit": "days",
+      "sessionsUnit": "sessions",
+      "deliveryLabel": "Delivery",
+      "typeLabel": "Package type",
+      "sessionBundleHint": "A set number of sessions",
+      "timeBasedHint": "Unlimited access for a period",
+      "perSession": "{{amount}} per session",
+      "perDay": "{{amount}} per day",
+      "deactivateHint": "Stops new sales. Clients who bought it keep it.",
+      "reactivateHint": "Puts it back on sale.",
+      "deleteHint": "Only possible while nobody has bought it.",
+      "emptyTitle": "No packages yet",
+      "emptyHint": "Sell a bundle of sessions or time-based access — clients buy it from your profile.",
+      "onlineOnlyNote": "You're affiliated with a gym, so you can only place online packages here. Your gym places in-person packages on your behalf.",
+      "withDiet": "diet plan included",
+      "newShort": "New"
     },
     "clientDetail": {
       "loadFailed": "Could not load this client.",
@@ -1974,6 +2032,20 @@
       "cancelTitle": "Mark as not happened?",
       "cancelMessage": "{{client}}'s visit will be closed and no session of \"{{package}}\" used.",
       "failed": "That didn't work. Try again."
+    },
+    "revenue": {
+      "open": "Open the revenue breakdown",
+      "breakdownCta": "See breakdown",
+      "period": "Period",
+      "sessions": "Sessions",
+      "packages": "Packages",
+      "sessionPackages": "Session packages",
+      "classes": "Classes",
+      "independent": "Independent coach",
+      "affiliated": "Gym-affiliated coach",
+      "nothingYet": "No credited revenue in this period yet.",
+      "creditedNote": "Credited money only — payments still held count once they are released to you.",
+      "fullReport": "Full earnings report"
     }
   },
   "gym": {
@@ -1997,12 +2069,12 @@
       }
     },
     "coaches": {
-      "subtitle": "Your roster, their sessions, and hiring",
+      "subtitle": "Your roster, hiring and coach settings",
       "browse": "Browse coaches",
       "tab": {
         "roster": "My coaches",
-        "sessions": "Sessions",
-        "hiring": "Hiring"
+        "hiring": "Hiring",
+        "manage": "Manage"
       }
     },
     "tour": {
@@ -2036,6 +2108,7 @@
       "noShows": "{{count}} didn't show",
       "renewSentence": "members bought again after their membership ended",
       "didntReturn": "{{count}} didn't come back",
+      "retentionFootnote": "{{percent}}% retention",
       "popularClasses": "Most Popular Classes",
       "noRegistrations": "No class registrations yet",
       "noRegistrationsHint": "Once clients start registering, your busiest classes show up here.",
@@ -2052,7 +2125,8 @@
       "empty": "No coaches found",
       "emptyHint": "Try a different name, city, or specialty.",
       "generalFitness": "General Fitness",
-      "offersOnline": "Offers online sessions"
+      "offersOnline": "Offers online sessions",
+      "showResults": "Show results"
     },
     "myCoaches": {
       "subtitle": "Coaches affiliated with your gym",
@@ -2061,12 +2135,14 @@
       "removeFailed": "Could not remove this coach.",
       "empty": "No affiliated coaches yet",
       "emptyHint": "Affiliate a coach and their sessions show up here.",
-      "generatePackage": "Generate package",
-      "manageSessions": "Manage sessions"
+      "manageSessions": "Manage sessions",
+      "removeMessage": "They leave your roster and stop appearing as one of your coaches.",
+      "removeTitle": "Remove {{name}}?",
+      "packages": "Manage packages"
     },
     "assignments": {
-      "title": "Random Assignments",
-      "subtitle": "Clients who let you pick their coach",
+      "title": "Coach assignments",
+      "subtitle": "Auto-assign or pick the coach yourself",
       "coach": "Coach",
       "assigned": "Coach assigned",
       "assignFailed": "Could not assign a coach.",
@@ -2074,7 +2150,9 @@
       "noPackages": "No pending package assignments",
       "noSessions": "No pending session assignments",
       "assignCoach": "Assign a coach",
-      "assignCoachFor": "Assign a coach for {{name}}"
+      "assignCoachFor": "Assign a coach for {{name}}",
+      "howTitle": "How coaches are assigned",
+      "waitingTitle": "Waiting for a coach"
     },
     "revenue": {
       "subtitle": "Your gym's income breakdown",
@@ -2085,7 +2163,6 @@
       "classDeactivationPenalties": "Class Deactivation Penalties"
     },
     "sessions": {
-      "subtitle": "Manage session slots for your affiliated coaches",
       "slotsSubtitle": "Session slots",
       "weeklyHours": "Weekly opening hours",
       "noSlotsOnDay": "No slots on {{day}}",
@@ -2099,6 +2176,7 @@
       "bookedLocked": "Booked — cancel the session to free it",
       "lockedWithin": "Locked — within {{hours}}h of start",
       "removeSlot": "Remove slot",
+      "onlineByCoach": "Online · set by the coach",
       "fewerSeats": "Remove a seat",
       "moreSeats": "Add a seat",
       "changeFailed": "Could not change this slot.",
@@ -2122,6 +2200,7 @@
       "classAttendance": "Class attendance",
       "retention": "Retention",
       "signups": "{{count}} signups",
+      "placesAttended": "{{attended}} of {{booked}} places attended",
       "viewAttendance": "View attendance",
       "noClassesHint": "Put one on the timetable and clients can start registering.",
       "classFull": "{{taken}}/{{total}} full",
@@ -2132,7 +2211,13 @@
       "tiersOnSale": "Tiers on sale",
       "allTiersOff": "Every tier is deactivated — nobody can buy a membership right now.",
       "offSale": "Off sale",
-      "days": "{{count}}d"
+      "days": "{{count}}d",
+      "stat": {
+        "classes": "Classes",
+        "members": "Members"
+      },
+      "topClass": "Top class",
+      "fullRevenueReport": "Full revenue report"
     },
     "classes": {
       "coachAssigned": "Coach assigned — awaiting their acceptance",
@@ -2153,7 +2238,6 @@
       "chooseCoachOption": "Choose a coach…",
       "scheduling": "Scheduling…",
       "scheduleClass": "Schedule Class",
-      "upcoming": "Upcoming Classes",
       "noneScheduled": "No classes scheduled",
       "slotsOpen": "{{available}}/{{total}} open",
       "editCapacity": "Edit capacity",
@@ -2164,7 +2248,6 @@
       "hideRegistrants": "Hide registrants ↑",
       "viewRegistrants": "View registrants →",
       "noRegistrants": "No one has registered yet.",
-      "completed": "Completed classes",
       "hideAttendees": "Hide attendees ↑",
       "viewAttendees": "View attendees →",
       "nobodyRegistered": "Nobody registered.",
@@ -2173,7 +2256,12 @@
       "keepClass": "Keep class",
       "deactivating": "Deactivating…",
       "needsNewCoach": "Its coach was suspended. Clients see it as \"coach being replaced\" and can only join the waitlist; places already taken are kept. Assign another coach — if it still has none 2 hours before it starts, it is cancelled automatically.",
-      "noCoachWarning": "No coach — this class is cancelled automatically 2 hours before it starts unless you assign one."
+      "noCoachWarning": "No coach — this class is cancelled automatically 2 hours before it starts unless you assign one.",
+      "deactivateLocked": "Can no longer be deactivated — it starts within {{hours}} hours.",
+      "freeCount_one": "{{count}} place free",
+      "freeCount_other": "{{count}} places free",
+      "noneCompleted": "No completed classes yet",
+      "subtitle": "Your timetable and who is coming"
     },
     "memberships": {
       "subtitle": "Sell time-based access to your gym",
@@ -2201,7 +2289,12 @@
       "deleteTitle": "Delete \"{{name}}\"?",
       "deleteMessage": "This removes the tier for good — it can't be reactivated later. Clients who already bought it aren't affected, and a tier that has ever sold can't be deleted at all.",
       "noActive": "No active memberships",
-      "noCompleted": "No completed memberships"
+      "noCompleted": "No completed memberships",
+      "deactivateHint": "Stops new sales; current members keep theirs",
+      "tab": {
+        "members": "Members",
+        "tiers": "Tiers"
+      }
     },
     "positions": {
       "subtitle": "Post positions, review applications",
@@ -2286,7 +2379,18 @@
       "perSession": "% per session",
       "splitExample": "On an {{total}} individual session, the coach gets {{coach}} and your gym keeps {{gym}}.",
       "saveSplit": "Save Split",
+      "pricePerSession": "Price per in-person session",
+      "payoutSetFor": "Split set for {{count}} of {{total}} coaches",
       "coverMustBeImage": "Choose a photo — that file isn’t an image."
+    },
+    "coachSetup": {
+      "coaches": "Coaches",
+      "awaitingCoach": "Need a coach",
+      "waitingCount": "{{count}} waiting for a coach",
+      "pricingLoadFailed": "Could not load the session price.",
+      "placesBooked": "Places booked",
+      "activeMembers": "Active members",
+      "tiersOnSale": "Tiers on sale"
     }
   },
   "healthNote": {
@@ -2375,7 +2479,10 @@
     "gymTitle": "Clients on this coach's packages",
     "empty": "No one is holding one of these packages yet.",
     "sessionsLeft": "{{remaining}} of {{total}} sessions left",
-    "until": "Access until {{date}}"
+    "until": "Access until {{date}}",
+    "subtitle": "Who bought your packages, and what is left",
+    "expiring": "Expiring",
+    "ended": "Ended {{date}}"
   },
   "diet": {
     "bucket": {
@@ -3143,7 +3250,8 @@
       "checkAgain": "Check again",
       "failed": "The card payment didn't go through, so no Tokens were added.",
       "confirmFailed": "Couldn't check your payment. Try again.",
-      "startFailed": "Couldn't start the card payment. Try again."
+      "startFailed": "Couldn't start the card payment. Try again.",
+      "buying": "Buying Tokens"
     },
     "history": {
       "title": "History",
@@ -3361,5 +3469,63 @@
       "nothing": "Nothing to buy on this day yet.",
       "askHint": "Your coach writes your grocery list. Ask them for this day."
     }
+  },
+  "coachUi": {
+    "decrease": "Decrease {{label}}",
+    "increase": "Increase {{label}}",
+    "more": "More actions",
+    "section": {
+      "communication": "Communication",
+      "coaching": "Coaching tools",
+      "account": "Account & profile",
+      "presence": "Presence",
+      "preferences": "Preferences",
+      "profile": "Profile",
+      "experience": "Experience",
+      "about": "About",
+      "booking": "Booking",
+      "accountOnly": "Account",
+      "professional": "Professional profile",
+      "app": "App"
+    },
+    "dietHint": "Create and share meal plans",
+    "groceryHint": "Create and share grocery lists",
+    "creditHint": "Balance, penalties and redeem",
+    "editHint": "City, experience, bio and notice",
+    "certsHint": "Training and nutrition documents",
+    "portfolioHint": "Client transformation photos",
+    "specialtiesHint": "Pick what you coach. Clients and gyms filter by these.",
+    "pinSet": "Set",
+    "pinAtGym": "At your gym",
+    "pinNotSet": "Not set",
+    "cancellationPolicy": "Cancellation policy",
+    "profileSubtitle": "Manage your account and tools",
+    "templatesHint": "Reuse across clients",
+    "specialties": {
+      "subtitle": "Tell clients what you specialize in",
+      "heading": "Select your specialties",
+      "body": "Choose all areas that match your expertise. You can update these anytime."
+    },
+    "certs": {
+      "subtitle": "Add and manage your certifications",
+      "yours": "Your certifications",
+      "yoursHint": "Certifications help build trust with clients.",
+      "none": "No certifications yet.",
+      "addHint": "Upload your certification to get it reviewed.",
+      "titleLabel": "Title",
+      "titlePlaceholder": "e.g. NSCA-CPT, Level 3 PT",
+      "typeLabel": "Certification type",
+      "pdfLabel": "PDF file"
+    },
+    "portfolio": {
+      "subtitle": "Showcase your clients' progress",
+      "captionPlaceholder": "A short description (optional)",
+      "yours": "Your photos",
+      "yoursHint": "Uploaded client progress photos.",
+      "emptyTitle": "No photos yet",
+      "emptyHint": "Upload before/after photos to showcase your clients' progress."
+    },
+    "chooseFile": "Choose File",
+    "noFile": "No file selected"
   }
 }

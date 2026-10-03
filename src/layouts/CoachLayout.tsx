@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
 import { PostSessionPrompt } from '../components/PostSessionPrompt'
 import {
@@ -18,8 +18,17 @@ const COACH_NAV = [
   { to: '/coach/profile',      labelKey: 'nav.profile', icon: (a: boolean) => <ProfileIcon active={a} /> },
 ]
 
+const NAV_ROOTS = COACH_NAV.map(i => i.to)
+
 export function CoachLayout() {
   const { profileId } = useAuth()
+  const location = useLocation()
+  // Same rule as the client: the bar is for the tab screens only. Nested pages
+  // use TopHeader's Back instead. A sub-view kept in history state on a tab's
+  // own path (Profile → Specialties, Slots → Working hours) counts as nested,
+  // since on the client those are separate pages.
+  const isNavRoot = NAV_ROOTS.includes(location.pathname)
+    && !(location.state as { view?: string } | null)?.view
   const prompt = usePostSessionPrompt(profileId, 'fitlink_coach_session_done', bookingsApi.listForCoach, 'COACH')
 
   return (
@@ -27,7 +36,7 @@ export function CoachLayout() {
       <div className="app-scroll flex-1 pb-2 overflow-y-auto">
         <Outlet />
       </div>
-      <BottomNav items={COACH_NAV} />
+      {isNavRoot && <BottomNav items={COACH_NAV} />}
       <PostSessionPrompt {...prompt} />
     </div>
   )

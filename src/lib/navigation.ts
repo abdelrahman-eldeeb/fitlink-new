@@ -29,8 +29,15 @@ const RULES: Rule[] = [
   [/^\/client\/class-pay\/\d+$/, () => '/client/explore'],
   [/^\/client\/perks$/, () => '/client/referrals'],
   [/^\/client\/messages\/\d+$/, () => '/client/messages'],
+  // Grouped under a Profile entry (2026-10-02): diet in My Progress, the
+  // three balances in Wallet, the package inbox in My bundles; My passes is
+  // opened from Home.
+  [/^\/client\/(diet|grocery)$/, () => '/client/health'],
+  [/^\/client\/(tokens|credit|referrals)$/, () => '/client/wallet'],
+  [/^\/client\/messages$/, () => '/client/packages'],
+  [/^\/client\/passes$/, () => '/client/home'],
   // Everything else under the client is a Profile menu entry.
-  [/^\/client\/(health|diet|grocery|reports|passes|credit|packages|memberships|inquiries|waitlist|referrals|edit-profile|messages)$/,
+  [/^\/client\/(health|reports|packages|memberships|inquiries|wallet|edit-profile)$/,
     () => '/client/profile'],
 
   // ── coach ──────────────────────────────────────────────────────────────
@@ -41,14 +48,20 @@ const RULES: Rule[] = [
   [/^\/coach\/gyms\/\d+$/, () => '/coach/hiring'],
   [/^\/coach\/packages$/, () => '/coach/availability'],
   [/^\/coach\/messages\/\d+$/, () => '/coach/messages'],
-  [/^\/coach\/(templates|diet-plans|grocery-lists|penalty-pay|messages)$/, () => '/coach/profile'],
+  [/^\/coach\/messages$/, () => '/coach/clients'],
+  [/^\/coach\/(templates|diet-plans|grocery-lists|penalty-pay)$/, () => '/coach/profile'],
 
   // ── gym ────────────────────────────────────────────────────────────────
   [/^\/gym\/(scan|revenue|attendance)$/, () => '/gym/home'],
   [/^\/gym\/coaches\/(\d+)\/bookings$/, m => `/gym/coaches/${m[1]}`],
   [/^\/gym\/(browse-coaches|coaches\/\d+)$/, () => '/gym/coaches'],
   [/^\/gym\/clients\/\d+\/profile$/, () => '/gym/memberships'],
-  [/^\/gym\/(packages|pending-assignments|tour|penalty-pay)$/, () => '/gym/profile'],
+  // Coach setup moved under Coaches (owner, 2026-10-03): packages open from a
+  // roster card, the gym-wide settings from the Manage tab. Tour and penalty
+  // pay stay on Profile.
+  [/^\/gym\/packages$/, () => '/gym/coaches'],
+  [/^\/gym\/(pending-assignments|pricing|payout)$/, () => '/gym/coaches?tab=manage'],
+  [/^\/gym\/(tour|penalty-pay)$/, () => '/gym/profile'],
 
   // ── admin: every page off the tab bar is opened from the dashboard ─────
   [/^\/admin\/.+$/, () => '/admin/dashboard'],

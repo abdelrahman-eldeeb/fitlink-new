@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { BackButton } from '../../components/BackButton'
 import { Trans, useTranslation } from 'react-i18next'
 import { FLLogo } from '../../components/Logo'
 import { TextField } from '../../components/Fields'
@@ -194,14 +193,9 @@ export function Login() {
         <img src="/img/login-bg.jpg" alt="" className="w-full h-full object-cover object-[50%_60%]" />
         <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/15 to-black/80" />
       </div>
-      {/* Back to Welcome, where sign-in is opened from. Only here, on the form:
-          Welcome is the entry point and has none, and signing in replaces this
-          screen in history, so Back from a home screen never returns to it. */}
-      <div className="relative px-5 pt-5">
-        <BackButton fallback="/welcome" className="!bg-white/15 hover:!bg-white/25 backdrop-blur-sm" />
-      </div>
-      {/* Header with logo */}
-      <div className="relative px-6 pt-1 pb-6 flex flex-col items-center text-center">
+      {/* No Back button (owner, 2026-10-02); the phone's own Back still
+          returns to Welcome. Header with logo: */}
+      <div className="relative px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-6 flex flex-col items-center text-center">
         <FLLogo size={56} className="mb-4" />
         <h1 className="text-2xl font-extrabold text-ink-900">{t('auth.login.title')}</h1>
         <p className="text-sm text-ink-500 mt-1">{t('auth.login.subtitle')}</p>

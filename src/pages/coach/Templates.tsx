@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ClipboardList } from 'lucide-react'
+import { ClipboardList, Plus, Trash2 } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
-import { Card } from '../../components/Card'
+import { SectionLabel } from '../../components/CoachUI'
 import { Button } from '../../components/Button'
 import { TextField } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
@@ -82,29 +82,45 @@ export function CoachTemplates() {
     <div>
       {unsavedPrompt}
       <TopHeader title={t('coach.templates.title')} subtitle={t('coach.templates.subtitle')} />
-      <div className="px-5 space-y-4 pb-6">
+      <div className="px-5 pb-8">
         {error && <ErrorBanner message={error} />}
 
-        <Card>
-          <p className="font-semibold text-ink-900 mb-3">{t('coach.templates.newTemplate')}</p>
-          <form onSubmit={handleCreate} className="space-y-3">
-            <TextField id="template-name" label={t('coach.templates.name')} required value={name} onChange={(e) => setName(e.target.value)} placeholder={t('coach.templates.namePlaceholder')} />
-            {/* sets/reps/rest were always stored, but the form only asked for a
-                name and silently saved 3x10 — the coach sets them here now. */}
+        <form onSubmit={handleCreate}>
+          <h2 className="text-base font-bold text-ink-900 mb-3">{t('coach.templates.newTemplate')}</h2>
+          <TextField id="template-name" label={t('coach.templates.name')} required value={name} onChange={(e) => setName(e.target.value)} placeholder={t('coach.templates.namePlaceholder')} />
+
+          <SectionLabel className="mt-6 mb-2">{t('coach.templates.exercises')}</SectionLabel>
+          {/* sets/reps/rest were always stored, but the form only asked for a
+              name and silently saved 3x10 — the coach sets them here now. */}
+          <ol>
             {exercises.map((ex, i) => (
-              <div key={i} className="space-y-2 border-t border-ink-100 pt-3 first:border-0 first:pt-0">
-                {/* Required: an unnamed exercise used to save, and a client's
-                    plan built from it would show a blank line. */}
-                <input
-                  required
-                  value={ex.name}
-                  onChange={(e) => updateExercise(i, { name: e.target.value })}
-                  placeholder={t('coach.templates.exerciseN', { n: i + 1 })}
-                  aria-label={t('coach.templates.exerciseN', { n: i + 1 })}
-                  className="w-full h-10 px-3 rounded-lg border border-ink-300 text-sm outline-none
-                             focus:border-border-brand"
-                />
-                <div className="grid grid-cols-3 gap-2">
+              <li key={i} className="py-3 border-b border-ink-100 last:border-0">
+                <div className="flex items-center gap-2.5">
+                  <span aria-hidden className="w-7 h-7 shrink-0 rounded-full bg-surface-tint-1 text-brand-strong text-xs font-bold
+                                               flex items-center justify-center tabular-nums">{i + 1}</span>
+                  {/* Required: an unnamed exercise used to save, and a client's
+                      plan built from it would show a blank line. */}
+                  <input
+                    required
+                    value={ex.name}
+                    onChange={(e) => updateExercise(i, { name: e.target.value })}
+                    placeholder={t('coach.templates.exerciseN', { n: i + 1 })}
+                    aria-label={t('coach.templates.exerciseN', { n: i + 1 })}
+                    className="flex-1 min-w-0 h-11 px-3 rounded-xl border border-ink-200 bg-surface text-base text-ink-900
+                               placeholder:text-ink-500 outline-none focus:border-border-brand"
+                  />
+                  {exercises.length > 1 && (
+                    <button type="button"
+                      aria-label={t('coach.templates.removeExercise')}
+                      onClick={() => setExercises(prev => prev
+                        .filter((_, j) => j !== i)
+                        .map((x, j) => ({ ...x, orderIndex: j + 1 })))}
+                      className="w-11 h-11 shrink-0 -me-2 flex items-center justify-center text-ink-500 active:text-red-600">
+                      <Trash2 className="w-[18px] h-[18px]" aria-hidden />
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-2 mt-2 ps-[38px]">
                   {([
                     { key: 'sets' as const, label: t('client.workouts.sets'), min: 1 },
                     { key: 'reps' as const, label: t('client.workouts.reps'), min: 1 },
@@ -113,43 +129,34 @@ export function CoachTemplates() {
                     <label key={f.key} className="block">
                       <span className="text-[11px] font-medium text-ink-500 mb-1 block">{f.label}</span>
                       <input
-                        type="number" min={f.min}
+                        type="number" min={f.min} inputMode="numeric"
                         value={ex[f.key] ?? ''}
                         onChange={(e) => updateExercise(i, {
                           [f.key]: e.target.value === '' ? null : Number(e.target.value),
                         })}
-                        className="w-full h-10 px-3 rounded-lg border border-ink-300 text-sm outline-none
-                                   focus:border-border-brand"
+                        className="w-full h-10 px-3 rounded-lg border border-ink-200 bg-surface text-base text-ink-900
+                                   tabular-nums outline-none focus:border-border-brand"
                       />
                     </label>
                   ))}
                 </div>
-                {exercises.length > 1 && (
-                  <button type="button"
-                    onClick={() => setExercises(prev => prev
-                      .filter((_, j) => j !== i)
-                      .map((x, j) => ({ ...x, orderIndex: j + 1 })))}
-                    className="py-1.5 text-xs text-ink-500">
-                    {t('coach.templates.removeExercise')}
-                  </button>
-                )}
-              </div>
+              </li>
             ))}
-            <button
-              type="button"
-              onClick={() => setExercises((prev) => [...prev, { name: '', sets: 3, reps: 10, restSeconds: 60, notes: null, orderIndex: prev.length + 1 }])}
-              className="py-2 -my-2 text-sm text-brand font-semibold"
-            >
-              {t('coach.templates.addExercise')}
-            </button>
-            <Button type="submit" fullWidth loading={submitting}>
-              {submitting ? t('common.saving') : t('coach.templates.save')}
-            </Button>
-          </form>
-        </Card>
+          </ol>
+          <button
+            type="button"
+            onClick={() => setExercises((prev) => [...prev, { name: '', sets: 3, reps: 10, restSeconds: 60, notes: null, orderIndex: prev.length + 1 }])}
+            className="h-11 inline-flex items-center gap-1.5 text-sm text-brand font-semibold"
+          >
+            <Plus className="w-4 h-4" aria-hidden /> {t('coach.templates.addExerciseLabel')}
+          </button>
+          <Button type="submit" fullWidth loading={submitting} className="mt-2">
+            {submitting ? t('common.saving') : t('coach.templates.save')}
+          </Button>
+        </form>
 
-        <div>
-          <p className="font-semibold text-ink-900 mb-2">{t('coach.templates.yours')}</p>
+        <section className="mt-9">
+          <SectionLabel className="mb-1">{t('coach.templates.yours')}</SectionLabel>
           {templates.length === 0 ? (
             <EmptyState icon={<ClipboardList className="w-6 h-6 text-brand" />} title={t('coach.templates.empty')}
               description={t('coach.templates.emptyHint')}
@@ -159,37 +166,38 @@ export function CoachTemplates() {
                 field?.focus({ preventScroll: true })
               } }} />
           ) : (
-            <div className="space-y-2">
+            <ul>
               {templates.map((tpl) => (
-                <Card key={tpl.id}>
-                  <div className="flex justify-between items-start gap-3">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-ink-900">{tpl.name}</p>
-                      <p className="text-xs text-ink-500">
+                <li key={tpl.id} className="py-3.5 border-b border-ink-100 last:border-0">
+                  <div className="flex items-start gap-3">
+                    <ClipboardList className="w-5 h-5 text-brand shrink-0 mt-0.5" aria-hidden />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-ink-900 leading-snug">{tpl.name}</p>
+                      <p className="text-xs text-ink-500 mt-0.5">
                         {t('coach.templates.exerciseCount', { count: tpl.exercises.length })}
                       </p>
+                      <ul className="mt-2 space-y-1">
+                        {tpl.exercises.map((ex, i) => (
+                          <li key={i} className="flex justify-between gap-3 text-xs">
+                            <span className="text-ink-700 truncate">{ex.name}</span>
+                            <span className="text-ink-500 tabular-nums shrink-0">
+                              {ex.sets ?? '-'}×{ex.reps ?? '-'} · {t('coach.templates.restShort', { seconds: ex.restSeconds ?? 0 })}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                     <button type="button" onClick={() => setDeleteTarget(tpl)}
                       aria-label={t('coach.templates.deleteLabel', { name: tpl.name })}
-                      className="flex-shrink-0 py-1.5 text-xs text-ink-400 font-semibold">
-                      {t('common.delete')}
+                      className="w-11 h-11 -my-2.5 -me-2 shrink-0 flex items-center justify-center text-ink-500 active:text-red-600">
+                      <Trash2 className="w-[18px] h-[18px]" aria-hidden />
                     </button>
                   </div>
-                  <div className="mt-2 space-y-1">
-                    {tpl.exercises.map((ex, i) => (
-                      <div key={i} className="flex justify-between text-xs">
-                        <span className="text-ink-700">{ex.name}</span>
-                        <span className="text-ink-500">
-                          {ex.sets ?? '-'}×{ex.reps ?? '-'} · {t('coach.templates.restShort', { seconds: ex.restSeconds ?? 0 })}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
-        </div>
+        </section>
       </div>
 
       <ConfirmModal

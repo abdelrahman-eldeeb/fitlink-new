@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router-dom'
-import { Clock, Files, Lock, Plus, ShoppingBasket } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { Clock, Files, Plus, ShoppingBasket } from 'lucide-react'
 import { useFormat } from '../../lib/format'
+import { LockedState } from '../../components/CoachUI'
 import { TopHeader } from '../../components/TopHeader'
 import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
@@ -291,29 +292,18 @@ export function CoachGroceryLists() {
     return (
       <div>
         <TopHeader title={t('coach.grocery.title')} />
-        <div className="px-5">
-          <Card>
-            <div className="flex items-start gap-2">
-              <Lock className="w-5 h-5 text-ink-400 flex-shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold text-ink-900">{t('coach.grocery.lockedTitle')}</p>
-                <p className="text-sm text-ink-500 mt-1">
-                  {eligibility.pendingReview
-                    ? t('coach.diet.lockedPending')
-                    : eligibility.rejectionReason
-                      ? t('coach.diet.lockedRejected', { reason: eligibility.rejectionReason })
-                      : t('coach.grocery.lockedNotSubmitted')}
-                </p>
-                {!eligibility.pendingReview && (
-                  <Link to="/coach/profile?section=certifications&certKind=NUTRITION"
-                    className="text-xs text-brand font-semibold mt-0.5 py-1.5 inline-block">
-                    {t('coach.diet.uploadCert')}
-                  </Link>
-                )}
-              </div>
-            </div>
-          </Card>
-        </div>
+        {/* Straight to the upload with NUTRITION already picked — the kind
+            matters, and a nutrition certificate filed as a training one
+            silently never unlocks this screen. Hidden while one is in review. */}
+        <LockedState
+          title={t('coach.grocery.lockedTitle')}
+          body={eligibility.pendingReview
+            ? t('coach.diet.lockedPending')
+            : eligibility.rejectionReason
+              ? t('coach.diet.lockedRejected', { reason: eligibility.rejectionReason })
+              : t('coach.grocery.lockedNotSubmitted')}
+          action={eligibility.pendingReview ? undefined
+            : { label: t('coach.diet.uploadCert'), to: '/coach/profile?section=certifications&certKind=NUTRITION' }} />
       </div>
     )
   }

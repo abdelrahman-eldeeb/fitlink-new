@@ -2,14 +2,16 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MessageSquare, Users } from 'lucide-react'
 import { useFormat } from '../lib/format'
-import { Card } from './Card'
 import { EmptyState } from './EmptyState'
 import { SkeletonList } from './Skeleton'
-import { ClientSearchField, LifecycleFilter } from './ListFilters'
+import { ClientSearchField } from './ListFilters'
+import { Initials, StatusDot, StatusTabs } from './CoachUI'
 import type { Lifecycle } from './ListFilters'
 import { isHoldingCompleted, isExpiringSoon, matchesName, packageHolding as asHolding } from '../lib/lifecycle'
 import { packagesApi } from '../api/packages'
 import type { CoachPackageClientResponse } from '../types'
+
+type Tab = 'active' | 'expiring' | 'completed'
 
 /**
  * Who is currently holding a coach's packages, searchable by name and split
@@ -68,67 +70,69 @@ export function PackageClientsList({ coachProfileId, onMessage }: {
     )
   }
 
+  const activeCount = packages.filter(p => !isHoldingCompleted(asHolding(p))).length
+  const tab: Tab = lifecycle === 'completed' ? 'completed' : expiringOnly ? 'expiring' : 'active'
+  function pickTab(next: Tab) {
+    setLifecycle(next === 'completed' ? 'completed' : 'active')
+    setExpiringOnly(next === 'expiring')
+  }
+
   return (
-    <div className="space-y-3">
-      <div className="space-y-2">
-        <ClientSearchField value={query} onChange={setQuery} />
-        <LifecycleFilter
-          value={lifecycle}
-          onChange={setLifecycle}
-          expiringSoon={expiringOnly}
-          onExpiringSoonChange={setExpiringOnly}
-          expiringCount={expiringCount}
-        />
+    <div>
+      <ClientSearchField value={query} onChange={setQuery} />
+      <div className="mt-3">
+        <StatusTabs value={tab} onChange={pickTab} options={[
+          { value: 'active', label: t('filters.active'), count: activeCount },
+          { value: 'expiring', label: t('filters.expiringSoon'), count: expiringCount, tone: 'amber' },
+          { value: 'completed', label: t('filters.completed') },
+        ]} />
       </div>
 
       {shown.length === 0 ? (
-        <p className="text-sm text-ink-500 py-2">{t('filters.noMatches')}</p>
+        <p className="text-sm text-ink-500 py-6">{t('filters.noMatches')}</p>
       ) : (
-        <div className="space-y-2">
+        <ul className="divide-y divide-ink-100">
           {shown.map(p => {
             const expiring = isExpiringSoon(asHolding(p))
+            const done = isHoldingCompleted(asHolding(p))
             return (
-              <Card key={p.id}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-ink-900 truncate">{p.clientFullName}</p>
-                    <p className="text-xs text-ink-500 mt-0.5 truncate">{p.packageName}</p>
-                    <p className="text-xs text-ink-600 mt-1">
-                      {p.packageType === 'SESSION_COUNT'
-                        ? t('packageClients.sessionsLeft', {
-                            remaining: p.sessionsRemaining ?? 0,
-                            total: p.sessionCount ?? 0,
-                          })
-                        : p.expiresAt
-                          ? t('packageClients.until', {
-                              date: fmt.date(p.expiresAt, { month: 'short', day: 'numeric' }),
-                            })
-                          : null}
-                    </p>
+              <li key={p.id} className="flex items-center gap-3.5 py-3.5">
+                <Initials name={p.clientFullName} />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="flex-1 min-w-0 font-semibold text-ink-900 truncate">{p.clientFullName}</p>
+                    <StatusDot tone={done ? 'muted' : expiring ? 'amber' : 'brand'}>
+                      {t(done ? 'filters.completed' : expiring ? 'packageClients.expiring' : 'filters.active')}
+                    </StatusDot>
                   </div>
-                  {expiring && (
-                    <span className="text-[10px] font-semibold px-2 py-1 rounded-pill
-                                     bg-amber-50 text-amber-700 flex-shrink-0">
-                      {t('filters.expiringSoon')}
-                    </span>
-                  )}
+                  <p className="text-xs text-ink-500 mt-0.5 truncate">{p.packageName}</p>
+                  <p className="text-xs text-ink-700 mt-0.5">
+                    {p.packageType === 'SESSION_COUNT'
+                      ? t('packageClients.sessionsLeft', {
+                          remaining: p.sessionsRemaining ?? 0,
+                          total: p.sessionCount ?? 0,
+                        })
+                      : p.expiresAt
+                        ? t(done ? 'packageClients.ended' : 'packageClients.until', {
+                            date: fmt.date(p.expiresAt, { month: 'short', day: 'numeric' }),
+                          })
+                        : null}
+                  </p>
                 </div>
                 {onMessage && lifecycle === 'active' && (
-                  <button disabled={openingChat === p.id}
+                  <button disabled={openingChat === p.id} aria-label={t('messages.messageClient')}
                     onClick={() => {
                       setOpeningChat(p.id)
                       void onMessage(p.id).finally(() => setOpeningChat(null))
                     }}
-                    className="mt-2 inline-flex items-center gap-1.5 py-1.5 text-sm font-semibold text-brand
-                               disabled:opacity-50">
-                    <MessageSquare className="w-4 h-4" />
-                    {t('messages.messageClient')}
+                    className="w-10 h-10 rounded-full bg-surface-tint-1 text-brand flex items-center justify-center shrink-0 disabled:opacity-50">
+                    <MessageSquare className="w-[18px] h-[18px]" />
                   </button>
                 )}
-              </Card>
+              </li>
             )
           })}
-        </div>
+        </ul>
       )}
     </div>
   )

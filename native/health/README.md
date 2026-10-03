@@ -5,16 +5,31 @@ FitLink reads the user's **daily step count** from the phone's own health store:
 else is read, nothing is written, and step counts are not sent to FitLink's
 server.
 
-Status (2026-09-17): the web app, the health layer and the screen are built and
-tested. This folder holds the native plugin and its configuration, **ready to
-drop into the iOS and Android projects once FitLink is wrapped with Capacitor**
-(owner decision 2026-09-16: no Capacitor yet). None of it has run on a device.
+**Status (2026-10-02): iOS is wired in and has run in the simulator.** The
+Swift files now live in the app (`ios/App/App/HealthStepStore.swift`,
+`FitLinkHealthPlugin.swift`), registered by `FitLinkBridgeViewController`
+(created in `SceneDelegate.swift` — the storyboard is not what builds the web
+view controller), with `App.entitlements` (HealthKit, read only) and
+`NSHealthShareUsageDescription` in `Info.plist`. Simulator probe, ad-hoc
+signed: availability `available` → authorization `not_determined` → Apple's
+sheet (Steps, read) → `requested` → `readDailySteps` returns one entry per day.
+Two bugs only a real run could show were fixed: the scene delegate bypassed the
+storyboard, and a natively registered plugin is not on `Capacitor.Plugins`
+until JS calls `registerPlugin` (`src/lib/health/nativeBridge.ts`).
+**Still owed:** a real iPhone with step data; the App ID's HealthKit capability
+(Xcode's automatic signing adds it for the team); **Android / Health Connect
+is not set up at all** — there is no Android app (iOS-only decision,
+2026-09-22), the Kotlin below has never compiled.
+
+Original status (2026-09-17), kept for the record: the web app, the health
+layer and the screen are built and tested; the native plugin was prepared but
+not run.
 
 | What | Verified how |
 |---|---|
 | `src/lib/health/**` state, dates, normalisation, adapters | `npm test` — 23 tests, against a stand-in plugin, in 4 time zones |
-| `ios/HealthStepStore.swift` (HealthKit logic) | `xcrun swiftc -typecheck` against the macOS SDK (same HealthKit API) — compiles; not run |
-| `ios/FitLinkHealthPlugin.swift` (Capacitor bridge) | not compiled — needs Capacitor's iOS project |
+| `ios/App/App/HealthStepStore.swift` (HealthKit logic) | builds in the app; run in the simulator 2026-10-02 |
+| `ios/App/App/FitLinkHealthPlugin.swift` (Capacitor bridge) | builds in the app; every call answered in the simulator 2026-10-02 |
 | `android/*.kt` | not compiled — no Android SDK on this machine |
 | Apple Health / Health Connect on a device | **not tested** |
 

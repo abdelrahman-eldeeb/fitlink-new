@@ -1,11 +1,12 @@
 /**
  * The contract between FitLink's JavaScript and its native health plugin.
  *
- * FitLink's iOS shell exists (Capacitor, `ios/`, 2026-09-22) but does not
- * include this plugin yet, so the app reports `native_module_missing`. When
- * the plugin in `native/health/ios` is added it registers under the name
- * {@link PLUGIN_NAME} and implements exactly {@link FitLinkHealthPlugin}. The
- * two adapters are the only callers; screens never see this file.
+ * The iOS app registers the plugin natively (2026-10-02:
+ * `ios/App/App/FitLinkHealthPlugin.swift`, via `FitLinkBridgeViewController`)
+ * under the name {@link PLUGIN_NAME}; it implements exactly
+ * {@link FitLinkHealthPlugin}. Android is not set up, so there the app reports
+ * `native_module_missing`. The two adapters are the only callers; screens
+ * never see this file.
  *
  * <h2>Why a FitLink plugin rather than a community one</h2>
  * The contract is four reads and three navigations, each defined by what
@@ -16,11 +17,14 @@
  *
  * <h2>Finding the plugin</h2>
  * Capacitor's native runtime injects `window.Capacitor` before any page script
- * runs. It is read here instead of importing `@capacitor/core` (now installed)
- * so this folder still runs under `npm test` in plain Node. Switching the body
- * of {@link getNativeHealthPlugin} to
- * `registerPlugin<FitLinkHealthPlugin>(PLUGIN_NAME)` stays an option — see
- * `native/health/README.md`. Neither path has been exercised on a device.
+ * runs, with `PluginHeaders` listing every plugin the app registered natively.
+ * A native plugin is NOT on `Capacitor.Plugins` until JavaScript calls
+ * `registerPlugin(name)` — checked in the simulator on 2026-10-02, where the
+ * plain `Plugins` lookup found nothing although the plugin was installed. So
+ * {@link getNativeHealthPlugin} registers it through the global (which
+ * `@capacitor/core`, loaded by `lib/platform.ts`, puts there), only when the
+ * header says the native side has it. Read off the global instead of importing
+ * `@capacitor/core` so this folder still runs under `npm test` in plain Node.
  */
 
 export const PLUGIN_NAME = 'FitLinkHealth'
@@ -73,6 +77,8 @@ interface CapacitorGlobal {
   isNativePlatform?: () => boolean
   getPlatform?: () => string
   Plugins?: Record<string, unknown>
+  PluginHeaders?: { name: string }[]
+  registerPlugin?: (name: string) => unknown
 }
 
 export interface NativeRuntime {
@@ -92,6 +98,12 @@ export function getNativeRuntime(): NativeRuntime | null {
 
 function getNativeHealthPlugin(cap: CapacitorGlobal): FitLinkHealthPlugin | null {
   const candidate = cap.Plugins?.[PLUGIN_NAME] as Partial<FitLinkHealthPlugin> | undefined
+  if (!candidate && cap.PluginHeaders?.some(h => h.name === PLUGIN_NAME) && cap.registerPlugin) {
+    // registerPlugin returns a proxy whose every property is a callable method,
+    // so the typeof check below cannot tell it apart — the header check above
+    // is what says the native side is really there.
+    return cap.registerPlugin(PLUGIN_NAME) as FitLinkHealthPlugin
+  }
   return candidate && typeof candidate.readDailySteps === 'function'
     ? (candidate as FitLinkHealthPlugin)
     : null

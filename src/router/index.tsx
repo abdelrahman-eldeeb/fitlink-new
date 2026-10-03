@@ -109,8 +109,9 @@ const router = createBrowserRouter([
          a Token purchase back to, as ?purchase=<id>. */
       { path: 'tokens',
         lazy: () => import('../pages/client/Tokens').then(m => ({ Component: m.ClientTokens })) },
+      /* My bundles: packages and memberships as two tabs, the tab being the path. */
       { path: 'packages',
-        lazy: () => import('../pages/client/MyPackages').then(m => ({ Component: m.ClientMyPackages })) },
+        lazy: () => import('../pages/client/Bundles').then(m => ({ Component: m.ClientBundles })) },
       /* Package conversations (phase_bv): the inbox, and one thread. Shared
          with the coach area — the screens work out which one they are in. */
       { path: 'messages',
@@ -118,11 +119,14 @@ const router = createBrowserRouter([
       { path: 'messages/:conversationId',
         lazy: () => import('../pages/messages/Conversation').then(m => ({ Component: m.MessagesConversation })) },
       { path: 'memberships',
-        lazy: () => import('../pages/client/MyMemberships').then(m => ({ Component: m.ClientMyMemberships })) },
+        lazy: () => import('../pages/client/Bundles').then(m => ({ Component: m.ClientBundles })) },
+      /* Tokens, My Credit and loyalty points gathered in one place. */
+      { path: 'wallet',
+        lazy: () => import('../pages/client/Wallet').then(m => ({ Component: m.ClientWallet })) },
       { path: 'inquiries',
         lazy: () => import('../pages/client/Inquiries').then(m => ({ Component: m.ClientInquiries })) },
-      { path: 'waitlist',
-        lazy: () => import('../pages/client/Waitlist').then(m => ({ Component: m.ClientWaitlist })) },
+      // The waitlist is a tab of My Bookings now; old links land on it.
+      { path: 'waitlist', element: <Navigate to="/client/bookings?tab=waitlist" replace /> },
       { path: 'referrals',
         lazy: () => import('../pages/client/Referrals').then(m => ({ Component: m.ClientReferrals })) },
       { path: 'perks',
@@ -232,9 +236,13 @@ const router = createBrowserRouter([
         lazy: () => import('../pages/gym/Memberships').then(m => ({ Component: m.GymMemberships })) },
       { path: 'packages',
         lazy: () => import('../pages/gym/Packages').then(m => ({ Component: m.GymPackages })) },
-      { path: 'sessions',       element: <Navigate to="/gym/coaches?tab=sessions" replace /> },
+      { path: 'sessions',       element: <Navigate to="/gym/coaches" replace /> },
       { path: 'pending-assignments',
         lazy: () => import('../pages/gym/PendingAssignments').then(m => ({ Component: m.GymPendingAssignments })) },
+      { path: 'pricing',
+        lazy: () => import('../pages/gym/IndividualPricing').then(m => ({ Component: m.GymIndividualPricing })) },
+      { path: 'payout',
+        lazy: () => import('../pages/gym/Payout').then(m => ({ Component: m.GymPayout })) },
       { path: 'revenue',
         lazy: () => import('../pages/gym/Revenue').then(m => ({ Component: m.GymRevenue })) },
       { path: 'attendance',

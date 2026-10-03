@@ -9,14 +9,16 @@ import { useTheme } from '../context/ThemeContext'
  * A real <button role="switch"> rather than a styled checkbox, so it is
  * reachable by keyboard and announced with its on/off state by screen readers.
  */
-export function ThemeToggle() {
+/** `bare` drops the card for a screen that groups its settings as divided
+ *  rows (the coach profile, 2026-10-02) instead of stacked cards. */
+export function ThemeToggle({ bare = false }: { bare?: boolean } = {}) {
   const { t } = useTranslation()
   const { theme, toggleTheme } = useTheme()
   const isDark = theme === 'dark'
 
   return (
-    <Card className="flex items-center gap-3">
-      <div className="w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0">
+    <Wrap bare={bare}>
+      <div className={bare ? 'w-6 flex items-center justify-center flex-shrink-0' : 'w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0'}>
         <Moon className="w-5 h-5 text-brand" />
       </div>
       <div className="flex-1 min-w-0">
@@ -43,6 +45,12 @@ export function ThemeToggle() {
                       }`}
         />
       </button>
-    </Card>
+    </Wrap>
   )
+}
+
+function Wrap({ bare, children }: { bare: boolean; children: React.ReactNode }) {
+  return bare
+    ? <div className="flex items-center gap-3 py-3">{children}</div>
+    : <Card className="flex items-center gap-3">{children}</Card>
 }
