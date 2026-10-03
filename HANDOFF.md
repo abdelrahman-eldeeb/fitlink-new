@@ -17,16 +17,13 @@ updated **2026-10-03** — **start at the START HERE block, then §0.00000000000
 ## ▶ START HERE — state at 2026-10-03 (read this block, then only what your task needs)
 
 **▶▶ RESUME HERE (end of session 2026-10-03) — all owner requests of this
-session are DONE and verified; NOTHING is committed in either repo since
-backend `3bc7190` / frontend `2b6fe6a`.** That includes everything below
-(batches 1–5 of 2026-10-02, the coach follow-ups, the gym redesign, and this
-session). **First job next session: ask the owner to commit/push — backend
-first (account abdelrahman-eldeeb), frontend after.** Backend uncommitted =
-the online-sessions rule (`GymActing.java`, `AccessLinkRepository`,
-`AvailabilityServiceImpl`, `CoachPackageServiceImpl`, `WorkingHours*`,
-`it/GymOnlineSessionsIT.java`) + `frontend-call-surface.json` + this file;
-frontend ~74 paths. Backend code changed → restart the IntelliJ backend.
-Postgres "fitlink" on 5434 must be started by hand.
+session are DONE, verified, COMMITTED and PUSHED:** backend `0f9463f`
+(branch `backend`, the online-sessions rule + call surface + this file) and
+frontend `4fea5d5` (branch `frontend`, everything since `2b6fe6a`: batches
+1–5 of 2026-10-02, the coach follow-ups, the gym redesign and this session's
+gym reorganisation). Both working trees clean. Backend code changed →
+restart the IntelliJ backend. Postgres "fitlink" on 5434 must be started by
+hand. Next: wait for the owner's next request.
 
 **Last verified state:** backend full `./mvnw -o -Pit verify` 1129 tests, 0
 failures (after the online-sessions rule; no backend change since). Frontend
