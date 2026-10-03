@@ -1,5 +1,6 @@
 package com.example.fitlink.pkg.service;
 
+import com.example.fitlink.auth.web.GymActing;
 import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
@@ -34,6 +35,14 @@ public class CoachPackageServiceImpl implements CoachPackageService {
                 .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + coachProfileId));
 
         PackageDelivery delivery = requestedDelivery(request);
+
+        // The coach's own route. A gym reaches it too (its allowlist covers
+        // "packages" for the list), but a gym places in-person packages through
+        // createForGymCoach, and online ones are the coach's alone (owner,
+        // 2026-10-03) — which is all this route accepts for an affiliated coach.
+        if (GymActing.isGymManager()) {
+            throw new ConflictException(GymActing.ONLINE_IS_COACHS);
+        }
 
         // Gym-affiliated coaches only place their own online packages — in-person
         // packages are placed by the gym instead (see createForGymCoach below).

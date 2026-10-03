@@ -377,12 +377,17 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
      * precisely so a gym can place an in-person package on an affiliated
      * coach's behalf, and its Packages screen has the form. A gym that can
      * create one and never retire it is the worse of the two readings.
+     *
+     * <p>Not an online one: online packages are the coach's own business, the
+     * gym neither places nor retires them (owner, 2026-10-03).
      */
     @Query("""
             SELECT COUNT(p) FROM CoachPackage p
             LEFT JOIN p.coach coach LEFT JOIN coach.user coachUser
             LEFT JOIN coach.affiliatedGym gym LEFT JOIN gym.manager manager
-            WHERE p.id = :id AND (coachUser.id = :userId OR manager.id = :userId)
+            WHERE p.id = :id AND (coachUser.id = :userId
+                OR (manager.id = :userId
+                    AND p.deliveryMode <> com.example.fitlink.pkg.model.PackageDelivery.ONLINE))
             """)
     long coachPackageOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
 
@@ -466,12 +471,15 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
     long coachAffiliatedWithManager(@Param("id") Long id, @Param("userId") Long userId);
 
     /** The coach whose calendar it is, or the gym that runs it — the gym's
-     *  Sessions tab retimes and cancels an affiliated coach's slots. */
+     *  Sessions tab retimes and cancels an affiliated coach's in-person slots.
+     *  Online slots are the coach's alone (owner, 2026-10-03). */
     @Query("""
             SELECT COUNT(s) FROM AvailabilitySlot s
             LEFT JOIN s.coach coach LEFT JOIN coach.user coachUser
             LEFT JOIN coach.affiliatedGym gym LEFT JOIN gym.manager manager
-            WHERE s.id = :id AND (coachUser.id = :userId OR manager.id = :userId)
+            WHERE s.id = :id AND (coachUser.id = :userId
+                OR (manager.id = :userId
+                    AND s.deliveryMode <> com.example.fitlink.workinghours.model.DeliveryMode.ONLINE))
             """)
     long availabilitySlotOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
 

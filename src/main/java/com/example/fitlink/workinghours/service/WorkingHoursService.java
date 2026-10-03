@@ -19,6 +19,7 @@ import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.penalty.service.PenaltyService;
 import com.example.fitlink.workinghours.model.DeliveryMode;
+import com.example.fitlink.auth.web.GymActing;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Map;
@@ -67,9 +68,32 @@ public class WorkingHoursService {
                             + "working hours can be published.");
         }
 
+        // A gym edits an affiliated coach's in-person week only. Online hours
+        // are the coach's own business (owner, 2026-10-03): refused if sent,
+        // and the stored ones are kept rather than wiped by the replace below.
+        boolean gym = GymActing.isGymManager();
+        if (gym && request.days().stream().anyMatch(d -> d.deliveryMode() != null
+                && DeliveryMode.ONLINE.name().equalsIgnoreCase(d.deliveryMode()))) {
+            throw new ConflictException(GymActing.ONLINE_IS_COACHS);
+        }
+
+        // The mirror image: a gym-affiliated coach schedules online only — the
+        // gym owns their floor time — so their save replaces the online week
+        // and keeps the gym's in-person one. It used to replace everything,
+        // and a coach saving their evenings online wiped the gym's mornings.
+        boolean affiliatedCoach = !gym && coach.getAffiliatedGym() != null
+                && !"ADMIN".equals(callerRole());
+        if (affiliatedCoach && request.days().stream().anyMatch(d -> d.deliveryMode() == null
+                || DeliveryMode.IN_PERSON.name().equalsIgnoreCase(d.deliveryMode()))) {
+            throw new ConflictException(
+                    "Your gym sets your in-person hours. You can only set your online hours here.");
+        }
+
         // deleteByCoachId is now a @Modifying JPQL query — must flush before
         // proceeding so the DELETE hits the DB before we re-insert.
-        workingHoursRepo.deleteByCoachId(coachProfileId);
+        if (gym) workingHoursRepo.deleteByCoachIdAndMode(coachProfileId, DeliveryMode.IN_PERSON);
+        else if (affiliatedCoach) workingHoursRepo.deleteByCoachIdAndMode(coachProfileId, DeliveryMode.ONLINE);
+        else workingHoursRepo.deleteByCoachId(coachProfileId);
         workingHoursRepo.flush();
 
         List<WorkingHours> saved = request.days().stream().map(d -> {
@@ -105,6 +129,9 @@ public class WorkingHoursService {
         generateSlots(coach, saved, LocalDate.now(),
                 LocalDate.now().plusDays(GENERATION_HORIZON_DAYS));
 
+        // The whole week as stored — for a gym that includes the coach's
+        // untouched online rows, the same answer GET would give.
+        if (gym || affiliatedCoach) return getForCoach(coachProfileId);
         return saved.stream().map(this::toResponse).toList();
     }
 
@@ -193,5 +220,14 @@ public class WorkingHoursService {
                 wh.getStartTime().toString(), wh.getEndTime().toString(),
                 wh.getSlotDurationMinutes(), wh.getMaxClientsPerSlot(),
                 wh.getDeliveryMode().name());
+    }
+
+    /** The signed-in role, or null with no caller (the nightly top-up). */
+    private static String callerRole() {
+        var authentication = org.springframework.security.core.context.SecurityContextHolder
+                .getContext().getAuthentication();
+        return authentication != null
+                && authentication.getPrincipal() instanceof com.example.fitlink.auth.model.AuthenticatedUser me
+                ? me.role().name() : null;
     }
 }

@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-10-02** — **start at the START HERE block, then §0.000000000000000000000** (nine trainee utility screens, pushed), §0.00000000000000000000 (trainee profile / progress / diet + FitLink avatars, phase_cc, pushed), §0.0000000000000000000 (client UI redesign + Explore discovery facts, pushed), §0.000000000000000000 (360° gym tour, phase_cb, pushed), §0.00000000000000000 (R2 object storage, pushed), §0.0000000000000000 (location-aware discovery + Explore maps, pushed), §0.000000000000000 (Explore leaderboards, pushed), §0.00000000000000 (home-page banners EN/AR, pushed), §0.0000000000000 (WHOOP, open, paused before code), §0.000000000000 (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
+updated **2026-10-03** — **start at the START HERE block, then §0.000000000000000000000** (nine trainee utility screens, pushed), §0.00000000000000000000 (trainee profile / progress / diet + FitLink avatars, phase_cc, pushed), §0.0000000000000000000 (client UI redesign + Explore discovery facts, pushed), §0.000000000000000000 (360° gym tour, phase_cb, pushed), §0.00000000000000000 (R2 object storage, pushed), §0.0000000000000000 (location-aware discovery + Explore maps, pushed), §0.000000000000000 (Explore leaderboards, pushed), §0.00000000000000 (home-page banners EN/AR, pushed), §0.0000000000000 (WHOOP, open, paused before code), §0.000000000000 (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -14,7 +14,402 @@ updated **2026-10-02** — **start at the START HERE block, then §0.00000000000
 
 ---
 
-## ▶ START HERE — state at 2026-10-02 (read this block, then only what your task needs)
+## ▶ START HERE — state at 2026-10-03 (read this block, then only what your task needs)
+
+**▶▶ RESUME HERE (end of session 2026-10-03) — all owner requests of this
+session are DONE and verified; NOTHING is committed in either repo since
+backend `3bc7190` / frontend `2b6fe6a`.** That includes everything below
+(batches 1–5 of 2026-10-02, the coach follow-ups, the gym redesign, and this
+session). **First job next session: ask the owner to commit/push — backend
+first (account abdelrahman-eldeeb), frontend after.** Backend uncommitted =
+the online-sessions rule (`GymActing.java`, `AccessLinkRepository`,
+`AvailabilityServiceImpl`, `CoachPackageServiceImpl`, `WorkingHours*`,
+`it/GymOnlineSessionsIT.java`) + `frontend-call-surface.json` + this file;
+frontend ~74 paths. Backend code changed → restart the IntelliJ backend.
+Postgres "fitlink" on 5434 must be started by hand.
+
+**Last verified state:** backend full `./mvnw -o -Pit verify` 1129 tests, 0
+failures (after the online-sessions rule; no backend change since). Frontend
+`tsc`, `vite build`, 69 tests, call surface regenerated (461 triples),
+`FrontendCallSurfaceTest` green. Graphs rebuilt + merged at session end.
+Nothing seen signed in with real data — only `zz-gym` harnesses (deleted).
+
+**Gym screens as they stand now** (the DONE blocks below are the history;
+where they disagree, this list wins):
+- **Coaches** tabs **My coaches · Manage · Hiring**. My coaches = `StatTile`s
+  (Coaches · Need a coach) + roster; each card: Manage sessions (pushes
+  `?tab=sessions` + `{coach, view}` → `GymSessions` per-coach panel, Back →
+  roster) · Bookings · **Manage packages** (`/gym/packages` with the coach);
+  ⋯ = Remove only. **Manage** = Coach assignments (`/gym/pending-assignments`:
+  Auto/Manual setting + packages/sessions waiting for a coach) · Coach Session
+  Payout (`/gym/payout`, `Payout.tsx`) · Individual Session Pricing
+  (`/gym/pricing`, `IndividualPricing.tsx`). No Sessions tab; `/gym/sessions`
+  → `/gym/coaches`.
+- **Profile** = cover with initial avatar; the name line › opens Edit details
+  (form + "Location on the map" card under Save) · 360° tour · My Credit ·
+  Language · Dark mode · Sign out. Views: credit / details / location.
+- **Members** = StatTiles (Active members · Tiers on sale, tap = tab) + tabs
+  with small icons (Members/Users, Tiers/Layers).
+- **Classes** = StatTiles (Upcoming · Places booked) + Upcoming/Completed as
+  the client/coach pill buttons ("(n)" counts, `bookings.tab.*` labels).
+- **Home** Attendance = class attendance only; **Attendance page** = Class
+  attendance · Most popular classes · Retention.
+- **Sessions (gym, per coach)**: in-person-only hours editor; ONLINE slots
+  read-only "Online · set by the coach".
+- Kit additions this session: `NavRow tile`, `StatTile`, `StatusTabs` option
+  `icon`.
+
+**Gotchas found this session:** Vite's file watcher does not see edits on
+this machine — restart the dev server before trusting what it shows
+(`frontend-verify` on 5175 works with a `zz-*` harness; another chat may hold
+5174). Rewriting locale JSON with `json.dump(indent=2, ensure_ascii=False)`
+keeps the files' format. `npm run call-surface` regenerates the backend
+snapshot whenever API calls move between screens.
+
+**Open / not done:** Arabic strings added this session are Claude's (native
+read wanted); no Security specialist review of the online-sessions rule (it
+only narrows gym permissions; IT-covered); no signed-in check of any gym
+screen; the old items listed in the 2026-10-02 block below still stand
+(Health Connect needs an Android app, Arabic `InfoPlist.strings`, real-iPhone
+HealthKit test, WHOOP paused).
+
+**DONE — owner rule "a gym must not generate a coach's online sessions; online
+is entirely up to the coach".** 0 specialists.
+- Server: `auth/web/GymActing.java` (new: `isGymManager()` + refusal text
+  `ONLINE_IS_COACHS`); `AccessLinkRepository.availabilitySlotOwnedBy` /
+  `coachPackageOwnedBy` no longer give a gym an affiliated coach's ONLINE slot
+  or package (PATCH/DELETE slot, deactivate/reactivate/delete package → 404);
+  `AvailabilityServiceImpl.createSlot` and `CoachPackageServiceImpl.create`
+  refuse a gym caller ONLINE (409, behind RoleGuard's 403); gym-placed packages
+  were already forced IN_PERSON (`createForGymCoach`).
+  `WorkingHoursService.setWorkingHours` + `WorkingHoursRepository.deleteByCoachIdAndMode`:
+  **each side replaces only its own half of an affiliated coach's week** — a
+  gym sends IN_PERSON only (ONLINE → 409), an affiliated coach ONLINE only
+  (IN_PERSON → 409 "Your gym sets your in-person hours…", admin exempt; this
+  also fixes the old bug where the coach's online save wiped the gym's
+  in-person week). Response = the whole stored week. Slot generation only
+  adds, so a half-week save never removes the other side's slots.
+- `it/GymOnlineSessionsIT.java` — 4 tests over HTTP, incl.
+  `eachSideSavesItsOwnHalf`. **Full `./mvnw -o -Pit verify`: 1129 tests, 0
+  failures, 2 skipped.**
+- Frontend: `WorkingHoursEditor` has `inPersonOnly` (mirror of `onlineOnly`;
+  gym `Sessions.tsx` passes it — no In-person/Online switch for the gym). Gym
+  slot rows: ONLINE slots read-only (no − n +, no Remove), line
+  `gym.sessions.onlineByCoach` "Online · set by the coach".
+- Not done: no Security specialist review (the change only narrows gym
+  permissions and is covered by the IT, incl. an earlier mutation check).
+
+**DONE — gym Profile redesign** (HISTORY — later reshaped, see the list above; owner drafts, 0 specialists, frontend only,
+no API change). `src/pages/gym/Profile.tsx` is now the coach-Profile pattern:
+hub + sub-screens as history entries (`state.view`: credit / details /
+location / assignment / pricing / payout), `TopHeader` Back with fallback
+`/gym/profile`, nav hidden on sub-views (GymLayout already did that). Hub =
+cover header (Add/Change cover, name, Managed by, status badge) · **Manage**
+(Coach packages, Random assignments, 360° tour — links) · **Account** (My
+Credit with balance, Edit details, Location on the map with "Not set") ·
+**Coaches & pricing** (Coach Assignment showing Auto-assign/Manual, Individual
+Session Pricing showing the stored price, Coach Session Payout with "Split set
+for n of m coaches") · **App** (Language, Dark mode bare toggles) · Sign out.
+Assignment is a radiogroup that saves on tap; pricing and payout use large
+amount fields; the split example uses the **saved** price (it used the typed
+one). Leaving a sub-screen resets its form (details / price / payout picker).
+`SetupLink`, `CollapsibleSection`, `Card` no longer used here. New strings
+`gym.profile.editDetailsHint / coachesGroup / pricePerSession / payoutSetFor`
+(Arabic by Claude). Checked at 375 px light EN + dark AR in a `zz-gym`
+harness (deleted): hub, payout example, gym slot list with an online slot,
+in-person-only hours editor. `tsc`, `vite build`, 69 tests,
+`FrontendCallSurfaceTest` green. Not seen signed in with real data.
+
+**DONE (same session, owner follow-up on the gym drafts, 0 specialists, frontend only):**
+- **Attendance:** gym Home's Attendance section shows **class attendance only**
+  (% + "18 of 24 places attended"); retention was moved onto the Attendance
+  page, which is now three sections — Class attendance (turnout), Most
+  popular classes, **Retention** (renewed of ended + new footnote
+  `gym.attendance.retentionFootnote` "60% retention").
+- **Gym Profile, second pass:** the cover shows the gym's initial in a white
+  avatar (the cover placeholder's own initial is suppressed with an empty
+  `fallbackIcon`), and the **name line with › opens Edit details** — like the
+  coach / client profiles. Edit details carries "Location on the map" as a card
+  row under its Save (the Edit details and Location rows left the hub). Hub rows
+  are now **cards with tinted icon tiles** as in the drafts: a Manage card
+  (Coach packages, Random assignments, 360° tour — `Rotate3d` icon), then single
+  cards for My Credit, Coach Assignment, Individual Session Pricing (`Coins`),
+  Coach Session Payout (`ArrowLeftRight`), and the card versions of Language /
+  Dark mode. `NavRow` got an optional `tile` prop (coach screens unchanged).
+  Strings `gym.profile.editDetailsHint` / `coachesGroup` were removed again.
+- Checked at 375 px (EN light, AR dark) in a `zz-gym` harness, deleted.
+  **Vite's file watcher does not see edits on this machine** — a running dev
+  server (incl. another chat's on 5174) keeps serving old modules; restart it
+  (`frontend-verify` on 5175 works with the harness) before checking a change.
+
+**DONE (same session, fourth owner request — supersedes parts of the third
+below; 0 specialists, frontend only, no API change):**
+- **Coaches tabs = My coaches · Manage · Hiring** (owner reordered, same day).
+  Card button label is "Manage packages"; gym Classes' pills and the Upcoming
+  tile use `bookings.tab.upcoming / completed` ("Upcoming" / "Completed");
+  `gym.classes.upcoming / completed` keys removed. The Sessions tab is gone:
+  "Manage sessions" on a roster card pushes `?tab=sessions` with
+  `{ coach, view: 'sessions' }` and `GymCoaches` renders `GymSessions` (now
+  just the per-coach panel with its own TopHeader, Back → roster; the coach
+  picker was deleted). `/gym/sessions` redirects to `/gym/coaches`.
+- **Packages** is a third action on each roster card (beside Manage sessions /
+  Bookings; the row wraps at 375 px); the ⋯ sheet lost "Generate package".
+- **Manage tab:** Coach assignments · **Coach Session Payout (moved off the
+  gym Profile to new page `/gym/payout`, `pages/gym/Payout.tsx`)** ·
+  Individual Session Pricing. `parentOf`: pending-assignments / pricing /
+  payout → `/gym/coaches?tab=manage`; packages → `/gym/coaches`. Profile now:
+  identity · 360° tour · My Credit · Language · Dark mode · Sign out.
+- Members: `StatusTabs` options take an optional `icon` — Members (Users) and
+  Tiers (Layers). Gym Classes: Upcoming / Completed are the client/coach pill
+  buttons with "(n)" counts instead of underline tabs.
+- Strings: `gym.coaches.tab.manage`, `gym.myCoaches.packages`, coaches
+  subtitle reworded; removed `gym.coaches.tab.sessions`,
+  `gym.myCoaches.generatePackage`, `gym.sessions.pickCoach / subtitle`.
+  Call surface regenerated (461), `FrontendCallSurfaceTest`, tsc, build, 69
+  tests green; checked at 375 px EN light + AR dark (harness deleted).
+
+**DONE (same session, third owner request — HISTORY, superseded by the fourth; 0 specialists, frontend only, no API change):**
+- **Coach setup moved from gym Profile to Coaches** (My coaches tab): two
+  `StatTile`s (Coaches · Need a coach = pending package + session
+  assignments), then a Manage card — Coach packages (`/gym/packages`), **Coach
+  assignments** (`/gym/pending-assignments`, value Auto-assign/Manual, hint "n
+  waiting"), Individual Session Pricing (new page `/gym/pricing`,
+  `pages/gym/IndividualPricing.tsx`, which also exports
+  `isIndividualSessionType`). `parentOf`: packages / pending-assignments /
+  pricing → `/gym/coaches`; tour / penalty-pay → `/gym/profile`.
+- **Coach assignments = the old Random assignments page + the Auto-assign /
+  Manual setting** at the top (saves on tap via `updateGym` with the stored
+  details; title renamed `gym.assignments.title`, EN "Coach assignments").
+- **gym Profile** now: cover/identity · 360° tour · My Credit · Coach Session
+  Payout (kept here; its worked example reads the saved price) · Language ·
+  Dark mode · Sign out. Views left: credit / details / location / payout.
+- **Draft icon tiles:** new kit `StatTile` (icon on a tinted square, teal or
+  amber, value + label). Members: Active members · Tiers on sale (tap = tab);
+  Classes: Upcoming · Places booked; Coaches as above. New strings under
+  `gym.coachSetup.*`, `gym.assignments.howTitle / waitingTitle` (Arabic by
+  Claude). Call surface regenerated (`npm run call-surface`, still 461
+  triples) and `FrontendCallSurfaceTest` green; `tsc`, build, 69 tests green.
+  Checked at 375 px EN light + AR dark in a `zz-gym` harness (deleted).
+
+**Other uncommitted work of 2026-10-03, done and verified (frontend unless noted):**
+- **Gym UI redesign** (Home, Coaches/Sessions/Hiring, Browse coaches, Classes,
+  Memberships) — details in the bullet "Gym UI redesign (2026-10-03…" in the
+  fifth-batch block below. The owner's gym drafts reused coach screens; a
+  UI/UX + market-gap assessment (2 agents) said take only the design language.
+- **Certificate viewer** is an in-app screen with history-based Back; PDFs in
+  the iOS app are drawn with pdf.js (new dep `pdfjs-dist@4.10.38`) via
+  `CapacitorHttp` — untested with a real signed R2 URL in the app.
+- **Coach Profile** slimmed (Messages moved to the Clients header; Edit
+  Profile row removed; Professional-profile rows live at the bottom of Edit
+  Profile); **coach and gym navs = the client's glass bar, tab roots only.**
+- Harness recipe for signed-in screens without a password: `zz-*.html/.tsx` in
+  the frontend root that seeds `fitlink_session_token/user/pid` +
+  `fitlink_auth_purged_v1`, stubs `window.fetch` by path, `history.replaceState`
+  to the route, then `import('./src/main')`. Roles: CLIENT / COACH /
+  GYM_MANAGER. Theme key `fitlink-theme`, language key `fitlink-lang`. Delete
+  the harness after.
+
+**UNCOMMITTED (2026-10-02), fifth batch — coach Profile / Hiring / utility
+screens redesign from an owner draft** (frontend only, 0 specialists; no API,
+validation or business-logic change; `FrontendCallSurfaceTest` green):
+- **Coach Profile** is now a hub + sub-screens as history entries
+  (`state.view`: credit / edit / location / specialties / certs / portfolio),
+  replacing nine CollapsibleSections. Hub = identity (photo button, name, city,
+  status) and grouped `NavRow`s: Communication · Coaching tools · Account &
+  profile · Presence (job offers is an inline Switch — it saved on tap anyway) ·
+  Preferences (`LanguageToggle bare` / `ThemeToggle bare`, new prop).
+  Returning to the hub resets the basics + specialty forms to the saved
+  profile (the unsaved guard has already asked) — otherwise the guard kept
+  firing on every later tap. `?section=certifications&certKind=NUTRITION`
+  (Diet/Grocery locked screens) is replaced in place by the certs view.
+- **Hiring:** underline `StatusTabs`; tab now read from the URL every render
+  (fixes the Invitations empty-state "Browse open positions" link doing
+  nothing); specialty search bar (invisible native select over it), Filters
+  chip with count, city chip, round Search; Filters is a `Sheet` (specialty /
+  city / rating, Apply = old Search, Reset clears). Results and invitations are
+  divided rows. **`client.explore.refine` was a missing key** (raw key showed in
+  coach JobBoard, coach BrowseClients and gym BrowseCoaches) — added back as
+  "Filters" / "تصفية". Hard-coded "filled" and "View gym profile →" localised.
+- **Messages inbox** (shared client + coach): divided rows with initials.
+- **Workout templates:** numbered compact exercise rows, trash icons, divided list.
+- **Diet / Grocery locked:** shared `LockedState` (lock mark, text, button).
+- **Sheet z-index 50 → 60:** sheets (also batch 4's Availability/Packages ones)
+  rendered under the docked coach nav.
+- New kit pieces in `CoachUI.tsx`: `SectionLabel` (no letter-spacing in RTL),
+  `NavRow`, `LockedState`. New strings under `coachUi.*`, `coach.jobBoard.*`,
+  `coach.templates.*`, `coach.invitations.viewGym` (Arabic by Claude).
+- **Follow-up (same day), coach Profile pages from a second owner draft:** hub
+  gets a subtitle, compact identity line (camera badge on the avatar; the
+  name line opens Edit Profile), sentence-case groups Communication · Coaching
+  tools · Account · Professional profile (Location, **Gym Job Offers is a
+  sub-screen again** with the original Open/Blocked choice, Specialties,
+  Certifications, Portfolio — title-only rows) · App. **Specialties = two-column
+  tiles with an icon per name** (`SpecialtyIcon` in Profile.tsx keyed on the 12
+  DB names, `Target` fallback for admin-added ones, inline `RacketIcon` for
+  Padel; shown in the draft's order, unknown names last). Certifications and
+  Portfolio follow the draft (styled `FilePick` keeps the real input + refs;
+  file name is display-only state). Owner's text said "accordions" but the
+  draft shows sub-screens with Back — the draft was followed.
+- **Gym UI redesign (2026-10-03, owner draft + brief, 0 specialists for the build;
+  a UI/UX + marketing-gap assessment ran first and found 9 of the 10 draft
+  screens were coach screens with gym navs, so only the design language was
+  taken).** Frontend only, no API change (`FrontendCallSurfaceTest` green):
+  gym Home (identity line → profile, filled Scan QR, Today strip = classes
+  today / active members / DAY revenue — all real data, revenue total + donut
+  with the 4-part breakdown in a sheet, attendance inline stats + top class,
+  classes agenda, memberships inline stats + tier rows; no "vs last month");
+  Coaches (underline tabs, Browse in header; roster rows, ⋯ sheet = Generate
+  package / Remove with a ConfirmModal); Sessions (picker rows, weekly hours as
+  a disclosure row, slot rows with − n +); Hiring (post form as a disclosure
+  row with Stepper, position rows, Close via ⋯); Browse coaches (search +
+  filter sheet, rows); Classes (schedule form as a disclosure row, Upcoming /
+  Completed tabs, agenda rows, inline coach picker, ⋯ = capacity / external /
+  deactivate); Memberships (`?tab=tiers`, `&new=1` opens the form; member rows
+  with expiring dot; tier rows with ⋯ = deactivate/reactivate/delete; also
+  lost a wrong Back button — it is a tab root). Gym nav shows only on tab
+  roots, like client/coach. Kit: `TodayStat`, `PeriodSelect`, `compact` moved
+  from coach Home into `CoachUI.tsx`; `--donut-4` neutral added. Not touched:
+  gym Profile, Packages, Revenue, Attendance, CoachDetail, ClientDetail.
+  Checked at 375 px light/dark/Arabic in a `zz-gym` harness (deleted).
+- **Coach nav = client nav (owner, later same day):** `CoachLayout` uses the
+  glass `BottomNav` (lens, swipe across tabs) instead of `variant="docked"`,
+  and like `ClientLayout` shows it only on the six tab roots; a sub-view in
+  `location.state.view` (Profile → My Credit, Slots → hours) hides it too.
+  The docked variant is now unused.
+- **Profile slimmed (owner, later same day):** the hub is identity line (opens
+  Edit Profile) · Coaching tools · Account (My Credit only) · App. The Edit
+  Profile row is gone (the identity line already opens it). **Messages moved to
+  the Clients tab** (round icon button beside Browse; `parentOf('/coach/messages')`
+  → `/coach/clients`). **Location, Gym Job Offers, Specialties, Certifications,
+  Portfolio are a "Professional profile" group at the bottom of Edit Profile**,
+  below its Save; each still saves on its own sub-screen, and Back from one
+  returns to Edit Profile. Form reset is now per form (basics when leaving
+  `edit`, specialties when leaving `specialties`) — checked: dirty city →
+  Specialties prompts → Leave → city back to saved.
+- **Certificate viewer (`CertModal`, used by coach Profile, client and gym
+  CoachDetail) is an in-app screen:** clear of the notch (safe-area top), above
+  the nav (z-60), app-style round Back. Opening pushes a history entry (current
+  location + `state.certViewer`, existing state such as `view: 'certs'` kept),
+  so header Back, phone Back and iOS edge swipe all close it and land on the
+  screen it was opened from (checked). **In the iOS app a PDF is drawn with
+  pdf.js** (`PdfPages.tsx`, new dep `pdfjs-dist@4.10.38`, legacy build,
+  lazy-loaded ~410 kB + 1.4 MB worker): WebKit's iframe viewer showed only page
+  1, unscaled, unscrollable (reproduced in the iOS simulator). The file is
+  downloaded with `CapacitorHttp.get` because the R2 bucket has no CORS for
+  capacitor://localhost. Browsers keep the iframe. Checked: pdf.js renders all
+  pages fit-to-width in iOS Safari (simulator). **Not checked: the CapacitorHttp
+  download of a real signed R2 URL inside the app** (needs a signed-in coach).
+Checked at 375 px light + dark + Arabic in a `zz-coach` harness (deleted):
+filter query unchanged (`/api/positions/open?city=…`), unsaved guard → Leave →
+form reset, certs deep link. Not seen signed in.
+
+**▶ RESUME HERE (end of session 2026-10-02):** four batches of owner-requested
+work are done, verified and **NOT COMMITTED** in either repo (backend: only
+`HANDOFF.md` + `src/test/resources/frontend-call-surface.json`; frontend: ~48
+paths). First job of the next session: ask the owner to commit/push, then
+**backend first** (account abdelrahman-eldeeb), frontend after. Restart the
+IntelliJ backend is NOT needed (no backend code changed). The batches, newest
+first, are described just below:
+4. Coach UI redesign (Home + revenue donut/sheet, Availability hub, Packages,
+   My Clients, My Bookings, docked coach nav, `CoachUI.tsx` kit).
+3. Waitlist browse button + Login back button removed.
+2. My Progress hub trimmed, "My steps", **Apple Health wired into iOS and run
+   in the simulator**, Token Buy → Visa `CardPaymentScreen` step.
+1. Client Profile menu regrouped (Wallet, My bundles, Waitlist tab in Bookings)
+   and "where you're signed in" (`ActiveSessions`) removed from all four roles.
+Last results: frontend `tsc` / `vite build` / **69 tests** green,
+`FrontendCallSurfaceTest` 3/3, call surface 461 triples; iOS simulator build
+green. Graphs updated + merged at the end of the session. Open from these
+batches: Google Health Connect needs an Android app (none exists); Arabic
+`InfoPlist.strings`; real-iPhone HealthKit test; package photos are low-res
+crops; "↑ % vs last month" in the coach draft has no API data; all four batches
+not yet seen signed in with real data.
+
+**UNCOMMITTED (2026-10-02), fourth batch — coach UI redesign from the owner's
+draft** (frontend only, 0 specialists; no API or business-logic change):
+- New kit `src/components/CoachUI.tsx` (Sheet/SheetAction bottom sheet, Switch,
+  Stepper, StatusTabs underline tabs with counts, Initials, StatusDot,
+  RevenueDonut + `DONUT_COLORS`); `--donut-3` token and `.fl-donut-seg` in index.css.
+  Tailwind `/60`-style opacity does NOT work on the `var()` colours — use solid tokens.
+- `BottomNav variant="docked"` (coach only): flush bar, hairline, tinted mark;
+  clients keep the glass bar (now split into GlassNav/DockedNav).
+- **Home:** type-led greeting (+ coach photo if any), filled Scan QR action,
+  Today = sessions+classes / distinct clients / DAY revenue, to-do rows, an
+  intentional "No sessions today → View upcoming slots" (opens Availability's
+  upcoming view), Revenue = total + donut only; tap → `RevenueSheet` with
+  period tabs and the breakdown: independent Sessions + Packages, affiliated
+  Session packages + Classes; any other non-zero category is added so parts
+  always sum to the total. Next Up as an agenda. Dropped: "↑12% from last
+  month" in the draft (no previous-period figure in the API).
+- **Availability** = hub (Packages link, inline-edit price rows — one row's
+  ✓ still saves the whole list, server semantics) + sub-views as history
+  entries (`state.view`: hours / oneoff / upcoming). Upcoming = all days grouped
+  by date, ⋯ opens a sheet (add external, view bookings, cancel / closed within 6 h).
+  `WorkingHoursEditor` rebuilt as a week list with switches (shared with gym Sessions).
+- **Packages** = catalogue (All/Active/Inactive, photo, ⋯ sheet for
+  deactivate/reactivate/delete) + Create view (type tiles, delivery tiles,
+  stepper, large price with per-session/day hint) + Clients view.
+  Package photos are 4 crops from the owner's draft (`public/img/pkg-*.jpg`,
+  low-res; online → laptop, else by id) — packages have no image field.
+- `PackageClientsList` (shared with gym Packages) and **My Clients**: initials
+  rows, StatusTabs Active/Expiring soon/Completed (draft's "All" kept as
+  Completed — existing semantics), Diet plan / Grocery list / **Message** (new
+  on My Clients, same `openForPackage` call) under each client.
+- **My Bookings:** Segmented type, StatusTabs with counts, open rows.
+Checked at 375 px light + dark + Arabic in a `zz-*` harness (deleted); `tsc`,
+build, 69 tests, `FrontendCallSurfaceTest` green. Not seen signed in.
+
+**UNCOMMITTED (2026-10-02), third batch:** Waitlist's empty "Your waitlist"
+card lost its Browse gyms button (Bookings' Sessions/Classes tabs already lead to
+Explore); the Login screen lost its Back button (the phone's Back and the
+"Create an account" link still go to Welcome). `tsc`, build, 69 tests green.
+
+**UNCOMMITTED (2026-10-02), second batch — My Progress, Apple Health, Token Visa step**
+(frontend only, 0 specialists):
+- **My Progress hub:** "Log today's progress" and "Weight Logs" rows removed. The
+  empty "Start tracking" card opens the log form (which lands on the history);
+  the filled stats card is now a button (with a "Weight Logs ›" cue) to the
+  history + chart, whose header keeps "+ Log". Notes: header "+ Add" removed,
+  an in-page "Add a note" button shows under the list (the empty state had one).
+  "Health & Steps" renamed **My steps** (`client.healthSteps.title`, AR خطواتي).
+- **Apple Health wired into the iOS app** and run in the simulator: Swift moved
+  to `ios/App/App/`, `FitLinkBridgeViewController` registers it, **`SceneDelegate`
+  now creates that controller** (it built a plain CAPBridgeViewController in code,
+  ignoring the storyboard), `App.entitlements` (HealthKit read-only) +
+  `CODE_SIGN_ENTITLEMENTS`, `NSHealthShareUsageDescription`. JS fix in
+  `nativeBridge.ts`: a native plugin is only on `Capacitor.Plugins` after
+  `registerPlugin`, so it registers via the global when `PluginHeaders` lists it
+  (+3 tests, 69 total). Probe: available → not_determined → Apple sheet (Steps,
+  read) → requested → readDailySteps per day. Simulator build needs
+  `CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=` (with
+  `CODE_SIGNING_ALLOWED=NO` the entitlement is stripped → "Missing healthkit
+  entitlement"). Not done: real iPhone with steps; **Android/Health Connect —
+  no Android app exists**; Arabic `InfoPlist.strings` (the camera/location
+  strings have none either).
+- **Tokens:** Buy now opens the shared Visa `CardPaymentScreen` (a history entry
+  on `/client/tokens`, state `payFor`); only Pay calls `startPurchase`, then the
+  existing redirect → `?purchase=` → server confirm. Server unchanged; still the
+  mock gateway, so Pay succeeds without a real card until Paymob (B2).
+
+**UNCOMMITTED (2026-10-02, after the pushes below): client Profile menu
+regrouped + "where you're signed in" removed from all four roles** (frontend
+only, plus the backend's `frontend-call-surface.json`). Owner's request, 0 specialists.
+Client Profile now lists only: My Progress (now also opens **My diet**), **My bundles**
+(`/client/packages` and `/client/memberships` are its two tabs — `Bundles.tsx`,
+the tab is the path; a Messages row on the Packages tab opens the inbox),
+**Wallet** (new `/client/wallet`: Tokens, My Credit, loyalty points — still red
+when credit is negative), Inquiries, Reported sessions. Gone from the menu:
+My Profile (the name row opens it), My passes (Home card is now the only door —
+it shows whenever there is a pass), Messages, Waitlist (now a third tab of
+My Bookings; `/client/waitlist` redirects to `/client/bookings?tab=waitlist`).
+`ActiveSessions.tsx` and the `settings.sessions.*` strings deleted; the backend
+`GET /api/auth/sessions` / `POST /api/auth/logout-all` and `authApi` methods
+stay, so **nobody can now see or end their other sessions from the app** (90-day
+cap + daily sweep still apply) — owner's call, flagged. `parentOf` re-pointed
+(diet/grocery → health; tokens/credit/referrals → wallet; messages → packages;
+passes → home). Checked: `tsc`, build, 66/66 tests, `FrontendCallSurfaceTest` 3/3,
+call surface 461 triples; seen at 375 px in a `zz-*` harness (deleted). Arabic
+strings for Wallet / My bundles written by Claude — owner may reword.
 
 **Everything is committed and pushed (2026-10-02): backend `8e05d12`,
 frontend `2b6fe6a`.** Three client UI redesign batches from owner drafts,

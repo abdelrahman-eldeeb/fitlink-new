@@ -23,4 +23,11 @@ public interface WorkingHoursRepository extends JpaRepository<WorkingHours, Long
     @Modifying
     @Query("DELETE FROM WorkingHours w WHERE w.coach.id = :coachProfileId")
     void deleteByCoachId(@Param("coachProfileId") Long coachProfileId);
+
+    /** One delivery mode's rows only — a gym replaces the in-person week and
+     *  leaves the coach's online one alone. */
+    @Modifying
+    @Query("DELETE FROM WorkingHours w WHERE w.coach.id = :coachProfileId AND w.deliveryMode = :mode")
+    void deleteByCoachIdAndMode(@Param("coachProfileId") Long coachProfileId,
+                                @Param("mode") com.example.fitlink.workinghours.model.DeliveryMode mode);
 }

@@ -6,6 +6,7 @@ import com.example.fitlink.booking.model.AvailabilitySlot;
 import com.example.fitlink.booking.repository.AvailabilitySlotRepository;
 import com.example.fitlink.sessiontype.service.SessionPricingResolver;
 import com.example.fitlink.workinghours.model.DeliveryMode;
+import com.example.fitlink.auth.web.GymActing;
 import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.penalty.service.PenaltyService;
@@ -171,6 +172,9 @@ public class AvailabilityServiceImpl implements AvailabilityService {
         }
 
         DeliveryMode mode = resolveDeliveryMode(coach, request.deliveryMode());
+        if (mode == DeliveryMode.ONLINE && GymActing.isGymManager()) {
+            throw new ConflictException(GymActing.ONLINE_IS_COACHS);
+        }
 
         // A slot with no price is unbookable and invisible in search, so it is
         // refused at the point of creation rather than published as a slot that
