@@ -27,7 +27,7 @@ export function SuspensionReasonCard({ reason, since, until }: {
   const fmt = useFormat()
   if (!reason && !since && !until) return null
   return (
-    <div className="w-full max-w-sm bg-red-50 border border-red-100 rounded-2xl px-4 py-3 mb-4 text-start">
+    <div className="w-full max-w-sm bg-red-50 rounded-2xl px-4 py-3 mb-4 text-start">
       {reason && (
         <>
           <p className="text-xs font-semibold text-red-700 uppercase mb-1">{t('auth.suspended.reason')}</p>
@@ -103,7 +103,7 @@ export function SuspensionAppeal({ suspendedAt }: { suspendedAt?: string | null 
 
   if (loadFailed) {
     return (
-      <div className="w-full max-w-sm mb-6 bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 text-sm text-amber-800" role="alert">
+      <div className="w-full max-w-sm mb-6 bg-amber-50 rounded-2xl px-4 py-3 text-sm text-amber-800" role="alert">
         <p>{t('auth.suspended.appealsFailed')}</p>
         <Button variant="outline" className="mt-3 h-10 px-5" onClick={load}>{t('common.tryAgain')}</Button>
       </div>
@@ -125,7 +125,7 @@ export function SuspensionAppeal({ suspendedAt }: { suspendedAt?: string | null 
       </h2>
 
       {latest && (
-        <div className={`rounded-2xl px-4 py-4 mb-3 border ${open ? 'bg-amber-50 border-amber-100' : 'bg-ink-50 border-ink-100'}`}>
+        <div className={`rounded-2xl px-4 py-4 mb-3 border ${open ? 'bg-amber-50 border-transparent' : 'bg-ink-100 border-transparent'}`}>
           <div className="flex items-center justify-between gap-2 mb-2">
             <p className="text-sm font-semibold text-ink-900">
               {open ? t('auth.suspended.yourAppeal') : t('auth.suspended.previousAppeal')}
@@ -153,7 +153,7 @@ export function SuspensionAppeal({ suspendedAt }: { suspendedAt?: string | null 
         <form onSubmit={submit} className="space-y-2">
           {!latest && <p className="text-xs text-ink-500">{t('auth.suspended.appealHint')}</p>}
           {error && (
-            <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3" role="alert">
+            <div className="bg-red-50 text-red-700 text-xs rounded-xl px-4 py-3" role="alert">
               {error}
             </div>
           )}
@@ -165,7 +165,7 @@ export function SuspensionAppeal({ suspendedAt }: { suspendedAt?: string | null 
             placeholder={t('auth.suspended.appealPlaceholder')}
             rows={4}
             aria-invalid={tooLong}
-            className="w-full px-4 py-3 rounded-2xl border border-ink-200 text-sm outline-none
+            className="w-full px-4 py-3 rounded-2xl border border-line text-sm outline-none
                        focus:border-border-brand resize-none bg-surface text-ink-900"
           />
           <p className={`text-xs text-end ${tooLong ? 'text-red-700' : 'text-ink-500'}`}>

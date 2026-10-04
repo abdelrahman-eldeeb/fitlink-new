@@ -97,11 +97,11 @@ export function ClientReferrals() {
           <span className="w-20 h-20 rounded-full bg-surface-tint-1 flex items-center justify-center" aria-hidden>
             <Gift className="w-9 h-9 text-brand" />
           </span>
-          <p className="text-sm text-ink-500 mt-4">{t('client.profile.loyalty.title')}</p>
-          <p className="text-[44px] leading-none font-bold mt-1 text-brand tabular-nums">{summary.loyaltyPoints}</p>
+          <p className="text-caption text-ink-500 mt-4">{t('client.profile.loyalty.title')}</p>
+          <p className="text-num-xl !text-[56px] mt-1 text-ink-900 tabular-nums">{summary.loyaltyPoints}</p>
         </div>
 
-        <div className="rounded-[22px] border border-ink-100 shadow-card overflow-hidden divide-y divide-ink-100">
+        <div className="rounded-panel border border-ink-100 shadow-card overflow-hidden divide-y divide-ink-100">
           <Link to="/client/perks" className="flex items-center gap-3.5 px-4 py-4 active:bg-ink-100">
             <span className="w-11 h-11 rounded-full bg-brand-fill text-on-fill flex items-center justify-center shrink-0" aria-hidden>
               <Gift className="w-5 h-5" />
@@ -128,7 +128,7 @@ export function ClientReferrals() {
             {linkOpen && (
               <div className="px-4 pb-4 fl-fade-in">
                 {!referralLink ? (
-                  <p className="text-sm text-ink-500 rounded-xl bg-surface-tint-1 px-3 py-3">{t('client.referrals.linkUnavailable')}</p>
+                  <p className="text-sm text-ink-700 rounded-input bg-surface-tint-1 px-3 py-3">{t('client.referrals.linkUnavailable')}</p>
                 ) : (
                   <div className="flex items-center gap-2">
                     <div id="referral-link"
@@ -162,7 +162,7 @@ export function ClientReferrals() {
                       {p.expiresAt && ` · ${t('client.referrals.expires', { date: fmt.date(p.expiresAt, { month: 'short', day: 'numeric', year: 'numeric' }) })}`}
                     </p>
                   </div>
-                  <span className={`text-xs font-semibold ${p.redeemed ? 'text-ink-400' : 'text-brand'}`}>
+                  <span className={`text-xs font-semibold ${p.redeemed ? 'text-ink-500' : 'text-brand'}`}>
                     {t(p.redeemed ? 'client.referrals.used' : 'client.packages.active')}
                   </span>
                 </Card>

@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import { Trash2, Eye, Flag, Plus, Move, Compass, ImageUp } from 'lucide-react'
+import { Trash2, Eye, Flag, Plus, Move, Compass, ImageUp, Dumbbell, Globe } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
@@ -79,7 +79,7 @@ export function AdminGymTours() {
 
         <SectionBody section={gymsSection} rows={4}>
           {filtered.length === 0 ? (
-            <EmptyState icon="🏋️" title="No gyms found"
+            <EmptyState icon={<Dumbbell className="w-6 h-6 text-brand" />} title="No gyms found"
               description="Try a different name."
               action={{ label: 'Clear search', onClick: () => setSearch('') }} />
           ) : (
@@ -195,7 +195,7 @@ function GymTourEditor({ gym, areaId, preview }: { gym: GymResponse; areaId: num
                 {tour.areas.length === 0 ? 'No areas yet' : `Areas (${tour.areas.length})`}
               </p>
               {tour.areas.length === 0 ? (
-                <EmptyState icon="🌐" title="No panoramas yet"
+                <EmptyState icon={<Globe className="w-6 h-6 text-brand" />} title="No panoramas yet"
                   description="Upload the first panorama — it becomes where visitors start." />
               ) : (
                 <div className="space-y-2">
@@ -284,7 +284,7 @@ function AddAreaCard({ gym, run, busy }: { gym: GymResponse; run: Run; busy: boo
           <label htmlFor="area-panorama" className="text-xs font-medium text-ink-500 mb-1 block">360° image</label>
           <input id="area-panorama" ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp"
             className="text-sm text-ink-700 w-full" />
-          <p className="text-[11px] text-ink-400 mt-1">
+          <p className="text-[11px] text-ink-500 mt-1">
             Equirectangular only — twice as wide as it is tall. {PANORAMA.ideal} is ideal.
           </p>
           {problem && <p role="alert" className="text-xs text-red-600 mt-2 leading-relaxed">{problem}</p>}
@@ -517,7 +517,7 @@ function AreaEditor({ gym, tour, area, run, busy, error }: {
               <span className="inline-flex items-center gap-1.5"><Flag className="w-4 h-4" /> {isStart ? 'Start area' : 'Make start'}</span>
             </Button>
           </div>
-          <p className="text-[11px] text-ink-400">
+          <p className="text-[11px] text-ink-500">
             Opening view: turn the panorama to face what visitors should see first, then tap it.
           </p>
           <div className="flex items-end gap-2">

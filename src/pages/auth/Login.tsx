@@ -130,7 +130,7 @@ export function Login() {
       <div className="app-shell">
         <div className="px-6 pt-12 pb-6 flex flex-col items-center text-center">
           <FLLogo size={56} className="mb-4" />
-          <h1 className="text-2xl font-extrabold text-ink-900">{t('auth.link.title')}</h1>
+          <h1 className="text-h1 text-ink-900">{t('auth.link.title')}</h1>
           <p className="text-sm text-ink-500 mt-2 max-w-xs leading-relaxed">
             <Trans
               i18nKey="auth.link.body"
@@ -197,7 +197,7 @@ export function Login() {
           returns to Welcome. Header with logo: */}
       <div className="relative px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-6 flex flex-col items-center text-center">
         <FLLogo size={56} className="mb-4" />
-        <h1 className="text-2xl font-extrabold text-ink-900">{t('auth.login.title')}</h1>
+        <h1 className="text-h1 text-ink-900">{t('auth.login.title')}</h1>
         <p className="text-sm text-ink-500 mt-1">{t('auth.login.subtitle')}</p>
       </div>
 

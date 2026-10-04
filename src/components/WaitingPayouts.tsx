@@ -43,28 +43,28 @@ export function WaitingPayouts({ load }: { load: () => Promise<WaitingPayoutResp
       <div>
         <div className="flex justify-between items-baseline mb-2">
           <p className="text-xs font-semibold text-ink-700">{label} ({rows.length})</p>
-          <p className="text-xs font-semibold text-ink-700">{fmt.egp(sum(rows))}</p>
+          <p className="text-xs font-semibold text-ink-700 tabular-nums">{fmt.egp(sum(rows))}</p>
         </div>
         <div className="space-y-2">
           {rows.map(p => (
             <Card key={`${p.source}-${p.id}`} className="!p-3">
               <div className="flex justify-between items-baseline gap-3">
                 <p className="text-sm font-semibold text-ink-900">{p.clientName}</p>
-                <span className="text-xs font-semibold text-brand whitespace-nowrap">{fmt.egp(p.amount)}</span>
+                <span className="text-xs font-semibold text-brand whitespace-nowrap tabular-nums">{fmt.egp(p.amount)}</span>
               </div>
               {/* A session's label is built in English on the server; the
                   others are the package, class or tier name, shown as is. */}
-              <p className="text-xs text-ink-600 mt-0.5">
+              <p className="text-xs text-ink-700 mt-0.5">
                 {p.purpose === 'SESSION'
                   ? t('scanner.purpose.SESSION')
                   : `${p.itemLabel} · ${t(`scanner.purpose.${p.purpose}`)}`}
               </p>
-              <p className="text-[11px] text-ink-400">
+              <p className="text-[11px] text-ink-500">
                 {p.scannedAt
                   ? t('payouts.scannedOn', { date: fmt.date(p.scannedAt, { month: 'short', day: 'numeric' }) })
                   : p.paidAt && t('payouts.paidOn', { date: fmt.date(p.paidAt, { month: 'short', day: 'numeric' }) })}
               </p>
-              <p className={`text-[11px] mt-1 font-medium ${p.status === 'SCANNER_NOT_BOOKED_ENTITY' || p.status === 'PAYEE_SUSPENDED' ? 'text-red-600' : 'text-ink-600'}`}>
+              <p className={`text-[11px] mt-1 font-medium ${p.status === 'SCANNER_NOT_BOOKED_ENTITY' || p.status === 'PAYEE_SUSPENDED' ? 'text-red-600' : 'text-ink-700'}`}>
                 {t(`payouts.status.${p.status}`)}
               </p>
             </Card>

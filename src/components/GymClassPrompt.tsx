@@ -46,7 +46,7 @@ export function GymClassPrompt({
                 </Button>
               ) : (
                 <>
-                  <p className="text-sm text-ink-600 text-center">{t('gym.classPrompt.coachCompletes')}</p>
+                  <p className="text-sm text-ink-700 text-center">{t('gym.classPrompt.coachCompletes')}</p>
                   <Button fullWidth onClick={() => dismiss(promptClass.id)}>{t('gym.classPrompt.gotIt')}</Button>
                 </>
               )}

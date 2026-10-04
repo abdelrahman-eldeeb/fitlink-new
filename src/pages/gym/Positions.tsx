@@ -265,7 +265,7 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
                     </div>
 
                     {expandedId === p.id && (
-                      <div className="mt-2 ps-3 border-s-2 border-border-brand-subtle space-y-1 fl-fade-in">
+                      <div className="mt-2 ps-3 border-s border-ink-100 space-y-1 fl-fade-in">
                         {(applicationsByPosition[p.id] ?? []).length === 0 ? (
                           <p className="text-xs text-ink-500">{t('gym.positions.noApplications')}</p>
                         ) : (
@@ -311,20 +311,20 @@ export function GymPositions({ embedded = false }: { embedded?: boolean } = {}) 
                     )}
 
                     {invitingForPosition === p.id && (
-                      <div className="mt-2 ps-3 border-s-2 border-border-brand-subtle space-y-3 fl-fade-in">
+                      <div className="mt-2 ps-3 border-s border-ink-100 space-y-3 fl-fade-in">
                         <div className="flex gap-2">
                           <input
                             value={coachSearch}
                             onChange={(e) => setCoachSearch(e.target.value)}
                             placeholder={t('gym.positions.nameOrCity')}
                             aria-label={t('gym.positions.nameOrCity')}
-                            className="flex-1 min-w-0 h-11 px-3 rounded-xl border border-ink-200 bg-surface text-base outline-none focus:border-border-brand"
+                            className="flex-1 min-w-0 h-11 px-3 rounded-xl border border-line bg-surface text-base outline-none focus:border-border-brand"
                           />
                           <select
                             value={coachSpecialtyId}
                             onChange={(e) => setCoachSpecialtyId(e.target.value ? Number(e.target.value) : '')}
                             aria-label={t('gym.positions.specialtyOptional')}
-                            className="h-11 max-w-[45%] px-2 rounded-xl border border-ink-200 bg-surface text-sm outline-none focus:border-border-brand"
+                            className="h-11 max-w-[45%] px-2 rounded-xl border border-line bg-surface text-sm outline-none focus:border-border-brand"
                           >
                             <option value="">{t('gym.browseCoaches.anySpecialty')}</option>
                             {specialties.map((s) => (

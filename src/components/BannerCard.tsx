@@ -33,7 +33,7 @@ export function BannerCard({
 
   const body = (
     <div
-      className="relative w-full overflow-hidden rounded-[20px] bg-[#1B2330] shadow-card
+      className="relative w-full overflow-hidden rounded-panel bg-[#1B2330] shadow-card
                  [container-type:inline-size]"
       style={{ aspectRatio: '2.6 / 1' }}
     >
@@ -67,7 +67,7 @@ export function BannerCard({
         )}
         {showButton && (
           <span className="shrink-0 mt-[1.5cqw] self-start inline-flex items-center h-[8.4cqw] px-[4.4cqw]
-                           rounded-pill bg-white text-[#0F172A] font-bold uppercase tracking-wide
+                           rounded-pill bg-white text-on-light font-bold uppercase tracking-wide rtl:tracking-normal
                            whitespace-nowrap text-[3.4cqw] max-w-full overflow-hidden text-ellipsis">
             {banner.ctaText}
           </span>
@@ -78,8 +78,8 @@ export function BannerCard({
 
   if (interactive && href) {
     return (
-      <Link to={href} className="block rounded-[20px] active:scale-[0.99] transition-transform"
-            aria-label={[banner.title, banner.ctaText].filter(Boolean).join(' — ')}>
+      <Link to={href} className="block rounded-panel active:scale-[0.99] transition-transform"
+            aria-label={[banner.title, banner.ctaText].filter(Boolean).join(' · ')}>
         {body}
       </Link>
     )

@@ -25,14 +25,14 @@
     <link rel="icon" type="image/png" href="/img/logo-favicon.png" />
     <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <!-- Inter carries no Arabic glyphs, so Arabic would otherwise fall back to
-         whatever the device ships and the type would change weight and rhythm
-         between languages. Noto Sans Arabic is the closest neutral match to
-         Inter, and it comes from the host already preconnected above, so this
-         adds no new origin. Only html[lang="ar"] picks it up (index.css), so
-         English rendering is untouched. -->
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <!-- IBM Plex Sans has no Arabic glyphs; IBM Plex Sans Arabic is its
+         companion family, drawn to the same weights and rhythm, so the two
+         languages read as one typeface. Only html[lang="ar"] picks it up
+         (index.css). Weights are the four the app uses (font-extrabold
+         resolves to 700). -->
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <!-- Applies the saved theme and language before first paint, so a dark-mode
          user never gets a white flash and an Arabic user never gets a frame of
          left-to-right layout while React boots. Deliberately duplicates the

@@ -157,7 +157,7 @@ export function CoachMyClasses({ embedded = false }: { embedded?: boolean } = {}
       <div className={embedded ? '' : 'px-5 pb-6'}>
 
         {error && (
-          <div className="bg-red-50 border border-red-100 text-red-700 text-sm rounded-xl
+          <div className="bg-red-50 text-red-700 text-sm rounded-xl
                           px-4 py-3 mb-3">{error}</div>
         )}
 
@@ -168,7 +168,7 @@ export function CoachMyClasses({ embedded = false }: { embedded?: boolean } = {}
               className={`flex-1 h-11 rounded-pill text-xs font-medium border transition-colors ${
                 tab === t
                   ? 'bg-brand-fill text-on-fill border-border-brand'
-                  : 'border-ink-200 text-ink-600'
+                  : 'border-line text-ink-700'
               }`}>
               {t === 'upcoming' ? `${tr('bookings.tab.upcoming')}${upcoming.length ? ` (${upcoming.length})` : ''}`
                 : t === 'pending' ? `${tr('bookings.tab.pending')}${ongoing.length ? ` (${ongoing.length})` : ''}`
@@ -217,7 +217,7 @@ export function CoachMyClasses({ embedded = false }: { embedded?: boolean } = {}
                     <span>
                       {formatEGP(fmt, tr, c.priceEgp, gymSharePct)}
                       {c.priceEgp != null && isSharedRevenue(gymSharePct) && (
-                        <span className="text-ink-400">
+                        <span className="text-ink-500">
                           {' '}{tr('coach.bookings.yourShare', { percent: coachSharePercentage(gymSharePct) })}
                         </span>
                       )}

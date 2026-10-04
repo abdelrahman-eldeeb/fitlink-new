@@ -26,7 +26,7 @@ export function RatingSkipRow({
       <button className="text-xs text-ink-500 py-2" onClick={onSkip}>
         {t('rating.skip')}
       </button>
-      <span className="text-ink-200">·</span>
+      <span className="text-ink-300">·</span>
       <button className="text-xs text-ink-500 py-2" onClick={onDontRemind}>
         {t('rating.dontRemind')}
       </button>

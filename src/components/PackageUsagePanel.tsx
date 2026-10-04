@@ -30,7 +30,7 @@ export function PackageUsagePanel({ clientProfileId, clientPackageId }: {
     }
   }
 
-  const when = (iso: string | null) => iso ? fmt.date(iso, { month: 'short', day: 'numeric', year: 'numeric' }) : '—'
+  const when = (iso: string | null) => iso ? fmt.date(iso, { month: 'short', day: 'numeric', year: 'numeric' }) : '–'
 
   return (
     <div className="mt-2">
@@ -60,7 +60,7 @@ export function PackageUsagePanel({ clientProfileId, clientPackageId }: {
                     <li key={`${h.kind}-${h.id}`} className="flex justify-between gap-2">
                       <span>
                         {h.kind === 'BOOKING' ? t('client.packages.usage.session') : t('client.packages.usage.walkIn')}
-                        {' · '}{h.at ? fmt.date(h.at, { month: 'short', day: 'numeric' }) : '—'}
+                        {' · '}{h.at ? fmt.date(h.at, { month: 'short', day: 'numeric' }) : '–'}
                       </span>
                       <span className="text-ink-500 text-end">
                         {t(`client.packages.usage.status.${h.status}`, { defaultValue: h.status })}

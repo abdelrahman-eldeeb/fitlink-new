@@ -636,7 +636,7 @@ function TargetPicker({ destinationType, noun, selected, error, onPick }: {
       <TextField label={`Which ${noun}`} required value={q} error={error}
         placeholder={`Search by ${noun === 'class' ? 'class or gym' : noun} name`}
         onChange={e => setQ(e.target.value)} />
-      <div className="mt-2 rounded-xl border border-ink-200 divide-y divide-ink-100 max-h-56 overflow-y-auto">
+      <div className="mt-2 rounded-xl border border-line divide-y divide-ink-100 max-h-56 overflow-y-auto">
         {loading && results.length === 0 ? (
           <div className="py-4"><Spinner /></div>
         ) : results.length === 0 ? (

@@ -152,7 +152,7 @@ export function ClientTokens() {
           <Card><p className="text-sm text-ink-700">{t('tokens.purchase.checking')}</p></Card>
         )}
         {returned && returned.status === 'PENDING' && (
-          <Card className="border border-amber-200 bg-amber-50">
+          <Card className=" bg-amber-50">
             <p className="text-sm text-amber-800">{t('tokens.purchase.pending')}</p>
             <Button variant="outline" className="mt-2 px-3 py-2 text-sm" onClick={() => confirm(returned.id)}>
               {t('tokens.purchase.checkAgain')}
@@ -175,8 +175,11 @@ export function ClientTokens() {
             <span className="w-20 h-20 rounded-full bg-surface-tint-1 flex items-center justify-center" aria-hidden>
               <Coins className="w-9 h-9 text-brand" />
             </span>
-            <p className="text-sm text-ink-500 mt-4">{t('tokens.wallet.available')}</p>
-            <p className="text-[40px] leading-none font-bold text-brand mt-1 tabular-nums">{t('tokens.count', { count: w?.balance ?? 0 })}</p>
+            <p className="text-caption text-ink-500 mt-4">{t('tokens.wallet.available')}</p>
+            <p className="mt-1 flex items-baseline justify-center gap-2">
+              <span className="text-num-xl !text-[56px] text-ink-900 tabular-nums"><bdi>{w?.balance ?? 0}</bdi></span>
+              <span className="text-h3 font-medium text-ink-500">{t('tokens.unit')}</span>
+            </p>
             {w && w.balance > 0 && (
               <p className="text-sm text-ink-700 mt-2">
                 {t('tokens.wallet.worth', { amount: fmt.egp(w.valueHeldEgp) })}
@@ -191,27 +194,30 @@ export function ClientTokens() {
         </SectionBody>
 
         <section aria-labelledby="token-store">
-          <h2 id="token-store" className="text-base font-bold text-ink-900 mb-3">{t('tokens.store.title')}</h2>
+          <h2 id="token-store" className="text-h2 text-ink-900 mb-3">{t('tokens.store.title')}</h2>
           <SectionBody section={store} skeleton={<SkeletonRows rows={2} />}>
             {store.data && store.data.packages.length === 0 ? (
               <EmptyState icon={<Coins className="w-6 h-6 text-brand" />} title={t('tokens.store.empty')} />
             ) : (
               <div className="grid grid-cols-2 gap-3">
                 {store.data?.packages.map(p => (
-                  <div key={p.id} className="flex flex-col items-center text-center rounded-[20px] border border-ink-100 shadow-card px-3 pt-4 pb-3">
+                  <div key={p.id} className="flex flex-col items-center text-center rounded-panel bg-surface shadow-card px-3 pt-4 pb-3">
                     <span className="w-11 h-11 rounded-full bg-surface-tint-1 text-brand flex items-center justify-center" aria-hidden>
                       <Coins className="w-5 h-5" />
                     </span>
-                    <p className="text-base font-bold text-ink-900 mt-2">{t('tokens.count', { count: p.tokens })}</p>
-                    <p className="text-sm text-ink-500"><bdi>{fmt.egp(p.priceEgp)}</bdi></p>
+                    <p className="text-num-l text-ink-900 tabular-nums mt-2"><bdi>{p.tokens}</bdi></p>
+                    <p className="text-caption text-ink-500">{t('tokens.unit')}</p>
+                    <p className="text-sm font-semibold text-ink-900 tabular-nums mt-1.5"><bdi>{fmt.egp(p.priceEgp)}</bdi></p>
                     {p.valueEgp > p.priceEgp && (
                       <p className="text-xs font-semibold text-brand mt-0.5">
                         {t('tokens.store.save', { amount: fmt.egp(p.valueEgp - p.priceEgp) })}
                       </p>
                     )}
-                    <Button className="mt-3 w-full h-10 text-sm" onClick={() => buy(p)}>
-                      {t('tokens.store.buy')}
-                    </Button>
+                    <div className="mt-auto pt-3 w-full">
+                      <Button size="sm" fullWidth onClick={() => buy(p)}>
+                        {t('tokens.store.buy')}
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -221,12 +227,12 @@ export function ClientTokens() {
         </section>
 
         <section aria-labelledby="token-history">
-          <h2 id="token-history" className="text-base font-bold text-ink-900 mb-3">{t('tokens.history.title')}</h2>
+          <h2 id="token-history" className="text-h2 text-ink-900 mb-1">{t('tokens.history.title')}</h2>
           {historyError && <ErrorBanner message={historyError} />}
           {historyLoading && history.length === 0 ? <SkeletonRows rows={3} /> : history.length === 0 ? (
             <EmptyState icon={<Coins className="w-6 h-6 text-brand" />} title={t('tokens.history.empty')} />
           ) : (
-            <ul className="rounded-[20px] border border-ink-100 shadow-card divide-y divide-ink-100 overflow-hidden">
+            <ul className="divide-y divide-ink-100">
               {history.map(tx => <HistoryRow key={tx.id} tx={tx} />)}
             </ul>
           )}
@@ -247,12 +253,12 @@ function HistoryRow({ tx }: { tx: TokenTransaction }) {
   const fmt = useFormat()
   const incoming = tx.amount > 0
   return (
-    <li className="flex items-start gap-3 px-4 py-3">
-      <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-        incoming ? 'bg-emerald-50' : 'bg-surface-tint-1'}`}>
+    <li className="flex items-start gap-3 py-3">
+      <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${
+        incoming ? 'bg-success-tint' : 'bg-ink-100'}`}>
         {incoming
-          ? <ArrowDownLeft className="w-4 h-4 text-emerald-700" />
-          : <ArrowUpRight className="w-4 h-4 text-brand" />}
+          ? <ArrowDownLeft className="w-4 h-4 text-success" />
+          : <ArrowUpRight className="w-4 h-4 text-ink-700" />}
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-ink-900">{t(`tokens.type.${tx.type}`)}</p>
@@ -261,7 +267,7 @@ function HistoryRow({ tx }: { tx: TokenTransaction }) {
           day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
       </div>
       <div className="text-end flex-shrink-0">
-        <p className={`text-sm font-semibold ${incoming ? 'text-emerald-700' : 'text-ink-900'}`}>
+        <p className={`text-num-m tabular-nums ${incoming ? 'text-success' : 'text-ink-900'}`}>
           <bdi>{tx.amount > 0 ? '+' : ''}{tx.amount}</bdi>
         </p>
         <p className="text-xs text-ink-500">{t('tokens.history.balance', { count: tx.balanceAfter })}</p>

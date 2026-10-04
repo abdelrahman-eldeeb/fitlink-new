@@ -28,15 +28,15 @@ export function ClientSearchField({
   return (
     <div className="relative">
       {/* start-anchored, not left: the icon swaps sides in Arabic. */}
-      <Search className="w-4 h-4 text-ink-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
+      <Search className="w-4 h-4 text-ink-500 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
       <input
         type="search"
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={label}
         aria-label={label}
-        className="w-full h-11 ps-11 pe-10 rounded-pill border border-ink-200 bg-surface text-sm
-                   text-ink-900 placeholder:text-ink-400
+        className="w-full h-11 ps-11 pe-10 rounded-pill border border-line bg-surface text-sm
+                   text-ink-900 placeholder:text-ink-500
                    focus:border-border-brand focus:ring-1 focus:ring-border-brand focus:outline-none"
       />
       {value && (
@@ -44,7 +44,7 @@ export function ClientSearchField({
           type="button"
           onClick={() => onChange('')}
           aria-label={t('common.clear')}
-          className="absolute top-1/2 -translate-y-1/2 end-2 p-2 text-ink-400"
+          className="absolute top-1/2 -translate-y-1/2 end-2 p-2 text-ink-500"
         >
           <X className="w-4 h-4" />
         </button>
@@ -121,7 +121,7 @@ export function LifecycleFilter({
           className={`w-full h-10 rounded-pill border text-sm font-semibold transition-colors ${
             expiringSoon
               ? 'bg-brand-fill text-on-fill border-border-brand'
-              : 'border-ink-200 text-ink-600 bg-surface'
+              : 'border-line text-ink-700 bg-surface'
           }`}
         >
           {t('filters.expiringSoon')}

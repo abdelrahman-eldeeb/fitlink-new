@@ -278,7 +278,7 @@ function ClientWallets({ onError }: { onError: (message: string | null) => void 
         <div className="mt-4 pt-4 border-t border-ink-100 space-y-3">
           <div>
             <p className="font-semibold text-ink-900">{selected.client.name}</p>
-            <p className="text-sm text-ink-600">
+            <p className="text-sm text-ink-700">
               {selected.client.balance} Tokens · worth {fmt.egp(selected.valueHeldEgp)} at purchase value
             </p>
           </div>
@@ -336,8 +336,8 @@ function Ledger({ items }: { items: TokenTransaction[] }) {
               <td className="py-1.5 pe-2 text-end">{tx.balanceBefore} → {tx.balanceAfter}</td>
               <td className="py-1.5">
                 {tx.description}
-                {tx.referenceType && <span className="text-ink-400"> · {tx.referenceType} #{tx.referenceId}</span>}
-                {tx.createdByName && <span className="text-ink-400"> · by {tx.createdByName}</span>}
+                {tx.referenceType && <span className="text-ink-500"> · {tx.referenceType} #{tx.referenceId}</span>}
+                {tx.createdByName && <span className="text-ink-500"> · by {tx.createdByName}</span>}
               </td>
             </tr>
           ))}

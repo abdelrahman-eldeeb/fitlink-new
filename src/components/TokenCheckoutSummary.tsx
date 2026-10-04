@@ -66,7 +66,7 @@ export function TokenCheckoutSummary({ amountEgp, shortfall, onAffordableChange 
       ) : (
         <div className="pt-1.5">
           <p className="text-sm font-semibold text-red-600">{t('tokens.checkout.insufficient')}</p>
-          <p className="text-xs text-ink-600 mt-0.5">
+          <p className="text-xs text-ink-700 mt-0.5">
             {t('tokens.checkout.shortfall', {
               required: shown.required, available: shown.available, missing: shown.missing,
             })}

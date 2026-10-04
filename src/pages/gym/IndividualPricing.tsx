@@ -71,7 +71,7 @@ export function GymIndividualPricing() {
             <p className="text-sm text-ink-500 mb-5">{t('gym.profile.individualPricingHint')}</p>
             <label className="block">
               <span className="block text-xs font-medium text-ink-700 mb-1">{t('gym.profile.pricePerSession')}</span>
-              <div className="flex items-center h-14 px-4 rounded-2xl border border-ink-200 bg-surface focus-within:border-border-brand">
+              <div className="flex items-center h-14 px-4 rounded-2xl border border-line bg-surface focus-within:border-border-brand">
                 <span className="text-sm font-semibold text-ink-500">{t('coach.availability.currencyPrefix')}</span>
                 <input type="number" min="0" step="0.01" inputMode="decimal"
                   value={price}

@@ -101,7 +101,7 @@ export function AdminUsers() {
         <input value={search} onChange={e => setSearch(e.target.value)}
           placeholder="Search by name or email…"
           aria-label="Search by name or email"
-          className="w-full h-10 px-3 rounded-xl border border-ink-200 text-sm outline-none
+          className="w-full h-10 px-3 rounded-xl border border-line text-sm outline-none
                      focus:border-border-brand" />
 
         <button onClick={() => setShowRefine(v => !v)}
@@ -112,14 +112,14 @@ export function AdminUsers() {
         {showRefine && (
           <Card className="space-y-3">
             <div>
-              <p className="text-xs font-medium text-ink-600 mb-1">Role</p>
+              <p className="text-xs font-medium text-ink-700 mb-1">Role</p>
               <div className="flex gap-2 overflow-x-auto pb-1">
                 {['ALL','CLIENT','COACH','GYM_MANAGER','ADMIN'].map(r => (
                   <button key={r} onClick={() => setRoleFilter(r)}
                     className={`flex-shrink-0 px-3 py-1.5 rounded-pill text-xs font-semibold border ${
                       roleFilter === r
                         ? 'bg-brand-fill text-on-fill border-border-brand'
-                        : 'border-ink-200 text-ink-600'
+                        : 'border-line text-ink-700'
                     }`}>
                     {r === 'GYM_MANAGER' ? 'Gyms' : r === 'ALL' ? 'All' : r.charAt(0) + r.slice(1).toLowerCase()}
                   </button>
@@ -127,14 +127,14 @@ export function AdminUsers() {
               </div>
             </div>
             <div>
-              <p className="text-xs font-medium text-ink-600 mb-1">Status</p>
+              <p className="text-xs font-medium text-ink-700 mb-1">Status</p>
               <div className="flex gap-2">
                 {['ALL','ACTIVE','SUSPENDED'].map(s => (
                   <button key={s} onClick={() => setStatusFilter(s)}
                     className={`px-3 py-1.5 rounded-pill text-xs font-semibold border ${
                       statusFilter === s
                         ? 'bg-brand-fill text-on-fill border-border-brand'
-                        : 'border-ink-200 text-ink-600'
+                        : 'border-line text-ink-700'
                     }`}>
                     {s.charAt(0) + s.slice(1).toLowerCase()}
                   </button>
@@ -213,7 +213,7 @@ export function AdminUsers() {
               and affected clients refunded to their credit balance.
             </p>
 
-            <p className="text-xs font-medium text-ink-600 mb-1.5">Reason</p>
+            <p className="text-xs font-medium text-ink-700 mb-1.5">Reason</p>
             <textarea
               value={suspendReason}
               onChange={e => setSuspendReason(e.target.value)}
@@ -221,11 +221,11 @@ export function AdminUsers() {
               aria-label="Reason"
               rows={3}
               autoFocus
-              className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
+              className="w-full px-3 py-2 rounded-xl border border-line text-sm outline-none
                          focus:border-border-brand resize-none mb-3"
             />
 
-            <p className="text-xs font-medium text-ink-600 mb-1.5">Duration</p>
+            <p className="text-xs font-medium text-ink-700 mb-1.5">Duration</p>
             <div className="flex gap-2 mb-4">
               {DURATION_OPTIONS.map(opt => (
                 <button key={opt.label} type="button"

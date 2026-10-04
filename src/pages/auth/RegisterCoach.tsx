@@ -253,7 +253,7 @@ export function RegisterCoach() {
 
                 {/* Gym results */}
                 {gymResults.length > 0 && !selectedGym && (
-                  <div className="border border-ink-200 rounded-2xl overflow-hidden">
+                  <div className="border border-line rounded-2xl overflow-hidden">
                     {gymResults.map(g => (
                       <button key={g.id} type="button"
                         onClick={() => { setSelectedGym(g); setGymResults([]) }}
@@ -271,7 +271,7 @@ export function RegisterCoach() {
 
                 {/* Selected gym */}
                 {selectedGym && (
-                  <div className="flex items-center justify-between bg-surface-tint-1 border border-border-brand-subtle
+                  <div className="flex items-center justify-between bg-surface-tint-1
                                   rounded-2xl px-4 py-3">
                     <div>
                       <p className="text-sm font-semibold text-brand-strong">{selectedGym.businessName}</p>

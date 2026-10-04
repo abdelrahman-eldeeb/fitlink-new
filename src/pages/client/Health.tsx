@@ -7,6 +7,8 @@ import {
   Paperclip, Plus, Ruler, Scale, Stethoscope, TrendingDown, TrendingUp, X,
 } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
+import { SetTable } from '../../components/SetTable'
+import { HeroNumber } from '../../components/CoachUI'
 import { Dialog } from '../../components/Dialog'
 import { Button } from '../../components/Button'
 import { TextField, TextArea } from '../../components/Fields'
@@ -322,8 +324,8 @@ export function ClientHealth() {
         {view === 'hub' && (
           <div className="pb-8">
             <div className="px-5">
-              <h2 className="text-[26px] font-bold tracking-tight text-ink-900 leading-tight">{t('trainee.progress.heading')}</h2>
-              <p className="text-sm text-ink-500 mt-1">{t('trainee.progress.sub')}</p>
+              <h2 className="text-h1 text-ink-900">{t('trainee.progress.heading')}</h2>
+              <p className="text-body text-ink-500 mt-1">{t('trainee.progress.sub')}</p>
             </div>
 
             <SectionBody section={metricsSection} skeleton={<div className="px-5 pt-5"><SkeletonRows rows={1} /></div>}>
@@ -335,12 +337,22 @@ export function ClientHealth() {
               {latestMetric ? (
                 <button type="button" onClick={() => open('weight')}
                   className="mx-5 mt-5 w-[calc(100%-40px)] block text-start active:opacity-70">
-                <dl className="grid grid-cols-3 rounded-2xl bg-surface-tint-1 divide-x divide-[var(--color-border-brand-subtle)] rtl:divide-x-reverse">
-                  <Stat label={t('trainee.progress.weight')} value={`${kg1(latestMetric.weightKg)} kg`}
+                {/* One number first (current weight and the change since the
+                    first entry), then the supporting facts. */}
+                <div className="rounded-panel bg-surface shadow-card p-5">
+                  <HeroNumber label={t('trainee.progress.weight')} value={kg1(latestMetric.weightKg)} unit="kg"
                     note={overallChange != null && overallChange !== 0 ? <Delta kg={overallChange} /> : null} />
-                  <Stat label={t('trainee.progress.height')} value={`${latestMetric.heightCm} cm`} />
-                  <Stat label={t('trainee.progress.activity')} value={activityLabel(latestMetric.activityLevel) ?? '—'} small />
-                </dl>
+                  <dl className="mt-4 pt-4 border-t border-ink-100 grid grid-cols-2 gap-3">
+                    <div>
+                      <dt className="text-caption text-ink-500">{t('trainee.progress.height')}</dt>
+                      <dd className="text-num-m text-ink-900 tabular-nums mt-0.5"><bdi>{latestMetric.heightCm} cm</bdi></dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-caption text-ink-500">{t('trainee.progress.activity')}</dt>
+                      <dd className="text-sm font-semibold text-ink-900 mt-1 truncate">{activityLabel(latestMetric.activityLevel) ?? '–'}</dd>
+                    </div>
+                  </dl>
+                </div>
                 <span className="mt-1.5 flex items-center justify-end gap-0.5 text-xs font-semibold text-brand">
                   {t('client.health.weightLogs')}
                   <ChevronRight className="w-3.5 h-3.5 rtl-mirror" aria-hidden />
@@ -395,7 +407,7 @@ export function ClientHealth() {
         {/* ── Log today's progress ────────────────────────────────────────── */}
         {view === 'log' && (
           <form onSubmit={handleLogMetric} className="px-5 pb-8">
-            <h2 className="text-[26px] font-bold tracking-tight text-ink-900 leading-tight">{t('trainee.log.heading')}</h2>
+            <h2 className="text-h1 text-ink-900">{t('trainee.log.heading')}</h2>
             <p className="text-sm text-ink-500 mt-1 mb-6">{t('trainee.log.sub')}</p>
 
             <div className="grid grid-cols-2 gap-3">
@@ -451,7 +463,7 @@ export function ClientHealth() {
                   <div className="flex items-end justify-between mt-5">
                     <div>
                       <p className="text-xs text-ink-500">{t('trainee.weight.current')}</p>
-                      <p dir="ltr" className="text-[34px] leading-none font-bold tracking-tight text-ink-900 mt-1 tabular-nums rtl:text-end">
+                      <p dir="ltr" className="text-[34px] leading-none font-bold tracking-tight rtl:tracking-normal text-ink-900 mt-1 tabular-nums rtl:text-end">
                         {kg1(latestMetric!.weightKg)}<span className="text-lg font-semibold text-ink-500 ms-1">kg</span>
                       </p>
                     </div>
@@ -613,10 +625,17 @@ export function ClientHealth() {
                           <WorkoutRow name={plan.name} booking={booking} expanded={selected}
                             onToggle={() => setSelectedPlanBookingId(selected ? null : booking.id)} />
                           {selected && (
-                            <div className="pb-4 ps-[60px] fl-fade-in">
-                              {plan.notes && <p className="text-sm text-ink-500 mb-2">{plan.notes}</p>}
-                              <ExerciseList items={plan.exercises.map(ex => ({
-                                name: ex.name, detail: `${ex.sets ?? '-'}×${ex.reps ?? '-'} · ${ex.restSeconds ?? 0}s rest` }))} />
+                            <div className="pb-4 fl-fade-in">
+                              {/* The coach's note for this plan, as their words. */}
+                              {plan.notes && (
+                                <div className="mb-3 rounded-input bg-surface-tint-1 px-3.5 py-3">
+                                  {booking.coachFullName && (
+                                    <p className="text-caption text-brand font-semibold">{booking.coachFullName}</p>
+                                  )}
+                                  <p className="text-body text-ink-700 mt-0.5 whitespace-pre-line" dir="auto">{plan.notes}</p>
+                                </div>
+                              )}
+                              <SetTable rows={plan.exercises} show={['sets', 'reps', 'rest']} />
                               <Button className="h-10 px-5 mt-3" onClick={() => openLogForm(logEntryFor(booking, plan))}>
                                 {t('client.workouts.logWorkout')}
                               </Button>
@@ -641,14 +660,13 @@ export function ClientHealth() {
                           <WorkoutRow name={plan?.name ?? t('trainee.workouts.session')} booking={booking} done
                             expanded={selected} onToggle={() => setSelectedLogBookingId(selected ? null : booking.id)} />
                           {selected && (
-                            <div className="pb-4 ps-[60px] fl-fade-in">
-                              <p className="text-xs text-ink-500 mb-2">
+                            <div className="pb-4 fl-fade-in">
+                              <p className="text-caption text-ink-500 mb-2">
                                 {t(booking.status === 'COMPLETED' ? 'bookings.tab.completed' : 'client.health.inProgress')}
                                 {log && ` · ${t('client.health.loggedOn', { date: fmt.date(log.updatedAt ?? log.createdAt) })}`}
                               </p>
                               {log && log.exercises.length > 0 && (
-                                <ExerciseList items={log.exercises.map(ex => ({
-                                  name: ex.name, detail: `${ex.sets ?? '-'}×${ex.reps ?? '-'}${ex.weight != null ? ` · ${ex.weight}kg` : ''}` }))} />
+                                <SetTable rows={log.exercises} show={['sets', 'reps', 'weight']} />
                               )}
                               <button type="button" className="text-sm text-brand font-semibold mt-3"
                                 onClick={() => openLogForm(entry)}>
@@ -741,7 +759,7 @@ export function ClientHealth() {
         <Dialog label={t('client.workouts.logTitle')}
           onClose={() => { setLoggingBookingId(null); setError(null) }}
           className="fixed inset-0 bg-black/40 flex items-end justify-center z-50 fl-fade-in">
-          <div className="bg-surface rounded-t-[28px] w-full max-w-[430px] p-5 max-h-[88vh] overflow-y-auto fl-sheet-up"
+          <div className="bg-surface rounded-t-sheet w-full max-w-[430px] p-5 max-h-[88vh] overflow-y-auto fl-sheet-up"
             style={{ paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }}>
             <p className="text-lg font-bold text-ink-900 mb-1">{t('client.workouts.logTitle')}</p>
             <p className="text-xs text-ink-500 mb-4">
@@ -749,7 +767,7 @@ export function ClientHealth() {
             </p>
             <div className="space-y-3">
               {logExercises.map((ex, i) => (
-                <div key={i} className="border border-ink-100 rounded-2xl p-3 space-y-2">
+                <div key={i} className="rounded-card bg-ink-100 p-3.5 space-y-2">
                   <div className="flex items-center gap-2">
                     <div className="flex-1">
                       <TextField label={t('client.workouts.exercise')} value={ex.name}
@@ -785,7 +803,7 @@ export function ClientHealth() {
               <Plus className="w-4 h-4" /> {t('client.workouts.addExercise')}
             </button>
             {error && (
-              <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mt-3">
+              <div className="bg-red-50 text-red-700 text-xs rounded-xl px-4 py-3 mt-3">
                 {error}
               </div>
             )}
@@ -851,8 +869,8 @@ function MiniStat({ icon: Icon, value, label, onClick }: {
       className="flex items-center gap-3 rounded-2xl border border-ink-100 px-3.5 py-3 text-start active:scale-[0.98] transition-transform">
       <Icon className="w-5 h-5 text-brand shrink-0" aria-hidden />
       <span className="min-w-0">
-        <span className="block text-base font-bold text-ink-900 leading-tight tabular-nums">{value}</span>
-        <span className="block text-[11px] text-ink-500 truncate">{label}</span>
+        <span className="block text-num-m text-ink-900 tabular-nums">{value}</span>
+        <span className="block text-caption text-ink-500 truncate">{label}</span>
       </span>
     </button>
   )
@@ -940,11 +958,11 @@ function WorkoutRow({ name, booking, expanded, onToggle, done = false }: {
     <button type="button" aria-expanded={expanded} onClick={onToggle}
       className="w-full flex items-center gap-3.5 py-3.5 text-start active:opacity-70">
       <span className={`relative w-12 h-12 shrink-0 rounded-2xl flex items-center justify-center ${
-        done ? 'bg-ink-100 text-ink-700' : 'bg-surface-tint-1 text-brand'
+        done ? 'bg-success-tint text-success' : 'bg-surface-tint-1 text-brand'
       }`}>
         <Icon className="w-[22px] h-[22px]" aria-hidden />
         {done && (
-          <span className="absolute -bottom-1 -end-1 w-5 h-5 rounded-full bg-brand-fill text-on-fill flex items-center justify-center border-2 border-[var(--color-surface)]">
+          <span className="absolute -bottom-1 -end-1 w-5 h-5 rounded-full bg-success-fill text-white flex items-center justify-center border-2 border-[var(--color-surface)]">
             <Check className="w-3 h-3" strokeWidth={3} />
           </span>
         )}
@@ -1024,7 +1042,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
     <Dialog label={title} onClose={onClose}
       className="fixed inset-0 z-[60] bg-black/50 flex items-end justify-center fl-fade-in"
       onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="w-full max-w-[430px] max-h-[90dvh] overflow-y-auto rounded-t-[28px] bg-surface shadow-card-md px-5 fl-sheet-up"
+      <div className="w-full max-w-[430px] max-h-[90dvh] overflow-y-auto rounded-t-sheet bg-surface shadow-card-md px-5 fl-sheet-up"
         style={{ paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }}>
         <div className="pt-2.5 flex justify-center" aria-hidden>
           <span className="w-10 h-1 rounded-full bg-ink-300" />

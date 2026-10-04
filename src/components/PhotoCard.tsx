@@ -12,7 +12,7 @@ export type PillTone = 'active' | 'expired' | 'open' | 'resolved' | 'declined' |
 
 const PILL: Record<PillTone, string> = {
   active: 'bg-surface-tint-1 text-brand',
-  resolved: 'bg-surface-tint-1 text-brand',
+  resolved: 'bg-success-tint text-success',
   open: 'bg-amber-50 text-amber-700',
   declined: 'bg-red-50 text-red-600',
   expired: 'bg-red-50 text-red-600',
@@ -56,7 +56,7 @@ export function PhotoCard({ name, image, title, subtitle, pill, actions, to, fal
     </VenueImage>
   )
   return (
-    <article className="rounded-[22px] overflow-hidden bg-surface shadow-card border border-ink-100 fl-fade-in">
+    <article className="rounded-panel overflow-hidden bg-surface shadow-card border border-ink-100 fl-fade-in">
       <div className="relative">
         {to ? <Link to={to} className="block active:opacity-90">{photo}</Link> : photo}
         {actions && <div className="absolute bottom-3 end-3 flex gap-2">{actions}</div>}

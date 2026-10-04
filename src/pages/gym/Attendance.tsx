@@ -39,8 +39,8 @@ function StatLine({
   const { t } = useTranslation()
   return (
     <Card className="py-4">
-      <p className="text-2xl font-bold text-ink-900">
-        {count} <span className="text-ink-400 font-semibold">{t('gym.attendance.of')}</span> {of}
+      <p className="text-num-l text-ink-900 tabular-nums">
+        {count} <span className="text-ink-500 font-semibold">{t('gym.attendance.of')}</span> {of}
       </p>
       <p className="text-sm text-ink-700 mt-0.5">{sentence}</p>
       {footnote && <p className="text-xs text-ink-500 mt-1">{footnote}</p>}
@@ -87,7 +87,7 @@ export function GymAttendance() {
           {PERIODS.map(p => (
             <button key={p.value} onClick={() => setPeriod(p.value)}
               className={`flex-1 h-11 rounded-pill text-xs font-medium border ${
-                period === p.value ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
+                period === p.value ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-line text-ink-700'
               }`}>
               {t(p.labelKey)}
             </button>
@@ -97,7 +97,7 @@ export function GymAttendance() {
         {loading || !data ? <SkeletonStats tiles={4} /> : (
           <>
             <section>
-              <h2 className="text-[17px] font-bold text-ink-900 mb-2">{t('gym.home.classAttendance')}</h2>
+              <h2 className="text-h2 text-ink-900 mb-2">{t('gym.home.classAttendance')}</h2>
               {data.classPlacesBooked === 0 ? (
                 <NothingYet text={t('gym.attendance.noClasses')} />
               ) : (
@@ -125,7 +125,7 @@ export function GymAttendance() {
                   {data.mostPopularClasses.map((c, i) => (
                     <Card key={c.className} className="flex justify-between items-center">
                       <p className="font-medium text-ink-900">
-                        <span className="text-ink-400 me-2">#{i + 1}</span>{c.className}
+                        <span className="text-ink-500 me-2">#{i + 1}</span>{c.className}
                       </p>
                       <span className="text-sm text-brand font-semibold">{t('gym.home.signups', { count: c.registrationCount })}</span>
                     </Card>
@@ -137,7 +137,7 @@ export function GymAttendance() {
             {/* Retention moved here from the Home summary (owner, 2026-10-03):
                 memberships that ended in the period, and how many renewed. */}
             <section>
-              <h2 className="text-[17px] font-bold text-ink-900 mb-2">{t('gym.home.retention')}</h2>
+              <h2 className="text-h2 text-ink-900 mb-2">{t('gym.home.retention')}</h2>
               {data.membershipsExpiredInPeriod === 0 ? (
                 <NothingYet text={t('gym.attendance.noMemberships')} />
               ) : (

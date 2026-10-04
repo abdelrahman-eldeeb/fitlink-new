@@ -25,13 +25,13 @@ export function BmrSummary({
   return (
     <div className="border border-ink-100 rounded-card p-3">
       <div className="flex justify-between items-baseline gap-3">
-        <p className="text-xs font-medium text-ink-600">{t('bmr.lastCalculated')}</p>
+        <p className="text-xs font-medium text-ink-700">{t('bmr.lastCalculated')}</p>
         <span className="text-lg font-bold text-brand whitespace-nowrap">{bmr} kcal/day</span>
       </div>
       <p className="text-xs text-ink-500 mt-1">{t(BMR_DESCRIPTION_KEY)}</p>
 
       <div className="mt-3 pt-3 border-t border-ink-100">
-        <p className="text-xs font-medium text-ink-600 mb-1.5">
+        <p className="text-xs font-medium text-ink-700 mb-1.5">
           {active
             ? (isCoach ? t('bmr.theirNeeds') : t('bmr.yourNeeds'))
             : t('bmr.needsByActivity')}
@@ -44,12 +44,12 @@ export function BmrSummary({
             </div>
             <span className="text-sm font-semibold text-ink-900 whitespace-nowrap">
               {Math.round(bmr * a.factor)} kcal
-              <span className="text-[11px] font-normal text-ink-400"> ×{a.factor}</span>
+              <span className="text-[11px] font-normal text-ink-500"> ×{a.factor}</span>
             </span>
           </div>
         ))}
         {!active && (
-          <p className="text-[11px] text-ink-400 mt-1.5">
+          <p className="text-[11px] text-ink-500 mt-1.5">
             {isCoach
               ? t('bmr.noActivityLevel')
               : t('bmr.pickActivityLevel')}

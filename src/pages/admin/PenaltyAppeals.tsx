@@ -110,7 +110,7 @@ export function AdminPenaltyAppeals() {
                 {a.evidence && (
                   <img src={a.evidence} alt="Evidence" loading="lazy" decoding="async" className="mt-2 rounded-xl max-h-40 object-cover" />
                 )}
-                <p className="text-xs text-ink-400 mt-1">
+                <p className="text-xs text-ink-500 mt-1">
                   Submitted {new Date(a.submittedAt).toLocaleDateString()}
                 </p>
                 <div className="flex gap-2 mt-3">

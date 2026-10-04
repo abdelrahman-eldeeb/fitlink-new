@@ -71,7 +71,7 @@ function WalletRow({ to, icon, title, hint, value, warn = false }: {
 }) {
   return (
     <Link to={to}>
-      <Card className={`flex items-center gap-3 hover:shadow-card-md transition-shadow ${warn ? 'border border-red-100 bg-red-50' : ''}`}>
+      <Card className={`flex items-center gap-3 hover:shadow-card-md transition-shadow ${warn ? ' bg-red-50' : ''}`}>
         <div className={`w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0 ${warn ? 'bg-red-100' : 'bg-surface-tint-1'}`}>
           {icon}
         </div>

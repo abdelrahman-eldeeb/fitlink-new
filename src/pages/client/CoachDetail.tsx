@@ -5,8 +5,6 @@ import { Image, FileText, ClipboardList, Check, User, Star, CalendarDays } from 
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Dialog } from '../../components/Dialog'
-import { Card } from '../../components/Card'
-import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { Button } from '../../components/Button'
 import { StarRating } from '../../components/StarRating'
 import { VerifiedBadge } from '../../components/VerifiedBadge'
@@ -25,6 +23,7 @@ import { portfolioApi } from '../../api/portfolio'
 import { waitlistApi } from '../../api/waitlist'
 import { ApiError } from '../../api/client'
 import { CertModal } from '../../components/CertModal'
+import { MetricStrip, PhotoHero } from '../../components/CoachUI'
 import { OutstandingDebtModal } from '../../components/OutstandingDebtModal'
 import { isUnpaidFeeError } from '../../lib/blockingErrors'
 import type {
@@ -50,6 +49,16 @@ function InfoRow({ label, value }: { label: string; value: string | number | nul
       <span className="text-xs text-ink-500">{label}</span>
       <span className="text-xs font-medium text-ink-900 text-end max-w-[65%]">{String(value)}</span>
     </div>
+  )
+}
+
+/** One open block of the coach's profile panel: a heading and its content. */
+function ProfileSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <h3 className="text-h3 text-ink-900">{title}</h3>
+      <div className="[&>*:first-child]:pt-2">{children}</div>
+    </section>
   )
 }
 
@@ -282,7 +291,7 @@ export function ClientCoachDetail() {
       )}
 
       {purchaseToast && (
-        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[60] bg-surface-tint-1 border border-border-brand-subtle
+        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[60] bg-surface-tint-1
                         text-brand text-sm rounded-xl px-4 py-3 shadow-lg max-w-[90%]">
           {purchaseToast}
         </div>
@@ -292,7 +301,7 @@ export function ClientCoachDetail() {
         <Dialog label={t('client.coachDetail.buyPackage')}
           onClose={purchasing ? undefined : () => { setBuyingPackage(null); setPackagePromo(null) }}
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
-          <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
+          <div className="bg-surface rounded-panel w-full max-w-sm p-6 shadow-card-md fl-pop">
             <p className="font-bold text-ink-900 mb-1">{t('client.coachDetail.buyPackage')}</p>
             <p className="text-sm text-ink-500 mb-3">
               {buyingPackage.name} ·{' '}
@@ -302,11 +311,11 @@ export function ClientCoachDetail() {
             </p>
             {packagePromo ? (
               <div className="mb-4">
-                <p className="text-sm text-ink-400 line-through">{fmt.egp(buyingPackage.price)}</p>
-                <p className="text-2xl font-bold text-brand">{fmt.egp(packagePromo.finalAmount)}</p>
+                <p className="text-sm text-ink-500 line-through tabular-nums">{fmt.egp(buyingPackage.price)}</p>
+                <p className="text-num-l text-ink-900 tabular-nums">{fmt.egp(packagePromo.finalAmount)}</p>
               </div>
             ) : (
-              <p className="text-2xl font-bold text-brand mb-4">{fmt.egp(buyingPackage.price)}</p>
+              <p className="text-num-l text-ink-900 tabular-nums mb-4 tabular-nums">{fmt.egp(buyingPackage.price)}</p>
             )}
 
             <div className="mb-4">
@@ -318,7 +327,7 @@ export function ClientCoachDetail() {
               />
             </div>
             {purchaseError && (
-              <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mb-3">
+              <div className="bg-red-50 text-red-700 text-xs rounded-xl px-4 py-3 mb-3">
                 {purchaseError}
               </div>
             )}
@@ -376,11 +385,11 @@ export function ClientCoachDetail() {
                     className={`w-full flex items-start gap-3 p-3 rounded-xl border-2 text-start
                                 transition-colors ${
                       disabled
-                        ? 'border-ink-100 bg-ink-50 opacity-50 cursor-not-allowed'
-                        : 'border-ink-200 hover:border-border-brand hover:bg-surface-tint-1'
+                        ? 'border-ink-100 bg-ink-100 opacity-50 cursor-not-allowed'
+                        : 'border-line hover:border-border-brand hover:bg-surface-tint-1'
                     }`}>
                     <div className="flex-1">
-                      <p className={`text-sm font-semibold ${disabled ? 'text-ink-400' : 'text-ink-900'}`}>
+                      <p className={`text-sm font-semibold ${disabled ? 'text-ink-500' : 'text-ink-900'}`}>
                         {st.label}
                       </p>
                       <p className="text-xs text-ink-500">{st.desc}</p>
@@ -403,59 +412,83 @@ export function ClientCoachDetail() {
         <TopHeader title={coach.fullName} showBack />
         <div className="px-5 space-y-4 pb-8">
 
-          <Card className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-surface-tint-2 overflow-hidden flex items-center
-                            justify-center text-2xl font-bold text-brand flex-shrink-0">
-              {coach.photoImage
-                ? <img src={coach.photoImage} alt="" className="w-full h-full object-cover" />
-                : coach.fullName.charAt(0)}
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <p className="font-bold text-ink-900 text-lg">{coach.fullName}</p>
-                {coach.isVerifiedTopCoach && <VerifiedBadge />}
-              </div>
-              {coach.city && <p className="text-sm text-ink-500">{coach.city}</p>}
+          {/* The coach first (owner, 2026-10-03): their photo full width with
+              name, focus and rating set on it, then three facts, the bio and
+              specialties in the open. The four panels below work as before. */}
+          <div className="-mx-5">
+            <PhotoHero image={coach.photoImage} aspect="4 / 3">
+              {coach.isVerifiedTopCoach && <div className="mb-2"><VerifiedBadge /></div>}
+              <p className="text-display text-white">{coach.fullName}</p>
+              <p className="text-body text-white/85 mt-1 truncate">
+                {[coach.specialtyNames[0], coach.city].filter(Boolean).join(' · ')}
+              </p>
               {coach.ratingCount > 0 && (
-                <div className="flex items-center gap-1.5 mt-1">
-                  <StarRating value={coach.averageRating ?? 0} size={14} />
-                  <span className="text-xs text-ink-500">
-                    {coach.averageRating?.toFixed(1)} ({coach.ratingCount})
-                  </span>
-                </div>
+                <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-white">
+                  <Star className="w-4 h-4 text-rating fill-current" aria-hidden />
+                  <bdi className="tabular-nums">{coach.averageRating?.toFixed(1)}</bdi>
+                  <span className="font-normal text-white/75">({coach.ratingCount})</span>
+                </p>
               )}
-              <div className="flex flex-wrap gap-1 mt-1">
-                {coach.offersOnline && (
-                  <span className="text-xs bg-surface-tint-1 text-brand px-2 py-0.5 rounded-pill font-medium">
-                    {t('client.coachDetail.onlineAvailable')}
-                  </span>
-                )}
-                <span className="text-xs bg-ink-100 text-ink-600 px-2 py-0.5 rounded-pill">
-                  {coach.isIndependent
-                    ? t('coachDetail.independent')
-                    : coach.affiliatedGymDisplay
-                      ? t('coachDetail.worksAt', { name: coach.affiliatedGymDisplay })
-                      : t('coachDetail.gymAffiliated')}
-                </span>
-              </div>
-            </div>
-          </Card>
+            </PhotoHero>
+          </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            {PANELS.map(p => (
-              <button key={p.key} onClick={() => setActivePanel(activePanel === p.key ? null : p.key)}
-                className={`flex items-center justify-center gap-2 py-3 rounded-card border-2
-                            text-sm font-semibold transition-colors ${
-                  activePanel === p.key ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-700'
-                }`}>
-                {p.icon} {p.label}
-              </button>
-            ))}
+          <MetricStrip className="pt-1" items={[
+            { label: t('client.coachDetail.ratingLabel'), value: coach.ratingCount > 0 ? (coach.averageRating ?? 0).toFixed(1) : '–' },
+            { label: t('client.coachDetail.ratingsCount'), value: String(coach.ratingCount) },
+            { label: t('client.coachDetail.yearsCoaching'), value: coach.experienceYears != null ? String(coach.experienceYears) : '–' },
+          ]} />
+
+          <div className="flex flex-wrap gap-1.5">
+            {coach.offersOnline && (
+              <span className="text-xs bg-surface-tint-1 text-brand px-2.5 py-1 rounded-pill font-semibold">
+                {t('client.coachDetail.onlineAvailable')}
+              </span>
+            )}
+            <span className="text-xs bg-ink-100 text-ink-700 px-2.5 py-1 rounded-pill font-medium">
+              {coach.isIndependent
+                ? t('coachDetail.independent')
+                : coach.affiliatedGymDisplay
+                  ? t('coachDetail.worksAt', { name: coach.affiliatedGymDisplay })
+                  : t('coachDetail.gymAffiliated')}
+            </span>
+          </div>
+
+          {coach.bio && (
+            <section className="pt-2">
+              <h2 className="text-h2 text-ink-900">{t('client.coachDetail.about')}</h2>
+              <p className="text-body text-ink-700 mt-2 whitespace-pre-line" dir="auto">{coach.bio}</p>
+            </section>
+          )}
+
+          {coach.specialtyNames.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {coach.specialtyNames.map(s => (
+                <span key={s} className="text-xs bg-surface-tint-1 text-brand px-3 py-1.5 rounded-pill font-semibold">{s}</span>
+              ))}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2 pt-2">
+            {PANELS.map(p => {
+              const on = activePanel === p.key
+              const primary = p.key === 'BOOK'
+              return (
+                <button key={p.key} onClick={() => setActivePanel(activePanel === p.key ? null : p.key)}
+                  aria-pressed={on}
+                  className={`flex items-center justify-center gap-2 h-12 rounded-pill text-sm font-semibold
+                              transition-colors active:scale-[0.98] ${
+                    primary ? `bg-brand-fill text-on-fill ${on ? 'ring-2 ring-offset-2 ring-border-brand ring-offset-surface' : ''}`
+                      : on ? 'bg-surface-tint-1 text-brand' : 'bg-ink-100 text-ink-700'
+                  }`}>
+                  {p.icon} {p.label}
+                </button>
+              )
+            })}
           </div>
 
           {activePanel === 'PROFILE' && (
-            <div className="space-y-3">
-              <CollapsibleSection title={t('coach.clientDetail.about')}>
+            <div className="space-y-6 pt-2 fl-fade-in">
+              <ProfileSection title={t('coach.clientDetail.about')}>
                 <InfoRow label={t('auth.field.dateOfBirth')} value={coach.dateOfBirth
                   ? fmt.date(coach.dateOfBirth, {
                       year: 'numeric', month: 'long', day: 'numeric' })
@@ -466,35 +499,16 @@ export function ClientCoachDetail() {
                     ? `${coach.experienceYears} year${coach.experienceYears !== 1 ? 's' : ''}`
                     : null} />
                 <InfoRow label={t('coachDetail.gymAffiliation')}   value={coach.affiliatedGymDisplay} />
-              </CollapsibleSection>
-
-              {coach.bio && (
-                <CollapsibleSection title={t('auth.field.bio')}>
-                  <p className="text-sm text-ink-700 leading-relaxed pt-3">{coach.bio}</p>
-                </CollapsibleSection>
-              )}
+              </ProfileSection>
 
               {coach.experienceDescription && (
-                <CollapsibleSection title={t('coachDetail.experience')}>
+                <ProfileSection title={t('coachDetail.experience')}>
                   <p className="text-sm text-ink-700 leading-relaxed pt-3">{coach.experienceDescription}</p>
-                </CollapsibleSection>
-              )}
-
-              {coach.specialtyNames.length > 0 && (
-                <CollapsibleSection title={t('coachDetail.specialties')}>
-                  <div className="flex flex-wrap gap-2 pt-3">
-                    {coach.specialtyNames.map(s => (
-                      <span key={s}
-                        className="text-xs bg-surface-tint-1 text-brand px-3 py-1 rounded-pill font-medium">
-                        {s}
-                      </span>
-                    ))}
-                  </div>
-                </CollapsibleSection>
+                </ProfileSection>
               )}
 
               {certs.length > 0 && (
-                <CollapsibleSection title={t('coachDetail.certifications')}>
+                <ProfileSection title={t('coachDetail.certifications')}>
                   <div className="space-y-2 pt-3">
                     {certs.map(cert => (
                       <button key={cert.id} onClick={() => setViewingCert(cert)}
@@ -513,23 +527,23 @@ export function ClientCoachDetail() {
                       </button>
                     ))}
                   </div>
-                  <p className="text-xs text-ink-400 mt-2">{t('coachDetail.certsVerified')}</p>
-                </CollapsibleSection>
+                  <p className="text-xs text-ink-500 mt-2">{t('coachDetail.certsVerified')}</p>
+                </ProfileSection>
               )}
 
               {photos.length > 0 && (
-                <CollapsibleSection title={t('coachDetail.portfolio')}>
+                <ProfileSection title={t('coachDetail.portfolio')}>
                   <div className="grid grid-cols-2 gap-2 pt-3">
                     {photos.map(photo => (
                       <div key={photo.id} className="rounded-xl overflow-hidden border border-ink-100">
                         <img src={photo.imageData} alt={photo.caption ?? t('coachDetail.portfolioPhoto')} loading="lazy" decoding="async" className="w-full h-32 object-cover" />
                         {photo.caption && (
-                          <p className="text-[11px] text-ink-600 px-2 py-1 truncate">{photo.caption}</p>
+                          <p className="text-[11px] text-ink-700 px-2 py-1 truncate">{photo.caption}</p>
                         )}
                       </div>
                     ))}
                   </div>
-                </CollapsibleSection>
+                </ProfileSection>
               )}
 
               {!coach.bio && !coach.experienceDescription && coach.specialtyNames.length === 0 && certs.length === 0 && (
@@ -539,33 +553,32 @@ export function ClientCoachDetail() {
           )}
 
           {activePanel === 'REVIEWS' && (
-            <Card>
-              <p className="font-semibold text-ink-900 mb-3">{t('coachDetail.reviews')}</p>
+            <section className="pt-2 fl-fade-in">
+              <h2 className="text-h2 text-ink-900 mb-1">{t('coachDetail.reviews')}</h2>
               <SectionBody section={reviewsSection} rows={2}>
               {writtenReviews.length === 0 ? (
                 <p className="text-sm text-ink-500">{t('coachDetail.noReviews')}</p>
               ) : (
-                <div className="space-y-3">
+                <ul className="divide-y divide-ink-100">
                   {writtenReviews.map(r => (
-                    <div key={r.key} className="border-b border-ink-100 last:border-0 pb-3 last:pb-0">
-                      <div className="flex items-center justify-between mb-1">
-                        <p className="text-sm font-medium text-ink-900">{r.clientFullName}</p>
+                    <li key={r.key} className="py-4">
+                      <div className="flex items-center justify-between gap-3 mb-1.5">
+                        <p className="text-h3 text-ink-900 truncate">{r.clientFullName}</p>
                         <StarRating value={r.stars} size={14} />
                       </div>
-                      <p className="text-sm text-ink-700">{r.reviewText}</p>
-                    </div>
+                      <p className="text-body text-ink-700" dir="auto">{r.reviewText}</p>
+                      <p className="text-caption text-ink-500 mt-1.5">{fmt.date(r.createdAt, { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
               </SectionBody>
-            </Card>
+            </section>
           )}
 
           {activePanel === 'PACKAGES' && (
-            <Card>
-              <p className="font-semibold text-ink-900 mb-3 inline-flex items-center gap-1.5">
-                <ClipboardList className="w-4 h-4 text-brand" /> {t('coach.availability.packages')}
-              </p>
+            <section className="pt-2 fl-fade-in">
+              <h2 className="text-h2 text-ink-900 mb-3">{t('coach.availability.packages')}</h2>
               {/* Owner decision 2026-09-19: the coach's gym is suspended, so
                   in-person is paused (the server refuses it); online is not. */}
               {coach.inPersonPaused && (
@@ -577,28 +590,28 @@ export function ClientCoachDetail() {
               {packages.length === 0 ? (
                 <p className="text-sm text-ink-500">{t('client.coachDetail.noPackages')}</p>
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-3">
                   {packages.map(p => {
                     const alreadyActive = hasActivePackageWithCoach
                     const paused = !!coach.inPersonPaused && p.deliveryMode !== 'ONLINE'
                     return (
-                      <div key={p.id} className="flex justify-between items-center p-3 rounded-xl border border-ink-100">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <p className="text-sm font-medium text-ink-900">{p.name}</p>
+                      <div key={p.id} className="flex justify-between items-center gap-3 p-4 rounded-card bg-surface shadow-card">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="text-h3 text-ink-900">{p.name}</p>
                             <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-pill ${
                               hasOnlineComponent(p.deliveryMode, p.isOnline)
-                                ? 'bg-surface-tint-2 text-brand' : 'bg-ink-100 text-ink-600'
+                                ? 'bg-surface-tint-2 text-brand' : 'bg-ink-100 text-ink-700'
                             }`}>
                               {t(deliveryLabelKey(p.deliveryMode, p.isOnline))}
                             </span>
                           </div>
-                          <p className="text-xs text-ink-500">
+                          <p className="text-caption text-ink-500 mt-1">
                             {p.packageType === 'SESSION_COUNT'
                               ? t('client.packagePay.sessionCount', { count: p.sessionCount ?? 0 })
                               : t('client.packagePay.daysAccess', { count: p.durationDays ?? 0 })}
-                            {' · '}{fmt.egp(p.price)}
                           </p>
+                          <p className="text-num-m text-ink-900 tabular-nums mt-1"><bdi>{fmt.egp(p.price)}</bdi></p>
                         </div>
                         <Button className="h-11 px-4 text-sm" disabled={alreadyActive || paused}
                           onClick={() => setBuyingPackage(p)}>
@@ -611,12 +624,12 @@ export function ClientCoachDetail() {
                 </div>
               )}
               </SectionBody>
-            </Card>
+            </section>
           )}
 
           {activePanel === 'BOOK' && (
-            <div>
-              <p className="font-semibold text-ink-900 mb-3">{t('client.coachDetail.bookSession')}</p>
+            <div className="pt-2 fl-fade-in">
+              <h2 className="text-h2 text-ink-900 mb-3">{t('client.coachDetail.bookSession')}</h2>
 
               {coach.minNoticeHours != null && (
                 <p className="text-xs text-ink-500 mb-3">
@@ -632,7 +645,7 @@ export function ClientCoachDetail() {
               )}
 
               {sameDayError && (
-                <div className="bg-amber-50 border border-amber-100 text-amber-700 text-xs
+                <div className="bg-amber-50 text-amber-700 text-xs
                                 rounded-xl px-4 py-3 mb-3">
                   {sameDayError}
                 </div>
@@ -654,11 +667,11 @@ export function ClientCoachDetail() {
                         <button
                           key={d}
                           onClick={() => setSelectedDate(d)}
-                          className={`flex-shrink-0 px-4 py-2 rounded-pill text-sm font-semibold
+                          className={`flex-shrink-0 h-10 px-4 rounded-pill text-sm font-semibold
                                       border transition-colors ${
                             isSelected
                               ? 'bg-brand-fill text-on-fill border-border-brand'
-                              : 'border-ink-200 text-ink-700 bg-surface'
+                              : 'border-line text-ink-700 bg-surface'
                           }`}
                         >
                           {label}
@@ -668,11 +681,11 @@ export function ClientCoachDetail() {
                   </div>
 
                   {/* Slots for selected date — booked ones offer a waitlist instead */}
-                  <div className="space-y-2">
+                  <div className="divide-y divide-ink-100 border-y border-ink-100">
                     {slotsForDate.map(slot => (
-                      <Card key={slot.id} className="flex justify-between items-center">
+                      <div key={slot.id} className="flex justify-between items-center gap-3 py-3">
                         <div>
-                          <p className="text-sm font-medium text-ink-900">
+                          <p className="text-num-m text-ink-900 tabular-nums">
                             {String(slot.startTime).slice(0, 5)} – {String(slot.endTime).slice(0, 5)}
                           </p>
                           {/* Visible before tapping: the slot's mode decides
@@ -681,11 +694,11 @@ export function ClientCoachDetail() {
                           <span className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded-full mt-0.5 ${
                             slot.deliveryMode === 'ONLINE'
                               ? 'text-brand bg-surface-tint-1'
-                              : 'text-ink-600 bg-ink-100'
+                              : 'text-ink-700 bg-ink-100'
                           }`}>
                             {t(slot.deliveryMode === 'ONLINE' ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
                           </span>
-                          {slot.isBooked && <p className="text-xs text-ink-400">{t('client.coachDetail.booked')}</p>}
+                          {slot.isBooked && <p className="text-xs text-ink-500">{t('client.coachDetail.booked')}</p>}
                         </div>
                         {inPersonClosed && slot.deliveryMode !== 'ONLINE' ? (
                           <Button variant="outline" className="h-11 px-4 text-sm" disabled>
@@ -705,7 +718,7 @@ export function ClientCoachDetail() {
                             {t('client.coachDetail.book')}
                           </Button>
                         )}
-                      </Card>
+                      </div>
                     ))}
                   </div>
                 </>

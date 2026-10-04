@@ -48,9 +48,9 @@ export function ErrorModal({
       onClose={onDismiss}
       className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-6"
     >
-      <div className="bg-surface rounded-card w-full max-w-sm p-5">
+      <div className="bg-surface rounded-panel w-full max-w-sm p-6 fl-pop">
         <p className="font-semibold text-ink-900 mb-2">{title}</p>
-        <p className="text-sm text-ink-600 leading-relaxed">{message}</p>
+        <p className="text-sm text-ink-700 leading-relaxed">{message}</p>
         <div className="flex gap-2 mt-4">
           <button
             type="button"

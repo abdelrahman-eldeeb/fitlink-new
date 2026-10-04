@@ -49,7 +49,7 @@ type Phase =
   | { kind: 'unavailable' }
 
 const LOOK: Record<Outcome, { icon: typeof CheckCircle2; tone: string; ring: string }> = {
-  VALID:             { icon: CheckCircle2, tone: 'text-emerald-700', ring: 'border-emerald-200 !bg-emerald-50' },
+  VALID:             { icon: CheckCircle2, tone: 'text-success', ring: 'border-transparent !bg-success-tint' },
   EXPIRED:           { icon: Clock,        tone: 'text-amber-700',   ring: 'border-amber-200 !bg-amber-50' },
   ALREADY_USED:      { icon: Ban,          tone: 'text-amber-700',   ring: 'border-amber-200 !bg-amber-50' },
   INVALID:           { icon: XCircle,      tone: 'text-red-700',     ring: 'border-red-200 !bg-red-50' },
@@ -284,7 +284,7 @@ export function ScanClientQr({ home }: { home: string }) {
         {(phase.kind === 'denied' || phase.kind === 'unavailable') && (
           <Card className="mt-2">
             <div className="flex flex-col items-center text-center py-6" role="alert">
-              <CameraOff className="w-12 h-12 text-ink-400" />
+              <CameraOff className="w-12 h-12 text-ink-500" />
               <p className="text-lg font-bold text-ink-900 mt-3">
                 {t(phase.kind === 'denied' ? 'scanner.denied.title' : 'scanner.unavailable.title')}
               </p>

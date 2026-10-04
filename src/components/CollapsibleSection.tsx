@@ -60,7 +60,7 @@ export function CollapsibleSection({
             {icon}{title}
           </span>
           <ChevronDown aria-hidden="true"
-            className={`w-4 h-4 text-ink-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+            className={`w-4 h-4 text-ink-500 transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
         {open && (
           <div id={panelId} className="px-4 pb-4 pt-0 border-t border-ink-100">

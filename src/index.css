@@ -2,8 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
 /* Dark mode + contrast tokens — see docs/dark-mode-tokens.md.
    Two independent axes, both applied to <html>:
      theme    -> .dark class
@@ -69,6 +67,32 @@
      to lighten in dark mode to stay readable as text, and a lightened red
      cannot also carry white button text. */
   --color-danger-fill: #DC2626;
+
+  /* Default hairline for every `border` that names no colour (Tailwind's
+     borderColor.DEFAULT). Light keeps the #E5E7EB-ish line the app always
+     showed; dark had the same light grey, which glared on #0F172A. */
+  --color-border: #E2E8F0;
+
+  /* Card elevation. One tier. Dark adds a 1px hairline ring because a shadow
+     cannot separate a #0F172A card from a #0F172A screen. */
+  --shadow-card: 0 2px 12px rgba(0,0,0,0.07);
+  --shadow-card-md: 0 4px 20px rgba(0,0,0,0.10);
+
+  /* The dark panel behind hero photography (Welcome, client Home hero). Dark
+     in both themes on purpose: white type sits on it. */
+  --color-hero-panel: #0B2A2E;
+  /* Fixed dark label for white pills that sit on photos in either theme. */
+  --color-on-light: #0F172A;
+
+  /* Success (owner, 2026-10-03): confirmed / completed / paid only, always
+     beside a label or a check. Teal stays for actions and selection.
+     Text #15803D is 5.0:1 on white, 4.6:1 on its own wash. The fill carries
+     white labels (5.0:1) and is the same in both themes. */
+  --color-success: #15803D;
+  --color-success-tint: #F0FDF4;
+  --color-success-fill: #15803D;
+  /* Rating stars and the #1 leaderboard mark: the only gold in the app. */
+  --color-rating: #F59E0B;
 }
 
 .dark {
@@ -78,7 +102,9 @@
 
   --color-bg: #0F172A;
   --color-surface: #0F172A;
-  --color-surface-tint-1: #005558;
+  /* #0B3B3F, not #005558: ink-500 secondary text on the old wash was 3.36:1.
+     Now ink-500 4.79:1, brand 6.85:1, ink-900 11.2:1. (2026-10-03) */
+  --color-surface-tint-1: #0B3B3F;
   /* Deeper than the button fill on purpose. This wash carries brand-coloured
      text and icons (status chips, icon tiles); at #007378 — the fill itself —
      #26D5E4 text on it was 3.15:1. #004E52 is 5.30:1. (2026-09-14) */
@@ -126,6 +152,13 @@
   --amber-800: #FDE68A;
 
   --color-danger-fill: #DC2626;
+
+  --color-border: #334155;
+  /* #4ADE80 is 10.3:1 on the surface and 8.8:1 on its wash. */
+  --color-success: #4ADE80;
+  --color-success-tint: #0F2A1C;
+  --shadow-card: 0 0 0 1px rgba(255,255,255,0.07), 0 2px 12px rgba(0,0,0,0.40);
+  --shadow-card-md: 0 0 0 1px rgba(255,255,255,0.08), 0 4px 20px rgba(0,0,0,0.50);
 }
 
 /* Opt-in dark label on bright teal, from the token doc (6.42:1 light, ~9.4:1
@@ -153,7 +186,7 @@ html {
 }
 
 body {
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   background: var(--color-page);
   /* Explicit inherited text colour. ~166 elements use ink-200/400/600, shades
@@ -253,9 +286,10 @@ body {
    wrong side in Arabic.
    ------------------------------------------------------------------------- */
 
-/* Arabic gets its own family; everything else keeps Inter exactly as before. */
+/* Arabic gets Plex's companion Arabic family; Latin runs inside Arabic text
+   (prices, names) fall through to IBM Plex Sans. */
 html[lang='ar'] body {
-  font-family: 'Noto Sans Arabic', 'Inter', system-ui, sans-serif;
+  font-family: 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, sans-serif;
 }
 
 /* Icons that encode a direction — a back arrow, a "drill in" chevron — point
@@ -274,6 +308,18 @@ html[lang='ar'] body {
   unicode-bidi: isolate;
 }
 
+/* Type scale, Arabic: Plex Sans Arabic needs looser leading than the Latin
+   face (tight leading clips its ascenders and descenders), a slightly smaller
+   display size, and never letter-spacing or uppercase. One class per role at
+   the call site; these rules adjust it for Arabic. */
+html[lang='ar'] .text-display { font-size: 30px; line-height: 1.25; letter-spacing: 0; }
+html[lang='ar'] .text-h1      { font-size: 26px; line-height: 1.3;  letter-spacing: 0; }
+html[lang='ar'] .text-h2      { font-size: 19px; line-height: 1.4; }
+html[lang='ar'] .text-h3      { line-height: 1.45; }
+html[lang='ar'] .text-body    { line-height: 1.7; }
+html[lang='ar'] .text-caption { line-height: 1.6; }
+html[lang='ar'] .text-overline { font-size: 12px; line-height: 1.5; letter-spacing: 0; text-transform: none; }
+
 /* Motion for the trainee profile/progress screens: short, no bounce. The
    reduced-motion rule below cuts every one of them to nothing. */
 @keyframes fl-sheet-up { from { transform: translateY(24px); opacity: 0 } to { transform: none; opacity: 1 } }
@@ -286,6 +332,10 @@ html[lang='ar'] body {
 .fl-view-in  { animation: fl-view-in 220ms ease-out both }
 /* Coach revenue donut: each segment fades in a beat after the last. */
 .fl-donut-seg { animation: fl-fade-in 420ms ease-out both }
+/* Confirmation moment (booking confirmed, payment done, workout saved): the
+   check draws itself once, then the mark settles. Never loops. */
+@keyframes fl-draw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+.fl-confirm path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: fl-draw 320ms ease-out 120ms forwards }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

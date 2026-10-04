@@ -68,7 +68,7 @@ export function AdminDashboard() {
             {PERIODS.map(p => (
               <button key={p.value} onClick={() => setPeriod(p.value)}
                 className={`px-2.5 h-7 rounded-pill text-xs font-medium border ${
-                  period === p.value ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
+                  period === p.value ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-line text-ink-700'
                 }`}>
                 {p.label}
               </button>

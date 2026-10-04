@@ -46,7 +46,7 @@ function FieldWrap({ label, required, error, hint, describedBy, children }: Fiel
 // mid-grey that doesn't match the shell. In light mode it resolves to #FFFFFF,
 // exactly what the UA was already painting.
 const BASE_FIELD =
-  'w-full h-12 px-4 rounded-xl border bg-surface text-base text-ink-900 placeholder:text-ink-500 outline-none'
+  'w-full h-12 px-4 rounded-input border bg-surface text-base text-ink-900 placeholder:text-ink-500 outline-none'
 
 function fieldClass(hasError?: boolean) {
   return `${BASE_FIELD} ${

@@ -77,7 +77,7 @@ export function ClassRatingPopup({
               onChange={e => setReviewText(e.target.value)}
               placeholder={t('rating.reviewPlaceholder')}
               rows={3}
-              className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
+              className="w-full px-3 py-2 rounded-xl border border-line text-sm outline-none
                          focus:border-border-brand mb-1 resize-none"
             />
             {reviewNote && <p className="text-xs text-ink-500 mb-4">{reviewNote}</p>}

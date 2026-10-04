@@ -179,7 +179,7 @@ export function QrPassCard({ pass, onRefresh, caption, onError }: {
       )}
 
       {/* Says the true thing rather than the reassuring one. */}
-      <p className="text-[11px] text-ink-400 mt-3 text-center max-w-[260px]">
+      <p className="text-[11px] text-ink-500 mt-3 text-center max-w-[260px]">
         {t(onRefresh ? 'qrPass.screenshotNote' : 'qrPass.singleUseNote')}
       </p>
     </div>

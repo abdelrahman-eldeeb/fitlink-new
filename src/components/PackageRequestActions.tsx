@@ -116,20 +116,20 @@ export function PackageRequestActions({
       <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-ink-100">
         {pkg.includesDietPlan && (
           <button type="button" onClick={() => open('diet')}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-pill border border-ink-200
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-pill border border-line
                        text-xs font-semibold text-ink-700">
             <Apple className="w-3.5 h-3.5 text-brand" /> {t('client.packages.request.diet')}
           </button>
         )}
         {pkg.includesDietPlan && (
           <button type="button" onClick={() => open('grocery')}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-pill border border-ink-200
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-pill border border-line
                        text-xs font-semibold text-ink-700">
             <ShoppingBasket className="w-3.5 h-3.5 text-brand" /> {t('client.packages.request.grocery')}
           </button>
         )}
         <button type="button" onClick={() => open('workout')}
-          className="inline-flex items-center gap-1.5 h-9 px-3 rounded-pill border border-ink-200
+          className="inline-flex items-center gap-1.5 h-9 px-3 rounded-pill border border-line
                      text-xs font-semibold text-ink-700">
           <Dumbbell className="w-3.5 h-3.5 text-brand" /> {t('client.packages.request.workout')}
         </button>
@@ -161,7 +161,7 @@ export function PackageRequestActions({
                 </p>
               ) : (
                 <div>
-                  <label className="block text-xs font-semibold text-ink-600 mb-1.5">
+                  <label className="block text-xs font-semibold text-ink-700 mb-1.5">
                     {t('client.packages.request.session')}
                   </label>
                   <div className="space-y-2">
@@ -171,7 +171,7 @@ export function PackageRequestActions({
                         className={`w-full text-start px-3 py-2.5 rounded-xl border text-sm transition-colors ${
                           bookingId === s.bookingId
                             ? 'border-border-brand bg-surface-tint-1 text-ink-900 font-medium'
-                            : 'border-ink-200 text-ink-600'
+                            : 'border-line text-ink-700'
                         }`}>
                         {sessionLabel(s)}
                       </button>
@@ -193,7 +193,7 @@ export function PackageRequestActions({
             )}
 
             {error && (
-              <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mt-3">
+              <div className="bg-red-50 text-red-700 text-xs rounded-xl px-4 py-3 mt-3">
                 {error}
               </div>
             )}

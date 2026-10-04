@@ -127,7 +127,7 @@ export function ErrorBanner({
   return (
     <div
       role="alert"
-      className={`bg-red-50 border border-red-100 text-red-700 text-sm rounded-xl px-4 py-3 ${
+      className={`bg-red-50 text-red-700 text-sm rounded-input px-4 py-3 ${
         inline ? '' : 'mx-5'
       }`}
     >

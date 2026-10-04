@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { Trans, useTranslation } from 'react-i18next'
-import { ArrowRight, CalendarDays, Dumbbell, Hand, QrCode, User, Users } from 'lucide-react'
+import { ArrowRight, CalendarDays, Dumbbell, QrCode, User, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { bookingsApi } from '../../api/bookings'
@@ -148,11 +148,11 @@ export function ClientHome() {
 
       {/* Greeting + the week */}
       <div className="px-5 mt-4">
-        <p className="text-sm text-ink-500 inline-flex items-center gap-1.5">
-          {t('client.home.hey', { name: firstName })} <Hand className="w-4 h-4 text-brand" />
+        <p className="text-body text-ink-500">
+          {t('client.home.hey', { name: firstName })}
         </p>
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="text-[28px] font-extrabold text-ink-900 tracking-tight leading-tight">
+        <div className="flex items-center justify-between gap-3 mt-0.5">
+          <h1 className="text-display text-ink-900">
             {t('client.home.weekTitle')}
           </h1>
           <Link
@@ -166,6 +166,10 @@ export function ClientHome() {
         <p className="text-sm text-ink-500 mt-0.5">{t('client.home.weekSubtitle')}</p>
         <WeekStrip upcoming={upcoming} loading={loading} />
       </div>
+
+      {/* The next confirmed session, led by the coach (owner, 2026-10-03): the
+          coach's photo when they have one, else the same card in type only. */}
+      <NextSession upcoming={upcoming} />
 
       {/* Shown only while My passes has something on it — see hasPasses. */}
       {hasPasses && (
@@ -191,9 +195,10 @@ export function ClientHome() {
 
       {/* What a client opens the app to find. Where each leads depends on what
           they already hold — see sessionTo / classTo. */}
-      <section className="mt-7 px-5">
-        <h2 className="font-bold text-ink-900 text-[19px] leading-tight">{t('client.home.lookingFor')}</h2>
-        <div className="mt-3 grid grid-cols-3 gap-2">
+      <section className="mt-10 px-5">
+        <h2 className="text-h2 text-ink-900">{t('client.home.lookingFor')}</h2>
+        {/* Rows with dividers (owner, 2026-10-03), not three icon tiles. */}
+        <div className="mt-1 divide-y divide-ink-100">
           <LookingForItem
             to={sessionTo}
             icon={<User className="w-5 h-5" strokeWidth={1.75} />}
@@ -349,8 +354,8 @@ function WeekStrip({ upcoming, loading }: { upcoming: BookingResponse[]; loading
                 {fmt.date(d, { weekday })}
               </span>
               <span
-                className={`mt-1 w-8 h-8 rounded-full flex items-center justify-center text-sm ${
-                  selected ? 'bg-surface-tint-1 text-brand font-bold'
+                className={`mt-1 w-8 h-8 rounded-full flex items-center justify-center text-sm tabular-nums ${
+                  selected ? 'bg-brand-fill text-on-fill font-bold'
                     : isPast ? 'text-ink-500 opacity-60' : 'text-ink-900 font-medium'
                 }`}
               >
@@ -420,7 +425,7 @@ function HeroBanner() {
   return (
     <Link
       to="/client/explore"
-      className="relative block mx-5 mt-6 h-[208px] overflow-hidden rounded-[24px] bg-[#0B2A2E]
+      className="relative block mx-5 mt-10 h-[208px] overflow-hidden rounded-sheet bg-hero-panel
                  active:scale-[0.99] transition-transform"
     >
       <img
@@ -431,16 +436,16 @@ function HeroBanner() {
       {/* Fades the photo into the panel the words sit on (mirrored in Arabic). */}
       <div
         className="absolute inset-0 bg-gradient-to-r rtl:bg-gradient-to-l
-                   from-[#0B2A2E] from-[30%] via-[#0B2A2E]/70 via-[48%] to-transparent"
+                   from-hero-panel from-[30%] via-[color-mix(in_srgb,var(--color-hero-panel)_70%,transparent)] via-[48%] to-transparent"
       />
       <div className="relative h-full w-[64%] flex flex-col justify-center ps-5 pe-2">
-        <h2 className="text-[27px] leading-[0.98] font-extrabold uppercase tracking-tight text-white">
+        <h2 className="text-[28px] leading-[1.05] font-bold tracking-tight rtl:tracking-normal rtl:leading-[1.25] text-white">
           <Trans i18nKey="client.home.hero.title" components={{ 1: <span className="text-teal-300" /> }} />
         </h2>
         <p className="mt-2 text-[13px] leading-snug text-white/85">{t('client.home.hero.body')}</p>
         <span
           className="mt-3 self-start inline-flex items-center gap-1.5 h-10 px-4 rounded-full
-                     bg-teal-300 text-[#0F172A] text-sm font-semibold"
+                     bg-teal-300 text-on-light text-sm font-semibold"
         >
           {t('client.home.hero.cta')}
           <ArrowRight className="w-4 h-4 rtl-mirror" aria-hidden />
@@ -454,15 +459,67 @@ function LookingForItem({ to, icon, label, hint }: {
   to: string; icon: React.ReactNode; label: string; hint: string
 }) {
   return (
-    <Link to={to} className="flex flex-col items-start gap-2 py-1 active:scale-[0.98] transition-transform">
-      <span className="w-12 h-12 rounded-full bg-surface-tint-1 text-brand flex items-center justify-center">
+    <Link to={to} className="flex items-center gap-3 py-3.5 active:opacity-70 transition-opacity">
+      <span className="w-10 h-10 shrink-0 rounded-2xl bg-surface-tint-1 text-brand flex items-center justify-center" aria-hidden>
         {icon}
       </span>
-      <span className="min-w-0 w-full">
-        <span className="block font-semibold text-ink-900 text-sm leading-tight">{label}</span>
-        <span className="block text-[11px] text-ink-500 mt-0.5 truncate">{hint}</span>
+      <span className="flex-1 min-w-0">
+        <span className="block font-semibold text-ink-900 text-[15px] leading-tight">{label}</span>
+        <span className="block text-xs text-ink-500 mt-0.5 truncate">{hint}</span>
       </span>
+      <ChevronRightIcon />
     </Link>
+  )
+}
+
+/**
+ * The next confirmed session as a card: coach photo (from the booking, when the
+ * coach has uploaded one) under a bottom scrim, the coach's name and
+ * specialties, when, and the way to the booking. With no photo the same card
+ * sits on the dark hero panel. Nothing upcoming: no card.
+ */
+function NextSession({ upcoming }: { upcoming: BookingResponse[] }) {
+  const { t } = useTranslation()
+  const fmt = useFormat()
+  const next = [...upcoming].sort((x, y) => x.scheduledStart.localeCompare(y.scheduledStart))[0]
+  if (!next) return null
+  const when = new Date(next.scheduledStart)
+  const day = relativeDay(when, t, fmt.date(when, { weekday: 'long', day: 'numeric', month: 'short' }))
+  const specialties = (next.coachSpecialtyNames ?? []).slice(0, 2).join(' · ')
+  return (
+    <section className="px-5 mt-8" aria-labelledby="next-session-h">
+      <h2 id="next-session-h" className="text-overline uppercase rtl:tracking-normal text-ink-500 mb-2">
+        {t('client.home.nextSessionTitle')}
+      </h2>
+      <Link to="/client/bookings" className="block rounded-sheet overflow-hidden active:scale-[0.99] transition-transform">
+        <div className="relative w-full bg-hero-panel" style={{ aspectRatio: next.coachPhotoUrl ? '4 / 3' : undefined }}>
+          {next.coachPhotoUrl && (
+            <img src={next.coachPhotoUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
+          )}
+          {next.coachPhotoUrl && (
+            <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
+          )}
+          <div className={`${next.coachPhotoUrl ? 'absolute inset-x-0 bottom-0' : 'relative'} p-5 text-white`}>
+            <p className="text-h2 text-white truncate">
+              {next.coachFullName ?? t('client.home.personalTraining')}
+            </p>
+            {specialties && <p className="text-sm text-white/80 mt-0.5 truncate">{specialties}</p>}
+            <div className="mt-4 flex items-end justify-between gap-3">
+              <p className="min-w-0">
+                <span className="block text-caption text-white/75">{day}</span>
+                <span className="block text-num-m text-white tabular-nums">
+                  <bdi>{fmt.time(when, { hour: 'numeric', minute: '2-digit' })}</bdi>
+                </span>
+              </p>
+              <span className="shrink-0 inline-flex items-center gap-1.5 h-10 px-4 rounded-pill bg-brand-fill text-on-fill text-sm font-semibold">
+                {t('client.home.viewSession')}
+                <ArrowRight className="w-4 h-4 rtl-mirror" aria-hidden />
+              </span>
+            </div>
+          </div>
+        </div>
+      </Link>
+    </section>
   )
 }
 
@@ -495,7 +552,7 @@ function ClassCard({ cls, gym }: { cls: ClassScheduleResponse; gym?: GymResponse
         name={cls.className}
         image={gym?.coverImage}
         aspect="4/3"
-        rounded="rounded-[20px]"
+        rounded="rounded-panel"
         fallbackIcon={<Users className="w-10 h-10" strokeWidth={1.25} />}
         className="transition-transform duration-200 group-active:scale-[0.98]"
       >
@@ -519,7 +576,7 @@ function ClassCard({ cls, gym }: { cls: ClassScheduleResponse; gym?: GymResponse
           {t('client.classPay.coachBeingReplacedShort')}
         </p>
       ) : cls.attendedByMe ? (
-        <p className="text-xs font-medium mt-1.5 px-0.5 text-brand truncate">{t('client.classAttended.label')}</p>
+        <p className="text-xs font-medium mt-1.5 px-0.5 text-success truncate">{t('client.classAttended.label')}</p>
       ) : (
         <p className={`text-xs font-medium mt-1.5 px-0.5 truncate ${full ? 'text-red-600' : 'text-ink-500'}`}>
           {full ? t('client.home.classFull') : t('client.home.spotsLeft', { available: cls.availableSlots, total: cls.totalSlots })}
@@ -535,7 +592,7 @@ function RailSkeleton({ width, aspect }: { width: number; aspect: string }) {
     <>
       {[0, 1].map(i => (
         <div key={i} className="shrink-0" style={{ width }}>
-          <Skeleton className="w-full rounded-[20px]" style={{ aspectRatio: aspect }} />
+          <Skeleton className="w-full rounded-panel" style={{ aspectRatio: aspect }} />
           <Skeleton className="h-3.5 w-2/3 rounded-full mt-2.5" />
           <Skeleton className="h-3 w-1/2 rounded-full mt-1.5" />
         </div>

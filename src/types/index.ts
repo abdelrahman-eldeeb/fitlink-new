@@ -540,6 +540,11 @@ export interface BookingResponse {
   /** FITLINK, or EXTERNAL: booked by the coach outside FitLink. */
   bookingSource?: BookingSource
   clientType?: BookingSource
+  /** The coach's uploaded photo, for the client's "Next session" card; null
+   *  when the coach has none. */
+  coachPhotoUrl?: string | null
+  /** The coach's specialty names, sorted. */
+  coachSpecialtyNames?: string[]
 }
 
 /** An external booking's client: a name and an Egyptian mobile number — all

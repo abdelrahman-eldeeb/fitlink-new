@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { MapPin, View } from 'lucide-react'
+import { MapPin, Star, View } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
+import { PhotoHero } from '../../components/CoachUI'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { StarRating } from '../../components/StarRating'
@@ -66,30 +67,25 @@ export function CoachGymDetail() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 space-y-4 pb-8">
 
-        <Card className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-full bg-surface-tint-2 flex items-center justify-center
-                          text-2xl font-bold text-brand flex-shrink-0">
-            {gym.businessName.charAt(0)}
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="font-bold text-ink-900 text-lg">{gym.businessName}</p>
-            <p className="text-sm text-ink-500">{gym.city}</p>
+        <div className="-mx-5">
+          <PhotoHero image={gym.coverImage} aspect="4 / 3">
+            <p className="text-display text-white">{gym.businessName}</p>
+            <p className="text-body text-white/85 mt-1 truncate">{[gym.area, gym.city].filter(Boolean).join(' · ')}</p>
             {gym.ratingCount > 0 && (
-              <div className="flex items-center gap-1.5 mt-1">
-                <StarRating value={gym.averageRating ?? 0} size={13} />
-                <span className="text-xs text-ink-400">
-                  {gym.averageRating?.toFixed(1)} ({gym.ratingCount})
-                </span>
-              </div>
+              <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-white">
+                <Star className="w-4 h-4 text-rating fill-current" aria-hidden />
+                <bdi className="tabular-nums">{gym.averageRating?.toFixed(1)}</bdi>
+                <span className="font-normal text-white/75">({gym.ratingCount})</span>
+              </p>
             )}
-          </div>
-        </Card>
+          </PhotoHero>
+        </div>
 
         {gym.bio && (
-          <Card>
-            <p className="font-semibold text-ink-900 mb-2">{t('gym.detail.about')}</p>
-            <p className="text-sm text-ink-700 leading-relaxed">{gym.bio}</p>
-          </Card>
+          <section>
+            <h2 className="text-h2 text-ink-900">{t('gym.detail.about')}</h2>
+            <p className="text-body text-ink-700 mt-2 whitespace-pre-line" dir="auto">{gym.bio}</p>
+          </section>
         )}
 
         {hasTour && (

@@ -112,12 +112,12 @@ export function GymHome() {
             <span className="block text-xl font-bold text-ink-900 leading-tight line-clamp-2 break-words">{gym.businessName}</span>
             <span className="mt-1 block"><StatusBadge status={gym.approvalStatus} /></span>
           </span>
-          <ChevronRight className="w-4 h-4 text-ink-400 rtl-mirror shrink-0" aria-hidden />
+          <ChevronRight className="w-4 h-4 text-ink-500 rtl-mirror shrink-0" aria-hidden />
         </Link>
       )}
 
       {gym && gym.approvalStatus !== 'APPROVED' && (
-        <div className="mx-5 mt-4 border-s-[3px] border-amber-500 ps-3 py-1">
+        <div className="mx-5 mt-4 rounded-input bg-amber-50 px-3.5 py-3">
           <p className="text-sm font-semibold text-amber-700">{t('coach.home.awaitingApproval')}</p>
           <p className="text-xs text-ink-500 mt-0.5">{t('gym.home.approvalHint')}</p>
         </div>
@@ -126,7 +126,7 @@ export function GymHome() {
       {/* The desk's main job, one tap from Home — the one filled surface. */}
       <div className="px-5 mt-5">
         <Link to="/gym/scan"
-          className="flex items-center gap-4 rounded-[20px] bg-brand-fill text-on-fill px-4 py-4 active:opacity-90 transition-opacity">
+          className="flex items-center gap-4 rounded-panel bg-brand-fill text-on-fill px-4 py-4 active:opacity-90 transition-opacity">
           <span className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0" aria-hidden>
             <QrCode className="w-6 h-6" />
           </span>
@@ -144,7 +144,7 @@ export function GymHome() {
       {/* Today — three numbers on the page, not in boxes. */}
       <section className="px-5 mt-7" aria-labelledby="today-h">
         <div className="flex items-baseline justify-between">
-          <h2 id="today-h" className="text-[17px] font-bold text-ink-900">{t('coach.home.todaysOverview')}</h2>
+          <h2 id="today-h" className="text-h2 text-ink-900">{t('coach.home.todaysOverview')}</h2>
           <p className="text-xs font-medium text-ink-500">{fmt.date(new Date(), { weekday: 'short', day: 'numeric', month: 'short' })}</p>
         </div>
         <dl className="mt-3 grid grid-cols-3 divide-x divide-ink-100 rtl:divide-x-reverse">
@@ -153,24 +153,24 @@ export function GymHome() {
           <TodayStat label={t('gym.home.stat.members')} loading={membershipsSection.loading}
             value={String(activeMemberships.length)} />
           <TodayStat label={t('coach.home.stat.revenue')} loading={todaySection.loading}
-            value={todaySection.data ? fmt.egpWhole(Number(todaySection.data.totalRevenue)) : '—'} small />
+            value={todaySection.data ? fmt.egpWhole(Number(todaySection.data.totalRevenue)) : '–'} small />
         </dl>
       </section>
 
       {/* Revenue — the total and the ring. The breakdown is behind a tap. */}
       <section className="px-5 mt-8" aria-labelledby="revenue-h">
         <div className="flex items-center justify-between">
-          <h2 id="revenue-h" className="text-[17px] font-bold text-ink-900">{t('nav.revenue')}</h2>
+          <h2 id="revenue-h" className="text-h2 text-ink-900">{t('nav.revenue')}</h2>
           <PeriodSelect value={revenuePeriod} onChange={setRevenuePeriod} />
         </div>
-        <SectionBody section={revenueSection} skeleton={<Skeleton className="mt-4 h-[116px] w-full rounded-[20px]" />}>
+        <SectionBody section={revenueSection} skeleton={<Skeleton className="mt-4 h-[116px] w-full rounded-panel" />}>
           {revenue && (
             <button type="button" onClick={() => setRevenueOpen(true)}
               aria-label={t('coach.revenue.open')}
               className="mt-3 w-full flex items-center gap-4 text-start active:opacity-80 transition-opacity">
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-medium text-ink-500">{t(`period.label.${revenuePeriod}`)}</p>
-                <p className="text-[26px] leading-tight font-bold tracking-tight text-ink-900 tabular-nums mt-0.5 break-words">
+                <p className="text-num-l text-ink-900 tabular-nums mt-1 break-words">
                   <bdi>{fmt.egp(Number(revenue.totalRevenue))}</bdi>
                 </p>
                 <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand">
@@ -178,7 +178,7 @@ export function GymHome() {
                 </p>
               </div>
               <RevenueDonut size={116} stroke={13} segments={gymRevenueParts(revenue).map(p => p.amount)}>
-                <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wide">EGP</span>
+                <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wide rtl:tracking-normal">EGP</span>
                 <span className="text-lg font-bold text-ink-900 tabular-nums leading-tight">
                   {compact(Number(revenue.totalRevenue))}
                 </span>
@@ -191,7 +191,7 @@ export function GymHome() {
       {/* Attendance — two figures and the top class, then the full page. */}
       <section className="px-5 mt-8" aria-labelledby="attendance-h">
         <div className="flex items-center justify-between">
-          <h2 id="attendance-h" className="text-[17px] font-bold text-ink-900">{t('gym.attendance.title')}</h2>
+          <h2 id="attendance-h" className="text-h2 text-ink-900">{t('gym.attendance.title')}</h2>
           <PeriodSelect value={attendancePeriod} onChange={setAttendancePeriod} />
         </div>
         <SectionBody section={attendanceSection} skeleton={<Skeleton className="mt-4 h-16 w-full rounded-2xl" />}>
@@ -230,14 +230,14 @@ export function GymHome() {
       {/* Classes — the next few as an agenda, or the way to create the first. */}
       <section className="px-5 mt-8" aria-labelledby="classes-h">
         <div className="flex items-baseline justify-between">
-          <h2 id="classes-h" className="text-[17px] font-bold text-ink-900">{t('nav.classes')}</h2>
+          <h2 id="classes-h" className="text-h2 text-ink-900">{t('nav.classes')}</h2>
           {upcomingClasses.length > 0 && (
             <Link to="/gym/classes" className="text-xs font-semibold text-brand">{t('gym.home.viewAllClasses')}</Link>
           )}
         </div>
         <SectionBody section={classesSection} rows={2}>
           {upcomingClasses.length === 0 ? (
-            <div className="mt-3 rounded-[20px] bg-ink-100 px-5 py-5">
+            <div className="mt-3 rounded-panel bg-ink-100 px-5 py-5">
               <p className="font-bold text-ink-900">{t('coach.myClasses.empty.upcoming')}</p>
               <p className="text-sm text-ink-500 mt-0.5">{t('gym.home.noClassesHint')}</p>
               <Link to="/gym/classes" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand">
@@ -261,7 +261,7 @@ export function GymHome() {
                         {t('gym.home.classFull', { taken: c.totalSlots - c.availableSlots, total: c.totalSlots })}
                       </span>
                     </span>
-                    <ChevronRight className="w-4 h-4 text-ink-300 rtl-mirror" aria-hidden />
+                    <ChevronRight className="w-4 h-4 text-ink-500 rtl-mirror" aria-hidden />
                   </Link>
                 </li>
               ))}
@@ -274,7 +274,7 @@ export function GymHome() {
           so the empty state points at the tier, not the sale. */}
       <section className="px-5 mt-8" aria-labelledby="members-h">
         <div className="flex items-baseline justify-between">
-          <h2 id="members-h" className="text-[17px] font-bold text-ink-900">{t('gym.home.memberships')}</h2>
+          <h2 id="members-h" className="text-h2 text-ink-900">{t('gym.home.memberships')}</h2>
           {tiers.length > 0 && (
             <Link to="/gym/memberships?tab=tiers&new=1" className="text-xs font-semibold text-brand inline-flex items-center gap-1">
               <Plus className="w-3.5 h-3.5" aria-hidden /> {t('gym.memberships.newTier')}
@@ -285,7 +285,7 @@ export function GymHome() {
           {/* "No tiers" and "every tier deactivated" are different problems:
               one needs a first tier, the other needs one put back on sale. */}
           {tiers.length === 0 ? (
-            <div className="mt-3 rounded-[20px] bg-ink-100 px-5 py-5">
+            <div className="mt-3 rounded-panel bg-ink-100 px-5 py-5">
               <p className="font-bold text-ink-900">{t('gym.memberships.noTiers')}</p>
               <p className="text-sm text-ink-500 mt-0.5">{t('gym.home.noTiersHint')}</p>
               <Link to="/gym/memberships?tab=tiers&new=1" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand">
@@ -299,7 +299,7 @@ export function GymHome() {
                 <TodayStat label={t('gym.home.tiersOnSale')} loading={false} value={String(activeTiers.length)} />
               </dl>
               {activeTiers.length === 0 && (
-                <p className="mt-4 border-s-[3px] border-amber-500 ps-3 py-1 text-xs text-amber-700">
+                <p className="mt-4 rounded-input bg-amber-50 px-3 py-2 text-xs text-amber-700">
                   {t('gym.home.allTiersOff')}
                 </p>
               )}
@@ -315,7 +315,7 @@ export function GymHome() {
                       <span className="text-xs text-ink-500 tabular-nums shrink-0">
                         {fmt.egpWhole(Math.round(Number(tier.price)))} · {t('gym.home.days', { count: tier.durationDays })}
                       </span>
-                      <ChevronRight className="w-4 h-4 text-ink-300 rtl-mirror" aria-hidden />
+                      <ChevronRight className="w-4 h-4 text-ink-500 rtl-mirror" aria-hidden />
                     </Link>
                   </li>
                 ))}
@@ -383,7 +383,7 @@ function GymRevenueSheet({ gymId, initialPeriod, onClose }: {
         {r && (
           <div className="mt-5 flex items-center gap-5 fl-fade-in" key={period}>
             <RevenueDonut segments={parts.map(p => p.amount)} size={120} stroke={13}>
-              <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wide">EGP</span>
+              <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wide rtl:tracking-normal">EGP</span>
               <span className="text-base font-bold text-ink-900 tabular-nums">{compact(total)}</span>
             </RevenueDonut>
             <ul className="flex-1 min-w-0 space-y-3">

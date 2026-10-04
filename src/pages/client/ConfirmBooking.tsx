@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { CreditCard, Coins, ClipboardList, ChevronDown, Check, Shuffle, User, BadgeCheck } from 'lucide-react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
+import { BookingSummary } from '../../components/BookingSummary'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Spinner, ErrorBanner } from '../../components/Spinner'
@@ -259,17 +260,16 @@ export function ClientConfirmBooking() {
       <div className="px-5 flex-1 space-y-4 pb-4">
         {error && <ErrorBanner message={error} />}
 
-        <Card>
-          <Row label={t('client.classPay.date')} value={fmt.date(slot.slotDate, {
-            weekday: 'short', month: 'short', day: 'numeric',
-          })} />
-          <Row label={t('client.classPay.time')} value={`${String(slot.startTime).slice(0,5)} – ${String(slot.endTime).slice(0,5)}`} />
-          <Row label={t('client.confirmBooking.sessionType')} value={sessionLabel} />
-        </Card>
+        <BookingSummary title={t('booking.summary.title')} rows={[
+          { label: t('booking.summary.who'), value: state.requireCoachChoice ? null : state.coachName },
+          { label: t('client.confirmBooking.sessionType'), value: sessionLabel },
+          { label: t('client.classPay.date'), value: fmt.date(slot.slotDate, { weekday: 'short', month: 'short', day: 'numeric' }) },
+          { label: t('client.classPay.time'), value: <bdi className="tabular-nums">{`${String(slot.startTime).slice(0,5)} – ${String(slot.endTime).slice(0,5)}`}</bdi> },
+        ]} />
 
         {state.requireCoachChoice && payMethod !== 'MEMBERSHIP' && (
           <Card>
-            <p className="text-xs font-medium text-ink-600 mb-3">{t('client.confirmBooking.whoTrains')}</p>
+            <p className="text-overline uppercase rtl:tracking-normal text-ink-500 mb-3">{t('client.confirmBooking.whoTrains')}</p>
             {coachLockedByPackage ? (
               <>
                 <div className="w-full flex items-center gap-2 px-3.5 py-3 rounded-card border-2
@@ -286,7 +286,7 @@ export function ClientConfirmBooking() {
               <button onClick={() => setCoachDropdownOpen(o => !o)}
                 className={`w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-card border-2
                             text-sm font-semibold transition-colors ${
-                  coachChoice ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-500'
+                  coachChoice ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-line text-ink-500'
                 }`}>
                 <span className="inline-flex items-center gap-2">
                   {coachChoice === 'RANDOM' && <Shuffle className="w-4 h-4" />}
@@ -299,7 +299,7 @@ export function ClientConfirmBooking() {
               </button>
 
               {coachDropdownOpen && (
-                <div className="absolute inset-x-0 mt-1.5 bg-surface rounded-card border border-ink-200
+                <div className="absolute inset-x-0 mt-1.5 bg-surface rounded-card border border-line
                                 shadow-card-md z-10 overflow-hidden">
                   {([
                     { value: 'RANDOM' as const, label: t('client.confirmBooking.letGymAssign'), icon: <Shuffle className="w-4 h-4" /> },
@@ -321,15 +321,15 @@ export function ClientConfirmBooking() {
         )}
 
         <Card>
-          <p className="text-xs font-medium text-ink-600 mb-1">{t('client.confirmBooking.sessionPrice')}</p>
+          <p className="text-overline uppercase rtl:tracking-normal text-ink-500 mb-1.5">{t('client.confirmBooking.sessionPrice')}</p>
           {/* Prepaid at purchase time, so this booking itself costs nothing —
               matches the zero the backend stores on the booking. */}
           {payMethod === 'PACKAGE' || payMethod === 'MEMBERSHIP' ? (
             <div>
-              <p className="text-2xl font-bold text-brand">{fmt.egp(0)}</p>
+              <p className="text-num-l text-ink-900 tabular-nums">{fmt.egp(0)}</p>
               <p className="text-xs text-ink-500 mt-0.5">
                 {t(payMethod === 'PACKAGE' ? 'client.confirmBooking.coveredByPackage' : 'client.confirmBooking.coveredByMembership')}
-                {price !== null && price > 0 && ` — ${t('client.confirmBooking.normally', { amount: fmt.egp(price) })}`}
+                {price !== null && price > 0 && ` · ${t('client.confirmBooking.normally', { amount: fmt.egp(price) })}`}
               </p>
             </div>
           ) : loadingPrice ? (
@@ -337,11 +337,11 @@ export function ClientConfirmBooking() {
           ) : price !== null ? (
             promo ? (
               <div>
-                <p className="text-sm text-ink-400 line-through">{fmt.egp(price)}</p>
-                <p className="text-2xl font-bold text-brand">{fmt.egp(promo.finalAmount)}</p>
+                <p className="text-sm text-ink-500 line-through tabular-nums">{fmt.egp(price)}</p>
+                <p className="text-num-l text-ink-900 tabular-nums">{fmt.egp(promo.finalAmount)}</p>
               </div>
             ) : (
-              <p className="text-2xl font-bold text-brand">{fmt.egp(price)}</p>
+              <p className="text-num-l text-ink-900 tabular-nums">{fmt.egp(price)}</p>
             )
           ) : (
             <p className="text-sm text-amber-700">{t('client.confirmBooking.priceNotSet')}</p>
@@ -358,7 +358,7 @@ export function ClientConfirmBooking() {
         )}
 
         <Card>
-          <p className="text-xs font-medium text-ink-600 mb-3">{t('payment.method')}</p>
+          <p className="text-overline uppercase rtl:tracking-normal text-ink-500 mb-3">{t('payment.method')}</p>
           <div className="flex flex-wrap gap-3">
             {!pausedToPackage && (
               <>
@@ -380,7 +380,7 @@ export function ClientConfirmBooking() {
               }}
                 className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
                             transition-colors ${
-                  payMethod === 'PACKAGE' ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
+                  payMethod === 'PACKAGE' ? 'border-border-brand bg-surface-tint-1' : 'border-line'
                 }`}>
                 <ClipboardList className="w-5 h-5 text-brand" />
                 <span className={`text-sm font-semibold ${payMethod === 'PACKAGE' ? 'text-brand' : 'text-ink-900'}`}>
@@ -397,7 +397,7 @@ export function ClientConfirmBooking() {
               }}
                 className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
                             transition-colors ${
-                  payMethod === 'MEMBERSHIP' ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
+                  payMethod === 'MEMBERSHIP' ? 'border-border-brand bg-surface-tint-1' : 'border-line'
                 }`}>
                 <BadgeCheck className="w-5 h-5 text-brand" />
                 <span className={`text-sm font-semibold ${payMethod === 'MEMBERSHIP' ? 'text-brand' : 'text-ink-900'}`}>
@@ -418,7 +418,7 @@ export function ClientConfirmBooking() {
               {usablePackages.map(p => (
                 <button key={p.id} onClick={() => setSelectedPackageId(p.id)}
                   className={`w-full flex justify-between items-center p-2.5 rounded-xl border text-start ${
-                    selectedPackageId === p.id ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
+                    selectedPackageId === p.id ? 'border-border-brand bg-surface-tint-1' : 'border-line'
                   }`}>
                   <span className="text-sm font-medium text-ink-900">{p.packageName}</span>
                   <span className="text-xs text-ink-500">
@@ -434,7 +434,7 @@ export function ClientConfirmBooking() {
               {usableMemberships.map(m => (
                 <button key={m.id} onClick={() => setSelectedMembershipId(m.id)}
                   className={`w-full flex justify-between items-center p-2.5 rounded-xl border text-start ${
-                    selectedMembershipId === m.id ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
+                    selectedMembershipId === m.id ? 'border-border-brand bg-surface-tint-1' : 'border-line'
                   }`}>
                   <span className="text-sm font-medium text-ink-900">{m.tierName}</span>
                   <span className="text-xs text-ink-500">
@@ -467,9 +467,9 @@ export function ClientConfirmBooking() {
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between text-sm py-1.5 border-b border-ink-100 last:border-0">
-      <span className="text-ink-500">{label}</span>
-      <span className="font-medium text-ink-900">{value}</span>
+    <div className="flex items-baseline justify-between gap-4 py-2.5 border-b border-ink-100 last:border-0">
+      <span className="text-caption text-ink-500 shrink-0">{label}</span>
+      <span className="text-sm font-semibold text-ink-900 text-end">{value}</span>
     </div>
   )
 }

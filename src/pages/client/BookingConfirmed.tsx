@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { Check } from 'lucide-react'
 import { useParams, Link } from 'react-router-dom'
 import { Button } from '../../components/Button'
+import { BookingSummary } from '../../components/BookingSummary'
 import { SkeletonList } from '../../components/Skeleton'
 import { bookingsApi } from '../../api/bookings'
 import { coachesApi } from '../../api/coaches'
@@ -30,34 +30,30 @@ export function ClientBookingConfirmed() {
   return (
     <div className="flex flex-col h-full px-6 pt-16 pb-8">
       <div className="flex-1 flex flex-col items-center text-center">
-        <div className="w-16 h-16 rounded-full border-2 border-border-brand flex items-center justify-center text-brand mb-5">
-          <Check className="w-8 h-8" />
+        {/* The confirmation moment: the mark settles in and its check draws
+            once (fl-confirm); reduced motion shows it finished. */}
+        <div className="w-20 h-20 rounded-full bg-success-fill text-white flex items-center justify-center mb-6 fl-pop">
+          <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="2.5"
+            strokeLinecap="round" strokeLinejoin="round" className="fl-confirm" aria-hidden>
+            <path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} />
+          </svg>
         </div>
-        <h1 className="text-xl font-bold text-ink-900">{t('client.bookingConfirmed.title')}</h1>
-        <p className="text-sm text-ink-500 mt-1">{t('client.bookingConfirmed.subtitle')}</p>
+        <h1 className="text-display text-ink-900">{t('client.bookingConfirmed.title')}</h1>
+        <p className="text-body text-ink-500 mt-2 max-w-[19rem]">{t('client.bookingConfirmed.subtitle')}</p>
 
-        <div className="w-full bg-ink-100 rounded-card p-4 mt-6 text-start">
-          <p className="font-semibold text-ink-900">{coachName}</p>
-          <p className="text-sm text-ink-500">
-            {t(booking.sessionType.includes('ONLINE') ? 'client.bookingConfirmed.onlineSession' : 'client.bookingConfirmed.inPersonSession')}
-          </p>
-          <p className="text-sm text-ink-700 mt-2">
-            {fmt.date(booking.scheduledStart, {
-              weekday: 'long',
-              month: 'long',
-              day: 'numeric',
-            })}
-          </p>
-          <p className="text-sm text-ink-700">
-            {fmt.time(booking.scheduledStart, { hour: '2-digit', minute: '2-digit' })}
-          </p>
-          <p className="text-sm font-semibold text-brand mt-2">{fmt.egp(booking.price)}</p>
+        <div className="w-full mt-8 text-start">
+          <BookingSummary rows={[
+            { label: t('booking.summary.who'), value: coachName },
+            { label: t('client.confirmBooking.sessionType'), value: t(booking.sessionType.includes('ONLINE') ? 'client.bookingConfirmed.onlineSession' : 'client.bookingConfirmed.inPersonSession') },
+            { label: t('client.classPay.date'), value: fmt.date(booking.scheduledStart, { weekday: 'long', month: 'long', day: 'numeric' }) },
+            { label: t('client.classPay.time'), value: <bdi className="tabular-nums">{fmt.time(booking.scheduledStart, { hour: '2-digit', minute: '2-digit' })}</bdi> },
+          ]} total={{ label: t('booking.summary.total'), value: <bdi>{fmt.egp(booking.price)}</bdi> }} />
         </div>
       </div>
 
       <div className="space-y-3">
         <Link to="/client/bookings">
-          <Button variant="outline" fullWidth>
+          <Button fullWidth>
             {t('client.bookingConfirmed.viewBookings')}
           </Button>
         </Link>

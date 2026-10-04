@@ -67,7 +67,7 @@ export function GroceryItemEditor({
               </div>
               <button type="button" onClick={() => removeRow(i)}
                 aria-label={t('common.remove')}
-                className="mt-6 p-2 text-ink-400 hover:text-red-600">
+                className="mt-6 p-2 text-ink-500 hover:text-red-600">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -92,7 +92,7 @@ export function GroceryItemEditor({
                 onChange={e => updateRow(i, {
                   unit: (e.target.value || null) as PortionUnit | null,
                 })}>
-                <option value="">—</option>
+                <option value="">–</option>
                 {PORTION_UNITS.map(u => (
                   <option key={u} value={u}>{t(`diet.unit.${u}`)}</option>
                 ))}
@@ -107,7 +107,7 @@ export function GroceryItemEditor({
       </div>
 
       <button type="button" onClick={addRow}
-        className="w-full h-10 mt-3 rounded-card border-2 border-dashed border-ink-200 text-sm
+        className="w-full h-10 mt-3 rounded-card border-2 border-dashed border-line text-sm
                    font-semibold text-brand flex items-center justify-center gap-1.5">
         <Plus className="w-4 h-4" /> {t('grocery.addItem')}
       </button>
@@ -151,7 +151,7 @@ export function GroceryItemList({
     <div className="mt-2 pt-2 border-t border-ink-100 space-y-2.5">
       {byCategory.map(({ category, rows }) => (
         <div key={category}>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-400 mb-1">
+          <p className="text-[11px] font-semibold uppercase tracking-wide rtl:tracking-normal text-ink-500 mb-1">
             {t(`grocery.categoryName.${category}`)}
           </p>
           <div className="space-y-1">
@@ -165,12 +165,12 @@ export function GroceryItemList({
                   <span className={`w-5 h-5 rounded-md border flex items-center justify-center
                     flex-shrink-0 mt-0.5 ${item.purchased
                       ? 'bg-brand-fill border-border-brand text-on-fill'
-                      : 'border-ink-200'}`}>
+                      : 'border-line'}`}>
                     {item.purchased && <Check className="w-3.5 h-3.5" />}
                   </span>
                   <span className="flex-1 min-w-0 flex justify-between gap-3 text-sm">
                     <span className={`font-medium ${item.purchased
-                      ? 'text-ink-400 line-through' : 'text-ink-900'}`}>
+                      ? 'text-ink-500 line-through' : 'text-ink-900'}`}>
                       {item.name}
                     </span>
                     {detail && (

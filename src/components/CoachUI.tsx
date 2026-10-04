@@ -24,7 +24,7 @@ export function Sheet({ label, onClose, children }: {
     <Dialog label={label} onClose={onClose}
       className="fixed inset-0 z-[60] bg-black/40 flex items-end justify-center fl-fade-in"
       onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="fl-sheet-up w-full max-w-[430px] bg-surface rounded-t-[24px] px-5 pt-3
+      <div className="fl-sheet-up w-full max-w-[430px] bg-surface rounded-t-sheet px-5 pt-3
                       pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-12px_40px_-12px_rgba(15,23,42,0.35)]">
         <span aria-hidden className="block mx-auto mb-4 h-1 w-10 rounded-full bg-ink-300" />
         {children}
@@ -149,7 +149,7 @@ export function StatusTabs<T extends string>({ value, onChange, options }: {
 export function Initials({ name, size = 44 }: { name: string; size?: number }) {
   const letters = name.trim().split(/\s+/).slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase()
   return (
-    <span aria-hidden className="shrink-0 rounded-[14px] bg-surface-tint-1 text-brand-strong font-bold flex items-center justify-center"
+    <span aria-hidden className="shrink-0 rounded-input bg-surface-tint-1 text-brand-strong font-bold flex items-center justify-center"
       style={{ width: size, height: size, fontSize: size * 0.34 }}>
       {letters || '·'}
     </span>
@@ -157,10 +157,10 @@ export function Initials({ name, size = 44 }: { name: string; size?: number }) {
 }
 
 /** A small status word with a dot — "Active", "Expiring", "Inactive". */
-export function StatusDot({ tone, children }: { tone: 'brand' | 'amber' | 'muted' | 'red'; children: React.ReactNode }) {
-  const color = tone === 'brand' ? 'text-brand' : tone === 'amber' ? 'text-amber-700'
+export function StatusDot({ tone, children }: { tone: 'brand' | 'success' | 'amber' | 'muted' | 'red'; children: React.ReactNode }) {
+  const color = tone === 'brand' ? 'text-brand' : tone === 'success' ? 'text-success' : tone === 'amber' ? 'text-amber-700'
     : tone === 'red' ? 'text-red-600' : 'text-ink-500'
-  const dot = tone === 'brand' ? 'bg-brand-fill' : tone === 'amber' ? 'bg-amber-500'
+  const dot = tone === 'brand' ? 'bg-brand-fill' : tone === 'success' ? 'bg-success' : tone === 'amber' ? 'bg-amber-500'
     : tone === 'red' ? 'bg-red-500' : 'bg-ink-300'
   return (
     <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${color}`}>
@@ -217,7 +217,7 @@ export function RevenueDonut({ segments, size = 132, stroke = 14, children }: {
  */
 export function SectionLabel({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return (
-    <h2 className={`text-[11px] font-bold uppercase tracking-[0.08em] rtl:tracking-normal text-ink-500 mb-1 ${className}`}>
+    <h2 className={`text-overline uppercase rtl:tracking-normal text-ink-500 mb-1 ${className}`}>
       {children}
     </h2>
   )
@@ -248,7 +248,7 @@ export function NavRow({ icon, label, hint, value, to, onClick, tile = false }: 
         {hint && <span className="block text-xs text-ink-500 mt-0.5">{hint}</span>}
       </span>
       {value != null && <span className="text-xs font-semibold text-ink-700 shrink-0 tabular-nums">{value}</span>}
-      <ChevronRight className="w-4 h-4 text-ink-400 rtl-mirror shrink-0" aria-hidden />
+      <ChevronRight className="w-4 h-4 text-ink-500 rtl-mirror shrink-0" aria-hidden />
     </>
   )
   const cls = 'w-full flex items-center gap-3 py-3.5 text-start border-b border-ink-100 last:border-0 active:opacity-70 transition-opacity'
@@ -345,6 +345,120 @@ export function StatTile({ icon, value, label, tone = 'teal', loading = false }:
         </span>
         <span className="block text-xs text-ink-500 truncate">{label}</span>
       </span>
+    </div>
+  )
+}
+
+// ─── Redesign kit (2026-10-03) ──────────────────────────────────────────────
+// Presentational wrappers only: every one renders props the screens already
+// hold. See design-system/fitlink/MASTER.md.
+
+/** A section's title with an optional trailing link ("See all"). */
+export function SectionHeader({ title, subtitle, action, id }: {
+  title: string
+  subtitle?: string
+  action?: { label: string; to: string }
+  id?: string
+}) {
+  return (
+    <div className="flex items-end justify-between gap-3">
+      <div className="min-w-0">
+        <h2 id={id} className="text-h2 text-ink-900">{title}</h2>
+        {subtitle && <p className="text-caption text-ink-500 mt-1">{subtitle}</p>}
+      </div>
+      {action && (
+        <Link to={action.to} className="shrink-0 inline-flex items-center gap-0.5 h-8 text-sm font-semibold text-brand">
+          {action.label}
+          <ChevronRight className="w-4 h-4 rtl-mirror" aria-hidden />
+        </Link>
+      )}
+    </div>
+  )
+}
+
+/** Up to four figures in a row, number over a small muted label, hairlines between. */
+export function MetricStrip({ items, className = '', size = 'l' }: {
+  items: { label: string; value: React.ReactNode; loading?: boolean }[]
+  className?: string
+  /** 'm' where values carry a currency or a unit and three must share 375px. */
+  size?: 'l' | 'm'
+}) {
+  return (
+    <dl className={`grid divide-x divide-ink-100 rtl:divide-x-reverse ${className}`}
+      style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+      {items.map(it => (
+        <div key={it.label} className="px-3 first:ps-0 last:pe-0 min-w-0">
+          <dd className={`${size === 'm' ? 'text-num-m' : 'text-num-l'} text-ink-900 tabular-nums truncate`}>
+            {it.loading ? <Skeleton className="h-6 w-10 rounded-md mt-1" /> : <bdi>{it.value}</bdi>}
+          </dd>
+          <dt className="text-caption text-ink-500 mt-1 truncate">{it.label}</dt>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** The one big number on a screen: a balance, a total, a current weight. */
+export function HeroNumber({ label, value, unit, note, size = 'xl' }: {
+  label: string
+  value: React.ReactNode
+  /** Muted unit after the number ("Tokens", "kg"). */
+  unit?: string
+  note?: React.ReactNode
+  size?: 'xl' | 'xxl'
+}) {
+  return (
+    <div>
+      <p className="text-caption text-ink-500">{label}</p>
+      <p className="mt-1 flex items-baseline gap-2 flex-wrap">
+        <span className={`text-num-xl text-ink-900 tabular-nums ${size === 'xxl' ? '!text-[56px]' : ''}`}><bdi>{value}</bdi></span>
+        {unit && <span className="text-h3 text-ink-500 font-medium">{unit}</span>}
+      </p>
+      {note && <div className="mt-1.5 text-caption text-ink-500">{note}</div>}
+    </div>
+  )
+}
+
+/** One line of a ledger or history: a mark, what happened, when, and the amount. */
+export function ActivityRow({ icon, title, caption, value, valueTone = 'ink' }: {
+  icon: React.ReactNode
+  title: React.ReactNode
+  caption?: React.ReactNode
+  value?: React.ReactNode
+  valueTone?: 'ink' | 'brand' | 'success' | 'red'
+}) {
+  const tone = valueTone === 'brand' ? 'text-brand' : valueTone === 'success' ? 'text-success'
+    : valueTone === 'red' ? 'text-red-600' : 'text-ink-900'
+  return (
+    <div className="flex items-center gap-3 py-3">
+      <span className="w-9 h-9 shrink-0 rounded-full bg-ink-100 text-ink-700 flex items-center justify-center" aria-hidden>{icon}</span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-sm font-semibold text-ink-900 truncate">{title}</span>
+        {caption && <span className="block text-caption text-ink-500 mt-0.5 truncate">{caption}</span>}
+      </span>
+      {value != null && <span className={`text-num-m tabular-nums shrink-0 ${tone}`}><bdi>{value}</bdi></span>}
+    </div>
+  )
+}
+
+/**
+ * A full-bleed photo with the title set on it over a bottom scrim (the one
+ * photo treatment). No photo: the dark hero panel, so white type still reads.
+ */
+export function PhotoHero({ image, alt = '', aspect = '4 / 3', children, topSlot }: {
+  image?: string | null
+  alt?: string
+  aspect?: string
+  children: React.ReactNode
+  /** Controls pinned to the top of the photo (back button, share). */
+  topSlot?: React.ReactNode
+}) {
+  return (
+    <div className="relative w-full overflow-hidden bg-hero-panel" style={{ aspectRatio: aspect }}>
+      {image && <img src={image} alt={alt} className="absolute inset-0 w-full h-full object-cover" />}
+      <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-black/30" />
+      {topSlot && <div className="absolute inset-x-0 top-0 px-4 pt-4 flex items-center justify-between">{topSlot}</div>}
+      <div className="absolute inset-x-0 bottom-0 px-5 pb-5 text-white">{children}</div>
     </div>
   )
 }

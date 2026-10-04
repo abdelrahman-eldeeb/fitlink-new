@@ -13,7 +13,7 @@ const ADMIN_NAV = [
   // The QR tab is also where escrow lives — money the platform holds until the
   // booked coach or gym scans the client's code and admin sends it (Send money)
   // — so it earns a place in the bar rather than a sub-page.
-  { to: '/admin/qr-codes',  label: 'QR',        icon: (a: boolean) => <QrCode className={`w-6 h-6 ${a ? 'text-brand' : 'text-ink-400'}`} /> },
+  { to: '/admin/qr-codes',  label: 'QR',        icon: (a: boolean) => <QrCode className={`w-6 h-6 ${a ? 'text-brand' : 'text-ink-500'}`} /> },
 ]
 
 export function AdminLayout() {

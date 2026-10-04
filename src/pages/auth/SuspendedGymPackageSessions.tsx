@@ -67,7 +67,7 @@ export function SuspendedGymPackageSessions() {
         <p className="text-xs text-ink-500 mt-1">{t('auth.suspended.staff.packageSessionsHint')}</p>
       </div>
       {error && (
-        <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3" role="alert">
+        <div className="bg-red-50 text-red-700 text-xs rounded-xl px-4 py-3" role="alert">
           {error}
         </div>
       )}

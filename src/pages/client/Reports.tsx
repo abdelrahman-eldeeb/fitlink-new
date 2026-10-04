@@ -121,7 +121,7 @@ export function ClientReports() {
                 </p>
                 <div className="space-y-3">
                   {open.map(d => (
-                    <article key={d.id} className="flex gap-3.5 rounded-[22px] bg-surface shadow-card border border-ink-100 p-3.5 fl-fade-in">
+                    <article key={d.id} className="flex gap-3.5 rounded-panel bg-surface shadow-card border border-ink-100 p-3.5 fl-fade-in">
                       {thumb(d)}
                       <div className="flex-1 min-w-0">
                         <div className="flex justify-between items-start gap-2">
@@ -147,7 +147,7 @@ export function ClientReports() {
                 </p>
                 <div className="space-y-3">
                   {answered.map(d => (
-                    <article key={d.id} className="flex gap-3.5 rounded-[22px] bg-surface shadow-card border border-ink-100 p-3.5 fl-fade-in">
+                    <article key={d.id} className="flex gap-3.5 rounded-panel bg-surface shadow-card border border-ink-100 p-3.5 fl-fade-in">
                       {thumb(d)}
                       <div className="flex-1 min-w-0">
                         <div className="flex justify-between items-start gap-2">

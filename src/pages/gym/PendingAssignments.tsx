@@ -136,7 +136,7 @@ export function GymPendingAssignments() {
                   <button key={label} type="button" role="radio" aria-checked={on}
                     onClick={() => { if (!on) handleSetAutoAssign(value) }} disabled={savingMode || !gym}
                     className={`flex-1 py-3.5 px-3 rounded-2xl border text-sm font-semibold text-center transition-colors disabled:opacity-60 ${
-                      on ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
+                      on ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-line text-ink-900'
                     }`}>
                     <Icon className="w-5 h-5 mx-auto mb-1" aria-hidden />
                     {t(`gym.profile.${label}`)}
@@ -218,13 +218,13 @@ export function GymPendingAssignments() {
         <Dialog label={t('gym.assignments.assignCoachFor', { name: assigningPackage.packageName })}
           onClose={() => { setAssigningPackage(null); setPackageCoachChoice('') }}
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
-          <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
+          <div className="bg-surface rounded-panel w-full max-w-sm p-6 shadow-card-md fl-pop">
             <p className="font-bold text-ink-900 mb-3">{t('gym.assignments.assignCoachFor', { name: assigningPackage.packageName })}</p>
             <SelectField label={t('gym.assignments.coach')} value={packageCoachChoice}
               onChange={e => setPackageCoachChoice(e.target.value)}>
               <option value="">{t('gym.classes.chooseCoachOption')}</option>
               {gymPackages.map(gp => (
-                <option key={gp.id} value={gp.id}>{coachName(gp.coachProfileId)} — {gp.name}</option>
+                <option key={gp.id} value={gp.id}>{coachName(gp.coachProfileId)} · {gp.name}</option>
               ))}
             </SelectField>
             <div className="flex gap-3 mt-4">

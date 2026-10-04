@@ -59,14 +59,14 @@ export function CardPaymentScreen({
 
         <Card>
           <p className="text-sm text-ink-500 mb-1">{t('payment.totalDue')}</p>
-          <p className="text-3xl font-bold text-brand">
+          <p className="text-num-xl text-ink-900 tabular-nums">
             EGP {Number(amount).toFixed(2)}
           </p>
         </Card>
 
         {children}
 
-        <Card className="flex items-center gap-3 bg-ink-50">
+        <Card className="flex items-center gap-3 bg-ink-100">
           <CreditCard className="w-6 h-6 text-brand flex-shrink-0" />
           <div>
             <p className="text-sm font-semibold text-ink-900">{t('payment.visaOnline')}</p>

@@ -236,7 +236,7 @@ export function AdminQrCodes() {
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-red-700">{a.outcome}</p>
                     <p className="text-xs text-ink-700 mt-0.5">{a.suspicionReason}</p>
-                    <p className="text-[11px] text-ink-400 mt-1">
+                    <p className="text-[11px] text-ink-500 mt-1">
                       {shortTime(a.scannedAt)}
                       {a.scannerName && ` · ${a.scannerName}`}
                       {a.clientIp && ` · ${a.clientIp}`}
@@ -267,7 +267,7 @@ export function AdminQrCodes() {
                       <span className={`font-semibold ${s.outcome === 'VALID' ? 'text-emerald-700' : 'text-ink-700'}`}>
                         {s.outcome}
                       </span>
-                      <span className="text-ink-400">{shortTime(s.scannedAt)}</span>
+                      <span className="text-ink-500">{shortTime(s.scannedAt)}</span>
                     </div>
                     <p className="text-ink-500 mt-0.5">
                       {s.scannerName ?? 'unidentified'}{s.clientIp && ` · ${s.clientIp}`}

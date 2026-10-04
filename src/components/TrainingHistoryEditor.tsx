@@ -59,7 +59,7 @@ export function TrainingHistoryEditor({
           const missingPlace = entry.gymId == null && !entry.gymName.trim()
 
           return (
-            <div key={i} className="rounded-card border border-ink-200 p-3 space-y-2.5">
+            <div key={i} className="rounded-card border border-line p-3 space-y-2.5">
               <SelectField
                 label={t('training.gym')}
                 value={entry.gymId != null ? String(entry.gymId) : 'OTHER'}

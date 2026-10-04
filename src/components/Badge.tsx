@@ -1,9 +1,11 @@
 import { useTranslation } from 'react-i18next'
 
-type Tone = 'teal' | 'amber' | 'red' | 'gray'
+type Tone = 'teal' | 'success' | 'amber' | 'red' | 'gray'
 
 const TONES: Record<Tone, string> = {
   teal: 'bg-surface-tint-2 text-brand',
+  // Confirmed / completed / approved: green, always a worded label.
+  success: 'bg-success-tint text-success',
   amber: 'bg-amber-100 text-amber-700',
   red: 'bg-red-100 text-red-700',
   // ink-700, not ink-500: #64748B on the #F1F5F9 wash was 4.34:1, short of AA.
@@ -13,7 +15,8 @@ const TONES: Record<Tone, string> = {
 // Maps backend status strings to a visual tone so callers don't repeat
 // this switch everywhere a status gets rendered.
 export function statusTone(status: string): Tone {
-  if (['APPROVED', 'ACCEPTED', 'COMPLETED', 'CONFIRMED', 'ACTIVE', 'OPEN', 'REGISTERED'].includes(status)) return 'teal'
+  if (['APPROVED', 'ACCEPTED', 'COMPLETED', 'CONFIRMED', 'PAID'].includes(status)) return 'success'
+  if (['ACTIVE', 'OPEN', 'REGISTERED'].includes(status)) return 'teal'
   if (['PENDING'].includes(status)) return 'amber'
   if (['REJECTED', 'CANCELLED', 'FAILED', 'CLOSED', 'FULL', 'SUSPENDED'].includes(status)) return 'red'
   return 'gray'

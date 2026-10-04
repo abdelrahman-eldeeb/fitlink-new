@@ -127,7 +127,7 @@ export function AdminLoyaltyPerks() {
                           : p.scope === 'COACH' ? `Coach: ${p.coachName ?? p.coachProfileId}`
                           : `Gym: ${p.gymName ?? p.gymId}`}
                       </p>
-                      <p className="text-xs text-ink-400 mt-0.5">
+                      <p className="text-xs text-ink-500 mt-0.5">
                         {p.redemptionCount}{p.redemptionLimit ? ` / ${p.redemptionLimit}` : ''} redeemed
                       </p>
                     </div>

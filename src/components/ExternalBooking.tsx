@@ -18,7 +18,7 @@ export function ExternalBadge() {
   const { t } = useTranslation()
   return (
     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-pill text-[11px] font-semibold
-                     bg-ink-100 text-ink-700 border border-ink-200">
+                     bg-ink-100 text-ink-700 border border-line">
       <UserRoundPlus className="w-3 h-3" aria-hidden />
       {t('external.badge')}
     </span>
@@ -81,13 +81,13 @@ export function ExternalClientDialog({ title, submitLabel, initial, onSubmit, on
           dir="ltr" autoComplete="off" placeholder="01012345678" error={phoneError}
           onChange={e => setPhone(e.target.value)} />
         {error && (
-          <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-100 rounded-xl px-3 py-2">
+          <p role="alert" className="text-sm text-red-700 bg-red-50 rounded-xl px-3 py-2">
             {error}
           </p>
         )}
         <div className="flex gap-3 pt-1">
           <button type="button" disabled={saving} onClick={onClose}
-            className="flex-1 h-11 rounded-pill border border-ink-200 text-ink-700 text-sm font-semibold">
+            className="flex-1 h-11 rounded-pill border border-line text-ink-700 text-sm font-semibold">
             {t('common.cancel')}
           </button>
           <button type="submit" disabled={saving}

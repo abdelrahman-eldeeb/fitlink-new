@@ -47,7 +47,7 @@ export function AccountSuspended() {
       </div>
       {/* Two whole sentences rather than one with a swapped adjective: the
           suspended/disabled distinction lands on a different word in Arabic. */}
-      <h1 className="text-2xl font-extrabold text-ink-900 mb-3">
+      <h1 className="text-h1 text-ink-900 mb-3">
         {until ? t('auth.suspended.titleTemporary') : t('auth.suspended.titlePermanent')}
       </h1>
 

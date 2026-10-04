@@ -165,7 +165,7 @@ function MealsPanel() {
                   ? t('client.diet.fromCoach', { name: day.plan.coachName })
                   : t('client.diet.ownLog')}
               </p>
-              {day.plan.notes && <p className="text-sm text-ink-600 mt-1">{day.plan.notes}</p>}
+              {day.plan.notes && <p className="text-sm text-ink-700 mt-1">{day.plan.notes}</p>}
               <DietFoodList items={day.plan.foodItems} />
 
               <div className="flex flex-wrap gap-2 mt-3">

@@ -15,7 +15,7 @@ export function PayMethodButton({ selected, onClick, icon, label, hint }: {
   return (
     <button type="button" onClick={onClick} aria-pressed={selected}
       className={`flex-1 min-w-[6.5rem] flex flex-col items-center gap-1 py-3 px-2 rounded-card border-2
-                  transition-colors ${selected ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'}`}>
+                  transition-colors ${selected ? 'border-border-brand bg-surface-tint-1' : 'border-line'}`}>
       {icon}
       <span className={`text-sm font-semibold ${selected ? 'text-brand' : 'text-ink-900'}`}>{label}</span>
       {hint && <span className="text-xs text-ink-500 text-center">{hint}</span>}

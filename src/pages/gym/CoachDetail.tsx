@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Phone, Image, FileText } from 'lucide-react'
+import { Phone, Image, FileText, Star } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
+import { PhotoHero } from '../../components/CoachUI'
 import { Card } from '../../components/Card'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { StarRating } from '../../components/StarRating'
@@ -109,40 +110,36 @@ export function GymCoachDetail() {
         <TopHeader title={coach.fullName} showBack />
         <div className="px-5 space-y-4 pb-8">
 
-          <Card className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-surface-tint-2 overflow-hidden flex items-center
-                            justify-center text-2xl font-bold text-brand flex-shrink-0">
-              {coach.photoImage
-                ? <img src={coach.photoImage} alt="" className="w-full h-full object-cover" />
-                : coach.fullName.charAt(0)}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-bold text-ink-900 text-lg">{coach.fullName}</p>
-              {coach.city && <p className="text-sm text-ink-500">{coach.city}</p>}
+          <div className="-mx-5">
+            <PhotoHero image={coach.photoImage} aspect="4 / 3">
+              <p className="text-display text-white">{coach.fullName}</p>
+              <p className="text-body text-white/85 mt-1 truncate">
+                {[coach.specialtyNames[0], coach.city].filter(Boolean).join(' · ')}
+              </p>
               {coach.ratingCount > 0 && (
-                <div className="flex items-center gap-1.5 mt-1">
-                  <StarRating value={coach.averageRating ?? 0} size={13} />
-                  <span className="text-xs text-ink-400">
-                    {coach.averageRating?.toFixed(1)} ({coach.ratingCount})
-                  </span>
-                </div>
+                <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-white">
+                  <Star className="w-4 h-4 text-rating fill-current" aria-hidden />
+                  <bdi className="tabular-nums">{coach.averageRating?.toFixed(1)}</bdi>
+                  <span className="font-normal text-white/75">({coach.ratingCount})</span>
+                </p>
               )}
-              <div className="flex flex-wrap gap-1 mt-1">
-                {coach.offersOnline && (
-                  <span className="text-xs bg-surface-tint-1 text-brand px-2 py-0.5 rounded-pill font-medium">
-                    {t('client.coachDetail.onlineAvailable')}
-                  </span>
-                )}
-                <span className="text-xs bg-ink-100 text-ink-600 px-2 py-0.5 rounded-pill">
-                  {coach.isIndependent
-                    ? t('coachDetail.independent')
-                    : coach.affiliatedGymDisplay
-                      ? t('coachDetail.worksAt', { name: coach.affiliatedGymDisplay })
-                      : t('coachDetail.gymAffiliated')}
-                </span>
-              </div>
-            </div>
-          </Card>
+            </PhotoHero>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {coach.offersOnline && (
+              <span className="text-xs bg-surface-tint-1 text-brand px-2.5 py-1 rounded-pill font-semibold">
+                {t('client.coachDetail.onlineAvailable')}
+              </span>
+            )}
+            <span className="text-xs bg-ink-100 text-ink-700 px-2.5 py-1 rounded-pill font-medium">
+              {coach.isIndependent
+                ? t('coachDetail.independent')
+                : coach.affiliatedGymDisplay
+                  ? t('coachDetail.worksAt', { name: coach.affiliatedGymDisplay })
+                  : t('coachDetail.gymAffiliated')}
+            </span>
+          </div>
 
           <Card>
             <p className="font-semibold text-ink-900 mb-2">{t('coach.clientDetail.contact')}</p>
@@ -233,7 +230,7 @@ export function GymCoachDetail() {
                   </button>
                 ))}
               </div>
-              <p className="text-xs text-ink-400 mt-2">{t('coachDetail.certsVerified')}</p>
+              <p className="text-xs text-ink-500 mt-2">{t('coachDetail.certsVerified')}</p>
             </CollapsibleSection>
           )}
 
@@ -247,7 +244,7 @@ export function GymCoachDetail() {
                   <div key={photo.id} className="rounded-xl overflow-hidden border border-ink-100">
                     <img src={photo.imageData} alt={photo.caption ?? t('coachDetail.portfolioPhoto')} loading="lazy" decoding="async" className="w-full h-32 object-cover" />
                     {photo.caption && (
-                      <p className="text-[11px] text-ink-600 px-2 py-1 truncate">{photo.caption}</p>
+                      <p className="text-[11px] text-ink-700 px-2 py-1 truncate">{photo.caption}</p>
                     )}
                   </div>
                 ))}

@@ -9,7 +9,7 @@ import { VenueImage } from './VenueImage'
  */
 export function BookingCard({ children }: { children: React.ReactNode }) {
   return (
-    <div className="rounded-[22px] bg-surface border border-ink-100 shadow-card p-4">
+    <div className="rounded-panel bg-surface shadow-card p-4">
       {children}
     </div>
   )
@@ -35,7 +35,7 @@ export function BookingCardHeader({ name, image, title, subtitle, status, fallba
           at full width instead of being squeezed into a sliver. */}
       <div className="flex-1 min-w-0 pt-1">
         <div className="float-end ms-2 mb-1">{status}</div>
-        <p className="font-bold text-[17px] text-ink-900 leading-tight break-words">{title}</p>
+        <p className="text-h2 text-ink-900 break-words">{title}</p>
         {subtitle && <p className="text-sm text-ink-500 mt-1 break-words">{subtitle}</p>}
       </div>
     </div>

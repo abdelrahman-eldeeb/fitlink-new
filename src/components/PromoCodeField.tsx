@@ -69,13 +69,13 @@ export function PromoCodeField({ coachProfileId, gymId, amount, onApplied, onCle
 
   if (applied) {
     return (
-      <div className="flex items-center justify-between rounded-xl border border-border-brand-subtle bg-surface-tint-1 px-3 py-2.5">
+      <div className="flex items-center justify-between rounded-xl bg-surface-tint-1 px-3 py-2.5">
         <div className="flex items-center gap-2">
           <Tag className="w-4 h-4 text-brand" />
           <span className="text-sm font-semibold text-brand">{applied.code}</span>
           <span className="text-xs text-brand">− {t('common.currency.egp', { amount: applied.discountAmount.toFixed(2) })}</span>
         </div>
-        <button onClick={handleClear} className="text-ink-400 hover:text-ink-600">
+        <button onClick={handleClear} className="text-ink-500 hover:text-ink-700">
           <X className="w-4 h-4" />
         </button>
       </div>
@@ -89,7 +89,7 @@ export function PromoCodeField({ coachProfileId, gymId, amount, onApplied, onCle
           value={input}
           onChange={e => setInput(e.target.value.toUpperCase())}
           placeholder={t('promo.code')}
-          className="flex-1 min-w-0 rounded-xl border border-ink-200 px-3 py-2.5 text-sm
+          className="flex-1 min-w-0 rounded-xl border border-line px-3 py-2.5 text-sm
                      focus:outline-none focus:border-border-brand"
         />
         <Button variant="outline" disabled={applying || !input.trim()} onClick={handleApply}>

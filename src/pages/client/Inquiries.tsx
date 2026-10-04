@@ -77,7 +77,7 @@ export function ClientInquiries() {
         ) : (
           <div className="space-y-3 mt-3">
             {inquiries.map(inq => (
-              <article key={inq.id} className="rounded-[22px] bg-surface shadow-card border border-ink-100 p-4 fl-fade-in">
+              <article key={inq.id} className="rounded-panel bg-surface shadow-card border border-ink-100 p-4 fl-fade-in">
                 <div className="flex items-start gap-3.5">
                   <CoachAvatar size={64} image={coachPhoto[inq.coachProfileId]} />
                   <div className="flex-1 min-w-0">

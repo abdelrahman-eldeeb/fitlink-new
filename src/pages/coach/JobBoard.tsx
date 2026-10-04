@@ -90,7 +90,7 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
         {/* Specialty is the primary search — it's a bounded list, so a picker
             beats free text. A native <select> sits invisibly over the bar so the
             phone's own picker opens. City and rating narrow it from Filters. */}
-        <div className="relative flex items-center gap-2.5 h-12 px-4 rounded-2xl border border-ink-200 bg-surface
+        <div className="relative flex items-center gap-2.5 h-12 px-4 rounded-2xl border border-line bg-surface
                         focus-within:border-border-brand">
           <Search className="w-[18px] h-[18px] text-ink-500 shrink-0" aria-hidden />
           <span className={`flex-1 min-w-0 truncate text-sm ${specialtyId === '' ? 'text-ink-500' : 'text-ink-900 font-semibold'}`}>
@@ -115,7 +115,7 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
         <div className="flex items-center gap-2 mt-3 mb-2">
           <button type="button" onClick={() => setShowFilters(true)}
             className={`h-10 px-3.5 rounded-full border text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 ${
-              refineCount > 0 ? 'border-border-brand text-brand bg-surface-tint-1' : 'border-ink-200 text-ink-900'}`}>
+              refineCount > 0 ? 'border-border-brand text-brand bg-surface-tint-1' : 'border-line text-ink-900'}`}>
             <SlidersHorizontal className="w-4 h-4 text-brand" aria-hidden />
             {t('client.explore.refine')}
             {refineCount > 0 && (
@@ -236,7 +236,7 @@ export function CoachJobBoard({ embedded = false }: { embedded?: boolean } = {})
           </Button>
           <button type="button" disabled={!hasFilters}
             onClick={() => { setCity(''); setSpecialtyId(''); setMinGymRating('') }}
-            className="w-full h-11 mt-1 text-sm font-semibold text-brand disabled:text-ink-400">
+            className="w-full h-11 mt-1 text-sm font-semibold text-brand disabled:text-ink-500">
             {t('coach.jobBoard.reset')}
           </button>
         </Sheet>

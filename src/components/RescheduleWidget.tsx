@@ -115,12 +115,12 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
       {pending && pending.requestedBy === myRole && (
         <p className="text-xs text-amber-600 font-medium mt-2">
           Reschedule proposed to {formatSlot(fmt, pending.proposedSlotDate, pending.proposedStartTime, pending.proposedEndTime)}
-          {' — waiting for a response.'}
+          {'. Waiting for a response.'}
         </p>
       )}
 
       {pending && pending.requestedBy !== myRole && (
-        <div className="mt-2 bg-amber-50 border border-amber-100 rounded-xl p-3">
+        <div className="mt-2 bg-amber-50 rounded-xl p-3">
           <p className="text-xs font-semibold text-amber-700">
             New time proposed: {formatSlot(fmt, pending.proposedSlotDate, pending.proposedStartTime, pending.proposedEndTime)}
             {' · '}{t(pending.proposedDeliveryMode === 'ONLINE' ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
@@ -128,7 +128,7 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
           {pending.priceDifference !== 0 && (
             <p className="text-xs text-amber-700 mt-0.5">
               {pending.priceDifference > 0
-                ? `Costs EGP ${pending.priceDifference} more — approving takes card payment.`
+                ? `Costs EGP ${pending.priceDifference} more. Approving takes card payment.`
                 : `EGP ${Math.abs(pending.priceDifference)} comes back as credit.`}
             </p>
           )}
@@ -154,7 +154,7 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
               <div className="space-y-2">
                 {slots.map(s => (
                   <button key={s.id} disabled={busy} onClick={() => handlePropose(s.id)}
-                    className="w-full text-start px-4 py-3 rounded-xl border border-ink-200 text-sm font-medium text-ink-900
+                    className="w-full text-start px-4 py-3 rounded-xl border border-line text-sm font-medium text-ink-900
                                hover:border-border-brand hover:bg-surface-tint-1 transition-colors">
                     <span className="block">{formatSlot(fmt, s.slotDate, s.startTime, s.endTime)}</span>
                     {/* Mode is visible before proposing: switching between
@@ -162,7 +162,7 @@ export function RescheduleWidget({ booking, myRole, myProfileId, onChanged }: {
                     <span className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded-full mt-1 ${
                       s.deliveryMode === 'ONLINE'
                         ? 'text-brand bg-surface-tint-1'
-                        : 'text-ink-600 bg-ink-100'
+                        : 'text-ink-700 bg-ink-100'
                     }`}>
                       {t(s.deliveryMode === 'ONLINE' ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
                     </span>

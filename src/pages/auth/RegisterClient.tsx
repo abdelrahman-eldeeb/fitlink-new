@@ -96,7 +96,7 @@ export function RegisterClient() {
       <TopHeader title={t('auth.register.client.title')} showBack />
       {error && <ErrorBanner message={error} />}
       {referralCode && (
-        <div className="mx-5 mt-2 bg-surface-tint-1 border border-border-brand-subtle text-brand text-xs rounded-xl px-4 py-3">
+        <div className="mx-5 mt-2 bg-surface-tint-1 text-brand text-xs rounded-xl px-4 py-3">
           {t('auth.register.client.referralNote')}
         </div>
       )}

@@ -112,7 +112,7 @@ export function CardRating({
           onChange={rated || busy ? undefined : setPicked}
           size={starSize}
         />
-        {busy && <span className="text-xs text-ink-400">{t('common.saving')}</span>}
+        {busy && <span className="text-xs text-ink-500">{t('common.saving')}</span>}
       </div>
 
       {!rated && picked > 0 && (
@@ -125,7 +125,7 @@ export function CardRating({
                 placeholder={t('rating.reviewPlaceholder')}
                 rows={2}
                 disabled={busy}
-                className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
+                className="w-full px-3 py-2 rounded-xl border border-line text-sm outline-none
                            focus:border-border-brand mb-2 resize-none"
               />
               {reviewTargetNote && (

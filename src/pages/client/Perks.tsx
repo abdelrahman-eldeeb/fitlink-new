@@ -88,7 +88,7 @@ export function ClientPerks() {
       <TopHeader title={t('client.perks.title')} subtitle={t('client.perks.subtitle')} />
       <div className="px-5 space-y-4 pb-8">
         {error && (
-          <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3">
+          <div className="bg-red-50 text-red-700 text-xs rounded-xl px-4 py-3">
             {error}
           </div>
         )}
@@ -104,8 +104,8 @@ export function ClientPerks() {
             <div className="w-14 h-14 rounded-full bg-surface-tint-1 flex items-center justify-center mb-3">
               <Gift className="w-6 h-6 text-brand" />
             </div>
-            <p className="text-sm text-ink-500">{t('client.perks.yourBalance')}</p>
-            <p className="text-3xl font-bold mt-1 text-brand">{t('client.perks.pointsCount', { count: points ?? 0 })}</p>
+            <p className="text-caption text-ink-500">{t('client.perks.yourBalance')}</p>
+            <p className="text-num-l mt-1 text-ink-900 tabular-nums">{t('client.perks.pointsCount', { count: points ?? 0 })}</p>
           </Card>
         </SectionBody>
 
@@ -126,7 +126,7 @@ export function ClientPerks() {
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-ink-900">{p.name}</p>
                         {p.description && <p className="text-xs text-ink-500 mt-0.5">{p.description}</p>}
-                        <p className="text-xs text-ink-400 mt-0.5">
+                        <p className="text-xs text-ink-500 mt-0.5">
                           {scopeLabel(p, t)}
                           {p.redemptionLimit != null && ` · ${p.redemptionCount}/${p.redemptionLimit} claimed`}
                         </p>
@@ -155,7 +155,7 @@ export function ClientPerks() {
                   <p className="text-sm font-medium text-ink-900">{h.perkName}</p>
                   <div className="text-end">
                     <p className="text-xs text-ink-500">-{h.pointsSpent} pts</p>
-                    <p className="text-xs text-ink-400">
+                    <p className="text-xs text-ink-500">
                       {fmt.date(h.redeemedAt, { month: 'short', day: 'numeric', year: 'numeric' })}
                     </p>
                   </div>

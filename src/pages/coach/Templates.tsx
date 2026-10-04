@@ -106,7 +106,7 @@ export function CoachTemplates() {
                     onChange={(e) => updateExercise(i, { name: e.target.value })}
                     placeholder={t('coach.templates.exerciseN', { n: i + 1 })}
                     aria-label={t('coach.templates.exerciseN', { n: i + 1 })}
-                    className="flex-1 min-w-0 h-11 px-3 rounded-xl border border-ink-200 bg-surface text-base text-ink-900
+                    className="flex-1 min-w-0 h-11 px-3 rounded-xl border border-line bg-surface text-base text-ink-900
                                placeholder:text-ink-500 outline-none focus:border-border-brand"
                   />
                   {exercises.length > 1 && (
@@ -134,7 +134,7 @@ export function CoachTemplates() {
                         onChange={(e) => updateExercise(i, {
                           [f.key]: e.target.value === '' ? null : Number(e.target.value),
                         })}
-                        className="w-full h-10 px-3 rounded-lg border border-ink-200 bg-surface text-base text-ink-900
+                        className="w-full h-10 px-3 rounded-lg border border-line bg-surface text-base text-ink-900
                                    tabular-nums outline-none focus:border-border-brand"
                       />
                     </label>

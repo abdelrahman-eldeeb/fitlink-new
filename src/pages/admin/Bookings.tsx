@@ -340,22 +340,22 @@ export function AdminBookings() {
 
         <label className="relative block mb-2">
           <span className="sr-only">Search bookings</span>
-          <Search className="w-4 h-4 text-ink-400 absolute start-3 top-1/2 -translate-y-1/2" aria-hidden />
+          <Search className="w-4 h-4 text-ink-500 absolute start-3 top-1/2 -translate-y-1/2" aria-hidden />
           <input
             type="search" value={query} onChange={e => setQuery(e.target.value)}
             placeholder={type === 'classes' ? 'Client, coach, gym, class or #place id' : 'Client, coach, gym or #booking id'}
-            className="w-full h-11 rounded-pill border border-ink-200 bg-surface ps-9 pe-3 text-sm text-ink-900
-                       placeholder:text-ink-400 focus:outline-none focus:border-border-brand"
+            className="w-full h-11 rounded-pill border border-line bg-surface ps-9 pe-3 text-sm text-ink-900
+                       placeholder:text-ink-500 focus:outline-none focus:border-border-brand"
           />
         </label>
         <div className="grid grid-cols-2 gap-2 mb-3">
           <label className="text-xs text-ink-500">From
             <input type="date" value={from} max={to || undefined} onChange={e => setFrom(e.target.value)}
-              className="mt-1 w-full h-10 rounded-xl border border-ink-200 bg-surface px-2 text-sm text-ink-900" />
+              className="mt-1 w-full h-10 rounded-xl border border-line bg-surface px-2 text-sm text-ink-900" />
           </label>
           <label className="text-xs text-ink-500">To
             <input type="date" value={to} min={from || undefined} onChange={e => setTo(e.target.value)}
-              className="mt-1 w-full h-10 rounded-xl border border-ink-200 bg-surface px-2 text-sm text-ink-900" />
+              className="mt-1 w-full h-10 rounded-xl border border-line bg-surface px-2 text-sm text-ink-900" />
           </label>
         </div>
 
@@ -368,7 +368,7 @@ export function AdminBookings() {
               className={`flex-shrink-0 h-9 px-3.5 rounded-pill text-xs font-medium border transition-colors ${
                 status === f.value
                   ? 'bg-brand-fill text-on-fill border-border-brand'
-                  : 'border-ink-200 text-ink-600'
+                  : 'border-line text-ink-700'
               }`}>
               {f.label}
               <span className="ms-1 opacity-70">
@@ -413,11 +413,11 @@ export function AdminBookings() {
                         <div className="flex items-center gap-1 flex-shrink-0">
                           {r.bookingSource === 'EXTERNAL' && <ExternalBadge />}
                           <BookingStatusBadge status={r.lifecycleStatus} />
-                          {open ? <ChevronUp className="w-4 h-4 text-ink-400" /> : <ChevronDown className="w-4 h-4 text-ink-400" />}
+                          {open ? <ChevronUp className="w-4 h-4 text-ink-500" /> : <ChevronDown className="w-4 h-4 text-ink-500" />}
                         </div>
                       </div>
                       <p className="text-sm text-ink-700 mt-1 truncate">
-                        {r.clientName} <span className="text-ink-400">with</span> {r.coachName ?? 'no coach'}
+                        {r.clientName} <span className="text-ink-500">with</span> {r.coachName ?? 'no coach'}
                         {r.gymName && <span className="text-ink-500"> · {r.gymName}</span>}
                       </p>
                       {r.bookingSource === 'EXTERNAL' ? (
@@ -432,7 +432,7 @@ export function AdminBookings() {
                           {egp(r.price)}{r.paymentMethod && ` · ${r.paymentMethod}`}
                         </p>
                       )}
-                      <p className="text-xs text-ink-600 mt-1.5">{statusReason(r)}</p>
+                      <p className="text-xs text-ink-700 mt-1.5">{statusReason(r)}</p>
                     </button>
 
                     {/* The status toggle — any of the five, straight from the card,
@@ -457,7 +457,7 @@ export function AdminBookings() {
                                     : 'bg-brand-fill text-on-fill border-border-brand'
                                   : target === 'CANCELLED' || target === 'NO_SHOW'
                                     ? 'border-red-200 text-red-700 disabled:opacity-40'
-                                    : 'border-ink-200 text-ink-700 disabled:opacity-40'
+                                    : 'border-line text-ink-700 disabled:opacity-40'
                               }`}>
                               {LABEL[target]}
                             </button>
@@ -486,7 +486,7 @@ export function AdminBookings() {
             </div>
             {hasMore && (
               <button onClick={() => load(page + 1)} disabled={loadingMore}
-                className="w-full h-11 mt-3 rounded-pill border border-ink-200 text-sm font-semibold text-ink-700 disabled:opacity-60">
+                className="w-full h-11 mt-3 rounded-pill border border-line text-sm font-semibold text-ink-700 disabled:opacity-60">
                 {loadingMore ? 'Loading…' : 'Load more'}
               </button>
             )}
@@ -544,7 +544,7 @@ function DetailPanel({ detail }: { detail: AdminBookingDetail }) {
           <p className="text-xs font-semibold text-ink-700 mb-1">Admin history</p>
           <ul className="space-y-1">
             {detail.history.map((h, i) => (
-              <li key={i} className="text-xs text-ink-600">
+              <li key={i} className="text-xs text-ink-700">
                 {when(h.changedAt)} · {h.fromStatus.replace('_', '-').toLowerCase()} → {h.toStatus.replace('_', '-').toLowerCase()}
                 {h.actorName && ` · ${h.actorName}`}{h.reason && ` · ${h.reason}`}
               </li>

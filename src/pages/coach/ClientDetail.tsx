@@ -239,7 +239,7 @@ export function CoachClientDetail() {
         )}
 
         {inquiryError && (
-          <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3">
+          <div className="bg-red-50 text-red-700 text-xs rounded-xl px-4 py-3">
             {inquiryError}
           </div>
         )}
@@ -312,7 +312,7 @@ export function CoachClientDetail() {
               )}
 
               {annotationError && (
-                <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mt-2">
+                <div className="bg-red-50 text-red-700 text-xs rounded-xl px-4 py-3 mt-2">
                   {annotationError}
                 </div>
               )}
@@ -336,7 +336,7 @@ export function CoachClientDetail() {
                             {annotations.map(a => (
                               <div key={a.id} className="bg-surface-tint-1 rounded-xl px-3 py-2">
                                 <p className="text-xs text-ink-700">{a.text}</p>
-                                <p className="text-[10px] text-ink-400 mt-0.5">
+                                <p className="text-[10px] text-ink-500 mt-0.5">
                                   {a.coachFullName} · {fmt.date(a.createdAt)}
                                 </p>
                               </div>
@@ -353,7 +353,7 @@ export function CoachClientDetail() {
                                 placeholder={t('coach.clientDetail.annotationPlaceholder')}
                                 rows={2}
                                 autoFocus
-                                className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
+                                className="w-full px-3 py-2 rounded-xl border border-line text-sm outline-none
                                            focus:border-border-brand resize-none"
                               />
                               <div className="flex gap-2 mt-2">
@@ -392,7 +392,7 @@ export function CoachClientDetail() {
               {t('coach.clientDetail.notesHint')}
             </p>
             {noteError && (
-              <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mb-2">
+              <div className="bg-red-50 text-red-700 text-xs rounded-xl px-4 py-3 mb-2">
                 {noteError}
               </div>
             )}
@@ -417,7 +417,7 @@ export function CoachClientDetail() {
                               weekday: 'short', month: 'short', day: 'numeric',
                             })}
                           </p>
-                          <p className="text-xs text-ink-400 mt-0.5">
+                          <p className="text-xs text-ink-500 mt-0.5">
                             {editable ? t(hasNote ? 'coach.clientDetail.noteAddedEditable' : 'coach.clientDetail.noNoteEditable')
                               : t(hasNote ? 'coach.clientDetail.noteAdded' : 'coach.clientDetail.noNoteClosed')}
                           </p>
@@ -435,7 +435,7 @@ export function CoachClientDetail() {
                                 placeholder={t('coach.clientDetail.notePlaceholder')}
                                 rows={3}
                                 autoFocus
-                                className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
+                                className="w-full px-3 py-2 rounded-xl border border-line text-sm outline-none
                                            focus:border-border-brand resize-none"
                               />
                               <Button className="w-full h-11 text-sm mt-2" disabled={savingNoteId === b.id}
@@ -449,7 +449,7 @@ export function CoachClientDetail() {
                             </>
                           ) : (
                             <>
-                              <p className="text-sm text-ink-700 bg-ink-50 rounded-xl px-3 py-2">
+                              <p className="text-sm text-ink-700 bg-ink-100 rounded-xl px-3 py-2">
                                 {hasNote ? noteDrafts[b.id] : t('coach.clientDetail.noNoteForSession')}
                               </p>
                               {editable && (

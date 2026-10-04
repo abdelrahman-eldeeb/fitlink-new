@@ -64,7 +64,7 @@ export function GymPackages() {
                     <p className="font-semibold text-ink-900">{c.fullName}</p>
                     {c.city && <p className="text-xs text-ink-500">{c.city}</p>}
                   </div>
-                  <ChevronLeft className="w-4 h-4 text-ink-400 ltr:rotate-180" />
+                  <ChevronLeft className="w-4 h-4 text-ink-500 ltr:rotate-180" />
                 </Card>
               </button>
             ))}
@@ -207,7 +207,7 @@ function CoachPackagesPanel({
                           ? t('client.packagePay.sessionCount', { count: p.sessionCount ?? 0 })
                           : t('client.packagePay.daysAccess', { count: p.durationDays ?? 0 })}
                       </p>
-                      <p className="text-sm font-semibold text-brand mt-1">{fmt.egp(p.price)}</p>
+                      <p className="text-sm font-semibold text-brand mt-1 tabular-nums">{fmt.egp(p.price)}</p>
                     </div>
                     {p.isActive ? (
                       <button onClick={() => handleDeactivate(p.id)} disabled={busyId === p.id}
@@ -215,7 +215,7 @@ function CoachPackagesPanel({
                         {busyId === p.id ? t('common.saving') : t('coach.packages.deactivate')}
                       </button>
                     ) : (
-                      <span className="text-xs text-ink-400 font-medium">{t('coach.packages.inactive')}</span>
+                      <span className="text-xs text-ink-500 font-medium">{t('coach.packages.inactive')}</span>
                     )}
                   </div>
                 </Card>

@@ -128,7 +128,7 @@ export function PenaltyChargesList({
                   )}
                 </div>
                 <span className={`text-sm font-semibold whitespace-nowrap ${
-                  owed <= 0 ? 'text-ink-400 line-through'
+                  owed <= 0 ? 'text-ink-500 line-through'
                     : earned ? 'text-brand' : 'text-red-600'
                 }`}>
                   {earned ? '+' : '−'}{fmt.egp(c.amount)}
@@ -153,7 +153,7 @@ export function PenaltyChargesList({
           <div className="bg-surface rounded-card w-full p-5">
             <p className="font-semibold text-ink-900 mb-3">{t('penalty.appealTitle')}</p>
             {error && (
-              <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mb-3">
+              <div className="bg-red-50 text-red-700 text-xs rounded-xl px-4 py-3 mb-3">
                 {error}
               </div>
             )}

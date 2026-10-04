@@ -18,7 +18,7 @@ export function TourAreaStrip({
         return (
           <button key={a.id} type="button" onClick={() => onSelect(a.id)} aria-pressed={active}
             className={`shrink-0 flex items-center gap-2 h-11 ps-1 pe-3 rounded-pill text-xs font-medium border ${
-              active ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
+              active ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-line text-ink-700'
             } ${a.thumbnailUrl ? '' : 'ps-3'}`}>
             {a.thumbnailUrl && (
               <img src={a.thumbnailUrl} alt="" loading="lazy" className="w-12 h-9 rounded-full object-cover" />

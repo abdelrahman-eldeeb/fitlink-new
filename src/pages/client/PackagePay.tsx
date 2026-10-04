@@ -102,7 +102,7 @@ export function ClientPackagePay() {
         {error && <ErrorBanner message={error} />}
 
         <Card>
-          <p className="font-semibold text-ink-900">{pkg.name}</p>
+          <p className="text-h3 text-ink-900">{pkg.name}</p>
           <p className="text-sm text-ink-500">
             {pkg.packageType === 'SESSION_COUNT'
               ? t('client.packagePay.sessionCount', { count: pkg.sessionCount ?? 0 })
@@ -111,7 +111,7 @@ export function ClientPackagePay() {
           </p>
           <div className="flex justify-between items-center mt-3 pt-3 border-t border-ink-100">
             <span className="text-sm text-ink-500">{t('payment.totalDue')}</span>
-            <span className="text-2xl font-bold text-brand">{fmt.egp(finalPrice)}</span>
+            <span className="text-num-l text-ink-900 tabular-nums">{fmt.egp(finalPrice)}</span>
           </div>
         </Card>
 
@@ -123,7 +123,7 @@ export function ClientPackagePay() {
         />
 
         <Card>
-          <p className="text-xs font-medium text-ink-600 mb-3">{t('payment.method')}</p>
+          <p className="text-overline uppercase rtl:tracking-normal text-ink-500 mb-3">{t('payment.method')}</p>
           <div className="flex flex-wrap gap-3">
             <PayMethodButton selected={payMethod === 'VISA'}
               onClick={() => { setPayMethod('VISA'); setShortfall(null) }}

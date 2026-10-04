@@ -111,7 +111,7 @@ function RefundModal({ dispute, busy, onCancel, onConfirm }: {
         {/* Says where it lands, because "refund" reads as money back on a card
             and it is not — it is credit, and the same amount comes off the
             coach's and gym's balances the moment this is confirmed. */}
-        <p className="text-[11px] text-ink-400 mt-1.5">
+        <p className="text-[11px] text-ink-500 mt-1.5">
           Added to the client's My Credit, and taken back off the coach and gym.
         </p>
 

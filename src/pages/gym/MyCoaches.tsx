@@ -87,7 +87,7 @@ export function GymMyCoaches({
               <li key={c.id} className="py-3.5 border-b border-ink-100 last:border-0">
                 <div className="flex items-start gap-3">
                   {c.photoImage
-                    ? <img src={c.photoImage} alt="" className="w-11 h-11 rounded-[14px] object-cover shrink-0" />
+                    ? <img src={c.photoImage} alt="" className="w-11 h-11 rounded-input object-cover shrink-0" />
                     : <Initials name={c.fullName} />}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5">

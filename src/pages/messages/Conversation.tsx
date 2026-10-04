@@ -219,7 +219,7 @@ export function MessagesConversation() {
               return (
                 <li key={m.id}>
                   {day !== prevDay && (
-                    <p className="text-[11px] text-ink-400 text-center my-3">{day}</p>
+                    <p className="text-[11px] text-ink-500 text-center my-3">{day}</p>
                   )}
                   <div className={`flex ${m.mine ? 'justify-end' : 'justify-start'}`}>
                     <div className={`max-w-[80%] rounded-2xl px-3.5 py-2 ${
@@ -258,7 +258,7 @@ export function MessagesConversation() {
                   }
                 }}
                 placeholder={t('messages.placeholder')}
-                className="flex-1 resize-none max-h-32 rounded-2xl border border-ink-200 bg-surface px-3.5 py-2.5
+                className="flex-1 resize-none max-h-32 rounded-2xl border border-line bg-surface px-3.5 py-2.5
                            text-sm text-ink-900 focus:outline-none focus:border-brand" />
               <button onClick={() => { void send() }} disabled={sending || !draft.trim()}
                 aria-label={t('messages.send')}
@@ -274,7 +274,7 @@ export function MessagesConversation() {
             )}
           </>
         ) : (
-          <p className="flex items-center gap-2 text-xs text-ink-600 pb-1">
+          <p className="flex items-center gap-2 text-xs text-ink-700 pb-1">
             <Lock className="w-3.5 h-3.5 flex-shrink-0" />
             {t(`messages.closed.${conv.closedReason ?? 'ENDED'}`)}
           </p>

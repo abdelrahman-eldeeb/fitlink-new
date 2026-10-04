@@ -297,7 +297,7 @@ export function GymClasses() {
   const completedDays = [...new Set(completed.map(c => c.classDate))].sort()
   const shownCompleted = narrow(completed, completedDay, completedQuery)
 
-  const fieldCls = 'w-full h-12 px-4 rounded-xl border border-ink-200 bg-surface text-base text-ink-900 placeholder:text-ink-500 outline-none focus:border-border-brand'
+  const fieldCls = 'w-full h-12 px-4 rounded-xl border border-line bg-surface text-base text-ink-900 placeholder:text-ink-500 outline-none focus:border-border-brand'
   const labelCls = 'text-sm font-medium text-ink-700 mb-1.5 block'
   const menuClass = menuFor ? activeClasses.find(c => c.id === menuFor) ?? null : null
 
@@ -366,7 +366,7 @@ export function GymClasses() {
                 </div>
                 <div>
                   <label htmlFor="class-price" className={labelCls}>{t('coach.packages.priceEgp')}</label>
-                  <div className="flex items-center h-12 px-4 rounded-xl border border-ink-200 bg-surface focus-within:border-border-brand">
+                  <div className="flex items-center h-12 px-4 rounded-xl border border-line bg-surface focus-within:border-border-brand">
                     <span className="text-sm text-ink-500 me-2">EGP</span>
                     <input id="class-price" type="number" min="0" step="0.01" inputMode="decimal" value={priceEgp}
                       onChange={e => setPriceEgp(e.target.value)} placeholder="0.00"
@@ -404,7 +404,7 @@ export function GymClasses() {
             return (
               <button key={v} type="button" role="tab" aria-selected={tab === v} onClick={() => setTab(v)}
                 className={`flex-1 h-11 rounded-pill text-xs font-medium border transition-colors ${
-                  tab === v ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
+                  tab === v ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-line text-ink-700'
                 }`}>
                 {t(`bookings.tab.${v}`)}{count ? ` (${count})` : ''}
               </button>
@@ -473,7 +473,7 @@ export function GymClasses() {
                           <input type="number" min={Math.max(1, taken)} value={capacityInput}
                             aria-label={t('gym.classes.totalSlots')} aria-describedby={`capacity-hint-${c.id}`}
                             onChange={e => setCapacityInput(e.target.value)}
-                            className="w-20 h-10 px-3 rounded-xl border border-ink-200 bg-surface text-base outline-none focus:border-border-brand" />
+                            className="w-20 h-10 px-3 rounded-xl border border-line bg-surface text-base outline-none focus:border-border-brand" />
                           <span id={`capacity-hint-${c.id}`} className="text-xs text-ink-500">
                             {t('gym.classes.capacityHint', { registered: taken })}
                           </span>
@@ -514,7 +514,7 @@ export function GymClasses() {
                         {/* Its coach was suspended (owner decision 2026-09-19):
                             hidden from clients until a coach is assigned. */}
                         {c.needsNewCoach && (
-                          <p className="text-xs font-medium text-amber-700 border-s-[3px] border-amber-500 ps-2 mt-1">
+                          <p className="text-xs font-medium text-amber-700 rounded-input bg-amber-50 px-2.5 py-1.5 mt-1.5">
                             {t('gym.classes.needsNewCoach')}
                           </p>
                         )}
@@ -522,7 +522,7 @@ export function GymClasses() {
                             hours before it starts (owner, 2026-09-24); say so
                             while there is time to assign one. */}
                         {c.coachProfileId == null && c.isActive !== false && (
-                          <p className="text-xs text-amber-700 border-s-[3px] border-amber-500 ps-2 mt-1">{t('gym.classes.noCoachWarning')}</p>
+                          <p className="text-xs text-amber-700 rounded-input bg-amber-50 px-2.5 py-1.5 mt-1.5">{t('gym.classes.noCoachWarning')}</p>
                         )}
                         <button onClick={() => toggleRegistrants(c.id)}
                           className="h-9 mt-1 text-sm text-brand font-semibold">
@@ -531,7 +531,7 @@ export function GymClasses() {
                       </div>
 
                       {expandedId === c.id && (
-                        <div className="ms-[76px] mt-1 ps-3 border-s-2 border-border-brand-subtle fl-fade-in">
+                        <div className="ms-[76px] mt-1 ps-3 border-s border-ink-100 fl-fade-in">
                           {(registrantsByClass[c.id] ?? []).length === 0 ? (
                             <p className="text-xs text-ink-500 py-1">{t('gym.classes.noRegistrants')}</p>
                           ) : (
@@ -634,7 +634,7 @@ export function GymClasses() {
                                 {t(expandedId === c.id ? 'gym.classes.hideAttendees' : 'gym.classes.viewAttendees')}
                               </button>
                               {expandedId === c.id && (
-                                <div className="ps-3 border-s-2 border-border-brand-subtle space-y-1 py-1 fl-fade-in">
+                                <div className="ps-3 border-s border-ink-100 space-y-1 py-1 fl-fade-in">
                                   {(registrantsByClass[c.id] ?? []).length === 0 ? (
                                     <p className="text-xs text-ink-500">{t('gym.classes.nobodyRegistered')}</p>
                                   ) : (
@@ -714,13 +714,13 @@ export function GymClasses() {
         <Dialog alert label={t('external.cancelTitle')}
           onClose={cancellingExternal ? undefined : () => setCancelExternal(null)}
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] px-4">
-          <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
+          <div className="bg-surface rounded-panel w-full max-w-sm p-6 shadow-card-md fl-pop">
             <p className="font-bold text-ink-900 mb-1">{t('external.cancelTitle')}</p>
             <p className="text-sm text-ink-700 mb-1">{cancelExternal.r.clientFullName}</p>
             <p className="text-sm text-ink-500 mb-4">{t('external.cancelBody')}</p>
             <div className="flex gap-3">
               <button
-                className="flex-1 h-11 rounded-pill border border-ink-200 text-ink-700 text-sm font-semibold"
+                className="flex-1 h-11 rounded-pill border border-line text-ink-700 text-sm font-semibold"
                 onClick={() => setCancelExternal(null)}>
                 {t('external.keep')}
               </button>

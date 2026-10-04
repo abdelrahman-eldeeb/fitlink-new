@@ -27,13 +27,13 @@ export function DropdownSelect<T extends string | number>({
 
   return (
     <div>
-      {label && <p className="text-xs font-medium text-ink-600 mb-1">{label}</p>}
+      {label && <p className="text-xs font-medium text-ink-700 mb-1">{label}</p>}
       <button
         type="button"
         onClick={() => setOpen(v => !v)}
         className={`w-full h-11 px-4 rounded-pill border text-sm font-semibold flex items-center justify-between
                     transition-colors ${
-          open ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900 bg-surface'
+          open ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-line text-ink-900 bg-surface'
         }`}
       >
         <span className="truncate">{selected ? selected.label : (placeholder ?? t('common.choose'))}</span>

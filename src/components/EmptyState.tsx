@@ -33,8 +33,8 @@ export function EmptyState({
           </div>
         )}
       </div>
-      <p className="font-semibold text-ink-900">{title}</p>
-      {description && <p className="text-sm text-ink-500 mt-1">{description}</p>}
+      <p className="text-h3 text-ink-900">{title}</p>
+      {description && <p className="text-sm text-ink-500 mt-1.5 max-w-[19rem] leading-relaxed">{description}</p>}
       {action && (
         <div className="mt-5 w-full max-w-[260px]">
           {action.to ? (

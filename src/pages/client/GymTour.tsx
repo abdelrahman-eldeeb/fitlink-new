@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
+import { Globe } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { EmptyState } from '../../components/EmptyState'
 import { TourViewer, useTourViewerLabels } from '../../components/TourViewer'
@@ -84,7 +85,7 @@ export function ClientGymTour() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
       <div className="px-5 pb-8 space-y-3">
         {noTour || !tour || tour.areas.length === 0 ? (
-          <EmptyState icon="🌐" title={t('client.gymTour.empty')} description={t('client.gymTour.emptyHint')} />
+          <EmptyState icon={<Globe className="w-6 h-6 text-brand" />} title={t('client.gymTour.empty')} description={t('client.gymTour.emptyHint')} />
         ) : (
           <>
             {viewError && (
@@ -96,7 +97,7 @@ export function ClientGymTour() {
               className="w-full h-[calc(100dvh-15rem)] min-h-80 rounded-card overflow-hidden" />
             <TourAreaStrip areas={tour.areas} currentId={areaId} onSelect={setAreaId}
               label={t('client.gymTour.areas')} />
-            <p className="text-xs text-ink-400 text-center">
+            <p className="text-xs text-ink-500 text-center">
               {current && current.links.length > 0 ? t('client.gymTour.hint') : t('client.gymTour.hintNoLinks')}
             </p>
           </>

@@ -81,7 +81,7 @@ export function useGymClassPrompt(gymId: number | null) {
     markDone(cls.id)
     try {
       await classIssuesApi.raise(gymId, cls.id, reason)
-      showToast('Issue reported — admin will review it')
+      showToast('Issue reported. Admin will review it')
       reload()
     } catch {
       showToast('Could not submit issue.', 'error')

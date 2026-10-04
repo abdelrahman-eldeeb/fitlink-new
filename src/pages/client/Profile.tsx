@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ClipboardList, Mail, Flag } from 'lucide-react'
-import { Card } from '../../components/Card'
+import { MetricStrip, SectionLabel } from '../../components/CoachUI'
 import { Button } from '../../components/Button'
 import { TopHeader } from '../../components/TopHeader'
 import { ThemeToggle } from '../../components/ThemeToggle'
@@ -40,23 +40,32 @@ export function ClientProfile() {
   return (
     <div className="pb-6">
       <TopHeader title={t('client.profile.title')} showBack={false} />
-      <div className="px-5 space-y-4">
+      <div className="px-5">
 
-        {/* Avatar + info */}
-        <Link to="/client/edit-profile" className="flex items-center gap-4 py-1">
-          <FitAvatar avatarKey={avatarKey} size={64} rounded="squircle" />
+        {/* Who you are first, then what you hold, then the doors. */}
+        <Link to="/client/edit-profile" className="flex items-center gap-4 py-1 active:opacity-70">
+          <FitAvatar avatarKey={avatarKey} size={72} rounded="squircle" />
           <div className="flex-1 min-w-0">
-            <p className="text-lg font-bold text-ink-900 truncate">{user?.fullName}</p>
-            <p className="text-sm text-ink-500 truncate">{user?.email}</p>
+            <p className="text-h2 text-ink-900 truncate">{user?.fullName}</p>
+            <p className="text-caption text-ink-500 truncate mt-0.5">{user?.email}</p>
           </div>
           <ChevronRightIcon />
+        </Link>
+
+        <Link to="/client/wallet" className="block mt-6 py-4 border-y border-ink-100 active:opacity-70">
+          <MetricStrip size="m" items={[
+            { label: t('tokens.unit'), value: tokenBalance ?? '–' },
+            { label: t('client.profile.pointsLabel'), value: loyaltyPoints ?? '–' },
+            { label: t('client.profile.creditLabel'), value: creditBalance == null ? '–' : fmt.egpWhole(creditBalance) },
+          ]} />
         </Link>
 
         {/* My sections. My Profile is the name row above; My passes is on
             Home (shown whenever there is a pass on it); My diet is inside My
             Progress; Waitlist is a tab of Bookings; Messages sit inside My
             bundles, next to the packages they belong to. */}
-        <div className="space-y-2">
+        <SectionLabel className="mt-8">{t('client.profile.sectionMine')}</SectionLabel>
+        <div className="divide-y divide-ink-100">
           <MenuRow to="/client/health" icon={<ChartIcon active size={20} />}
             title={t('client.profile.myProgress.title')} subtitle={t('client.profile.myProgress.subtitle')} />
 
@@ -84,10 +93,13 @@ export function ClientProfile() {
             title={t('client.profile.reports.title')} subtitle={t('client.profile.reports.subtitle')} />
         </div>
 
-        <LanguageToggle />
-        <ThemeToggle />
+        <SectionLabel className="mt-8">{t('client.profile.sectionSettings')}</SectionLabel>
+        <div className="divide-y divide-ink-100">
+          <LanguageToggle bare />
+          <ThemeToggle bare />
+        </div>
 
-        <Button variant="ghost" fullWidth onClick={logout}>
+        <Button variant="ghost" fullWidth onClick={logout} className="mt-6">
           {t('common.signOut')}
         </Button>
       </div>
@@ -103,17 +115,15 @@ function MenuRow({ to, icon, title, subtitle, warn = false }: {
   warn?: boolean
 }) {
   return (
-    <Link to={to}>
-      <Card className={`flex items-center gap-3 hover:shadow-card-md transition-shadow ${warn ? 'border border-red-100 bg-red-50' : ''}`}>
-        <div className={`w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0 ${warn ? 'bg-red-100' : 'bg-surface-tint-1'}`}>
-          {icon}
-        </div>
-        <div className="flex-1">
-          <p className={`font-semibold ${warn ? 'text-red-700' : 'text-ink-900'}`}>{title}</p>
-          <p className={`text-xs ${warn ? 'text-red-600' : 'text-ink-500'}`}>{subtitle}</p>
-        </div>
-        <ChevronRightIcon />
-      </Card>
+    <Link to={to} className="flex items-center gap-3 py-3.5 active:opacity-70">
+      <div className={`w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0 ${warn ? 'bg-red-100' : 'bg-surface-tint-1'}`}>
+        {icon}
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className={`text-[15px] font-semibold ${warn ? 'text-red-700' : 'text-ink-900'}`}>{title}</p>
+        <p className={`text-xs mt-0.5 ${warn ? 'text-red-600' : 'text-ink-500'}`}>{subtitle}</p>
+      </div>
+      <ChevronRightIcon />
     </Link>
   )
 }

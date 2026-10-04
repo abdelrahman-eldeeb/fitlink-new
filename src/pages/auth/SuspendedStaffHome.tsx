@@ -57,7 +57,7 @@ export function SuspendedStaffHome() {
       <div className="w-20 h-20 rounded-full bg-red-50 flex items-center justify-center mb-6 flex-shrink-0">
         <Ban className="w-10 h-10 text-red-600" />
       </div>
-      <h1 className="text-2xl font-extrabold text-ink-900 mb-3">
+      <h1 className="text-h1 text-ink-900 mb-3">
         {until ? t('auth.suspended.titleTemporary') : t('auth.suspended.titlePermanent')}
       </h1>
 
@@ -72,7 +72,7 @@ export function SuspendedStaffHome() {
           <div className="flex justify-center py-2" role="status"><Spinner /></div>
         )}
         {failed && (
-          <div className="bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 text-sm text-amber-800" role="alert">
+          <div className="bg-amber-50 rounded-2xl px-4 py-3 text-sm text-amber-800" role="alert">
             <p>{t('auth.suspended.staff.statusFailed')}</p>
             <Button variant="outline" className="mt-3 h-10 px-5" onClick={load}>{t('common.tryAgain')}</Button>
           </div>
@@ -85,7 +85,7 @@ export function SuspendedStaffHome() {
             <QrCode className="w-5 h-5" /> {t('auth.suspended.staff.scan')}
           </Link>
         ) : (
-          <p className="bg-ink-50 border border-ink-100 rounded-2xl px-4 py-3 text-sm text-ink-700">
+          <p className="bg-ink-100 border border-ink-100 rounded-2xl px-4 py-3 text-sm text-ink-700">
             {t(isGym ? 'auth.suspended.staff.scannerOffGym' : 'auth.suspended.staff.scannerOffCoach')}
           </p>
         ))}

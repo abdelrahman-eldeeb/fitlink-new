@@ -208,14 +208,14 @@ export function AvatarPicker({ current, saving, onSave, onClose }: {
     <Dialog label={title} onClose={saving ? undefined : onClose}
       className="fixed inset-0 z-[60] bg-black/50 flex items-end justify-center fl-fade-in"
       onClick={e => { if (e.target === e.currentTarget && !saving) onClose() }}>
-      <div className="w-full max-w-[430px] rounded-t-[28px] bg-surface shadow-card-md fl-sheet-up"
+      <div className="w-full max-w-[430px] rounded-t-sheet bg-surface shadow-card-md fl-sheet-up"
         style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
         <div className="pt-2.5 flex justify-center" aria-hidden>
           <span className="w-10 h-1 rounded-full bg-ink-300" />
         </div>
         <div className="flex items-start justify-between px-5 pt-3">
           <div>
-            <h2 className="text-xl font-bold tracking-tight text-ink-900">{title}</h2>
+            <h2 className="text-xl font-bold tracking-tight rtl:tracking-normal text-ink-900">{title}</h2>
             <p className="text-sm text-ink-500 mt-0.5">{t('client.avatar.hint')}</p>
           </div>
           <button type="button" onClick={onClose} disabled={saving} aria-label={t('common.close')}

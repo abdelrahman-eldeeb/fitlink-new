@@ -9,7 +9,7 @@ import { leaderboardProfilePath, podiumFor, type LeaderboardKind, type Podium } 
 /* Medal tints are decoration on an icon, never behind text, so one value
    serves light and dark mode alike. */
 const MEDAL: Record<Podium, string> = {
-  gold: '#D4A017',
+  gold: 'var(--color-rating)',
   silver: '#9CA3AF',
   bronze: '#B87333',
 }
@@ -37,7 +37,7 @@ export function Leaderboard({ kind, entries }: { kind: LeaderboardKind; entries:
                 to={leaderboardProfilePath(kind, e.id)}
                 className="flex items-center gap-3 px-1 py-2.5 rounded-xl active:bg-ink-100"
               >
-                <span className="w-7 shrink-0 flex justify-center text-sm font-bold text-ink-600">
+                <span className="w-7 shrink-0 flex justify-center text-sm font-bold text-ink-700 tabular-nums">
                   {podium ? (
                     <>
                       <Medal className="w-5 h-5" style={{ color: MEDAL[podium] }} aria-hidden="true" />
@@ -57,7 +57,7 @@ export function Leaderboard({ kind, entries }: { kind: LeaderboardKind; entries:
                 <span className={`flex-1 min-w-0 truncate text-sm text-ink-900 ${podium ? 'font-semibold' : 'font-medium'}`}>
                   {e.name}
                 </span>
-                <ChevronRight className="w-4 h-4 shrink-0 text-ink-400 rtl:rotate-180" aria-hidden="true" />
+                <ChevronRight className="w-4 h-4 shrink-0 text-ink-500 rtl:rotate-180" aria-hidden="true" />
               </Link>
             </li>
           )

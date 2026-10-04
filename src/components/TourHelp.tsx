@@ -12,7 +12,7 @@ export function TourHelp({ open, onClose }: { open: boolean; onClose: () => void
       className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-6">
       <div className="bg-surface rounded-card w-full max-w-sm p-5">
         <p className="font-semibold text-ink-900 mb-3">{title}</p>
-        <ul className="space-y-2 text-sm text-ink-600 leading-relaxed list-disc ps-5">
+        <ul className="space-y-2 text-sm text-ink-700 leading-relaxed list-disc ps-5">
           <li>{t('client.gymTour.helpLook')}</li>
           <li>{t('client.gymTour.helpWalk')}</li>
           <li>{t('client.gymTour.helpMotion')}</li>

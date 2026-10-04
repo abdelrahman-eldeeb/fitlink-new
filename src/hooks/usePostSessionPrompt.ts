@@ -380,7 +380,7 @@ export function usePostSessionPrompt(
   function dontRemindAgain() {
     muteRatingPrompts()
     setMuted(true)
-    showToast('You won’t be asked again — you can still rate from your bookings')
+    showToast('You won’t be asked again. You can still rate from your bookings')
   }
 
   async function handleRaiseClassDispute(reason: string) {

@@ -90,7 +90,7 @@ export function CoachInvitations({ embedded = false }: { embedded?: boolean } = 
                 </div>
                 {inv.message && <p className="text-sm text-ink-700 mt-2 [unicode-bidi:plaintext]">"{inv.message}"</p>}
                 {(inv.contactEmail || inv.contactPhone) && (
-                  <div className="mt-3 ps-3 border-s-2 border-border-brand-subtle text-sm space-y-1">
+                  <div className="mt-3 ps-3 border-s border-ink-100 text-sm space-y-1">
                     <p className="text-[11px] font-bold text-ink-500 uppercase tracking-[0.08em] rtl:tracking-normal">{t('coach.invitations.gymContact')}</p>
                     {inv.contactEmail && (
                       <p>

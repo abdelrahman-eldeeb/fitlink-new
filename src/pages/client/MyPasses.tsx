@@ -131,7 +131,7 @@ export function MyPasses() {
         {error && <ErrorBanner message={error} />}
         <OutstandingDebtModal open={debtDialog} onDismiss={() => setDebtDialog(false)} />
         {owes && (
-          <div role="alert" className="rounded-card border border-amber-200 bg-amber-50 px-4 py-3 mt-1">
+          <div role="alert" className="rounded-card bg-amber-50 px-4 py-3 mt-1">
             <p className="text-sm font-semibold text-ink-900">{t('client.debt.title')}</p>
             <p className="text-xs text-ink-700 mt-1">{t('client.passes.debtBlocked')}</p>
             <Link to="/client/credit" className="inline-block mt-2 text-xs font-semibold text-brand">

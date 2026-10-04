@@ -118,7 +118,7 @@ export function NotificationBell() {
                     return (
                     <div key={n.id}
                       className={`relative rounded-card px-3 py-2.5 border ${
-                        n.isRead ? 'border-ink-100' : 'border-border-brand-subtle bg-surface-tint-1'
+                        n.isRead ? 'border-ink-100' : 'border-transparent bg-surface-tint-1'
                       }`}>
                       {/* The whole card opens its target; dismiss sits above it. */}
                       {target && (
@@ -128,17 +128,17 @@ export function NotificationBell() {
                       <div className="flex justify-between items-baseline gap-3">
                         <p className="text-sm font-semibold text-ink-900">{text.title}</p>
                         <div className="flex items-center gap-2 flex-shrink-0">
-                          <span className="text-[11px] text-ink-400 whitespace-nowrap">
+                          <span className="text-[11px] text-ink-500 whitespace-nowrap">
                             {timeAgo(n.createdAt, t, fmt)}
                           </span>
                           <button onClick={() => { void clearOne(n.id).catch(() => {}) }}
                             aria-label={t('notifications.dismiss')}
-                            className="relative z-10 p-1 -m-1 text-ink-400 hover:text-red-600">
+                            className="relative z-10 p-1 -m-1 text-ink-500 hover:text-red-600">
                             <X className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
-                      <p className="text-xs text-ink-600 mt-0.5">{text.body}</p>
+                      <p className="text-xs text-ink-700 mt-0.5">{text.body}</p>
                     </div>
                     )
                   })}

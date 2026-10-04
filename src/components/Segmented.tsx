@@ -12,7 +12,7 @@ export function Segmented({ value, onChange, options }: {
         style={{ width: `calc((100% - 8px) / ${n})`, insetInlineStart: `calc(4px + (100% - 8px) / ${n} * ${i})` }} />
       {options.map(o => (
         <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}
-          className={`relative h-9 text-[13px] font-semibold rounded-full transition-colors duration-200 ${
+          className={`relative h-10 text-sm font-semibold rounded-full transition-colors duration-200 ${
             o.value === value ? 'text-on-fill' : 'text-ink-700'
           }`}>
           {o.label}

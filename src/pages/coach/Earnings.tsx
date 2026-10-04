@@ -28,7 +28,7 @@ const PERIODS: { value: ReportPeriod; labelKey: string }[] = [
 function StatCard({ label, value }: { label: string; value: string | number }) {
   return (
     <Card className="text-center py-4">
-      <p className="text-2xl font-bold text-ink-900">{value}</p>
+      <p className="text-num-m text-ink-900 tabular-nums"><bdi>{value}</bdi></p>
       <p className="text-xs text-ink-500 mt-1">{label}</p>
     </Card>
   )
@@ -78,7 +78,7 @@ export function CoachEarnings() {
           {PERIODS.map(p => (
             <button key={p.value} onClick={() => setPeriod(p.value)}
               className={`flex-1 h-11 rounded-pill text-xs font-medium border ${
-                period === p.value ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-600'
+                period === p.value ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-line text-ink-700'
               }`}>
               {t(p.labelKey)}
             </button>
@@ -88,9 +88,9 @@ export function CoachEarnings() {
         <SectionBody section={earningsSection} skeleton={<SkeletonStats tiles={2} />}>
           {earnings && (
           <>
-            <Card className="!bg-brand-fill text-on-fill">
-              <p className="text-xs font-semibold uppercase opacity-90">{t('coach.earnings.total')}</p>
-              <p className="text-3xl font-bold mt-1">{fmt.egp(earnings.totalEarnings)}</p>
+            <Card>
+              <p className="text-overline uppercase rtl:tracking-normal text-ink-500">{t('coach.earnings.total')}</p>
+              <p className="text-num-xl !text-[36px] text-ink-900 mt-1 tabular-nums break-words">{fmt.egp(earnings.totalEarnings)}</p>
             </Card>
 
             <div className="grid grid-cols-2 gap-3">
@@ -104,7 +104,7 @@ export function CoachEarnings() {
             </div>
 
             <Card>
-              <p className="font-semibold text-ink-900 mb-2">{t('coach.earnings.trend')}</p>
+              <p className="text-h3 text-ink-900 mb-2">{t('coach.earnings.trend')}</p>
               <LineChart points={earnings.trend.map(p => ({ label: fmt.trendLabel(p.label), value: p.amount }))}
                 format={v => t('common.currency.egp', { amount: v })} />
             </Card>

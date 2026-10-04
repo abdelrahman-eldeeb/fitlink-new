@@ -353,7 +353,7 @@ export function ClientEditProfile() {
                 <button type="button" onClick={() => setPickingAvatar(true)}
                   className="mt-3 text-xs font-semibold text-brand">{t('client.avatar.choose')}</button>
               )}
-              <h2 className="mt-4 text-2xl font-bold tracking-tight text-ink-900">{user?.fullName}</h2>
+              <h2 className="mt-4 text-h1 text-ink-900">{user?.fullName}</h2>
               <p className="mt-1 text-sm text-ink-700 inline-flex items-center gap-1">
                 <MapPin className="w-3.5 h-3.5 text-brand" aria-hidden />
                 {saved?.city || <button type="button" onClick={() => open('about')} className="text-brand font-medium">{t('trainee.profile.addCity')}</button>}
@@ -438,7 +438,7 @@ export function ClientEditProfile() {
         {view === 'goals' && (
           <div>
             <div className="px-5 pb-4">
-              <h2 className="text-2xl font-bold tracking-tight text-ink-900">{t('trainee.goals.heading')}</h2>
+              <h2 className="text-h1 text-ink-900">{t('trainee.goals.heading')}</h2>
               <p className="text-sm text-ink-500 mt-1 mb-5">{t('trainee.goals.sub')}</p>
               <div className="grid grid-cols-2 gap-2.5">
                 {specialties.map(s => {
@@ -500,7 +500,7 @@ export function ClientEditProfile() {
                 render={e => <CoachAvatar size={40} image={coachResults.find(c => c.id === e.id)?.photoImage} />}
                 onRemove={i => setTrainers(prev => prev.filter((_, j) => j !== i))} />
 
-              <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 mt-6 mb-2.5">{t('trainee.background.addCoach')}</p>
+              <p className="text-xs font-semibold uppercase tracking-wide rtl:tracking-normal text-ink-500 mt-6 mb-2.5">{t('trainee.background.addCoach')}</p>
               <ModeSwitch mode={coachMode} appLabel={t('client.editProfile.fitlinkCoach')}
                 onChange={m => { setCoachMode(m); setSelectedCoach(null); setCoachSearch('') }} />
 
@@ -558,7 +558,7 @@ export function ClientEditProfile() {
                 }}
                 onRemove={i => setTrainingGyms(prev => prev.filter((_, j) => j !== i))} />
 
-              <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 mt-6 mb-2.5">{t('trainee.background.addGym')}</p>
+              <p className="text-xs font-semibold uppercase tracking-wide rtl:tracking-normal text-ink-500 mt-6 mb-2.5">{t('trainee.background.addGym')}</p>
               <ModeSwitch mode={gymMode} appLabel={t('client.editProfile.fitlinkGym')}
                 onChange={m => { setGymMode(m); setSelectedGym(null); setGymSearch('') }} />
 

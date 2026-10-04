@@ -19,13 +19,13 @@ function CoachRow({ c, rank, byRevenue }: { c: TopCoachResponse; rank: number; b
   return (
     <Card className="flex items-center justify-between">
       <div className="flex items-center gap-3">
-        <span className="text-ink-400 font-bold w-5">#{rank}</span>
+        <span className="text-ink-500 font-bold w-5">#{rank}</span>
         <div>
           <p className="font-semibold text-ink-900">{c.fullName}</p>
           {c.ratingCount > 0 && (
             <div className="flex items-center gap-1 mt-0.5">
               <StarRating value={c.averageRating ?? 0} size={12} />
-              <span className="text-xs text-ink-400">({c.ratingCount})</span>
+              <span className="text-xs text-ink-500">({c.ratingCount})</span>
             </div>
           )}
         </div>
@@ -41,13 +41,13 @@ function GymRow({ g, rank, byRevenue }: { g: TopGymResponse; rank: number; byRev
   return (
     <Card className="flex items-center justify-between">
       <div className="flex items-center gap-3">
-        <span className="text-ink-400 font-bold w-5">#{rank}</span>
+        <span className="text-ink-500 font-bold w-5">#{rank}</span>
         <div>
           <p className="font-semibold text-ink-900">{g.businessName}</p>
           {g.ratingCount > 0 && (
             <div className="flex items-center gap-1 mt-0.5">
               <StarRating value={g.averageRating ?? 0} size={12} />
-              <span className="text-xs text-ink-400">({g.ratingCount})</span>
+              <span className="text-xs text-ink-500">({g.ratingCount})</span>
             </div>
           )}
         </div>
@@ -91,7 +91,7 @@ export function AdminTopPerformers() {
           {(['coaches', 'gyms'] as Tab[]).map(t => (
             <button key={t} onClick={() => setTab(t)}
               className={`flex-1 py-2 text-sm font-semibold rounded-full transition-colors ${
-                tab === t ? 'bg-brand-fill text-on-fill' : 'text-ink-600'
+                tab === t ? 'bg-brand-fill text-on-fill' : 'text-ink-700'
               }`}>
               {t.charAt(0).toUpperCase() + t.slice(1)}
             </button>

@@ -228,7 +228,7 @@ export function GymMemberships() {
                       setExpiringOnly(key === 'expiring')
                     }}
                     className={`h-9 px-3 shrink-0 whitespace-nowrap rounded-full text-sm font-semibold inline-flex items-center gap-1.5 border transition-colors ${
-                      on ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-700'}`}>
+                      on ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-line text-ink-700'}`}>
                     {label}
                     {count != null && count > 0 && (
                       <span className={`min-w-5 h-5 px-1.5 rounded-full text-[11px] font-bold inline-flex items-center justify-center tabular-nums ${
@@ -363,7 +363,7 @@ export function GymMemberships() {
                     {/* More than 1 EGP, as the server requires (owner, 2026-09-16). */}
                     <label className="block">
                       <span className="text-sm font-medium text-ink-700 mb-1.5 block">{t('coach.packages.priceEgp')}</span>
-                      <span className="flex items-center h-12 px-4 rounded-xl border border-ink-200 bg-surface focus-within:border-border-brand">
+                      <span className="flex items-center h-12 px-4 rounded-xl border border-line bg-surface focus-within:border-border-brand">
                         <span className="text-sm text-ink-500 me-2">EGP</span>
                         <input type="number" min="1.01" step="0.01" required inputMode="decimal"
                           value={price} onChange={e => setPrice(e.target.value)} placeholder="1500"

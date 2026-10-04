@@ -271,7 +271,7 @@ export function GymProfile() {
                 onClick={() => coverFileRef.current?.click()}
                 disabled={uploadingCover}
                 aria-label={t(gym.coverImage ? 'gym.profile.changeCoverAria' : 'gym.profile.addCoverAria')}
-                className="absolute top-3 end-3 h-11 px-4 rounded-pill bg-black/55 backdrop-blur-sm
+                className="absolute top-3 end-3 h-11 px-4 rounded-pill bg-black/65
                            text-white text-xs font-semibold inline-flex items-center gap-1.5
                            transition-colors hover:bg-black/70 disabled:opacity-70"
               >

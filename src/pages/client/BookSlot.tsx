@@ -96,7 +96,7 @@ export function ClientBookSlot() {
                   >
                     <span className="block leading-tight">{slot.startTime.slice(0, 5)}</span>
                     <span className={`block text-[10px] font-normal leading-tight ${
-                      selected?.id === slot.id ? 'text-on-fill' : 'text-ink-400'
+                      selected?.id === slot.id ? 'text-on-fill' : 'text-ink-500'
                     }`}>
                       {t(slot.deliveryMode === 'ONLINE' ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
                     </span>

@@ -68,7 +68,7 @@ function DocumentViewer({ title, raw, contentType, onClose }: {
         </button>
         <p className="text-sm font-semibold text-ink-900 truncate">{title}</p>
       </div>
-      <div className="flex-1 overflow-auto bg-ink-50 flex items-start justify-center">
+      <div className="flex-1 overflow-auto bg-ink-100 flex items-start justify-center">
         {!url ? (
           <p className="text-sm text-ink-500 p-8">This document could not be loaded.</p>
         ) : isImageDoc(url, contentType) ? (

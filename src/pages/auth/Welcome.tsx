@@ -28,7 +28,7 @@ const ROLE_HOME: Record<UserRole, string> = {
  *
  * The copy lives in the translation files under `welcome.slide.*`; the artwork
  * is uploaded by an admin (Admin → Sign-up Slideshow) and fetched below. A slot
- * with no photo yet falls back to its gradient, so this screen is never broken
+ * with no photo yet falls back to a flat dark panel, so this screen is never broken
  * by missing artwork.
  *
  * Each headline is one `<Trans>` string with the highlighted noun wrapped in
@@ -39,27 +39,36 @@ const ROLE_HOME: Record<UserRole, string> = {
 const SLIDES = [
   {
     slot: 'CLIENT_COACH' as HeroSlot,
-    gradient: 'linear-gradient(160deg, #0F172A 0%, #00575A 55%, #00ACB3 100%)',
+    gradient: 'var(--color-hero-panel)',
     id: 'coach',
   },
   {
     slot: 'CLIENT_GYM' as HeroSlot,
-    gradient: 'linear-gradient(160deg, #0F172A 0%, #00696E 55%, #4DDFEA 100%)',
+    gradient: 'var(--color-hero-panel)',
     id: 'gym',
   },
   {
     slot: 'COACH' as HeroSlot,
-    gradient: 'linear-gradient(160deg, #0F172A 0%, #007378 60%, #26D5E4 100%)',
+    gradient: 'var(--color-hero-panel)',
     id: 'clientBase',
   },
   {
     slot: 'GYM' as HeroSlot,
-    gradient: 'linear-gradient(160deg, #0F172A 0%, #005558 50%, #00C4CC 100%)',
+    gradient: 'var(--color-hero-panel)',
     id: 'growGym',
   },
 ]
 
 const SLIDE_MS = 5000
+
+/** Slide i's place relative to the shown one, the shortest way round the loop,
+ *  so wrapping from the last slide to the first moves forwards. */
+function loopOffset(i: number, at: number) {
+  let offset = i - at
+  if (offset > SLIDES.length / 2) offset -= SLIDES.length
+  if (offset < -SLIDES.length / 2) offset += SLIDES.length
+  return offset
+}
 
 /** Past this much horizontal travel the gesture is a swipe, not a tap. */
 const SWIPE_CLAIM_PX = 10
@@ -85,6 +94,11 @@ export function Welcome() {
   const drag = useRef<{ id: number; x: number; y: number; claimed: boolean } | null>(null)
 
   const rtl = directionOf(i18n.language) === 'rtl'
+
+  // The index the strip was last drawn at, so a render can tell which slides
+  // are merely gliding to a neighbouring spot and which are wrapping round.
+  const shownIndex = useRef(index)
+  useEffect(() => { shownIndex.current = index }, [index])
 
   const step = useCallback(
     (delta: number) => setIndex(i => (i + delta + SLIDES.length) % SLIDES.length),
@@ -130,7 +144,7 @@ export function Welcome() {
   }
 
   useEffect(() => {
-    // Quietly optional: no artwork just means the gradients show, which is a
+    // Quietly optional: no artwork just means the dark panel shows, which is a
     // complete design rather than a broken one.
     heroSlidesApi.list()
       .then(slides => setImages(Object.fromEntries(
@@ -182,12 +196,14 @@ export function Welcome() {
           Releasing a swipe just changes `index`, and the transform transition
           carries each slide the rest of the way from wherever it was let go. */}
       {SLIDES.map((s, i) => {
-        // Shortest way round the loop, so wrapping from the last slide to the
-        // first slides forwards instead of rewinding through the middle.
-        let offset = i - index
-        if (offset > SLIDES.length / 2) offset -= SLIDES.length
-        if (offset < -SLIDES.length / 2) offset += SLIDES.length
+        let offset = loopOffset(i, index)
+        const before = loopOffset(i, shownIndex.current)
         const adjacent = Math.abs(offset) <= 1
+        // Only a slide that is a neighbour both before and after the change
+        // glides. One that wraps round the loop (slide 1 moving from far left
+        // to the right edge as slide 4 comes in) would otherwise sweep across
+        // the screen; it jumps instead, while it's off-screen anyway.
+        const glide = !dragging && adjacent && Math.abs(before) <= 1 && Math.abs(offset - before) <= 1
         // translateX is physical, so Arabic has to be flipped by hand: later
         // slides queue up on the left the way the dots do.
         if (rtl) offset = -offset
@@ -195,7 +211,7 @@ export function Welcome() {
           <div
             key={s.id}
             aria-hidden={i !== index}
-            className={dragging ? 'absolute inset-0' : 'absolute inset-0 transition-all duration-700 ease-out'}
+            className={glide ? 'absolute inset-0 transition-transform duration-700 ease-out' : 'absolute inset-0'}
             style={{
               background: s.gradient,
               transform: `translateX(calc(${offset * 100}% + ${dragDx}px))`,
@@ -248,7 +264,7 @@ export function Welcome() {
           ))}
         </div>
 
-        <h1 className="mt-4 mb-6 text-[34px] leading-[1.12] font-extrabold text-white tracking-tight">
+        <h1 className="mt-4 mb-6 text-[34px] leading-[1.12] font-bold text-white tracking-tight rtl:tracking-normal">
           <Trans
             i18nKey={`welcome.slide.${slide.id}.headline`}
             components={{ 1: <span className="text-teal-300" /> }}
@@ -474,7 +490,7 @@ function RolePicker({
         <button
           onClick={onBack}
           disabled={!!chosen}
-          className="h-11 px-7 rounded-pill bg-black/55 backdrop-blur-sm text-sm font-semibold
+          className="h-11 px-7 rounded-pill bg-black/65 text-sm font-semibold
                      text-white active:scale-[0.98] transition-transform"
         >
           {t('common.back')}

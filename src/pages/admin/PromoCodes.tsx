@@ -74,7 +74,7 @@ function AudiencePicker({ type, label, picked, onChange, multiple }: {
               {p.name}
               <button type="button" aria-label={`Remove ${p.name}`}
                 onClick={() => onChange(picked.filter(x => x.id !== p.id))}
-                className="text-ink-400 hover:text-ink-600">
+                className="text-ink-500 hover:text-ink-700">
                 <X className="w-3 h-3" />
               </button>
             </span>
@@ -85,7 +85,7 @@ function AudiencePicker({ type, label, picked, onChange, multiple }: {
         placeholder="Search by name or email"
         hint={q.trim().length >= 2 && !searching && results.length === 0 ? 'No matches.' : undefined} />
       {results.length > 0 && (
-        <ul className="mt-1 rounded-xl border border-ink-200 divide-y divide-ink-100 max-h-56 overflow-y-auto">
+        <ul className="mt-1 rounded-xl border border-line divide-y divide-ink-100 max-h-56 overflow-y-auto">
           {results.map(o => (
             <li key={o.id}>
               <button type="button" onClick={() => pick(o)} disabled={pickedIds.has(o.id)}
@@ -294,7 +294,7 @@ export function AdminPromoCodes() {
                         {audienceLabel(c)}
                       </p>
                       {c.expiresAt && (
-                        <p className="text-xs text-ink-400 mt-0.5">
+                        <p className="text-xs text-ink-500 mt-0.5">
                           Expires {new Date(c.expiresAt).toLocaleDateString()}
                         </p>
                       )}
@@ -304,7 +304,7 @@ export function AdminPromoCodes() {
                             <input type="number" min={1} step={1} value={limitDraft}
                               aria-label={`Uses per client for ${c.code}`}
                               onChange={e => setLimitDraft(e.target.value)}
-                              className="w-16 rounded-lg border border-ink-200 px-2 py-1 text-xs" />
+                              className="w-16 rounded-lg border border-line px-2 py-1 text-xs" />
                           )}
                           <label className="flex items-center gap-1 text-xs text-ink-700">
                             <input type="checkbox" checked={limitDraftUnlimited}
@@ -352,7 +352,7 @@ export function AdminPromoCodes() {
                   </button>
                   {expandedId === c.id && (
                     stats[c.id] ? (
-                      <div className="flex justify-between text-xs text-ink-600 mt-2">
+                      <div className="flex justify-between text-xs text-ink-700 mt-2">
                         <span>
                           {stats[c.id].redemptionCount} redemptions
                           {stats[c.id].usesReturned > 0 && ` (+${stats[c.id].usesReturned} given back on cancellation)`}
@@ -360,7 +360,7 @@ export function AdminPromoCodes() {
                         <span>EGP {Number(stats[c.id].totalDiscountGiven).toFixed(2)} total discount given</span>
                       </div>
                     ) : (
-                      <p className="text-xs text-ink-400 mt-2">Loading…</p>
+                      <p className="text-xs text-ink-500 mt-2">Loading…</p>
                     )
                   )}
                 </Card>

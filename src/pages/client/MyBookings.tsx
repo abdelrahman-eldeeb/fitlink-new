@@ -5,6 +5,7 @@ import { CalendarDays, Check, Clock, Dumbbell, MapPin, Monitor, Tag, User, Users
 import { Link, useSearchParams } from 'react-router-dom'
 import { ClientWaitlist } from './Waitlist'
 import { TopHeader } from '../../components/TopHeader'
+import { SetTable } from '../../components/SetTable'
 import { Dialog } from '../../components/Dialog'
 import { BookingCard, BookingCardHeader, CardAction, CardActions, DetailRow } from '../../components/BookingCard'
 import { RefundIssuedText } from '../../components/RefundIssuedText'
@@ -339,7 +340,7 @@ export function ClientMyBookings() {
               className={`flex-1 h-11 rounded-pill text-xs font-medium border transition-colors ${
                 statusTab === s
                   ? 'bg-brand-fill text-on-fill border-border-brand'
-                  : 'border-ink-200 text-ink-600'
+                  : 'border-line text-ink-700'
               }`}>
               {t(`bookings.tab.${s}`)}
             </button>
@@ -385,7 +386,7 @@ export function ClientMyBookings() {
                           {fmt.date(b.scheduledStart, { weekday: 'short', month: 'short', day: 'numeric' })}
                         </p>
                         <p className="text-sm text-ink-500 mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                          <span>
+                          <span className="tabular-nums">
                             {fmt.time(b.scheduledStart, { hour: '2-digit', minute: '2-digit' })}
                             {' – '}
                             {fmt.time(b.scheduledEnd, { hour: '2-digit', minute: '2-digit' })}
@@ -415,7 +416,7 @@ export function ClientMyBookings() {
                           door — "EGP 0.00" would read as a free session. */}
                       {(b.clientPackageId != null || b.clientMembershipId != null || Number(b.price) > 0) && (
                         <DetailRow icon={<Tag className="w-5 h-5" />}>
-                          <p className="text-sm font-semibold text-brand">
+                          <p className="text-sm font-semibold text-ink-900 tabular-nums">
                             {b.clientPackageId != null ? t('client.myBookings.includedInPackage')
                               : b.clientMembershipId != null ? t('client.myBookings.includedInMembership')
                               : fmt.egp(Number(b.price))}
@@ -440,16 +441,9 @@ export function ClientMyBookings() {
                         ) : (
                           <div className="space-y-2">
                             {planByBooking[b.id]!.notes && (
-                              <p className="text-xs text-ink-500">{planByBooking[b.id]!.notes}</p>
+                              <p className="text-sm text-ink-700 rounded-input bg-surface-tint-1 px-3 py-2.5 whitespace-pre-line" dir="auto">{planByBooking[b.id]!.notes}</p>
                             )}
-                            {planByBooking[b.id]!.exercises.map((ex, i) => (
-                              <div key={i} className="flex justify-between text-sm border-t border-ink-100 pt-2 first:border-0 first:pt-0">
-                                <span className="text-ink-900 font-medium">{ex.name}</span>
-                                <span className="text-ink-500">
-                                  {ex.sets ?? '-'}×{ex.reps ?? '-'} · {ex.restSeconds ?? 0}s rest
-                                </span>
-                              </div>
-                            ))}
+                            <SetTable rows={planByBooking[b.id]!.exercises} show={['sets', 'reps', 'rest']} />
                           </div>
                         )}
                       </div>
@@ -458,8 +452,8 @@ export function ClientMyBookings() {
                     {dispute?.resolvedAt && (
                       <div className={`mt-2 rounded-xl p-3 text-xs ${
                         dispute.refundIssued
-                          ? 'bg-surface-tint-1 border border-border-brand-subtle'
-                          : 'bg-amber-50 border border-amber-100'
+                          ? 'bg-surface-tint-1'
+                          : 'bg-amber-50'
                       }`}>
                         <p className={`font-semibold inline-flex items-center gap-1 ${
                           dispute.refundIssued ? 'text-brand' : 'text-amber-700'
@@ -535,7 +529,7 @@ export function ClientMyBookings() {
                         that simply hasn't been finalised. */}
                     {bookingReschedules[b.id] && (
                       <p className="text-xs text-ink-500 mt-2 inline-flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 flex-shrink-0 text-ink-400" />
+                        <Clock className="w-3.5 h-3.5 flex-shrink-0 text-ink-500" />
                         {t('client.myBookings.awaitingCoachReschedule')}
                       </p>
                     )}
@@ -603,8 +597,8 @@ export function ClientMyBookings() {
                     {classDispute?.resolvedAt && (
                       <div className={`mt-2 rounded-xl p-3 text-xs ${
                         classDispute.refundIssued
-                          ? 'bg-surface-tint-1 border border-border-brand-subtle'
-                          : 'bg-amber-50 border border-amber-100'
+                          ? 'bg-surface-tint-1'
+                          : 'bg-amber-50'
                       }`}>
                         <p className={`font-semibold inline-flex items-center gap-1 ${classDispute.refundIssued ? 'text-brand' : 'text-amber-700'}`}>
                           {classDispute.refundIssued
@@ -693,13 +687,13 @@ export function ClientMyBookings() {
       {cancelBookingId !== null && (
         <Dialog alert label={t('client.myBookings.cancelBookingTitle')} onClose={() => setCancelBookingId(null)}
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
-          <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
+          <div className="bg-surface rounded-panel w-full max-w-sm p-6 shadow-card-md fl-pop">
             <p className="font-bold text-ink-900 mb-2">{t('client.myBookings.cancelBookingTitle')}</p>
             <p className="text-sm text-ink-500 mb-3">{t('client.myBookings.cannotUndo')}</p>
             {(() => {
               const b = bookings.find(x => x.id === cancelBookingId)
               return b && isWithinPenaltyWindow(b.scheduledStart) ? (
-                <div className="bg-amber-50 border border-amber-100 text-amber-700 text-xs
+                <div className="bg-amber-50 text-amber-700 text-xs
                                 rounded-xl px-4 py-3 mb-3">
                   {t('client.myBookings.penaltyWarning')}
                 </div>
@@ -720,13 +714,13 @@ export function ClientMyBookings() {
       {cancelClassReg && (
         <Dialog alert label={t('client.myBookings.cancelClassTitle')} onClose={() => setCancelClassReg(null)}
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
-          <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
+          <div className="bg-surface rounded-panel w-full max-w-sm p-6 shadow-card-md fl-pop">
             <p className="font-bold text-ink-900 mb-1">{t('client.myBookings.cancelClassTitle')}</p>
             <p className="text-sm text-ink-500 mb-3">
               {cancelClassReg.className} · {cancelClassReg.startTime} – {cancelClassReg.endTime}
             </p>
             {isWithinPenaltyWindow(classStart(cancelClassReg)) && (
-              <div className="bg-amber-50 border border-amber-100 text-amber-700 text-xs
+              <div className="bg-amber-50 text-amber-700 text-xs
                               rounded-xl px-4 py-3 mb-3">
                 {t('client.myBookings.penaltyWarning')}
               </div>

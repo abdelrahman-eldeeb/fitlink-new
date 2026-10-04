@@ -41,7 +41,7 @@ export function PromptModal({ open, title, label, inputType = 'text', onCancel, 
       onClose={onCancel}
       className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-6"
     >
-      <div className="bg-surface rounded-card w-full max-w-sm p-5">
+      <div className="bg-surface rounded-panel w-full max-w-sm p-6 fl-pop">
         <p className="font-semibold text-ink-900 mb-3">{title}</p>
         <TextField
           label={label}

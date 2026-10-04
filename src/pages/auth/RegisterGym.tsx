@@ -119,7 +119,7 @@ export function RegisterGym() {
       <TopHeader title={t('auth.register.gym.title')} subtitle={t('auth.register.gym.subtitle')} />
       {error && <ErrorBanner message={error} />}
       <form onSubmit={handleSubmit} className="px-5 pt-2 space-y-4 pb-10">
-        <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide">{t('auth.register.gym.managerDetails')}</p>
+        <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide rtl:tracking-normal">{t('auth.register.gym.managerDetails')}</p>
         <TextField label={t('auth.field.managerFullName')} required value={fullName} onChange={(e) => setFullName(e.target.value)} />
         <TextField label={t('auth.field.email')} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <TextField label={t('auth.field.phone')} required value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} />
@@ -130,7 +130,7 @@ export function RegisterGym() {
           <option value="female">{t('gender.female')}</option>
         </SelectField>
 
-        <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide pt-2">{t('auth.register.gym.businessDetails')}</p>
+        <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide rtl:tracking-normal pt-2">{t('auth.register.gym.businessDetails')}</p>
         <TextField label={t('auth.field.businessName')} required value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
         <TextField
           label={t('auth.field.registrationNumber')}
@@ -139,7 +139,7 @@ export function RegisterGym() {
         />
         <p className="text-xs text-ink-500 -mt-2">{t('auth.register.gym.regNumberHint')}</p>
 
-        <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide pt-2">{t('auth.register.gym.address')}</p>
+        <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide rtl:tracking-normal pt-2">{t('auth.register.gym.address')}</p>
         <TextField label={t('auth.field.buildingNumber')} required value={buildingNumber} onChange={(e) => setBuildingNumber(e.target.value)} />
         <TextField label={t('auth.field.streetName')} required value={streetName} onChange={(e) => setStreetName(e.target.value)} />
         <TextField label={t('auth.field.area')} required value={area} onChange={(e) => setArea(e.target.value)} />
@@ -162,7 +162,7 @@ export function RegisterGym() {
         {/* Optional: the gym's pin on Explore's map; can be set from the profile later. */}
         <SignupPinField value={pin} onChange={setPin} hint={t('location.gymHint')} />
 
-        <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide pt-2">{t('auth.register.gym.accountSecurity')}</p>
+        <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide rtl:tracking-normal pt-2">{t('auth.register.gym.accountSecurity')}</p>
         {/* Google is the credential on a Google signup — see RegisterClient. */}
         {!googleSignup && (
           <PasswordField label={t('auth.field.password')} required value={password} onChange={setPassword} />

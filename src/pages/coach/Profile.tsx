@@ -26,7 +26,7 @@ import { CertModal } from '../../components/CertModal'
 import { portfolioApi } from '../../api/portfolio'
 import { penaltyApi } from '../../api/penalty'
 import { PenaltyChargesList } from '../../components/PenaltyChargesList'
-import { NavRow, SectionLabel } from '../../components/CoachUI'
+import { MetricStrip, NavRow, SectionLabel } from '../../components/CoachUI'
 import { LocationPicker } from '../../components/map/LocationPicker'
 import { TrainingHistoryEditor } from '../../components/TrainingHistoryEditor'
 import { SkeletonList } from '../../components/Skeleton'
@@ -493,7 +493,7 @@ export function CoachProfile() {
                 aria-label={t('coach.profile.editProfile')}
                 className="flex-1 min-w-0 flex items-center gap-2 text-start active:opacity-70">
                 <span className="flex-1 min-w-0">
-                  <span className="block text-lg font-bold text-ink-900 leading-tight break-words">{user?.fullName}</span>
+                  <span className="block text-h2 text-ink-900 break-words">{user?.fullName}</span>
                   {profile.city && (
                     <span className="text-sm text-ink-500 mt-1 inline-flex items-center gap-1">
                       <MapPin className="w-3.5 h-3.5 text-brand shrink-0" aria-hidden /> {profile.city}
@@ -501,9 +501,16 @@ export function CoachProfile() {
                   )}
                 </span>
                 <StatusBadge status={profile.approvalStatus} />
-                <ChevronRight className="w-4 h-4 text-ink-400 rtl-mirror shrink-0" aria-hidden />
+                <ChevronRight className="w-4 h-4 text-ink-500 rtl-mirror shrink-0" aria-hidden />
               </button>
             </div>
+
+            {/* How clients see you, in three figures (all already on the profile). */}
+            <MetricStrip className="mt-5 py-4 border-y border-ink-100" items={[
+              { label: t('client.coachDetail.ratingLabel'), value: profile.ratingCount > 0 ? (profile.averageRating ?? 0).toFixed(1) : '–' },
+              { label: t('client.coachDetail.ratingsCount'), value: String(profile.ratingCount) },
+              { label: t('client.coachDetail.yearsCoaching'), value: profile.experienceYears != null ? String(profile.experienceYears) : '–' },
+            ]} />
 
             <section className="mt-5">
               <GroupLabel>{t('coachUi.section.coaching')}</GroupLabel>
@@ -549,7 +556,7 @@ export function CoachProfile() {
                   <button key={label} type="button" role="radio" aria-checked={on}
                     onClick={() => handleSetBlockJobOffers(value)} disabled={savingJobOffers}
                     className={`flex-1 py-3.5 px-3 rounded-2xl border text-sm font-semibold text-center transition-colors disabled:opacity-60 ${
-                      on ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-900'
+                      on ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-line text-ink-900'
                     }`}>
                     {t(`coach.profile.${label}`)}
                     <span className="block text-xs font-normal text-ink-500 mt-0.5">{t(`coach.profile.${hint}`)}</span>
@@ -716,7 +723,7 @@ export function CoachProfile() {
                     className={`min-h-[64px] flex items-center gap-2.5 px-2.5 py-2 rounded-2xl border text-start transition-colors ${
                       on
                         ? 'border-border-brand bg-surface-tint-1 text-brand'
-                        : 'border-ink-200 bg-surface text-ink-900'
+                        : 'border-line bg-surface text-ink-900'
                     }`}
                   >
                     <span aria-hidden className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center text-brand ${
@@ -778,7 +785,7 @@ export function CoachProfile() {
                               <button onClick={() => setViewingCert(cert)} className="py-2 -my-2 text-brand">
                                 {t('common.view')}
                               </button>
-                              <span aria-hidden className="w-px h-4 bg-ink-200 mx-4" />
+                              <span aria-hidden className="w-px h-4 bg-line mx-4" />
                             </>
                           )}
                           <button onClick={() => handleDeleteCert(cert.id)} className="py-2 -my-2 text-red-600">
@@ -804,7 +811,7 @@ export function CoachProfile() {
                   placeholder={t('coachUi.certs.titlePlaceholder')}
                   value={certTitle}
                   onChange={e => setCertTitle(e.target.value)}
-                  className="w-full h-12 px-4 rounded-xl border border-ink-200 bg-surface text-base text-ink-900
+                  className="w-full h-12 px-4 rounded-xl border border-line bg-surface text-base text-ink-900
                              placeholder:text-ink-500 outline-none focus:border-border-brand"
                 />
               </label>
@@ -819,7 +826,7 @@ export function CoachProfile() {
                       className={`flex-1 min-h-[44px] px-2 rounded-full text-[13px] font-semibold border transition-colors ${
                         certKind === k
                           ? 'bg-brand-fill text-on-fill border-transparent'
-                          : 'border-ink-200 text-ink-900'
+                          : 'border-line text-ink-900'
                       }`}>
                       {t(`coach.profile.certKind.${k}`)}
                     </button>
@@ -859,7 +866,7 @@ export function CoachProfile() {
                   placeholder={t('coachUi.portfolio.captionPlaceholder')}
                   value={photoCaption}
                   onChange={e => setPhotoCaption(e.target.value)}
-                  className="w-full h-12 px-4 rounded-xl border border-ink-200 bg-surface text-base text-ink-900
+                  className="w-full h-12 px-4 rounded-xl border border-line bg-surface text-base text-ink-900
                              placeholder:text-ink-500 outline-none focus:border-border-brand"
                 />
               </label>
@@ -939,7 +946,7 @@ function FilePick({ inputRef, accept, label, fileName, onPick, bare = false }: {
 }) {
   const { t } = useTranslation()
   return (
-    <label className={`flex items-center gap-3 cursor-pointer ${bare ? '' : 'h-14 px-2 rounded-xl border border-ink-200 bg-surface'}`}>
+    <label className={`flex items-center gap-3 cursor-pointer ${bare ? '' : 'h-14 px-2 rounded-xl border border-line bg-surface'}`}>
       <input ref={inputRef} type="file" accept={accept} aria-label={label} className="sr-only"
         onChange={e => onPick(e.target.files?.[0] ?? null)} />
       <span className="h-10 px-4 rounded-xl bg-ink-100 text-sm font-semibold text-ink-900 inline-flex items-center shrink-0">

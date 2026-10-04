@@ -56,7 +56,7 @@ export function PackageVisitsToComplete({ coachProfileId }: { coachProfileId: nu
                 {fmt.date(v.attendedAt, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
               </span>
             </div>
-            <p className="text-xs text-ink-600">{v.packageName}</p>
+            <p className="text-xs text-ink-700">{v.packageName}</p>
             <div className="grid grid-cols-2 gap-2 mt-2">
               <Button className="h-9 !text-xs" disabled={busy}
                 onClick={() => setConfirming({ visit: v, action: 'complete' })}>

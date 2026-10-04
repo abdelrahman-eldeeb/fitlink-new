@@ -57,7 +57,7 @@ export function CoachBrowseClients() {
 
         {showRefine && (
           <Card className="mb-4">
-            <p className="text-xs font-medium text-ink-600 mb-1">{t('auth.field.gender')}</p>
+            <p className="text-xs font-medium text-ink-700 mb-1">{t('auth.field.gender')}</p>
             <div className="flex gap-2">
               <button onClick={() => setGender(null)}
                 className={`px-3 py-1.5 rounded-pill text-xs font-medium border ${

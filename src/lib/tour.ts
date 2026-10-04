@@ -34,7 +34,7 @@ export function panoramaProblem(width: number, height: number): string | null {
   const dims = `${width} × ${height}`
   if (!(ratio >= PANORAMA.minRatio && ratio <= PANORAMA.maxRatio)) {
     return `That image is ${dims} (${ratio.toFixed(2)}:1). A 360° panorama has to be `
-      + `equirectangular — exactly twice as wide as it is tall. Try ${PANORAMA.ideal}.`
+      + `equirectangular: exactly twice as wide as it is tall. Try ${PANORAMA.ideal}.`
   }
   if (width < PANORAMA.minWidth) {
     return `That panorama is ${dims}, too small to look sharp once wrapped around the `

@@ -601,7 +601,7 @@ function PayoutHistory({ paymentId, membershipId, compact }: {
               </p>
               {e.reason && <p className="text-ink-700 mt-0.5">“{e.reason}”</p>}
               {e.failureReason && <p className="text-red-700 mt-0.5">Failed: {e.failureReason}</p>}
-              <p className="text-ink-400 mt-0.5">
+              <p className="text-ink-500 mt-0.5">
                 {shortTime(e.createdAt)}{e.adminUserId ? ` · admin #${e.adminUserId}` : ''}
                 {e.payoutReference ? ` · ${e.payoutReference}` : ''}
               </p>

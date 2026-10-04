@@ -71,7 +71,7 @@ export function AdminClassIssues() {
                   })}
                 </p>
                 <p className="text-sm text-ink-700">"{i.reason}"</p>
-                <p className="text-xs text-ink-400 mt-1">
+                <p className="text-xs text-ink-500 mt-1">
                   Flagged {new Date(i.createdAt).toLocaleDateString()}
                 </p>
                 <Button className="w-full h-11 text-sm mt-3" disabled={busyId === i.id}

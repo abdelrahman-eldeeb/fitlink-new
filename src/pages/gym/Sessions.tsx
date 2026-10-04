@@ -124,7 +124,7 @@ function CoachSessionsPanel({
         </section>
 
         <div>
-          <h2 className="text-[17px] font-bold text-ink-900 mb-2">{t('coach.availability.upcomingSlots')}</h2>
+          <h2 className="text-h2 text-ink-900 mb-2">{t('coach.availability.upcomingSlots')}</h2>
           {slotDays.length > 0 && (
             <div className="mb-3">
               <DayFilter value={dayFilter} onChange={setDayFilter} days={slotDays} />

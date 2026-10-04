@@ -317,7 +317,7 @@ export function CoachDietPlans() {
               className={`flex-1 h-11 rounded-pill text-xs font-medium border transition-colors ${
                 tab === v
                   ? 'bg-brand-fill text-on-fill border-border-brand'
-                  : 'border-ink-200 text-ink-600'
+                  : 'border-line text-ink-700'
               }`}>
               {t(`coach.diet.tab.${v}`)}
               {v === 'requests' && pending.length > 0 ? ` (${pending.length})` : ''}
@@ -339,7 +339,7 @@ export function CoachDietPlans() {
                     <Badge tone="amber">{dayLabel(req.planDate)}</Badge>
                   </div>
                   <p className="text-sm text-ink-500 mt-0.5">{req.packageName}</p>
-                  {req.note && <p className="text-sm text-ink-600 mt-1.5">{req.note}</p>}
+                  {req.note && <p className="text-sm text-ink-700 mt-1.5">{req.note}</p>}
                   <div className="flex gap-2 mt-3">
                     <Button className="h-10 px-4" onClick={() => openForRequest(req)}>
                       {t('coach.diet.writePlan')}
@@ -477,7 +477,7 @@ export function CoachDietPlans() {
             </button>
 
             {formError && (
-              <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mt-3">
+              <div className="bg-red-50 text-red-700 text-xs rounded-xl px-4 py-3 mt-3">
                 {formError}
               </div>
             )}
@@ -519,7 +519,7 @@ export function CoachDietPlans() {
             </div>
 
             {templateError && (
-              <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mt-3">
+              <div className="bg-red-50 text-red-700 text-xs rounded-xl px-4 py-3 mt-3">
                 {templateError}
               </div>
             )}

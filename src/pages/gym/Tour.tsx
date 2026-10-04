@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Globe } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { EmptyState } from '../../components/EmptyState'
@@ -57,7 +58,7 @@ export function GymTour() {
       <div className="px-5 space-y-3 pb-8">
         <SectionBody section={tourSection} skeleton={<SkeletonMedia />}>
           {!tour || tour.areas.length === 0 ? (
-            <EmptyState icon="🌐" title={t('gym.tour.empty')} description={t('gym.tour.emptyHint')} />
+            <EmptyState icon={<Globe className="w-6 h-6 text-brand" />} title={t('gym.tour.empty')} description={t('gym.tour.emptyHint')} />
           ) : (
             <>
               <p className={`text-xs font-medium ${tour.status === 'PUBLISHED' ? 'text-brand' : 'text-ink-500'}`}>
@@ -72,7 +73,7 @@ export function GymTour() {
                 className="w-full h-[60vh] rounded-card overflow-hidden" />
               <TourAreaStrip areas={tour.areas} currentId={shownId} onSelect={setAreaId}
                 label={t('client.gymTour.areas')} />
-              <p className="text-xs text-ink-400 text-center">
+              <p className="text-xs text-ink-500 text-center">
                 {current && current.links.length > 0 ? t('client.gymTour.hint') : t('client.gymTour.hintNoLinks')}
               </p>
               <Card>

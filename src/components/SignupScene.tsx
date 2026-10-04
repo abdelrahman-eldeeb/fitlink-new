@@ -59,7 +59,7 @@ export function SignupScene({ role, children }: { role: JoinRole; children: Reac
       <div style={{ height: '28vh' }} />
 
       <div
-        className="relative min-h-[72vh] rounded-t-[28px] shadow-card-md
+        className="relative min-h-[72vh] rounded-t-sheet shadow-card-md
                    transition-transform duration-500 ease-out motion-reduce:transition-none"
         style={{
           background: 'color-mix(in srgb, var(--color-surface) 88%, transparent)',

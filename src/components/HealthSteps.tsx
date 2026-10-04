@@ -203,7 +203,7 @@ function Connected({ health, status }: {
       {today && (
         <div className="bg-surface-tint-1 rounded-card p-4">
           <p className="text-xs font-medium text-ink-700">{t('client.healthSteps.todaysSteps')}</p>
-          <p className="text-3xl font-bold text-brand mt-1 tabular-nums">{fmt.count(today.steps)}</p>
+          <p className="text-num-xl text-ink-900 mt-1 tabular-nums">{fmt.count(today.steps)}</p>
           {!today.recorded && (
             <p className="text-xs text-ink-700 mt-1">
               {t('client.healthSteps.nothingRecorded')}

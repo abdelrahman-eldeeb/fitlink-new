@@ -81,7 +81,7 @@ export function CoachBookingsList({ coachProfileId }: { coachProfileId: number }
             className={`flex-1 h-10 rounded-pill text-xs font-medium border transition-colors ${
               statusTab === s
                 ? 'bg-brand-fill text-on-fill border-border-brand'
-                : 'border-ink-200 text-ink-600'
+                : 'border-line text-ink-700'
             }`}>
             {t(`bookings.tab.${s}`)}
           </button>

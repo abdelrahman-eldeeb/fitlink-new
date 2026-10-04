@@ -159,16 +159,16 @@ export function CoachHome() {
       <header className="px-5 mt-5 flex items-end gap-4">
         <div className="flex-1 min-w-0">
           <p className="text-sm text-ink-500">{t('coach.home.welcomeShort')}</p>
-          <h1 className="text-[30px] leading-[1.1] font-bold tracking-tight text-ink-900 truncate">{firstName}</h1>
+          <h1 className="text-display text-ink-900 truncate">{firstName}</h1>
           <p className="text-sm text-ink-500 mt-1.5">{t('coach.home.todayLine')}</p>
         </div>
         {profile?.photoImage && (
-          <img src={profile.photoImage} alt="" className="w-[68px] h-[68px] rounded-[20px] object-cover shrink-0 fl-fade-in" />
+          <img src={profile.photoImage} alt="" className="w-[68px] h-[68px] rounded-panel object-cover shrink-0 fl-fade-in" />
         )}
       </header>
 
       {!profileSection.loading && profile && profile.approvalStatus !== 'APPROVED' && (
-        <div className="mx-5 mt-4 border-s-[3px] border-amber-500 ps-3 py-1">
+        <div className="mx-5 mt-4 rounded-input bg-amber-50 px-3.5 py-3">
           <p className="text-sm font-semibold text-amber-700">
             {t(profile.approvalStatus === 'PENDING' ? 'coach.home.awaitingApproval' : 'coach.home.applicationRejected')}
           </p>
@@ -186,7 +186,7 @@ export function CoachHome() {
           the screen, so it reads as the primary action at a glance. */}
       <div className="px-5 mt-5">
         <Link to="/coach/scan"
-          className="flex items-center gap-4 rounded-[20px] bg-brand-fill text-on-fill px-4 py-4 active:opacity-90 transition-opacity">
+          className="flex items-center gap-4 rounded-panel bg-brand-fill text-on-fill px-4 py-4 active:opacity-90 transition-opacity">
           <span className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0" aria-hidden>
             <QrCode className="w-6 h-6" />
           </span>
@@ -204,7 +204,7 @@ export function CoachHome() {
       {/* Today — three numbers on the page, not in a box. */}
       <section className="px-5 mt-7" aria-labelledby="today-h">
         <div className="flex items-baseline justify-between">
-          <h2 id="today-h" className="text-[17px] font-bold text-ink-900">{t('coach.home.todaysOverview')}</h2>
+          <h2 id="today-h" className="text-h2 text-ink-900">{t('coach.home.todaysOverview')}</h2>
           <p className="text-xs font-medium text-ink-500">{fmt.date(new Date(), { weekday: 'short', day: 'numeric', month: 'short' })}</p>
         </div>
         <dl className="mt-3 grid grid-cols-3 divide-x divide-ink-100 rtl:divide-x-reverse">
@@ -213,7 +213,7 @@ export function CoachHome() {
           <TodayStat label={t('coach.home.stat.clients')} loading={bookingsSection.loading}
             value={String(clientsToday)} />
           <TodayStat label={t('coach.home.stat.revenue')} loading={todaySection.loading}
-            value={todaySection.data ? fmt.egpWhole(Number(todaySection.data.totalEarnings)) : '—'} small />
+            value={todaySection.data ? fmt.egpWhole(Number(todaySection.data.totalEarnings)) : '–'} small />
         </dl>
 
         {/* What needs doing, each line a link to where it gets done. Rows with
@@ -228,7 +228,7 @@ export function CoachHome() {
         </div>
 
         {dayIsClear && (
-          <div className="mt-4 rounded-[20px] bg-ink-100 px-5 py-5 fl-fade-in">
+          <div className="mt-4 rounded-panel bg-ink-100 px-5 py-5 fl-fade-in">
             <p className="font-bold text-ink-900">{t('coach.home.overview.noSessionsToday')}</p>
             <p className="text-sm text-ink-500 mt-0.5">{t('coach.home.clearBody')}</p>
             <Link to="/coach/availability" state={{ view: 'upcoming' }}
@@ -242,17 +242,17 @@ export function CoachHome() {
       {/* Revenue — the total and the ring. The breakdown is behind a tap. */}
       <section className="px-5 mt-8" aria-labelledby="revenue-h">
         <div className="flex items-center justify-between">
-          <h2 id="revenue-h" className="text-[17px] font-bold text-ink-900">{t('nav.revenue')}</h2>
+          <h2 id="revenue-h" className="text-h2 text-ink-900">{t('nav.revenue')}</h2>
           <PeriodSelect value={period} onChange={setPeriod} />
         </div>
-        <SectionBody section={earningsSection} skeleton={<Skeleton className="mt-4 h-[132px] w-full rounded-[20px]" />}>
+        <SectionBody section={earningsSection} skeleton={<Skeleton className="mt-4 h-[132px] w-full rounded-panel" />}>
           {earnings && (
             <button type="button" onClick={() => setRevenueOpen(true)}
               aria-label={t('coach.revenue.open')}
               className="mt-3 w-full flex items-center gap-4 text-start active:opacity-80 transition-opacity">
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-medium text-ink-500">{t(`period.label.${period}`)}</p>
-                <p className="text-[26px] leading-tight font-bold tracking-tight text-ink-900 tabular-nums mt-0.5 break-words">
+                <p className="text-num-l text-ink-900 tabular-nums mt-1 break-words">
                   <bdi>{fmt.egp(Number(earnings.totalEarnings))}</bdi>
                 </p>
                 <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand">
@@ -260,7 +260,7 @@ export function CoachHome() {
                 </p>
               </div>
               <RevenueDonut size={116} stroke={13} segments={revenueParts(earnings, independent).map(p => p.amount)}>
-                <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wide">EGP</span>
+                <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wide rtl:tracking-normal">EGP</span>
                 <span className="text-lg font-bold text-ink-900 tabular-nums leading-tight">
                   {compact(Number(earnings.totalEarnings))}
                 </span>
@@ -273,10 +273,10 @@ export function CoachHome() {
       {/* US-16b — pending package cancellation decisions */}
       {pendingCancellations.length > 0 && (
         <section className="px-5 mt-8">
-          <h2 className="text-[17px] font-bold text-ink-900">{t('coach.home.cancellationsTitle')}</h2>
+          <h2 className="text-h2 text-ink-900">{t('coach.home.cancellationsTitle')}</h2>
           <div className="mt-3 divide-y divide-ink-100">
             {pendingCancellations.map(d => (
-              <div key={d.id} className="py-3 border-s-[3px] border-amber-500 ps-3">
+              <div key={d.id} className="py-3">
                 <p className="text-sm font-semibold text-ink-900">{d.clientName}</p>
                 <p className="text-xs text-ink-500 mt-0.5">{t('coach.home.cancellationBody')}</p>
                 <div className="flex gap-2 mt-3">
@@ -298,7 +298,7 @@ export function CoachHome() {
       {/* Next Up — a short agenda: time on the left, who/what on the right. */}
       <section className="px-5 mt-8" aria-labelledby="next-h">
         <div className="flex items-baseline justify-between">
-          <h2 id="next-h" className="text-[17px] font-bold text-ink-900">{t('coach.home.nextUp')}</h2>
+          <h2 id="next-h" className="text-h2 text-ink-900">{t('coach.home.nextUp')}</h2>
           {nextUp.length > 0 && (
             <Link to="/coach/bookings" className="text-xs font-semibold text-brand">{t('coach.home.allBookings')}</Link>
           )}
@@ -327,7 +327,7 @@ export function CoachHome() {
                             {t('coach.home.sessionKind')} · {t(online ? 'deliveryMode.online' : 'deliveryMode.inPerson')}
                           </span>
                         </span>
-                        <ChevronRight className="w-4 h-4 text-ink-300 rtl-mirror" aria-hidden />
+                        <ChevronRight className="w-4 h-4 text-ink-500 rtl-mirror" aria-hidden />
                       </Link>
                     </li>
                   )
@@ -347,7 +347,7 @@ export function CoachHome() {
                           {t('penalty.classFallback')}{c.gymName ? ` · ${c.gymName}` : ''} · {t('coach.home.booked', { taken, total: c.totalSlots })}
                         </span>
                       </span>
-                      <ChevronRight className="w-4 h-4 text-ink-300 rtl-mirror" aria-hidden />
+                      <ChevronRight className="w-4 h-4 text-ink-500 rtl-mirror" aria-hidden />
                     </Link>
                   </li>
                 )
@@ -415,7 +415,7 @@ function RevenueSheet({ coachProfileId, independent, initialPeriod, onClose }: {
         {e && (
           <div className="mt-5 flex items-center gap-5 fl-fade-in" key={period}>
             <RevenueDonut segments={parts.map(p => p.amount)} size={120} stroke={13}>
-              <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wide">EGP</span>
+              <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wide rtl:tracking-normal">EGP</span>
               <span className="text-base font-bold text-ink-900 tabular-nums">{compact(total)}</span>
             </RevenueDonut>
             <ul className="flex-1 min-w-0 space-y-3">
@@ -467,7 +467,7 @@ function OverviewRow({ to, count, labelKey, icon, loading }: {
       <p className="flex-1 text-sm text-ink-900">
         <Trans i18nKey={labelKey} count={count} components={{ 1: <span className="font-bold" /> }} />
       </p>
-      <ChevronRight className="w-4 h-4 text-ink-300 rtl-mirror" aria-hidden />
+      <ChevronRight className="w-4 h-4 text-ink-500 rtl-mirror" aria-hidden />
     </Link>
   )
 }

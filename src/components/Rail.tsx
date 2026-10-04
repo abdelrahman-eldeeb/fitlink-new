@@ -22,16 +22,16 @@ export function Rail({
 }) {
   const { t } = useTranslation()
   return (
-    <section className="mt-7 first:mt-5">
-      <div className="px-5 flex items-baseline justify-between gap-3">
+    <section className="mt-10 first:mt-5">
+      <div className="px-5 flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-bold text-ink-900 text-[17px] leading-tight">{title}</h2>
-          {subtitle && <p className="text-xs text-ink-500 mt-0.5">{subtitle}</p>}
+          <h2 className="text-h2 text-ink-900">{title}</h2>
+          {subtitle && <p className="text-caption text-ink-500 mt-1">{subtitle}</p>}
         </div>
         {seeAllTo && (
           <Link
             to={seeAllTo}
-            className="text-xs font-semibold text-brand whitespace-nowrap py-2 -my-2"
+            className="text-sm font-semibold text-brand whitespace-nowrap py-2 -my-2"
           >
             {t('common.seeAll')}
           </Link>

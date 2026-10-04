@@ -36,7 +36,7 @@ function DocumentViewer({ title, raw, contentType, onClose }: {
         </button>
         <p className="text-sm font-semibold text-ink-900 truncate">{title}</p>
       </div>
-      <div className="flex-1 overflow-auto bg-ink-50 flex items-start justify-center">
+      <div className="flex-1 overflow-auto bg-ink-100 flex items-start justify-center">
         {!url ? (
           <p className="text-sm text-ink-500 p-8">This document could not be loaded.</p>
         ) : isImageDoc(url, contentType) ? (
@@ -143,7 +143,7 @@ function CoachCard({
       {expanded && (
         <div className="mb-3 space-y-3">
           {/* Registration fields */}
-          <div className="bg-ink-50 rounded-2xl p-3">
+          <div className="bg-ink-100 rounded-2xl p-3">
             <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide mb-2">
               Registration Details
             </p>
@@ -166,7 +166,7 @@ function CoachCard({
 
           {/* Bio */}
           {coach.bio && (
-            <div className="bg-ink-50 rounded-2xl p-3">
+            <div className="bg-ink-100 rounded-2xl p-3">
               <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide mb-1">Bio</p>
               <p className="text-sm text-ink-700 leading-relaxed">{coach.bio}</p>
             </div>
@@ -174,7 +174,7 @@ function CoachCard({
 
           {/* Experience description */}
           {coach.experienceDescription && (
-            <div className="bg-ink-50 rounded-2xl p-3">
+            <div className="bg-ink-100 rounded-2xl p-3">
               <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide mb-1">
                 Experience
               </p>
@@ -184,7 +184,7 @@ function CoachCard({
 
           {/* Specialties */}
           {coach.specialtyNames.length > 0 && (
-            <div className="bg-ink-50 rounded-2xl p-3">
+            <div className="bg-ink-100 rounded-2xl p-3">
               <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide mb-2">
                 Specialties
               </p>
@@ -200,7 +200,7 @@ function CoachCard({
           )}
 
           {/* Certifications */}
-          <div className="bg-ink-50 rounded-2xl p-3">
+          <div className="bg-ink-100 rounded-2xl p-3">
             <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide mb-2">
               Certifications
             </p>

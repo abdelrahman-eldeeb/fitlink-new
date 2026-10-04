@@ -1,262 +1,72 @@
-# Design System Master File
+# FitLink design system (MASTER)
 
-> **LOGIC:** When building a specific page, first check `design-system/pages/[page-name].md`.
-> If that file exists, its rules **override** this Master file.
-> If not, strictly follow the rules below.
+Source of truth for how FitLink looks. Rewritten 2026-10-03 for the premium redesign; it replaces the 2026-08-04 generated file (which named Inter and an orange palette that were never used). Page files in `pages/` override this only where they say so.
 
----
+Identity: teal accent, deep navy type, white surfaces, muted blue-grey secondary text, photography carries the colour. Editorial on discovery screens, dense and calm on operational ones. One coherent app, not the references pasted together.
 
-**Project:** FitLink
-**Generated:** 2026-08-04 01:21:57
-**Category:** Fitness/Gym App
-**Design Dials:** Variance 5/10 (Balanced / Modern) | Motion 4/10 (Standard) | Density 6/10 (Standard)
+## 1. Typography
 
----
+Families: **IBM Plex Sans** (Latin) and **IBM Plex Sans Arabic** (Arabic, `html[lang='ar']`), weights 400/500/600/700 only (`font-extrabold` is retired; Plex has no 800). Sentence case everywhere. Numbers that are data get `tabular-nums` and sit in `<bdi>`.
 
----
-
-## ⚠️ Project Overrides (authoritative — these beat the generated values below)
-
-The generator matched a generic "Fitness/Gym App" profile. Three of its outputs
-were overridden for this project; everything else below stands.
-
-| Dimension | Generated | **Actual** | Why |
+| Class | EN | AR (index.css override) | Use |
 |---|---|---|---|
-| Palette | Orange `#F97316` / green `#22C55E` | **Teal `#00C4CC` (logo) / `#007378` (fill + brand text)** | Brand mark is cyan `#00C4CC`; owner asked to keep it. Fills that carry white text moved to `#007378` on 2026-09-12 so they pass WCAG AA (5.64:1) |
-| Typography | Lora (serif) + Raleway | **Inter** (already loaded) | Geometric sans matches the reference UI; serif reads wrong for a booking app |
-| Theme | Dark Mode Primary | **Light shell, photo-led dark imagery** | Owner chose to keep the light app and modernise layout only |
-| Stack | Next.js + shadcn | **React 18 + Vite + Tailwind** | No shadcn, no GSAP in this project — motion is CSS transitions |
+| `text-display` | 34 / 1.05 / 700, −0.01em | 30 / 1.25, no tracking | One per editorial screen: greeting, hero headline, name on a photo |
+| `text-h1` | 28 / 1.15 / 700 | 26 / 1.3 | Screen titles on tab roots |
+| `text-h2` | 20 / 1.25 / 700 | 19 / 1.4 | Section headings |
+| `text-h3` | 16 / 1.3 / 600 | 16 / 1.45 | Row and card titles |
+| `text-body` | 15 / 1.5 | 15 / 1.7 | Paragraphs (inputs stay 16px for iOS) |
+| `text-caption` | 12 / 1.4 / 500 | 12 / 1.6 | Labels under numbers, metadata |
+| `text-overline` + `uppercase` | 11 / 1.3 / 700, 0.08em | 12 / 1.5, no uppercase, no tracking | `SectionLabel` only |
+| `text-num-xl` | 48 / 1.0 / 700 | same | The one hero number per screen (56px on Tokens) |
+| `text-num-l` | 26 / 1.1 / 700 | same | Metric strip values, prices on cards |
+| `text-num-m` | 18 / 1.2 / 600 | same | Amounts and times inside rows |
 
-**Real palette (from `tailwind.config.js`):**
+Hierarchy: level 1 (what is needed now) gets display/hero-number weight, level 2 h2/h3, level 3 caption or behind a tap. One hero item and one filled CTA per screen.
 
-| Role | Hex | Tailwind |
+## 2. Colour roles (tokens in `src/index.css`, Tailwind names in `tailwind.config.js`)
+
+| Role | Token | Light / dark |
 |---|---|---|
-| Logo tile, theme-color | `#00C4CC` | `teal-500` |
-| Primary fill / CTA (white label) | `#007378` | `teal-800` via `bg-brand-fill` |
-| Brand text, links, active icons, focus ring | `#007378` light / `#26D5E4` dark | `text-brand` / `var(--color-brand)` |
-| Tint background | `#E0FAFA` | `teal-50` |
-| Text | `#0F172A` | `ink-900` |
-| Secondary text | `#64748B` | `ink-500` |
-| Hairline | `#CBD5E1` | `ink-300` |
-| Surface tint | `#F1F5F9` | `ink-100` |
-| Page background | `#F8FAFC` | body |
-| Destructive | `#EF4444` | `red-500` |
+| Primary (actions, active, selected) | `bg-brand-fill` + `text-on-fill`; `text-brand` | #007378 fill, white label · brand text #007378 / #26D5E4 |
+| Secondary | `bg-surface-tint-1` + `text-brand`; outline `border-border-brand` | #E0FAFA / #0B3B3F |
+| Background | `--color-page` | #F1F5F9 / #020617 |
+| Surface | `bg-surface`, sunken `bg-ink-100`, photo panel `bg-hero-panel` | #FFF / #0F172A |
+| Text | `text-ink-900`, body on tints `text-ink-700` | |
+| Muted | `text-ink-500`; hairline `border-line` | |
+| Success (confirmed, completed, paid only, always with a label or check) | `text-success`, `bg-success-tint`, `bg-success-fill` + white | #15803D / #4ADE80 |
+| Error | `text-red-600`, `bg-red-50`, `bg-danger-fill` | |
+| Warning | `text-amber-700`, `bg-amber-50` | |
+| Rating, leaderboard #1 | `text-rating` | #F59E0B both |
 
-**Kept from the generated system:** the "Modern Dark (Cinema Mobile)" *treatment* —
-full-bleed photography with white type over it, generous radii (`rounded-card` 16px,
-`rounded-pill`), layered shadows, 150–300ms easing — applied as photo-led cards on a
-light shell rather than a dark app.
+Never: white text on teal-500/600, Tailwind opacity modifiers on `var()` colours, hex in components, coloured side stripes, decorative gradients (bottom photo scrims are structural and allowed), glass cards (only the BottomNav is glass), emoji.
 
+## 3. Space, radius, elevation
 
-## Global Rules
+4px base. Gutter `px-5` (20). Section gap `mt-10` on editorial screens, `mt-8` on operational ones; heading to content 12; rows `py-3.5` divided by `border-line`/`divide-ink-100`. Touch targets 44px minimum, logging inputs 48px.
 
-### Color Palette
+Radius: chips and buttons `rounded-pill`; inputs and small boxes `rounded-input` (12); cards `rounded-card` (16); feature panels `rounded-panel` (20); sheets and heroes `rounded-sheet` (24).
 
-| Role | Hex | CSS Variable |
-|------|-----|--------------|
-| Primary | `#F97316` | `--color-primary` |
-| On Primary | `#0F172A` | `--color-on-primary` |
-| Secondary | `#FB923C` | `--color-secondary` |
-| Accent/CTA | `#22C55E` | `--color-accent` |
-| Background | `#1F2937` | `--color-background` |
-| Foreground | `#F8FAFC` | `--color-foreground` |
-| Muted | `#37414F` | `--color-muted` |
-| Border | `#374151` | `--color-border` |
-| Destructive | `#EF4444` | `--color-destructive` |
-| Ring | `#F97316` | `--color-ring` |
+Elevation: one tier, `shadow-card` (light: soft shadow; dark: hairline ring), for discovery cards, floating bars and sheets only. Operational lists use hairlines.
 
-**Color Notes:** Energy orange + success green
+## 4. Components (where they live)
 
-### Typography
+- `Button` (primary / outline / ghost / danger; `size="sm"`), `Fields`, `Segmented` (2 to 3 options), `StatusTabs` (underline with counts), `TopHeader`, `BottomNav` (glass, unchanged).
+- `components/CoachUI.tsx` kit: `Sheet`, `SheetAction`, `Switch`, `Stepper`, `StatusTabs`, `Initials`, `StatusDot`, `RevenueDonut`, `SectionLabel`, `NavRow`, `LockedState`, `TodayStat`, `StatTile`, plus `MetricStrip`, `HeroNumber`, `SectionHeader`, `ActivityRow`, `PhotoHero`.
+- Domain pieces: `VenueCard` (coach/gym discovery cards), `PhotoCard` (photo-led owned items), `BookingSummary` (who/what/when/where/cost), `SetTable` (sets/reps/kg/rest columns), balance and package heroes on Tokens/Credit/Packages.
+- States: `EmptyState`, `ErrorBanner`, `Skeleton*`, `Toast`, `ConfirmModal`.
 
-- **Heading Font:** Lora
-- **Body Font:** Raleway
-- **Mood:** calm, wellness, health, relaxing, natural, organic
-- **Google Fonts:** [Lora + Raleway](https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600;700&family=Raleway:wght@300;400;500;600;700&display=swap)
+## 5. Photography
 
-**CSS Import:**
-```css
-@import url('https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600;700&family=Raleway:wght@300;400;500;600;700&display=swap');
-```
+One treatment: 16:9 list cards, 4:5 rail cards, full-bleed profile heroes. Overlays sit on a bottom `from-black/70` scrim; no tints or filters. Fallback is `VenueImage` initials on a tint. The bundled `/img/*.jpg` are placeholders to be swapped without code changes.
 
-### Spacing Variables
+## 6. Motion
 
-*Density: 6/10 — Standard*
+Action, then response, then confirmation. `fl-sheet-up` 260ms, `fl-fade-in` 180ms, `fl-view-in` 220ms, `fl-pop` 200ms, `fl-confirm` (check draws once), press `active:scale-[0.98]`. Nothing loops, nothing on scroll, `prefers-reduced-motion` cuts everything.
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--space-xs` | `4px` / `0.25rem` | Tight gaps |
-| `--space-sm` | `8px` / `0.5rem` | Icon gaps, inline spacing |
-| `--space-md` | `16px` / `1rem` | Standard padding |
-| `--space-lg` | `24px` / `1.5rem` | Section padding |
-| `--space-xl` | `32px` / `2rem` | Large gaps |
-| `--space-2xl` | `48px` / `3rem` | Section margins |
-| `--space-3xl` | `64px` / `4rem` | Hero padding |
+## 7. Mood per area
 
-### Shadow Depths
+Home editorial and personal · Discover exploratory and visual · Coach human and premium · Booking focused and reassuring · Workout functional · Progress analytical and motivating · Community (leaderboards) energetic · Profile personal and calm · Coach/gym dashboards analytical and dense.
 
-| Level | Value | Usage |
-|-------|-------|-------|
-| `--shadow-sm` | `0 1px 2px rgba(0,0,0,0.05)` | Subtle lift |
-| `--shadow-md` | `0 4px 6px rgba(0,0,0,0.1)` | Cards, buttons |
-| `--shadow-lg` | `0 10px 15px rgba(0,0,0,0.1)` | Modals, dropdowns |
-| `--shadow-xl` | `0 20px 25px rgba(0,0,0,0.15)` | Hero images, featured cards |
+## 8. Pre-delivery checklist
 
----
-
-## Component Specs
-
-### Buttons
-
-```css
-/* Primary Button */
-.btn-primary {
-  background: #22C55E;
-  color: white;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-weight: 600;
-  transition: all 200ms ease;
-  cursor: pointer;
-}
-
-.btn-primary:hover {
-  opacity: 0.9;
-  transform: translateY(-1px);
-}
-
-/* Secondary Button */
-.btn-secondary {
-  background: transparent;
-  color: #F97316;
-  border: 2px solid #F97316;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-weight: 600;
-  transition: all 200ms ease;
-  cursor: pointer;
-}
-```
-
-### Cards
-
-```css
-.card {
-  background: #1F2937;
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: var(--shadow-md);
-  transition: all 200ms ease;
-  cursor: pointer;
-}
-
-.card:hover {
-  box-shadow: var(--shadow-lg);
-  transform: translateY(-2px);
-}
-```
-
-### Inputs
-
-```css
-.input {
-  padding: 12px 16px;
-  border: 1px solid #E2E8F0;
-  border-radius: 8px;
-  font-size: 16px;
-  transition: border-color 200ms ease;
-}
-
-.input:focus {
-  border-color: #F97316;
-  outline: none;
-  box-shadow: 0 0 0 3px #F9731620;
-}
-```
-
-### Modals
-
-```css
-.modal-overlay {
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(4px);
-}
-
-.modal {
-  background: white;
-  border-radius: 16px;
-  padding: 32px;
-  box-shadow: var(--shadow-xl);
-  max-width: 500px;
-  width: 90%;
-}
-```
-
----
-
-## Style Guidelines
-
-**Style:** Modern Dark (Cinema Mobile)
-
-**Keywords:** dark mode, cinematic, ambient light, glassmorphism, deep black, indigo, glow, blur, atmospheric, reanimated, haptic, premium, layered, frosted glass, linear gradient
-
-**Best For:** Developer tools, pro productivity apps, fintech/trading dashboards, media/streaming platforms, AI tool interfaces, high-end gaming companion apps
-
-**Key Effects:** Expo.out Bezier(0.16,1,0.3,1) easing; spring modals (damping:20 stiffness:90); haptic-linked press (Impact Light/Medium); animated ambient light blobs (Reanimated translateX/Y slow oscillation); BlurView glassmorphism headers/nav (intensity 20); scale press 0.97 → 1.0; avoid pure #000000 (OLED smear)
-
-### Page Pattern
-
-**Pattern Name:** App Store Style Landing
-
-- **Conversion Strategy:** Show real screenshots. Include ratings (4.5+ stars). QR code for mobile. Platform-specific CTAs.
-- **CTA Placement:** Download buttons prominent (App Store + Play Store) throughout
-- **Section Order:** 1. Hero with device mockup, 2. Screenshots carousel, 3. Features with icons, 4. Reviews/ratings, 5. Download CTAs
-
----
-
-## Motion
-
-**Stagger List** (Standard) — Trigger: load or scroll | Duration: 300-450ms | Easing: `back.out(1.4)`
-
-```js
-gsap.from('.grid-item', { opacity: 0, scale: 0.92, y: 16, duration: 0.4, stagger: { each: 0.06, from: 'start', grid: 'auto' }, ease: 'back.out(1.4)' });
-```
-
-**Framework notes:** grid: 'auto' lets GSAP infer rows/columns from a CSS grid layout for a natural wave stagger
-
-- ✅ Combine with from: 'center' for a bento-grid layout to draw the eye inward first
-- ❌ Don't use back.out on dense data tables; the overshoot reads as sloppy on informational UI
-- ⚡ Group DOM writes; avoid interleaving layout reads (getBoundingClientRect) between staggered tweens
-
----
-
-## Anti-Patterns (Do NOT Use)
-
-- ❌ Static design
-- ❌ No gamification
-
-### Additional Forbidden Patterns
-
-- ❌ **Emojis as icons** — Use SVG icons (Heroicons, Lucide, Simple Icons)
-- ❌ **Missing cursor:pointer** — All clickable elements must have cursor:pointer
-- ❌ **Layout-shifting hovers** — Avoid scale transforms that shift layout
-- ❌ **Low contrast text** — Maintain 4.5:1 minimum contrast ratio
-- ❌ **Instant state changes** — Always use transitions (150-300ms)
-- ❌ **Invisible focus states** — Focus states must be visible for a11y
-
----
-
-## Pre-Delivery Checklist
-
-Before delivering any UI code, verify:
-
-- [ ] No emojis used as icons (use SVG instead)
-- [ ] All icons from consistent icon set (Heroicons/Lucide)
-- [ ] `cursor-pointer` on all clickable elements
-- [ ] Hover states with smooth transitions (150-300ms)
-- [ ] Light mode: text contrast 4.5:1 minimum
-- [ ] Focus states visible for keyboard navigation
-- [ ] `prefers-reduced-motion` respected
-- [ ] Responsive: 375px, 768px, 1024px, 1440px
-- [ ] No content hidden behind fixed navbars
-- [ ] No horizontal scroll on mobile
+Both themes, EN and AR (RTL mirrored, numbers isolated, no Arabic letter-spacing), 375px with no overflow, text 4.5:1 and icons 3:1, 44px targets, one CTA, one hero item, no invented data, `npm run call-surface` unchanged.

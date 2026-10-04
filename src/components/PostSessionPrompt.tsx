@@ -147,7 +147,7 @@ function RatingPopup({
           onChange={e => setReviewText(e.target.value)}
           placeholder={t('rating.reviewPlaceholder')}
           rows={3}
-          className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
+          className="w-full px-3 py-2 rounded-xl border border-line text-sm outline-none
                      focus:border-border-brand mb-4 resize-none"
         />
         <div className="space-y-3">
@@ -206,7 +206,7 @@ function PurchaseRatingPopup({
           onChange={e => setReviewText(e.target.value)}
           placeholder={t('rating.reviewPlaceholder')}
           rows={3}
-          className="w-full px-3 py-2 rounded-xl border border-ink-200 text-sm outline-none
+          className="w-full px-3 py-2 rounded-xl border border-line text-sm outline-none
                      focus:border-border-brand mb-4 resize-none"
         />
         <div className="space-y-3">

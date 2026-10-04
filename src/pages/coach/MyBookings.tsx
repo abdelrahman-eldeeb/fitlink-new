@@ -169,7 +169,7 @@ export function CoachMyBookings() {
           tab looks like the coach has no bookings at all. */}
       {slotFilterId != null && (
         <div className="mx-5 mt-3 flex items-center justify-between gap-3 rounded-card
-                        bg-surface-tint-1 border border-border-brand-subtle px-3 py-2">
+                        bg-surface-tint-1 px-3 py-2">
           <p className="text-xs text-brand-strong">{t('coach.bookings.oneSlotOnly')}</p>
           <button
             onClick={() => setSearchParams({})}
@@ -284,7 +284,7 @@ export function CoachMyBookings() {
                     {external ? `${t('external.payment')}: ${t('external.paymentNotApplicable')}`
                       : fmt.egp(coachShareOf(b.price, gymSharePct))}
                     {!external && isSharedRevenue(gymSharePct) && (
-                      <span className="text-ink-400">
+                      <span className="text-ink-500">
                         {' '}{t('coach.bookings.yourShare', { percent: coachSharePercentage(gymSharePct) })}
                       </span>
                     )}
@@ -318,8 +318,8 @@ export function CoachMyBookings() {
                   {dispute?.resolvedAt && (
                     <div className={`mt-2 rounded-xl p-3 text-xs ${
                       dispute.refundIssued
-                        ? 'bg-surface-tint-1 border border-border-brand-subtle'
-                        : 'bg-amber-50 border border-amber-100'
+                        ? 'bg-surface-tint-1'
+                        : 'bg-amber-50'
                     }`}>
                       <p className={`font-semibold inline-flex items-center gap-1 ${
                         dispute.refundIssued ? 'text-brand' : 'text-amber-700'
@@ -436,7 +436,7 @@ export function CoachMyBookings() {
             </p>
             <div className="flex gap-3">
               <button
-                className="flex-1 h-11 rounded-pill border border-ink-200 text-ink-700 text-sm font-semibold"
+                className="flex-1 h-11 rounded-pill border border-line text-ink-700 text-sm font-semibold"
                 onClick={() => setCancelBookingId(null)}>
                 {t(cancellingExternal ? 'external.keep' : 'coach.bookings.keepSession')}
               </button>

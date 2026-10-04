@@ -190,7 +190,7 @@
       "mistakeHint": "If you believe this is a mistake, appeal it below. An admin will review it and reply here.",
       "yourAppeal": "Your appeal",
       "previousAppeal": "Previous appeal",
-      "submittedAwaiting": "Submitted {{date}} — awaiting admin review.",
+      "submittedAwaiting": "Submitted {{date}}. Awaiting admin review.",
       "adminResponse": "Admin response: {{notes}}",
       "appealPlaceholder": "Explain why you believe this suspension should be reconsidered…",
       "submitAppeal": "Submit Appeal",
@@ -231,7 +231,7 @@
       "creating": "Creating account…",
       "client": {
         "title": "Join as a Client",
-        "referralNote": "You were invited by a friend — you'll get a welcome discount code after you sign up.",
+        "referralNote": "You were invited by a friend. You'll get a welcome discount code after you sign up.",
         "goalsTitle": "What are your fitness goals? (optional)",
         "goalsHint": "We'll use these to recommend coaches who specialize in your areas of interest."
       },
@@ -296,7 +296,7 @@
       "myCredit": {
         "title": "My Credit",
         "subtitle": "Refunds redeemed to your balance",
-        "owing": "{{amount}} — pay to unblock bookings"
+        "owing": "{{amount}} owed. Pay it to book again"
       },
       "myPackages": {
         "title": "My Packages",
@@ -340,7 +340,11 @@
       "bundles": {
         "title": "My bundles",
         "subtitle": "Packages, memberships and messages"
-      }
+      },
+      "pointsLabel": "Points",
+      "creditLabel": "Credit",
+      "sectionMine": "Your FitLink",
+      "sectionSettings": "Settings"
     },
     "home": {
       "withCoach": "with {{name}}",
@@ -358,7 +362,7 @@
       "gymsTitle": "Top-rated gyms",
       "gymsSubtitle": "The best-reviewed places to train near you.",
       "noGyms": "No gyms listed yet.",
-      "classFull": "Full — join the waitlist",
+      "classFull": "Full · join the waitlist",
       "spotsLeft": "{{available}} of {{total}} spots left",
       "packagesFailed": "Could not check your packages.",
       "recommendationsFailed": "Could not load recommendations.",
@@ -371,7 +375,7 @@
       "gymsNearTitle": "Gyms near you",
       "gymsNearSubtitle": "The closest places to train, from where you are now.",
       "weekTitle": "Your week",
-      "weekSubtitle": "Stay consistent. Here’s what’s next.",
+      "weekSubtitle": "Your booked sessions and classes.",
       "noSessionsDay": "No sessions yet",
       "noSessionsDayHint": "Find a coach or class to get started.",
       "nextSession": "Next: {{when}}",
@@ -393,11 +397,13 @@
       },
       "away": "{{distance}} away",
       "today": "Today",
-      "tomorrow": "Tomorrow"
+      "tomorrow": "Tomorrow",
+      "nextSessionTitle": "Next session",
+      "viewSession": "View session"
     },
     "debt": {
       "title": "You owe money",
-      "message": "You have an unpaid fee. Until it is paid off you can't book, buy, join a waitlist, use a promo code or redeem a perk — or use what you already have: gym entry, package visits, booked sessions and classes. Pay it on My Credit and everything opens up again straight away.",
+      "message": "You have an unpaid fee. Until it is paid off you can't book, buy, join a waitlist, use a promo code or redeem a perk, or use what you already have: gym entry, package visits, booked sessions and classes. Pay it on My Credit and everything opens up again straight away.",
       "pay": "Pay what I owe",
       "promoBlocked": "Pay what you owe on My Credit before using a promo code."
     },
@@ -411,8 +417,8 @@
       "availableBalance": "Available Balance",
       "redeem": "Redeem",
       "redeeming": "Redeeming…",
-      "explainerOwed": "You owe this because of an unpaid fee — for example a late-cancellation fee. Until it is paid off you can't book, register for classes, buy packages or memberships, join waitlists, use promo codes or redeem perks. Pay it here, or appeal a charge below if it was a mistake.",
-      "explainerCredit": "When an admin resolves a reported problem with a refund, you can redeem it here from My Bookings — it's added to this balance instead of being sent back to your original payment method. A late-cancellation penalty fee also shows up here as a negative balance.",
+      "explainerOwed": "You owe this because of an unpaid fee, for example a late-cancellation fee. Until it is paid off you can't book, register for classes, buy packages or memberships, join waitlists, use promo codes or redeem perks. Pay it here, or appeal a charge below if it was a mistake.",
+      "explainerCredit": "When an admin resolves a reported problem with a refund, you can redeem it here from My Bookings. It's added to this balance instead of being sent back to your original payment method. A late-cancellation penalty fee also shows up here as a negative balance.",
       "redeemNote": "Pays the balance out. My Credit holds refunds of card payments; it can no longer be spent at checkout."
     },
     "pay": {
@@ -431,8 +437,8 @@
       "continue": "Continue"
     },
     "bookingConfirmed": {
-      "title": "Booking Confirmed!",
-      "subtitle": "You're all set. See you at your session.",
+      "title": "Booking confirmed",
+      "subtitle": "Show your QR code at the session to check in.",
       "onlineSession": "Online session",
       "inPersonSession": "In Person session",
       "viewBookings": "View My Bookings",
@@ -530,7 +536,7 @@
         "hint": {
           "diet": "They write the plan for the day you pick. This uses this package.",
           "grocery": "They write the shopping list for the day you pick. This uses this package.",
-          "workout": "Pick one of your online sessions. Your coach writes the plan for it — this doesn’t use up your package."
+          "workout": "Pick one of your online sessions. Your coach writes the plan for it, and this doesn’t use up your package."
         },
         "notePlaceholder": {
           "diet": "e.g. Training in the evening, travelling",
@@ -566,7 +572,8 @@
           "CANCELLED": "Cancelled",
           "NO_SHOW": "No-show"
         }
-      }
+      },
+      "leftToBook": "sessions left to book"
     },
     "memberships": {
       "loadFailed": "Could not load your memberships.",
@@ -589,19 +596,19 @@
     "classPay": {
       "title": "Confirm Class",
       "notFound": "Class not found.",
-      "registerFailed": "Could not register — try again.",
+      "registerFailed": "Could not register. Try again.",
       "date": "Date",
       "time": "Time",
       "price": "Class price",
       "free": "Free",
-      "includedFree": "Included — free",
+      "includedFree": "Included, free",
       "registering": "Registering…",
       "bookWithMembership": "Book with Membership",
       "proceed": "Proceed to Payment",
       "gym": "Gym",
       "coachBeingReplaced": "Coach being replaced",
       "coachBeingReplacedHint": "This class's coach is being replaced, so it isn't taking registrations. Join the waitlist and you'll be offered a place once the gym assigns a new coach.",
-      "coachBeingReplacedShort": "Coach being replaced — join the waitlist"
+      "coachBeingReplacedShort": "Coach being replaced · join the waitlist"
     },
     "waitlist": {
       "expired": "Expired",
@@ -620,7 +627,7 @@
       "confirmBooking": "Confirm Booking",
       "activeOffers": "Active Offers",
       "noOffers": "No active offers right now.",
-      "spotOpened": "A spot opened up!",
+      "spotOpened": "A spot opened up",
       "claimSpot": "Claim this spot",
       "waiting": "Waiting",
       "empty": "Not waiting on anything",
@@ -630,7 +637,7 @@
     "referrals": {
       "subtitle": "Share your link, earn loyalty points",
       "loadFailed": "Could not load your loyalty points.",
-      "copyUnavailable": "Copying isn't available here — the link is selected, copy it manually.",
+      "copyUnavailable": "Copying isn't available here. The link is selected, so copy it manually.",
       "redeemPoints": "Redeem your points",
       "redeemHint": "Browse perks you can spend loyalty points on",
       "yourLink": "Your referral link",
@@ -642,7 +649,7 @@
       "amountOff": "{{amount}} off",
       "expires": "expires {{date}}",
       "used": "Used",
-      "shareHint": "Share this link with a friend — when they sign up with it, you earn loyalty points and they get a one-time welcome discount."
+      "shareHint": "Share this link with a friend. When they sign up with it, you earn loyalty points and they get a one-time welcome discount."
     },
     "workouts": {
       "subtitle": "Log what you actually did",
@@ -741,7 +748,7 @@
       "refine": "Filters"
     },
     "confirmBooking": {
-      "missingDetails": "Missing booking details — go back and pick a slot again.",
+      "missingDetails": "Missing booking details. Go back and pick a slot again.",
       "chooseCoachFirst": "Choose Random or this coach before booking.",
       "selectPackage": "Select a package to use.",
       "selectMembership": "Select a membership to use.",
@@ -755,7 +762,7 @@
       "coveredByPackage": "Covered by your package",
       "coveredByMembership": "Covered by your membership",
       "normally": "normally {{amount}}",
-      "priceNotSet": "Price not set by coach — confirm directly.",
+      "priceNotSet": "The coach hasn't set a price. Confirm it with them.",
       "useCredit": "Use a credit",
       "freeOnceDaily": "Free, once a day",
       "nLeft_one": "{{count}} left",
@@ -763,14 +770,14 @@
       "unlimited": "Unlimited",
       "booking": "Booking…",
       "bookWithPackage": "Book with Package",
-      "fixedByPackage": "Fixed by your package — it can only be used with this coach.",
+      "fixedByPackage": "Fixed by your package: it can only be used with this coach.",
       "package": "Package",
-      "membershipDailyLimit": "Free with your membership — limited to one membership-covered session per day."
+      "membershipDailyLimit": "Free with your membership, limited to one membership-covered session per day."
     },
     "coachDetail": {
       "sameDay": "You already have a session with this coach on this day.",
       "waitlistFailed": "Could not join the waitlist.",
-      "packagePurchased": "Package purchased! View it under My Packages.",
+      "packagePurchased": "Package purchased. Find it in My Packages.",
       "purchaseFailed": "Could not complete purchase.",
       "bookSession": "Book a Session",
       "buyPackage": "Buy this package?",
@@ -791,7 +798,11 @@
       "firstTimeOnly": "Only available for first-time clients",
       "onlineAvailable": "Online available",
       "inPersonPausedNote": "This coach's gym is temporarily unavailable, so in-person sessions and packages are paused. Online sessions and packages are still available, and a package you already hold can still be used.",
-      "unavailable": "Unavailable"
+      "unavailable": "Unavailable",
+      "ratingLabel": "Rating",
+      "ratingsCount": "Ratings",
+      "yearsCoaching": "Years coaching",
+      "about": "About"
     },
     "gymDetail": {
       "membershipPurchased": "Membership purchased",
@@ -803,13 +814,14 @@
       "unavailable": "Unavailable",
       "random": "Random",
       "nothingAvailable": "Nothing available yet",
-      "registerFor": "Register — {{amount}}",
+      "registerFor": "Register · {{amount}}",
       "registerFree": "Register (Free)",
       "noCoachesForBooking": "No coaches available for booking",
       "buyMembership": "Buy this membership?",
       "coachAssignedByGym": "Coach assigned by gym",
       "reviewCount_one": "{{count}} review",
-      "reviewCount_other": "{{count}} reviews"
+      "reviewCount_other": "{{count}} reviews",
+      "plansCount": "Membership plans"
     },
     "myBookings": {
       "bookingCancelled": "Booking cancelled",
@@ -918,7 +930,7 @@
     },
     "diet": {
       "title": "Diet",
-      "subtitle": "One plan a day — your coach’s, or your own",
+      "subtitle": "One plan a day: your coach’s, or your own",
       "pickDay": "Choose a day",
       "emptyDay": "Nothing planned for this day yet.",
       "askCoach": "Ask {{name}}",
@@ -931,11 +943,11 @@
       "deleted": "Removed",
       "copyToDay": "Use on another day",
       "copied": "Copied to that day",
-      "unusedHint": "This day passed without being marked complete, so it can’t be changed — but you can still use the plan on another day.",
+      "unusedHint": "This day passed without being marked complete, so it can’t be changed. You can still use the plan on another day.",
       "awaitingCoach": "Waiting for {{name}} to write your plan.",
       "cancelRequest": "Cancel request",
       "requestCancelled": "Request cancelled",
-      "logTitle": "Log your food — {{date}}",
+      "logTitle": "Log your food for {{date}}",
       "logHint": "Plan what you’ll eat. Mark the day complete once you’ve followed it.",
       "logPastHint": "Recording a day that has passed, so it saves as completed.",
       "dayTitle": "Name (optional)",
@@ -962,7 +974,7 @@
       "saveFailed": "Could not save this day.",
       "loadFailed": "Could not load your diet plans.",
       "actionFailed": "That didn’t work.",
-      "requestTitle": "Ask your coach — {{date}}",
+      "requestTitle": "Ask your coach for {{date}}",
       "requestHint": "Your coach writes the plan for this day. Add anything they should know.",
       "requestNote": "Note (optional)",
       "requestNotePlaceholder": "e.g. Training in the evening, travelling",
@@ -988,8 +1000,8 @@
         "grocery": "Groceries"
       },
       "tabHint": {
-        "meals": "One plan a day — your coach’s, or your own",
-        "grocery": "One list a day — your coach’s, or your own"
+        "meals": "One plan a day: your coach’s, or your own",
+        "grocery": "One list a day: your coach’s, or your own"
       },
       "blocked": {
         "PAST_DAY": "You can only ask for a plan for today or a day still to come.",
@@ -1016,8 +1028,8 @@
       "awaitingHint": "An admin is reviewing this. You’ll get a notification when they respond.",
       "response": "Response",
       "noNotes": "Reviewed and closed, with no further notes.",
-      "refundAvailable": "A refund was approved — claim it from your bookings.",
-      "refundAvailableAmount": "A refund of {{amount}} was approved — claim it from your bookings.",
+      "refundAvailable": "A refund was approved. Claim it from your bookings.",
+      "refundAvailableAmount": "A refund of {{amount}} was approved. Claim it from your bookings.",
       "refundRedeemed": "Refund claimed.",
       "refundRedeemedAmount": "Refund of {{amount}} claimed.",
       "status": {
@@ -1044,7 +1056,7 @@
       "allowAccess": "Allow access",
       "checkAgain": "Check again",
       "refresh": "Refresh steps",
-      "privacy": "FitLink reads only your step count, and it stays on your phone — it isn't sent to FitLink's servers or shared with your coach.",
+      "privacy": "FitLink reads only your step count, and it stays on your phone. It isn't sent to FitLink's servers or shared with your coach.",
       "notConnectedTitle": "Track your daily steps",
       "notConnectedHint": "Connect {{store}} and your steps show up here automatically.",
       "permissionRequiredTitle": "Allow access to your steps",
@@ -1120,7 +1132,7 @@
       "reconnect": "Reconnect Strava",
       "disconnect": "Disconnect",
       "notConnectedTitle": "No runs connected yet",
-      "notConnectedHint": "Connect Strava to see the runs, rides and walks you record there — right here alongside your weight and workouts.",
+      "notConnectedHint": "Connect Strava to see the runs, rides and walks you record there, right here alongside your weight and workouts.",
       "reconnectTitle": "Strava needs reconnecting",
       "reconnectHint": "Access was revoked or expired, so we can no longer read your activity. Reconnect to start seeing your runs again.",
       "connectedLabel": "Strava connected",
@@ -1164,7 +1176,7 @@
       "packageUntil": "Scanned each visit · until {{date}}",
       "instruction": "Show this QR code to the gym or coach. They must scan it using the FitLink app.",
       "inAppOnly": "Only FitLink’s in-app scanner can redeem this QR.",
-      "debtBlocked": "Your passes are paused until you pay what you owe. Nothing is lost — they come back as soon as it is paid, and a coach or gym can't scan them until then."
+      "debtBlocked": "Your passes are paused until you pay what you owe. Nothing is lost: they come back as soon as it is paid, and a coach or gym can't scan them until then."
     },
     "unavailable": {
       "coach": "This coach isn't available on FitLink right now.",
@@ -1288,19 +1300,19 @@
   "payouts": {
     "title": "Waiting to be paid out",
     "loadFailed": "Could not load what is waiting to be paid out.",
-    "intro": "Card and credit payments are held by FitLink. Admin sends your share to your credit — package and membership money as soon as it is paid, session and class money when admin judges it due. It is counted in your earnings on the day it arrives.",
+    "intro": "Card and credit payments are held by FitLink. Admin sends your share to your credit: package and membership money as soon as it is paid, session and class money when admin judges it due. It is counted in your earnings on the day it arrives.",
     "empty": "Nothing waiting. A card or credit payment shows here until admin sends your share.",
     "readyGroup": "Waiting for admin to send",
     "notScannedGroup": "Not scanned yet",
     "status": {
       "READY": "Waiting for admin to send",
       "NOT_SCANNED": "Scan the client's QR in the app to unlock it",
-      "SCANNER_NOT_BOOKED_ENTITY": "Scanned by someone not on this booking — contact admin",
-      "LATE_CANCELLATION": "Late cancellation fee — waiting for admin to send",
+      "SCANNER_NOT_BOOKED_ENTITY": "Scanned by someone not on this booking. Contact admin",
+      "LATE_CANCELLATION": "Late cancellation fee, waiting for admin to send",
       "PAYEE_SUSPENDED": "On hold while your account is suspended. It stays held and is sent once your account is reinstated",
       "ON_HOLD": "Held by admin for review. It is sent to you once the review is done",
       "PROCESSING": "Being sent to your credit now",
-      "FAILED": "Sending didn't go through — nothing was lost, admin will send it again"
+      "FAILED": "Sending didn't go through. Nothing was lost; admin will send it again"
     },
     "suspendedGroup": "On hold",
     "scannedOn": "Scanned {{date}}",
@@ -1312,9 +1324,9 @@
     "both": "Online & in person"
   },
   "payment": {
-    "failed": "Payment failed — try again.",
+    "failed": "Payment failed. Try again.",
     "totalDue": "Total due",
-    "visaOnline": "Visa — Online payment",
+    "visaOnline": "Visa · Online payment",
     "viaPaymob": "Processed securely via Paymob",
     "processing": "Processing…",
     "pay": "Pay {{amount}}",
@@ -1348,7 +1360,7 @@
     "invalidRange": "Must be after the start year.",
     "gym": "Gym",
     "whereTrained": "Where you've trained clients",
-    "needOnePlace": "Add at least one place — this is what your years of experience are based on.",
+    "needOnePlace": "Add at least one place. Your years of experience are based on it.",
     "addPlace": "Add a place",
     "to": "To"
   },
@@ -1371,11 +1383,11 @@
       "APPROVED": "Appeal approved",
       "REJECTED": "Appeal rejected"
     },
-    "creditedBack": " — {{amount}} credited back",
+    "creditedBack": ", {{amount}} credited back",
     "appealCharge": "Appeal this charge",
     "appealTitle": "Appeal this penalty",
     "appealLabel": "Why should this be reviewed?",
-    "appealPlaceholder": "Explain the circumstances — an admin will review your case.",
+    "appealPlaceholder": "Explain the circumstances. An admin will review your case.",
     "evidenceOptional": "Evidence (optional)",
     "submitAppeal": "Submit Appeal",
     "appealFailed": "Could not submit appeal."
@@ -1388,7 +1400,7 @@
     "clientsPerSlotHint": "1 keeps them individual sessions.",
     "minutes": "{{count}} min",
     "save": "Save working hours",
-    "saved": "Working hours saved — slots generated",
+    "saved": "Working hours saved, slots generated",
     "saveFailed": "Could not save your working hours.",
     "unavailable": "Unavailable"
   },
@@ -1419,7 +1431,7 @@
       "good": "Good",
       "strong": "Strong"
     },
-    "needs": "— needs: {{list}}",
+    "needs": "· needs {{list}}",
     "requirement": {
       "length": "9+ chars",
       "uppercase": "uppercase",
@@ -1466,7 +1478,7 @@
   },
   "dispute": {
     "refundIssued": "Admin: Refund issued",
-    "refundIssuedAmount": "Admin: Refund issued — {{amount}}",
+    "refundIssuedAmount": "Admin: Refund issued, {{amount}}",
     "noRefund": "Admin: No refund"
   },
   "penaltyPay": {
@@ -1519,7 +1531,7 @@
     "jobBoard": {
       "title": "Job Board",
       "subtitle": "Search open gym positions",
-      "anySpecialty": "Search by specialty — any",
+      "anySpecialty": "Search by specialty: any",
       "minRating": "Minimum gym rating",
       "anyRating": "Any rating",
       "ratingAtLeast": "{{rating}}+ stars",
@@ -1557,7 +1569,7 @@
       "markedAttended": "Marked as attended",
       "markAttendedFailed": "Could not mark attendance.",
       "markedCompleted": "Marked as completed",
-      "scanToCheckIn": "The class has started. Scan this client's QR code to check them in — then you can mark their place completed."
+      "scanToCheckIn": "The class has started. Scan this client's QR code to check them in, then you can mark their place completed."
     },
     "home": {
       "title": "Coach Dashboard",
@@ -1570,7 +1582,7 @@
       "awaitingApproval": "Awaiting admin approval",
       "applicationRejected": "Application rejected",
       "approvalHint": "You can't accept bookings until an admin approves your account.",
-      "todaysOverview": "Today's Overview",
+      "todaysOverview": "Today's overview",
       "overview": {
         "noSessionsToday": "No sessions today",
         "sessionsToday_one": "<1>{{count}}</1> session today",
@@ -1591,10 +1603,10 @@
       "cancellationBody": "Cancelled a package session within 4 hours of the start time. Return the credit, or let it be consumed?",
       "returnCredit": "Return credit",
       "consumeCredit": "Consume credit",
-      "nextUp": "Next Up",
+      "nextUp": "Next up",
       "nothingComing": "Nothing coming up.",
       "welcomeShort": "Welcome back,",
-      "todayLine": "Here's what's happening today.",
+      "todayLine": "Today's sessions, clients and earnings.",
       "stat": {
         "sessions": "Sessions",
         "clients": "Clients",
@@ -1617,7 +1629,7 @@
       "expires": "expires {{date}}",
       "expiredOn": "expired {{date}}",
       "unlimited": "unlimited",
-      "purchasedOption": "{{name}} — purchased {{date}}",
+      "purchasedOption": "{{name}} · purchased {{date}}",
       "viewProfile": "View profile →",
       "noActivePackage": "No active packages",
       "noCompletedPackage": "No completed packages",
@@ -1693,7 +1705,7 @@
       "addSlot": "Add Slot",
       "adding": "Adding…",
       "upcomingSlots": "Upcoming Slots",
-      "noSlots": "No open slots — add one above.",
+      "noSlots": "No open slots. Add one above.",
       "onlineOnlyNote": "These are online slots. Your gym schedules your in-person sessions.",
       "noOnlineToday": "No online slots on this day.",
       "noInPersonToday": "No in-person slots on this day.",
@@ -1722,7 +1734,7 @@
       "addSlotSummary": "Add slot · {{date}}, {{start}}–{{end}}",
       "noSlotsHint": "Set your weekly hours and FitLink opens slots for clients to book.",
       "slotActions": "Slot {{time}}",
-      "cancelClosed": "Closed — within {{hours}}h of the start time",
+      "cancelClosed": "Closed: less than {{hours}}h before the start",
       "noHoursYet": "No weekly hours set yet",
       "hoursSummary_one": "{{count}} day a week · {{days}}",
       "hoursSummary_other": "{{count}} days a week · {{days}}"
@@ -1730,7 +1742,7 @@
     "bookings": {
       "markedCompleted": "Session marked as completed",
       "markFailed": "Could not mark as completed.",
-      "cancelled": "Session cancelled — client refunded in full",
+      "cancelled": "Session cancelled. Client refunded in full",
       "cancelFailed": "Could not cancel this session.",
       "oneSlotOnly": "Showing one slot's bookings.",
       "showAll": "Show all",
@@ -1744,7 +1756,7 @@
         "completed": "No completed sessions"
       },
       "cancelTitle": "Cancel this session?",
-      "cancelBody": "Your client will be refunded in full. You'll be charged a EGP 100 cancellation fee, and this counts as a strike — 3 strikes flags your account for admin review.",
+      "cancelBody": "Your client will be refunded in full. You'll be charged a EGP 100 cancellation fee, and this counts as a strike. 3 strikes flag your account for admin review.",
       "keepSession": "Keep session",
       "cancelSession": "Cancel session",
       "yourShare": "(your {{percent}}%)",
@@ -1752,7 +1764,7 @@
       "planRequested": "Requested",
       "manageWorkoutPlan": "Manage workout plan",
       "viewWorkoutPlan": "View workout plan",
-      "scanToCheckIn": "The session has started. Scan the client's QR code to check them in — then you can mark it completed.",
+      "scanToCheckIn": "The session has started. Scan the client's QR code to check them in, then you can mark it completed.",
       "openScanner": "Open scanner",
       "subtitle": "Your sessions, upcoming and done"
     },
@@ -1764,7 +1776,7 @@
       "applyFailed": "Could not apply template.",
       "sessionCompleted": "This session has already completed",
       "sessionEnded": "This session has already ended",
-      "planLocked": "— the plan can no longer be changed.",
+      "planLocked": "(the plan is locked).",
       "none": "No workout plan was assigned for this session.",
       "currentlyAssigned": "Currently assigned",
       "applyTemplate": "Apply a template",
@@ -1803,7 +1815,7 @@
       "reactivate": "Reactivate",
       "inactive": "Inactive",
       "deleteTitle": "Delete \"{{name}}\"?",
-      "deleteMessage": "This removes the package for good — it can't be reactivated later. Clients who already bought it aren't affected, and a package that has ever sold can't be deleted at all.",
+      "deleteMessage": "This removes the package for good. It can't be reactivated later. Clients who already bought it aren't affected, and a package that has ever sold can't be deleted at all.",
       "created": "Package created",
       "createFailed": "Could not create package.",
       "reactivated": "Package back on sale",
@@ -1829,7 +1841,7 @@
       "reactivateHint": "Puts it back on sale.",
       "deleteHint": "Only possible while nobody has bought it.",
       "emptyTitle": "No packages yet",
-      "emptyHint": "Sell a bundle of sessions or time-based access — clients buy it from your profile.",
+      "emptyHint": "Sell a bundle of sessions or time-based access. Clients buy it from your profile.",
       "onlineOnlyNote": "You're affiliated with a gym, so you can only place online packages here. Your gym places in-person packages on your behalf.",
       "withDiet": "diet plan included",
       "newShort": "New"
@@ -1856,11 +1868,11 @@
       "annotationPlaceholder": "Add context or insight on this entry…",
       "addAnnotation": "+ Add annotation",
       "sessionNotes": "Session Notes",
-      "notesHint": "Private — only visible to you. Notes can only be added or edited within a day of the session.",
-      "noteAddedEditable": "Note added — editable",
-      "noNoteEditable": "No note yet — editable",
+      "notesHint": "Private, only visible to you. Notes can only be added or edited within a day of the session.",
+      "noteAddedEditable": "Note added · editable",
+      "noNoteEditable": "No note yet · editable",
       "noteAdded": "Note added",
-      "noNoteClosed": "No note — window closed",
+      "noNoteClosed": "No note · window closed",
       "hide": "Hide ↑",
       "open": "Open →",
       "notePlaceholder": "Add a private note about this session…",
@@ -1899,7 +1911,7 @@
       "bioPlaceholder": "A short introduction clients will see on your profile",
       "experiencePlaceholder": "Describe your coaching background and experience",
       "minNotice": "Minimum booking notice (hours)",
-      "minNoticePlaceholder": "e.g. 24 — leave blank for no minimum",
+      "minNoticePlaceholder": "e.g. 24, or leave blank for no minimum",
       "saveProfile": "Save Profile",
       "jobOffers": "Gym Job Offers",
       "jobOffersHint": "Control whether gyms can send you an invitation to fill an open position.",
@@ -1926,7 +1938,7 @@
         "NUTRITION": "Nutrition certification"
       },
       "nutritionCertHint": "Once an admin approves this, you can sell packages that include a diet plan and write those plans.",
-      "photoMustBeImage": "Choose a photo — that file isn’t an image."
+      "photoMustBeImage": "Choose a photo. That file isn’t an image."
     },
     "diet": {
       "title": "Diet plans",
@@ -1953,10 +1965,10 @@
       "declineReason": "Reason",
       "confirmDecline": "Decline request",
       "declined": "Request declined",
-      "planFor": "Plan for {{name}} — {{date}}",
+      "planFor": "Plan for {{name}} · {{date}}",
       "planHint": "Your client follows this and marks the day complete.",
       "planTitle": "Name (optional)",
-      "planTitlePlaceholder": "e.g. Rest day — 1,800 kcal",
+      "planTitlePlaceholder": "e.g. Rest day, 1,800 kcal",
       "planNotes": "Notes (optional)",
       "sendPlan": "Send plan",
       "planSent": "Plan sent",
@@ -1967,7 +1979,7 @@
       "editTemplate": "Edit template",
       "templateHint": "A reusable day of food, with no client and no date attached.",
       "templateName": "Template name",
-      "templateNamePlaceholder": "e.g. Rest day — 1,800 kcal",
+      "templateNamePlaceholder": "e.g. Rest day, 1,800 kcal",
       "templateSaved": "Template saved",
       "templateDeleted": "Template deleted",
       "needTemplateName": "Give this template a name.",
@@ -1996,10 +2008,10 @@
       "editList": "Edit list",
       "declineTitle": "Decline this request",
       "declined": "Request declined",
-      "listFor": "List for {{name}} — {{date}}",
+      "listFor": "List for {{name}} · {{date}}",
       "listHint": "Your client shops from this and ticks items off as they go.",
       "listTitle": "Name (optional)",
-      "listTitlePlaceholder": "e.g. Weekly shop — high protein",
+      "listTitlePlaceholder": "e.g. Weekly shop, high protein",
       "sendList": "Send list",
       "listSent": "List sent",
       "needItem": "Add at least one item.",
@@ -2008,7 +2020,7 @@
       "newTemplate": "New template",
       "editTemplate": "Edit template",
       "templateHint": "A reusable shopping list, with no client and no date attached.",
-      "templateNamePlaceholder": "e.g. Weekly shop — high protein",
+      "templateNamePlaceholder": "e.g. Weekly shop, high protein",
       "templateSaved": "Template saved",
       "templateDeleted": "Template deleted",
       "needTemplateName": "Give this template a name.",
@@ -2044,7 +2056,7 @@
       "independent": "Independent coach",
       "affiliated": "Gym-affiliated coach",
       "nothingYet": "No credited revenue in this period yet.",
-      "creditedNote": "Credited money only — payments still held count once they are released to you.",
+      "creditedNote": "Credited money only. Payments still held count once they are released to you.",
       "fullReport": "Full earnings report"
     }
   },
@@ -2061,7 +2073,7 @@
     "coachBookings": {
       "subtitle": "In-person sessions · view only",
       "loadFailed": "Could not load this coach.",
-      "emptyHint": "Online sessions aren't shown here — they don't use the gym.",
+      "emptyHint": "Online sessions aren't shown here. They don't use the gym.",
       "empty": {
         "upcoming": "No upcoming in-person sessions",
         "pending": "No pending in-person sessions",
@@ -2083,9 +2095,9 @@
       "empty": "No tour yet",
       "loadFailed": "Could not load your tour.",
       "emptyHint": "Tours are set up by the FitLink team. Get in touch and we'll photograph your gym and publish the walkthrough.",
-      "draftNote": "Draft — only you and the FitLink team can see it until it's published.",
-      "publishedNote": "Published — clients and coaches can open it from your gym page.",
-      "contact": "Something out of date? Tours are managed by the FitLink team — contact us and we'll update the panoramas for you."
+      "draftNote": "Draft: only you and the FitLink team can see it until it's published.",
+      "publishedNote": "Published: clients and coaches can open it from your gym page.",
+      "contact": "Something out of date? Tours are managed by the FitLink team. Contact us and we'll update the panoramas for you."
     },
     "detail": {
       "loadFailed": "Could not load this gym.",
@@ -2173,8 +2185,8 @@
       "setHours": "Set opening hours",
       "bookedOf": "{{booked}}/{{total}} booked",
       "seats": "Seats",
-      "bookedLocked": "Booked — cancel the session to free it",
-      "lockedWithin": "Locked — within {{hours}}h of start",
+      "bookedLocked": "Booked. Cancel the session to free it",
+      "lockedWithin": "Locked: less than {{hours}}h before start",
       "removeSlot": "Remove slot",
       "onlineByCoach": "Online · set by the coach",
       "fewerSeats": "Remove a seat",
@@ -2209,7 +2221,7 @@
       "noTiersHint": "Create a tier and clients can buy a membership to your gym.",
       "activeMembers": "Active members",
       "tiersOnSale": "Tiers on sale",
-      "allTiersOff": "Every tier is deactivated — nobody can buy a membership right now.",
+      "allTiersOff": "Every tier is deactivated, so nobody can buy a membership right now.",
       "offSale": "Off sale",
       "days": "{{count}}d",
       "stat": {
@@ -2220,12 +2232,12 @@
       "fullRevenueReport": "Full revenue report"
     },
     "classes": {
-      "coachAssigned": "Coach assigned — awaiting their acceptance",
+      "coachAssigned": "Coach assigned, awaiting their acceptance",
       "coachUnassigned": "Coach unassigned",
       "assignFailed": "Could not assign that coach.",
       "capacityUpdated": "Capacity updated",
       "capacityFailed": "Could not update capacity.",
-      "deactivated": "Class deactivated — clients refunded",
+      "deactivated": "Class deactivated. Clients refunded",
       "deactivateFailed": "Could not deactivate this class.",
       "chooseCoach": "Choose a coach for this class.",
       "scheduled": "Class scheduled",
@@ -2255,9 +2267,9 @@
       "deactivateBody": "Registered clients will be refunded in full and notified.",
       "keepClass": "Keep class",
       "deactivating": "Deactivating…",
-      "needsNewCoach": "Its coach was suspended. Clients see it as \"coach being replaced\" and can only join the waitlist; places already taken are kept. Assign another coach — if it still has none 2 hours before it starts, it is cancelled automatically.",
-      "noCoachWarning": "No coach — this class is cancelled automatically 2 hours before it starts unless you assign one.",
-      "deactivateLocked": "Can no longer be deactivated — it starts within {{hours}} hours.",
+      "needsNewCoach": "Its coach was suspended. Clients see it as \"coach being replaced\" and can only join the waitlist; places already taken are kept. Assign another coach: if it still has none 2 hours before it starts, it is cancelled automatically.",
+      "noCoachWarning": "No coach. This class is cancelled automatically 2 hours before it starts unless you assign one.",
+      "deactivateLocked": "Can no longer be deactivated: it starts within {{hours}} hours.",
       "freeCount_one": "{{count}} place free",
       "freeCount_other": "{{count}} places free",
       "noneCompleted": "No completed classes yet",
@@ -2272,7 +2284,7 @@
       "descriptionPlaceholder": "Full gym access, all classes included",
       "includeClasses": "Include class access",
       "includeClassesHint": "Members on this tier can book your classes for free, instead of paying per class.",
-      "coversWholeGym": "A membership covers your whole gym — members can book any of your coaches.",
+      "coversWholeGym": "A membership covers your whole gym. Members can book any of your coaches.",
       "createTier": "Create Membership Tier",
       "yourTiers": "Your membership tiers",
       "noTiers": "No membership tiers yet",
@@ -2287,7 +2299,7 @@
       "tierActivated": "Tier activated",
       "tierDeactivated": "Tier deactivated",
       "deleteTitle": "Delete \"{{name}}\"?",
-      "deleteMessage": "This removes the tier for good — it can't be reactivated later. Clients who already bought it aren't affected, and a tier that has ever sold can't be deleted at all.",
+      "deleteMessage": "This removes the tier for good. It can't be reactivated later. Clients who already bought it aren't affected, and a tier that has ever sold can't be deleted at all.",
       "noActive": "No active memberships",
       "noCompleted": "No completed memberships",
       "deactivateHint": "Stops new sales; current members keep theirs",
@@ -2328,7 +2340,7 @@
       "invited": "Invitation sent",
       "inviteFailed": "Could not send invitation.",
       "closeTitle": "Close \"{{name}}\"?",
-      "closeMessage": "This position stops accepting applications and is removed from your positions. You can't reopen it — you'd have to post it again.",
+      "closeMessage": "This position stops accepting applications and is removed from your positions. You can't reopen it; you'd have to post it again.",
       "inviteTitle": "Invite {{name}}",
       "inviteLabel": "Message (introduce your gym and the position)"
     },
@@ -2368,10 +2380,10 @@
       "manual": "Manual",
       "manualHint": "I'll choose",
       "individualPricing": "Individual Session Pricing",
-      "individualPricingHint": "This is the in-person price for all of your affiliated coaches — they can still set their own price for online sessions.",
+      "individualPricingHint": "This is the in-person price for all of your affiliated coaches. They can still set their own price for online sessions.",
       "payout": "Coach Session Payout",
       "payoutHint": "Pick one of your coaches and set what they keep of each session price. Your gym keeps the rest. This applies to every session they're paid for, including online sessions they price themselves.",
-      "noCoachesYet": "No affiliated coaches yet — hire a coach first and they'll appear here.",
+      "noCoachesYet": "No affiliated coaches yet. Hire a coach first and they'll appear here.",
       "selectCoach": "Select a coach…",
       "keepsPercent": "keeps {{percent}}%",
       "coachKeeps": "Coach keeps",
@@ -2381,7 +2393,7 @@
       "saveSplit": "Save Split",
       "pricePerSession": "Price per in-person session",
       "payoutSetFor": "Split set for {{count}} of {{total}} coaches",
-      "coverMustBeImage": "Choose a photo — that file isn’t an image."
+      "coverMustBeImage": "Choose a photo. That file isn’t an image."
     },
     "coachSetup": {
       "coaches": "Coaches",
@@ -2509,7 +2521,7 @@
   },
   "grocery": {
     "title": "Groceries",
-    "subtitle": "One list a day — your coach's, or your own",
+    "subtitle": "One list a day: your coach's, or your own",
     "pickDay": "Choose a day",
     "emptyDay": "Nothing to buy on this day yet.",
     "askCoach": "Ask {{name}}",
@@ -2523,11 +2535,11 @@
     "deleted": "Removed",
     "copyToDay": "Use on another day",
     "copied": "Copied to that day",
-    "unusedHint": "This day passed without being marked shopped, so it can't be changed — but you can still use the list on another day.",
+    "unusedHint": "This day passed without being marked shopped, so it can't be changed. You can still use the list on another day.",
     "awaitingCoach": "Waiting for {{name}} to write your list.",
     "cancelRequest": "Cancel request",
     "requestCancelled": "Request cancelled",
-    "listTitle": "Your grocery list — {{date}}",
+    "listTitle": "Your grocery list for {{date}}",
     "listHint": "Write what you need to buy. Tick items off as you shop.",
     "listPastHint": "Recording a shop that has already happened, so it saves as done.",
     "dayTitle": "Name (optional)",
@@ -2549,7 +2561,7 @@
     "saveFailed": "Could not save this list.",
     "loadFailed": "Could not load your grocery lists.",
     "actionFailed": "That didn't work.",
-    "requestTitle": "Ask your coach — {{date}}",
+    "requestTitle": "Ask your coach for {{date}}",
     "requestHint": "Your coach writes the list for this day. Add anything they should know.",
     "requestNote": "Note (optional)",
     "requestNotePlaceholder": "e.g. Shopping for two, no seafood",
@@ -2859,7 +2871,7 @@
       },
       "resolvedRefund": {
         "title": "Report resolved",
-        "body": "An admin reviewed your report and approved a refund — claim it from your bookings. {{notes}}"
+        "body": "An admin reviewed your report and approved a refund. Claim it from your bookings. {{notes}}"
       }
     },
     "hiring": {
@@ -2903,7 +2915,7 @@
     "loyalty": {
       "earned": {
         "title": "Loyalty points earned",
-        "body": "You earned {{points}} loyalty points for {{reason}} — you now have {{total}}."
+        "body": "You earned {{points}} loyalty points for {{reason}}. You now have {{total}}."
       }
     },
     "membership": {
@@ -3091,13 +3103,13 @@
     "validFor": "Valid for <1>{{seconds}}s</1> · single use",
     "refreshing": "Refreshing…",
     "newCode": "New code",
-    "screenshotNote": "Works only here, on this signed-in device — a copy or screenshot stops working within seconds.",
+    "screenshotNote": "Works only here, on this signed-in device. A copy or screenshot stops working within seconds.",
     "validUntil": "Valid until <1>{{when}}</1> · single use",
-    "singleUseNote": "Works once — the moment it’s scanned, it stops working."
+    "singleUseNote": "Works once. The moment it’s scanned, it stops working."
   },
   "scanner": {
     "title": "Scan Client QR",
-    "homeTitle": "Scan Client QR",
+    "homeTitle": "Scan client QR",
     "homeHint": "Redeem a client’s session, class, package or gym entry",
     "cameraLabel": "Camera preview",
     "starting": "Opening the camera…",
@@ -3191,7 +3203,7 @@
     "add": "Add external booking",
     "edit": "Edit external booking",
     "confirm": "Confirm booking",
-    "explainer": "For someone who booked with you directly. They hold one place and nothing else — no FitLink account, payment or QR code.",
+    "explainer": "For someone who booked with you directly. They hold one place and nothing else: no FitLink account, payment or QR code.",
     "clientName": "Client name",
     "clientPhone": "Phone number",
     "nameRequired": "Enter the client's name.",
@@ -3201,7 +3213,7 @@
     "updated": "External booking updated.",
     "cancel": "Cancel external booking",
     "cancelTitle": "Cancel this external booking?",
-    "cancelBody": "The place is freed straight away. There's no refund, fee or message — FitLink never handled this booking.",
+    "cancelBody": "The place is freed straight away. There's no refund, fee or message, because FitLink never handled this booking.",
     "keep": "Keep booking",
     "cancelled": "External booking cancelled. The place is free again.",
     "cancelFailed": "Couldn't cancel the external booking.",
@@ -3225,7 +3237,7 @@
       "insufficient": "Not enough Tokens",
       "shortfall": "You need {{required}}. You have {{available}}. Missing: {{missing}}.",
       "buy": "Buy Tokens",
-      "confirm": "Confirm — pay with Tokens",
+      "confirm": "Confirm and pay with Tokens",
       "roundedUp": "Prices are converted at the value your Tokens were bought at and rounded up to whole Tokens."
     },
     "wallet": {
@@ -3268,7 +3280,8 @@
       "ADMIN_CREDIT": "Added by FitLink",
       "ADMIN_DEBIT": "Removed by FitLink",
       "ADJUSTMENT": "Adjustment"
-    }
+    },
+    "unit": "Tokens"
   },
   "messages": {
     "title": "Messages",
@@ -3284,7 +3297,7 @@
     "emptyHintCoach": "Open Packages and tap Message on a client's package to start a conversation.",
     "toPackages": "Packages",
     "noMessagesYet": "No messages yet",
-    "startHint": "Say hello to {{name}} — messages here are about this package.",
+    "startHint": "Say hello to {{name}}. Messages here are about this package.",
     "youPrefix": "You: {{text}}",
     "you": "You",
     "unreadCount_one": "{{count}} unread message",
@@ -3335,7 +3348,7 @@
     "title": "Where clients find you",
     "hint": "Drop a pin where you train. Clients see it on the map and how far away you are.",
     "gymHint": "Drop a pin on your gym's entrance. Clients see it on the map and how far away you are.",
-    "coachHint": "Drop a pin where you train clients — your studio or usual venue, not your home. Clients see it on the map and how far away you are.",
+    "coachHint": "Drop a pin where you train clients: your studio or usual venue, not your home. Clients see it on the map and how far away you are.",
     "coachGymFallback": "Until you set your own, clients see you at {{gym}}. Drop a pin only if you train somewhere else.",
     "pinLabel": "Your location",
     "mapLabel": "Map for choosing your location",
@@ -3369,7 +3382,7 @@
       "sub": "Choose the areas that matter most to you.",
       "save_one": "Save {{count}} goal",
       "save_other": "Save {{count}} goals",
-      "save_zero": "Save — no goals"
+      "save_zero": "Save with no goals"
     },
     "inquiries": {
       "private": "Private",
@@ -3389,7 +3402,7 @@
     "progress": {
       "log": "Log",
       "heading": "Your progress",
-      "sub": "Track your journey and stay consistent.",
+      "sub": "Weight, height and workouts over time.",
       "weight": "Weight",
       "height": "Height",
       "activity": "Activity",
@@ -3413,7 +3426,7 @@
     "workouts": {
       "next": "Ready to log: {{name}} · {{date}}",
       "counts": "{{upcoming}} to log · {{completed}} completed",
-      "emptyTitle": "Your training starts here",
+      "emptyTitle": "No workouts logged yet",
       "session": "Session",
       "minutes_one": "{{count}} min",
       "minutes_other": "{{count}} min",
@@ -3425,11 +3438,11 @@
       "getTitle": "What you'll get",
       "getToday": "Today's step count, updated when you open it",
       "getWeek": "Your last 7 days at a glance",
-      "getPrivate": "Stays on your phone — never sent to FitLink"
+      "getPrivate": "Stays on your phone. Never sent to FitLink"
     },
     "log": {
       "heading": "Log today's progress",
-      "sub": "A quick way to keep track of your journey.",
+      "sub": "Saved to your progress history.",
       "weight": "Weight",
       "height": "Height",
       "save": "Save progress",
@@ -3527,5 +3540,20 @@
     },
     "chooseFile": "Choose File",
     "noFile": "No file selected"
+  },
+  "booking": {
+    "summary": {
+      "title": "Your booking",
+      "who": "Coach",
+      "where": "Where",
+      "total": "Total"
+    }
+  },
+  "setTable": {
+    "exercise": "Exercise",
+    "sets": "Sets",
+    "reps": "Reps",
+    "kg": "kg",
+    "rest": "Rest"
   }
 }

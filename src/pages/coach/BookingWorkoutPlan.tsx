@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import { AlertTriangle } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
+import { SetTable } from '../../components/SetTable'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { TextField, TextArea } from '../../components/Fields'
@@ -150,7 +151,7 @@ export function CoachBookingWorkoutPlan() {
               {limitations.map(n => (
                 <div key={n.id} className="text-sm text-red-700">
                   <span className="text-xs font-semibold uppercase">{n.noteType}</span>
-                  {' — '}{n.description}
+                  {' · '}{n.description}
                 </div>
               ))}
             </div>
@@ -169,17 +170,10 @@ export function CoachBookingWorkoutPlan() {
         {!editable ? (
           plan ? (
             <Card>
-              <p className="font-semibold text-ink-900">{plan.name}</p>
-              {plan.notes && <p className="text-sm text-ink-500 mt-1">{plan.notes}</p>}
-              <div className="mt-3 space-y-2">
-                {plan.exercises.map((ex, i) => (
-                  <div key={i} className="flex justify-between text-sm border-t border-ink-100 pt-2">
-                    <span className="text-ink-900 font-medium">{ex.name}</span>
-                    <span className="text-ink-500">
-                      {ex.sets ?? '-'}×{ex.reps ?? '-'} · {ex.restSeconds ?? 0}s rest
-                    </span>
-                  </div>
-                ))}
+              <p className="text-h3 text-ink-900">{plan.name}</p>
+              {plan.notes && <p className="text-body text-ink-700 mt-1 whitespace-pre-line" dir="auto">{plan.notes}</p>}
+              <div className="mt-3">
+                <SetTable rows={plan.exercises} show={['sets', 'reps', 'rest']} />
               </div>
             </Card>
           ) : (
@@ -263,7 +257,7 @@ export function CoachBookingWorkoutPlan() {
                               {tpl.exercises.some(ex => ex.notes) && (
                                 <div className="mt-2 space-y-0.5">
                                   {tpl.exercises.filter(ex => ex.notes).map((ex, i) => (
-                                    <p key={i} className="text-[11px] text-ink-400">
+                                    <p key={i} className="text-[11px] text-ink-500">
                                       {ex.name}: {ex.notes}
                                     </p>
                                   ))}

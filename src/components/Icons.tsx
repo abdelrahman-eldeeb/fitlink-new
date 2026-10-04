@@ -2,7 +2,8 @@
  * FitLink Icon Library
  * All icons are outlined SVGs (24×24 viewport, 1.75–2px stroke) matching
  * the clean, rounded Heroicons-style used in the mockup. Pass `active` to
- * switch from gray to brand teal.
+ * switch from gray to brand teal; the active icon also gets a soft brand fill
+ * so the current tab reads by shape, not by colour alone.
  */
 
 interface IconProps {
@@ -15,10 +16,17 @@ interface IconProps {
 // 3:1 an active-state icon needs). var() resolves in SVG presentation
 // attributes, and the token lightens in dark mode.
 const ACTIVE = 'var(--color-brand)'
-const IDLE   = '#94A3B8'
+// ink-500, not the old fixed #94A3B8 (2.56:1 on white, under the 3:1 an icon
+// needs). The token is 4.76:1 on white and 6.96:1 on the dark surface.
+const IDLE   = 'var(--ink-500)'
 
 function base(active?: boolean) {
-  return { stroke: active ? ACTIVE : IDLE, fill: 'none', strokeWidth: 1.75, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+  return {
+    stroke: active ? ACTIVE : IDLE,
+    fill: active ? ACTIVE : 'none',
+    fillOpacity: active ? 0.16 : undefined,
+    strokeWidth: 1.75, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const,
+  }
 }
 
 // ─── Navigation Icons ────────────────────────────────────────────────────────
@@ -26,7 +34,7 @@ function base(active?: boolean) {
 export function HomeIcon({ active, size = 24 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" {...base(active)}>
-      <path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+      <path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6a1 1 0 00-1-1h-4a1 1 0 00-1 1v6H4a1 1 0 01-1-1z" />
     </svg>
   )
 }
@@ -201,7 +209,7 @@ export function StarIcon({ size = 16, filled = true }: { size?: number; filled?:
   )
 }
 
-export function LocationPinIcon({ size = 16, color = '#64748B' }: { size?: number; color?: string }) {
+export function LocationPinIcon({ size = 16, color = 'var(--ink-500)' }: { size?: number; color?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
       strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -213,7 +221,7 @@ export function LocationPinIcon({ size = 16, color = '#64748B' }: { size?: numbe
 
 /* rtl-mirror (index.css): "back" points the other way in Arabic, so the arrow
    flips with the layout instead of pointing forward. */
-export function ArrowLeftIcon({ size = 20, color = '#0F172A' }: { size?: number; color?: string }) {
+export function ArrowLeftIcon({ size = 20, color = 'var(--ink-900)' }: { size?: number; color?: string }) {
   return (
     <svg className="rtl-mirror" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -222,7 +230,7 @@ export function ArrowLeftIcon({ size = 20, color = '#0F172A' }: { size?: number;
   )
 }
 
-export function BellIcon({ size = 22, color = '#0F172A' }: { size?: number; color?: string }) {
+export function BellIcon({ size = 22, color = 'var(--ink-900)' }: { size?: number; color?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
       strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -231,7 +239,7 @@ export function BellIcon({ size = 22, color = '#0F172A' }: { size?: number; colo
   )
 }
 
-export function TrashIcon({ size = 16, color = '#EF4444' }: { size?: number; color?: string }) {
+export function TrashIcon({ size = 16, color = 'var(--red-500)' }: { size?: number; color?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
       strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -240,7 +248,7 @@ export function TrashIcon({ size = 16, color = '#EF4444' }: { size?: number; col
   )
 }
 
-export function EyeIcon({ size = 20, color = '#64748B' }: { size?: number; color?: string }) {
+export function EyeIcon({ size = 20, color = 'var(--ink-500)' }: { size?: number; color?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
       strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -250,7 +258,7 @@ export function EyeIcon({ size = 20, color = '#64748B' }: { size?: number; color
   )
 }
 
-export function EyeOffIcon({ size = 20, color = '#64748B' }: { size?: number; color?: string }) {
+export function EyeOffIcon({ size = 20, color = 'var(--ink-500)' }: { size?: number; color?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
       strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -261,7 +269,7 @@ export function EyeOffIcon({ size = 20, color = '#64748B' }: { size?: number; co
 
 /* rtl-mirror (index.css): the "drill in" affordance points toward the end of
    the line, which is the left edge in Arabic. */
-export function ChevronRightIcon({ size = 16, color = '#94A3B8' }: { size?: number; color?: string }) {
+export function ChevronRightIcon({ size = 16, color = 'var(--ink-500)' }: { size?: number; color?: string }) {
   return (
     <svg className="rtl-mirror" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

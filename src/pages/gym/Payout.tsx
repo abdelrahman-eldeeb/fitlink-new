@@ -94,7 +94,7 @@ export function GymPayout() {
                 <option key={c.id} value={c.id}>
                   {c.fullName}
                   {c.gymRevenueSharePercentage != null
-                    && ` — ${t('gym.profile.keepsPercent', { percent: 100 - c.gymRevenueSharePercentage })}`}
+                    && ` · ${t('gym.profile.keepsPercent', { percent: 100 - c.gymRevenueSharePercentage })}`}
                 </option>
               ))}
             </SelectField>
@@ -103,7 +103,7 @@ export function GymPayout() {
               <>
                 <label className="block">
                   <span className="block text-xs font-medium text-ink-700 mb-1">{t('gym.profile.coachKeeps')}</span>
-                  <div className="flex items-center h-14 px-4 rounded-2xl border border-ink-200 bg-surface focus-within:border-border-brand">
+                  <div className="flex items-center h-14 px-4 rounded-2xl border border-line bg-surface focus-within:border-border-brand">
                     <input type="number" min="0" max="100" step="1" inputMode="numeric"
                       value={coachShare}
                       onChange={e => { setCoachShare(e.target.value); setShareSaved(false) }}

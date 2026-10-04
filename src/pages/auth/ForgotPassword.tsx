@@ -60,7 +60,7 @@ export function ForgotPassword() {
             components={{ 1: <span className="font-medium text-ink-700 bidi-isolate" /> }}
           />
         </p>
-        <p className="text-xs text-ink-400 mt-3 max-w-xs">
+        <p className="text-xs text-ink-500 mt-3 max-w-xs">
           {t('auth.forgot.sentHint')}
         </p>
 

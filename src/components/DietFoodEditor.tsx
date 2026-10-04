@@ -65,7 +65,7 @@ export function DietFoodEditor({
               </div>
               <button type="button" onClick={() => removeRow(i)}
                 aria-label={t('common.remove')}
-                className="mt-6 p-2 text-ink-400 hover:text-red-600">
+                className="mt-6 p-2 text-ink-500 hover:text-red-600">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -90,7 +90,7 @@ export function DietFoodEditor({
                 onChange={e => updateRow(i, {
                   portionUnit: (e.target.value || null) as PortionUnit | null,
                 })}>
-                <option value="">—</option>
+                <option value="">–</option>
                 {PORTION_UNITS.map(u => (
                   <option key={u} value={u}>{t(`diet.unit.${u}`)}</option>
                 ))}
@@ -122,7 +122,7 @@ export function DietFoodEditor({
       </div>
 
       <button type="button" onClick={addRow}
-        className="w-full h-10 mt-3 rounded-card border-2 border-dashed border-ink-200 text-sm
+        className="w-full h-10 mt-3 rounded-card border-2 border-dashed border-line text-sm
                    font-semibold text-brand flex items-center justify-center gap-1.5">
         <Plus className="w-4 h-4" /> {t('client.diet.addFood')}
       </button>
@@ -143,7 +143,7 @@ export function DietFoodList({ items }: { items: DietFoodItem[] }) {
     <div className="mt-2 pt-2 border-t border-ink-100 space-y-2.5">
       {byMeal.map(({ meal, rows }) => (
         <div key={meal}>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-400 mb-1">
+          <p className="text-[11px] font-semibold uppercase tracking-wide rtl:tracking-normal text-ink-500 mb-1">
             {t(`diet.meal.${meal}`)}
           </p>
           <div className="space-y-1">

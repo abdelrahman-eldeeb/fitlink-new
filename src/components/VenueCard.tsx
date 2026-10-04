@@ -55,7 +55,7 @@ export function VenueCard({
           name={name}
           image={image}
           aspect="4/3"
-          rounded="rounded-[20px]"
+          rounded="rounded-panel"
           fallbackIcon={fallbackIcon}
           className="transition-transform duration-200 group-active:scale-[0.98]"
         >
@@ -84,7 +84,7 @@ export function VenueCard({
           name={name}
           image={image}
           aspect="16/9"
-          rounded="rounded-[20px]"
+          rounded="rounded-panel"
           fallbackIcon={fallbackIcon}
           className="transition-transform duration-200 group-active:scale-[0.99]"
         >
@@ -124,7 +124,7 @@ export function VenueCard({
         {rating != null && (
           <span
             className="absolute top-2.5 start-2.5 inline-flex items-center gap-1
-                       rounded-lg bg-black/60 backdrop-blur-sm px-2 py-1"
+                       rounded-lg bg-black/65 px-2 py-1"
           >
             <StarIcon size={11} />
             <span className="text-[11px] font-semibold text-white">
@@ -138,7 +138,7 @@ export function VenueCard({
         {badge && (
           <span
             className="absolute top-2.5 end-2.5 rounded-lg bg-surface px-2 py-1
-                       text-[10px] font-bold uppercase tracking-wide text-ink-900"
+                       text-[10px] font-bold uppercase tracking-wide rtl:tracking-normal text-ink-900"
           >
             {badge}
           </span>
@@ -147,9 +147,9 @@ export function VenueCard({
 
       <div className="pt-2.5">
         <p className="font-semibold text-ink-900 leading-tight truncate">{name}</p>
-        {meta && <p className="text-xs text-ink-600 mt-1 truncate">{meta}</p>}
+        {meta && <p className="text-xs text-ink-700 mt-1 truncate">{meta}</p>}
         {(distance || location) && (
-          <p className="text-xs text-ink-400 mt-0.5 truncate">
+          <p className="text-xs text-ink-500 mt-0.5 truncate">
             {distance && <span className="font-semibold text-brand">{distance}</span>}
             {distance && location && ' · '}
             {location}
@@ -160,11 +160,11 @@ export function VenueCard({
   )
 }
 
-/** Sits on photography, so it is white on a dark glass in both themes. */
+/** Sits on photography, so it is white on a solid dark scrim in both themes. */
 function StatusPill({ label, live, className = '' }: { label: string; live: boolean; className?: string }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full bg-black/55 backdrop-blur-sm
+      className={`inline-flex items-center gap-1.5 rounded-full bg-black/65
                   px-2 py-0.5 text-[11px] font-medium text-white ${className}`}
     >
       {live && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden />}
@@ -176,7 +176,7 @@ function StatusPill({ label, live, className = '' }: { label: string; live: bool
 function RatingChip({ rating, count, className = '' }: { rating: number; count?: number; className?: string }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full bg-black/55 backdrop-blur-sm
+      className={`inline-flex items-center gap-1 rounded-full bg-black/65
                   px-2 py-0.5 ${className}`}
     >
       <StarIcon size={11} />

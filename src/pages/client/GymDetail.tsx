@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
+import { MetricStrip, PhotoHero } from '../../components/CoachUI'
 import { Dialog } from '../../components/Dialog'
 import { Card } from '../../components/Card'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
@@ -372,36 +373,57 @@ export function ClientGymDetail() {
 
         {error && <ErrorBanner message={error} />}
 
-        {gym.ratingCount > 0 && (
-          <div className="flex items-center gap-1.5">
-            <StarRating value={gym.averageRating ?? 0} size={16} />
-            <span className="text-sm text-ink-500">
-              {gym.averageRating?.toFixed(1)} ({t('client.gymDetail.reviewCount', { count: gym.ratingCount })})
-            </span>
-          </div>
+        {/* The place first: its cover full width with name, area and rating
+            on it, then the facts and the gym's own words. */}
+        <div className="-mx-5">
+          <PhotoHero image={gym.coverImage} aspect="4 / 3">
+            <p className="text-display text-white">{gym.businessName}</p>
+            <p className="text-body text-white/85 mt-1 truncate">{[gym.area, gym.city].filter(Boolean).join(' · ')}</p>
+            {gym.ratingCount > 0 && (
+              <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-white">
+                <Star className="w-4 h-4 text-rating fill-current" aria-hidden />
+                <bdi className="tabular-nums">{gym.averageRating?.toFixed(1)}</bdi>
+                <span className="font-normal text-white/75">({t('client.gymDetail.reviewCount', { count: gym.ratingCount })})</span>
+              </p>
+            )}
+          </PhotoHero>
+        </div>
+
+        <MetricStrip className="pt-1" items={[
+          { label: t('client.coachDetail.ratingLabel'), value: gym.ratingCount > 0 ? (gym.averageRating ?? 0).toFixed(1) : '–' },
+          { label: t('client.coachDetail.ratingsCount'), value: String(gym.ratingCount) },
+          { label: t('client.gymDetail.plansCount'), value: String(tiers.length) },
+        ]} />
+
+        {gym.bio && (
+          <section className="pt-2">
+            <h2 className="text-h2 text-ink-900">{t('client.coachDetail.about')}</h2>
+            <p className="text-body text-ink-700 mt-2 whitespace-pre-line" dir="auto">{gym.bio}</p>
+          </section>
         )}
 
-        <div className="grid grid-cols-2 gap-2">
-          {PANELS.map(p => (
-            <button key={p.key} onClick={() => setActivePanel(activePanel === p.key ? null : p.key)}
-              className={`flex items-center justify-center gap-2 py-3 rounded-card border-2
-                          text-sm font-semibold transition-colors ${
-                activePanel === p.key ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-700'
-              }`}>
-              {p.icon} {p.label}
-            </button>
-          ))}
+        <div className="grid grid-cols-2 gap-2 pt-2">
+          {PANELS.map(p => {
+            const on = activePanel === p.key
+            const primary = p.key === 'BOOK'
+            return (
+              <button key={p.key} onClick={() => setActivePanel(activePanel === p.key ? null : p.key)}
+                aria-pressed={on}
+                className={`flex items-center justify-center gap-2 h-12 rounded-pill text-sm font-semibold
+                            transition-colors active:scale-[0.98] ${
+                  primary ? `bg-brand-fill text-on-fill ${on ? 'ring-2 ring-offset-2 ring-border-brand ring-offset-surface' : ''}`
+                    : on ? 'bg-surface-tint-1 text-brand' : 'bg-ink-100 text-ink-700'
+                }`}>
+                {p.icon} {p.label}
+              </button>
+            )
+          })}
         </div>
 
         {activePanel === 'PROFILE' && (
           <div className="space-y-3">
             <CollapsibleSection title={t('coach.clientDetail.about')}>
               <div className="space-y-2 text-sm pt-3">
-                {gym.bio && (
-                  <p className="text-sm text-ink-700 leading-relaxed pb-2 border-b border-ink-100">
-                    {gym.bio}
-                  </p>
-                )}
                 {/* Everything the gym fills in under Edit details shows here —
                     the address used to collapse to one legacy line, hiding the
                     building/street/area/governorate they'd actually entered. */}
@@ -437,43 +459,44 @@ export function ClientGymDetail() {
         )}
 
         {activePanel === 'REVIEWS' && (
-          <Card>
-            <p className="font-semibold text-ink-900 mb-3">{t('coachDetail.reviews')}</p>
+          <section className="pt-2 fl-fade-in">
+            <h2 className="text-h2 text-ink-900 mb-1">{t('coachDetail.reviews')}</h2>
             {writtenReviews.length === 0 ? (
-              <p className="text-sm text-ink-500">{t('coachDetail.noReviews')}</p>
+              <p className="text-sm text-ink-500 mt-2">{t('coachDetail.noReviews')}</p>
             ) : (
-              <div className="space-y-3">
+              <ul className="divide-y divide-ink-100">
                 {writtenReviews.map(r => (
-                  <div key={r.key} className="border-b border-ink-100 last:border-0 pb-3 last:pb-0">
-                    <div className="flex items-center justify-between mb-1">
-                      <p className="text-sm font-medium text-ink-900">{r.clientFullName}</p>
+                  <li key={r.key} className="py-4">
+                    <div className="flex items-center justify-between gap-3 mb-1.5">
+                      <p className="text-h3 text-ink-900 truncate">{r.clientFullName}</p>
                       <StarRating value={r.stars} size={14} />
                     </div>
-                    <p className="text-sm text-ink-700">{r.reviewText}</p>
-                  </div>
+                    <p className="text-body text-ink-700" dir="auto">{r.reviewText}</p>
+                    <p className="text-caption text-ink-500 mt-1.5">{fmt.date(r.createdAt, { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
-          </Card>
+          </section>
         )}
 
         {activePanel === 'MEMBERSHIPS' && (
           <div className="space-y-4">
             {tiers.length > 0 && (
               <div>
-                <p className="font-semibold text-ink-900 mb-2">{t('client.gymDetail.membershipTiers')}</p>
+                <h2 className="text-h2 text-ink-900 mb-3">{t('client.gymDetail.membershipTiers')}</h2>
                 <div className="space-y-2">
                   {/* `tier`, not `t` — the loop variable used to shadow the translator. */}
                   {tiers.map(tier => (
                     <Card key={tier.id}>
                       <div className="flex justify-between items-center gap-3">
                         <div>
-                          <p className="font-semibold text-ink-900">{tier.name}</p>
+                          <p className="text-h3 text-ink-900">{tier.name}</p>
                           <p className="text-xs text-ink-500">
                             {t('client.packagePay.daysAccess', { count: tier.durationDays })}
                             {' · '}{t(tier.includesClasses ? 'gym.memberships.classesIncluded' : 'gym.memberships.sessionsOnly')}
                           </p>
-                          <p className="text-sm font-semibold text-brand mt-1">{fmt.egp(tier.price)}</p>
+                          <p className="text-num-m text-ink-900 mt-1.5 tabular-nums"><bdi>{fmt.egp(tier.price)}</bdi></p>
                         </div>
                         <Button className="h-11 px-5" disabled={hasActivePurchaseAtGym}
                           onClick={() => setBuyingTier(tier)}>
@@ -489,18 +512,18 @@ export function ClientGymDetail() {
 
             {coaches.length > 0 && (
               <div>
-                <p className="font-semibold text-ink-900 mb-2">{t('gym.profile.coachPackages')}</p>
+                <h2 className="text-h2 text-ink-900 mb-3">{t('gym.profile.coachPackages')}</h2>
                 <div className="flex gap-2 overflow-x-auto pb-2 mb-3 -mx-1 px-1">
                   <button onClick={() => setMembershipCoach('RANDOM')}
                     className={`flex-shrink-0 flex items-center gap-1 px-3 py-2 rounded-pill text-xs font-semibold border ${
-                      membershipCoach === 'RANDOM' ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-700'
+                      membershipCoach === 'RANDOM' ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-line text-ink-700'
                     }`}>
                     <Shuffle className="w-3.5 h-3.5" /> {t('client.gymDetail.random')}
                   </button>
                   {coaches.map(c => (
                     <button key={c.id} onClick={() => setMembershipCoach(c.id)}
                       className={`flex-shrink-0 px-3 py-2 rounded-pill text-xs font-semibold border ${
-                        membershipCoach === c.id ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-700'
+                        membershipCoach === c.id ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-line text-ink-700'
                       }`}>
                       {c.fullName}
                     </button>
@@ -568,7 +591,7 @@ export function ClientGymDetail() {
                         {' · '}{String(c.startTime).slice(0, 5)} – {String(c.endTime).slice(0, 5)}
                       </p>
                       {price > 0 && (
-                        <p className="text-sm font-semibold text-brand mt-1">
+                        <p className="text-sm font-semibold text-brand mt-1 tabular-nums">
                           {fmt.egp(price)}
                         </p>
                       )}
@@ -636,7 +659,7 @@ export function ClientGymDetail() {
                           <button key={d} onClick={() => setSelectedDate(d)}
                             className={`flex-shrink-0 px-4 py-2 rounded-pill text-sm font-semibold
                                         border transition-colors ${
-                              isSelected ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-ink-200 text-ink-700 bg-surface'
+                              isSelected ? 'bg-brand-fill text-on-fill border-border-brand' : 'border-line text-ink-700 bg-surface'
                             }`}>
                             {label}
                           </button>
@@ -670,18 +693,18 @@ export function ClientGymDetail() {
         <Dialog label={t('client.gymDetail.buyMembership')}
           onClose={purchasing ? undefined : () => { setBuyingTier(null); setPurchasePromo(null); setPurchaseShortfall(null) }}
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
-          <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
+          <div className="bg-surface rounded-panel w-full max-w-sm p-6 shadow-card-md fl-pop">
             <p className="font-bold text-ink-900 mb-1">{t('client.gymDetail.buyMembership')}</p>
             <p className="text-sm text-ink-500 mb-3">
               {buyingTier.name} · {t('client.packagePay.daysAccess', { count: buyingTier.durationDays })}
             </p>
             {purchasePromo ? (
               <div className="mb-4">
-                <p className="text-sm text-ink-400 line-through">{fmt.egp(buyingTier.price)}</p>
-                <p className="text-2xl font-bold text-brand">{fmt.egp(purchasePromo.finalAmount)}</p>
+                <p className="text-sm text-ink-500 line-through tabular-nums">{fmt.egp(buyingTier.price)}</p>
+                <p className="text-num-l text-ink-900 tabular-nums">{fmt.egp(purchasePromo.finalAmount)}</p>
               </div>
             ) : (
-              <p className="text-2xl font-bold text-brand mb-4">{fmt.egp(buyingTier.price)}</p>
+              <p className="text-num-l text-ink-900 tabular-nums mb-4 tabular-nums">{fmt.egp(buyingTier.price)}</p>
             )}
             <div className="mb-4">
               <PromoCodeField
@@ -692,14 +715,14 @@ export function ClientGymDetail() {
               />
             </div>
             <div className="mb-4">
-              <p className="text-xs font-medium text-ink-600 mb-2">{t('payment.method')}</p>
+              <p className="text-xs font-medium text-ink-700 mb-2">{t('payment.method')}</p>
               <PurchaseMethod method={purchasePayMethod}
                 onChange={m => { setPurchasePayMethod(m); setPurchaseShortfall(null) }}
                 amountEgp={Number(purchasePromo?.finalAmount ?? buyingTier.price)}
                 shortfall={purchaseShortfall} onAffordableChange={setTokensAffordable} />
             </div>
             {purchaseError && (
-              <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mb-3">
+              <div className="bg-red-50 text-red-700 text-xs rounded-xl px-4 py-3 mb-3">
                 {purchaseError}
               </div>
             )}
@@ -723,7 +746,7 @@ export function ClientGymDetail() {
         <Dialog label={t('client.coachDetail.buyPackage')}
           onClose={purchasing ? undefined : () => { setBuyingPackage(null); setPurchasePromo(null); setPurchaseShortfall(null) }}
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
-          <div className="bg-surface rounded-card w-full max-w-sm p-6 shadow-xl">
+          <div className="bg-surface rounded-panel w-full max-w-sm p-6 shadow-card-md fl-pop">
             <p className="font-bold text-ink-900 mb-1">{t('client.coachDetail.buyPackage')}</p>
             <p className="text-sm text-ink-500 mb-3">
               {buyingPackage.name} ·{' '}
@@ -734,11 +757,11 @@ export function ClientGymDetail() {
             </p>
             {purchasePromo ? (
               <div className="mb-4">
-                <p className="text-sm text-ink-400 line-through">{fmt.egp(buyingPackage.price)}</p>
-                <p className="text-2xl font-bold text-brand">{fmt.egp(purchasePromo.finalAmount)}</p>
+                <p className="text-sm text-ink-500 line-through tabular-nums">{fmt.egp(buyingPackage.price)}</p>
+                <p className="text-num-l text-ink-900 tabular-nums">{fmt.egp(purchasePromo.finalAmount)}</p>
               </div>
             ) : (
-              <p className="text-2xl font-bold text-brand mb-4">{fmt.egp(buyingPackage.price)}</p>
+              <p className="text-num-l text-ink-900 tabular-nums mb-4 tabular-nums">{fmt.egp(buyingPackage.price)}</p>
             )}
             <div className="mb-4">
               <PromoCodeField
@@ -749,14 +772,14 @@ export function ClientGymDetail() {
               />
             </div>
             <div className="mb-4">
-              <p className="text-xs font-medium text-ink-600 mb-2">{t('payment.method')}</p>
+              <p className="text-xs font-medium text-ink-700 mb-2">{t('payment.method')}</p>
               <PurchaseMethod method={purchasePayMethod}
                 onChange={m => { setPurchasePayMethod(m); setPurchaseShortfall(null) }}
                 amountEgp={Number(purchasePromo?.finalAmount ?? buyingPackage.price)}
                 shortfall={purchaseShortfall} onAffordableChange={setTokensAffordable} />
             </div>
             {purchaseError && (
-              <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3 mb-3">
+              <div className="bg-red-50 text-red-700 text-xs rounded-xl px-4 py-3 mb-3">
                 {purchaseError}
               </div>
             )}

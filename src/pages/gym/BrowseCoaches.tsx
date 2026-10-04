@@ -75,7 +75,7 @@ export function GymBrowseCoaches() {
       <TopHeader title={t('gym.browseCoaches.title')} subtitle={t('gym.browseCoaches.subtitle')} />
       <div className="px-5 pb-6">
         <div className="flex items-center gap-2">
-          <label className="flex-1 min-w-0 flex items-center gap-2.5 h-12 px-4 rounded-2xl border border-ink-200 bg-surface
+          <label className="flex-1 min-w-0 flex items-center gap-2.5 h-12 px-4 rounded-2xl border border-line bg-surface
                             focus-within:border-border-brand">
             <Search className="w-[18px] h-[18px] text-ink-500 shrink-0" aria-hidden />
             <input
@@ -89,7 +89,7 @@ export function GymBrowseCoaches() {
           <button type="button" onClick={() => setShowRefine(true)}
             aria-label={t('client.explore.refine')}
             className={`relative w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 ${
-              filterCount > 0 ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-700'}`}>
+              filterCount > 0 ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-line text-ink-700'}`}>
             <SlidersHorizontal className="w-5 h-5" aria-hidden />
             {filterCount > 0 && (
               <span className="absolute -top-1.5 -end-1.5 min-w-5 h-5 px-1 rounded-full bg-brand-fill text-on-fill text-[11px] font-bold flex items-center justify-center">
@@ -110,7 +110,7 @@ export function GymBrowseCoaches() {
               <li key={c.id} className="border-b border-ink-100 last:border-0">
                 <Link to={`/gym/coaches/${c.id}`} className="flex items-center gap-3 py-3.5 active:opacity-70">
                   {c.photoImage
-                    ? <img src={c.photoImage} alt="" className="w-11 h-11 rounded-[14px] object-cover shrink-0" />
+                    ? <img src={c.photoImage} alt="" className="w-11 h-11 rounded-input object-cover shrink-0" />
                     : <Initials name={c.fullName} />}
                   <span className="flex-1 min-w-0">
                     <span className="block font-semibold text-ink-900 truncate">{c.fullName}</span>
@@ -129,7 +129,7 @@ export function GymBrowseCoaches() {
                       {c.offersOnline && <span className="text-brand font-semibold">{t('client.coachDetail.onlineAvailable')}</span>}
                     </span>
                   </span>
-                  <ChevronRight className="w-4 h-4 text-ink-400 rtl-mirror shrink-0" aria-hidden />
+                  <ChevronRight className="w-4 h-4 text-ink-500 rtl-mirror shrink-0" aria-hidden />
                 </Link>
               </li>
             ))}
@@ -171,7 +171,7 @@ export function GymBrowseCoaches() {
                 return (
                   <button key={r} type="button" role="radio" aria-checked={on} onClick={() => setMinRating(r === 0 ? '' : r)}
                     className={`flex-1 h-10 rounded-xl text-sm font-semibold border ${
-                      on ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-700'}`}>
+                      on ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-line text-ink-700'}`}>
                     {r === 0 ? t('coach.browseClients.any') : `${r}+ ★`}
                   </button>
                 )
@@ -190,7 +190,7 @@ export function GymBrowseCoaches() {
             {t('gym.browseCoaches.showResults')}
           </Button>
           <button type="button" disabled={filterCount === 0} onClick={resetFilters}
-            className="w-full h-11 mt-1 text-sm font-semibold text-brand disabled:text-ink-400">
+            className="w-full h-11 mt-1 text-sm font-semibold text-brand disabled:text-ink-500">
             {t('coach.jobBoard.reset')}
           </button>
         </Sheet>

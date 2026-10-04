@@ -174,7 +174,7 @@ export function ClientClassPay() {
             weekday: 'short', month: 'short', day: 'numeric',
           })} />
         </Card>
-        <p className="text-sm font-medium text-brand">{t('client.classAttended.note')}</p>
+        <p className="text-sm font-medium text-success">{t('client.classAttended.note')}</p>
       </div>
     </div>
   )
@@ -197,7 +197,7 @@ export function ClientClassPay() {
         </Card>
         <Card>
           <p className="font-semibold text-ink-900">{t('client.classPay.coachBeingReplaced')}</p>
-          <p className="text-sm text-ink-600 mt-1">{t('client.classPay.coachBeingReplacedHint')}</p>
+          <p className="text-sm text-ink-700 mt-1">{t('client.classPay.coachBeingReplacedHint')}</p>
         </Card>
         <Button fullWidth variant="outline" loading={waitlist === 'joining'}
           disabled={waitlist !== 'idle'} onClick={handleJoinWaitlist}>
@@ -220,7 +220,7 @@ export function ClientClassPay() {
       <div className="px-5 flex-1 space-y-4 pb-4">
 
         {error && (
-          <div className="bg-red-50 border border-red-100 text-red-700 text-sm rounded-xl px-4 py-3">
+          <div className="bg-red-50 text-red-700 text-sm rounded-xl px-4 py-3">
             {error}
           </div>
         )}
@@ -235,8 +235,8 @@ export function ClientClassPay() {
         </Card>
 
         <Card>
-          <p className="text-xs font-medium text-ink-600">{t('client.classPay.price')}</p>
-          <p className="text-2xl font-bold text-brand mt-1">
+          <p className="text-xs font-medium text-ink-700">{t('client.classPay.price')}</p>
+          <p className="text-num-l text-ink-900 tabular-nums mt-1">
             {covered ? t('client.classPay.free') : fmt.egp(finalPrice)}
           </p>
           {covered && (
@@ -257,7 +257,7 @@ export function ClientClassPay() {
         )}
 
         <Card>
-          <p className="text-xs font-medium text-ink-600 mb-3">{t('payment.method')}</p>
+          <p className="text-overline uppercase rtl:tracking-normal text-ink-500 mb-3">{t('payment.method')}</p>
           <div className="flex flex-wrap gap-3">
             <PayMethodButton selected={payMethod === 'VISA'}
               onClick={() => { setPayMethod('VISA'); setShortfall(null) }}
@@ -273,7 +273,7 @@ export function ClientClassPay() {
               <button onClick={() => { setPayMethod('MEMBERSHIP'); setPromo(null) }}
                 className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-card border-2
                             transition-colors ${
-                  payMethod === 'MEMBERSHIP' ? 'border-border-brand bg-surface-tint-1' : 'border-ink-200'
+                  payMethod === 'MEMBERSHIP' ? 'border-border-brand bg-surface-tint-1' : 'border-line'
                 }`}>
                 <Wallet className="w-5 h-5 text-brand" />
                 <span className={`text-sm font-semibold ${
@@ -309,9 +309,9 @@ export function ClientClassPay() {
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between text-sm py-1.5 border-b border-ink-100 last:border-0">
-      <span className="text-ink-500">{label}</span>
-      <span className="font-medium text-ink-900">{value}</span>
+    <div className="flex items-baseline justify-between gap-4 py-2.5 border-b border-ink-100 last:border-0">
+      <span className="text-caption text-ink-500 shrink-0">{label}</span>
+      <span className="text-sm font-semibold text-ink-900 text-end">{value}</span>
     </div>
   )
 }

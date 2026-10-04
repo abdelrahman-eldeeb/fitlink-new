@@ -153,10 +153,19 @@ export function ClientMyPackages({ embedded = false }: { embedded?: boolean } = 
                       <MessageSquare className="w-5 h-5" />
                     </PhotoAction>
                   ) : undefined}>
+                  {/* Sessions left is the figure this card is for: set large. */}
+                  {p.packageType === 'SESSION_COUNT' && (
+                    <p className="flex items-baseline gap-2 pt-1">
+                      <span className="text-num-xl text-ink-900 tabular-nums"><bdi>{p.sessionsRemaining ?? 0}</bdi></span>
+                      <span className="text-sm font-medium text-ink-500">{t('client.packages.leftToBook')}</span>
+                    </p>
+                  )}
                   <InfoLine icon={CalendarClock}>
                     <span className="font-medium text-ink-900">
                       {p.packageType === 'SESSION_COUNT'
-                        ? t('client.packages.sessionsRemaining', { count: p.sessionsRemaining ?? 0 })
+                        ? (p.expiresAt
+                          ? t('client.packages.accessUntil', { date: fmt.date(p.expiresAt, { month: 'short', day: 'numeric', year: 'numeric' }) })
+                          : t('client.packages.sessionsRemaining', { count: p.sessionsRemaining ?? 0 }))
                         : p.expiresAt
                           ? t('client.packages.accessUntil', {
                               date: fmt.date(p.expiresAt, { month: 'short', day: 'numeric', year: 'numeric' }),

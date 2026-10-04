@@ -191,7 +191,7 @@ export function CoachPackages() {
         {view === 'list' && (
           <>
             {isGymAffiliated && (
-              <p className="text-xs text-ink-500 border-s-2 border-border-brand ps-3 py-1 mb-4">{t('coach.packages.onlineOnlyNote')}</p>
+              <p className="text-xs text-ink-700 rounded-input bg-ink-100 px-3 py-2 mb-4">{t('coach.packages.onlineOnlyNote')}</p>
             )}
 
             {/* Who is holding them — the renewal conversation starts here. */}
@@ -281,7 +281,7 @@ export function CoachPackages() {
                 gym-affiliated coach cannot offer, because their in-person
                 packages belong to the gym. */}
             {isGymAffiliated ? (
-              <p className="text-xs text-ink-500 border-s-2 border-border-brand ps-3 py-1">{t('coach.packages.onlineOnlyNote')}</p>
+              <p className="text-xs text-ink-700 rounded-input bg-ink-100 px-3 py-2">{t('coach.packages.onlineOnlyNote')}</p>
             ) : (
               <fieldset>
                 <legend className="text-xs text-ink-500 mb-2">{t('coach.packages.deliveryLabel')}</legend>
@@ -316,7 +316,7 @@ export function CoachPackages() {
                 <span className="text-lg font-bold text-ink-500">EGP</span>
                 <input type="number" inputMode="decimal" min="0.01" step="0.01" required value={price}
                   onChange={e => setPrice(e.target.value)} placeholder="2,000"
-                  className="flex-1 min-w-0 bg-transparent text-[34px] leading-tight font-bold text-ink-900 tabular-nums outline-none placeholder:text-ink-300" />
+                  className="flex-1 min-w-0 bg-transparent text-[34px] leading-tight font-bold text-ink-900 tabular-nums outline-none placeholder:text-ink-500" />
               </span>
               {perUnit && <span className="block text-xs text-ink-500 mt-1.5">{perUnit}</span>}
             </label>
@@ -348,7 +348,7 @@ export function CoachPackages() {
       {menuPkg && (
         <Sheet label={menuPkg.name} onClose={() => setMenuPkg(null)}>
           <p className="text-lg font-bold text-ink-900">{menuPkg.name}</p>
-          <p className="text-sm text-ink-500">{fmt.egpWhole(Number(menuPkg.price))} · {t(menuPkg.isActive ? 'coach.packages.active' : 'coach.packages.inactive')}</p>
+          <p className="text-sm text-ink-500 tabular-nums">{fmt.egpWhole(Number(menuPkg.price))} · {t(menuPkg.isActive ? 'coach.packages.active' : 'coach.packages.inactive')}</p>
           <div className="mt-3">
             {menuPkg.isActive ? (
               <SheetAction icon={<PauseCircle className="w-5 h-5" />} label={t('coach.packages.deactivate')}

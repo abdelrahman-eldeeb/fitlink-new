@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { Hourglass, Bell, BadgePercent, CalendarClock, Dumbbell, Users } from 'lucide-react'
+import { Hourglass, BadgePercent, CalendarClock, Dumbbell, Users } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Dialog } from '../../components/Dialog'
@@ -170,7 +170,7 @@ export function ClientWaitlist({ embedded = false }: { embedded?: boolean } = {}
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); load() }} />}
       <div className={`${embedded ? '' : 'px-5 '}space-y-6 pb-8`}>
         {error && (
-          <div className="bg-red-50 border border-red-100 text-red-700 text-xs rounded-xl px-4 py-3">
+          <div className="bg-red-50 text-red-700 text-xs rounded-xl px-4 py-3">
             {error}
           </div>
         )}
@@ -181,15 +181,15 @@ export function ClientWaitlist({ embedded = false }: { embedded?: boolean } = {}
             <div className="bg-surface rounded-card w-full p-6 shadow-xl">
               <p className="font-bold text-ink-900 mb-1">{tr('client.waitlist.confirmSpot')}</p>
               <p className="text-sm text-ink-500 mb-4">{targetLabel(confirmingSlotEntry)}</p>
-              <p className="text-xs font-medium text-ink-600 mb-2">{tr('client.waitlist.sessionType')}</p>
+              <p className="text-xs font-medium text-ink-700 mb-2">{tr('client.waitlist.sessionType')}</p>
               <div className="flex gap-2 mb-4">
                 {(['INDIVIDUAL', 'ONLINE'] as const).map(t => (
                   <button key={t} onClick={() => setSessionType(t)}
                     className={`flex-1 py-2.5 rounded-xl border-2 text-sm font-semibold transition-colors ${
-                      sessionType === t ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-ink-200 text-ink-700'
+                      sessionType === t ? 'border-border-brand bg-surface-tint-1 text-brand' : 'border-line text-ink-700'
                     }`}>
                     {tr(t === 'INDIVIDUAL' ? 'client.waitlist.individual' : 'deliveryMode.online')}
-                    {prices[t] != null && <span className="block text-xs font-normal">{fmt.egp(prices[t])}</span>}
+                    {prices[t] != null && <span className="block text-xs font-normal tabular-nums">{fmt.egp(prices[t])}</span>}
                   </button>
                 ))}
               </div>
@@ -206,7 +206,7 @@ export function ClientWaitlist({ embedded = false }: { embedded?: boolean } = {}
         {/* The hero: what a waitlist is for. The photo is the owner's draft
             artwork (public/img/waitlist-hero.jpg); the icon sits where the
             draft placed it. */}
-        <div className="relative w-full overflow-hidden rounded-[24px] bg-ink-900 fl-fade-in" style={{ aspectRatio: '824 / 512' }}>
+        <div className="relative w-full overflow-hidden rounded-sheet bg-ink-900 fl-fade-in" style={{ aspectRatio: '824 / 512' }}>
           <img src="/img/waitlist-hero.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" aria-hidden />
           <span className="absolute w-14 h-14 rounded-full bg-surface-tint-1 text-brand flex items-center justify-center shadow-card"
@@ -220,8 +220,8 @@ export function ClientWaitlist({ embedded = false }: { embedded?: boolean } = {}
         </div>
 
         <section>
-          <h2 className="font-bold text-ink-900 mb-2.5 inline-flex items-center gap-2">
-            <Bell className="w-[18px] h-[18px] text-amber-600" /> {tr('client.waitlist.activeOffers')}
+          <h2 className="font-bold text-ink-900 mb-2.5">
+            {tr('client.waitlist.activeOffers')}
           </h2>
           {offers.length === 0 ? (
             <div className="flex items-center gap-3 rounded-2xl border border-ink-100 px-4 py-3.5">
@@ -236,7 +236,7 @@ export function ClientWaitlist({ embedded = false }: { embedded?: boolean } = {}
           ) : (
             <div className="space-y-2.5">
               {offers.map(e => (
-                <article key={e.id} className="rounded-2xl border border-amber-200 bg-amber-50 p-4 fl-fade-in">
+                <article key={e.id} className="rounded-2xl bg-amber-50 p-4 fl-fade-in">
                   <div className="flex items-start gap-3">
                     <span className="w-10 h-10 rounded-xl bg-surface text-amber-700 flex items-center justify-center shrink-0" aria-hidden>
                       {e.targetType === 'COACH_SLOT' ? <Dumbbell className="w-5 h-5" /> : <Users className="w-5 h-5" />}
@@ -261,17 +261,17 @@ export function ClientWaitlist({ embedded = false }: { embedded?: boolean } = {}
         </section>
 
         <section>
-          <h2 className="font-bold text-ink-900 mb-2.5 inline-flex items-center gap-2">
-            <Hourglass className="w-[18px] h-[18px] text-brand" /> {tr('trainee.waitlist.yours')}
+          <h2 className="font-bold text-ink-900 mb-2.5">
+            {tr('trainee.waitlist.yours')}
           </h2>
           {waiting.length === 0 ? (
-            <div className="rounded-[22px] border border-ink-100 shadow-card px-5 pt-6 pb-5 text-center">
+            <div className="rounded-panel border border-ink-100 shadow-card px-5 pt-6 pb-5 text-center">
               <CalendarClock className="w-7 h-7 text-brand mx-auto" aria-hidden />
               <p className="font-bold text-ink-900 mt-3">{tr('client.waitlist.empty')}</p>
               <p className="text-sm text-ink-500 mt-1">{tr('client.waitlist.emptyHint')}</p>
             </div>
           ) : (
-            <ul className="rounded-[22px] border border-ink-100 shadow-card divide-y divide-ink-100 overflow-hidden">
+            <ul className="rounded-panel border border-ink-100 shadow-card divide-y divide-ink-100 overflow-hidden">
               {waiting.map(e => (
                 <li key={e.id} className="flex items-center gap-3 px-4 py-3.5 fl-fade-in">
                   <span className="w-10 h-10 rounded-xl bg-surface-tint-1 text-brand flex items-center justify-center shrink-0" aria-hidden>

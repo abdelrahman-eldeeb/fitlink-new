@@ -69,7 +69,7 @@ export function CertModal({
         </button>
         <p className="text-base font-bold text-ink-900 truncate">{cert.title}</p>
       </div>
-      <div className="flex-1 overflow-auto overscroll-contain bg-ink-50 flex items-start justify-center"
+      <div className="flex-1 overflow-auto overscroll-contain bg-ink-100 flex items-start justify-center"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         {isImage && src ? (
           <img src={src} alt={cert.title} className="max-w-full h-auto" />

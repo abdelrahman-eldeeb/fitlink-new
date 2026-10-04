@@ -113,7 +113,7 @@ export function AdminNoCoachCancellations() {
                         weekday: 'short', month: 'short', day: 'numeric',
                       })} · {String(c.startTime).slice(0, 5)} – {String(c.endTime).slice(0, 5)}
                     </p>
-                    <p className="text-xs text-ink-400">
+                    <p className="text-xs text-ink-500">
                       Cancelled {new Date(c.cancelledAt).toLocaleString()}
                     </p>
                   </div>

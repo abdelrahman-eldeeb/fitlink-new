@@ -307,19 +307,19 @@ export function ClientExplore() {
       {/* Header */}
       <div className="px-5 pt-6 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[30px] font-extrabold tracking-tight leading-tight text-ink-900">{t('nav.explore')}</h1>
+          <h1 className="text-display text-ink-900">{t('nav.explore')}</h1>
           {tab === 'coaches' && (
-            <p className="text-sm text-ink-500 mt-1 max-w-[17rem] leading-snug">{t('client.explore.subtitle')}</p>
+            <p className="text-body text-ink-500 mt-1.5 max-w-[17rem]">{t('client.explore.subtitle')}</p>
           )}
         </div>
         {/* List or map — two views of the same results. */}
         <button
           onClick={() => { setView(v => (v === 'map' ? 'list' : 'map')); setSelectedId(null) }}
           aria-pressed={view === 'map'}
-          className={`shrink-0 h-11 px-3.5 rounded-2xl inline-flex items-center gap-1.5 text-sm font-semibold
+          className={`shrink-0 h-11 px-4 rounded-pill inline-flex items-center gap-1.5 text-sm font-semibold
                       border transition-colors ${view === 'map'
                         ? 'bg-brand-fill text-on-fill border-transparent'
-                        : 'bg-surface text-ink-900 border-ink-100 shadow-card'}`}
+                        : 'bg-surface text-ink-900 border-line'}`}
         >
           {view === 'map' ? <List className="w-4 h-4" /> : <MapIcon className="w-4 h-4" />}
           {t(view === 'map' ? 'map.view.list' : 'map.view.map')}
@@ -328,22 +328,22 @@ export function ClientExplore() {
 
       <div className="px-5 mt-4 space-y-3">
         {/* Coaches | Gyms */}
-        <div className="flex gap-1 p-1 rounded-full bg-ink-100" role="tablist">
+        <div className="flex gap-1 p-1 rounded-full bg-ink-100 mt-1" role="tablist">
           {(['coaches', 'gyms'] as Tab[]).map(tabKey => (
             <button
               key={tabKey}
               role="tab"
               aria-selected={tab === tabKey}
               onClick={() => selectTab(tabKey)}
-              className={`flex-1 h-9 text-sm font-semibold rounded-full transition-colors ${
-                tab === tabKey ? 'bg-brand-fill text-on-fill shadow-card' : 'text-ink-500'}`}
+              className={`flex-1 h-10 text-sm font-semibold rounded-full transition-colors duration-200 ${
+                tab === tabKey ? 'bg-brand-fill text-on-fill' : 'text-ink-700'}`}
             >
               {t(`client.explore.tab.${tabKey}`)}
             </button>
           ))}
         </div>
         {/* Search — by name, within the tab */}
-        <label className="flex items-center gap-2.5 h-12 px-4 rounded-2xl bg-surface border border-ink-100 shadow-card
+        <label className="flex items-center gap-2.5 h-12 px-4 rounded-pill bg-surface border border-line
                           focus-within:border-border-brand">
           <Search className="w-5 h-5 text-ink-500 shrink-0" aria-hidden />
           <input
@@ -591,7 +591,7 @@ function CategoryCard({ image, title, subtitle, active, wide, onClick }: {
     <button
       onClick={onClick}
       aria-pressed={active}
-      className={`relative overflow-hidden rounded-[18px] text-start snap-start shrink-0 active:scale-[0.98]
+      className={`relative overflow-hidden rounded-card text-start snap-start shrink-0 active:scale-[0.98]
                   transition-transform ${wide ? 'h-[120px]' : 'w-[124px] h-[148px]'}
                   ${active ? 'ring-2 ring-offset-2 ring-offset-surface ring-border-brand' : ''}`}
     >
@@ -613,38 +613,36 @@ function CoachCard({ c, onClick }: { c: CoachProfileResponse; onClick: () => voi
   return (
     <button
       onClick={onClick}
-      className="w-full text-start rounded-[22px] overflow-hidden bg-surface border border-ink-100 shadow-card
-                 active:scale-[0.99] transition-transform"
+      className="w-full text-start block active:scale-[0.99] transition-transform"
     >
       <VenueImage
         name={c.fullName}
         image={c.photoImage}
         aspect="16/9"
-        rounded="rounded-none"
+        rounded="rounded-panel"
         fallbackIcon={<User className="w-12 h-12" strokeWidth={1.25} />}
       >
         {c.ratingCount > 0 && (
-          <span className="absolute top-3 start-3 inline-flex items-center gap-1 rounded-full bg-black/55
-                           backdrop-blur-sm px-2.5 py-1">
+          <span className="absolute top-3 start-3 inline-flex items-center gap-1 rounded-full bg-black/65
+                           px-2.5 py-1">
             <StarIcon size={12} />
             <span className="text-xs font-semibold text-white">{(c.averageRating ?? 0).toFixed(1)}</span>
             <span className="text-xs text-white/85">({c.ratingCount})</span>
           </span>
         )}
         {c.offersOnline && (
-          <span className="absolute bottom-3 end-3 inline-flex items-center gap-1.5 rounded-full bg-black/55
-                           backdrop-blur-sm px-2.5 py-1 text-xs font-medium text-white">
+          <span className="absolute bottom-3 end-3 inline-flex items-center gap-1.5 rounded-full bg-black/65
+                           px-2.5 py-1 text-xs font-medium text-white">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden />
             {t('deliveryMode.online')}
           </span>
         )}
       </VenueImage>
 
-      <div className="flex gap-3 p-4">
-        <Avatar name={c.fullName} image={c.photoImage} />
+      <div className="flex gap-3 pt-3 px-0.5">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 min-w-0">
-            <p className="font-bold text-[17px] text-ink-900 leading-tight truncate">{c.fullName}</p>
+            <p className="text-h2 text-ink-900 truncate">{c.fullName}</p>
             {c.isVerifiedTopCoach && <span className="shrink-0"><VerifiedBadge /></span>}
           </div>
           <p className="text-sm text-ink-500 mt-0.5 truncate">
@@ -656,7 +654,7 @@ function CoachCard({ c, onClick }: { c: CoachProfileResponse; onClick: () => voi
               <span className="truncate">
                 {c.distanceKm != null ? fmt.distance(c.distanceKm) : c.city}
                 {c.availableToday && (
-                  <> · <span className="text-emerald-500 font-medium">{t('client.explore.availableToday')}</span></>
+                  <> · <span className="text-success font-medium">{t('client.explore.availableToday')}</span></>
                 )}
               </span>
             </p>
@@ -673,7 +671,7 @@ function CoachCard({ c, onClick }: { c: CoachProfileResponse; onClick: () => voi
             {c.startingPriceEgp != null ? (
               <p className="text-sm text-ink-500">
                 <Trans i18nKey="client.explore.fromPrice" values={{ price: fmt.egpWhole(c.startingPriceEgp) }}
-                  components={{ 1: <span className="font-bold text-ink-900 text-base" /> }} />
+                  components={{ 1: <span className="font-bold text-ink-900 text-base tabular-nums" /> }} />
               </p>
             ) : <span />}
             <ChevronRight className="w-5 h-5 text-ink-500 rtl-mirror shrink-0" aria-hidden />
@@ -703,22 +701,21 @@ function GymCard({ g, classNames, onClick }: { g: GymResponse; classNames: strin
   return (
     <button
       onClick={onClick}
-      className="w-full text-start rounded-[22px] overflow-hidden bg-surface border border-ink-100 shadow-card
-                 active:scale-[0.99] transition-transform"
+      className="w-full text-start block active:scale-[0.99] transition-transform"
     >
-      <VenueImage name={g.businessName} image={g.coverImage} aspect="16/9" rounded="rounded-none"
+      <VenueImage name={g.businessName} image={g.coverImage} aspect="16/9" rounded="rounded-panel"
         fallbackIcon={<Dumbbell className="w-12 h-12" strokeWidth={1.25} />}>
         {rating != null && (
-          <span className="absolute top-3 start-3 inline-flex items-center gap-1 rounded-full bg-black/55
-                           backdrop-blur-sm px-2.5 py-1">
+          <span className="absolute top-3 start-3 inline-flex items-center gap-1 rounded-full bg-black/65
+                           px-2.5 py-1">
             <StarIcon size={12} />
             <span className="text-xs font-semibold text-white">{rating.toFixed(1)}</span>
             {g.ratingCount ? <span className="text-xs text-white/85">({g.ratingCount})</span> : null}
           </span>
         )}
       </VenueImage>
-      <div className="p-4">
-        <p className="font-bold text-[19px] text-ink-900 leading-tight truncate">{g.businessName}</p>
+      <div className="pt-3 px-0.5">
+        <p className="text-h2 text-ink-900 truncate">{g.businessName}</p>
         {place && (
           <p className="text-sm text-ink-500 mt-1.5 flex items-center gap-1.5 min-w-0">
             <MapPin className="w-4 h-4 shrink-0 text-brand" aria-hidden />
@@ -728,7 +725,7 @@ function GymCard({ g, classNames, onClick }: { g: GymResponse; classNames: strin
         {classNames.length > 0 && (
           <div className="flex flex-wrap gap-1.5 mt-3">
             {classNames.slice(0, 4).map(n => (
-              <span key={n} className="px-2.5 py-1 rounded-full border border-ink-100 bg-ink-100/60
+              <span key={n} className="px-2.5 py-1 rounded-full bg-ink-100
                                        text-xs font-medium text-ink-700">{n}</span>
             ))}
           </div>
@@ -744,7 +741,7 @@ function GymCard({ g, classNames, onClick }: { g: GymResponse; classNames: strin
             {g.startingMonthlyPriceEgp != null && (
               <span className="text-sm text-ink-700">
                 <Trans i18nKey="client.explore.fromMonthly" values={{ price: fmt.egpWhole(g.startingMonthlyPriceEgp) }}
-                  components={{ 1: <span className="font-bold text-ink-900 text-base" /> }} />
+                  components={{ 1: <span className="font-bold text-ink-900 text-base tabular-nums" /> }} />
               </span>
             )}
             <ChevronRight className="w-5 h-5 text-ink-500 rtl-mirror" aria-hidden />
@@ -796,12 +793,12 @@ function FiltersSheet({ tab, count, loading, onClose, onReset, coach, gym }: {
       className="fixed inset-0 z-[60] bg-black/55 flex items-end justify-center"
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
-      <div className="w-full max-w-[430px] max-h-[92dvh] flex flex-col rounded-t-[28px] bg-surface shadow-card-md">
+      <div className="w-full max-w-[430px] max-h-[92dvh] flex flex-col rounded-t-sheet bg-surface shadow-card-md">
         <div className="pt-2.5 flex justify-center" aria-hidden>
           <span className="w-10 h-1 rounded-full bg-ink-300" />
         </div>
         <div className="flex items-center justify-between px-5 pt-2 pb-3">
-          <h2 className="text-[26px] font-extrabold tracking-tight text-ink-900">{title}</h2>
+          <h2 className="text-h1 text-ink-900">{title}</h2>
           <div className="flex items-center gap-1">
             <button onClick={onReset} className="h-10 px-3 text-sm font-medium text-ink-700">
               {t('client.explore.filters.reset')}
@@ -831,8 +828,8 @@ function FiltersSheet({ tab, count, loading, onClose, onReset, coach, gym }: {
 function FilterSection({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
     <section className="py-4 border-b border-ink-100 last:border-0">
-      <h3 className="flex items-center gap-2 font-bold text-ink-900 mb-3">
-        <span className="text-ink-700">{icon}</span>{title}
+      <h3 className="font-bold text-ink-900 mb-3">
+        {title}
       </h3>
       {children}
     </section>

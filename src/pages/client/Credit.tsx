@@ -105,8 +105,8 @@ export function ClientCredit() {
           }`} aria-hidden>
             <WalletIcon active size={34} />
           </span>
-          <p className="text-sm text-ink-500 mt-4">{t(owed ? 'client.credit.amountOwed' : 'client.credit.availableBalance')}</p>
-          <p className={`text-[40px] leading-none font-bold mt-1 tabular-nums ${owed ? 'text-red-600' : 'text-brand'}`}>
+          <p className="text-caption text-ink-500 mt-4">{t(owed ? 'client.credit.amountOwed' : 'client.credit.availableBalance')}</p>
+          <p className={`text-num-xl mt-1 tabular-nums ${owed ? 'text-red-600' : 'text-ink-900'}`}>
             <bdi>{fmt.egp(creditBalance)}</bdi>
           </p>
           {owed && (

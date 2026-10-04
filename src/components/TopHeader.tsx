@@ -28,7 +28,8 @@ export function TopHeader({ title, subtitle, showBack = true, backFallback, acti
       <div className="flex items-center gap-3 min-w-0">
         {showBack && <BackButton fallback={backFallback} />}
         <div className="min-w-0">
-          {title && <h1 className="text-lg font-bold text-ink-900 leading-tight">{title}</h1>}
+          {/* Tab roots (no Back) get the large screen title; pushed screens a compact one. */}
+          {title && <h1 className={`text-ink-900 ${showBack ? 'text-lg font-bold leading-tight' : 'text-h1'}`}>{title}</h1>}
           {subtitle && <p className="text-xs text-ink-500 mt-0.5">{subtitle}</p>}
         </div>
       </div>

@@ -63,17 +63,49 @@ export default {
         },
         // keyed 'on-fill' so the utility reads text-on-fill (not text-text-on-fill)
         'on-fill': 'var(--color-text-on-fill)',
+        // Hairline colour (same var as borderColor.DEFAULT) for explicit use:
+        // border-line, bg-line (a 1px rule drawn as a box).
+        line: 'var(--color-border)',
+        'hero-panel': 'var(--color-hero-panel)',
+        success: 'var(--color-success)',
+        'success-tint': 'var(--color-success-tint)',
+        'success-fill': 'var(--color-success-fill)',
+        rating: 'var(--color-rating)',
+        'on-light': 'var(--color-on-light)',
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
+        sans: ['IBM Plex Sans', 'system-ui', 'sans-serif'],
       },
+      // Type scale (design-system/fitlink/MASTER.md). Arabic adjustments for
+      // the same classes live in index.css under html[lang='ar'].
+      fontSize: {
+        display: ['34px', { lineHeight: '1.05', letterSpacing: '-0.01em', fontWeight: '700' }],
+        h1: ['28px', { lineHeight: '1.15', letterSpacing: '-0.005em', fontWeight: '700' }],
+        h2: ['20px', { lineHeight: '1.25', fontWeight: '700' }],
+        h3: ['16px', { lineHeight: '1.3', fontWeight: '600' }],
+        body: ['15px', { lineHeight: '1.5' }],
+        caption: ['12px', { lineHeight: '1.4', fontWeight: '500' }],
+        overline: ['11px', { lineHeight: '1.3', letterSpacing: '0.08em', fontWeight: '700' }],
+        'num-xl': ['48px', { lineHeight: '1', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'num-l': ['26px', { lineHeight: '1.1', letterSpacing: '-0.01em', fontWeight: '700' }],
+        'num-m': ['18px', { lineHeight: '1.2', fontWeight: '600' }],
+      },
+      // Theme-aware default for any `border` without a colour (see index.css).
+      borderColor: {
+        DEFAULT: 'var(--color-border)',
+      },
+      // Radius scale: input 12 (fields, chips, small boxes), card 16, panel 20
+      // (feature panels on Home), sheet 24 (bottom sheets, hero), pill.
       borderRadius: {
+        input: '12px',
         card: '16px',
+        panel: '20px',
+        sheet: '24px',
         pill: '999px',
       },
       boxShadow: {
-        card: '0 2px 12px rgba(0,0,0,0.07)',
-        'card-md': '0 4px 20px rgba(0,0,0,0.10)',
+        card: 'var(--shadow-card)',
+        'card-md': 'var(--shadow-card-md)',
       },
     },
   },

@@ -57,7 +57,7 @@ export function VenueImage({
           {fallbackIcon ? (
             <span className="text-white/55">{fallbackIcon}</span>
           ) : (
-            <span className="text-white/90 text-3xl font-bold tracking-tight">
+            <span className="text-white/90 text-3xl font-bold tracking-tight rtl:tracking-normal">
               {resolved.initial}
             </span>
           )}
