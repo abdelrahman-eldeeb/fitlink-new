@@ -125,7 +125,14 @@ public final class BookingDtos {
              *  and nothing else. */
             String bookingSource,
             /** FITLINK | EXTERNAL — the same as bookingSource, named for a roster. */
-            String clientType
+            String clientType,
+            /** The coach's photo, for the client's "Next session" card (owner,
+             *  2026-10-03). Only an R2 file's URL — never the pre-R2 inline data
+             *  URL, which would put a whole image in every booking row. Null when
+             *  the coach has no uploaded photo. */
+            String coachPhotoUrl,
+            /** The coach's specialty names, for the same card. */
+            java.util.List<String> coachSpecialtyNames
     ) {
     }
 

@@ -75,6 +75,7 @@ public class BookingServiceImpl implements BookingService {
     private final com.example.fitlink.schedule.service.LateCancellationFees lateCancellationFees;
     private final com.example.fitlink.auth.web.ClientContact clientContact;
     private final com.example.fitlink.booking.repository.BookingStatusChangeRepository statusChangeRepository;
+    private final com.example.fitlink.file.service.FileStorageService files;
 
     @Override
     @Transactional
@@ -858,7 +859,11 @@ public class BookingServiceImpl implements BookingService {
                 booking.getAttendedAt(),
                 booking.getCompletedAt(),
                 booking.getBookingSource().name(),
-                booking.getBookingSource().clientType()
+                booking.getBookingSource().clientType(),
+                files.url(booking.getCoach().getPhotoFile()),
+                booking.getCoach().getSpecialties() == null ? java.util.List.of()
+                        : booking.getCoach().getSpecialties().stream()
+                                .map(com.example.fitlink.specialty.model.Specialty::getName).sorted().toList()
         );
     }
 

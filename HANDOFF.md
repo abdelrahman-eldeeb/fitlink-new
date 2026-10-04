@@ -16,6 +16,62 @@ updated **2026-10-03** — **start at the START HERE block, then §0.00000000000
 
 ## ▶ START HERE — state at 2026-10-03 (read this block, then only what your task needs)
 
+**▶▶▶▶ NEWEST (2026-10-04) — PREMIUM REDESIGN R1–R10 + "not vibecoded" pass — COMMITTED AND PUSHED (both repos, backend first). Full `./mvnw -o -Pit verify` before push: 1131 tests (509 unit + 622 IT), 0 failures, 2 skipped; frontend tsc, build, tests green.**
+Owner brief: presentation-only redesign drawing on NTC (editorial), WHOOP (numbers),
+Ladder (coach), Hevy (sets), Strava (stat strips), ClickCoach (discovery/booking).
+2 specialists: marketing gap (six-reference research) → UI/UX (triaged it: 22
+accepted / 13 adapted / 8 rejected; plan + per-batch progress log in
+`UI_REDESIGN_PLAN.md`, built R1–R10). Owner answers: Next-session card WITH coach
+photo (backend below), success GREEN (`--color-success` #15803D / #4ADE80, only
+for done states, always labelled), all four layout changes approved (client Home,
+client coach profile, client Profile, Explore), stock photos for now, coach `bio`
+= About. **Backend:** `BookingResponse` + `coachPhotoUrl` (R2 file URL only, never
+the inline data URL) + `coachSpecialtyNames` (sorted); `BookingServiceImpl`
+injects `FileStorageService`; `it/BookingCoachFaceIT` (2 tests) + Lifecycle /
+External / Price ITs green (41). Frontend type on `Booking` in types/index.ts.
+**Frontend:** 155 files; new `BookingSummary.tsx`, `SetTable.tsx`; kit pieces
+SectionHeader / MetricStrip / HeroNumber / ActivityRow / PhotoHero in CoachUI.tsx;
+type-scale classes `text-display/h1/h2/h3/body/caption/overline/num-xl/l/m`;
+`fl-confirm` check animation; `design-system/fitlink/MASTER.md` rewritten.
+Orchestrator re-verified: tsc, build, 69 tests, call-surface unchanged, diff has
+no logic lines besides badge colour mapping and the Next-session card. Flagged
+(needs backend, NOT built): week streak, goal %, progress by category, activity
+feed, live set logger / rest timer, previous values / exercise history, session
+count on coach profile, token weekly delta, achievements. Kit-level only (not
+redesigned): coach Templates editor, ClientDetail charts, Diet/Grocery, Wallet
+hub, Bundles, MyMemberships, MyPasses, gym Classes capacity bar, gym roster
+cards. Pre-existing, not fixed: BannerCard raw hex; Packages photo card message
+button overlaps a long Arabic title; hard-coded English ("Looking up price…",
+min-notice line). Not seen signed in with real data (zz harness only). Full
+`./mvnw -o -Pit verify` re-run 2026-10-04: green (see header).
+
+**▶▶▶ (2026-10-03, later) — "not vibecoded" UI pass, frontend UNCOMMITTED
+(136 files, +758/−705), backend only adds `UI_VIBECODE_AUDIT.md` (untracked).**
+Owner asked to remove a viral list of 20 "vibecoded app" tells without touching
+logic. 2 specialists (UI/UX with ui-ux-pro-max + design-review; marketing gap on
+Strava/Careem/Airbnb/WHOOP). Owner chose: **IBM Plex Sans + IBM Plex Sans Arabic**
+(Inter fully removed), client Home "What are you looking for?" trio → divider
+rows, missing ink-200/400/600 shades fixed everywhere (248 uses, 94 files), admin
+copy untouched. Also: Welcome gradients → flat `--color-hero-panel`; photo chips
+solid scrim (glass BottomNav kept, owner rule); coloured side stripes / tinted
+boxes with matching borders removed; dark tint-1 `#0B3B3F`, `--color-border`
+default, dark card hairline ring, nav idle icon token; `LucideProvider
+strokeWidth 1.75` in main.tsx + soft-filled active nav icon; emoji → icons; radius
+tokens input/card/panel/sheet; `rtl:tracking-normal` ×27; `tabular-nums` on
+prices; em dashes 0 in both locales (placeholders → "–"); 15 copy rewrites EN+AR.
+Verified (orchestrator re-ran): tsc, build, 69 tests, call-surface snapshot
+unchanged, diff has no logic lines. Visual pass by the agent at 375 px EN light +
+AR dark (Welcome, client Home, Explore, coach/gym Home). Details and per-criterion
+status: `UI_VIBECODE_AUDIT.md` §0. Left: Explore filter sections pass an unused
+`icon` prop; "Train on your terms." hero copy unchanged; hard-coded English in
+RescheduleWidget / useGymClassPrompt / usePostSessionPrompt / lib/tour.ts (needs
+t() calls). New Arabic copy is Claude's. **Owner follow-up:** Welcome slide
+headlines (`welcome.slide.*`, EN+AR) reverted to the originals — never rewrite
+them; Welcome slideshow fix: a slide that wraps round the loop (slide 1 as
+slide 4 comes in) no longer sweeps across the screen — only slides adjacent
+before and after the change glide (`loopOffset` + `shownIndex` in Welcome.tsx).
+Next: owner review, then commit + push.
+
 **▶▶ RESUME HERE (end of session 2026-10-03) — all owner requests of this
 session are DONE, verified, COMMITTED and PUSHED:** backend `0f9463f`
 (branch `backend`, the online-sessions rule + call surface + this file) and
