@@ -5,7 +5,6 @@ import { Globe } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { EmptyState } from '../../components/EmptyState'
 import { TourViewer, useTourViewerLabels } from '../../components/TourViewer'
-import { TourAreaStrip } from '../../components/TourAreaStrip'
 import { TourHelp } from '../../components/TourHelp'
 import { ErrorBanner } from '../../components/Spinner'
 import { Skeleton } from '../../components/Skeleton'
@@ -18,8 +17,11 @@ import type { GymResponse, GymTourResponse } from '../../types'
 /**
  * A gym's 360° tour, for clients and coaches (both routes render this).
  *
- * The panorama takes the screen; arrows inside it walk into the next area,
- * the row beneath jumps anywhere. Only a published tour reaches here — the
+ * One walk-through: the visitor enters at the start area and the panorama
+ * takes the screen; arrows inside it, placed where the doorways are, walk
+ * into the connected areas. There is no area list and no next/previous —
+ * where you can go is wherever an arrow points. Back leaves the tour. Only a
+ * published tour reaches here — the
  * server answers 404 otherwise, shown as "not available yet".
  */
 export function ClientGymTour() {
@@ -80,29 +82,27 @@ export function ClientGymTour() {
   const current = tour?.areas.find(a => a.id === areaId) ?? null
 
   return (
-    <div>
+    <div className="h-full flex flex-col">
       <TopHeader title={gym.businessName} subtitle={current ? current.areaName : t('client.gymTour.cardTitle')} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setReloadKey(k => k + 1) }} />}
-      <div className="px-5 pb-8 space-y-3">
-        {noTour || !tour || tour.areas.length === 0 ? (
+      {noTour || !tour || tour.areas.length === 0 ? (
+        <div className="px-5 pb-8">
           <EmptyState icon={<Globe className="w-6 h-6 text-brand" />} title={t('client.gymTour.empty')} description={t('client.gymTour.emptyHint')} />
-        ) : (
-          <>
-            {viewError && (
-              <ErrorBanner message={t('client.gymTour.viewError')}
-                onRetry={() => { setViewError(false); setViewerKey(k => k + 1) }} />
-            )}
-            <TourViewer key={viewerKey} tour={tour} areaId={areaId} labels={labels}
-              onAreaChange={setAreaId} onError={onViewError} onHelp={onHelp}
-              className="w-full h-[calc(100dvh-15rem)] min-h-80 rounded-card overflow-hidden" />
-            <TourAreaStrip areas={tour.areas} currentId={areaId} onSelect={setAreaId}
-              label={t('client.gymTour.areas')} />
-            <p className="text-xs text-ink-500 text-center">
-              {current && current.links.length > 0 ? t('client.gymTour.hint') : t('client.gymTour.hintNoLinks')}
-            </p>
-          </>
-        )}
-      </div>
+        </div>
+      ) : (
+        <>
+          {viewError && (
+            <ErrorBanner message={t('client.gymTour.viewError')}
+              onRetry={() => { setViewError(false); setViewerKey(k => k + 1) }} />
+          )}
+          <TourViewer key={viewerKey} tour={tour} areaId={areaId} labels={labels}
+            onAreaChange={setAreaId} onError={onViewError} onHelp={onHelp}
+            className="w-full flex-1 min-h-80" />
+          <p className="px-5 py-2 text-xs text-ink-500 text-center">
+            {current && current.links.length > 0 ? t('client.gymTour.hint') : t('client.gymTour.hintNoLinks')}
+          </p>
+        </>
+      )}
       <TourHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
   )

@@ -7,7 +7,7 @@ import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
-  normalizeYaw, clampPitch, panoramaProblem, startAreaOf, linkLabel, tourNodes, unreachableAreas, escapeHtml,
+  normalizeYaw, clampPitch, panoramaProblem, startAreaOf, linkLabel, tourNodes, unreachableAreas, escapeHtml, arrivalView,
 } from '../../src/lib/tour.ts'
 import type { GymTourResponse, TourAreaResponse } from '../../src/types/index.ts'
 
@@ -94,5 +94,33 @@ describe('the tour graph', () => {
     assert.deepEqual(unreachableAreas(tour), [])
     const island = { ...tour, areas: [...tour.areas, area(6, 'Pool')] }
     assert.deepEqual(unreachableAreas(island).map(a => a.areaName), ['Pool'])
+  })
+})
+
+describe('arrival heading', () => {
+  test('faces away from the arrow that leads back', () => {
+    // Reception's arrow back to Entrance sits at yaw 1, so arriving from Entrance faces 1 + π.
+    const v = arrivalView(tour, 1, 2)!
+    assert.ok(Math.abs(v.yaw - (1 + Math.PI)) < 1e-12)
+    assert.equal(v.pitch, 0)
+  })
+
+  test('folds the heading into [0, 2π)', () => {
+    const t: GymTourResponse = { ...tour, areas: [
+      area(1, 'A', [[2, 'B']]),
+      { ...area(2, 'B', [[1, 'A']]), links: [{ id: 9, toAreaId: 1, toAreaName: 'A', yaw: 5, pitch: 0 }] },
+    ] }
+    assert.ok(Math.abs(arrivalView(t, 1, 2)!.yaw - (5 + Math.PI - 2 * Math.PI)) < 1e-12)
+  })
+
+  test('a one-way arrow gives no heading (the viewer keeps the walked one)', () => {
+    const oneWay: GymTourResponse = { ...tour, areas: [area(1, 'A', [[2, 'B']]), area(2, 'B')] }
+    assert.equal(arrivalView(oneWay, 1, 2), null)
+  })
+
+  test('different arrows lead to different areas, and routes branch', () => {
+    const mainFloor = tourNodes(tour).find(n => n.id === '3')!
+    assert.deepEqual(mainFloor.links.map(l => l.nodeId).sort(), ['2', '4', '5'])
+    assert.ok(arrivalView(tour, 3, 4) && arrivalView(tour, 3, 5))
   })
 })

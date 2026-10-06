@@ -1,10 +1,11 @@
-import { Moon } from 'lucide-react'
+import { Sun } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Card } from './Card'
 import { useTheme } from '../context/ThemeContext'
 
 /**
- * Dark mode switch, shown on the client, coach and gym profile screens.
+ * Light mode switch, shown on the client, coach and gym profile screens. Dark
+ * is the default (owner, 2026-10-06), so the switch turns light mode on.
  *
  * A real <button role="switch"> rather than a styled checkbox, so it is
  * reachable by keyboard and announced with its on/off state by screen readers.
@@ -14,12 +15,12 @@ import { useTheme } from '../context/ThemeContext'
 export function ThemeToggle({ bare = false }: { bare?: boolean } = {}) {
   const { t } = useTranslation()
   const { theme, toggleTheme } = useTheme()
-  const isDark = theme === 'dark'
+  const isLight = theme === 'light'
 
   return (
     <Wrap bare={bare}>
       <div className={bare ? 'w-6 flex items-center justify-center flex-shrink-0' : 'w-10 h-10 rounded-2xl bg-surface-tint-1 flex items-center justify-center flex-shrink-0'}>
-        <Moon className="w-5 h-5 text-brand" />
+        <Sun className="w-5 h-5 text-brand" />
       </div>
       <div className="flex-1 min-w-0">
         <p className="font-semibold text-ink-900">{t('settings.theme.title')}</p>
@@ -28,11 +29,11 @@ export function ThemeToggle({ bare = false }: { bare?: boolean } = {}) {
       <button
         type="button"
         role="switch"
-        aria-checked={isDark}
+        aria-checked={isLight}
         aria-label={t('settings.theme.ariaLabel')}
         onClick={toggleTheme}
         className={`relative w-12 h-7 rounded-pill flex-shrink-0 transition-colors ${
-          isDark ? 'bg-brand-fill' : 'bg-ink-300'
+          isLight ? 'bg-brand-fill' : 'bg-ink-300'
         }`}
       >
         {/* start-0 anchors the knob to whichever edge is "off" for the current
@@ -41,7 +42,7 @@ export function ThemeToggle({ bare = false }: { bare?: boolean } = {}) {
         <span
           className={`absolute top-1 start-0 w-5 h-5 rounded-full bg-surface shadow-sm
                       transition-transform ${
-                        isDark ? 'translate-x-6 rtl:-translate-x-6' : 'translate-x-1 rtl:-translate-x-1'
+                        isLight ? 'translate-x-6 rtl:-translate-x-6' : 'translate-x-1 rtl:-translate-x-1'
                       }`}
         />
       </button>

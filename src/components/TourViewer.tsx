@@ -8,7 +8,7 @@ import '@photo-sphere-viewer/core/index.css'
 import '@photo-sphere-viewer/markers-plugin/index.css'
 import '@photo-sphere-viewer/virtual-tour-plugin/index.css'
 import type { GymTourResponse } from '../types'
-import { startAreaOf, tourNodes, type TourNode } from '../lib/tour'
+import { arrivalView, startAreaOf, tourNodes, type TourNode } from '../lib/tour'
 import { hotspotElement, toObjectUrl } from './panoramaShared'
 
 export interface TourViewerLabels {
@@ -38,15 +38,17 @@ export function useTourViewerLabels(): TourViewerLabels {
 /**
  * A gym's 360° tour, walked like an indoor Street View (phase_cb).
  *
- * Every area is a scene; an arrow inside one walks the visitor into another,
- * turning toward it first and keeping the direction they were facing. Only
+ * Every area is a scene; an arrow inside one walks the visitor into another
+ * without leaving the viewer. They arrive facing away from the arrow that
+ * leads back (as if they had just come through that doorway); a one-way arrow
+ * keeps the direction they were walking. Only
  * the panoramas one step away are preloaded, never the whole gym. Drag or
  * swipe to look around, pinch or scroll to zoom; on a phone with motion
  * sensors the navbar offers a gyroscope toggle (hidden where unsupported —
  * iOS asks for permission the first time it is switched on).
  *
- * `areaId` is the scene to show: changing it (the area picker) jumps there and
- * faces the area's opening view. `onAreaChange` reports every arrival,
+ * `areaId` is the scene to show: changing it jumps there and faces the
+ * area's opening view (visitors only ever move by arrow). `onAreaChange` reports every arrival,
  * however it happened. The viewer is rebuilt only when `tour` changes.
  */
 export function TourViewer({
@@ -128,7 +130,13 @@ export function TourViewer({
           startNodeId: firstId,
           preload: true,
           showLinkTooltip: false,
-          transitionOptions: { showLoader: true, effect: 'fade', rotation: true, speed: '20rpm' },
+          transitionOptions: (toNode, fromNode, fromLink) => {
+            const arrival = fromNode && fromLink
+              ? arrivalView(tour, (fromNode.data as TourNode['data']).areaId, (toNode.data as TourNode['data']).areaId)
+              : null
+            // No `rotateTo` → the plugin keeps the heading of the arrow walked through.
+            return { showLoader: true, effect: 'fade', rotation: true, speed: '20rpm', ...(arrival ? { rotateTo: arrival } : {}) }
+          },
           arrowStyle: {
             element: link => hotspotElement(String(link.data?.label ?? '')),
             size: { width: 72, height: 64 },
@@ -141,8 +149,8 @@ export function TourViewer({
     pluginRef.current = plugin
     plugin.addEventListener('node-changed', ({ node, data }) => {
       const d = node.data as TourNode['data']
-      // Arriving by an arrow keeps the direction walked in; a jump from the
-      // picker (or the first scene) faces the area's opening view.
+      // Arriving by an arrow already faces the way set in transitionOptions;
+      // a jump (preview, retry) faces the area's opening view.
       if (!data.fromLink) viewer.rotate({ yaw: d.initialYaw, pitch: d.initialPitch })
       shownRef.current = node.id
       onAreaChangeRef.current?.(d.areaId)

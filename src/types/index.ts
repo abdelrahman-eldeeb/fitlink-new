@@ -164,7 +164,6 @@ export interface RegisterCoachRequest {
   bio: string | null
   /** Required: at least one entry. experienceYears is derived from these. */
   trainingHistory: TrainingHistoryEntry[]
-  experienceDescription: string | null
   /** Required at signup. */
   certificationPdf: string
   /** Optional. Reviewed separately from the training one and never blocks the
@@ -182,6 +181,9 @@ export interface RegisterCoachRequest {
   /** Optional sign-up pin — where the coach trains. Both or neither. */
   latitude?: number | null
   longitude?: number | null
+  /** Required: the Egyptian national ID, 14 digits. Stored encrypted; read
+   *  back only by admin (adminApi.coachNationalId). */
+  nationalId: string
 }
 
 /** Verified profile fields echoed back on REGISTRATION_REQUIRED, only to
@@ -281,6 +283,10 @@ export interface GymDirectoryEntry {
   id: number
   businessName: string
   city: string | null
+  /** The gym's pin, null until it sets one. A coach who picks this gym at
+   *  sign-up is found here (derived server-side, not copied). */
+  latitude: number | null
+  longitude: number | null
 }
 
 export interface GymResponse {

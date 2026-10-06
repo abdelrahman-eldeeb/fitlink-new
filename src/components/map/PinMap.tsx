@@ -12,10 +12,13 @@ export type Pin = [number, number]
  * form). Never reads this device's GPS: whoever is filling it in may be
  * anywhere, and a provider's location is where they train.
  */
-export function PinMap({ value, onChange, className = 'h-[260px]' }: {
+export function PinMap({ value, onChange, className = 'h-[260px]', readOnly = false }: {
   value: Pin | null
-  onChange: (pin: Pin) => void
+  onChange?: (pin: Pin) => void
   className?: string
+  /** Shows a pin someone else owns (a coach's gym on sign-up): no tapping,
+   *  no dragging, and the view follows the pin when it changes. */
+  readOnly?: boolean
 }) {
   const { t } = useTranslation()
   const el = useRef<HTMLDivElement>(null)
@@ -36,7 +39,9 @@ export function PinMap({ value, onChange, className = 'h-[260px]' }: {
         L.current = leaflet
         const m = leaflet.map(el.current).setView(value ?? DEFAULT_CENTER, value ? 16 : DEFAULT_ZOOM)
         leaflet.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(m)
-        m.on('click', (e: Leaflet.LeafletMouseEvent) => onChangeRef.current([round6(e.latlng.lat), round6(e.latlng.lng)]))
+        if (!readOnly) {
+          m.on('click', (e: Leaflet.LeafletMouseEvent) => onChangeRef.current?.([round6(e.latlng.lat), round6(e.latlng.lng)]))
+        }
         map.current = m
         // The form or section can still be laying out around the map.
         resize = new ResizeObserver(() => m.invalidateSize())
@@ -59,11 +64,14 @@ export function PinMap({ value, onChange, className = 'h-[260px]' }: {
     const m = map.current
     if (!ready || !leaflet || !m) return
     if (!value) { marker.current?.remove(); marker.current = null; return }
+    // Nobody taps a read-only map, so a new pin would otherwise be off screen.
+    // Un-animated: a view change mid-animation is dropped.
+    if (readOnly) m.setView(value, 16, { animate: false })
     if (marker.current) { marker.current.setLatLng(value); return }
-    marker.current = leaflet.marker(value, { draggable: true, icon: pinIcon(leaflet, true, t('location.pinLabel')) })
+    marker.current = leaflet.marker(value, { draggable: !readOnly, icon: pinIcon(leaflet, true, t('location.pinLabel')) })
       .on('dragend', () => {
         const ll = marker.current!.getLatLng()
-        onChangeRef.current([round6(ll.lat), round6(ll.lng)])
+        onChangeRef.current?.([round6(ll.lat), round6(ll.lng)])
       })
       .addTo(m)
   }, [ready, value?.[0], value?.[1]]) // eslint-disable-line react-hooks/exhaustive-deps

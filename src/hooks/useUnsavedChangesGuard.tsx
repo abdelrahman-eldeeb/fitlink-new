@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { useBlocker } from 'react-router-dom'
+import { useBlocker, type BlockerFunction } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ConfirmModal } from '../components/ConfirmModal'
 
@@ -24,14 +24,22 @@ import { ConfirmModal } from '../components/ConfirmModal'
  * <body>, so it lands above an editor dialog that is itself fixed at z-50 —
  * the case on the diet and grocery screens, where the draft is in a dialog.
  */
-export function useUnsavedChangesGuard(dirty: boolean) {
+export function useUnsavedChangesGuard(dirty: boolean, { samePathFree = false }: {
+  /** Moves that stay on this path (a multi-step form's steps, kept as history
+   *  entries) are not leaving; only a different path is. Off by default:
+   *  sub-screens such as the coach profile's want the prompt between views. */
+  samePathFree?: boolean
+} = {}) {
   const { t } = useTranslation()
   const dirtyRef = useRef(dirty)
   dirtyRef.current = dirty
   const allowRef = useRef(false)
+  const samePathFreeRef = useRef(samePathFree)
+  samePathFreeRef.current = samePathFree
 
-  const blocker = useBlocker(useCallback(() => {
+  const blocker = useBlocker(useCallback<BlockerFunction>(({ currentLocation, nextLocation }) => {
     if (allowRef.current) { allowRef.current = false; return false }
+    if (samePathFreeRef.current && currentLocation.pathname === nextLocation.pathname) return false
     return dirtyRef.current
   }, []))
 

@@ -11,7 +11,6 @@ import { EmptyState } from '../../components/EmptyState'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { PanoramaViewer, type PanoramaHandle } from '../../components/PanoramaViewer'
 import { TourViewer, useTourViewerLabels } from '../../components/TourViewer'
-import { TourAreaStrip } from '../../components/TourAreaStrip'
 import { SectionBody } from '../../components/SectionBody'
 import { useToast } from '../../components/Toast'
 import { useSection } from '../../lib/useSection'
@@ -163,7 +162,7 @@ function GymTourEditor({ gym, areaId, preview }: { gym: GymResponse; areaId: num
                     <p className="font-semibold text-ink-900">Tour status</p>
                     <p className="text-xs text-ink-500">
                       {published
-                        ? 'Clients and coaches can open it. Edits go live straight away.'
+                        ? 'Clients and coaches can open it. Edits go live straight away; one that would cut an area off is refused.'
                         : 'Only admin and the gym can see it. Publish when it is ready.'}
                     </p>
                   </div>
@@ -177,14 +176,16 @@ function GymTourEditor({ gym, areaId, preview }: { gym: GymResponse; areaId: num
                     <Button variant="outline" loading={busy}
                       onClick={() => run(() => gymToursApi.unpublish(gym.id), 'Tour unpublished')}>Unpublish</Button>
                   ) : (
-                    <Button loading={busy} disabled={tour.areas.length === 0}
+                    <Button loading={busy} disabled={tour.areas.length === 0 || unreachable.length > 0}
                       onClick={() => run(() => gymToursApi.publish(gym.id), 'Tour published')}>Publish</Button>
                   )}
                 </div>
                 {unreachable.length > 0 && (
                   <p className="text-xs text-amber-700 leading-relaxed">
-                    No arrow leads to {unreachable.map(a => `"${a.areaName}"`).join(', ')} yet — visitors can still
-                    reach {unreachable.length === 1 ? 'it' : 'them'} from the area list.
+                    Visitors can't reach {unreachable.map(a => `"${a.areaName}"`).join(', ')} from the start area.
+                    {published
+                      ? ` Add an arrow into ${unreachable.length === 1 ? 'it' : 'them'} so visitors can walk there.`
+                      : ` Publishing is blocked until an arrow leads into ${unreachable.length === 1 ? 'it' : 'each one'}.`}
                   </p>
                 )}
               </Card>
@@ -564,6 +565,7 @@ function TourPreview({ gym, tour }: { gym: GymResponse; tour: GymTourResponse })
   const labels = useTourViewerLabels()
   const [areaId, setAreaId] = useState<number | null>(startAreaOf(tour)?.id ?? null)
   const current = tour.areas.find(a => a.id === areaId)
+  const unreachable = unreachableAreas(tour)
   return (
     <div>
       <TopHeader title={`Preview · ${gym.businessName}`} subtitle={current?.areaName ?? '360° tour'} backFallback="/admin/gym-tours" />
@@ -571,7 +573,11 @@ function TourPreview({ gym, tour }: { gym: GymResponse; tour: GymTourResponse })
         {tour.status !== 'PUBLISHED' && <Badge tone="amber">Draft — visitors can't see this yet</Badge>}
         <TourViewer tour={tour} areaId={areaId} onAreaChange={setAreaId} labels={labels}
           className="w-full h-[calc(100dvh-15rem)] min-h-80 rounded-card overflow-hidden" />
-        <TourAreaStrip areas={tour.areas} currentId={areaId} onSelect={setAreaId} label="Areas" />
+        {unreachable.length > 0 && (
+          <p className="text-xs text-amber-700 leading-relaxed">
+            Visitors can't reach {unreachable.map(a => `"${a.areaName}"`).join(', ')}: no arrow leads there from the start area.
+          </p>
+        )}
       </div>
     </div>
   )

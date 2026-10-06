@@ -62,6 +62,37 @@ function Field({ label, value }: { label: string; value: string | number | boole
 
 // ── Coach card with expandable full profile ───────────────────────────────────
 
+/**
+ * The coach's national ID, fetched only when the admin asks — it is in no list
+ * or profile response, and each reveal is logged server-side. Hidden again
+ * when the card goes.
+ */
+function NationalIdRow({ coachProfileId }: { coachProfileId: number }) {
+  const [value, setValue] = useState<string | null | undefined>(undefined)
+  const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function reveal() {
+    setLoading(true); setFailed(false)
+    try {
+      const r = await adminApi.coachNationalId(coachProfileId)
+      setValue(r.nationalId ?? null)
+    } catch { setFailed(true) } finally { setLoading(false) }
+  }
+  return (
+    <div className="flex justify-between items-center py-1.5 border-b border-ink-100 last:border-0 gap-3">
+      <span className="text-xs text-ink-500">National ID</span>
+      {value !== undefined ? (
+        <span className="text-xs font-medium text-ink-900 tabular-nums" dir="ltr">{value ?? 'Not given (signed up before it was asked)'}</span>
+      ) : (
+        <button type="button" onClick={reveal} disabled={loading}
+          className="text-xs font-semibold text-brand disabled:opacity-60">
+          {loading ? 'Loading…' : failed ? 'Could not load. Try again' : 'Show'}
+        </button>
+      )}
+    </div>
+  )
+}
+
 function CoachCard({
   coach,
   onApprove,
@@ -150,6 +181,7 @@ function CoachCard({
             <Field label="Full name"             value={coach.fullName} />
             <Field label="Email"                 value={user?.email} />
             <Field label="Date of birth"         value={user?.dateOfBirth ?? undefined} />
+            <NationalIdRow coachProfileId={coach.id} />
             <Field label="City"                  value={coach.city} />
             <Field label="Experience"            value={coach.experienceYears != null ? `${coach.experienceYears} yr${coach.experienceYears !== 1 ? 's' : ''}` : null} />
             <Field label="Independent"           value={coach.isIndependent} />

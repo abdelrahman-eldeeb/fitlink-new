@@ -93,8 +93,21 @@ export function tourNodes(tour: GymTourResponse): TourNode[] {
   }))
 }
 
-/** Areas no arrow leads into and that are not the start: a visitor reaches
- *  them only from the area picker. Shown to admin as a hint, not an error. */
+/**
+ * Which way a visitor faces on arriving in `toAreaId` by an arrow from
+ * `fromAreaId`: straight away from the arrow that leads back, as if they had
+ * just walked through that doorway. Panoramas are rarely shot facing the same
+ * way, so the return arrow is the only reliable clue to the destination's
+ * frame. Null when there is no way back — the viewer then keeps the heading
+ * the visitor walked in.
+ */
+export function arrivalView(tour: GymTourResponse, fromAreaId: number, toAreaId: number): { yaw: number; pitch: number } | null {
+  const back = tour.areas.find(a => a.id === toAreaId)?.links.find(l => l.toAreaId === fromAreaId)
+  return back ? { yaw: normalizeYaw(back.yaw + Math.PI), pitch: 0 } : null
+}
+
+/** Areas no arrow leads into and that are not the start: no visitor can
+ *  reach them (the tour has no area list). Shown to admin as a warning. */
 export function unreachableAreas(tour: GymTourResponse): TourAreaResponse[] {
   const start = startAreaOf(tour)
   if (!start) return []

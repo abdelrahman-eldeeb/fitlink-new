@@ -109,7 +109,8 @@ export function TrainingHistoryEditor({
         })}
       </div>
 
-      <Button variant="outline" fullWidth className="h-11 mt-3" onClick={add}>
+      {/* type="button": inside the sign-up and profile forms a plain button submits. */}
+      <Button type="button" variant="outline" fullWidth className="h-11 mt-3" onClick={add}>
         {t('training.addPlace')}
       </Button>
     </div>

@@ -16,7 +16,6 @@ export function TourHelp({ open, onClose }: { open: boolean; onClose: () => void
           <li>{t('client.gymTour.helpLook')}</li>
           <li>{t('client.gymTour.helpWalk')}</li>
           <li>{t('client.gymTour.helpMotion')}</li>
-          <li>{t('client.gymTour.helpJump')}</li>
         </ul>
         <Button fullWidth className="mt-4" onClick={onClose} data-autofocus>{t('client.gymTour.gotIt')}</Button>
       </div>

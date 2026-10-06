@@ -73,13 +73,27 @@
       "coach": "Looking for your next client? Sign up as a coach",
       "gym": "Looking for new members? Sign up as a gym manager"
     },
-    "chooseRole": "Choose how you will use FitLink"
+    "chooseRole": "Choose how you will use FitLink",
+    "roleArt": {
+      "client": {
+        "lead": "Looking for",
+        "accent": "new gyms and coaches?"
+      },
+      "coach": {
+        "lead": "Looking for",
+        "accent": "your next client?"
+      },
+      "gym": {
+        "lead": "Looking for",
+        "accent": "new members?"
+      }
+    }
   },
   "settings": {
     "theme": {
-      "title": "Dark Mode",
-      "subtitle": "Easier on the eyes in low light",
-      "ariaLabel": "Dark mode"
+      "title": "Light Mode",
+      "subtitle": "Brighter screen for daylight",
+      "ariaLabel": "Light mode"
     },
     "language": {
       "title": "Language",
@@ -132,7 +146,8 @@
       "selectGovernorate": "Select governorate…",
       "googleMapsLink": "Google Maps link (optional)",
       "experienceDescription": "Experience description",
-      "bio": "Bio"
+      "bio": "Bio",
+      "nationalId": "National ID number"
     },
     "login": {
       "title": "Welcome back",
@@ -233,20 +248,24 @@
         "title": "Join as a Client",
         "referralNote": "You were invited by a friend. You'll get a welcome discount code after you sign up.",
         "goalsTitle": "What are your fitness goals? (optional)",
-        "goalsHint": "We'll use these to recommend coaches who specialize in your areas of interest."
+        "goalsHint": "We'll use these to recommend coaches who specialize in your areas of interest.",
+        "step1": "Your phone and password",
+        "step2": "About you",
+        "step3": "Your fitness goals"
       },
       "gym": {
         "title": "Register Your Gym",
         "subtitle": "Needs admin approval",
         "submit": "Submit for approval",
-        "managerDetails": "Manager Details",
-        "businessDetails": "Business Details",
         "address": "Address",
-        "accountSecurity": "Account Security",
         "pickGender": "Please select a gender.",
         "pickGovernorate": "Please select a governorate.",
         "regNumberInvalid": "Registration number: letters, digits, / or - only (3-30 characters).",
-        "regNumberHint": "Letters, digits, / or - only (3-30 characters)"
+        "regNumberHint": "Letters, digits, / or - only (3-30 characters)",
+        "step1": "Your phone and password",
+        "step2": "About you",
+        "step3": "Your gym",
+        "step4": "Your gym on the map"
       },
       "coach": {
         "title": "Join as a Coach",
@@ -270,8 +289,19 @@
         "certLabel": "Certification document (PDF or photo)",
         "offersOnline": "I also offer online sessions",
         "nutritionCertLabel": "Nutrition certification (optional)",
-        "nutritionCertHint": "Reviewed separately and never holds up your approval. Once accepted, you can offer diet plans."
-      }
+        "nutritionCertHint": "Reviewed separately and never holds up your approval. Once accepted, you can offer diet plans.",
+        "step1": "Your phone and password",
+        "step2": "About you",
+        "step3": "Certificates and experience",
+        "step4": "Your specialties",
+        "step5": "Where you train",
+        "nationalIdHint": "The 14 digits on your national ID card. Only the FitLink team sees it, to approve you.",
+        "nationalIdInvalid": "Enter your 14-digit national ID number, digits only."
+      },
+      "next": "Next",
+      "stepOf": "Step {{current}} of {{total}}",
+      "phoneInvalid": "Enter a valid Egyptian mobile number, for example 01012345678.",
+      "passwordWeak": "Your password needs at least 9 characters, with an uppercase letter, a lowercase letter, a number and a symbol."
     }
   },
   "client": {
@@ -464,7 +494,6 @@
       "viewError": "Unable to load this view. Please try again.",
       "hint": "Drag to look around · tap an arrow to walk through",
       "hintNoLinks": "Drag to look around",
-      "areas": "Areas",
       "help": "Help",
       "gyroscope": "Look around by moving your phone",
       "fullscreen": "Fullscreen",
@@ -472,9 +501,8 @@
       "zoomOut": "Zoom out",
       "helpTitle": "How to explore",
       "helpLook": "Drag or swipe to look around. Pinch or scroll to zoom.",
-      "helpWalk": "Tap an arrow to walk to the next area.",
+      "helpWalk": "Tap an arrow to walk that way. Arrows sit where the doorways are, so look around to find every way out.",
       "helpMotion": "On a phone, tap the phone icon and move your phone to look around.",
-      "helpJump": "Use the area list below to jump anywhere.",
       "gotIt": "Got it",
       "cardTitle": "360° Tour",
       "cardClient": "Walk through {{gym}} before you visit.",
@@ -3361,7 +3389,11 @@
     "saveFailed": "Couldn't save the location. Try again.",
     "signupTitle": "Your spot on the map (optional)",
     "tapToSetOptional": "Tap the map to drop your pin, or skip and add it from your profile later.",
-    "signupCoachAtGym": "Leave it empty and clients see you at {{gym}}. Drop a pin only if you train somewhere else."
+    "signupFromGym": "Based on your gym, {{gym}}. Clients find you there, and if the gym moves its pin, you move with it.",
+    "signupGymNoPin": "{{gym}} hasn't put its pin on the map yet. Clients will find you there as soon as it does.",
+    "signupExternalTitle": "Where your gym is",
+    "signupExternalHint": "{{gym}} isn't on FitLink, so this pin is your own training location and you're listed as an independent coach.",
+    "needGymPin": "Put a pin on the map where your gym is."
   },
   "trainee": {
     "profile": {
@@ -3555,5 +3587,19 @@
     "reps": "Reps",
     "kg": "kg",
     "rest": "Rest"
+  },
+  "specialty": {
+    "generalFitness": "General Fitness",
+    "strengthConditioning": "Strength & Conditioning",
+    "weightLoss": "Weight Loss",
+    "yoga": "Yoga",
+    "pilates": "Pilates",
+    "nutritionCoaching": "Nutrition Coaching",
+    "mobilityFlexibility": "Mobility & Flexibility",
+    "prePostnatal": "Pre/Postnatal Training",
+    "onlineCoaching": "Online Coaching",
+    "rehabilitation": "Rehabilitation Training",
+    "crossfit": "CrossFit",
+    "padelConditioning": "Padel Conditioning"
   }
 }

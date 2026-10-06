@@ -6,7 +6,6 @@ import { Card } from '../../components/Card'
 import { EmptyState } from '../../components/EmptyState'
 import { ErrorBanner } from '../../components/Spinner'
 import { TourViewer, useTourViewerLabels } from '../../components/TourViewer'
-import { TourAreaStrip } from '../../components/TourAreaStrip'
 import { TourHelp } from '../../components/TourHelp'
 import { SectionBody } from '../../components/SectionBody'
 import { SkeletonMedia } from '../../components/Skeleton'
@@ -71,8 +70,6 @@ export function GymTour() {
               <TourViewer key={viewerKey} tour={tour} areaId={shownId} labels={labels}
                 onAreaChange={setAreaId} onError={onViewError} onHelp={onHelp}
                 className="w-full h-[60vh] rounded-card overflow-hidden" />
-              <TourAreaStrip areas={tour.areas} currentId={shownId} onSelect={setAreaId}
-                label={t('client.gymTour.areas')} />
               <p className="text-xs text-ink-500 text-center">
                 {current && current.links.length > 0 ? t('client.gymTour.hint') : t('client.gymTour.hintNoLinks')}
               </p>

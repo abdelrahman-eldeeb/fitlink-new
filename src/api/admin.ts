@@ -14,6 +14,11 @@ export const adminApi = {
   listPendingCoaches: () =>
     api.get<CoachProfileResponse[]>('/api/admin/coaches/pending'),
 
+  /** One coach's national ID, for the admin reviewing them — in no list or
+   *  profile response. Null for coaches who signed up before it was asked. */
+  coachNationalId: (id: number) =>
+    api.get<{ coachProfileId: number; nationalId: string | null }>(`/api/admin/coaches/${id}/national-id`),
+
   approveCoach: (id: number) =>
     api.patch<CoachProfileResponse>(`/api/admin/coaches/${id}/approve`),
 

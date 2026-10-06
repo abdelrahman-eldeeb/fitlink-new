@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
+import { ArrowLeft, ArrowRight, Languages } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { useLanguage } from '../../context/LanguageContext'
 import { directionOf } from '../../i18n'
 import { heroSlidesApi } from '../../api/heroSlides'
 import type { HeroSlot } from '../../api/heroSlides'
 import { Spinner } from '../../components/Spinner'
 import { FLLogo } from '../../components/Logo'
 import { useLightStatusBarText } from '../../lib/statusBar'
-import { JoinArt, JOIN_ART, JOIN_BLUR_PX, JOIN_PANELS, FULL_FRAME, type Box, type JoinRole } from '../../components/JoinArt'
+import { JoinArt, JOIN_ART, JOIN_ARROW_PX, JOIN_BLUR_PX, JOIN_PANELS, FULL_FRAME, joinArtSrc, type Box, type JoinRole } from '../../components/JoinArt'
 import type { UserRole } from '../../types'
 
 const ROLE_HOME: Record<UserRole, string> = {
@@ -237,8 +239,11 @@ export function Welcome() {
       <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/25 to-black/85" />
 
       <div className="relative flex flex-col h-full px-6 pt-8 pb-8">
-        {/* White: this one sits on photography, not on the app's white shell. */}
-        <FLLogo size={44} tone="light" />
+        <div className="flex items-center justify-between">
+          {/* White: this one sits on photography, not on the app's white shell. */}
+          <FLLogo size={44} tone="light" />
+          <WelcomeLanguageSwitch />
+        </div>
 
         <div className="flex-1" />
 
@@ -319,6 +324,81 @@ export function Welcome() {
   return slideshow
 }
 
+/**
+ * The first thing on the first screen: switch to the other language before
+ * anything else. The same switch as Profile's LanguageToggle (useLanguage →
+ * i18next, cached under `fitlink-lang`), so the choice carries through sign-up
+ * and the whole app, and Profile can change it back later. Shows the other
+ * language in its own script, small and secondary to the logo.
+ */
+function WelcomeLanguageSwitch() {
+  const { t } = useTranslation()
+  const { language, setLanguage } = useLanguage()
+  const other = language === 'ar' ? 'en' : 'ar'
+  return (
+    <button
+      type="button"
+      onClick={() => setLanguage(other)}
+      aria-label={t('settings.language.title')}
+      /* 44px tap target via padding; the visible label stays small. */
+      className="flex items-center gap-1.5 min-h-[44px] px-2 -me-2 text-sm font-semibold text-white/85 active:text-white"
+    >
+      <Languages className="w-4 h-4" aria-hidden />
+      <span lang={other}>{t(`settings.language.option.${other}`)}</span>
+    </button>
+  )
+}
+
+/**
+ * What the role picture says and where it points, drawn in the picture's own
+ * pixels so it zooms with the tapped panel. English keeps the headlines that
+ * are part of the photo; Arabic draws its own over the softened copy
+ * (joinArtSrc). Every panel gets a small arrow in its bottom corner — the only
+ * cue that it can be tapped — pointing the way the language reads.
+ */
+function RoleArtOverlay({ hidden }: { hidden: boolean }) {
+  const { t } = useTranslation()
+  const { direction } = useLanguage()
+  const rtl = direction === 'rtl'
+  const Arrow = rtl ? ArrowLeft : ArrowRight
+  return (
+    <g aria-hidden pointerEvents="none" style={{ opacity: hidden ? 0 : 1, transition: 'opacity 200ms' }}>
+      {JOIN_PANELS.map(p => {
+        const [ax, ay] = rtl ? p.arrow.rtl : p.arrow.ltr
+        return (
+          <g key={p.role}>
+            {rtl && (
+              <text
+                x={p.text.right}
+                fontSize={46}
+                fontWeight={700}
+                style={{ direction: 'rtl' }}
+                textAnchor="start"
+              >
+                <tspan x={p.text.right} y={p.text.baselines[0]} className="fill-white">
+                  {t(`welcome.roleArt.${p.role}.lead`)}
+                </tspan>
+                <tspan x={p.text.right} y={p.text.baselines[1]} className="fill-teal-300">
+                  {t(`welcome.roleArt.${p.role}.accent`)}
+                </tspan>
+              </text>
+            )}
+            <Arrow
+              x={ax}
+              y={ay}
+              width={JOIN_ARROW_PX}
+              height={JOIN_ARROW_PX}
+              color="white"
+              strokeWidth={2.25}
+              style={{ filter: 'drop-shadow(0 1px 2px rgb(0 0 0 / 0.6))' }}
+            />
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
 /** Long enough to read as the panel opening up, short enough not to stall a tap. */
 const ZOOM_MS = 650
 
@@ -359,7 +439,7 @@ function RolePicker({
   onIntroDone: () => void
   onBack: () => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const [frame, setFrame] = useState<Box>(FULL_FRAME)
   const [chosen, setChosen] = useState<JoinRole | null>(null)
@@ -447,7 +527,7 @@ function RolePicker({
                 <polygon points={p.points} fill={BRAND_CYAN} style={slide(delay, WIPE.accentMs)} />
                 <g style={slide(delay + WIPE.photoLag, WIPE.photoMs)}>
                   <image
-                    href={JOIN_ART.src}
+                    href={joinArtSrc(i18n.resolvedLanguage)}
                     width={JOIN_ART.w}
                     height={JOIN_ART.h}
                     clipPath={`url(#join-slice-${p.role})`}
@@ -456,6 +536,9 @@ function RolePicker({
               </g>
             )
           })}
+          {/* Faded while the picture assembles and once a panel is chosen —
+              the sign-up page it zooms into draws the bare photo. */}
+          <RoleArtOverlay hidden={wipe !== 'off' || !!chosen} />
           <g role="group" aria-label={t('welcome.chooseRole')}>
             {JOIN_PANELS.map(p => (
               <polygon

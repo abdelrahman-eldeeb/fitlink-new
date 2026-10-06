@@ -72,21 +72,26 @@ export function LocationPicker({
 }
 
 /**
- * The same pin on the sign-up forms: optional, sent with the form rather than
- * saved on its own. Skipped, it can be dropped from the profile later.
+ * The same pin on the sign-up forms, sent with the form rather than saved on
+ * its own. Optional unless `required` (a coach whose gym is not on FitLink);
+ * skipped, it can be dropped from the profile later.
  */
-export function SignupPinField({ value, onChange, hint }: {
+export function SignupPinField({ value, onChange, hint, title, required = false }: {
   value: Pin | null
   onChange: (pin: Pin | null) => void
   hint: string
+  title?: string
+  required?: boolean
 }) {
   const { t } = useTranslation()
   return (
     <div className="space-y-2">
-      <PinHeading title={t('location.signupTitle')} hint={hint} />
+      <PinHeading title={title ?? t('location.signupTitle')} hint={hint} />
       <PinMap value={value} onChange={onChange} />
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-ink-500">{value ? t('location.tapToMove') : t('location.tapToSetOptional')}</p>
+        <p className="text-xs text-ink-500">
+          {value ? t('location.tapToMove') : t(required ? 'location.tapToSet' : 'location.tapToSetOptional')}
+        </p>
         {value && (
           <button type="button" onClick={() => onChange(null)}
             className="text-xs font-semibold text-brand py-2 -my-2 shrink-0">
@@ -98,7 +103,7 @@ export function SignupPinField({ value, onChange, hint }: {
   )
 }
 
-function PinHeading({ title, hint }: { title?: string; hint: string }) {
+export function PinHeading({ title, hint }: { title?: string; hint: string }) {
   const { t } = useTranslation()
   return (
     <div>

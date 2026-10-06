@@ -43,7 +43,8 @@
       (function () {
         try {
           var theme = localStorage.getItem('fitlink-theme')
-          document.documentElement.classList.toggle('dark', theme === 'dark')
+          // Dark unless light was chosen — same default as ThemeContext.
+          document.documentElement.classList.toggle('dark', theme !== 'light')
           document.documentElement.setAttribute(
             'data-contrast',
             localStorage.getItem('fitlink-contrast') === 'high' ? 'high' : 'soft'
@@ -52,7 +53,7 @@
           document.documentElement.lang = lang
           document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
         } catch (e) {
-          /* private mode / storage disabled — fall through to light + English */
+          /* private mode / storage disabled — React applies dark + English */
         }
       })()
     </script>

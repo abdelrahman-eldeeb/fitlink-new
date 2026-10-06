@@ -26,10 +26,11 @@ function readStoredTheme(): Theme | null {
 }
 
 function initialTheme(): Theme {
-  // Light is the default for everyone. The OS preference is deliberately not
-  // consulted — a user on a dark-mode phone still opens FitLink in light mode
-  // and turns dark on themselves from the profile screen.
-  return readStoredTheme() ?? 'light'
+  // Dark is the default for everyone (owner, 2026-10-06). The OS preference is
+  // deliberately not consulted — a user on a light-mode phone still opens
+  // FitLink dark and turns light mode on themselves from the profile screen.
+  // Anyone who already picked a theme keeps it.
+  return readStoredTheme() ?? 'dark'
 }
 
 function initialContrast(): Contrast {
