@@ -16,8 +16,13 @@ updated **2026-10-05** — **start at the START HERE block, then §0.00000000000
 
 ## ▶ START HERE — state at 2026-10-05 (read this block, then only what your task needs)
 
-**▶▶ RESUME HERE (end of session 2026-10-05) — four owner requests DONE and verified, NOTHING COMMITTED
-since the push of 2026-10-04 (backend `5795743`, frontend `d7c0d6c`).** Details are in the four NEWEST blocks
+**▶▶ PUSHED 2026-10-06: backend `6c56c6a`, frontend `e785689`** — everything below (items 1–5 and the
+dark-mode default) is committed and pushed. Full `./mvnw -o -Pit clean verify` before push: 511 unit + 634 IT,
+one failure (`GymTourIT.panoramaValidation`, order-dependent on the shared recording store) fixed in the test
+and re-run green. Restart the backend; phase_cd + phase_ce are already applied locally.
+
+**▶▶ RESUME HERE (end of session 2026-10-05) — owner requests DONE and verified; committed 2026-10-06
+(see above).** Details are in the four NEWEST blocks
 right below (newest first); this is the map:
 1. **360° tour = connected walkthrough** (frontend): no area list, arrows only, arrival heading
    (`arrivalView`). 2. **Tour publish rule** (backend+frontend): publish refused unless every area is
