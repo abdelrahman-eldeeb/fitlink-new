@@ -36,6 +36,12 @@ import java.util.stream.Collectors;
  * from one answer. Edits to a published tour are live at once; to rework one
  * privately, unpublish it first.
  *
+ * <p>Visitors move only by arrow (there is no area list), so a tour is
+ * published only when every area can be walked to from the start area, and an
+ * edit to a published tour may not cut off an area visitors could reach
+ * before. A new area added to a published tour is not reachable until an arrow
+ * leads into it; until then nobody sees it.
+ *
  * <p>Reading: a PUBLISHED tour is open to every signed-in role; a DRAFT only to
  * admin and the gym's own manager. Anyone else gets the same 404 as a gym with
  * no tour, so a draft's existence does not leak. A gym hidden from discovery is
@@ -148,9 +154,14 @@ public class GymTourService {
     public GymTourResponse deleteArea(Long gymId, Long areaId) {
         GymTour tour = lockTour(gymId);
         GymArea area = requireArea(gymId, areaId);
-        if (tour.getStartArea() != null && tour.getStartArea().getId().equals(areaId)) {
-            GymArea next = areas.findByGymIdOrderByOrderIndexAscIdAsc(gymId).stream()
-                    .filter(a -> !a.getId().equals(areaId)).findFirst().orElse(null);
+        boolean wasStart = tour.getStartArea() != null && tour.getStartArea().getId().equals(areaId);
+        GymArea next = !wasStart ? tour.getStartArea() : areas.findByGymIdOrderByOrderIndexAscIdAsc(gymId).stream()
+                .filter(a -> !a.getId().equals(areaId)).findFirst().orElse(null);
+        // Checked before anything is discarded: a refusal must leave R2 untouched.
+        requireNoneCutOff(gymId, tour, next == null ? null : next.getId(),
+                edges(gymId).stream().filter(e -> !e.from().equals(areaId) && !e.to().equals(areaId)).toList(),
+                areaId);
+        if (wasStart) {
             tour.setStartArea(next);
             // Nothing left to land in: a published tour goes back to draft.
             if (next == null) tour.setStatus(TourStatus.DRAFT);
@@ -166,7 +177,9 @@ public class GymTourService {
     @Transactional
     public GymTourResponse setStartArea(Long gymId, Long areaId) {
         GymTour tour = lockTour(gymId);
-        tour.setStartArea(requireArea(gymId, areaId));
+        GymArea start = requireArea(gymId, areaId);
+        requireNoneCutOff(gymId, tour, start.getId(), edges(gymId), null);
+        tour.setStartArea(start);
         return toResponse(gymId, tour);
     }
 
@@ -203,7 +216,10 @@ public class GymTourService {
         GymTour tour = lockTour(gymId);
         GymArea from = requireArea(gymId, areaId);
         GymAreaLink link = requireLink(areaId, linkId);
-        link.setToArea(requireTarget(gymId, from, req.toAreaId(), linkId));
+        GymArea to = requireTarget(gymId, from, req.toAreaId(), linkId);
+        requireNoneCutOff(gymId, tour, startId(tour), edges(gymId).stream()
+                .map(e -> e.id().equals(linkId) ? new Edge(linkId, e.from(), to.getId()) : e).toList(), null);
+        link.setToArea(to);
         link.setYaw(normalizeYaw(req.yaw()));
         link.setPitch(requirePitch(req.pitch()));
         link.setLabel(blankToNull(req.label()));
@@ -215,15 +231,18 @@ public class GymTourService {
     public GymTourResponse deleteLink(Long gymId, Long areaId, Long linkId) {
         GymTour tour = lockTour(gymId);
         requireArea(gymId, areaId);
-        links.delete(requireLink(areaId, linkId));
+        GymAreaLink link = requireLink(areaId, linkId);
+        requireNoneCutOff(gymId, tour, startId(tour),
+                edges(gymId).stream().filter(e -> !e.id().equals(linkId)).toList(), null);
+        links.delete(link);
         links.flush();
         return toResponse(gymId, tour);
     }
 
     // ── the tour as a whole ─────────────────────────────────────────────────
 
-    /** Refused unless a visitor would land somewhere real and every arrow
-     *  leads inside this gym. */
+    /** Refused unless a visitor would land somewhere real, every arrow leads
+     *  inside this gym, and every area can be walked to from the start. */
     @Transactional
     public GymTourResponse publish(Long gymId) {
         GymTour tour = lockTour(gymId);
@@ -244,6 +263,13 @@ public class GymTourService {
         }
         if (links.countCrossGym(gymId) > 0) {
             throw new ConflictException("An arrow in this tour leads outside this gym. Remove it before publishing.");
+        }
+        Set<Long> reached = reachable(tour.getStartArea().getId(), edges(gymId));
+        List<String> cutOff = all.stream().filter(a -> !reached.contains(a.getId())).map(GymArea::getAreaName).toList();
+        if (!cutOff.isEmpty()) {
+            throw new ConflictException("Visitors can't reach " + quoted(cutOff) + " from "
+                    + quoted(List.of(tour.getStartArea().getAreaName())) + ". Add an arrow into "
+                    + (cutOff.size() == 1 ? "it" : "each") + " before publishing.");
         }
         tour.setStatus(TourStatus.PUBLISHED);
         tour.setPublishedAt(LocalDateTime.now());
@@ -272,6 +298,62 @@ public class GymTourService {
         }
         areas.flush();
         tours.delete(tour);
+    }
+
+    // ── connectivity ────────────────────────────────────────────────────────
+
+    /** One arrow, as ids: what the reachability checks walk. */
+    record Edge(Long id, Long from, Long to) {}
+
+    private List<Edge> edges(Long gymId) {
+        return links.findEdgesByGymId(gymId).stream()
+                .map(r -> new Edge((Long) r[0], (Long) r[1], (Long) r[2])).toList();
+    }
+
+    /** Every area a visitor can walk to from {@code startId}, the start included. */
+    static Set<Long> reachable(Long startId, Collection<Edge> edges) {
+        Set<Long> seen = new HashSet<>();
+        if (startId == null) return seen;
+        Map<Long, List<Long>> out = new HashMap<>();
+        for (Edge e : edges) out.computeIfAbsent(e.from(), k -> new ArrayList<>()).add(e.to());
+        Deque<Long> queue = new ArrayDeque<>(List.of(startId));
+        seen.add(startId);
+        while (!queue.isEmpty()) {
+            for (Long next : out.getOrDefault(queue.poll(), List.of())) {
+                if (seen.add(next)) queue.add(next);
+            }
+        }
+        return seen;
+    }
+
+    /**
+     * On a published tour, refuses an edit (described as the start and arrows
+     * it would leave) that cuts visitors off from an area they can reach now.
+     * Areas already out of reach — a new one with no arrow in yet, or a tour
+     * published before this rule — don't block anything. A draft is free.
+     */
+    private void requireNoneCutOff(Long gymId, GymTour tour, Long startAfter, List<Edge> edgesAfter, Long deletedAreaId) {
+        if (tour.getStatus() != TourStatus.PUBLISHED) return;
+        Set<Long> before = reachable(startId(tour), edges(gymId));
+        if (deletedAreaId != null) before.remove(deletedAreaId);
+        if (before.isEmpty()) return; // deleting the last area: the tour drops to draft
+        Set<Long> after = reachable(startAfter, edgesAfter);
+        List<String> cutOff = areas.findByGymIdOrderByOrderIndexAscIdAsc(gymId).stream()
+                .filter(a -> before.contains(a.getId()) && !after.contains(a.getId()))
+                .map(GymArea::getAreaName).toList();
+        if (!cutOff.isEmpty()) {
+            throw new ConflictException("Visitors would have no way into " + quoted(cutOff)
+                    + ". Add another arrow into " + (cutOff.size() == 1 ? "it" : "them")
+                    + " first, or unpublish the tour to rework it.");
+        }
+    }
+
+    private static Long startId(GymTour tour) {
+        return tour.getStartArea() == null ? null : tour.getStartArea().getId();
+    }
+
+    private static String quoted(List<String> names) {
+        return names.stream().map(n -> "\"" + n + "\"").collect(Collectors.joining(", "));
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────

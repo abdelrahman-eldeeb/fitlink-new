@@ -7,6 +7,10 @@ public final class AdminDtos {
 
     public record RejectRequest(String reason) {}
 
+    /** GET /api/admin/coaches/{id}/national-id — the one place the number is
+     *  ever read back. Null for a coach who signed up before it was asked for. */
+    public record CoachNationalIdResponse(Long coachProfileId, String nationalId) {}
+
     public record SetGymRevenueShareRequest(BigDecimal percentage) {}
 
     /** Exactly one of the four target ids is set — see ck_disputes_one_source.

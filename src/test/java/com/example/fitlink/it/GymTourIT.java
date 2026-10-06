@@ -320,9 +320,14 @@ class GymTourIT extends IntegrationTestBase {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM gym_areas", Long.class)).isZero();
 
         int before = storage.objects.size();
+        // The recording store is shared by every IT in the Spring context and
+        // holds what other classes left (e.g. a coach's private certificate),
+        // so only this area's own objects are checked for visibility.
+        java.util.Set<String> earlier = new java.util.HashSet<>(storage.objects.keySet());
         Long lobby = area(gym, "Lobby");
         assertThat(storage.objects.size()).isEqualTo(before + 2);   // panorama + thumbnail
-        assertThat(storage.objects.values()).allMatch(o -> o.visibility().name().equals("PUBLIC"));
+        assertThat(storage.objects.entrySet()).filteredOn(e -> !earlier.contains(e.getKey()))
+                .hasSize(2).allMatch(e -> e.getValue().visibility().name().equals("PUBLIC"));
 
         // Replacing the panorama replaces its thumbnail and removes both old objects.
         String panoramaUrl = areaIn(json(httpGet(base(gym), admin)), lobby).get("panoramaUrl").asText();
@@ -361,6 +366,8 @@ class GymTourIT extends IntegrationTestBase {
 
         Long lobby = area(gym, "Lobby");
         Long pool = area(gym, "Pool");
+        link(admin, gym, lobby, pool, 0, 0, null);
+        link(admin, gym, pool, lobby, Math.PI, 0, null);
         assertThat(publish(admin, gym).status()).isEqualTo(200);
 
         // Deleting the start area moves the start to the next one; still published.
@@ -371,6 +378,65 @@ class GymTourIT extends IntegrationTestBase {
         HttpReply afterPool = delete(base(gym) + "/areas/" + pool, admin);
         assertThat(json(afterPool).get("status").asText()).isEqualTo("DRAFT");
         assertThat(viewerGet(clientToken, gym).status()).isEqualTo(404);
+        assertThat(publish(admin, gym).status()).isEqualTo(409);
+    }
+
+    private static long linkId(JsonNode tour, Long from, Long to) {
+        for (JsonNode a : tour.get("areas")) {
+            if (a.get("id").asLong() != from) continue;
+            for (JsonNode l : a.get("links")) if (l.get("toAreaId").asLong() == to) return l.get("id").asLong();
+        }
+        throw new AssertionError("no arrow " + from + " → " + to);
+    }
+
+    @Test
+    @DisplayName("publishing needs every area walkable from the start; a published tour can't be cut off")
+    void connectedRule() {
+        Long entrance = area(gym, "Entrance");
+        Long reception = area(gym, "Reception");
+        Long cardio = area(gym, "Cardio");
+        link(admin, gym, entrance, reception, 0, 0, null);
+
+        HttpReply refused = publish(admin, gym);
+        assertThat(refused.status()).isEqualTo(409);
+        assertThat(refused.body()).contains("Cardio").doesNotContain("Reception");
+        assertThat(json(httpGet(base(gym), admin)).get("status").asText()).isEqualTo("DRAFT");
+
+        // One-way arrows are enough: Entrance → Reception → Cardio.
+        JsonNode tour = json(link(admin, gym, reception, cardio, 1, 0, null));
+        assertThat(publish(admin, gym).status()).isEqualTo(200);
+
+        // Live edits that would strand a reachable area are refused, and change nothing.
+        long toReception = linkId(tour, entrance, reception);
+        long toCardio = linkId(tour, reception, cardio);
+        assertThat(delete(base(gym) + "/areas/" + reception + "/links/" + toCardio, admin).status()).isEqualTo(409);
+        assertThat(delete(base(gym) + "/areas/" + entrance + "/links/" + toReception, admin).status()).isEqualTo(409);
+        assertThat(put(base(gym) + "/areas/" + entrance + "/links/" + toReception, admin,
+                "{\"toAreaId\":" + cardio + ",\"yaw\":0,\"pitch\":0}").status()).isEqualTo(409);
+        assertThat(put(base(gym) + "/start", admin, "{\"areaId\":" + cardio + "}").status()).isEqualTo(409);
+        int objects = storage.objects.size();
+        assertThat(delete(base(gym) + "/areas/" + reception, admin).status()).isEqualTo(409);
+        assertThat(storage.objects.size()).isEqualTo(objects);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM gym_area_links l JOIN gym_areas a ON a.id = l.from_area_id"
+                + " WHERE a.gym_id = ?", Long.class, gym)).isEqualTo(2);
+
+        // With a second way in, the middle area may go.
+        assertThat(link(admin, gym, entrance, cardio, 2, 0, null).status()).isEqualTo(201);
+        HttpReply gone = delete(base(gym) + "/areas/" + reception, admin);
+        assertThat(gone.status()).as(gone.body()).isEqualTo(200);
+        assertThat(json(gone).get("status").asText()).isEqualTo("PUBLISHED");
+
+        // A new area added live is unreachable until linked; it blocks nothing else.
+        Long pool = area(gym, "Pool");
+        HttpReply now = httpGet(base(gym), admin);
+        assertThat(json(now).get("status").asText()).isEqualTo("PUBLISHED");
+        long entranceToCardio = linkId(json(now), entrance, cardio);
+        assertThat(delete(base(gym) + "/areas/" + entrance + "/links/" + entranceToCardio, admin).status()).isEqualTo(409);
+        assertThat(link(admin, gym, cardio, pool, 0, 0, null).status()).isEqualTo(201);
+
+        // A draft can be reworked freely, and is then refused at publish again.
+        assertThat(post(base(gym) + "/unpublish", admin, null, "{}").status()).isEqualTo(200);
+        assertThat(delete(base(gym) + "/areas/" + entrance + "/links/" + entranceToCardio, admin).status()).isEqualTo(200);
         assertThat(publish(admin, gym).status()).isEqualTo(409);
     }
 

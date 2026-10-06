@@ -11,6 +11,8 @@ public interface AdminApprovalService {
 
     List<CoachProfileResponse> listPendingCoaches();
 
+    com.example.fitlink.admin.dto.AdminDtos.CoachNationalIdResponse revealCoachNationalId(Long coachProfileId, Long adminUserId);
+
     CoachProfileResponse approveCoach(Long coachProfileId);
 
     CoachProfileResponse rejectCoach(Long coachProfileId, RejectRequest request);

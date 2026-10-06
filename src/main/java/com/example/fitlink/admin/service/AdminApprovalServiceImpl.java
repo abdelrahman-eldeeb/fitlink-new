@@ -25,6 +25,25 @@ public class AdminApprovalServiceImpl implements AdminApprovalService {
     private final GymRepository          gymRepository;
     private final com.example.fitlink.file.service.FileStorageService files;
     private final com.example.fitlink.common.notification.NotificationService notificationService;
+    private final com.example.fitlink.common.crypto.TokenCipher tokenCipher;
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AdminApprovalServiceImpl.class);
+
+    /**
+     * Decrypts one coach's national ID for the admin reviewing them. Asked for
+     * one coach at a time, never in a list, and each read is logged — who and
+     * whose, never the number — so a look at the logs answers "who has seen it".
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public com.example.fitlink.admin.dto.AdminDtos.CoachNationalIdResponse revealCoachNationalId(Long coachProfileId, Long adminUserId) {
+        CoachProfile coach = coachProfileRepository.findById(coachProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + coachProfileId));
+        String encrypted = coach.getNationalIdEncrypted();
+        log.info("admin {} viewed the national ID of coach profile {}", adminUserId, coachProfileId);
+        return new com.example.fitlink.admin.dto.AdminDtos.CoachNationalIdResponse(
+                coachProfileId, encrypted == null ? null : tokenCipher.decrypt(encrypted));
+    }
 
     @Override @Transactional(readOnly = true)
     public List<CoachProfileResponse> listPendingCoaches() {

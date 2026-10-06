@@ -5,7 +5,7 @@ was finished, and again later that day when the frontend was finally checked
 against the role policy (§6s–§6t) and CI was set up. **§0.2a was added last,
 on 2026-09-02**, after an audit of everything the brief did not cover. Purpose:
 let a fresh session get productive without re-deriving the codebase. Last
-updated **2026-10-03** — **start at the START HERE block, then §0.000000000000000000000** (nine trainee utility screens, pushed), §0.00000000000000000000 (trainee profile / progress / diet + FitLink avatars, phase_cc, pushed), §0.0000000000000000000 (client UI redesign + Explore discovery facts, pushed), §0.000000000000000000 (360° gym tour, phase_cb, pushed), §0.00000000000000000 (R2 object storage, pushed), §0.0000000000000000 (location-aware discovery + Explore maps, pushed), §0.000000000000000 (Explore leaderboards, pushed), §0.00000000000000 (home-page banners EN/AR, pushed), §0.0000000000000 (WHOOP, open, paused before code), §0.000000000000 (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
+updated **2026-10-05** — **start at the START HERE block, then §0.000000000000000000000** (nine trainee utility screens, pushed), §0.00000000000000000000 (trainee profile / progress / diet + FitLink avatars, phase_cc, pushed), §0.0000000000000000000 (client UI redesign + Explore discovery facts, pushed), §0.000000000000000000 (360° gym tour, phase_cb, pushed), §0.00000000000000000 (R2 object storage, pushed), §0.0000000000000000 (location-aware discovery + Explore maps, pushed), §0.000000000000000 (Explore leaderboards, pushed), §0.00000000000000 (home-page banners EN/AR, pushed), §0.0000000000000 (WHOOP, open, paused before code), §0.000000000000 (package messaging + live push, pushed), then §0.00000000000 (Token revenue audit), then §0.0000000000 (FitLink Tokens + cash removed), then §0.000000000 (admin payout hold / override / send to client), then §0.00000000 (payouts, ledger, package sessions), then §0.0000000 (external bookings), §0.000000 (classes) and §0.00000 (booking lifecycle), then §0.00.
 
 > **Read §0 and §0.4, then stop and `graphify query "<your question>"`.** The
 > rest of this file is reference — read the section your task points at, not the
@@ -14,7 +14,176 @@ updated **2026-10-03** — **start at the START HERE block, then §0.00000000000
 
 ---
 
-## ▶ START HERE — state at 2026-10-03 (read this block, then only what your task needs)
+## ▶ START HERE — state at 2026-10-05 (read this block, then only what your task needs)
+
+**▶▶ RESUME HERE (end of session 2026-10-05) — four owner requests DONE and verified, NOTHING COMMITTED
+since the push of 2026-10-04 (backend `5795743`, frontend `d7c0d6c`).** Details are in the four NEWEST blocks
+right below (newest first); this is the map:
+1. **360° tour = connected walkthrough** (frontend): no area list, arrows only, arrival heading
+   (`arrivalView`). 2. **Tour publish rule** (backend+frontend): publish refused unless every area is
+   reachable from the start; live edits that would cut an area off are refused (`GymTourService`,
+   `GymTourIT` 14). 3. **Onboarding** (frontend): language switch beside the Welcome logo; role picture
+   arrows + Arabic headlines over generated `public/img/join-roles-ar.jpg` (owner may supply a text-free
+   original); **client sign-up 3 steps**. 4. **Coach sign-up 5 steps + Egyptian national ID**
+   (backend+frontend, migration **phase_cd** applied to `deeebb` + `fitlink_it` + baseline; encrypted;
+   admin-only reveal).
+5. **Gym sign-up 4 steps + coach location follows gym affiliation** (backend+frontend, data fix
+   **phase_ce** applied to `deeebb` + `fitlink_it`): see the NEWEST (latest) block. Restart the backend.
+
+**Last verified state (2026-10-05):** backend full `./mvnw -o -Pit verify` **511 unit + 627 IT, 0 failures**
+(after all four). Frontend `tsc`, `vite build`, **73 tests**, call surface **462** (regenerated,
+`frontend-call-surface.json` modified), `FrontendCallSurfaceTest` green. Backend restarted by the owner
+after phase_cd. Graphs rebuilt + merged. Harness files deleted; `.claude/launch.json` unchanged.
+
+**Next steps:** (a) owner review → commit + push, **backend first**, as abdelrahman-eldeeb — backend:
+GymTourService/GymAreaLinkRepository/GymTourIT, national-ID files (EgyptianNationalId + test,
+CoachNationalIdIT, phase_cd, baseline, CoachProfile, UserDtos, AuthServiceImpl, admin approval
+controller/service/DTO, LocationDiscoveryIT, call surface json), HANDOFF; frontend: all 23 changed paths
+(incl. new SignupSteps.tsx, signupRules.ts, specialtyLabel.ts, join-roles-ar.jpg; TourAreaStrip.tsx
+deleted). (b) Owner questions: one national ID on two coach accounts allowed? ask existing coaches for
+their ID? block-publish already decided (done). (c) Native Arabic read of the new strings (all Claude's).
+
+**Gotchas from this session:** ports 5175/5176 are taken by OTHER projects (`~/Manga`, `~/Desktop/tabeeby`)
+— for a `zz` harness add a temporary `frontend-harness` config on **5179** and revert launch.json after.
+Vite's watcher still misses edits: restart the preview before trusting it. Browser screenshots can lag
+state — confirm with javascript_tool. PIL has no real inpainting here (no cv2/numpy); the Arabic role
+art was made by column interpolation (`join-roles-ar.jpg`). `TokenCipher`'s key now guards
+unrecoverable data (national IDs): back it up, rotate only by re-encrypting.
+
+
+**▶▶▶▶▶▶▶▶▶ NEWEST (2026-10-06) — dark mode is the default. FRONTEND ONLY, UNCOMMITTED.** No saved
+`fitlink-theme` → dark (`ThemeContext.initialTheme` and the index.html first-paint script). The profile switch
+(client/coach/gym, `ThemeToggle`) is now **Light Mode** (Sun icon, on = light; EN "Light Mode" / AR "الوضع
+النهاري"). A saved choice is kept. Verified in the browser: fresh visit → dark, saved light → light; tsc, 73
+tests. Admin has no switch, so admin now opens dark too.
+
+**▶▶▶▶▶▶▶▶ NEWEST (2026-10-05, latest) — gym sign-up in 4 steps + coach location follows gym affiliation
+(phase_ce). BACKEND + FRONTEND, UNCOMMITTED.** 0 specialists (tightening change; no new access granted).
+- **Gym sign-up** (`RegisterGym.tsx`, shared `SignupSteps`): 1 phone + password · 2 manager name, email, DOB,
+  gender · 3 gym name, registration number, address (building, street, area, city, governorate, Maps link) ·
+  4 map pin (still optional) → Submit. Per-step checks (Egyptian mobile, strong password, reg-number pattern);
+  a server refusal sends the manager back to its step. Strings `auth.register.gym.step1..4`; unused
+  `managerDetails/businessDetails/accountSecurity` removed.
+- **Server gym checks (new, mirror the form):** `GymServiceImpl.validateGymDetails` — name required, reg number
+  `^[A-Za-z0-9/-]{3,30}$` (stored trimmed), duplicate → 409 (backs `uq_gyms_registration_number`), address
+  parts required. `GymSignupDetailsIT` (2).
+- **Coach step 5 follows step 3** (`RegisterCoach.tsx`): no gym → own pin, optional · FitLink gym → no pin;
+  the gym's pin shown on a read-only `PinMap` (new `readOnly` prop), or "not on the map yet" if the gym has
+  none · gym not on FitLink → pin REQUIRED (`SignupPinField required`), coach is independent. Picking a
+  FitLink gym, switching Yes/No or search/"not listed" clears any pin. Removed `location.signupCoachAtGym`.
+- **Backend (`AuthServiceImpl.registerCoach`):** gym resolved BEFORE any write and only if
+  `Discoverability.listed` (pending/rejected/suspended → 404); stored `is_independent = (no FitLink gym)` —
+  the meaning hiring/removal already used; pin + FitLink gym → 400; "yes" + external name + no pin → 400.
+  Location stays DERIVED (`ProviderLocations.of`): the coach row holds no copy, so a gym moving its pin
+  moves its coaches. `GymDirectoryEntry` + `latitude/longitude` (public, approved gyms only).
+  `CoachSignupLocationIT` (5).
+- **phase_ce** (data only): `is_independent = true` where `affiliated_gym_id IS NULL` — applied to `deeebb`
+  (1 row) and `fitlink_it` (0). Baseline unchanged (schema-only).
+- Verified: `./mvnw -o -Pit verify` targeted — 511 unit + 23 IT (CoachSignupLocation, GymSignupDetails,
+  CoachNationalId, RegistrationGender, LocationDiscovery) green; full IT suite NOT re-run. Frontend tsc,
+  build, 73 tests, call surface 462 regenerated, `FrontendCallSurfaceTest` green. Arabic/RTL walked at 375 px
+  in a `zz-signup` harness (stubbed directory; deleted, launch.json reverted): gym 1→4 + Back keeps values;
+  coach states A/B/C, gym A→B, Yes→No, payloads checked. **Backend restart needed** (directory pin).
+- **Open (owner):** gym pin is still optional, so a FitLink-gym coach has no map spot until the gym sets
+  one — make it required? A coach's sign-up claim of a FitLink gym is taken without the gym's consent and
+  links them at once (pricing, payee, roster access) — pre-existing, not changed; should the gym confirm?
+  New Arabic strings are Claude's.
+
+**▶▶▶▶▶▶▶ NEWEST (2026-10-05, later) — coach sign-up in 5 steps + Egyptian national ID (phase_cd).
+BACKEND + FRONTEND, UNCOMMITTED.** 1 specialist (Security, targeted, read-only): no CRITICAL/HIGH/MEDIUM.
+- **Steps** (`RegisterCoach.tsx`, shared `components/SignupSteps.tsx` + `lib/signupRules.ts`, client sign-up
+  now uses them too): 1 phone + password · 2 name, email, **national ID**, **date of birth** (server requires,
+  16+), gender · 3 certificate (required) + nutrition cert (optional) + **training history** (required —
+  experience years derive from it) + bio + gym affiliation · 4 specialties (≥1) · 5 map pin (optional) +
+  **city** + **offers online** → "Submit for approval" = the same single registerCoach call. Fields the brief
+  did not place were placed by meaning (bold). Per-step Next gating + checks; server refusal → the step it is
+  about (`stepOfError`); Files kept as File objects across steps. Specialty chips via `specialtyLabel`.
+- **Experience description:** removed from the sign-up only (frontend state, payload, `RegisterCoachRequest`
+  TS type). Still used by coach Profile (edit), admin Coaches, client/gym CoachDetail, so the column and the
+  Java DTO component stay (older app builds may still send it).
+- **National ID (new, real field):** `coach_profiles.national_id_encrypted` VARCHAR(255) (`phase_cd_coach_national_id.sql`,
+  applied to `deeebb` and `fitlink_it`, added to `baseline_2026_10_02.sql`). `RegisterCoachRequest.nationalId`
+  (last component) required; `EgyptianNationalId` folds Arabic-Indic/Persian digits, spaces, dashes, then
+  `^[0-9]{14}$` (no structure decoding, per brief). Stored **only** as `TokenCipher` AES-GCM ciphertext. In no
+  response — read back only by admin: `GET /api/admin/coaches/{id}/national-id` (no-store, each reveal logged
+  without the number) → admin Coaches card "National ID · Show". Old coaches: null ("Not given"). No unique
+  constraint (owner question: may one person hold two coach accounts? would need a keyed hash to enforce).
+  Profile cannot edit it (not asked).
+- **Security notes (LOW, not fixed):** (1) TokenCipher has no AAD, so with DB *write* access an OAuth-token
+  ciphertext could be swapped into the column and shown on the admin screen — optional purpose-AAD later;
+  (2) **`fitlink.crypto.token-key` now protects unrecoverable data** (national IDs, unlike re-connectable OAuth
+  tokens): back it up with the DB; rotate only by re-encrypting, never by replacing the key.
+- **Pre-existing bug fixed:** TrainingHistoryEditor's "Add a place" `Button` had no `type`, so it submitted
+  the surrounding form (stray error banner before; would have skipped a step now) → `type="button"`.
+- Tests: `it/CoachNationalIdIT` (4: required/validated with no echo, Arabic digits folded + ciphertext only,
+  absent from pending list/profile, admin-only reveal + no-store + 404 + null for old coaches),
+  `EgyptianNationalIdTest` (2), `LocationDiscoveryIT` signup helper sends nationalId. **Full `-Pit verify`:
+  511 unit + 627 IT, 0 failures.** Frontend tsc, build, 73 tests; call surface 462 (+admin reveal),
+  `FrontendCallSurfaceTest` green. Walked EN + AR in a `zz` harness (deleted): 5 steps, validation, back keeps
+  everything incl. the file, refusal → step 2, final payload complete (nationalId ASCII, no
+  experienceDescription), lands on /coach/home.
+
+**▶▶▶▶▶▶ NEWEST (2026-10-05) — onboarding language switch, role-picture arrows + Arabic, client sign-up in
+3 steps. FRONTEND ONLY, UNCOMMITTED.** 0 specialists (no API/auth/data change; call surface unchanged, 461).
+- **Welcome:** `WelcomeLanguageSwitch` beside the logo (Languages icon + the other language in its own script,
+  `settings.language.option.*`), same `useLanguage().setLanguage` → i18next cache `fitlink-lang` as Profile's
+  LanguageToggle. No second language system.
+- **Role picture:** the English headlines are baked into `/img/join-roles.jpg`. Arabic uses
+  `/img/join-roles-ar.jpg` (generated: each headline box rebuilt column by column from the photo above/below
+  it, softened, ×0.8, feathered — PIL only; a designer's text-free original should replace it file for file)
+  and `RoleArtOverlay` draws `welcome.roleArt.{role}.lead/accent` as SVG text in picture pixels.
+  `JoinArt` picks the file by language (`joinArtSrc`; also SignupScene's background and the wipe slices).
+  Every panel has a small arrow (lucide ArrowRight bottom-right / ArrowLeft bottom-left in RTL, 40 px in
+  picture pixels, positions in `JOIN_PANELS[].arrow`), no "click here" text; overlay fades during the wipe and
+  the zoom. Panels were already whole-polygon links.
+- **Client sign-up = 3 steps** in `RegisterClient.tsx`: 1 phone + password, 2 name + email + **date of birth**
+  + gender, 3 fitness goals → the same single `registerClient` call. **DOB kept** (step 2): server requires it
+  (`RegistrationValidator`: not null, not future, 16+) and health metrics compute age from it. Steps are
+  history entries on the same path (`state.step`) — header/phone Back step back without losing input;
+  `useUnsavedChangesGuard(dirty, { samePathFree: true })` (new opt-in; default unchanged so coach Profile's
+  sub-view prompts still fire). Step 1 checks the server's phone/password regexes before Next. A server
+  refusal goes back to the step it is about (`stepOfError`, by message: phone/password → 1;
+  email/birth/16/gender → 2). A refresh on a later step with empty answers shows the first incomplete step.
+  Progress = 3 segments (`bg-brand-fill` / `bg-ink-300`) + "Step n of 3". Goals labels via new
+  `lib/specialtyLabel.ts` + `specialty.*` keys (12 seeded names; admin-added ones show their DB name).
+  Google sign-up: step 1 is phone only, email read-only on step 2 (as before).
+- **Coach and gym sign-up NOT split** — separate, much longer forms (training history, certificates, gym
+  details) with no fitness goals; the brief's 3 pages describe the client form.
+- Verified in a `zz` harness at 375×812 (+ 375×667): EN→AR switch persists and flips RTL; Arabic role
+  picture; English arrows; step 1 validation (AR); Back keeps values, no prompt; step 3 Arabic goals;
+  phone-taken refusal jumps to step 1; success payload identical in shape, lands on /client/home in Arabic.
+  tsc, build, 73 tests. Strings EN+AR (Arabic by Claude). Server error texts stay English (as before).
+
+**▶▶▶▶▶ NEWEST (2026-10-04, later) — 360° tour = connected walkthrough, frontend only, UNCOMMITTED.**
+Owner brief "360° Connected Walkthrough Redesign". 0 specialists (no API/auth/data change). Audit found
+phase_cb (§0.000000000000000000) already had the graph model the brief asks for: `gym_areas` = nodes,
+`gym_area_links` = directed arrows at yaw/pitch (one-way allowed, unique from→to), `gym_tours.start_area_id`,
+admin tap-to-place / move / retarget / delete arrows, "also add the way back" (yaw + π), Preview, in-viewer
+transitions, preload of linked scenes only, one viewer per tour. **Gap closed:** (1) the `TourAreaStrip`
+area picker (a persistent panorama list under the viewer) is **deleted** from client/coach `GymTour`, gym
+`Tour` and admin Preview — visitors move only by arrow; (2) client/coach tour page is full-height
+(`h-full flex` page, viewer `flex-1`, edge-to-edge), Back = exit; (3) **arrival heading:** `lib/tour.ts
+arrivalView(tour, from, to)` = face away from the destination's arrow back to where you came from (back.yaw
++ π, pitch 0), fed to PSV via `transitionOptions` as a function (link moves only); a one-way arrow keeps
+the walked heading as before; (4) admin warnings reworded: an area no arrow reaches from the start is
+**unreachable for visitors** (shown in the tour card and in Preview) — not a server rule, publish still
+allowed. Strings: `client.gymTour.helpJump` / `areas` removed, `helpWalk` reworded (EN+AR, Arabic by
+Claude). Tests: `tests/tour` +4 (73 total). Verified: tsc, build, tests; walked in a `zz` harness at
+375 px (Entrance → Reception faced away from the Entrance door; Reception → Free Weights with a back arrow
+at yaw 1 arrived at ≈237°); harness deleted. **Local data:** gym 7 has a PUBLISHED tour, 2 areas, **0
+arrows** — its 2nd area is now unreachable until the admin adds an arrow (no connections were invented).
+Writes stay admin-only (phase_cb owner rule: "curated by FitLink") although the brief says "admin/gym".
+**Follow-up (owner, 2026-10-05): "make tour blockable if areas don't follow each other" — BACKEND + frontend,
+UNCOMMITTED.** `GymTourService.publish` refuses (409, names the areas) unless every area is walkable from the
+start area by arrows (BFS, `reachable`; one-way arrows count). **Live tours:** delete arrow, retarget arrow,
+change start, delete area are refused (409, nothing changed, R2 untouched — checked before any discard) when
+they would cut visitors off from an area they can reach now (`requireNoneCutOff`; drafts are free; areas
+already unreachable — a new area added to a live tour, or a tour published before this rule — block
+nothing). Edges come from new scalar query `GymAreaLinkRepository.findEdgesByGymId` — loading arrow
+entities before `deleteArea` caused a TransientObjectException (DB cascades the arrows). Admin: Publish
+disabled while an area is unreachable, warning says why. `GymTourIT` 14 (new `connectedRule`;
+`publishRules` now links its two areas). Full `-Pit verify` not re-run. Owner's local gym 7 tour:
+Corridor ↔ Entrance, connected.
 
 **▶▶▶▶ NEWEST (2026-10-04) — PREMIUM REDESIGN R1–R10 + "not vibecoded" pass — COMMITTED AND PUSHED (both repos, backend first). Full `./mvnw -o -Pit verify` before push: 1131 tests (509 unit + 622 IT), 0 failures, 2 skipped; frontend tsc, build, tests green.**
 Owner brief: presentation-only redesign drawing on NTC (editorial), WHOOP (numbers),

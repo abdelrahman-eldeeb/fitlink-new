@@ -54,6 +54,19 @@ public class AdminApprovalController {
         return ResponseEntity.ok(adminApprovalService.listPendingCoaches());
     }
 
+    /** Admin-only by route (RolePolicy /api/admin/**). Read on demand for the
+     *  coach being reviewed — kept out of every coach response, the pending
+     *  list included. no-store: the number must not sit in a browser cache. */
+    @GetMapping("/coaches/{coachProfileId}/national-id")
+    public ResponseEntity<com.example.fitlink.admin.dto.AdminDtos.CoachNationalIdResponse> coachNationalId(
+            @PathVariable Long coachProfileId,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal
+            com.example.fitlink.auth.model.AuthenticatedUser me) {
+        return ResponseEntity.ok()
+                .cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(adminApprovalService.revealCoachNationalId(coachProfileId, me.userId()));
+    }
+
     @PatchMapping("/coaches/{coachProfileId}/approve")
     public ResponseEntity<CoachProfileResponse> approveCoach(@PathVariable Long coachProfileId) {
         return ResponseEntity.ok(adminApprovalService.approveCoach(coachProfileId));

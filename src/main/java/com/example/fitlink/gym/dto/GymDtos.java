@@ -76,8 +76,14 @@ public final class GymDtos {
      * {@code GET /api/gyms/directory}, so it deliberately leaves out everything
      * {@link GymResponse} carries about approval, rejection, address, imagery
      * and ratings. Approved gyms only.
+     *
+     * <p>latitude/longitude are the gym's pin (null until it sets one) — the
+     * same public venue location Explore's map shows. Coach sign-up uses them
+     * to show a coach picking this gym where they will be found, since a
+     * coach at a FitLink gym is placed at it rather than dropping a pin.
      */
-    public record GymDirectoryEntry(Long id, String businessName, String city) {}
+    public record GymDirectoryEntry(Long id, String businessName, String city,
+                                    Double latitude, Double longitude) {}
 
     public record UpdateGymRequest(
             String businessName,

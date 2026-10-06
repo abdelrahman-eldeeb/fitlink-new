@@ -65,7 +65,14 @@ public final class UserDtos {
             /** Optional pin for where the coach trains (phase_by) — the same
              *  fixed location the profile's picker sets later. Both or neither. */
             Double latitude,
-            Double longitude
+            Double longitude,
+            /** Required: the Egyptian national ID, 14 digits (Arabic-Indic digits,
+             *  spaces and dashes accepted and folded). Stored encrypted; see
+             *  CoachProfile#nationalIdEncrypted. Last so the record's order
+             *  stays compatible. experienceDescription above is no longer sent
+             *  by the sign-up form (2026-10-05) but is still accepted: it is the
+             *  profile's "Experience" text, edited there. */
+            String nationalId
     ) {}
 
     public record PasswordLoginRequest(String email, String password) {}

@@ -190,6 +190,15 @@
  },
  {
   "role": "ADMIN",
+  "method": "GET",
+  "path": "/api/admin/coaches/1/national-id",
+  "href": false,
+  "screen": "pages/admin/Coaches.tsx",
+  "definedIn": "pages/admin/Coaches.tsx",
+  "via": "adminApi.coachNationalId"
+ },
+ {
+  "role": "ADMIN",
   "method": "PATCH",
   "path": "/api/admin/coaches/1/reject",
   "href": false,

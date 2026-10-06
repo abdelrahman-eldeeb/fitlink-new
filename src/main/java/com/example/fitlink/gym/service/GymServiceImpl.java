@@ -1,5 +1,6 @@
 package com.example.fitlink.gym.service;
 
+import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.exception.ResourceNotFoundException;
 import com.example.fitlink.common.geo.GeoPoint;
@@ -58,6 +59,7 @@ public class GymServiceImpl implements GymService {
         registrationValidator.validate(request.email(), request.password(),
                 request.phoneNumber(), request.dateOfBirth(), request.gender(),
                 google == null);
+        validateGymDetails(request);
         // Range- and pair-checked like the profile pin, before anything is
         // written, so sign-up cannot store a location the pin could not.
         GeoPoint signupLocation = GeoPoint.ofNullable(request.latitude(), request.longitude());
@@ -77,7 +79,7 @@ public class GymServiceImpl implements GymService {
         Gym gym = gymRepository.save(Gym.builder()
                 .manager(manager)
                 .businessName(request.businessName())
-                .registrationNumber(request.registrationNumber())
+                .registrationNumber(request.registrationNumber().trim())
                 .buildingNumber(request.buildingNumber())
                 .streetName(request.streetName())
                 .area(request.area())
@@ -92,6 +94,35 @@ public class GymServiceImpl implements GymService {
 
         if (google != null) googleAuthService.linkVerifiedIdentity(manager, google);
         return toResponse(gym);
+    }
+
+    /** Same pattern the sign-up form checks on its gym step. */
+    private static final java.util.regex.Pattern REGISTRATION_NUMBER =
+            java.util.regex.Pattern.compile("^[A-Za-z0-9/\\-]{3,30}$");
+
+    /**
+     * The gym step of sign-up, checked here as well as in the form: admin
+     * approval reads the name, registration number and address, and the
+     * columns behind the first two are NOT NULL (registration number unique).
+     * The messages say "gym", "registration" or "address" so the form can
+     * send the manager back to that step.
+     */
+    private void validateGymDetails(RegisterGymRequest request) {
+        if (isBlank(request.businessName()))
+            throw new BadRequestException("Your gym's name is required.");
+        String reg = request.registrationNumber() == null ? "" : request.registrationNumber().trim();
+        if (!REGISTRATION_NUMBER.matcher(reg).matches())
+            throw new BadRequestException(
+                    "Registration number: letters, digits, / or - only (3-30 characters).");
+        if (gymRepository.existsByRegistrationNumber(reg))
+            throw new ConflictException("A gym with this registration number is already registered.");
+        if (isBlank(request.buildingNumber()) || isBlank(request.streetName()) || isBlank(request.area())
+                || isBlank(request.city()) || isBlank(request.governorate()))
+            throw new BadRequestException("Fill in the gym's full address.");
+    }
+
+    private static boolean isBlank(String s) {
+        return s == null || s.isBlank();
     }
 
     @Override
@@ -161,7 +192,11 @@ public class GymServiceImpl implements GymService {
         String trimmed = search == null ? "" : search.trim();
         return gymRepository.search(trimmed, "%" + trimmed.toLowerCase() + "%", null, null)
                 .stream()
-                .map(g -> new GymDirectoryEntry(g.getId(), g.getBusinessName(), g.getCity()))
+                .map(g -> {
+                    GeoPoint at = ProviderLocations.of(g);
+                    return new GymDirectoryEntry(g.getId(), g.getBusinessName(), g.getCity(),
+                            at == null ? null : at.latitude(), at == null ? null : at.longitude());
+                })
                 .toList();
     }
 

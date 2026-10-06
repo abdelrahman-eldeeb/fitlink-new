@@ -13,6 +13,9 @@ public interface GymRepository extends JpaRepository<Gym, Long> {
 
     Optional<Gym> findByManagerId(Long managerId);
 
+    /** Backs uq_gyms_registration_number with a readable refusal at sign-up. */
+    boolean existsByRegistrationNumber(String registrationNumber);
+
     List<Gym> findByApprovalStatus(ApprovalStatus status);
 
     /** The free-text search matches the gym's name, area or city (Explore's

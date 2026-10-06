@@ -20,6 +20,15 @@ public interface GymAreaLinkRepository extends JpaRepository<GymAreaLink, Long> 
             """)
     List<GymAreaLink> findByGymId(@Param("gymId") Long gymId);
 
+    /** The same arrows as {@code [id, fromAreaId, toAreaId]} rows, for the
+     *  reachability checks: no entities, so nothing is left managed in the
+     *  session when an area is deleted next (its arrows go by DB cascade). */
+    @Query("""
+            SELECT l.id, l.fromArea.id, l.toArea.id FROM GymAreaLink l
+            WHERE l.fromArea.gym.id = :gymId
+            """)
+    List<Object[]> findEdgesByGymId(@Param("gymId") Long gymId);
+
     @Query("""
             SELECT COUNT(l) > 0 FROM GymAreaLink l
             WHERE l.fromArea.id = :fromAreaId AND l.toArea.id = :toAreaId AND l.id <> :exceptId

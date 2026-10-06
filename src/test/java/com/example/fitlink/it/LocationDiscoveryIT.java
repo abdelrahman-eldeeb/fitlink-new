@@ -284,7 +284,8 @@ class LocationDiscoveryIT extends IntegrationTestBase {
                 + "\"phoneNumber\":\"0101" + String.format("%07d", n) + "\",\"dateOfBirth\":\"1995-01-01\","
                 + "\"gender\":\"male\",\"trainingHistory\":[{\"gymName\":\"Somewhere\",\"startYear\":2018,\"endYear\":2022}],"
                 + "\"certificationPdf\":\"" + pdf() + "\",\"specialtyIds\":[" + specialty + "],"
-                + "\"isIndependent\":true,\"offersOnline\":false,\"city\":\"Alexandria\"" + location + "}";
+                + "\"isIndependent\":true,\"offersOnline\":false,\"city\":\"Alexandria\","
+                + "\"nationalId\":\"2950101" + String.format("%07d", n) + "\"" + location + "}";
     }
 
     private String gymSignup(String email, String location) {

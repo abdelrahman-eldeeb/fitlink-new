@@ -951,6 +951,7 @@ CREATE TABLE public.coach_profiles (
     longitude double precision,
     photo_file_id uuid,
     rejected_at timestamp without time zone,
+    national_id_encrypted character varying(255),
     CONSTRAINT chk_coach_profiles_location CHECK ((((latitude IS NULL) AND (longitude IS NULL)) OR ((latitude IS NOT NULL) AND (longitude IS NOT NULL) AND ((latitude >= ('-90'::integer)::double precision) AND (latitude <= (90)::double precision)) AND ((longitude >= ('-180'::integer)::double precision) AND (longitude <= (180)::double precision))))),
     CONSTRAINT coach_profiles_approval_status_check CHECK (((approval_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('APPROVED'::character varying)::text, ('REJECTED'::character varying)::text]))),
     CONSTRAINT coach_profiles_experience_years_check CHECK ((experience_years >= 0)),

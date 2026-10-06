@@ -108,6 +108,16 @@ public class CoachProfile {
     @Column(name = "experience_description", length = 500)
     private String experienceDescription;
 
+    /**
+     * The coach's Egyptian national ID number (phase_cd), given at sign-up for
+     * admin review. Identity data, so it is stored only encrypted (TokenCipher,
+     * AES-GCM) and is in no response but the admin's single-coach reveal
+     * (GET /api/admin/coaches/{id}/national-id). Null for coaches who signed up
+     * before it was asked for.
+     */
+    @Column(name = "national_id_encrypted", length = 255)
+    private String nationalIdEncrypted;
+
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "coach_specialties",

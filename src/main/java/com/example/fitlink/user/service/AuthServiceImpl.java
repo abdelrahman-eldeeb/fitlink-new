@@ -46,6 +46,7 @@ public class AuthServiceImpl implements AuthService {
     private final CoachTrainingHistoryWriter     trainingHistoryWriter;
     private final GoogleAuthService              googleAuthService;
     private final FileStorageService             fileStorageService;
+    private final com.example.fitlink.common.crypto.TokenCipher tokenCipher;
 
     // ── Client ─────────────────────────────────────────────────────────────────
 
@@ -103,6 +104,19 @@ public class AuthServiceImpl implements AuthService {
         // Checked before anything is written, like the gym's sign-up pin.
         GeoPoint signupLocation = GeoPoint.ofNullable(request.latitude(), request.longitude());
 
+        // Resolve gym affiliation before anything is written: platform gym takes
+        // priority over an "other" name. Only a gym the public directory lists
+        // (approved, not suspended) can be picked — the same rule that decides
+        // who can do business with a gym at all — so sign-up cannot attach a
+        // coach to a pending, rejected or suspended gym by id.
+        Gym affiliatedGym = null;
+        if (request.affiliatedGymId() != null) {
+            affiliatedGym = gymRepository.findById(request.affiliatedGymId())
+                    .filter(com.example.fitlink.common.util.Discoverability::listed)
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Gym not found: " + request.affiliatedGymId()));
+        }
+
         User user = userRepository.save(User.builder()
                 .googleId(google != null ? google.subject() : null)
                 .passwordHash(encodeOrNull(request.password()))
@@ -115,24 +129,22 @@ public class AuthServiceImpl implements AuthService {
                 .role(UserRole.COACH)
                 .build());
 
-        // Resolve gym affiliation: platform gym takes priority over "other" name.
-        // Independence is taken from the coach's own answer rather than inferred
-        // from an empty gym — validateCoachRegistration has already established
-        // that the two agree, so inferring here would only hide a mismatch.
-        Gym affiliatedGym = null;
-        if (request.affiliatedGymId() != null) {
-            affiliatedGym = gymRepository.findById(request.affiliatedGymId())
-                    .orElseThrow(() -> new ResourceNotFoundException(
-                            "Gym not found: " + request.affiliatedGymId()));
-        }
-
+        // Independent means "no FitLink gym" — the meaning every other writer
+        // of the flag uses (hiring sets it false with the gym, removal sets it
+        // true and clears the gym). A coach who trains at a gym that is not on
+        // FitLink answered "yes" to the question but has no FitLink gym, so
+        // they are independent here (owner brief 2026-10-05): open to job
+        // offers, own their pin, no gym share. Their gym's name is kept only
+        // as the "trains at" text. validateCoachRegistration has already
+        // checked that the answer and the gym agree.
         CoachProfile coach = coachProfileRepository.save(CoachProfile.builder()
                 .user(user)
                 .bio(request.bio())
-                .isIndependent(request.isIndependent())
+                .isIndependent(affiliatedGym == null)
                 .offersOnline(Boolean.TRUE.equals(request.offersOnline()))
                 .city(request.city())
                 .experienceDescription(request.experienceDescription())
+                .nationalIdEncrypted(tokenCipher.encrypt(EgyptianNationalId.normalize(request.nationalId())))
                 .affiliatedGym(affiliatedGym)
                 .affiliatedGymName(
                         affiliatedGym == null ? request.affiliatedGymName() : null)
@@ -272,6 +284,12 @@ public class AuthServiceImpl implements AuthService {
      * reviewable, and one with no history has nothing for search to rank on.
      */
     private void validateCoachRegistration(RegisterCoachRequest request) {
+        // Admin approval checks who the coach is; the number itself is never
+        // echoed back, so the message says what is wrong without repeating it.
+        if (request.nationalId() == null || request.nationalId().isBlank())
+            throw new BadRequestException("Your national ID number is required.");
+        if (!EgyptianNationalId.isValid(EgyptianNationalId.normalize(request.nationalId())))
+            throw new BadRequestException("Enter your 14-digit Egyptian national ID number, digits only.");
         if (request.trainingHistory() == null || request.trainingHistory().isEmpty())
             throw new BadRequestException("Add at least one place you have trained.");
         if (request.certificationPdf() == null || request.certificationPdf().isBlank())
@@ -293,6 +311,17 @@ public class AuthServiceImpl implements AuthService {
             throw new ConflictException("You said you are independent but also named a gym.");
         if (!request.isIndependent() && !namedAGym)
             throw new ConflictException("Select your gym, or type its name if it isn't listed.");
+
+        // Where the coach is found (owner brief 2026-10-05). A coach at a
+        // FitLink gym is placed at that gym — derived by ProviderLocations,
+        // never copied — so a pin of their own here would quietly override it.
+        // A coach whose gym is not on FitLink is the only one who can say where
+        // that gym is, so they must. An independent coach's pin stays optional.
+        boolean sentPin = request.latitude() != null || request.longitude() != null;
+        if (request.affiliatedGymId() != null && sentPin)
+            throw new BadRequestException("Your location comes from your gym on FitLink, so leave the map empty.");
+        if (request.affiliatedGymId() == null && !request.isIndependent() && !sentPin)
+            throw new BadRequestException("Put a pin on the map where you train.");
     }
 
     /** Delegates to the shared mapper so the Google sign-in path and this
