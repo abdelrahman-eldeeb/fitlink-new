@@ -7,6 +7,7 @@ import { TopHeader } from '../../components/TopHeader'
 import { Card } from '../../components/Card'
 import { BmrSummary } from '../../components/BmrSummary'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
+import { CoachMyHealth } from '../../components/CoachMyHealth'
 import { Button } from '../../components/Button'
 import { LineChart } from '../../components/LineChart'
 import { StatusBadge } from '../../components/Badge'
@@ -383,6 +384,12 @@ export function CoachClientDetail() {
           )}
           </SectionBody>
           </div>
+        </CollapsibleSection>
+
+        {/* What the client's WHOOP measured, if they share it with this coach
+            — the server decides (a session ahead or a live package). */}
+        <CollapsibleSection title={t('client.myHealth.title')}>
+          <div className="pt-3"><CoachMyHealth clientProfileId={client.id} /></div>
         </CollapsibleSection>
 
         {completedBookings.length > 0 && (

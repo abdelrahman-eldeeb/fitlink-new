@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
 import {
-  Activity, Apple, Bandage, Check, ChevronDown, ChevronRight, CircleCheck, Footprints, NotebookPen,
-  Paperclip, Plus, Ruler, Scale, Stethoscope, TrendingDown, TrendingUp, X,
+  Activity, Apple, Bandage, Check, ChevronDown, ChevronRight, CircleCheck, Footprints, HeartPulse, NotebookPen,
+  Paperclip, Plus, Route, Ruler, Scale, Stethoscope, TrendingDown, TrendingUp, X,
 } from 'lucide-react'
 import { TopHeader } from '../../components/TopHeader'
 import { SetTable } from '../../components/SetTable'
@@ -14,7 +14,10 @@ import { Button } from '../../components/Button'
 import { TextField, TextArea } from '../../components/Fields'
 import { ErrorBanner } from '../../components/Spinner'
 import { BmrSummary } from '../../components/BmrSummary'
-import { MyRuns } from '../../components/MyRuns'
+import { MyRuns, RunDetailView } from '../../components/MyRuns'
+import { MyHealth } from '../../components/MyHealth'
+import { km } from '../../lib/runFormat'
+import { fitnessApi } from '../../api/fitness'
 import { HealthSteps } from '../../components/HealthSteps'
 import { SectionBody } from '../../components/SectionBody'
 import { Segmented } from '../../components/Segmented'
@@ -45,10 +48,11 @@ interface SessionLog {
   log: WorkoutLogResponse | null
 }
 
-/** My Progress is a hub with five drill-ins. Each is a history entry
+/** My Progress is a hub with its drill-ins. Each is a history entry
  *  (location.state.view) so the header Back, the phone's Back and a refresh
- *  agree — the same pattern as My Profile. */
-type View = 'hub' | 'log' | 'weight' | 'notes' | 'workouts' | 'steps'
+ *  agree — the same pattern as My Profile. A run's detail is one more level
+ *  (view 'run' + state.runId), so Back from it returns to My Runs. */
+type View = 'hub' | 'log' | 'weight' | 'notes' | 'workouts' | 'steps' | 'runs' | 'run' | 'health'
 
 type Range = '1M' | '3M' | '6M' | '1Y'
 const RANGE_DAYS: Record<Range, number> = { '1M': 31, '3M': 92, '6M': 183, '1Y': 366 }
@@ -59,8 +63,11 @@ export function ClientHealth() {
   const { profileId } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const view: View = (location.state as { view?: View } | null)?.view ?? 'hub'
+  const navState = location.state as { view?: View; runId?: number; at?: number } | null
+  const view: View = navState?.view === 'run' && !navState.runId ? 'runs' : navState?.view ?? 'hub'
   const open = (v: View) => navigate(location.pathname, { state: { view: v } })
+  const openRun = (runId: number) => navigate(location.pathname, { state: { view: 'run', runId } })
+  const [params, setParams] = useSearchParams()
   // Each view opens at its top, like a screen of its own.
   useEffect(() => { document.querySelector('.app-scroll')?.scrollTo(0, 0) }, [view])
 
@@ -145,6 +152,53 @@ export function ClientHealth() {
     { plans: [] as SessionPlan[], logs: [] as SessionLog[] },
     t('client.workouts.loadFailed'),
   )
+
+  /* My Runs' line on the hub: this week's distance, from FitLink's stored runs. */
+  const runsWeek = useSection(
+    () => fitnessApi.runStats('week'),
+    [],
+    null as Awaited<ReturnType<typeof fitnessApi.runStats>> | null,
+    t('client.runs.runsFailed'),
+  )
+
+  /*
+   * Back from Strava's consent screen. The callback is a browser redirect, so
+   * the app is re-entered with query flags rather than a promise resolving.
+   * On "authorized" it carries the one-time code and state, which this
+   * signed-in app hands to the server to finish the connection — the server
+   * accepts them only if this same account started the connect, so a consent
+   * link someone else sent cannot link their Strava here (or this account's
+   * Strava to them). The flags are dropped from the URL first: a refresh, a
+   * back navigation or a shared link must not replay them. Then My Runs opens.
+   */
+  useEffect(() => {
+    const status = params.get('status')
+    const provider = params.get('provider')
+    if (!status || (provider !== 'STRAVA' && provider !== 'WHOOP')) return
+    // WHOOP comes back the same way and lands on My Health (phase_cg).
+    const whoop = provider === 'WHOOP'
+    const target: View = whoop ? 'health' : 'runs'
+    const key = whoop ? 'client.myHealth' : 'client.runs'
+    const code = params.get('code')
+    const state = params.get('state')
+    for (const k of ['status', 'provider', 'code', 'state']) params.delete(k)
+    setParams(params, { replace: true })
+    navigate(location.pathname, { replace: true, state: { view: target } })
+
+    const say = (s: string) => showToast(t(s === 'connected' ? `${key}.connected`
+      : s === 'declined' ? `${key}.declined`
+      : s === 'taken' ? `${key}.accountTaken` : `${key}.connectFailed`))
+    if (status !== 'authorized' || !code || !state) { say(status); return }
+    fitnessApi.completeConnect(whoop ? 'whoop' : 'strava', code, state)
+      .then(res => {
+        say(res.status)
+        // The view mounted before the import finished; a fresh entry re-reads.
+        navigate(location.pathname, { replace: true, state: { view: target, at: Date.now() } })
+      })
+      .catch(() => say('failed'))
+    // Runs on the one render that carries the callback's query string.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const metrics = metricsSection.data.metrics
   const annotationsByMetric = metricsSection.data.annotations
@@ -304,6 +358,9 @@ export function ClientHealth() {
     notes: t('trainee.notes.title'),
     workouts: t('client.health.workoutsSection'),
     steps: t('client.healthSteps.title'),
+    runs: t('client.runs.title'),
+    run: t('client.runs.detailTitle'),
+    health: t('client.myHealth.title'),
   }
   const headerAction =
     view === 'weight' ? <HeaderAdd label={t('trainee.progress.log')} onClick={() => open('log')} />
@@ -389,6 +446,12 @@ export function ClientHealth() {
                 sub={nextPlan
                   ? t('trainee.workouts.next', { name: nextPlan.plan.name, date: fmt.date(nextPlan.booking.scheduledStart, { month: 'short', day: 'numeric' }) })
                   : t('trainee.workouts.counts', { upcoming: upcomingPlans.length, completed: completedLogs.length })} />
+              <HubRow icon={Route} title={t('client.runs.title')} onClick={() => open('runs')}
+                sub={runsWeek.data && runsWeek.data.runs > 0
+                  ? t('client.runs.hubWeek', { count: runsWeek.data.runs, km: km(runsWeek.data.distanceMeters) })
+                  : t('client.runs.hubSub')} />
+              <HubRow icon={HeartPulse} title={t('client.myHealth.title')} sub={t('client.myHealth.hubSub')}
+                onClick={() => open('health')} />
               <HubRow icon={Footprints} title={t('client.healthSteps.title')} sub={t('trainee.steps.hubSub')}
                 onClick={() => open('steps')} />
               {/* My diet moved here from the Profile menu. A screen of its own
@@ -397,10 +460,6 @@ export function ClientHealth() {
                 onClick={() => navigate('/client/diet')} />
             </ul>
 
-            {/* My Runs. Last because it renders nothing at all on a deployment
-                without Strava credentials, and a section that can vanish should
-                not leave a hole in the middle of the page. */}
-            <div className="px-5 mt-6"><MyRuns /></div>
           </div>
         )}
 
@@ -686,6 +745,13 @@ export function ClientHealth() {
 
         {/* ── My steps ──────────────────────────────────────────────── */}
         {view === 'steps' && <div className="px-5 pb-8"><HealthSteps embedded /></div>}
+
+        {/* ── My Runs (FitLink's stored runs; Strava only feeds them) ───── */}
+        {view === 'runs' && <div className="px-5"><MyRuns key={navState?.at ?? 0} onOpenRun={openRun} /></div>}
+        {view === 'run' && navState?.runId != null && <RunDetailView runId={navState.runId} />}
+
+        {/* ── My Health (FitLink's stored copy; WHOOP only feeds it) ───── */}
+        {view === 'health' && <div className="px-5"><MyHealth key={navState?.at ?? 0} /></div>}
       </div>
 
       {/* Activity level sheet */}

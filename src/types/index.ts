@@ -2224,36 +2224,91 @@ export interface FitnessConnectionResponse {
   provider: string
   connected: boolean
   needsReauth: boolean
+  /** False when this server has no Strava at all; stored runs still show. */
   available: boolean
   connectedAt: string | null
   scopes: string | null
+  lastSyncAt: string | null
+  lastSyncStatus: 'OK' | 'FAILED' | null
+  /** The development stand-in for Strava. Never true in production. */
+  mock: boolean
 }
 
 export interface ConnectStartResponse {
   authorizationUrl: string
 }
 
+export interface StravaSyncResponse {
+  imported: number
+  lastSyncAt: string
+}
+
 /**
- * One recorded workout. Nothing is stored on our side — these come from the
- * provider each time, so an edit or a delete on Strava shows up here.
+ * My Runs (phase_cf). Runs are FitLink's own stored copies — read from our
+ * API, never from Strava — so they stay after Strava is disconnected.
  *
- * `type` is the provider's own string ("Run", "Ride", "Walk"), not an enum:
- * providers add types regularly and an unknown one should appear in the list
- * rather than break. Translate the ones we know, show the raw string otherwise.
- *
- * Every measure is optional because providers omit what the device did not
- * record — a treadmill run has no elevation, a watch-less run has no heart
- * rate.
+ * Every measure is optional because a device may not record it: a treadmill
+ * run has no route or elevation, a watch-less run has no heart rate.
  */
-export interface FitnessActivityResponse {
-  providerActivityId: string
-  name: string
-  type: string
-  startedAt: string
-  movingTimeSeconds: number | null
+export type RunSource = 'STRAVA' | 'MANUAL'
+export type RunRange = 'week' | 'month' | '30d' | 'all'
+
+export interface RunSummary {
+  id: number
+  source: RunSource
+  name: string | null
+  sportType: string | null
+  startTime: string
   distanceMeters: number | null
-  elevationGainMeters: number | null
-  averageHeartRate: number | null
+  movingTimeSeconds: number | null
+  paceSecondsPerKm: number | null
+}
+
+export interface RunPage {
+  items: RunSummary[]
+  page: number
+  size: number
+  hasMore: boolean
+  total: number
+}
+
+export interface RunDetail extends RunSummary {
+  elapsedTimeSeconds: number | null
+  averageSpeedMps: number | null
+  maxSpeedMps: number | null
+  totalElevationGainMeters: number | null
+  averageHeartrate: number | null
+  maxHeartrate: number | null
+  calories: number | null
+  startLatitude: number | null
+  startLongitude: number | null
+  endLatitude: number | null
+  endLongitude: number | null
+  /** Google encoded polyline. */
+  routePolyline: string | null
+  description: string | null
+  importedAt: string
+  updatedAt: string
+}
+
+export interface RunStats {
+  range: RunRange
+  from: string | null
+  runs: number
+  distanceMeters: number
+  movingTimeSeconds: number
+  averagePaceSecondsPerKm: number | null
+  averageSpeedMps: number | null
+  longestRunMeters: number
+  elevationGainMeters: number
+}
+
+/** One week (Monday start) or one month; empty periods included. */
+export interface RunPeriod {
+  start: string
+  runs: number
+  distanceMeters: number
+  movingTimeSeconds: number
 }
 
 /**
@@ -2394,4 +2449,72 @@ export interface AdminTokenWallet {
   client: TokenClientRow
   valueHeldEgp: number
   transactions: TokenTransactionPage
+}
+
+// ── My Health (phase_cg) ─────────────────────────────────────────────────────
+// FitLink's own health model, filled from WHOOP by the server. No token, no
+// provider id and no raw WHOOP JSON ever reaches the app. Absent = not measured.
+
+export type MyHealthStatus =
+  | 'NOT_CONNECTED' | 'CONNECTED' | 'SYNCING' | 'SYNCED' | 'NO_DATA'
+  | 'TOKEN_EXPIRED' | 'REVOKED' | 'API_ERROR'
+
+export interface HealthLastWorkout {
+  sportName?: string
+  startedAt?: string
+  durationSeconds?: number
+  strain?: number
+  distanceMeters?: number
+}
+
+export interface HealthSnapshot {
+  provider: string
+  recoveryScore?: number
+  hrvRmssdMs?: number
+  restingHeartRate?: number
+  recoveryFor?: string
+  sleepDurationMs?: number
+  sleepPerformancePercent?: number
+  sleepEndedAt?: string
+  dayStrain?: number
+  strainFor?: string
+  strainDayOngoing: boolean
+  lastWorkout?: HealthLastWorkout
+  dataTimestamp?: string
+  /** The newest measure is more than two days old. */
+  stale: boolean
+}
+
+export interface HealthDaySummary {
+  dayStart: string
+  recoveryScore?: number
+  hrvRmssdMs?: number
+  restingHeartRate?: number
+  sleepDurationMs?: number
+  sleepPerformancePercent?: number
+  dayStrain?: number
+}
+
+export interface MyHealthResponse {
+  provider: string
+  status: MyHealthStatus
+  /** False when this server has no WHOOP at all. */
+  available: boolean
+  /** DEV_ONLY data from the server's stand-in WHOOP. Never true in production. */
+  mock: boolean
+  shareWithCoaches: boolean
+  connectedAt?: string
+  lastSyncedAt?: string
+  /** On API_ERROR: RATE_LIMITED or UNAVAILABLE. */
+  lastSyncError?: string
+  snapshot?: HealthSnapshot
+  recentDays: HealthDaySummary[]
+}
+
+/** What a coach sees. NOT_AVAILABLE covers "not connected" and "not shared" alike. */
+export interface CoachHealthResponse {
+  status: 'AVAILABLE' | 'NO_DATA' | 'NOT_AVAILABLE'
+  provider?: string
+  lastSyncedAt?: string
+  snapshot?: HealthSnapshot
 }

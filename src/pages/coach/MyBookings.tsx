@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useFormat } from '../../lib/format'
 import { useTranslation } from 'react-i18next'
-import { Calendar, Check, Clock, Phone, UserRound } from 'lucide-react'
+import { Calendar, Check, Clock, HeartPulse, Phone, UserRound } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { TopHeader } from '../../components/TopHeader'
 import { Dialog } from '../../components/Dialog'
@@ -27,6 +27,7 @@ import { CoachMyClasses } from './MyClasses'
 import type { BookingResponse, DisputeResponse } from '../../types'
 import { InPersonPausedNotice } from '../../components/InPersonPausedNotice'
 import { ExternalBadge, ExternalClientDialog } from '../../components/ExternalBooking'
+import { CoachMyHealth } from '../../components/CoachMyHealth'
 
 function isFuture(str: string) { return new Date(str) > new Date() }
 
@@ -53,6 +54,8 @@ export function CoachMyBookings() {
   const [statusTab, setStatusTab] = useState<StatusTab>('upcoming')
   const [query, setQuery] = useState('')
   const [day, setDay] = useState<string>(ALL_DAYS)
+  // Which upcoming session's "Client's health" is open; read only on opening.
+  const [healthOpenFor, setHealthOpenFor] = useState<number | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
   /* Home's "N classes today" row links here with ?tab=classes, so landing on
      the Sessions tab would drop the coach one tap short of what they clicked. */
@@ -306,6 +309,23 @@ export function CoachMyBookings() {
                       </>
                     )}
                   </p>
+                  {/* Before the session: the client's My Health, if they share it
+                      (phase_cg). Offered on every upcoming session with a FitLink
+                      client; whether there is anything to see is the server's
+                      call, and it is read only when opened. */}
+                  {!external && b.clientProfileId != null && b.status === 'CONFIRMED'
+                    && new Date(b.scheduledEnd).getTime() > Date.now() && (
+                    <div className="mt-2">
+                      <button type="button" aria-expanded={healthOpenFor === b.id}
+                        onClick={() => setHealthOpenFor(healthOpenFor === b.id ? null : b.id)}
+                        className="text-xs text-brand font-semibold inline-flex items-center gap-1 py-1 -my-1">
+                        <HeartPulse className="w-3.5 h-3.5" aria-hidden /> {t('coach.myHealth.preSession')}
+                      </button>
+                      {healthOpenFor === b.id && (
+                        <div className="mt-3"><CoachMyHealth clientProfileId={b.clientProfileId} /></div>
+                      )}
+                    </div>
+                  )}
                   {/* Sent while the booking is on or done, gone once cancelled. */}
                   {b.clientPhoneNumber && (
                     <a href={`tel:${b.clientPhoneNumber}`}
