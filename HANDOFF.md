@@ -16,8 +16,12 @@ updated **2026-10-05** — **start at the START HERE block, then §0.00000000000
 
 ## ▶ START HERE — state at 2026-10-05 (read this block, then only what your task needs)
 
+**▶▶▶▶▶ PUSHED 2026-10-11: backend `6f2b635`, frontend `3dff4f5`** — phase_cf (My Runs) + phase_cg (My Health) below.
+Frontend iOS "remote screens" work (capacitor.config.ts, wrangler.jsonc, package.json/lock, docs/IOS.md, pbxproj,
+public/offline.html, .env.example, .gitignore, vite.config.ts) is still UNCOMMITTED, deliberately left out.
+
 **▶▶▶▶ NEWEST (2026-10-08) — My Health: WHOOP prepared end to end before API access (phase_cg).
-BACKEND + FRONTEND, UNCOMMITTED (on top of the uncommitted phase_cf).** Guide + activation checklist:
+BACKEND + FRONTEND, pushed 2026-10-11.** Guide + activation checklist:
 **`WHOOP_ACTIVATION.md`**. 1 specialist (Security, targeted): no CRITICAL/HIGH. Fixed: F1 (sync racing a
 disconnect re-wrote rows), F2 (a different WHOOP account kept the old rows and the sharing), F3 (coaches still saw
 data after a revoke), F5 (the webhook limiter counted genuine deliveries). Left as notes: F4 (revoke on disconnect
