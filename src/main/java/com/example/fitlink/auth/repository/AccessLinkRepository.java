@@ -77,6 +77,43 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
                                    @Param("clientProfileIds") Collection<Long> clientProfileIds);
 
     /**
+     * A session with this coach still ahead (phase_cg, My Health): CONFIRMED,
+     * paid, and not yet over. Package sessions are bookings too, so they count
+     * here as well. Ends when the session ends.
+     */
+    @Query("""
+            SELECT DISTINCT b.client.id FROM Booking b
+            WHERE b.client.id IN :clientProfileIds AND b.coach.user.id = :coachUserId
+              AND b.status = com.example.fitlink.booking.model.BookingStatus.CONFIRMED
+              AND b.paymentConfirmationStatus = com.example.fitlink.common.model.PaymentConfirmationStatus.CONFIRMED
+              AND b.coachAssignmentPending = false
+              AND b.scheduledEnd > :now
+            """)
+    List<Long> clientsWithUpcomingSessions(@Param("coachUserId") Long coachUserId,
+                                           @Param("clientProfileIds") Collection<Long> clientProfileIds,
+                                           @Param("now") java.time.LocalDateTime now);
+
+    /**
+     * A live package with this coach (phase_cg, My Health) — the liveness
+     * PackageMessagingService.closedReason applies: paid, a coach assigned and
+     * it is this one, not past its end, sessions left; and, as everywhere,
+     * not refunded in full.
+     */
+    @Query("""
+            SELECT DISTINCT p.client.id FROM ClientPackage p
+            WHERE p.client.id IN :clientProfileIds AND p.coach.user.id = :coachUserId
+              AND p.paymentConfirmationStatus = com.example.fitlink.common.model.PaymentConfirmationStatus.CONFIRMED
+              AND p.coachAssignmentPending = false
+              AND (p.expiresAt IS NULL OR p.expiresAt > :now)
+              AND (p.sessionsRemaining IS NULL OR p.sessionsRemaining > 0)
+              AND NOT EXISTS (SELECT d FROM Dispute d WHERE d.clientPackage = p
+                               AND d.refundIssued = true AND d.refundAmount >= p.pricePaid)
+            """)
+    List<Long> clientsWithLivePackages(@Param("coachUserId") Long coachUserId,
+                                       @Param("clientProfileIds") Collection<Long> clientProfileIds,
+                                       @Param("now") java.time.LocalDateTime now);
+
+    /**
      * A place in a class this coach teaches — the class's coach as it stands
      * now, so a class reassigned or unassigned stops counting at once (owner,
      * 2026-09-19). REGISTERED counts as well as ATTENDED: the coach prepares
@@ -588,6 +625,10 @@ public interface AccessLinkRepository extends JpaRepository<Booking, Long> {
             WHERE p.id = :id AND coachUser.id = :userId
             """)
     long portfolioPhotoOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
+
+    /** A stored run, by its owner (My Runs, phase_cf). */
+    @Query("SELECT count(r) FROM Run r WHERE r.id = :id AND r.user.id = :userId")
+    long runOwnedBy(@Param("id") Long id, @Param("userId") Long userId);
 
     /** Whoever was charged. A penalty can fall on a client, a coach or a gym —
      *  which of the three is null on any given row is exactly why the payer is

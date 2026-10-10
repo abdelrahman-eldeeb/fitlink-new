@@ -1,11 +1,9 @@
 package com.example.fitlink.fitness.service;
 
-import com.example.fitlink.fitness.dto.FitnessDtos.ActivityResponse;
 import com.example.fitlink.fitness.dto.FitnessDtos.ConnectionResponse;
 import com.example.fitlink.fitness.model.FitnessConnection;
 import com.example.fitlink.fitness.model.FitnessProviderType;
 
-import java.time.LocalDate;
 import java.util.List;
 
 public interface FitnessConnectionService {
@@ -14,40 +12,30 @@ public interface FitnessConnectionService {
     String startConnect(Long userId, FitnessProviderType provider);
 
     /**
-     * Validates the callback's state, exchanges the code, and stores the
-     * encrypted tokens.
-     *
-     * @return the user the connection now belongs to — taken from the
-     *         state, never from the request.
+     * Validates the state, exchanges the code, and stores the encrypted
+     * tokens. The state must have been issued to {@code sessionUserId}: a
+     * consent link started by someone else is refused. Refuses a provider
+     * account already linked to a different FitLink account.
      */
-    Long completeConnect(FitnessProviderType provider, String code, String state);
+    void completeConnect(FitnessProviderType provider, String code, String state, Long sessionUserId);
 
     /** Every provider and its status, including ones never connected,
      *  so the app can render the whole list from one call. */
     List<ConnectionResponse> listConnections(Long userId);
 
+    /**
+     * Withdraws access at the provider (best-effort) and deletes the stored
+     * tokens. The user's runs stay unless
+     * {@code fitlink.fitness.runs.keep-after-disconnect} is false.
+     */
     void disconnect(Long userId, FitnessProviderType provider);
 
     /**
-     * The user's recorded workouts since {@code since}, newest first — what
-     * My Runs renders.
-     *
-     * <p><b>Fetched live, never stored.</b> There is no activities table and
-     * deliberately so: Strava is the record of truth, an athlete can edit or
-     * delete a run there at any time, and a local copy would start disagreeing
-     * with the app the user actually recorded in — silently, and in the
-     * direction that makes the app look wrong. Storing them would also mean
-     * holding fitness data at rest for a feature that only ever displays it.
-     * The cost is one provider round trip per view, which is why the endpoint
-     * is rate-limited.
-     *
-     * <p>Throws {@code ConflictException} when the provider is not connected,
-     * needs re-authorisation, or is not configured on this server — three
-     * states the UI must tell apart from "no runs yet", and an empty list
-     * cannot say any of them.
+     * The provider told us (webhook) that the user withdrew FitLink's access
+     * on its side. Same end state as {@link #disconnect}, minus the call back
+     * to the provider.
      */
-    List<ActivityResponse> listActivities(Long userId, FitnessProviderType provider,
-                                          LocalDate since);
+    void revokedAtProvider(Long userId, FitnessProviderType provider);
 
     /**
      * Returns a decrypted, known-fresh access token, refreshing first if
@@ -60,4 +48,8 @@ public interface FitnessConnectionService {
      * request.
      */
     String freshAccessToken(FitnessConnection connection);
+
+    /** A data call was refused with a token we believed good: the grant is
+     *  gone. Recorded so the app says "reconnect". */
+    void markNeedsReauth(Long connectionId);
 }

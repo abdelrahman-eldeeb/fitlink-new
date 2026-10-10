@@ -129,6 +129,11 @@ public final class RolePolicy {
             rule("PUT /api/clients/*/bookings/*/workout-log", CLIENT),
             // Reads stay open to the providers who serve this client;
             // OwnershipGuard requires the relationship that makes it theirs.
+            // A client's My Health as their coach sees it (phase_cg). Coaches
+            // only — not the gym, not another client. Which coach is
+            // OwnershipGuard's call (mayReadSharedHealth), then the sharing
+            // switch is MyHealthService's.
+            rule("GET /api/clients/*/health/wearable", Set.of(UserRole.COACH)),
             rule("GET /api/clients/**", ANY),
             rule("/api/clients/**", CLIENT),
 
@@ -331,6 +336,12 @@ public final class RolePolicy {
             rule("/api/qr/**", COACH_OR_GYM),
 
             // ── the client's own integrations ──────────────────────────────
+            // Strava's webhook: no account calls it (SecurityConfig permits
+            // it); its trust model is in StravaWebhookService.
+            rule("/api/fitness/strava/webhook", ANY),
+            // WHOOP's webhook (phase_cg): public too, and signed — see
+            // WhoopWebhookService.
+            rule("/api/fitness/whoop/webhook", ANY),
             rule("/api/fitness/**", CLIENT),
             rule("/api/loyalty-perks/**", CLIENT),
             // The one exception in a client-owned family: an annotation is

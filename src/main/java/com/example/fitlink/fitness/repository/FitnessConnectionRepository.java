@@ -31,4 +31,7 @@ public interface FitnessConnectionRepository extends JpaRepository<FitnessConnec
     List<FitnessConnection> findByTokenExpiresAtBeforeAndNeedsReauthFalse(LocalDateTime cutoff);
 
     void deleteByUserIdAndProvider(Long userId, FitnessProviderType provider);
+
+    /** The scheduled health sync's work list: live connections of one provider. */
+    List<FitnessConnection> findByProviderAndNeedsReauthFalse(FitnessProviderType provider);
 }

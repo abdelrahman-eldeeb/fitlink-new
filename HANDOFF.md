@@ -16,6 +16,86 @@ updated **2026-10-05** — **start at the START HERE block, then §0.00000000000
 
 ## ▶ START HERE — state at 2026-10-05 (read this block, then only what your task needs)
 
+**▶▶▶▶ NEWEST (2026-10-08) — My Health: WHOOP prepared end to end before API access (phase_cg).
+BACKEND + FRONTEND, UNCOMMITTED (on top of the uncommitted phase_cf).** Guide + activation checklist:
+**`WHOOP_ACTIVATION.md`**. 1 specialist (Security, targeted): no CRITICAL/HIGH. Fixed: F1 (sync racing a
+disconnect re-wrote rows), F2 (a different WHOOP account kept the old rows and the sharing), F3 (coaches still saw
+data after a revoke), F5 (the webhook limiter counted genuine deliveries). Left as notes: F4 (revoke on disconnect
+reads the token without the lock; a swallowed 401 at worst) and F6 (mock trusts the member in the code; dev only).
+- **Owner answers 2026-10-08 (supersede §0.0000000000000 decision 3):** a coach sees My Health while a CONFIRMED,
+  paid **1:1 session with them is still ahead** (ends when it ends), or while a **live package** with them exists;
+  AND the client's **"Share My Health with my coaches"** switch is on, which is **off by default**. Kept from
+  2026-09-26: disconnect DELETES the health rows; admin never sees the numbers (404). Real provider **written from
+  WHOOP's public docs**, never called (no keys).
+- Backend: `HealthFitnessProvider` (abstraction) → `RealWhoopProvider` (`WHOOP_ENABLED`) / `MockWhoopProvider`
+  (DEV_ONLY, `WHOOP_MOCK_ENABLED`, prod refuses); `WhoopMapper` (v2 JSON → `ProviderHealth`, HMAC); `HealthSyncService`
+  (connect / Refresh / hourly schedule / webhook; upserts; writes nothing after a disconnect); `MyHealthService`
+  (client view, coach view, `preSessionSnapshot`); `WhoopWebhookService` (signature + ±5 min, `trace_id` dedupe);
+  `MyHealthController` (`GET /api/fitness/health`, `PUT …/health/sharing`, `POST /api/fitness/whoop/sync`,
+  `GET /api/clients/{id}/health/wearable`), `WhoopWebhookController` (public), `MockWhoopController`. Guard:
+  `OwnershipGuard.mayReadSharedHealth` + `AccessLinkRepository.clientsWithUpcomingSessions/clientsWithLivePackages`.
+- **Two pre-existing concurrency bugs fixed in the shared token code** (they matter for WHOOP's rotating refresh
+  tokens, found by `MyHealthIT.concurrentRefresh`): `freshAccessToken` now re-reads the row under PESSIMISTIC_WRITE
+  (`entityManager.refresh`; with open-session-in-view a locked find returned the stale cached entity), and
+  `FitnessConnection` is `@DynamicUpdate` (a stale copy's full-row UPDATE wrote spent tokens back). Also
+  `StravaWebhookService` now reads only STRAVA events (the table is shared), and disconnect revokes for any provider.
+- DB `phase_cg_my_health.sql`: `health_days`, `health_workouts`, `fitness_connections` + share_with_coaches /
+  reauth_reason / sync_started_at / last_sync_error, `fitness_webhook_events.trace_id`, WHOOP allowed in the provider
+  CHECKs of fitness_connections, oauth_states, webhook events. Applied to `deeebb` + `fitlink_it`, appended to the
+  baseline (loads clean: 102 tables; CI threshold raised 98 → 102 in `.github/workflows/build.yml`).
+- Frontend: My Progress hub row **My Health** → view `health` (`components/MyHealth.tsx`, every state, sharing switch,
+  WHOOP panel, DEV panel), coach `ClientDetail` section + **"Client's health"** toggle on upcoming sessions in
+  `coach/MyBookings` (FL-17 keeps the profile closed to upcoming-only 1:1 coaches, so the pre-session view lives on
+  the booking). `CoachMyHealth.tsx` / `HealthMetrics.tsx` are separate files because the call-surface extractor works
+  per file. WHOOP's OAuth return reuses `/client/health?provider=WHOOP`. New Arabic strings are Claude's.
+- Verified: `MyHealthIT` 20 (auth, own/other client, upcoming / cancelled / completed / ended session, live / used up /
+  expired / unpaid package, package session, unrelated coach, id change, gym 403, admin 404, NOT_CONNECTED, SYNCED,
+  idempotent refresh, concurrent refresh, TOKEN_EXPIRED, REVOKED, API_ERROR + rest of FitLink up, NO_DATA,
+  disconnect deletes, other-account reconnect, revoked hides from coaches, webhook signature / replay / dedupe /
+  deletes / strangers), `RealWhoopProviderTest` 10, `WhoopMapperTest` 6; frontend tsc, build, **88 tests**, call
+  surface **472** regenerated, `FrontendCallSurfaceTest` green. Seen in a `zz` harness (deleted, launch.json
+  reverted) at 375 px EN light + AR dark: client data / stale / expired / revoked / API error / no data / syncing /
+  not connected, coach profile available / not permitted, booking toggle. **Full `./mvnw -o -Pit clean verify`:
+  539 unit + 676 IT, 0 failures.**
+- **Restart the backend** (new beans + migration already applied). Owner next: review → commit + push (backend
+  first); register the WHOOP app and follow `WHOOP_ACTIVATION.md` §14; native Arabic read.
+
+**▶▶▶ NEWEST (2026-10-07) — My Runs stores runs; Strava behind a provider abstraction + mock (phase_cf).
+BACKEND + FRONTEND, UNCOMMITTED.** Owner brief "Build My Runs inside Client Profile → Progress"; no Strava
+API access yet. **Activation, settings, mock testing: `STRAVA_ACTIVATION.md`.** 1 specialist (Security,
+targeted): F1–F4 + F6 fixed below; F5 (mock trusts athlete in code, dev only) and F7 (admin can read a
+client's runs/routes and disconnect — house admin pattern) left as owner notes.
+- **Reverses the old "fetched live, never stored" design** (owner rule): `runs` table, upsert ON CONFLICT
+  (user, source, source_activity_id); runs survive disconnect; Strava delete = hidden-but-kept. Both are
+  config (`RUNS_KEEP_AFTER_DISCONNECT`, `RUNS_KEEP_SOURCE_DELETED`, default true). **Owner decision open:**
+  Strava's API Agreement ("no Strava Data in cache > 7 days", deletions within 48 h) conflicts with
+  permanent storage — decide before applying for Strava production access.
+- Providers: `StravaProvider` interface; `RealStravaProvider` (`STRAVA_ENABLED=true`, only class calling
+  strava.com; paging, typed 401/429/5xx, 404 = gone, deauthorize on disconnect); `MockStravaProvider`
+  (`STRAVA_MOCK_ENABLED=true`, on in application-local; prod refuses it). Neither → no bean, "not available",
+  stored runs still readable. `RunActivityTypes` = Run/TrailRun/VirtualRun.
+- **Connect flow changed (F1):** the public callback no longer completes; it redirects to
+  `/client/health?status=authorized&code&state` and the signed-in app calls `POST /api/fitness/{p}/complete`,
+  which requires state.user == session user, then imports. Old live `GET /{p}/activities` removed.
+- Webhooks: `GET/POST /api/fitness/strava/webhook` (public; SecurityConfig + RolePolicy ANY). Stored only
+  for connected athletes, de-duplicated (unique key), ≤100 pending per athlete, processed every 20 s
+  (`StravaWebhookService`), settled ones purged after 30 days; content always re-read from Strava, owner
+  athlete checked (F4), delete only on 404, deauthorization only on a REFUSED refresh (F2).
+- **Pre-existing bug fixed:** `freshAccessToken` marked needs_reauth then threw → rolled back; now
+  `noRollbackFor = ConflictException`. Refresh outage (5xx/429/timeout) no longer marks needs_reauth.
+- Reads: `GET /api/fitness/runs` (paged, range week|month|30d|all), `/runs/{runId}` (OwnershipGuard
+  `runId` + owner query), `/runs/stats`, `/runs/weekly`, `/runs/monthly`; `POST /api/fitness/strava/sync`.
+- Frontend: Progress hub row "My Runs" → view `runs` (Segmented ranges, HeroNumber + MetricStrip, weekly/
+  monthly bars, list with Show more, Strava panel, dev mock panel when `mock`) → view `run` (RouteMap on the
+  existing Leaflet/OSM, metrics, details). Old CollapsibleSection at the hub's bottom removed.
+- DB: `phase_cf_my_runs.sql` applied to `deeebb` + `fitlink_it`, appended to baseline (verified loads).
+- Verified: full `./mvnw -o -Pit clean verify` **523 unit + 656 IT, 0 failures**; frontend tsc, build,
+  **78 tests**, call surface 468 regenerated, FrontendCallSurfaceTest green. Walked in the browser
+  (backend on 8081 + zz harness 5179, AR dark + EN light, 375 px): connect → import → list/detail/route →
+  mock new run (webhook) → disconnect keeps runs; launch.json reverted, test session + test rows deleted.
+  **Restart the backend.** New Arabic strings are Claude's. Unrelated: frontend `ios/App/App.xcodeproj/
+  project.pbxproj` was already modified (Oct 6) before this session — not touched.
+
 **▶▶ PUSHED 2026-10-06: backend `6c56c6a`, frontend `e785689`** — everything below (items 1–5 and the
 dark-mode default) is committed and pushed. Full `./mvnw -o -Pit clean verify` before push: 511 unit + 634 IT,
 one failure (`GymTourIT.panoramaValidation`, order-dependent on the shared recording store) fixed in the test
@@ -1511,6 +1591,9 @@ subject side (the photo is not mirrored); no drag-and-drop ordering (↑/↓
 arrows); no auto-advance on the carousel.
 
 ## 0.0000000000000 2026-09-26 — WHOOP integration — OPEN, paused before any code
+
+> **Superseded 2026-10-08 by phase_cg** (START HERE, newest block, and `WHOOP_ACTIVATION.md`). Decision 3 was
+> changed by the owner: upcoming 1:1 sessions count too, sharing switch off by default. The rest below is history.
 
 Owner brief "FITLINK — WHOOP INTEGRATION" (connect WHOOP → store recovery /
 sleep / strain / HRV / RHR → FitLink readiness interpretation → coach view +

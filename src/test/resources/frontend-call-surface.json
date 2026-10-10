@@ -1766,12 +1766,12 @@
  },
  {
   "role": "CLIENT",
-  "method": "GET",
-  "path": "/api/fitness/1/activities",
+  "method": "POST",
+  "path": "/api/fitness/1/complete",
   "href": false,
   "screen": "pages/client/Health.tsx",
-  "definedIn": "components/MyRuns.tsx",
-  "via": "fitnessApi.listActivities"
+  "definedIn": "pages/client/Health.tsx",
+  "via": "fitnessApi.completeConnect"
  },
  {
   "role": "CLIENT",
@@ -1790,6 +1790,87 @@
   "screen": "pages/client/Health.tsx",
   "definedIn": "components/MyRuns.tsx",
   "via": "fitnessApi.listConnections"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/fitness/health",
+  "href": false,
+  "screen": "pages/client/Health.tsx",
+  "definedIn": "components/MyHealth.tsx",
+  "via": "fitnessApi.myHealth"
+ },
+ {
+  "role": "CLIENT",
+  "method": "PUT",
+  "path": "/api/fitness/health/sharing",
+  "href": false,
+  "screen": "pages/client/Health.tsx",
+  "definedIn": "components/MyHealth.tsx",
+  "via": "fitnessApi.setHealthSharing"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/fitness/runs",
+  "href": false,
+  "screen": "pages/client/Health.tsx",
+  "definedIn": "components/MyRuns.tsx",
+  "via": "fitnessApi.listRuns"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/fitness/runs/1",
+  "href": false,
+  "screen": "pages/client/Health.tsx",
+  "definedIn": "components/MyRuns.tsx",
+  "via": "fitnessApi.getRun"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/fitness/runs/monthly",
+  "href": false,
+  "screen": "pages/client/Health.tsx",
+  "definedIn": "components/MyRuns.tsx",
+  "via": "fitnessApi.runsMonthly"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/fitness/runs/stats",
+  "href": false,
+  "screen": "pages/client/Health.tsx",
+  "definedIn": "pages/client/Health.tsx",
+  "via": "fitnessApi.runStats"
+ },
+ {
+  "role": "CLIENT",
+  "method": "GET",
+  "path": "/api/fitness/runs/weekly",
+  "href": false,
+  "screen": "pages/client/Health.tsx",
+  "definedIn": "components/MyRuns.tsx",
+  "via": "fitnessApi.runsWeekly"
+ },
+ {
+  "role": "CLIENT",
+  "method": "POST",
+  "path": "/api/fitness/strava/sync",
+  "href": false,
+  "screen": "pages/client/Health.tsx",
+  "definedIn": "components/MyRuns.tsx",
+  "via": "fitnessApi.syncStrava"
+ },
+ {
+  "role": "CLIENT",
+  "method": "POST",
+  "path": "/api/fitness/whoop/sync",
+  "href": false,
+  "screen": "pages/client/Health.tsx",
+  "definedIn": "components/MyHealth.tsx",
+  "via": "fitnessApi.syncWhoop"
  },
  {
   "role": "CLIENT",
@@ -2340,6 +2421,15 @@
   "screen": "pages/coach/ClientDetail.tsx",
   "definedIn": "pages/coach/ClientDetail.tsx",
   "via": "healthApi.listNotes"
+ },
+ {
+  "role": "COACH",
+  "method": "GET",
+  "path": "/api/clients/1/health/wearable",
+  "href": false,
+  "screen": "pages/coach/MyBookings.tsx",
+  "definedIn": "components/CoachMyHealth.tsx",
+  "via": "fitnessApi.clientHealth"
  },
  {
   "role": "COACH",

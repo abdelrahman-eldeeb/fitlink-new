@@ -114,7 +114,27 @@ public abstract class AbstractOAuth2FitnessProvider implements FitnessProvider {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("grant_type", "refresh_token");
         form.add("refresh_token", refreshToken);
-        return postToken(form, "token refresh");
+        addRefreshParameters(form);
+        try {
+            return postToken(form, "token refresh");
+        } catch (RefusedGrant e) {
+            // 400/401 from the token endpoint: the refresh token was refused
+            // (revoked by the user, or expired). The one answer that proves
+            // the grant is gone.
+            throw new ProviderCallException(ProviderCallException.Kind.UNAUTHORIZED,
+                    "The provider refused the refresh token.");
+        } catch (ConflictException e) {
+            // Timeouts, 5xx, 429: the grant may be fine — never treat as revoked.
+            throw new ProviderCallException(ProviderCallException.Kind.UNAVAILABLE, providerFailureMessage());
+        }
+    }
+
+    /** Extra fields a provider wants on a refresh (WHOOP: {@code scope=offline}). */
+    protected void addRefreshParameters(MultiValueMap<String, String> form) {}
+
+    /** A 400/401 from the token endpoint, told apart from an outage. */
+    private static final class RefusedGrant extends ConflictException {
+        RefusedGrant(String message) { super(message); }
     }
 
     /**
@@ -152,6 +172,11 @@ public abstract class AbstractOAuth2FitnessProvider implements FitnessProvider {
             return mapTokenResponse(body);
         } catch (ConflictException e) {
             throw e;
+        } catch (org.springframework.web.client.RestClientResponseException e) {
+            int status = e.getStatusCode().value();
+            log.warn("{} failed for provider {} with HTTP {}", what, getType(), status);
+            if (status == 400 || status == 401) throw new RefusedGrant(providerFailureMessage());
+            throw new ConflictException(providerFailureMessage());
         } catch (Exception e) {
             /*
              * Logs the provider and the operation, never the form —
@@ -168,9 +193,7 @@ public abstract class AbstractOAuth2FitnessProvider implements FitnessProvider {
 
     private void requireConfigured() {
         if (!isConfigured()) {
-            throw new ConflictException(
-                    getType().name().charAt(0) + getType().name().substring(1).toLowerCase()
-                    + " is not available on this server yet.");
+            throw new ConflictException(displayName() + " is not available on this server yet.");
         }
     }
 

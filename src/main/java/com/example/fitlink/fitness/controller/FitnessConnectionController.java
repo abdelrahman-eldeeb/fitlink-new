@@ -3,11 +3,13 @@ package com.example.fitlink.fitness.controller;
 import com.example.fitlink.common.exception.BadRequestException;
 import com.example.fitlink.common.exception.ConflictException;
 import com.example.fitlink.common.util.RateLimiter;
-import com.example.fitlink.fitness.dto.FitnessDtos.ActivityResponse;
 import com.example.fitlink.fitness.dto.FitnessDtos.ConnectStartResponse;
 import com.example.fitlink.fitness.dto.FitnessDtos.ConnectionResponse;
+import com.example.fitlink.fitness.dto.FitnessDtos.SyncResponse;
 import com.example.fitlink.fitness.model.FitnessProviderType;
+import com.example.fitlink.fitness.service.AccountAlreadyLinkedException;
 import com.example.fitlink.fitness.service.FitnessConnectionService;
+import com.example.fitlink.fitness.service.StravaSyncService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -19,33 +21,27 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
 import java.time.Duration;
-import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Connecting and disconnecting fitness data sources.
  *
- * SCOPE CAVEAT, stated plainly: this app has no server-side session —
- * SecurityConfig is still permitAll and every endpoint takes a userId
- * the way the rest of the app does. So `userId` here is asserted by the
- * caller, exactly like every other endpoint in this codebase. What the
- * OAuth `state` guarantees is narrower but still worth having: a
- * CALLBACK cannot be aimed at a different user than the one who started
- * the flow, and cannot be replayed. Real endpoint authorization remains
- * a prerequisite before this ships — it is the app-wide gap noted in
- * SecurityConfig, and it bites harder here because activity data is
- * involved.
+ * Every endpoint but the callback is the signed-in client's own:
+ * {@code userId} is optional and pinned to the session by
+ * {@code requireOwnUserId}. The callback is public (the provider redirects
+ * a browser to it) and is bound to its user by the single-use OAuth state.
+ * Runs are read through {@code RunController}; Strava's push events arrive
+ * at {@code StravaWebhookController}.
  */
 @RestController
 @RequestMapping("/api/fitness")
 @RequiredArgsConstructor
 public class FitnessConnectionController {
 
-    /** What My Runs shows without being asked, and the most it will fetch. */
-    private static final int DEFAULT_ACTIVITY_DAYS = 30;
-    private static final int MAX_ACTIVITY_DAYS = 365;
-
     private final FitnessConnectionService connectionService;
+    private final StravaSyncService syncService;
+    private final com.example.fitlink.fitness.service.HealthSyncService healthSyncService;
     private final com.example.fitlink.auth.service.SessionOwnership sessionOwnership;
     private final RateLimiter rateLimiter;
 
@@ -77,8 +73,17 @@ public class FitnessConnectionController {
 
     /**
      * The provider redirects the user's BROWSER here, so this answers
-     * with a redirect back into the app rather than JSON — nobody is
-     * reading this response programmatically.
+     * with a redirect back into the app rather than JSON.
+     *
+     * <h2>It does not complete the connection</h2>
+     * This endpoint has no session (the provider sends the browser, not the
+     * app), so it cannot tell whose browser arrived. Completing here bound the
+     * Strava account to whoever STARTED the flow — so someone could send
+     * another person their own consent link and receive that person's runs
+     * and routes (security review 2026-10-07, F1). Instead the code and state
+     * go back to the app, and the signed-in app completes them with
+     * {@code POST /{provider}/complete}, which requires the state to belong
+     * to the session's own user.
      *
      * Errors are carried as a query flag rather than surfaced as an HTTP
      * error page: a raw 409 at a URL the user never typed is not
@@ -93,26 +98,50 @@ public class FitnessConnectionController {
             HttpServletRequest request) {
 
         // Unauthenticated and publicly reachable, so it is rate-limited
-        // by source address. A forged callback is cheap to send and
-        // costs us a state lookup and possibly a provider call.
+        // by source address.
         limit("fitness:callback:" + clientIp(request), 30, Duration.ofMinutes(5));
 
         FitnessProviderType type = parseProvider(provider);
 
         // The user declined consent at the provider. Expected, not a fault.
         if (error != null && !error.isBlank()) {
-            return redirect(type, "declined");
+            return redirect(type, "declined", null, null);
         }
+        if (code == null || code.isBlank() || state == null || state.isBlank()
+                || code.length() > 512 || state.length() > 512) {
+            return redirect(type, "failed", null, null);
+        }
+        return redirect(type, "authorized", code, state);
+    }
 
+    /**
+     * Completes a connect for the signed-in client: the state must be one
+     * this same user started. Then the initial import runs, so My Runs (or,
+     * for WHOOP, My Health) opens on the client's data. An import failure is recorded on the connection
+     * and does not undo the connect; "Sync now" retries it.
+     */
+    @PostMapping("/{provider}/complete")
+    public ResponseEntity<Map<String, String>> complete(@PathVariable String provider,
+                                                       @RequestBody Map<String, String> body,
+                                                       @RequestParam(required = false) Long userId) {
+        Long ownerId = sessionOwnership.requireOwnUserId(userId);
+        limit("fitness:complete:" + ownerId, 10, Duration.ofMinutes(5));
+        FitnessProviderType type = parseProvider(provider);
+        String result;
         try {
-            connectionService.completeConnect(type, code, state);
-            return redirect(type, "connected");
+            connectionService.completeConnect(type, body.get("code"), body.get("state"), ownerId);
+            if (type == FitnessProviderType.STRAVA) syncService.syncQuietly(ownerId);
+            // The first WHOOP import, so My Health opens on the client's data.
+            if (type == FitnessProviderType.WHOOP) healthSyncService.syncQuietly(ownerId);
+            result = "connected";
+        } catch (AccountAlreadyLinkedException e) {
+            result = "taken";
         } catch (RuntimeException e) {
-            // Covers a replayed or tampered state, an expired one, and a
-            // provider that refused the code. The app shows a retry
-            // prompt; the specifics are in the server log, not the URL.
-            return redirect(type, "failed");
+            // A replayed, expired, foreign or tampered state, or a provider
+            // that refused the code. Specifics stay in the server log.
+            result = "failed";
         }
+        return ResponseEntity.ok(Map.of("status", result));
     }
 
     /** The account came from a query parameter, so the guard — which reads
@@ -136,35 +165,17 @@ public class FitnessConnectionController {
     }
 
     /**
-     * My Runs. The client's recorded workouts, newest first.
+     * "Sync now" in My Runs: imports the caller's Strava runs into FitLink.
      *
-     * <h2>Why this is rate-limited harder than the rest</h2>
-     * Every call is a round trip to Strava against the user's own quota, not
-     * ours — nothing is cached and nothing is stored (see
-     * {@code FitnessConnectionService.listActivities} for why). A screen that
-     * refetches on every focus would burn a user's provider quota on their
-     * behalf, and they would have no way to see that happening. Twenty views in
-     * five minutes is far more than anyone reads and far less than a loop.
-     *
-     * <h2>The window</h2>
-     * {@code days} defaults to 30 and is clamped to [1, 365]. Unclamped it is a
-     * request-shaped way to ask Strava for someone's entire history on every
-     * page load. A year is past what any "recent runs" list is for; someone who
-     * wants their whole archive has Strava.
+     * <p>Rate-limited because each pass reads Strava against the app's shared
+     * quota (100 requests per 15 minutes for a new Strava app); webhooks keep
+     * runs current without anyone pressing this.
      */
-    @GetMapping("/{provider}/activities")
-    public ResponseEntity<List<ActivityResponse>> activities(
-            @PathVariable String provider,
-            @RequestParam(required = false) Long userId,
-            @RequestParam(required = false) Integer days,
-            HttpServletRequest request) {
+    @PostMapping("/strava/sync")
+    public ResponseEntity<SyncResponse> sync(@RequestParam(required = false) Long userId) {
         Long ownerId = sessionOwnership.requireOwnUserId(userId);
-        limit("fitness:activities:" + ownerId, 20, Duration.ofMinutes(5));
-
-        int window = days == null ? DEFAULT_ACTIVITY_DAYS
-                : Math.clamp(days, 1, MAX_ACTIVITY_DAYS);
-        return ResponseEntity.ok(connectionService.listActivities(
-                ownerId, parseProvider(provider), LocalDate.now().minusDays(window)));
+        limit("fitness:sync:" + ownerId, 6, Duration.ofMinutes(15));
+        return ResponseEntity.ok(syncService.sync(ownerId));
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────
@@ -179,12 +190,14 @@ public class FitnessConnectionController {
      * not-found page (HANDOFF §0.2c 1). The status flag is read once by
      * {@code MyRuns} and stripped from the URL.
      */
-    private ResponseEntity<Void> redirect(FitnessProviderType provider, String status) {
-        URI target = UriComponentsBuilder.fromUriString(frontendBaseUrl)
+    private ResponseEntity<Void> redirect(FitnessProviderType provider, String status,
+                                          String code, String state) {
+        UriComponentsBuilder b = UriComponentsBuilder.fromUriString(frontendBaseUrl)
                 .path("/client/health")
                 .queryParam("provider", provider.name())
-                .queryParam("status", status)
-                .build().toUri();
+                .queryParam("status", status);
+        if (code != null) b.queryParam("code", code).queryParam("state", state);
+        URI target = b.encode().build().toUri();
         return ResponseEntity.status(HttpStatus.FOUND)
                 .header(HttpHeaders.LOCATION, target.toString())
                 .build();

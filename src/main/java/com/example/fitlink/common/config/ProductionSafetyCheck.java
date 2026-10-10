@@ -191,6 +191,39 @@ public class ProductionSafetyCheck implements EnvironmentPostProcessor {
                     + "Generate one with: openssl rand -base64 32");
         }
 
+        // ── Strava (phase_cf) ──────────────────────────────────────────────
+        // Off is a valid production state (stored runs still show). Mock is
+        // never one: it hands out fake tokens to anyone who presses Connect.
+        if (env.getProperty("fitlink.fitness.strava.mock-enabled", Boolean.class, false)) {
+            problems.add("fitlink.fitness.strava.mock-enabled is ON — Connect Strava would link "
+                    + "an in-memory fake instead of Strava. Set STRAVA_MOCK_ENABLED=false.");
+        }
+        if (env.getProperty("fitlink.fitness.strava.enabled", Boolean.class, false)) {
+            for (String key : List.of("client-id", "client-secret", "webhook-verify-token",
+                    "webhook-subscription-id")) {
+                if (env.getProperty("fitlink.fitness.strava." + key, "").isBlank()) {
+                    problems.add("fitlink.fitness.strava." + key + " is unset but STRAVA_ENABLED "
+                            + "is true — connecting or receiving Strava's webhooks would fail.");
+                }
+            }
+        }
+
+        // ── WHOOP / My Health (phase_cg) ───────────────────────────────────
+        // Off is a valid production state (My Health says "not available
+        // yet"). The DEV_ONLY mock never is: it shows invented health data.
+        if (env.getProperty("fitlink.fitness.whoop.mock-enabled", Boolean.class, false)) {
+            problems.add("fitlink.fitness.whoop.mock-enabled is ON — Connect WHOOP would show "
+                    + "invented DEV_ONLY health data. Set WHOOP_MOCK_ENABLED=false.");
+        }
+        if (env.getProperty("fitlink.fitness.whoop.enabled", Boolean.class, false)) {
+            for (String key : List.of("client-id", "client-secret")) {
+                if (env.getProperty("fitlink.fitness.whoop." + key, "").isBlank()) {
+                    problems.add("fitlink.fitness.whoop." + key + " is unset but WHOOP_ENABLED "
+                            + "is true — connecting WHOOP and verifying its webhooks would fail.");
+                }
+            }
+        }
+
         // ── file storage ───────────────────────────────────────────────────
         // Without R2 every upload is refused, so a missing key is a broken
         // product rather than a degraded one.

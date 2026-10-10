@@ -50,4 +50,11 @@ public interface FitnessProvider {
 
     /** Trades a refresh token for a new access token. */
     ProviderTokens refreshTokens(String refreshToken);
+
+    /**
+     * Withdraws FitLink's access at the provider when the user disconnects.
+     * Best-effort: the caller forgets the tokens whatever happens here. A
+     * provider with no revoke endpoint keeps this no-op.
+     */
+    default void revoke(String accessToken) {}
 }

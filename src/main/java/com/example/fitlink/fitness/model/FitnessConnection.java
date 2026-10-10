@@ -23,6 +23,12 @@ import java.time.LocalDateTime;
  */
 @Entity
 @Table(name = "fitness_connections")
+// Only the columns a save changed (phase_cg). Several short transactions
+// touch this row during one sync (started, finished, last sync), each through
+// whichever copy that request loaded; with Hibernate's default full-row UPDATE
+// a copy loaded before a concurrent token refresh wrote the old, already
+// spent tokens back over the new ones — and the next refresh was refused.
+@org.hibernate.annotations.DynamicUpdate
 @Getter
 @Setter
 @NoArgsConstructor
@@ -83,4 +89,42 @@ public class FitnessConnection {
 
     @Column(name = "last_refresh_error_at")
     private LocalDateTime lastRefreshErrorAt;
+
+    /** When the last import finished, successful or not (phase_cf). An
+     *  incremental sync starts a little before the last good one. */
+    @Column(name = "last_sync_at")
+    private LocalDateTime lastSyncAt;
+
+    /** How the last import ended; null until the first one. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "last_sync_status", length = 10)
+    private SyncStatus lastSyncStatus;
+
+    public enum SyncStatus { OK, FAILED }
+
+    /**
+     * The client's "share My Health with my coaches" switch (phase_cg). Off
+     * until they turn it on, and off again after any reconnect, because a
+     * disconnect deletes this row. Only health providers read it.
+     */
+    @Column(name = "share_with_coaches", nullable = false)
+    @Builder.Default
+    private Boolean shareWithCoaches = false;
+
+    /** Why {@link #needsReauth} is set: a refresh refused (EXPIRED) or a data
+     *  call refused with a token we believed live (REVOKED). Null otherwise. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "reauth_reason", length = 10)
+    private ReauthReason reauthReason;
+
+    /** Set while a health sync is running; cleared when it ends. */
+    @Column(name = "sync_started_at")
+    private LocalDateTime syncStartedAt;
+
+    /** How the last sync failed, when {@link #lastSyncStatus} is FAILED:
+     *  a {@code ProviderCallException.Kind} name. */
+    @Column(name = "last_sync_error", length = 20)
+    private String lastSyncError;
+
+    public enum ReauthReason { EXPIRED, REVOKED }
 }

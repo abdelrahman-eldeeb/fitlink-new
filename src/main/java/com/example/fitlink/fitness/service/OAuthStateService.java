@@ -153,6 +153,20 @@ public class OAuthStateService {
         return found.getUser().getId();
     }
 
+    /**
+     * Whose connect a still-unused state belongs to, without spending it.
+     * For {@code MockStravaProvider} only, which has no consent screen to
+     * learn the user from and gives each FitLink account a stable mock
+     * athlete. Nothing on the real path calls this.
+     */
+    @Transactional(readOnly = true)
+    public java.util.Optional<Long> peekUserId(String state) {
+        if (state == null || state.isBlank()) return java.util.Optional.empty();
+        return stateRepository.findByStateHash(sha256Hex(state))
+                .filter(s -> s.getUsedAt() == null)
+                .map(s -> s.getUser().getId());
+    }
+
     /** Hex SHA-256. The stored form; see the migration for why. */
     private String sha256Hex(String value) {
         try {

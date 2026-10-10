@@ -160,7 +160,7 @@ public class OwnershipGuard implements HandlerInterceptor {
             "applicationId", "invitationId", "inquiryId", "decisionId",
             "slotId", "notificationId", "planId", "listId", "itemId",
             "requestId", "templateId", "areaId", "linkId", "certId",
-            "photoId", "chargeId", "healthMetricId", "entryId", "perkId");
+            "photoId", "chargeId", "healthMetricId", "entryId", "perkId", "runId");
 
     private final ClientProfileRepository clientProfileRepository;
     private final CoachProfileRepository coachProfileRepository;
@@ -187,7 +187,11 @@ public class OwnershipGuard implements HandlerInterceptor {
 
         boolean allowed =
                    check(vars, "userId", id -> me.userId() != null && me.userId() == id)
-                && check(vars, "clientProfileId", id -> (read ? mayReachClient(me, id) : mayWriteClient(me, id))
+                && check(vars, "clientProfileId", id -> isSharedHealthRead(path)
+                        // My Health has its own, narrower rule — never the
+                        // general one, which a single completed session meets.
+                        ? read && mayReadSharedHealth(me, id)
+                        : (read ? mayReachClient(me, id) : mayWriteClient(me, id))
                         || (read && isProspectRead(path) && mayBrowseProspect(me, id))
                         || staffMarksAttendance(me, vars, path, request.getMethod()))
                 && check(vars, "coachProfileId", id ->
@@ -344,6 +348,12 @@ public class OwnershipGuard implements HandlerInterceptor {
             case "entryId":
                 return under(path, "/api/waitlist/")
                     && accessLinkRepository.waitlistEntryOwnedBy(id, userId) > 0;
+
+            case "runId":
+                // My Runs (phase_cf): the client's own runs only. RunService
+                // also looks the run up with its owner; this is the floor.
+                return under(path, "/api/fitness/runs/")
+                    && accessLinkRepository.runOwnedBy(id, userId) > 0;
 
             case "perkId":
                 // Redeeming a perk is any client's to do; editing the catalogue
@@ -537,6 +547,38 @@ public class OwnershipGuard implements HandlerInterceptor {
         }
         // Another role reaches no client. Never.
         return reachable;
+    }
+
+    /**
+     * Whether this coach may read this client's My Health — the data a
+     * connected wearable (WHOOP) recorded about their body (phase_cg, owner
+     * 2026-10-08). Narrower than {@link #mayReachClient}, deliberately:
+     * <ul>
+     *   <li>an <b>individual session</b> counts only while it is still ahead —
+     *       CONFIRMED, paid, its end not yet passed. It ends when the session
+     *       ends; a completed, cancelled or no-show session gives nothing;</li>
+     *   <li>a <b>package</b> counts while it is live: paid, this coach is its
+     *       coach now, not ended, sessions left, not refunded in full (the
+     *       liveness {@code PackageMessagingService.closedReason} uses). A
+     *       package session's booking also counts as a session.</li>
+     * </ul>
+     * Coaches only; nobody else reaches another person's My Health. This is
+     * the relationship half — the client's own "share with my coaches" switch
+     * is checked after it, by {@code MyHealthService}.
+     */
+    public boolean mayReadSharedHealth(AuthenticatedUser me, long clientProfileId) {
+        if (me.role() != UserRole.COACH) return false;
+        java.util.List<Long> ids = java.util.List.of(clientProfileId);
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        return !accessLinkRepository.clientsWithUpcomingSessions(me.userId(), ids, now).isEmpty()
+                || !accessLinkRepository.clientsWithLivePackages(me.userId(), ids, now).isEmpty();
+    }
+
+    private static final java.util.regex.Pattern SHARED_HEALTH_READS = java.util.regex.Pattern.compile(
+            "^/api/clients/\\d+/health/wearable/?$");
+
+    private static boolean isSharedHealthRead(String path) {
+        return SHARED_HEALTH_READS.matcher(path).matches();
     }
 
     /**

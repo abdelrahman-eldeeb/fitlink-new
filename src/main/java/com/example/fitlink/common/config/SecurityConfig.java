@@ -107,6 +107,14 @@ public class SecurityConfig {
             // approval rather than anything usable.
             "/api/gyms/register",
             "/api/fitness/*/callback",
+            // Strava's push events (phase_cf). Strava has no session and does
+            // not sign events; StravaWebhookService re-reads every activity
+            // from Strava with the owner's token before changing anything.
+            "/api/fitness/strava/webhook",
+            // WHOOP's push events (phase_cg). Unauthenticated, not unverified:
+            // WhoopWebhookService refuses any delivery without WHOOP's HMAC
+            // signature over a fresh timestamp and the raw body.
+            "/api/fitness/whoop/webhook",
             // The payment gateway's callback. Public because a gateway has no
             // session and cannot be given one — its credential is the signature
             // over the body, checked by PaymentProvider.parseWebhook before the

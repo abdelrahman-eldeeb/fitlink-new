@@ -68,8 +68,33 @@ public class RateLimiter {
         return allowed[0];
     }
 
+    /**
+     * Whether the key is already at its limit, without counting a call — for
+     * limiting only the failures of an endpoint (WHOOP's webhook counts its
+     * refused deliveries alone).
+     */
+    public boolean isLimited(String key, int maxRequests, Duration window) {
+        Instant cutoff = Instant.now().minus(window);
+        // Inside compute, like tryAcquire, so it never reads a deque mid-update.
+        final boolean[] limited = new boolean[1];
+        hits.computeIfPresent(key, (k, timestamps) -> {
+            while (!timestamps.isEmpty() && timestamps.peekFirst().isBefore(cutoff)) {
+                timestamps.pollFirst();
+            }
+            limited[0] = timestamps.size() >= maxRequests;
+            return timestamps.isEmpty() ? null : timestamps;
+        });
+        return limited[0];
+    }
+
     /** Test seam, and the reset an admin action would use. */
     public void clear(String key) {
         hits.remove(key);
+    }
+
+    /** Every bucket under a prefix ("fitness:") — a test seam for suites
+     *  that reuse user ids after truncating the database. */
+    public void clearPrefix(String prefix) {
+        hits.keySet().removeIf(k -> k.startsWith(prefix));
     }
 }
