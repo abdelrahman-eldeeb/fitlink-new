@@ -800,7 +800,8 @@
       "bookWithPackage": "Book with Package",
       "fixedByPackage": "Fixed by your package: it can only be used with this coach.",
       "package": "Package",
-      "membershipDailyLimit": "Free with your membership, limited to one membership-covered session per day."
+      "membershipDailyLimit": "Free with your membership, limited to one membership-covered session per day.",
+      "packageEndsBefore": "Your package with this coach expires on {{date}}, so it can't be used for a session on that day or later."
     },
     "coachDetail": {
       "sameDay": "You already have a session with this coach on this day.",
@@ -3710,5 +3711,60 @@
     "rehabilitation": "Rehabilitation Training",
     "crossfit": "CrossFit",
     "padelConditioning": "Padel Conditioning"
+  },
+  "ai": {
+    "name": "FitLink AI",
+    "tagline": "Your intelligent fitness companion",
+    "open": "Open FitLink AI",
+    "greeting": {
+      "title": "Need help?",
+      "body": "Ask me anything!"
+    },
+    "status": {
+      "connected": "Connected"
+    },
+    "previewHint": "AI isn't connected yet",
+    "expand": "Full screen",
+    "restore": "Exit full screen",
+    "minimize": "Minimize",
+    "close": "Close",
+    "startOver": "Start over",
+    "conversation": "Conversation with FitLink AI",
+    "suggestions": "Suggestions",
+    "placeholder": "Message FitLink AI",
+    "send": "Send",
+    "thinking": "FitLink AI is thinking",
+    "notConnected": "AI responses aren't connected yet. Your FitLink AI experience is being prepared.",
+    "error": "Something went wrong. Please try again.",
+    "client": {
+      "welcome": "Hi! I'm FitLink AI. I can help you discover gyms and coaches, explore workout ideas, and work toward your fitness goals.",
+      "suggest": {
+        "findGym": "Find a gym",
+        "findCoach": "Find a coach",
+        "workout": "Explore workout guidance",
+        "nutrition": "Explore nutrition guidance",
+        "alternative": "Find a workout alternative"
+      }
+    },
+    "coach": {
+      "welcome": "Hi! I'm FitLink AI. I can help you organize your coaching workflow, review client progress, and make managing your clients easier.",
+      "suggest": {
+        "clients": "Review my clients",
+        "workoutPlan": "Prepare a workout plan",
+        "progress": "Review client progress",
+        "draftReply": "Draft a client response",
+        "engagement": "Review client engagement"
+      }
+    },
+    "gym": {
+      "welcome": "Hi! I'm FitLink AI. I can help you explore gym operations, understand equipment utilization, and improve your members' experience.",
+      "suggest": {
+        "operations": "Review gym operations",
+        "equipment": "Explore equipment utilization",
+        "classDemand": "Review class demand",
+        "memberships": "Explore membership opportunities",
+        "maintenance": "Review maintenance needs"
+      }
+    }
   }
 }

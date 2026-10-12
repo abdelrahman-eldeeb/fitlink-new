@@ -1,5 +1,6 @@
 import { Outlet, useLocation } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
+import { FitLinkAI } from '../components/ai/FitLinkAI'
 import { PostSessionPrompt } from '../components/PostSessionPrompt'
 import {
   HomeIcon, ClockIcon, CalendarIcon,
@@ -37,6 +38,7 @@ export function CoachLayout() {
         <Outlet />
       </div>
       {isNavRoot && <BottomNav items={COACH_NAV} />}
+      <FitLinkAI />
       <PostSessionPrompt {...prompt} />
     </div>
   )

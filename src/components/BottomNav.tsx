@@ -15,6 +15,14 @@ function renderIcon(icon: NavItem['icon'], active: boolean): React.ReactNode {
   return typeof icon === 'function' ? icon(active) : icon
 }
 
+/** The floating bar's height and its gap above the screen edge (it clears the
+ *  iOS home indicator and the Android gesture bar). Shared with anything that
+ *  floats above the bar, such as the FitLink AI companion. */
+export const GLASS_NAV_HEIGHT = 64
+export const GLASS_NAV_BOTTOM = 'max(12px, env(safe-area-inset-bottom))'
+/** Distance from the screen's bottom edge to the top of the glass bar. */
+export const GLASS_NAV_TOP = `calc(${GLASS_NAV_BOTTOM} + ${GLASS_NAV_HEIGHT}px)`
+
 /** Horizontal travel that turns a touch on the bar into a swipe, not a tap. */
 const SWIPE_CLAIM_PX = 8
 
@@ -102,7 +110,7 @@ function GlassNav({ items }: { items: NavItem[] }) {
       <nav
         className="fixed inset-x-0 z-50 max-w-[430px] mx-auto px-3"
         /* Floats clear of the iOS home indicator and the Android gesture bar. */
-        style={{ bottom: 'max(12px, env(safe-area-inset-bottom))' }}
+        style={{ bottom: GLASS_NAV_BOTTOM }}
       >
         <div
           ref={barRef}

@@ -1,5 +1,6 @@
 import { Outlet, useLocation } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
+import { FitLinkAI } from '../components/ai/FitLinkAI'
 import { PostSessionPrompt } from '../components/PostSessionPrompt'
 import { HomeIcon, ExploreIcon, CalendarIcon, ProfileIcon } from '../components/Icons'
 import { useAuth } from '../context/AuthContext'
@@ -34,6 +35,7 @@ export function ClientLayout() {
         <Outlet />
       </div>
       {isNavRoot && <BottomNav items={CLIENT_NAV} />}
+      <FitLinkAI />
       <PostSessionPrompt {...prompt} />
     </div>
   )

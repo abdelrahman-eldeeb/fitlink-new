@@ -1,5 +1,6 @@
 import { Outlet, useLocation } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
+import { FitLinkAI } from '../components/ai/FitLinkAI'
 import { GymClassPrompt } from '../components/GymClassPrompt'
 import { HomeIcon, UsersIcon, GridIcon, WalletIcon, BuildingIcon } from '../components/Icons'
 import { useAuth } from '../context/AuthContext'
@@ -32,6 +33,7 @@ export function GymLayout() {
         <Outlet />
       </div>
       {isNavRoot && <BottomNav items={GYM_NAV} />}
+      <FitLinkAI />
       <GymClassPrompt {...prompt} />
     </div>
   )

@@ -43,3 +43,14 @@ function resolve(mode: PackageDelivery | undefined, isOnline?: boolean): Package
   if (mode) return mode
   return isOnline ? 'ONLINE' : 'IN_PERSON'
 }
+
+/**
+ * Whether a package can pay for a session on `slotDate` (owner rule
+ * 2026-10-12, mirrored from ClientPackage.coversSessionOn on the server): not
+ * on the package's expiry date or later. Compared as calendar dates — the
+ * YYYY-MM-DD prefix of both — so an expiry at midnight opening a date closes
+ * that whole date. No expiry (a session-count package) covers any date.
+ */
+export function coversSessionDate(expiresAt: string | null | undefined, slotDate: string): boolean {
+  return !expiresAt || slotDate.slice(0, 10) < expiresAt.slice(0, 10)
+}

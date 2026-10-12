@@ -20,7 +20,7 @@ import { OutstandingDebtModal } from '../../components/OutstandingDebtModal'
 import { isUnpaidFeeError } from '../../lib/blockingErrors'
 import type { AvailabilitySlotResponse, ClientPackageResponse, ClientMembershipResponse } from '../../types'
 import type { PricingResponse } from '../../api/sessionTypes'
-import { coversSession } from '../../lib/packageDelivery'
+import { coversSession, coversSessionDate } from '../../lib/packageDelivery'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 import { PayMethodButton } from '../../components/PayMethodButton'
 import { TokenCheckoutSummary } from '../../components/TokenCheckoutSummary'
@@ -76,6 +76,7 @@ export function ClientConfirmBooking() {
   const [feeBlocked, setFeeBlocked]   = useState(false)
   const [usablePackages, setUsablePackages] = useState<ClientPackageResponse[]>([])
   const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null)
+  const [endsBeforeSession, setEndsBeforeSession] = useState<ClientPackageResponse | null>(null)
   const [usableMemberships, setUsableMemberships] = useState<ClientMembershipResponse[]>([])
   const [selectedMembershipId, setSelectedMembershipId] = useState<number | null>(null)
   const [promo, setPromo] = useState<{ code: string; discountAmount: number; finalAmount: number } | null>(null)
@@ -109,7 +110,7 @@ export function ClientConfirmBooking() {
     if (!profileId || !coachProfileId) return
     packagesApi.listForClient(profileId).then(pkgs => {
       const now = new Date()
-      const usable = pkgs.filter(p =>
+      const live = pkgs.filter(p =>
         p.paymentConfirmationStatus === 'CONFIRMED'
         && p.coachProfileId === Number(coachProfileId)
         // A both-formats package qualifies either way round — the client picks
@@ -119,9 +120,14 @@ export function ClientConfirmBooking() {
         && (p.expiresAt == null || new Date(p.expiresAt) > now)
         && (p.sessionsRemaining == null || p.sessionsRemaining > 0)
       )
-      setUsablePackages(usable)
+      // No package credit on the expiry date or later (the server refuses it
+      // too). A live package left out only for that reason gets a note, so the
+      // option doesn't just vanish.
+      const slotDate = slot?.slotDate ?? ''
+      setUsablePackages(live.filter(p => coversSessionDate(p.expiresAt, slotDate)))
+      setEndsBeforeSession(live.find(p => !coversSessionDate(p.expiresAt, slotDate)) ?? null)
     }).catch(() => {})
-  }, [profileId, coachProfileId, sessionIsOnline])
+  }, [profileId, coachProfileId, sessionIsOnline, slot?.slotDate])
 
   // Memberships only cover in-person sessions with a coach at the same gym.
   useEffect(() => {
@@ -407,6 +413,14 @@ export function ClientConfirmBooking() {
               </button>
             )}
           </div>
+
+          {!isGymFlow && !packageAvailable && endsBeforeSession?.expiresAt && (
+            <p className="mt-3 text-xs text-ink-500">
+              {t('client.confirmBooking.packageEndsBefore', {
+                date: fmt.date(endsBeforeSession.expiresAt, { day: 'numeric', month: 'short', year: 'numeric' }),
+              })}
+            </p>
+          )}
 
           {payMethod === 'TOKENS' && price !== null && (
             <TokenCheckoutSummary amountEgp={promo?.finalAmount ?? price} shortfall={shortfall}
