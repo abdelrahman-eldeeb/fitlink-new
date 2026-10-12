@@ -190,7 +190,9 @@ public class Fixtures {
                 .coach(coach)
                 .name("IT Package " + SEQUENCE.incrementAndGet())
                 .packageType(PackageType.TIME_BASED)
-                .durationDays(30)
+                // Outlives the fixture slots (day 30): a package can't pay for a
+                // session on its expiry date or later (owner rule 2026-10-12).
+                .durationDays(60)
                 .price(price)
                 .deliveryMode(delivery)
                 .isActive(true)

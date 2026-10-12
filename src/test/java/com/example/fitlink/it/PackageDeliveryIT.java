@@ -138,9 +138,11 @@ class PackageDeliveryIT extends IntegrationTestBase {
         }
     }
 
-    /** A time-based package, so nothing here turns on a session tally. */
+    /** A time-based package, so nothing here turns on a session tally. 60 days,
+     *  so it outlives the fixture slots (day 30) — no package credit on or after
+     *  the expiry date. */
     private static CreateCoachPackageRequest request(String name, String deliveryMode) {
-        return new CreateCoachPackageRequest(name, "TIME_BASED", null, 30, PRICE,
+        return new CreateCoachPackageRequest(name, "TIME_BASED", null, 60, PRICE,
                 deliveryMode, null, false);
     }
 

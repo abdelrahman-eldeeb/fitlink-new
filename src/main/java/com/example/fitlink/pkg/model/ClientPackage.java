@@ -9,6 +9,7 @@ import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /** US-16a — a client's purchased instance of a CoachPackage. sessionsRemaining
@@ -78,5 +79,14 @@ public class ClientPackage {
         if (sessionsRemaining == null) return;
         Integer bought = coachPackage == null ? null : coachPackage.getSessionCount();
         sessionsRemaining = Math.min(bought != null ? bought : Integer.MAX_VALUE, sessionsRemaining + 1);
+    }
+
+    /** Whether a session on {@code sessionDate} falls inside this package. Expiry is
+     *  stored as midnight opening the expiry date, and that date is already outside
+     *  the package (owner rule 2026-10-12: no package credit on the day it expires),
+     *  so the last usable day is the one before. Compared by date, so an expiry at
+     *  any other time of day still closes its whole date. No expiry = any date. */
+    public boolean coversSessionOn(LocalDate sessionDate) {
+        return expiresAt == null || sessionDate.isBefore(expiresAt.toLocalDate());
     }
 }

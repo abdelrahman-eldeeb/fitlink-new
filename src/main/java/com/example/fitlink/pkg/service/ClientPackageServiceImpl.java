@@ -32,6 +32,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Locale;
+import java.time.format.DateTimeFormatter;
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -162,7 +165,7 @@ public class ClientPackageServiceImpl implements ClientPackageService {
     @Override
     @Transactional(readOnly = true)
     public ClientPackage requireValidCredit(Long clientPackageId, Long clientProfileId,
-                                            boolean sessionIsOnline, Long coachProfileId) {
+                                            boolean sessionIsOnline, Long coachProfileId, LocalDate sessionDate) {
         ClientPackage cp = findClientPackage(clientPackageId);
         // The package id arrives in the booking body, which OwnershipGuard never
         // reads. Without this, any client could book free sessions on somebody
@@ -197,6 +200,9 @@ public class ClientPackageServiceImpl implements ClientPackageService {
         }
         if (cp.getExpiresAt() != null && cp.getExpiresAt().isBefore(LocalDateTime.now())) {
             throw new ConflictException("This package has expired.");
+        }
+        if (!cp.coversSessionOn(sessionDate)) {
+            throw new ConflictException(packageEndsBefore(cp));
         }
         if (cp.getSessionsRemaining() != null) {
             long reserved = reservedSessions(clientPackageId);
@@ -343,6 +349,13 @@ public class ClientPackageServiceImpl implements ClientPackageService {
         return clientMembershipRepository.findByClientIdAndGymId(clientId, gymId).stream()
                 .anyMatch(m -> m.getPaymentConfirmationStatus() != PaymentConfirmationStatus.REJECTED
                         && m.getExpiresAt().isAfter(now));
+    }
+
+    /** The refusal for a session dated on or after the package's expiry date. */
+    public static String packageEndsBefore(ClientPackage cp) {
+        return "This package expires on " + cp.getExpiresAt().toLocalDate()
+                .format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))
+                + ", so it can't be used for a session on that day or later.";
     }
 
     private boolean isStillUsable(ClientPackage p) {

@@ -1,5 +1,6 @@
 package com.example.fitlink.reschedule.service;
 
+import com.example.fitlink.pkg.service.ClientPackageServiceImpl;
 import jakarta.validation.Valid;
 import com.example.fitlink.booking.model.AvailabilitySlot;
 import com.example.fitlink.booking.model.Booking;
@@ -116,6 +117,12 @@ class RescheduleServiceImpl {
         // unless the session is drawn from a package, which carries on.
         com.example.fitlink.common.util.SuspensionGate.requireSellable(proposedSlot,
                 booking.getClientPackage() != null);
+        // A package session may not move onto or past the package's expiry date
+        // (owner rule 2026-10-12) — the same date rule booking applies.
+        if (booking.getClientPackage() != null
+                && !booking.getClientPackage().coversSessionOn(proposedSlot.getSlotDate())) {
+            throw new ConflictException(ClientPackageServiceImpl.packageEndsBefore(booking.getClientPackage()));
+        }
 
         // Saving the request is what reserves the seat — a pending proposal
         // counts toward the slot's capacity, so nobody else can take the last

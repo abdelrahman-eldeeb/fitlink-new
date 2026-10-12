@@ -16,6 +16,68 @@ updated **2026-10-05** — **start at the START HERE block, then §0.00000000000
 
 ## ▶ START HERE — state at 2026-10-05 (read this block, then only what your task needs)
 
+**▶▶▶▶▶▶▶▶ NEWEST (2026-10-12) — no package credit on or after the package's expiry date (owner rule).
+BACKEND + FRONTEND, UNCOMMITTED.** 0 specialists (tightening an entitlement rule; no new access).
+- Found while checking "package credit missing from Explore": not an Explore bug — booking #24 was an ONLINE slot
+  and the package is IN_PERSON-only (rule unchanged). But the server only checked expiry against *now*, so a
+  package expiring 19 Oct 00:00 could pay for a 19 Oct session. Owner: "cannot use package credits on date that
+  package expires".
+- `ClientPackage.coversSessionOn(LocalDate)` = no expiry, or session date before the expiry DATE (expiry is
+  midnight opening that date; compared by date so any time of day closes the whole date). Enforced in
+  `ClientPackageServiceImpl.requireValidCredit` (new `sessionDate` arg; BookingServiceImpl passes the slot date)
+  and in `RescheduleServiceImpl.propose` for package bookings (both roles). Message from
+  `ClientPackageServiceImpl.packageEndsBefore`. Scan/walk-in paths already check against now (same day).
+- Frontend: `lib/packageDelivery.coversSessionDate`; ConfirmBooking drops such packages and shows
+  `client.confirmBooking.packageEndsBefore` (EN+AR, Arabic by Claude) instead of silently hiding the option.
+- Tests: `it/PackageExpiryDateIT` (6: expiry date refused + nothing booked, day before allowed, later refused,
+  mid-day expiry closes the date, no expiry, reschedule onto expiry refused / earlier allowed). Fixture package
+  (`Fixtures.coachPackage`) and `PackageDeliveryIT`'s own package now last 60 days — both were 30 days against
+  fixture slots on day 30, i.e. exactly the expiry date. Targeted run green: PackageExpiry, PackageDelivery,
+  PackageSessionReservation, SuspendedPackageWorkCarriesOn, BookingLifecycle, BookingPrice, DebtBlocksWhatIsPaidFor,
+  PackageMessaging. Full `./mvnw -o -Pit clean verify` before push: BUILD SUCCESS, 682 IT, 0 failures. Frontend tsc, 105 tests (+3), i18n, call surface unchanged.
+  Checked in a harness as the owner's client (temp session row, deleted): Oct 19 in-person slot → no Package
+  option + the note. Local DB: 0 confirmed bookings already violate the rule. **Restart the backend.**
+
+**▶▶▶▶▶▶▶ NEWEST (2026-10-11) — FitLink AI companion + chat, phase 1 (FRONTEND ONLY, UNCOMMITTED).** Owner brief
+"FitLink AI: persistent floating avatar + expandable chatbox" + a draft screenshot (greeting bubble shows only when
+the app opens). 0 specialists (no API/auth/data change; call surface unchanged). **No AI is connected**: every
+message gets the honest `ai.notConnected` notice; no request is made.
+- `components/ai/FitLinkMascot.tsx`: layered SVG robot (white body, teal headphones/leaf, navy visor, FL tile, a
+  dumbbell in each hand), moods idle / happy (tap: squash-hop + wave + smile) / chat / thinking (only while a real
+  handler is pending) / listening (reserved for voice) / settle. Animations `.fl-ai-*` in index.css; reduced motion
+  stops every loop (expressions still change). No image asset exists: replace the art by swapping this component.
+- `components/ai/FitLinkAI.tsx`: mounted in Client/Coach/Gym layouts, renders only on the signed-in role's own home
+  (`lib/ai/entities.showsCompanion`, role from `useAuth`, never from the caller). Absolute inside `.app-shell`
+  (fixed while `.app-scroll` scrolls, stays in the 430 px column, no layout space), bottom = `GLASS_NAV_TOP` (new
+  exports in BottomNav, the bar now uses them too) + 4 px, z-40. Greeting once per launch (module flag), hides
+  after 6 s, on scroll, or on open. Tap → 280 ms reaction → chat; repeated taps open one panel.
+- `components/ai/FitLinkAIChat.tsx`: one panel for all roles, on the shared `Dialog` (focus trap, Escape =
+  minimize). Compact = side panel from the right over a dimmed page (inside the shell, also on desktop); Full
+  screen = whole shell. Minimize keeps the unsent text, Close clears only it, "Start over" clears the conversation.
+  Welcome + 5 suggestions per entity (`ai.<entity>.*`), status line "AI isn't connected yet" (never a fake
+  online), Enter sends with a mouse / new line on touch, Shift+Enter new line, visualViewport keyboard inset,
+  renderers ready for actions / recommendations / workout-plan / confirm parts.
+- `lib/ai/conversation.ts` (in-memory store keyed `userId:entity`, no localStorage; `setConversationHandler` is the
+  one seam for real AI), `lib/ai/capabilities.ts` (registry of the 14 planned capabilities, all `planned`, none
+  operational; `isOperational` = connected + execute), `lib/ai/context.ts` (entity/route/screen only — a hint,
+  never authorization).
+- Verified: tsc, build, **102 tests** (+14 `tests/ai`), i18n check, call surface unchanged. Walked in a `zz-ai`
+  harness (deleted, launch.json reverted): client EN light 375 px (position 4 px above the bar, greeting, tap →
+  one panel, empty refused, suggestion + placeholder, full screen 375×812, minimize keeps draft, close clears it,
+  Escape, page scroll kept at 400), coach AR dark (RTL, coach chips), gym EN at 1024 px (gym chips, Enter sends,
+  panel inside the shell, focus back to the companion, idle loops running, reduced-motion rule present).
+- Notes: in RTL the companion stays bottom-right as briefed, where right-aligned section headings sit; new Arabic
+  strings are Claude's; the mascot's soft shading is the one gradient in the app (character art, not UI).
+
+**▶▶▶▶▶▶ 2026-10-11 — 360° tour blank on the phone: R2 CORS, fixed (config only, no code).** Phones load screens
+from `https://app-dev.fitlinkapp.org` (since 2026-10-07); PSV fetches panoramas by XHR (WebGL needs CORS), and
+the `fitlink-dev-public` bucket's CORS allowed only localhost:5173 / 127.0.0.1:5173 / capacitor://localhost.
+Added `https://app-dev.fitlinkapp.org` (`npx wrangler r2 bucket cors set fitlink-dev-public --file …`, rule
+otherwise unchanged); verified by curl + a browser fetch from that origin (type `cors`, 200). Panoramas are
+served `immutable, max-age=1y` with no `Vary: Origin`, so a phone that cached the blocked copy may need the
+app force-quit or reinstalled. **Any new origin that shows the tour (prod web domain, prod app) must be added
+to the prod public bucket's CORS too.**
+
 **▶▶▶▶▶ PUSHED 2026-10-11: backend `6f2b635`, frontend `3dff4f5`** — phase_cf (My Runs) + phase_cg (My Health) below.
 Frontend iOS "remote screens" work (capacitor.config.ts, wrangler.jsonc, package.json/lock, docs/IOS.md, pbxproj,
 public/offline.html, .env.example, .gitignore, vite.config.ts) is still UNCOMMITTED, deliberately left out.

@@ -170,7 +170,7 @@ public class BookingServiceImpl implements BookingService {
         ClientPackage clientPackage = null;
         if (request.clientPackageId() != null) {
             clientPackage = clientPackageService.requireValidCredit(
-                    request.clientPackageId(), clientId, isOnline(sessionType), coachId);
+                    request.clientPackageId(), clientId, isOnline(sessionType), coachId, slot.getSlotDate());
         }
 
         // ── The price is the server's to decide, not the caller's ────────────

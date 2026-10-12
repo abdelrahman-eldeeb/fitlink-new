@@ -36,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
@@ -372,7 +373,7 @@ class PackageSessionReservationIT extends IntegrationTestBase {
             Long pkg = sessionPackage(1);
             issueCode(booking(pkg, BookingStatus.CONFIRMED));
 
-            assertThatThrownBy(() -> clientPackageService.requireValidCredit(pkg, clientId, false, coachId))
+            assertThatThrownBy(() -> clientPackageService.requireValidCredit(pkg, clientId, false, coachId, LocalDate.now().plusDays(1)))
                     .isInstanceOf(ConflictException.class)
                     .hasMessageContaining("No sessions remaining");
         }

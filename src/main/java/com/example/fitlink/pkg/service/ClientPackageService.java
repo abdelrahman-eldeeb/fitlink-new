@@ -1,5 +1,7 @@
 package com.example.fitlink.pkg.service;
 
+import java.time.LocalDate;
+
 import com.example.fitlink.booking.model.Booking;
 import com.example.fitlink.pkg.dto.PackageDtos.ClientPackageResponse;
 import com.example.fitlink.pkg.dto.PackageDtos.CoachPackageClientResponse;
@@ -19,9 +21,10 @@ public interface ClientPackageService {
      *  expired/out of sessions, or if the package's online/in-person scope doesn't match
      *  the session being booked. */
     /** Validates the package can fund a session with this specific coach, for
-     *  the client who owns it — anyone else's package is "not found". */
+     *  the client who owns it — anyone else's package is "not found" — on
+     *  {@code sessionDate}, which must be before the package's expiry date. */
     ClientPackage requireValidCredit(Long clientPackageId, Long clientProfileId,
-                                     boolean sessionIsOnline, Long coachProfileId);
+                                     boolean sessionIsOnline, Long coachProfileId, LocalDate sessionDate);
 
     /** US-21/US-16b — decrements sessionsRemaining; no-op for TIME_BASED packages. Called
      *  when a scanned session is completed ({@link #takeSessionForCompletedBooking}), when
