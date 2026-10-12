@@ -12,7 +12,9 @@
     "call-surface": "node tools/extract-call-surface.mjs ../IdeaProjects/fitlink/src/test/resources/frontend-call-surface.json",
     "cap:sync": "cap sync ios",
     "ios:build": "npm run build:ios && cap sync ios",
-    "ios:open": "cap open ios"
+    "ios:open": "cap open ios",
+    "ios:publish": "tsc && vite build --mode ios --outDir dist-remote --emptyOutDir && wrangler deploy",
+    "ios:serve": "vite preview --mode ios --outDir dist-remote --host 127.0.0.1 --port 4180 --strictPort"
   },
   "dependencies": {
     "@capacitor/core": "^8.5.2",
@@ -43,6 +45,7 @@
     "postcss": "^8.4.39",
     "tailwindcss": "^3.4.4",
     "typescript": "^5.5.3",
-    "vite": "^5.3.4"
+    "vite": "^5.3.4",
+    "wrangler": "^4.149.0"
   }
 }

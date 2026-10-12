@@ -1,0 +1,47 @@
+<!doctype html>
+<!--
+  Shown by the iOS app, when it loads its screens from the development server
+  (CAP_SERVER_URL, capacitor.config.ts), if the page can't be fetched at all:
+  in practice, when the phone has no internet. When the phone is online but the
+  Mac isn't serving, Cloudflare answers instead with its own error page, which
+  iOS displays rather than this one. Ships inside the app, so it needs nothing
+  from the network.
+  Plain HTML on purpose: no React, no API, nothing that could also be down.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>FitLink</title>
+    <style>
+      :root { color-scheme: light dark; --bg: #FFFFFF; --ink: #0F172A; --muted: #475569; --line: #E2E8F0; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #0B1220; --ink: #F1F5F9; --muted: #94A3B8; --line: #1E293B; } }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+        font: 16px/1.5 -apple-system, system-ui, sans-serif;
+        display: flex; align-items: center; justify-content: center;
+        padding: calc(env(safe-area-inset-top) + 24px) 24px calc(env(safe-area-inset-bottom) + 24px);
+      }
+      main { width: 100%; max-width: 360px; text-align: center; }
+      img { width: 64px; height: 64px; border-radius: 15px; }
+      h1 { font-size: 20px; margin: 20px 0 8px; }
+      p { margin: 0; color: var(--muted); }
+      section + section { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line); }
+      [dir="rtl"] { font-family: -apple-system, "Geeza Pro", system-ui, sans-serif; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="img/logo-tile.png" alt="FitLink" />
+      <section>
+        <h1>FitLink can't load right now</h1>
+        <p>Check that your phone is connected to the internet, then close FitLink and open it again.</p>
+      </section>
+      <section dir="rtl" lang="ar">
+        <h1>تعذّر تحميل FitLink الآن</h1>
+        <p>تأكّد من اتصال هاتفك بالإنترنت، ثم أغلق FitLink وافتحه مرة أخرى.</p>
+      </section>
+    </main>
+  </body>
+</html>

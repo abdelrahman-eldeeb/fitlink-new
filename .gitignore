@@ -10,6 +10,10 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+# What `npm run ios:serve` serves to the iOS app (docs/IOS.md). Built, not source.
+dist-remote
+# Wrangler's local state (ios:publish deploys with it).
+.wrangler
 *.local
 
 # Environment files. *.local above already covers .env.local and

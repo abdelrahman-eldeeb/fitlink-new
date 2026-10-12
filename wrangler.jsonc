@@ -1,0 +1,18 @@
+// The iOS app's screens, hosted on Cloudflare (Workers static assets) so they
+// load even when the Mac is asleep or off. Development only: the app loads
+// them when CAP_SERVER_URL is set (capacitor.config.ts, docs/IOS.md).
+// `npm run ios:publish` builds dist-remote/ and deploys it here.
+// Static files only: no Worker code, nothing server-side, no secrets.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "fitlink-app-dev",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "./dist-remote",
+    // Deep links like /client/home get index.html, as React Router expects.
+    "not_found_handling": "single-page-application"
+  },
+  "routes": [
+    { "pattern": "app-dev.fitlinkapp.org", "custom_domain": true }
+  ]
+}

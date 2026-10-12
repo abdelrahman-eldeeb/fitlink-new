@@ -41,6 +41,8 @@ any other way without one refuses every request with a message saying so
 npm run ios:build      # tsc + vite build --mode ios + cap sync ios
 npm run ios:open       # open ios/App/App.xcodeproj in Xcode
 npm run cap:sync       # re-copy dist/ into the iOS project only
+npm run ios:publish    # build what phones load remotely (dist-remote/)
+npm run ios:serve      # serve it on :4180 for the tunnel
 ```
 
 `npm run dev` and `npm run build` are unchanged.
@@ -68,6 +70,59 @@ is the **target**, not an origin, so it needs no CORS entry.
 For production, `capacitor://localhost` has to go into
 `fitlink.security.cors.allowed-origins`, but `ProductionSafetyCheck` currently
 rejects any non-https origin. Decide that when there is a production app.
+
+## Updating phones without Xcode (development only)
+
+Installed phones can load their screens from the Mac instead of from the copy
+inside the app, so a frontend change reaches every phone the next time FitLink
+opens: no cable, no Xcode, any distance.
+
+```
+iPhone app ──HTTPS──▶ app-dev.fitlinkapp.org ──tunnel──▶ npm run ios:serve (:4180, dist-remote/)
+   └──── API calls ──▶ api-dev.fitlinkapp.org ──tunnel──▶ Spring :8080
+```
+
+| Piece | Where |
+|---|---|
+| `CAP_SERVER_URL=https://app-dev.fitlinkapp.org` | `.env.ios.local`, read by `capacitor.config.ts` at `cap sync` |
+| `app-dev.fitlinkapp.org` → `localhost:4180` | `~/.cloudflared/config.yml`; Host presented as `localhost` because Vite's preview refuses unknown hosts |
+| CORS origin `https://app-dev.fitlinkapp.org` | backend `application-local.properties` (gitignored) |
+| Offline page | `public/offline.html`, bundled, shown only when the phone has no internet |
+
+**Every session**, on the Mac: Postgres, the backend, then
+
+```bash
+cloudflared tunnel run fitlink-dev
+```
+```bash
+cd /Users/deeebb/fitlink--frontend && npm run ios:serve
+```
+
+**After a frontend change:**
+
+```bash
+cd /Users/deeebb/fitlink--frontend && npm run ios:publish
+```
+
+Phones get it the next time FitLink is closed and reopened. HTML is served
+`no-cache`; scripts have new names every build, so Cloudflare's 4-hour cache on
+them never serves an old one.
+
+**Still needs a reinstall (`npm run ios:build`, then Run in Xcode):** a new or
+changed Capacitor plugin, `Info.plist`, entitlements, the icon, or a change to
+`CAP_SERVER_URL` itself. A free Apple ID's 7-day expiry also still applies.
+
+**What users see when it can't load:**
+- **Phone offline:** the bundled offline page.
+- **Mac asleep, or `ios:serve` or the tunnel stopped:** Cloudflare's own error page, because Cloudflare still answers.
+- **Backend stopped:** the app loads, but every request fails.
+
+**Switching changes the app's storage origin** (from `capacitor://localhost` to
+`https://app-dev.fitlinkapp.org`), so everyone signs in once more after the
+first install with it, and Health & Steps has to be connected again.
+
+**Turning it off:** delete `CAP_SERVER_URL` from `.env.ios.local`, run
+`npm run ios:build`, and Run in Xcode. Never ship an App Store build with it.
 
 ## Regenerating the icon and launch screen
 
