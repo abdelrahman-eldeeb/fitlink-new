@@ -16,8 +16,35 @@ updated **2026-10-05** — **start at the START HERE block, then §0.00000000000
 
 ## ▶ START HERE — state at 2026-10-05 (read this block, then only what your task needs)
 
-**▶▶▶▶▶▶▶▶ NEWEST (2026-10-12) — no package credit on or after the package's expiry date (owner rule).
-BACKEND + FRONTEND, UNCOMMITTED.** 0 specialists (tightening an entitlement rule; no new access).
+**▶▶▶▶▶▶▶▶▶ NEWEST (2026-10-13) — FitLink AI showcase: the 14 planned features as interactive previews.
+FRONTEND ONLY, pushed 2026-10-16.** Owner brief "frontend-first implementation of 14 upcoming features" for gym/partner
+pitches. 0 specialists (no API, auth, data or business-rule change; call surface unchanged). Production AI deferred.
+- Entry: existing chat → "Explore FitLink AI" row (empty chat) or the grid icon in the header → overview → directory
+  (viewer's category first, all three reachable) → preview. "Present" = presentation mode: full screen, Previous/Next
+  across all 14, wide previews (vault, cross-pass, forecast, floor) open full screen, "Exit presentation" back to chat.
+- Code: `src/lib/ai/showcase/` (registry: same ids as `capabilities.ts`, all still `planned`; in-memory store with
+  per-preview state + Reset; one pure, deterministic module per feature with typed contracts and a `demo…Source`
+  the screen talks to: replace the source to go live), `src/components/ai/showcase/` (Showcase shell, kit, 14 screens
+  in `features/`). Chat/companion edits: header + entry row, `showcase.useOwner` beside `conversation.useOwner`.
+- **Bilingual EN/AR + RTL (owner asked the same day).** Screen labels: `aiShowcase.*` in translation.json (791 keys
+  each). Demo content and rule-written sentences: `{ en, ar }` values (`lib/ai/showcase/text.ts`) inside the demo
+  sources, picked by the app language; rules return codes/numbers where wording varies. Charts and the floor map
+  stay left-to-right; meters, lists and arrows mirror. Voice to plan reads **Arabic notes too** (own patterns,
+  diacritics and Arabic digits handled); style drafts compose in the app language. All Arabic is Claude's: get a
+  native read before showing Arabic-speaking partners. Every number is demo data, labelled (Demo data /
+  Simulated / Planned integration); no screen claims real analysis, accuracy, savings or a connected integration.
+- Verified: tsc, build, **147 tests** (42 in `tests/ai/showcase.test.ts`: registry↔capabilities, store, every rule
+  module, every demo text has EN+AR, Arabic notes read the same as English, Arabic drafts), i18n check (only the pre-existing moreSessions plurals), call surface unchanged. Walked in a `zz-ai`
+  harness with every `/api` call refused (deleted, launch.json reverted): all 14 open; full flows scripted for each
+  (swap/compare/undo, rest plan, vault compare + simulated factor, vibe ranking, cross-pass maths, partner invite,
+  voice transcript → review → apply, engagement send/review, video seek/notes/approve, style traits change draft,
+  forecast scenarios/compare, equipment usage/issue/service/manual, pricing arithmetic, floor periods/zones);
+  0 API calls from the previews; presentation 1→14; EN light 375 px, AR dark gym; page scroll kept on close.
+  After the Arabic pass, all 14 opened and driven by script in AR light (client) and EN dark (coach): no raw keys,
+  no `{{…}}`, no English left in Arabic and no Arabic in English.
+
+**▶▶▶▶▶▶▶▶ 2026-10-12 — no package credit on or after the package's expiry date (owner rule).
+BACKEND + FRONTEND, pushed 2026-10-12 (0f5bbfd / 70b19db).** 0 specialists (tightening an entitlement rule; no new access).
 - Found while checking "package credit missing from Explore": not an Explore bug — booking #24 was an ONLINE slot
   and the package is IN_PERSON-only (rule unchanged). But the server only checked expiry against *now*, so a
   package expiring 19 Oct 00:00 could pay for a 19 Oct session. Owner: "cannot use package credits on date that
@@ -38,7 +65,7 @@ BACKEND + FRONTEND, UNCOMMITTED.** 0 specialists (tightening an entitlement rule
   Checked in a harness as the owner's client (temp session row, deleted): Oct 19 in-person slot → no Package
   option + the note. Local DB: 0 confirmed bookings already violate the rule. **Restart the backend.**
 
-**▶▶▶▶▶▶▶ NEWEST (2026-10-11) — FitLink AI companion + chat, phase 1 (FRONTEND ONLY, UNCOMMITTED).** Owner brief
+**▶▶▶▶▶▶▶ NEWEST (2026-10-11) — FitLink AI companion + chat, phase 1 (FRONTEND ONLY, pushed 2026-10-12 in 70b19db).** Owner brief
 "FitLink AI: persistent floating avatar + expandable chatbox" + a draft screenshot (greeting bubble shows only when
 the app opens). 0 specialists (no API/auth/data change; call surface unchanged). **No AI is connected**: every
 message gets the honest `ai.notConnected` notice; no request is made.
