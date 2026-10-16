@@ -1,0 +1,396 @@
+<!doctype html>
+<!--
+  FitLink Gym & Coach Partnership Handbook: editable source.
+  Render to PDF: see docs/handbook/README.md. A4, one <section class="page"> per printed page.
+  Availability labels must follow the evidence rules in README.md; update them as features ship.
+  House style (UI_VIBECODE_AUDIT.md): IBM Plex Sans, no decorative gradients, no emoji, no em dashes, sentence case.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>FitLink Gym &amp; Coach Partnership Handbook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --ink: #0F172A; --ink-700: #334155; --muted: #64748B; --line: #E2E8F0; --page: #F1F5F9;
+    --teal: #007378; --teal-strong: #005558; --cyan: #00C4CC; --tint: #E0FAFA; --dark: #0B2A2E;
+  }
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: 'IBM Plex Sans', system-ui, sans-serif; color: var(--ink); font-size: 10pt; line-height: 1.5;
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff; }
+  .page { width: 210mm; height: 297mm; position: relative; overflow: hidden; padding: 20mm 20mm 22mm; page-break-after: always; break-after: page; }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+  .folio { position: absolute; left: 20mm; right: 20mm; bottom: 10mm; display: flex; justify-content: space-between;
+           font-size: 7.5pt; color: var(--muted); border-top: 0.3mm solid var(--line); padding-top: 3mm; }
+  .kicker { font-size: 8pt; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--teal); margin: 0 0 3mm; }
+  h1 { font-size: 26pt; line-height: 1.12; letter-spacing: -0.01em; margin: 0 0 5mm; font-weight: 700; }
+  h2 { font-size: 13pt; margin: 0 0 2mm; font-weight: 600; }
+  h3 { font-size: 10.5pt; margin: 0 0 1mm; font-weight: 600; }
+  p { margin: 0 0 3mm; }
+  .lead { font-size: 11.5pt; line-height: 1.55; color: var(--ink-700); max-width: 150mm; }
+  .muted { color: var(--muted); }
+  .small { font-size: 8.5pt; }
+  .rule { border: 0; border-top: 0.3mm solid var(--line); margin: 6mm 0; }
+
+  /* Availability labels */
+  .tag { display: inline-block; font-size: 7pt; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+         padding: 0.6mm 2mm; border-radius: 1mm; border: 0.25mm solid currentColor; white-space: nowrap; vertical-align: 1px; }
+  .t-av { color: #fff; background: var(--teal); border-color: var(--teal); }
+  .t-pa { color: var(--teal); }
+  .t-pr { color: #1E3A8A; }
+  .t-dev { color: #92400E; }
+  .t-pl { color: var(--muted); }
+
+  /* Feature rows */
+  .features { display: grid; grid-template-columns: 1fr; }
+  .feature { padding: 2.3mm 0; border-top: 0.3mm solid var(--line); }
+  .feature:first-child { border-top: 0; padding-top: 0; }
+  .feature .head { display: flex; justify-content: space-between; align-items: baseline; gap: 4mm; }
+  .feature p { margin: 0.6mm 0 0; color: var(--ink-700); font-size: 9pt; line-height: 1.45; }
+  .feature .why { color: var(--muted); font-size: 8.5pt; margin-top: 0.4mm; }
+  .feature .why b { color: var(--ink-700); font-weight: 600; }
+
+  /* Two-column layouts with phone screenshots */
+  .split { display: grid; grid-template-columns: 1fr 47mm; gap: 8mm; align-items: start; }
+  .split.wide-shot { grid-template-columns: 1fr 58mm; }
+  .phones { display: grid; gap: 4mm; }
+  figure { margin: 0; }
+  figure img.phone { width: 100%; display: block; border: 0.3mm solid var(--line); border-radius: 5mm;
+                     aspect-ratio: 390 / 700; object-fit: cover; object-position: top; }
+  figure img.phone.full { aspect-ratio: auto; }
+  .phone-row figure img.phone { aspect-ratio: 390 / 640; }
+  figcaption { font-size: 7.5pt; color: var(--muted); margin-top: 1.6mm; line-height: 1.35; }
+  .phone-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; }
+
+  /* Cover */
+  .cover { padding: 0; display: grid; grid-template-columns: 1fr 88mm; }
+  .cover .text { padding: 24mm 14mm 20mm 20mm; display: flex; flex-direction: column; }
+  .cover .photo { background: var(--dark) url('assets/login-bg.jpg') center / cover no-repeat; position: relative; }
+  .cover .photo::after { content: ''; position: absolute; inset: 0; background: rgba(11, 42, 46, 0.18); }
+  .cover .logo { width: 16mm; height: 16mm; border-radius: 3.8mm; display: block; }
+  .cover .word { font-size: 40pt; font-weight: 700; letter-spacing: 0.06em; margin: 22mm 0 2mm; line-height: 1; }
+  .cover .tagline { font-size: 14pt; color: var(--teal); font-weight: 500; margin: 0 0 16mm; }
+  .cover .title { font-size: 19pt; font-weight: 600; line-height: 1.2; margin: 0 0 5mm; }
+  .cover .intro { font-size: 10.5pt; color: var(--ink-700); max-width: 92mm; }
+  .cover .foot { margin-top: auto; font-size: 8pt; color: var(--muted); border-top: 0.3mm solid var(--line); padding-top: 3mm; }
+
+  /* Ecosystem diagram */
+  .eco { margin: 4mm 0 2mm; }
+  .roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7mm; margin-top: 5mm; }
+  .role h3 { color: var(--teal); }
+  .role p { font-size: 9.2pt; color: var(--ink-700); }
+
+  /* AI concepts */
+  .concepts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm; margin-top: 3mm; }
+  .concepts h3 { font-size: 9pt; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 2mm; }
+  .concepts ul { margin: 0; padding: 0; list-style: none; }
+  .concepts li { font-size: 8.8pt; padding: 1.6mm 0; border-top: 0.3mm solid var(--line); color: var(--ink-700); }
+  .concepts li b { color: var(--ink); font-weight: 600; display: block; }
+
+  /* Integrations table and summary table */
+  table { width: 100%; border-collapse: collapse; font-size: 8.8pt; }
+  th { text-align: left; font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600;
+       padding: 0 3mm 2mm 0; border-bottom: 0.4mm solid var(--ink); }
+  td { padding: 2.1mm 3mm 2.1mm 0; border-bottom: 0.3mm solid var(--line); vertical-align: top; color: var(--ink-700); }
+  td:first-child { color: var(--ink); font-weight: 600; }
+  td:last-child, th:last-child { padding-right: 0; white-space: nowrap; }
+
+  /* Why partner */
+  .themes { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10mm; }
+  .theme { padding: 3mm 0; border-top: 0.3mm solid var(--line); }
+  .theme .n { font-size: 8pt; font-weight: 700; color: var(--teal); letter-spacing: 0.08em; }
+  .theme p { font-size: 9.2pt; color: var(--ink-700); margin: 1mm 0 0; }
+
+  /* Steps */
+  .steps { counter-reset: s; margin: 3mm 0 0; padding: 0; list-style: none; }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 9mm 1fr; padding: 1.3mm 0; border-top: 0.3mm solid var(--line); font-size: 9.2pt; color: var(--ink-700); }
+  .steps li::before { content: counter(s); font-weight: 700; color: var(--teal); font-size: 11pt; line-height: 1.3; }
+  .steps li b { color: var(--ink); }
+  .where { font-size: 7pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-left: 1.5mm; white-space: nowrap; }
+
+  .note { background: var(--page); padding: 3mm 4mm; border-radius: 2mm; font-size: 8pt; line-height: 1.45; color: var(--ink-700); }
+  table.compact td { padding-top: 1.1mm; padding-bottom: 1.1mm; font-size: 8.5pt; }
+  .note b { color: var(--ink); }
+
+  /* Closing */
+  .closing { background: var(--dark); color: #fff; display: flex; flex-direction: column; padding: 30mm 22mm 20mm; }
+  .closing h1 { color: #fff; font-size: 30pt; max-width: 150mm; }
+  .closing .lead { color: rgba(255,255,255,0.82); }
+  .closing .logo { width: 18mm; height: 18mm; border-radius: 4.2mm; }
+  .contact { margin-top: auto; display: grid; grid-template-columns: 30mm 1fr; gap: 2.5mm 6mm; font-size: 10pt; border-top: 0.3mm solid rgba(255,255,255,0.25); padding-top: 6mm; }
+  .contact .k { color: rgba(255,255,255,0.6); font-size: 8pt; text-transform: uppercase; letter-spacing: 0.08em; padding-top: 0.6mm; }
+  .placeholder { color: #7FE3E8; }
+</style>
+</head>
+<body>
+
+<!-- 1 · COVER -->
+<section class="page cover">
+  <div class="text">
+    <img class="logo" src="assets/logo-tile.png" alt="FitLink" />
+    <div class="word">FITLINK</div>
+    <p class="tagline">Connecting gyms, coaches, and clients.</p>
+    <p class="title">Gym &amp; Coach<br />Partnership Handbook</p>
+    <p class="intro">FitLink brings fitness services, coaching and the client experience together in one connected platform, so that people can find the right gym and the right coach, and gyms and coaches can present, sell and run what they offer in one place.</p>
+    <div class="foot">Alexandria, Egypt · Edition 1, October 2026 · Describes FitLink as it stands in its current pre-launch version.</div>
+  </div>
+  <div class="photo" role="img" aria-label="A coach leading a group class"></div>
+</section>
+
+<!-- 2 · WHAT IS FITLINK + ECOSYSTEM -->
+<section class="page">
+  <p class="kicker">01 · The idea</p>
+  <h1>What is FitLink?</h1>
+  <p class="lead">Fitness today is spread across many places. A gym has its own front desk and social media, a personal trainer keeps a schedule on WhatsApp, and a client moves between them with no single place to see what is available, book it and keep track of it.</p>
+  <p class="lead">For clients, that makes it hard to discover a good gym or the right coach nearby, compare what each offers, and stay organised once they start. For gyms and coaches, it means their facilities, expertise and services are often only visible to people who already know them.</p>
+  <p class="lead">FitLink is one platform where these parties meet. Gyms and coaches present their services in a structured, professional way. Clients discover them, book sessions and classes, buy packages and memberships, and follow their progress, all in English or Arabic.</p>
+
+  <hr class="rule" />
+  <p class="kicker">02 · The ecosystem</p>
+  <h2>Three groups, one connected platform</h2>
+  <svg class="eco" viewBox="0 0 680 230" width="100%" role="img" aria-label="Gyms, coaches and clients connected through FitLink">
+    <g font-family="IBM Plex Sans, sans-serif">
+      <line x1="340" y1="115" x2="110" y2="55" stroke="#B3F2F4" stroke-width="2" />
+      <line x1="340" y1="115" x2="570" y2="55" stroke="#B3F2F4" stroke-width="2" />
+      <line x1="340" y1="115" x2="340" y2="200" stroke="#B3F2F4" stroke-width="2" />
+      <rect x="265" y="88" width="150" height="54" rx="10" fill="#007378" />
+      <text x="340" y="113" text-anchor="middle" fill="#fff" font-size="17" font-weight="700" letter-spacing="2">FITLINK</text>
+      <text x="340" y="131" text-anchor="middle" fill="#B3F2F4" font-size="10.5">discovery · booking · progress</text>
+      <rect x="20" y="28" width="180" height="54" rx="10" fill="#fff" stroke="#0F172A" stroke-width="1.5" />
+      <text x="110" y="52" text-anchor="middle" fill="#0F172A" font-size="15" font-weight="600">Gyms</text>
+      <text x="110" y="70" text-anchor="middle" fill="#64748B" font-size="10.5">facilities, memberships, classes</text>
+      <rect x="480" y="28" width="180" height="54" rx="10" fill="#fff" stroke="#0F172A" stroke-width="1.5" />
+      <text x="570" y="52" text-anchor="middle" fill="#0F172A" font-size="15" font-weight="600">Coaches</text>
+      <text x="570" y="70" text-anchor="middle" fill="#64748B" font-size="10.5">sessions, packages, plans</text>
+      <rect x="250" y="172" width="180" height="54" rx="10" fill="#fff" stroke="#0F172A" stroke-width="1.5" />
+      <text x="340" y="196" text-anchor="middle" fill="#0F172A" font-size="15" font-weight="600">Clients</text>
+      <text x="340" y="214" text-anchor="middle" fill="#64748B" font-size="10.5">discover, book, follow progress</text>
+      <line x1="200" y1="55" x2="480" y2="55" stroke="#0F172A" stroke-width="1" stroke-dasharray="4 4" />
+      <text x="340" y="47" text-anchor="middle" fill="#64748B" font-size="10">gyms hire coaches · coaches teach at gyms</text>
+    </g>
+  </svg>
+  <div class="roles">
+    <div class="role"><h3>Gyms</h3><p>Present the facility with photos, location, a virtual tour, memberships and a class timetable. Hire coaches, check members in, and follow revenue and attendance.</p></div>
+    <div class="role"><h3>Coaches</h3><p>Build a verified professional profile, publish availability and packages, take bookings in person or online, and deliver workout and diet plans to clients.</p></div>
+    <div class="role"><h3>Clients</h3><p>Find gyms and coaches near them, book sessions and classes, buy packages and memberships, and keep their plans, passes and progress in one app.</p></div>
+  </div>
+  <div class="folio"><span>FitLink · Gym &amp; Coach Partnership Handbook</span><span>2</span></div>
+</section>
+
+<!-- 3 · FEATURES FOR GYMS -->
+<section class="page">
+  <p class="kicker">03 · For gyms</p>
+  <h1>Features for gyms</h1>
+  <div class="split">
+    <div class="features">
+      <div class="feature"><div class="head"><h3>Gym profile and discovery</h3><span class="tag t-av">Available</span></div>
+        <p>A public page with cover photo, description, address, map location, ratings and reviews. Clients find it in search, on the map and in "near me" results.</p>
+        <p class="why"><b>Why it matters:</b> people searching nearby can see the gym, its reputation and its offer before they visit.</p></div>
+      <div class="feature"><div class="head"><h3>360° virtual tour</h3><span class="tag t-av">Available</span></div>
+        <p>A walk-through of the gym's areas that clients open from the gym page. Tours are produced and published by the FitLink team; the gym previews its tour before it goes live.</p>
+        <p class="why"><b>Why it matters:</b> a first visit feels familiar, which helps people who hesitate to walk into a new gym.</p></div>
+      <div class="feature"><div class="head"><h3>Memberships</h3><span class="tag t-av">Available</span></div>
+        <p>The gym sets its membership plans (duration, price, with or without classes) and clients buy them in the app.</p>
+        <p class="why"><b>Why it matters:</b> plans are visible and purchasable at the moment a client is deciding.</p></div>
+      <div class="feature"><div class="head"><h3>Classes and timetable</h3><span class="tag t-av">Available</span></div>
+        <p>Schedule group classes with a coach, take registrations, run a waitlist when a class is full, and track attendance.</p>
+        <p class="why"><b>Why it matters:</b> one place to fill classes and see which ones members actually come to.</p></div>
+      <div class="feature"><div class="head"><h3>Coach hiring and management</h3><span class="tag t-av">Available</span></div>
+        <p>Post open positions, invite coaches, agree each coach's revenue share and session pricing, and manage the gym's coaching team.</p>
+        <p class="why"><b>Why it matters:</b> the gym can grow its coaching offer and earn from coaching that happens on its floor.</p></div>
+      <div class="feature"><div class="head"><h3>QR check-in</h3><span class="tag t-av">Available</span></div>
+        <p>The gym scans a client's in-app QR pass to admit them, redeem a session or class, and award loyalty points.</p>
+        <p class="why"><b>Why it matters:</b> entries and sessions are confirmed on the spot, with a record for both sides.</p></div>
+      <div class="feature"><div class="head"><h3>Revenue and attendance dashboard</h3><span class="tag t-av">Available</span></div>
+        <p>Revenue by memberships, classes and coaching, class attendance, the most popular classes, and membership renewals.</p>
+        <p class="why"><b>Why it matters:</b> a simple monthly picture of what is selling and who is staying.</p></div>
+    </div>
+    <div class="phones">
+      <figure><img class="phone" src="shots/gym-home.png" alt="Gym home screen" /><figcaption>Gym home: check-in, today's overview, revenue and attendance.</figcaption></figure>
+      <figure><img class="phone" src="shots/gym-detail.png" alt="Gym page as clients see it" /><figcaption>The gym page as clients see it.</figcaption></figure>
+      <p class="small muted" style="margin:0">Screens from the current app, shown with sample content.</p>
+    </div>
+  </div>
+  <div class="folio"><span>FitLink · Gym &amp; Coach Partnership Handbook</span><span>3</span></div>
+</section>
+
+<!-- 4 · FEATURES FOR COACHES -->
+<section class="page">
+  <p class="kicker">04 · For coaches</p>
+  <h1>Features for coaches</h1>
+  <p class="lead" style="margin-bottom:3mm">FitLink works for independent coaches and for coaches attached to a gym. Some features help a coach be found; others help them run their work with existing clients.</p>
+  <div class="split">
+    <div class="features">
+      <p class="kicker" style="margin:0 0 1mm;color:var(--muted)">Presenting your services</p>
+      <div class="feature"><div class="head"><h3>Verified professional profile</h3><span class="tag t-av">Available</span></div>
+        <p>Bio, photo, specialties, training history, portfolio, ratings, and certificates checked by the FitLink team before a coach is listed. Shows the gym a coach works at, or that they are independent and offer online sessions.</p>
+        <p class="why"><b>Why it matters:</b> clients can judge a coach's background before booking; a checked certificate builds trust.</p></div>
+      <div class="feature"><div class="head"><h3>Availability, booking and packages</h3><span class="tag t-av">Available</span></div>
+        <p>Publish open slots, take single sessions in person or online, and sell multi-session packages with a minimum notice time.</p>
+        <p class="why"><b>Why it matters:</b> clients book into real availability, without back-and-forth messages.</p></div>
+      <p class="kicker" style="margin:4mm 0 1mm;color:var(--muted)">Working with clients</p>
+      <div class="feature"><div class="head"><h3>Client list and session plans</h3><span class="tag t-av">Available</span></div>
+        <p>See each client's bookings and history, attach a workout plan to a session, and reuse plan templates.</p>
+        <p class="why"><b>Why it matters:</b> each session builds on the last, and the client has the plan in their pocket.</p></div>
+      <div class="feature"><div class="head"><h3>Diet plans and grocery lists</h3><span class="tag t-av">Available</span></div>
+        <p>Write nutrition plans and shopping lists that clients open in their app.</p></div>
+      <div class="feature"><div class="head"><h3>Messaging with package clients</h3><span class="tag t-av">Available</span></div>
+        <p>A conversation for each active package between coach and client.</p></div>
+      <div class="feature"><div class="head"><h3>Earnings, classes and job offers</h3><span class="tag t-av">Available</span></div>
+        <p>Earnings by sessions, packages and classes; teach a gym's classes; see open gym positions and invitations.</p></div>
+      <div class="feature"><div class="head"><h3>Client health data, shared by the client</h3><span class="tag t-dev">In development</span></div>
+        <p>With the client's permission, a coach will see recovery and activity data from the client's wearable while they train together.</p></div>
+    </div>
+    <div class="phones">
+      <figure><img class="phone" src="shots/coach-home.png" alt="Coach home screen" /><figcaption>Coach home: QR check-in, today's overview, earnings and next sessions.</figcaption></figure>
+      <figure><img class="phone" src="shots/coach-detail.png" alt="Coach profile as clients see it" /><figcaption>A coach profile as clients see it.</figcaption></figure>
+      <p class="small muted" style="margin:0">Screens from the current app, shown with sample content.</p>
+    </div>
+  </div>
+  <div class="folio"><span>FitLink · Gym &amp; Coach Partnership Handbook</span><span>4</span></div>
+</section>
+
+<!-- 5 · CLIENT EXPERIENCE -->
+<section class="page">
+  <p class="kicker">05 · For clients</p>
+  <h1>The client experience</h1>
+  <p class="lead">The client app is where gyms and coaches meet their customers. Every feature below is something a member or prospective member uses to find, buy from and keep training with the gyms and coaches on FitLink.</p>
+  <div class="phone-row" style="margin:4mm 0 5mm">
+    <figure><img class="phone" src="shots/welcome.png" alt="Welcome screen" style="object-position: bottom" /><figcaption>Welcome screen, shown as it is in the app.</figcaption></figure>
+    <figure><img class="phone" src="shots/client-explore.png" alt="Explore screen" /><figcaption>Explore: coaches and gyms near you, top rated, available today. Sample content.</figcaption></figure>
+    <figure><img class="phone" src="shots/client-home.png" alt="Client home screen" /><figcaption>Home: the client's week and next session. Sample content.</figcaption></figure>
+  </div>
+  <table class="compact">
+    <thead><tr><th style="width:42mm">What clients can do</th><th>How it works</th><th>Availability</th></tr></thead>
+    <tbody>
+      <tr><td>Discover gyms and coaches</td><td>Search, filters, a map, "near me", top rated and available today; full gym and coach profiles with reviews and tours.</td><td><span class="tag t-av">Available</span></td></tr>
+      <tr><td>Book and buy</td><td>Book sessions, register for classes or join a waitlist, buy coach packages and gym memberships.</td><td><span class="tag t-pa">Partially available</span></td></tr>
+      <tr><td>Passes and check-in</td><td>A QR pass in the app for gym entry, sessions and classes.</td><td><span class="tag t-av">Available</span></td></tr>
+      <tr><td>Plans from their coach</td><td>Workout plans, diet plans and grocery lists in one place.</td><td><span class="tag t-av">Available</span></td></tr>
+      <tr><td>Loyalty and referrals</td><td>Points earned on check-in, redeemable perks, and invite links with a welcome discount.</td><td><span class="tag t-av">Available</span></td></tr>
+      <tr><td>Progress tracking</td><td>Daily steps from Apple Health, runs from Strava, recovery data from WHOOP.</td><td><span class="tag t-dev">In development</span></td></tr>
+      <tr><td>English and Arabic</td><td>The whole app in both languages, with right-to-left layout in Arabic.</td><td><span class="tag t-av">Available</span></td></tr>
+    </tbody>
+  </table>
+  <p class="small muted" style="margin-top:3mm">Booking and purchases work end to end today; card payments are being connected to a payment provider and currently run in test mode.</p>
+  <p class="small muted">A connected experience gives gyms and coaches more chances to be found, a more organised way to take bookings, and ways to stay in touch with clients between visits. FitLink has not yet measured effects on client numbers or retention.</p>
+  <div class="folio"><span>FitLink · Gym &amp; Coach Partnership Handbook</span><span>5</span></div>
+</section>
+
+<!-- 6 · FITLINK AI + INTEGRATIONS -->
+<section class="page">
+  <p class="kicker">06 · FitLink AI</p>
+  <h1>A smarter fitness experience</h1>
+  <div class="split wide-shot">
+    <div>
+      <p class="lead">FitLink AI is a companion that sits on the home screen of the client, coach and gym apps. The chat interface is built and can be tried today, as an <b>interactive prototype</b>: it greets each role and suggests where to start, but it is <b>not yet connected to an AI service</b> and tells the user so.</p>
+      <p class="lead">The ideas below are <b>feature concepts</b> FitLink plans to build behind this chat. Each can already be <b>previewed inside the chat</b> as an interactive demonstration using sample data, to show the intended experience. The previews do not use real data or AI; each concept needs AI services, data and further development before it can be offered.</p>
+    </div>
+    <figure><img class="phone" src="shots/ai-chat.png" alt="FitLink AI chat" /><figcaption>FitLink AI chat, interactive prototype. It states that AI is not connected yet.</figcaption></figure>
+  </div>
+  <div class="concepts">
+    <div><h3>For gyms · concepts</h3><ul>
+      <li><b>Demand forecasting</b>Busy periods predicted from local events and weather.</li>
+      <li><b>Equipment upkeep</b>When machines are likely to need service or replacement.</li>
+      <li><b>Local pricing view</b>How the gym's prices compare with nearby gyms.</li>
+      <li><b>Floor traffic</b>How members move through and use the space.</li></ul></div>
+    <div><h3>For coaches · concepts</h3><ul>
+      <li><b>Voice-to-plan</b>A spoken note turned into a draft workout plan.</li>
+      <li><b>At-risk clients</b>Early signs that a client may drop off.</li>
+      <li><b>Form review</b>Feedback on a client's exercise video.</li>
+      <li><b>Replies in your style</b>Drafts written the way the coach writes.</li></ul></div>
+    <div><h3>For clients · concepts</h3><ul>
+      <li><b>Equipment swap</b>An alternative exercise, or a quieter gym, when a machine is taken.</li>
+      <li><b>Rest-day guidance</b>A rest day planned around recent training.</li>
+      <li><b>Gym matching</b>Gyms whose atmosphere fits the person.</li>
+      <li><b>Progress across gyms</b>One continuous record, wherever they train.</li></ul></div>
+  </div>
+  <div class="folio"><span>FitLink · Gym &amp; Coach Partnership Handbook</span><span>6</span></div>
+</section>
+
+<!-- 7 · CONNECTED FITNESS + WHY PARTNER -->
+<section class="page">
+  <p class="kicker">07 · Connected fitness</p>
+  <h2>Integrations</h2>
+  <p>FitLink is preparing connections to the services clients already use, so that their activity can live alongside their bookings and, where the client allows it, be visible to their coach. None of these is switched on for clients yet.</p>
+  <table style="margin:2mm 0 1mm">
+    <thead><tr><th style="width:36mm">Service</th><th>Intended value</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Card payments</td><td>Clients pay for sessions, packages and memberships by card inside the app.</td><td><span class="tag t-dev">In development</span></td></tr>
+      <tr><td>Apple Health</td><td>Daily step counts in the client's progress screen, on iPhone.</td><td><span class="tag t-dev">In development</span></td></tr>
+      <tr><td>Strava</td><td>A client's runs stored in FitLink with distance, pace and route.</td><td><span class="tag t-pl">Integration-ready</span></td></tr>
+      <tr><td>WHOOP</td><td>Recovery, sleep and strain, shared with the client's coach only if the client switches it on.</td><td><span class="tag t-pl">Integration-ready</span></td></tr>
+    </tbody>
+  </table>
+  <p class="small muted">Integration-ready: the connection is built and waiting for access from the provider before it can go live.</p>
+
+  <hr class="rule" />
+  <p class="kicker">08 · The case for partnering</p>
+  <h1 style="font-size:22pt">Why partner with FitLink?</h1>
+  <div class="themes">
+    <div class="theme"><span class="n">01</span><h3>Digital visibility</h3><p>A structured, professional presence: photos, a tour, verified coaches, memberships and reviews, presented the same way for every gym.</p></div>
+    <div class="theme"><span class="n">02</span><h3>Service discovery</h3><p>Appear when nearby clients search by location, rating, availability or specialty, alongside the coaches who work at your gym.</p></div>
+    <div class="theme"><span class="n">03</span><h3>Connected experiences</h3><p>Memberships, classes, coaching and check-in in one flow, instead of separate chats, spreadsheets and paper cards.</p></div>
+    <div class="theme"><span class="n">04</span><h3>Client engagement</h3><p>Loyalty points on every visit, plans from coaches, waitlists and referrals give members reasons to come back and bring friends.</p></div>
+    <div class="theme" style="grid-column: 1 / -1"><span class="n">05</span><h3>Future expansion</h3><p>Early partners help shape what comes next: card payments, wearable data and the FitLink AI tools for gyms described in this handbook. FitLink does not promise specific increases in members, revenue or retention.</p></div>
+  </div>
+  <div class="folio"><span>FitLink · Gym &amp; Coach Partnership Handbook</span><span>7</span></div>
+</section>
+
+<!-- 8 · GETTING STARTED + SUMMARY -->
+<section class="page">
+  <p class="kicker">09 · Getting started</p>
+  <h2>How a gym can get started</h2>
+  <ol class="steps">
+    <li><span><b>Introduce the gym.</b> A conversation about the gym, its facilities and what it wants from FitLink. <span class="where">Partnership step</span></span></li>
+    <li><span><b>Create the gym account.</b> The manager signs up in four short steps (contact, manager, gym details, map location); the FitLink team reviews and approves it. <span class="where">In the app</span></span></li>
+    <li><span><b>Complete the profile.</b> Photos, description and location; a 360° tour can be arranged with the FitLink team. <span class="where">In the app</span></span></li>
+    <li><span><b>Set up memberships and classes.</b> Plans, prices and the class timetable. <span class="where">In the app</span></span></li>
+    <li><span><b>Bring in the coaches.</b> Invite the gym's coaches or post positions, and agree their pricing and revenue share. <span class="where">In the app</span></span></li>
+    <li><span><b>Agree the partnership.</b> Choose the features that suit the gym and discuss terms. <span class="where">Partnership step</span></span></li>
+  </ol>
+
+  <hr class="rule" style="margin:3.5mm 0" />
+  <p class="kicker">10 · At a glance</p>
+  <h2>Feature availability summary</h2>
+  <table class="compact">
+    <thead><tr><th style="width:44mm">Feature</th><th style="width:26mm">Primary user</th><th>Purpose</th><th>Availability</th></tr></thead>
+    <tbody>
+      <tr><td>Profiles, map and discovery</td><td>Gyms, coaches</td><td>Be found by nearby clients</td><td><span class="tag t-av">Available</span></td></tr>
+      <tr><td>360° virtual tour</td><td>Gyms</td><td>Show the space before a visit</td><td><span class="tag t-av">Available</span></td></tr>
+      <tr><td>Memberships and classes</td><td>Gyms</td><td>Sell plans, fill classes</td><td><span class="tag t-av">Available</span></td></tr>
+      <tr><td>Coach hiring and pricing</td><td>Gyms</td><td>Build the coaching team</td><td><span class="tag t-av">Available</span></td></tr>
+      <tr><td>QR check-in</td><td>Gyms, coaches</td><td>Confirm entries and sessions</td><td><span class="tag t-av">Available</span></td></tr>
+      <tr><td>Revenue and attendance</td><td>Gyms, coaches</td><td>Follow sales and attendance</td><td><span class="tag t-av">Available</span></td></tr>
+      <tr><td>Bookings, packages, plans</td><td>Coaches</td><td>Sell and deliver coaching</td><td><span class="tag t-av">Available</span></td></tr>
+      <tr><td>In-app purchases</td><td>Clients</td><td>Buy sessions and memberships</td><td><span class="tag t-pa">Partially available</span></td></tr>
+      <tr><td>Card payments</td><td>Everyone</td><td>Pay by card in the app</td><td><span class="tag t-dev">In development</span></td></tr>
+      <tr><td>Loyalty and referrals</td><td>Clients</td><td>Reward visits and invitations</td><td><span class="tag t-av">Available</span></td></tr>
+      <tr><td>Wearables and fitness apps</td><td>Clients, coaches</td><td>Progress and shared health data</td><td><span class="tag t-dev">In development</span></td></tr>
+      <tr><td>FitLink AI chat</td><td>Everyone</td><td>An assistant in the app</td><td><span class="tag t-pr">Interactive prototype</span></td></tr>
+      <tr><td>FitLink AI tool previews</td><td>Everyone</td><td>Demos of the page 6 concepts</td><td><span class="tag t-pr">Interactive prototype</span></td></tr>
+      <tr><td>FitLink AI tools</td><td>Everyone</td><td>The concepts on page 6</td><td><span class="tag t-pl">Planned</span></td></tr>
+    </tbody>
+  </table>
+  <p class="note" style="margin-top:3.5mm"><b>Labels.</b> <b>Available:</b> works end to end in the current version. <b>Partially available:</b> works, with one part still being completed (here, card payments run in test mode). <b>Interactive prototype:</b> the screen can be used, the service behind it is not connected. <b>In development:</b> being built. <b>Integration-ready:</b> built, waiting for the provider's access. <b>Planned:</b> designed, not yet built. <b>Not verified:</b> not used; features whose status could not be confirmed were left out of this handbook. FitLink is in pre-launch: everything above describes the current version, before public release.</p>
+  <div class="folio"><span>FitLink · Gym &amp; Coach Partnership Handbook</span><span>8</span></div>
+</section>
+
+<!-- 9 · CLOSING -->
+<section class="page closing">
+  <img class="logo" src="assets/logo-tile.png" alt="FitLink" />
+  <h1 style="margin-top:18mm">Let's build a more connected fitness community, together.</h1>
+  <p class="lead">FitLink is building one place where gyms, coaches and clients meet: easier for people to find good training, and simpler for the businesses that provide it. We would like your gym and your coaches to be part of it from the start.</p>
+  <div class="contact">
+    <span class="k">Contact</span><span class="placeholder">[Your name and role]</span>
+    <span class="k">Email</span><span class="placeholder">[Email address]</span>
+    <span class="k">Phone</span><span class="placeholder">[Phone number]</span>
+    <span class="k">Web</span><span class="placeholder">[Website, when available]</span>
+  </div>
+</section>
+
+</body>
+</html>

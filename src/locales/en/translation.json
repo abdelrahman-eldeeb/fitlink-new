@@ -3765,6 +3765,1004 @@
         "memberships": "Explore membership opportunities",
         "maintenance": "Review maintenance needs"
       }
+    },
+    "explore": {
+      "open": "Explore FitLink AI",
+      "hint": "Interactive previews of 14 planned features",
+      "backToChat": "Back to chat"
+    }
+  },
+  "aiShowcase": {
+    "category": {
+      "client": "Client AI",
+      "coach": "Coach AI",
+      "gym": "Gym AI"
+    },
+    "common": {
+      "interactivePreview": "Interactive preview",
+      "demoData": "Demo data",
+      "simulated": "Simulated",
+      "reset": "Reset",
+      "cancel": "Cancel",
+      "compare": "Compare",
+      "backToList": "Back to list",
+      "recommendation": "Recommendation",
+      "assumptions": "Assumptions",
+      "choose": "Choose",
+      "clear": "Clear",
+      "approve": "Approve",
+      "copy": "Copy",
+      "copied": "Copied",
+      "noComparison": "No comparison",
+      "allMatches": "All matches",
+      "match": "match",
+      "of100": "of 100",
+      "level": {
+        "beginner": "Beginner",
+        "intermediate": "Intermediate",
+        "advanced": "Advanced"
+      },
+      "minutes": "{{n}} min",
+      "kg": "{{n}} kg",
+      "hours": "{{n}} h",
+      "points": "{{n}} pts"
+    },
+    "shell": {
+      "presentationMode": "Presentation mode",
+      "exitPresentation": "Exit presentation",
+      "present": "Present",
+      "intro": "Fourteen planned features across clients, coaches and gyms. Each screen here is the interface we are building; the data is sample data and the intelligence behind it is still in development.",
+      "for": {
+        "client": "For clients",
+        "coach": "For coaches",
+        "gym": "For gyms"
+      },
+      "featureCount": "{{n}} features",
+      "value": {
+        "client": "Workouts that adapt when equipment is taken · Personal recovery days · A training history that moves with you · Gyms matched to how you like to train · Flexible access to several gyms · Workout partners nearby",
+        "coach": "Faster plan updates · Earlier sight of disengaging clients · Quicker video review · Consistent, personal replies",
+        "gym": "Attendance planning · Equipment maintenance visibility · Competitive pricing analysis · Floor utilisation insight"
+      },
+      "notMeasured": "Intended capabilities, not measured results.",
+      "startWith": "Start with {{category}}",
+      "allFeatures": "All features",
+      "overview": "Overview",
+      "directoryHint": "Interactive previews on demo data",
+      "position": "{{n}} of {{total}}",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "features": {
+      "equipmentSwap": {
+        "title": "Equipment swap",
+        "summary": "Machine taken? Swap the exercise and keep the workout on target."
+      },
+      "restDay": {
+        "title": "Rest day concierge",
+        "summary": "A low-impact plan built around your recovery, time and weather."
+      },
+      "vault": {
+        "title": "Progress vault",
+        "summary": "Your training history in one place, whichever gym you train at."
+      },
+      "vibe": {
+        "title": "Gym vibe match",
+        "summary": "Gyms ranked by the atmosphere you train best in."
+      },
+      "crossPass": {
+        "title": "Cross-pass planner",
+        "summary": "Plan a month across several gyms and see what it costs."
+      },
+      "partners": {
+        "title": "Workout partners",
+        "summary": "Find people who train what you train, when you train."
+      },
+      "voice": {
+        "title": "Voice to plan",
+        "summary": "Say the change, review it, apply it to the plan."
+      },
+      "engagement": {
+        "title": "Client engagement",
+        "summary": "See who may need a check-in, and the evidence behind it."
+      },
+      "video": {
+        "title": "Video form review",
+        "summary": "Timestamped notes on a client video, turned into feedback."
+      },
+      "style": {
+        "title": "Reply in your style",
+        "summary": "Drafts that follow your tone and phrasing, for you to approve."
+      },
+      "demand": {
+        "title": "Demand forecast",
+        "summary": "How weather, holidays and local events could move attendance."
+      },
+      "care": {
+        "title": "Equipment care",
+        "summary": "Usage, issues and service history for every machine."
+      },
+      "pricing": {
+        "title": "Pricing radar",
+        "summary": "Compare nearby prices and test a price before you change it."
+      },
+      "floor": {
+        "title": "Floor analytics",
+        "summary": "Which zones fill up, when, and what sits idle."
+      }
+    },
+    "swap": {
+      "reviewing": "Reviewing alternative exercises…",
+      "equipment": "Equipment",
+      "muscles": "Muscles",
+      "sharedOf": "{{n}} of {{total}} shared",
+      "setsReps": "Sets × reps",
+      "level": "Level",
+      "today": "Today's workout",
+      "isBusy": "{{name}} is busy: find a swap",
+      "isOut": "{{name}} is out of service: find a swap",
+      "updated": "Updated",
+      "swappedFrom": "Swapped from {{name}}",
+      "undo": "Undo",
+      "replace": "Replace {{name}}",
+      "none": "No alternative fits the equipment marked available. Mark something available below, or skip this exercise today.",
+      "rule": "Same movement pattern, available equipment, ranked by shared target muscles. Showing {{shown}} of {{total}}.",
+      "now": "now",
+      "alternatives": "Alternative exercises",
+      "limitation": "Limitation: {{text}}",
+      "swapTo": "Swap to {{name}}",
+      "select": "Select an alternative",
+      "another": "Show another",
+      "equipmentNow": "Equipment right now",
+      "plannedOccupancy": "Planned: live occupancy",
+      "statusOf": "{{name}} status",
+      "status": {
+        "available": "Available",
+        "occupied": "Busy",
+        "out-of-service": "Out of service"
+      },
+      "statusNote": "In the app this would come from the gym's live equipment status; here you set it by hand."
+    },
+    "rest": {
+      "preparing": "Preparing your recovery plan…",
+      "restDay": "Rest day · Monday",
+      "summary": "Recovery summary",
+      "recovery": "Recovery status",
+      "plannedHealth": "Planned: from My Health",
+      "recoveryLevel": {
+        "low": "Low",
+        "moderate": "Moderate",
+        "good": "Good"
+      },
+      "last7": "Last 7 days",
+      "trainingMinutes": "Training minutes",
+      "today": "Today",
+      "load": "Training load",
+      "loadLevel": {
+        "light": "Light week",
+        "moderate": "Moderate week",
+        "high": "Heavy week"
+      },
+      "time": "Time available",
+      "weather": "Weather",
+      "sampleForecast": "Sample forecast",
+      "weatherKind": {
+        "clear": "Clear, 24°",
+        "hot": "Hot, 36°",
+        "rain": "Heavy rain",
+        "windy": "Windy"
+      },
+      "enjoy": "I enjoy",
+      "places": "Places I can use",
+      "update": "Update my plan",
+      "again": "Plan again",
+      "plan": "Plan my rest day",
+      "nothing": "Nothing fits these settings. Add a place or more time.",
+      "stale": "Your inputs changed since this plan. Update it to see the new suggestion.",
+      "suggested": "Suggested for today",
+      "allDay": "All day",
+      "duration": "Duration",
+      "intensity": "Intensity",
+      "where": "Where",
+      "why": "Why this",
+      "fits": "Fits your time, places and today's weather.",
+      "yourPlan": "Your plan",
+      "other": "Other options",
+      "notPossible": "Not possible today ({{n}})",
+      "added": "Added to today (preview only)",
+      "addToday": "Add to today",
+      "another": "Suggest another",
+      "disclaimer": "General wellness suggestions on sample inputs, not medical advice. Recovery status will come from a connected wearable once the integration is live."
+    },
+    "vault": {
+      "title": "Your training history",
+      "moat": "Your training history stays with you, wherever you train.",
+      "demoRecords": "Demo records",
+      "where": "Where you trained",
+      "stint": "{{gym}} from {{from}} to {{to}}",
+      "now": "now",
+      "records": "Records",
+      "gyms": "Gyms",
+      "prs": "PRs",
+      "volume": "Volume",
+      "tonnes": "{{n}}t",
+      "progress": "Progress over time",
+      "exercise": "Exercise",
+      "gym": "Gym",
+      "allGyms": "All gyms",
+      "allExercises": "All exercises",
+      "brand": "Equipment brand",
+      "allBrands": "All brands",
+      "freeWeights": "Free weights",
+      "range": "Date range",
+      "thisYear": "This year",
+      "last90": "Last 90 days",
+      "last30": "Last 30 days",
+      "category": "Category",
+      "allTraining": "All training",
+      "strength": "Strength",
+      "hypertrophy": "Hypertrophy",
+      "tickTwo": "Tick two records to compare them.",
+      "noRecords": "No records match these filters.",
+      "compareRecord": "Compare {{name}} on {{date}}",
+      "pr": "PR",
+      "prNote": "PRs are only claimed between records on free weights or on the same machine model.",
+      "volumeKg": "{{n}} kg volume",
+      "comma": ",",
+      "normalised": "Normalised load:",
+      "notYet": "not available yet",
+      "tickSecond": "Tick a second record",
+      "status": {
+        "direct": "Directly comparable",
+        "limited": "Comparable with limitations",
+        "not-comparable": "Different movements"
+      },
+      "estMax": "Estimated max: {{a}} kg vs {{b}} kg",
+      "epley": "(Epley formula)",
+      "showConversion": "Show an illustrative conversion",
+      "simulatedFactor": "Simulated factor",
+      "factorText": "If the pin-stack press read {{factor}} × the plate-loaded number, {{kg}} kg on the {{plate}} would show as about {{approx}} kg on the {{stack}}, against the {{logged}} kg actually logged.",
+      "factorWarning": "The factor is invented to show where a measured conversion would appear. A real one needs each machine's resistance curve.",
+      "freeSeries": "Free weights (est. max)",
+      "notJoined": "Lines are not joined across different machines: the same kilograms are not the same load."
+    },
+    "vibe": {
+      "pref": {
+        "quiet": "Quiet and focused",
+        "energy": "High energy",
+        "community": "Community",
+        "strength": "Strength focused",
+        "boutique": "Boutique",
+        "classes": "Group classes"
+      },
+      "title": "Find your kind of gym",
+      "hint": "Pick what matters to you; gyms re-rank as you go.",
+      "demoGyms": "Demo gyms",
+      "prefsLabel": "Training environment preferences",
+      "pickOne": "Pick at least one preference to see match scores.",
+      "rated": "{{pref}}: rated {{n}} of 10",
+      "watchOut": "{{pref}} is rated {{n}} of 10 here",
+      "suggested": "Suggested: {{time}}",
+      "quietest": "quietest",
+      "busiest": "busiest",
+      "scoreNote": "Score = the gym's average rating, out of 10, on the preferences you picked. Ratings are set by hand for this demo; nothing is inferred about you.",
+      "matchPct": "{{n}}% match",
+      "atmosphere": "Atmosphere",
+      "style": "Style",
+      "music": "Music",
+      "feel": "Feel",
+      "noise": "Noise",
+      "classes": "Classes",
+      "noiseLevel": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      },
+      "howBusy": "How busy it gets",
+      "part": {
+        "morning": "Morning",
+        "midday": "Midday",
+        "evening": "Evening"
+      },
+      "crowd": {
+        "quiet": "Quiet",
+        "moderate": "Moderate",
+        "busy": "Busy",
+        "packed": "Packed"
+      },
+      "peakLine": "Peak {{peak}}. Quietest {{off}}.",
+      "forYou": "Suggested time for you: {{time}}",
+      "ratings": "Ratings",
+      "setByHand": "Set by hand",
+      "yourPick": "(your pick)",
+      "facilities": "Facilities and amenities",
+      "members": "Members",
+      "aggregate": "Aggregate, self-reported"
+    },
+    "pass": {
+      "activity": {
+        "boxing": "Boxing",
+        "pilates": "Pilates",
+        "open-gym": "Open gym",
+        "strength": "Strength class",
+        "yoga": "Yoga",
+        "group": "Group fitness"
+      },
+      "comparing": "Comparing access options…",
+      "title": "Plan a month across gyms",
+      "hint": "Pick your week; see the cheapest way to pay for it.",
+      "demoPrices": "Demo prices",
+      "week": "Your week",
+      "perWeek": "{{n}} sessions a week",
+      "dayActivity": "{{day}} activity",
+      "restDay": "Rest day",
+      "budgetTravel": "Budget and travel",
+      "budget": "Monthly budget",
+      "furthest": "Furthest I will travel",
+      "km": "{{n}} km",
+      "area": "Preferred area",
+      "anyArea": "Any area",
+      "addSession": "Add at least one session",
+      "recalculate": "Recalculate",
+      "again": "Plan again",
+      "build": "Build my plan",
+      "partners": "Partner gyms",
+      "fictional": "Fictional",
+      "gym": "Gym",
+      "dropIn": "Drop-in",
+      "pack": "Pack",
+      "monthly": "Monthly",
+      "packOf": "{{visits}} for {{price}}",
+      "membershipWorking": "Monthly membership",
+      "packWorking": "{{packs}} × pack of {{visits}} visits at {{price}}",
+      "stale": "Your week changed. Recalculate to update the plan.",
+      "cheapest": "Cheapest way to cover {{n}} visits a month",
+      "perMonth": "EGP / month",
+      "within": "Within your {{budget}} budget",
+      "over": "{{amount}} over your budget",
+      "options": "Options compared",
+      "allDropIn": "Every visit as a drop-in",
+      "direct": "Pay each gym directly",
+      "directHint": "Best mix of drop-ins, packs and memberships",
+      "crossPass": "FitLink cross-pass",
+      "tierFor": "{{tier}}-credit tier for your {{credits}} credits",
+      "aboveTiers": "{{credits}} credits: above the largest tier ({{max}})",
+      "notOffered": "Not offered",
+      "saves": "The cross-pass saves {{amount}} a month against paying each gym.",
+      "same": "The cross-pass costs the same as paying each gym.",
+      "costsMore": "The cross-pass costs {{amount}} more; paying each gym directly is cheaper for this week.",
+      "placed": "Your week, placed",
+      "noGym": "No partner gym offers this within {{km}} km on this day",
+      "payingDirect": "Paying each gym directly",
+      "visits": "{{n}} visits",
+      "method": {
+        "drop-in": "Drop-ins",
+        "pack": "Class pack",
+        "membership": "Membership"
+      },
+      "a1": "A month is {{n}} weeks; each weekly session is {{n}} visits.",
+      "a2": "All sessions of one activity go to the same gym, which must be open on those days.",
+      "a3": "Each gym is paid the cheapest of its drop-ins, class pack or membership for the visits it gets.",
+      "a4": "Cross-pass credits: {{heavy}}, everything else 1 credit a visit. Tiers: {{tiers}}.",
+      "credits": "{{activity}} {{n}} credits",
+      "tier": "{{credits}} for {{price}}",
+      "fictionalNote": "Prices, gyms and the cross-pass are fictional. No agreement or payment exists behind this plan."
+    },
+    "partners": {
+      "activity": {
+        "strength": "Strength",
+        "running": "Running",
+        "boxing": "Boxing",
+        "yoga": "Yoga",
+        "cycling": "Cycling",
+        "crossfit": "CrossFit-style"
+      },
+      "slot": {
+        "weekday-mornings": "Weekday mornings",
+        "weekday-evenings": "Weekday evenings",
+        "weekend-mornings": "Weekend mornings",
+        "weekend-evenings": "Weekend evenings"
+      },
+      "env": {
+        "busy-gym": "Busy gym",
+        "quiet-gym": "Quiet gym",
+        "outdoors": "Outdoors",
+        "studio": "Studio"
+      },
+      "area": {
+        "smouha": "Smouha",
+        "gleem": "Gleem",
+        "stanley": "Stanley",
+        "rushdy": "Rushdy",
+        "sidi-gaber": "Sidi Gaber"
+      },
+      "part": {
+        "activities": "Activities",
+        "schedule": "Schedule",
+        "location": "Location",
+        "level": "Level",
+        "environment": "Environment"
+      },
+      "bothTrain": "Both train {{what}}",
+      "noActivity": "No shared activity picked",
+      "noOverlap": "No overlap with your times",
+      "alsoIn": "Also in {{area}}",
+      "trainsIn": "Trains in {{area}}",
+      "selfReported": "{{level}}, self-reported",
+      "prefers": "Prefers: {{env}}",
+      "title": "Workout partners",
+      "hint": "People who train what you train, when you train.",
+      "fictional": "Fictional profiles",
+      "lookingFor": "I'm looking for",
+      "activities": "Activities",
+      "when": "When",
+      "areaLabel": "Area",
+      "anyArea": "Any area",
+      "levelLabel": "Level",
+      "anyLevel": "Any level",
+      "envLabel": "Environment",
+      "anyEnv": "Any environment",
+      "matches": "{{n}} matches",
+      "nobody": "Nobody trains these activities yet. Pick another activity.",
+      "inviteSentShort": "Invite sent",
+      "interested": "Interested",
+      "privacy": "Profiles are invented and self-described. Nothing is read from other apps or accounts.",
+      "trainsAt": "{{area}} · trains at {{facility}}",
+      "compatibility": "Compatibility",
+      "together": "Times you could train together",
+      "usuallyFree": "No overlap with the times you picked. Usually free: {{times}}.",
+      "inviteSent": "Workout invite sent",
+      "previewOnly": "Preview only: nothing was delivered to anyone. {{name}} would see your first name, level and suggested time.",
+      "withdraw": "Withdraw invite",
+      "sendInvite": "Send workout invite",
+      "markInterested": "Mark as interested"
+    },
+    "voice": {
+      "transcribing": "Transcribing the voice note…",
+      "reading": "Reading the instructions…",
+      "changeAdded": "{{day}}: added {{name}}, {{sets}} sets",
+      "changeAddedKg": "{{day}}: added {{name}}, {{sets}} sets at {{kg}} kg",
+      "changeSwapped": "{{day}}: {{from}} replaced by {{to}}",
+      "changeNotFound": "{{day}}: {{from}} is not in the plan, nothing swapped",
+      "change": {
+        "calories": "Calories {{delta}} kcal on {{days}}",
+        "protein": "Protein {{delta}} g"
+      },
+      "days": {
+        "rest": "rest days",
+        "training": "training days",
+        "all": "every day"
+      },
+      "title": "Voice to plan",
+      "moat": "Spend less time on admin and more time coaching.",
+      "demoMode": "Demo mode",
+      "client": "Client",
+      "voiceNote": "Voice note",
+      "plannedRecording": "Planned: live recording",
+      "recordUnavailable": "Record (not available in the preview)",
+      "sampleLength": "Sample note · {{s}}",
+      "loadSample": "Load a sample",
+      "samples": "Sample voice notes",
+      "transcribe": "Transcribe",
+      "transcript": "Transcript",
+      "readAgain": "Read again",
+      "understood": "What I understood",
+      "mismatch": "The note names {{named}}, but {{selected}} is selected. Check the client before applying.",
+      "note": {
+        "no-client": "No client from your list is named in the note.",
+        "no-change": "No plan change was recognised. Edit the transcript or enter the change by hand.",
+        "vague": "The note uses vague amounts (\"some\", \"a bit\"); they are left for you to fill in."
+      },
+      "fillMissing": "Fill in the missing details",
+      "apply": "Apply {{n}} change(s) to {{name}}'s plan",
+      "leftOut": "{{n}} change still needs details and will be left out.",
+      "planOf": "{{name}}'s plan",
+      "updated": "Updated in the preview",
+      "demoNote": "Demo mode: this changes a sample plan in this screen only. No real plan is edited and the client is not notified.",
+      "notSaid": "(not in the note)",
+      "kind": {
+        "add-exercise": "Add exercise",
+        "swap-exercise": "Swap exercise",
+        "nutrition": {
+          "calories": "Nutrition: calories",
+          "protein": "Nutrition: protein"
+        }
+      },
+      "needsReview": "needs review",
+      "f": {
+        "change": "Change",
+        "direction": "Direction",
+        "days": "Days",
+        "replace": "Replace",
+        "with": "With",
+        "exercise": "Exercise",
+        "sets": "Sets",
+        "reps": "Reps",
+        "weight": "Weight, kg",
+        "day": "Day"
+      },
+      "grams": "grams",
+      "kcal": "kcal",
+      "reduce": "Reduce",
+      "increase": "Increase",
+      "chooseDays": "Choose days",
+      "chooseDay": "Choose a day",
+      "coachToSet": "Coach to set",
+      "missingList": "Not in the note: {{fields}}.",
+      "field": {
+        "client": "client",
+        "exercise": "exercise",
+        "sets": "sets",
+        "reps": "reps",
+        "weight": "weight",
+        "day": "day",
+        "amount": "amount",
+        "days": "which days"
+      },
+      "kcalTraining": "kcal, training",
+      "kcalRest": "kcal, rest",
+      "proteinG": "{{n}} g",
+      "protein": "protein"
+    },
+    "engage": {
+      "reviewing": "Reviewing client engagement…",
+      "title": "Client engagement",
+      "hint": "Who may benefit from a check-in, and why.",
+      "demoClients": "Demo clients",
+      "engagement": "Engagement",
+      "all": "All",
+      "riskShort": {
+        "elevated": "Elevated",
+        "watch": "Worth watching",
+        "steady": "Steady"
+      },
+      "risk": {
+        "elevated": "Elevated engagement risk",
+        "watch": "Worth watching",
+        "steady": "Steady"
+      },
+      "attendance3": "Attendance, 3 weeks",
+      "high": "80% or more",
+      "mid": "50 to 79%",
+      "low": "Under 50%",
+      "lastSession": "Last session",
+      "anyTime": "Any time",
+      "last3": "Last 3 days",
+      "last7": "Last 7 days",
+      "older": "Over a week ago",
+      "status": "Status",
+      "clientStatus": {
+        "Active": "Active",
+        "New": "New",
+        "Paused": "Paused"
+      },
+      "noClients": "No clients match these filters.",
+      "reviewed": "Reviewed",
+      "daysAgo": "last session {{n}} days ago",
+      "completionTrend": "{{name}} workout completion over 8 weeks",
+      "rulesNote": "Labels come from five stated rules, not a prediction. They point to where a conversation may help.",
+      "noBookings": "No bookings",
+      "unit": {
+        "pct": "{{n}}%",
+        "days-per-week": "{{n}} days/wk",
+        "hours": "{{n}} h",
+        "of-5": "{{n}} / 5"
+      },
+      "allClients": "All clients",
+      "rulePoints": "{{n}} of 8 rule points",
+      "evidence": "Evidence",
+      "weeksCompared": "Weeks 1 to 5 vs 6 to 8",
+      "signal": {
+        "attendance": "Attendance",
+        "completion": "Workout completion",
+        "logging": "Logging",
+        "replies": "Reply time",
+        "motivation": "Self-reported motivation"
+      },
+      "fired": "Fired, +{{n}}.",
+      "notFired": "Not fired.",
+      "explain": {
+        "attendance": "Fires when the share of booked sessions attended drops by a quarter or more.",
+        "completion": "Fires when fewer than 60% of assigned workouts were completed in the last 3 weeks.",
+        "logging": "Fires when logging days fall by 40% or more.",
+        "replies": "Fires when the median reply time at least doubles.",
+        "motivation": "Fires when the weekly check-in averages 2.5 or lower."
+      },
+      "completion": "Workout completion",
+      "completionByWeek": "Workout completion by week, percent",
+      "week": "W{{n}}",
+      "attended": "Sessions attended",
+      "motivation": "Check-in motivation",
+      "nextStep": "Suggested next step",
+      "draft": "Draft check-in message",
+      "sent": "Sent in the preview (nothing delivered)",
+      "send": "Send message",
+      "markedReviewed": "Marked as reviewed",
+      "markReviewed": "Mark as reviewed"
+    },
+    "video": {
+      "title": "Video form review",
+      "hint": "Timestamped notes, turned into feedback you approve.",
+      "simulated": "Simulated analysis",
+      "clientExercise": "Client and exercise",
+      "client": "Client",
+      "exercise": "Exercise",
+      "sampleClip": "Sample clip, illustration",
+      "pause": "Pause",
+      "play": "Play",
+      "seek": "Seek",
+      "jumpTo": "Jump to {{time}}",
+      "preparing": "Preparing review notes…",
+      "loadReview": "Load sample review",
+      "loadNote": "In the app, notes would be suggested after the client uploads a video; here they are fixed examples.",
+      "notes": "Review notes",
+      "toCheck": "{{n}} to check",
+      "area": {
+        "position": "Position",
+        "bar-path": "Bar path",
+        "tempo": "Tempo",
+        "range": "Range"
+      },
+      "noteAdded": "Note added",
+      "yourNote": "Your note at {{time}}",
+      "notePlaceholder": "What should the client focus on here?",
+      "promptsNote": "Prompts to look at, not findings. Nothing here judges safety or diagnoses an injury.",
+      "feedback": "Feedback",
+      "overall": "Overall message",
+      "overallPlaceholder": "Good set overall. Two things for next time…",
+      "clientSees": "What {{name}} would see",
+      "addSomething": "Add an overall message or a note on a timestamp.",
+      "approved": "Approved in the preview (not sent)",
+      "approve": "Approve feedback",
+      "clipLabel": "{{exercise}} sample clip at {{time}}",
+      "rep": "Rep {{n}} of {{total}}"
+    },
+    "style": {
+      "title": "Reply in your style",
+      "hint": "Drafts that sound like you. You always approve before anything is sent.",
+      "yourStyle": "Your coaching style",
+      "trait": {
+        "tone": "Tone",
+        "length": "Reply length",
+        "feedback": "Feedback style",
+        "philosophy": "Training philosophy",
+        "nutrition": "Nutrition talk",
+        "encouragement": "Encouragement"
+      },
+      "opt": {
+        "tone": {
+          "warm": "Warm",
+          "direct": "Direct",
+          "upbeat": "Upbeat"
+        },
+        "length": {
+          "short": "Short",
+          "medium": "Medium",
+          "detailed": "Detailed"
+        },
+        "feedback": {
+          "reassure-first": "Reassure first",
+          "straight": "Straight to it",
+          "question-first": "Ask first"
+        },
+        "philosophy": {
+          "consistency": "Consistency",
+          "progressive": "Progressive overload",
+          "habits": "Sustainable habits"
+        },
+        "nutrition": {
+          "flexible": "Flexible",
+          "structured": "Structured",
+          "only-if-asked": "Only if asked"
+        },
+        "encouragement": {
+          "celebrate": "Celebrate",
+          "calm": "Calm",
+          "challenge": "Challenge"
+        }
+      },
+      "phrasesUse": "Phrases I use (comma separated)",
+      "phrasesAvoid": "Phrases I never use",
+      "clientAsks": "Client asks",
+      "clientQuestion": "Client question",
+      "drafting": "Drafting in your style…",
+      "draftReply": "Draft a reply",
+      "draft": "Draft",
+      "templateBased": "Template based",
+      "draftReplyLabel": "Draft reply",
+      "editedNote": "Edited by you. Changing a trait or regenerating replaces your edit.",
+      "removed": "Removed a phrase you never use: {{phrases}}",
+      "approved": "Approved in the preview (not sent)",
+      "regenerate": "Regenerate",
+      "shaped": "What shaped this draft",
+      "trace": {
+        "tone": "Tone",
+        "feedback": "Feedback style",
+        "philosophy": "Philosophy",
+        "nutrition": "Nutrition talk",
+        "encouragement": "Encouragement",
+        "preferred-expression": "Your phrase"
+      },
+      "note": "Drafts are assembled from your settings and fixed templates; no model has been trained on you. Nothing is sent to clients."
+    },
+    "demand": {
+      "scenario": {
+        "normal": "Normal weekday",
+        "rain": "Heavy rain",
+        "holiday": "Public holiday",
+        "event": "Nearby match",
+        "high": "Start of month"
+      },
+      "title": "Attendance forecast",
+      "hint": "How a day could move, and what it means for staff and classes.",
+      "simulated": "Simulated forecast",
+      "scenarioLabel": "Scenario",
+      "preparing": "Preparing the attendance forecast…",
+      "expected": "Expected check-ins",
+      "vsBaseline": "vs baseline {{n}}",
+      "confidence": {
+        "Low": "Low",
+        "Medium": "Medium"
+      },
+      "illustrativeConfidence": "Illustrative confidence",
+      "byHour": "By hour",
+      "byHourLabel": "Check-ins by hour, scenario against baseline",
+      "peak": "Peak at {{hour}}:00 with {{n}} check-ins.",
+      "staffing": "Staffing",
+      "band": {
+        "morning": "Morning",
+        "midday": "Midday",
+        "evening": "Evening"
+      },
+      "staff": "{{n}} floor staff",
+      "staffNote": "Staff at the busiest hour of each part of the day: one per {{n}} check-ins, at least one.",
+      "classes": "Classes",
+      "advice": {
+        "over": "Demand {{n}} for {{capacity}} places: open a waitlist or add a session.",
+        "full": "Expect a full class.",
+        "low": "Low demand: consider promoting it or merging.",
+        "ok": "No change needed."
+      },
+      "thisWeek": "This week",
+      "weekLabel": "Check-ins by day, scenario day against baseline",
+      "compare": "Compare scenarios",
+      "compareWith": "Compare with",
+      "cardLine": "{{pct}} · peak {{hour}}:00 · {{staff}} staff max",
+      "history": "History",
+      "last6": "Last 6 Tuesdays",
+      "historyNote": "The baseline is a typical week built from these; other days are scaled from it.",
+      "note": "Sample data and hand-set multipliers. No weather, holiday or events feed is connected, and the confidence label is illustrative, not measured.",
+      "legendScenario": "Scenario",
+      "legendBaseline": "Baseline"
+    },
+    "care": {
+      "title": "Equipment care",
+      "hint": "Usage, issues and service history for each machine.",
+      "demoInventory": "Demo inventory",
+      "countLabel": {
+        "review": "Review recommended",
+        "monitor": "Monitor",
+        "normal": "Normal"
+      },
+      "filter": "Filter by status",
+      "all": "All",
+      "short": {
+        "review": "Review",
+        "monitor": "Monitor",
+        "normal": "Normal"
+      },
+      "status": {
+        "review": "Maintenance review recommended",
+        "monitor": "Monitor",
+        "normal": "Normal"
+      },
+      "category": {
+        "cardio": "Cardio",
+        "strength-machine": "Strength machine",
+        "cable": "Cable",
+        "free-weight": "Free weight"
+      },
+      "sinceService": "{{h}} of {{interval}} h since service",
+      "weeklyHours": "{{name}} weekly hours",
+      "listNote": "Status follows three stated rules on demo usage. It flags a machine for a look; it does not predict a failure or a remaining lifespan.",
+      "reason": {
+        "manual": "Status set by hand (rules say: {{status}}).",
+        "intervalReached": "{{h}} h since service, interval is {{interval}} h.",
+        "safety": "An open issue is marked safety: take it out of use until checked.",
+        "intervalNear": "{{pct}}% of the service interval used.",
+        "usageUp": "Usage up {{pct}}% over the last 4 weeks.",
+        "openIssues": "{{n}} open issue reports.",
+        "fine": "Within its service interval, steady usage, no open issues."
+      },
+      "severity": {
+        "minor": "minor",
+        "affects-use": "affects use",
+        "safety": "safety"
+      },
+      "open": "open",
+      "closed": "closed",
+      "comma": ",",
+      "allEquipment": "All equipment",
+      "nextAction": "Recommended next action",
+      "action": {
+        "out-of-order": "Put an out-of-order sign on it and book a technician.",
+        "book-service": "Book the scheduled service this week.",
+        "inspect": "Inspect at the next walk-round and plan the service.",
+        "none": "No action. Next check at the usual schedule."
+      },
+      "usage": "Usage",
+      "trend": "{{pct}}% last 4 weeks",
+      "usageLabel": "Hours of use per week, last 8 weeks",
+      "intervalUsed": "Service interval used (h)",
+      "lastService": "Last service {{date}}",
+      "tryIt": "Try it",
+      "addUsage": "Add 20 h of use",
+      "logService": "Log service done",
+      "statusLabel": "Status",
+      "followRules": "Follow the rules ({{status}})",
+      "setTo": "Set to {{status}}",
+      "report": "Report an issue",
+      "whatWrong": "What is wrong?",
+      "placeholder": "e.g. Seat pin sticks",
+      "severityLabel": "Severity",
+      "severityName": {
+        "minor": "Minor",
+        "affects-use": "Affects use",
+        "safety": "Safety"
+      },
+      "submit": "Submit report",
+      "history": "History",
+      "kind": {
+        "service": "Service",
+        "issue": "Issue"
+      },
+      "rules": "The rules",
+      "rule": {
+        "review": "Maintenance review: hours since service reach the service interval, or an open issue is marked safety.",
+        "monitor": "Monitor: hours since service pass 80% of the interval, usage in the last 4 weeks is up 25% or more, or 2+ open issues.",
+        "normal": "Normal: none of the above."
+      }
+    },
+    "pricing": {
+      "title": "Pricing radar",
+      "hint": "See where you sit nearby, and test a price before changing anything.",
+      "fictional": "Fictional competitors",
+      "nearby": "Monthly membership nearby",
+      "median": "Median {{n}}",
+      "barsLabel": "Monthly membership prices",
+      "you": "You",
+      "gym": "Gym",
+      "monthly": "Monthly",
+      "dropIn": "Drop-in",
+      "classPack": "Class pack",
+      "packOf": "{{visits}} for {{price}}",
+      "yourGym": "Your gym",
+      "benchmark": "Benchmark",
+      "compareAgainst": "Compare against",
+      "currentOffer": "Current offer: {{offer}}",
+      "noneListed": "none listed",
+      "testPrice": "Test a price",
+      "monthlyPrice": "Monthly price",
+      "priceLabel": "Hypothetical monthly price",
+      "membersAssumption": "Members you expect at this price (your assumption)",
+      "expectedMembers": "Expected members",
+      "membersSuffix": "members",
+      "revenueToday": "Revenue today",
+      "revenueAt": "Revenue at this price",
+      "difference": "Difference",
+      "perMonth": "{{amount}} a month",
+      "toMatch": "Members to match today",
+      "vsBenchmark": "vs {{name}}",
+      "vsMedian": "vs nearby median",
+      "revenueNote": "Membership revenue only, before costs, drop-ins and cancellations. The member count is yours to set; nothing here predicts how members react.",
+      "promotions": "Promotion options",
+      "segment": "Customer segment",
+      "goal": "Goal",
+      "segmentName": {
+        "everyone": "Everyone",
+        "students": "Students",
+        "professionals": "Professionals",
+        "families": "Families"
+      },
+      "objective": {
+        "grow": "Grow members",
+        "off-peak": "Fill off-peak hours",
+        "retain": "Keep members longer"
+      },
+      "tradeOff": "Trade-off: {{text}}",
+      "promo": {
+        "half-first": {
+          "name": "Half-price first month",
+          "offer": "First month {{first}}, then {{price}}",
+          "working": "Each new member costs {{cost}} in month one; from month two they pay {{price}}.",
+          "tradeOff": "Attracts people who leave after the offer; pair it with a 3-month minimum."
+        },
+        "off-peak": {
+          "name": "Off-peak membership",
+          "offer": "10 am to 4 pm only, {{off}} a month",
+          "working": "If 10% of members ({{switchers}}) switch down, you lose {{loss}} a month; {{cover}} new off-peak members cover it.",
+          "tradeOff": "Uses idle capacity, but some current members will downgrade."
+        },
+        "quarter": {
+          "name": "Pay 3 months, get the 4th free",
+          "offer": "{{total}} for 4 months",
+          "working": "Effective {{effective}} a month, {{saving}} less than monthly.",
+          "tradeOff": "Locks members in for 4 months at a 25% lower monthly rate."
+        },
+        "student": {
+          "name": "Student rate",
+          "offer": "{{student}} a month with a valid student ID",
+          "working": "{{saving}} less per student than the standard price.",
+          "tradeOff": "Needs ID checks at sign-up and each renewal."
+        },
+        "family": {
+          "name": "Second family member at half price",
+          "offer": "{{price}} + {{second}} for two",
+          "working": "{{pair}} for two people instead of {{separate}}.",
+          "tradeOff": "Lowers revenue per member; raises members per sign-up."
+        },
+        "early": {
+          "name": "Early-bird access",
+          "offer": "Same {{price}}, gym opens at 5:30 am for members",
+          "working": "No price change; costs one extra staffed hour a day.",
+          "tradeOff": "A staffing cost rather than a discount."
+        }
+      },
+      "decisionNote": "Decision support only. No price is changed and no offer is published from here."
+    },
+    "floor": {
+      "title": "Floor analytics",
+      "hint": "Which zones fill up, when, and what sits idle.",
+      "demoData": "Demo floor data",
+      "period": {
+        "morning": "Morning",
+        "afternoon": "Afternoon",
+        "evening": "Evening"
+      },
+      "dayOfWeek": "Day of the week",
+      "timePeriod": "Time period",
+      "thisWeek": "This week",
+      "fourWeek": "4-week average",
+      "equipment": "Equipment",
+      "allEquipment": "All equipment",
+      "category": {
+        "all": "equipment",
+        "racks": "Racks and benches",
+        "cardio": "Cardio",
+        "pin-stack": "Pin-stack machines",
+        "cables": "Cables",
+        "open-floor": "Open floor"
+      },
+      "mapLabel": "Gym floor, {{period}}, {{day}}",
+      "zoneLabel": "{{name}}, {{pct}} occupied",
+      "legend": "Tap a zone. Shading follows estimated occupancy; amber is 85% or more.",
+      "average": "Floor average {{pct}}",
+      "estOccupancy": "Est. occupancy",
+      "ofPeople": "of {{n}} people",
+      "vsAverage": "vs floor average",
+      "utilisation": "Equipment utilisation",
+      "noneHere": "No {{category}} in this zone.",
+      "throughDay": "Through the day",
+      "acrossWeek": "Across the week, {{period}}",
+      "otherZones": "Against other zones",
+      "comparePeriods": "Compare periods",
+      "compareWith": "Compare {{period}} with",
+      "summary": "Summary",
+      "busiest": "Busiest equipment (85% or more)",
+      "noneSelection": "None in this selection",
+      "constraints": "Capacity constraints",
+      "noConstraint": "No zone at 85% or more",
+      "underused": "Underused (under 30%)",
+      "none": "None",
+      "layoutIdeas": "Layout ideas",
+      "illustrative": "Illustrative",
+      "rec": {
+        "move-benches": "Free weights are near capacity while functional training has room: two adjustable benches and a dumbbell rack could move to the functional edge for this period.",
+        "third-cable": "Cable machines are busy: a third cable station would take pressure off the crossovers.",
+        "rowers-overflow": "Point overflow from the treadmills to the rowers in the functional zone.",
+        "small-groups": "{{zones}} under 30%: a good place for small-group sessions in this period.",
+        "balanced": "Usage is balanced for this selection; no layout change suggested."
+      },
+      "note": "Demo numbers from a fixed table. No camera footage is used, and the planned system counts people per zone only: no faces, no identities."
     }
   }
 }

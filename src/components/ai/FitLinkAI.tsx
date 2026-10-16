@@ -7,6 +7,7 @@ import { FitLinkMascot, type MascotMood } from './FitLinkMascot'
 import { FitLinkAIChat } from './FitLinkAIChat'
 import { showsCompanion, type AiEntity } from '../../lib/ai/entities'
 import { conversation } from '../../lib/ai/conversation'
+import { showcase } from '../../lib/ai/showcase/store'
 
 /** The greeting shows once per app launch (a reload or a fresh start), never
  *  again on navigation or scrolling. In memory on purpose. */
@@ -47,7 +48,7 @@ function Companion({ entity, owner }: { entity: AiEntity; owner: string }) {
   const buttonRef = useRef<HTMLButtonElement>(null)
 
   // A different account or role never sees the previous one's conversation.
-  useEffect(() => { conversation.useOwner(owner) }, [owner])
+  useEffect(() => { conversation.useOwner(owner); showcase.useOwner(owner) }, [owner])
 
   function later(fn: () => void, ms: number) {
     timers.current.push(window.setTimeout(fn, ms))

@@ -1,12 +1,15 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { AlertCircle, ArrowUp, ChevronRight, Info, Maximize2, Minimize2, Minus, X } from 'lucide-react'
+import { AlertCircle, ArrowUp, ChevronRight, Info, LayoutGrid, Maximize2, MessageCircle, Minimize2, Minus, X } from 'lucide-react'
 import { Dialog } from '../Dialog'
 import { FitLinkMascot } from './FitLinkMascot'
 import { AI_ENTITIES, type AiEntity } from '../../lib/ai/entities'
 import { buildAiContext } from '../../lib/ai/context'
 import { conversation, type AssistantPart, type ChatMessage } from '../../lib/ai/conversation'
+import { showcase } from '../../lib/ai/showcase/store'
+import { Showcase } from './showcase/Showcase'
+import { useShowcase } from './showcase/kit'
 
 export function useConversation() {
   return useSyncExternalStore(conversation.subscribe, conversation.get)
@@ -50,6 +53,8 @@ export function FitLinkAIChat({ entity, onMinimize, onClose }: {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const state = useConversation()
+  const show = useShowcase()
+  const exploring = show.view.screen !== 'chat'
   const full = state.mode === 'full'
   const keyboard = useKeyboardInset()
   const config = AI_ENTITIES[entity]
@@ -112,6 +117,12 @@ export function FitLinkAIChat({ entity, onMinimize, onClose }: {
             <p className="text-caption text-ink-500 line-clamp-2">{t('ai.tagline')}</p>
           </div>
           <div className="flex shrink-0">
+            {!show.presenting && (
+              <HeaderButton label={exploring ? t('ai.explore.backToChat') : t('ai.explore.open')}
+                onClick={() => showcase.go(exploring ? { screen: 'chat' } : { screen: 'overview' })}>
+                {exploring ? <MessageCircle size={18} /> : <LayoutGrid size={18} />}
+              </HeaderButton>
+            )}
             <HeaderButton label={full ? t('ai.restore') : t('ai.expand')}
               onClick={() => conversation.setMode(full ? 'compact' : 'full')}>
               {full ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
@@ -121,6 +132,7 @@ export function FitLinkAIChat({ entity, onMinimize, onClose }: {
           </div>
         </header>
 
+        {exploring ? <Showcase entity={entity} /> : (<>
         <div
           ref={listRef}
           role="log"
@@ -138,6 +150,19 @@ export function FitLinkAIChat({ entity, onMinimize, onClose }: {
             {state.connected ? t('ai.status.connected') : t('ai.previewHint')}
           </p>
           <AssistantBubble><p>{t(config.welcomeKey)}</p></AssistantBubble>
+
+          {state.messages.length === 0 && (
+            <button type="button" onClick={() => showcase.go({ screen: 'overview' })}
+              className="w-full flex items-center gap-3 rounded-card border border-border-brand-subtle bg-surface px-3.5 py-3 text-start
+                         hover:bg-surface-tint-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-brand">
+              <LayoutGrid size={20} className="shrink-0 text-brand" aria-hidden="true" />
+              <span className="flex-1 min-w-0">
+                <span className="block text-[15px] font-semibold text-ink-900">{t('ai.explore.open')}</span>
+                <span className="block text-caption text-ink-500">{t('ai.explore.hint')}</span>
+              </span>
+              <ChevronRight size={18} className="shrink-0 text-ink-500 rtl:rotate-180" aria-hidden="true" />
+            </button>
+          )}
 
           {state.messages.length === 0 && (
             <div className="pt-1">
@@ -213,6 +238,7 @@ export function FitLinkAIChat({ entity, onMinimize, onClose }: {
             <ArrowUp size={20} />
           </button>
         </form>
+        </>)}
       </section>
     </Dialog>
   )
