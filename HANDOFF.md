@@ -16,7 +16,17 @@ updated **2026-10-05** — **start at the START HERE block, then §0.00000000000
 
 ## ▶ START HERE — state at 2026-10-05 (read this block, then only what your task needs)
 
-**▶▶▶▶▶▶▶▶▶ NEWEST (2026-10-13) — FitLink AI showcase: the 14 planned features as interactive previews.
+**▶▶▶▶▶▶▶▶▶▶ NEWEST (2026-10-24) — security audit 2026-10-22 MERGED locally, NOT pushed.** Owner approved
+merging both audit branches as-is (same-package rule for gym assign-coach kept). Backend `dd6d6d5`, frontend
+`cd8b717`, fast-forwarded from the `security-audit-2026-10-22[-frontend]` worktree branches. Entry point:
+`security-audit/security-audit-report.md` (findings SA-01..17, remediation-log, verification-report, evidence).
+Behaviour changes: card sales 503 outside dev until a gateway exists (`CardPaymentGate`); gym assign-coach only
+for a pending package, own approved coach, same type/delivery/sessions/duration; class creation, booking
+reassignment and invitations only with own coaches/positions; Maps links https Google only; Spring Boot 3.5.16.
+Owner manual items: Paymob (SA-09), rotate dev Postgres password (SA-12), `npm run ios:release` before every
+App Store archive (SA-11). **Restart the backend** (Boot upgrade). Push backend first when approved.
+
+**▶▶▶▶▶▶▶▶▶ 2026-10-13 — FitLink AI showcase: the 14 planned features as interactive previews.
 FRONTEND ONLY, pushed 2026-10-16.** Owner brief "frontend-first implementation of 14 upcoming features" for gym/partner
 pitches. 0 specialists (no API, auth, data or business-rule change; call surface unchanged). Production AI deferred.
 - Entry: existing chat → "Explore FitLink AI" row (empty chat) or the grid icon in the header → overview → directory
