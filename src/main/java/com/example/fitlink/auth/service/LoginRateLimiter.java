@@ -72,6 +72,29 @@ public class LoginRateLimiter {
         record(addressKey(clientIp));
     }
 
+    /**
+     * Password-reset requests, counted apart from sign-in failures.
+     *
+     * <p>They used to go through {@link #check}/{@link #recordFailure}, so
+     * anyone who knew an address could ask for five resets and lock its owner
+     * out of signing in for fifteen minutes, correct password or not (security
+     * audit 2026-10-22, SA-01). A reset request proves nothing about a
+     * password, so it has no business spending the budget that guards one.
+     * Same limits, separate keys: mail-bombing and link-invalidation stay
+     * bounded, and the login buckets see only real guesses.
+     */
+    public void checkAndRecordResetRequest(String email, String clientIp) {
+        String account = accountKey(email) == null ? null : "r" + accountKey(email);
+        String address = addressKey(clientIp) == null ? null : "r" + addressKey(clientIp);
+        if (isFull(account, ACCOUNT_FAILURE_LIMIT, ACCOUNT_WINDOW)
+         || isFull(address, ADDRESS_FAILURE_LIMIT, ADDRESS_WINDOW)) {
+            throw new TooManyRequestsException(
+                    "Too many reset requests. Please wait a few minutes and try again.");
+        }
+        record(account);
+        record(address);
+    }
+
     /** Clears the account's failures. The address keeps its own — see the class
      *  comment on why that asymmetry is deliberate. */
     public void recordSuccess(String email) {

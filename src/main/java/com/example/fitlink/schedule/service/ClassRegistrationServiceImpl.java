@@ -47,6 +47,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class ClassRegistrationServiceImpl implements ClassRegistrationService {
 
+    private final com.example.fitlink.payment.service.CardPaymentGate cardPaymentGate;
     private final ClassRegistrationRepository classRegistrationRepository;
     private final ClassScheduleRepository classScheduleRepository;
     private final BookingRepository bookingRepository;
@@ -84,6 +85,12 @@ public class ClassRegistrationServiceImpl implements ClassRegistrationService {
                 : com.example.fitlink.common.model.PaymentMethod.from(paymentMethod)
                         == com.example.fitlink.common.model.PaymentMethod.TOKENS
                 ? ClassPaymentMethod.TOKENS : ClassPaymentMethod.VISA;
+        // SA-09: no card sale without a gateway to charge it. A free class
+        // charges nothing, so it needs none.
+        if (method == ClassPaymentMethod.VISA && classSchedule.getPriceEgp() != null
+                && classSchedule.getPriceEgp().signum() > 0) {
+            cardPaymentGate.requireAvailable();
+        }
 
         // US-22b — no new registrations while the client owes money (ClientDebtGuard).
         clientDebtGuard.requireNoDebt(clientProfileId);

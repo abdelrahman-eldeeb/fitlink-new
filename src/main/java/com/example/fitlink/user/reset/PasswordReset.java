@@ -257,9 +257,12 @@ class PasswordResetService {
             tokenRepository.invalidateAllForUser(user.getId());
 
             String token = UUID.randomUUID().toString().replace("-", "");
+            // Only the hash is kept (security audit 2026-10-22, SA-14): a
+            // read of this table must not be a list of live reset links. The
+            // same treatment sessions and OAuth states already get.
             tokenRepository.save(PasswordResetToken.builder()
                     .user(user)
-                    .token(token)
+                    .token(sha256Hex(token))
                     .expiresAt(LocalDateTime.now().plusHours(1))
                     .build());
 
@@ -287,7 +290,8 @@ class PasswordResetService {
                     "lowercase, a number, and a special character.");
         }
 
-        PasswordResetToken prt = tokenRepository.findByTokenAndUsedFalse(token)
+        PasswordResetToken prt = (token == null ? Optional.<PasswordResetToken>empty()
+                : tokenRepository.findByTokenAndUsedFalse(sha256Hex(token)))
                 .orElseThrow(() -> new ConflictException(
                         "Invalid or expired reset token. Please request a new one."));
 
@@ -310,6 +314,15 @@ class PasswordResetService {
         // reason the user did this.
         authSessionService.revokeAllForUser(user.getId(), "Password was changed");
     }
+
+    private static String sha256Hex(String value) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
 }
 
 // ─── Controller ───────────────────────────────────────────────────────────────
@@ -328,12 +341,12 @@ class PasswordResetController {
             jakarta.servlet.http.HttpServletRequest http) {
         // Every call here mints a token and (in production) sends an email, so
         // an unthrottled endpoint is both a way to mail-bomb somebody and a way
-        // to invalidate their outstanding reset link over and over. Counted as
-        // a failure unconditionally: unlike login there is no success to tell
-        // apart, since the response is deliberately identical either way.
+        // to invalidate their outstanding reset link over and over. Every call
+        // counts — there is no success to tell apart, since the response is
+        // deliberately identical either way — but in its own buckets, never
+        // the login ones (SA-01: five of these used to lock the owner out).
         String ip = com.example.fitlink.auth.web.SessionController.clientIp(http);
-        loginRateLimiter.check(request.email(), ip);
-        loginRateLimiter.recordFailure(request.email(), ip);
+        loginRateLimiter.checkAndRecordResetRequest(request.email(), ip);
         return ResponseEntity.ok(resetService.requestReset(request.email()));
     }
 

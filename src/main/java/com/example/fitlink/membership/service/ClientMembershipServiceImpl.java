@@ -31,6 +31,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ClientMembershipServiceImpl implements ClientMembershipService {
 
+    private final com.example.fitlink.payment.service.CardPaymentGate cardPaymentGate;
     private final ClientMembershipRepository clientMembershipRepository;
     private final MembershipTierRepository   membershipTierRepository;
     private final ClientProfileRepository    clientProfileRepository;
@@ -80,6 +81,8 @@ public class ClientMembershipServiceImpl implements ClientMembershipService {
         }
 
         PaymentMethod method = PaymentMethod.from(request.paymentMethod());
+        // SA-09: no card sale without a gateway to charge it.
+        if (method == PaymentMethod.VISA) cardPaymentGate.requireAvailable();
 
         ClientMembership saved = clientMembershipRepository.save(ClientMembership.builder()
                 .client(client)

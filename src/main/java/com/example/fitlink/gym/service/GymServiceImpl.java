@@ -88,7 +88,7 @@ public class GymServiceImpl implements GymService {
                 .governorate(request.governorate())
                 .latitude(signupLocation == null ? null : signupLocation.latitude())
                 .longitude(signupLocation == null ? null : signupLocation.longitude())
-                .googleMapsUrl(request.googleMapsUrl())
+                .googleMapsUrl(com.example.fitlink.common.validation.MapsLinkPolicy.validate(request.googleMapsUrl()))
                 .approvalStatus(ApprovalStatus.PENDING)
                 .build());
 
@@ -210,7 +210,8 @@ public class GymServiceImpl implements GymService {
         if (request.area() != null)           gym.setArea(request.area());
         if (request.city() != null)           gym.setCity(request.city());
         if (request.governorate() != null)    gym.setGovernorate(request.governorate());
-        if (request.googleMapsUrl() != null)  gym.setGoogleMapsUrl(request.googleMapsUrl());
+        if (request.googleMapsUrl() != null)  gym.setGoogleMapsUrl(
+                com.example.fitlink.common.validation.MapsLinkPolicy.validate(request.googleMapsUrl()));
         if (request.bio() != null)            gym.setBio(request.bio());
         if (request.coverImage() != null
                 && !files.isUnchanged(gym.getCoverFile(), gym.getCoverImage(), request.coverImage())) {

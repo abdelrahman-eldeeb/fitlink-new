@@ -74,6 +74,14 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
             coach = coachProfileRepository.findById(request.coachProfileId())
                     .orElseThrow(() -> new ResourceNotFoundException(
                             "Coach not found: " + request.coachProfileId()));
+            // The rule assignCoach applies, which creation skipped (security
+            // audit 2026-10-22, SA-02): naming a coach here put the class on
+            // sale under their name and opened its registrants' records to
+            // them, for any coach in the system.
+            if (coach.getAffiliatedGym() == null || !coach.getAffiliatedGym().getId().equals(gymId)) {
+                throw new ConflictException("You can only assign classes to your own coaches.");
+            }
+            ApprovalGate.requireSellable(coach);
         } else if (Boolean.TRUE.equals(gym.getAutoAssignCoaches())) {
             List<CoachProfile> affiliated = coachProfileRepository.findByAffiliatedGymId(gymId);
             if (!affiliated.isEmpty()) {

@@ -41,6 +41,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ClientPackageServiceImpl implements ClientPackageService {
 
+    private final com.example.fitlink.payment.service.CardPaymentGate cardPaymentGate;
     private final ClientPackageRepository clientPackageRepository;
     private final CoachPackageRepository  coachPackageRepository;
     private final ClientProfileRepository clientProfileRepository;
@@ -96,6 +97,8 @@ public class ClientPackageServiceImpl implements ClientPackageService {
         }
 
         PaymentMethod method = PaymentMethod.from(request.paymentMethod());
+        // SA-09: no card sale without a gateway to charge it.
+        if (method == PaymentMethod.VISA) cardPaymentGate.requireAvailable();
 
         ClientPackage saved = clientPackageRepository.save(ClientPackage.builder()
                 .client(client)
@@ -296,6 +299,30 @@ public class ClientPackageServiceImpl implements ClientPackageService {
         ClientPackage cp = findClientPackage(clientPackageId);
         CoachPackage newCoachPackage = coachPackageRepository.findById(newCoachPackageId)
                 .orElseThrow(() -> new ResourceNotFoundException("Package not found: " + newCoachPackageId));
+
+        // Security audit 2026-10-22, SA-04. This used to accept any package
+        // id in the system, for any package the gym could see, assigned or
+        // not — and the coach a package names is who reads and writes the
+        // client's health records. Assignment is the answer to a "Random
+        // coach" purchase and nothing else: still waiting, one of this gym's
+        // own coaches, and the same entitlement the client paid for.
+        if (!Boolean.TRUE.equals(cp.getCoachAssignmentPending())) {
+            throw new ConflictException("This package already has its coach.");
+        }
+        var gym = cp.getCoach().getAffiliatedGym();
+        var newCoach = newCoachPackage.getCoach();
+        if (gym == null || newCoach.getAffiliatedGym() == null
+                || !newCoach.getAffiliatedGym().getId().equals(gym.getId())) {
+            throw new ConflictException("You can only assign one of your own coaches.");
+        }
+        ApprovalGate.requireSellable(newCoach);
+        CoachPackage bought = cp.getCoachPackage();
+        if (newCoachPackage.getPackageType() != bought.getPackageType()
+                || newCoachPackage.getDeliveryMode() != bought.getDeliveryMode()
+                || !java.util.Objects.equals(newCoachPackage.getSessionCount(), bought.getSessionCount())
+                || !java.util.Objects.equals(newCoachPackage.getDurationDays(), bought.getDurationDays())) {
+            throw new ConflictException("Pick a package of the same kind the client bought.");
+        }
 
         cp.setCoachPackage(newCoachPackage);
         cp.setCoach(newCoachPackage.getCoach());

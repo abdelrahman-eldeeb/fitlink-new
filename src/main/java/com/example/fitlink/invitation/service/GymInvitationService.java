@@ -47,6 +47,11 @@ public class GymInvitationService {
         GymPosition position = req.positionId() == null ? null
                 : gymPositionRepo.findById(req.positionId())
                 .orElseThrow(() -> new ResourceNotFoundException("Position not found: " + req.positionId()));
+        // Another gym's vacancy is not this gym's to offer (security audit
+        // 2026-10-22, SA-05). Same answer as an unknown id.
+        if (position != null && !position.getGym().getId().equals(gymId)) {
+            throw new ResourceNotFoundException("Position not found: " + req.positionId());
+        }
         // One live invitation per position; a WITHDRAWN one does not count
         // (phase_bm), so the gym can invite the coach again. Checked here so
         // the answer is a 409, not the unique index's 500.

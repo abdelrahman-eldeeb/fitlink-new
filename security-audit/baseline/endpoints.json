@@ -1,0 +1,5708 @@
+[
+ {
+  "method": "GET",
+  "path": "/api/admin/tokens/settings",
+  "handler": "AdminTokenController.getSettings",
+  "file": "com/example/fitlink/token/controller/AdminTokenController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/admin/tokens/settings",
+  "handler": "AdminTokenController.updateSettings",
+  "file": "com/example/fitlink/token/controller/AdminTokenController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/tokens/packages",
+  "handler": "AdminTokenController.packages",
+  "file": "com/example/fitlink/token/controller/AdminTokenController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/tokens/packages",
+  "handler": "AdminTokenController.createPackage",
+  "file": "com/example/fitlink/token/controller/AdminTokenController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": true
+ },
+ {
+  "method": "PUT",
+  "path": "/api/admin/tokens/packages/{packageId}",
+  "handler": "AdminTokenController.updatePackage",
+  "file": "com/example/fitlink/token/controller/AdminTokenController.java",
+  "vars": [
+   "packageId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/tokens/clients",
+  "handler": "AdminTokenController.clients",
+  "file": "com/example/fitlink/token/controller/AdminTokenController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "q"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/tokens/clients/{clientProfileId}",
+  "handler": "AdminTokenController.clientWallet",
+  "file": "com/example/fitlink/token/controller/AdminTokenController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "page",
+   "size"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/tokens/clients/{clientProfileId}/adjustments",
+  "handler": "AdminTokenController.adjust",
+  "file": "com/example/fitlink/token/controller/AdminTokenController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/tokens/transactions",
+  "handler": "AdminTokenController.ledger",
+  "file": "com/example/fitlink/token/controller/AdminTokenController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "clientProfileId",
+   "type",
+   "page",
+   "size"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/tokens/store",
+  "handler": "ClientTokenController.store",
+  "file": "com/example/fitlink/token/controller/ClientTokenController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/tokens",
+  "handler": "ClientTokenController.wallet",
+  "file": "com/example/fitlink/token/controller/ClientTokenController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/tokens/transactions",
+  "handler": "ClientTokenController.transactions",
+  "file": "com/example/fitlink/token/controller/ClientTokenController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "page",
+   "size"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/tokens/quote",
+  "handler": "ClientTokenController.quote",
+  "file": "com/example/fitlink/token/controller/ClientTokenController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "amountEgp"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/clients/{clientProfileId}/tokens/purchases",
+  "handler": "ClientTokenController.startPurchase",
+  "file": "com/example/fitlink/token/controller/ClientTokenController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/clients/{clientProfileId}/tokens/purchases/{purchaseId}/confirm",
+  "handler": "ClientTokenController.confirmPurchase",
+  "file": "com/example/fitlink/token/controller/ClientTokenController.java",
+  "vars": [
+   "clientProfileId",
+   "purchaseId"
+  ],
+  "unguarded": [
+   "purchaseId"
+  ],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/tokens/purchases/{purchaseId}",
+  "handler": "ClientTokenController.purchase",
+  "file": "com/example/fitlink/token/controller/ClientTokenController.java",
+  "vars": [
+   "clientProfileId",
+   "purchaseId"
+  ],
+  "unguarded": [
+   "purchaseId"
+  ],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "ANY",
+  "path": "/api/waitlist",
+  "handler": "WaitlistServiceImpl.joinSlotWaitlist",
+  "file": "com/example/fitlink/waitlist/service/WaitlistServiceImpl.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "clientProfileId"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/slots/{slotId}",
+  "handler": "WaitlistServiceImpl.joinSlotWaitlist",
+  "file": "com/example/fitlink/waitlist/service/WaitlistServiceImpl.java",
+  "vars": [
+   "slotId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "clientProfileId"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/classes/{classScheduleId}",
+  "handler": "WaitlistServiceImpl.joinClassWaitlist",
+  "file": "com/example/fitlink/waitlist/service/WaitlistServiceImpl.java",
+  "vars": [
+   "classScheduleId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "clientProfileId"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/{entryId}",
+  "handler": "WaitlistServiceImpl.leave",
+  "file": "com/example/fitlink/waitlist/service/WaitlistServiceImpl.java",
+  "vars": [
+   "entryId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "clientProfileId"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/clients/{clientProfileId}",
+  "handler": "WaitlistServiceImpl.listForClient",
+  "file": "com/example/fitlink/waitlist/service/WaitlistServiceImpl.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/{entryId}/confirm-slot",
+  "handler": "WaitlistServiceImpl.confirmSlotOffer",
+  "file": "com/example/fitlink/waitlist/service/WaitlistServiceImpl.java",
+  "vars": [
+   "entryId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "clientProfileId"
+  ],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/{entryId}/confirm-class",
+  "handler": "WaitlistServiceImpl.confirmClassOffer",
+  "file": "com/example/fitlink/waitlist/service/WaitlistServiceImpl.java",
+  "vars": [
+   "entryId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "clientProfileId"
+  ],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/{gymId}/revenue",
+  "handler": "GymReportingController.getRevenue",
+  "file": "com/example/fitlink/reporting/controller/GymReportingController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "period"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/{gymId}/attendance-churn",
+  "handler": "GymReportingController.getAttendanceChurn",
+  "file": "com/example/fitlink/reporting/controller/GymReportingController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "period"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/{gymId}/revenue/export",
+  "handler": "GymReportingController.exportRevenue",
+  "file": "com/example/fitlink/reporting/controller/GymReportingController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "period"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/earnings",
+  "handler": "CoachReportingController.getEarnings",
+  "file": "com/example/fitlink/reporting/controller/CoachReportingController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "period"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/operational-stats",
+  "handler": "CoachReportingController.getOperationalStats",
+  "file": "com/example/fitlink/reporting/controller/CoachReportingController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "period"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/earnings/export",
+  "handler": "CoachReportingController.exportEarnings",
+  "file": "com/example/fitlink/reporting/controller/CoachReportingController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "period"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/metrics",
+  "handler": "AdminReportingController.getMetrics",
+  "file": "com/example/fitlink/reporting/controller/AdminReportingController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "period"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/top-performers",
+  "handler": "AdminReportingController.getTopPerformers",
+  "file": "com/example/fitlink/reporting/controller/AdminReportingController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/referral-summary",
+  "handler": "ReferralServiceImpl.getSummary",
+  "file": "com/example/fitlink/referral/service/ReferralServiceImpl.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/gyms/{gymId}/classes",
+  "handler": "ClassScheduleController.createClass",
+  "file": "com/example/fitlink/schedule/controller/ClassScheduleController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/{gymId}/classes",
+  "handler": "ClassScheduleController.listUpcoming",
+  "file": "com/example/fitlink/schedule/controller/ClassScheduleController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/classes",
+  "handler": "ClassScheduleController.listUpcomingAcrossGyms",
+  "file": "com/example/fitlink/schedule/controller/ClassScheduleController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "limit"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/classes/{classScheduleId}",
+  "handler": "ClassScheduleController.getById",
+  "file": "com/example/fitlink/schedule/controller/ClassScheduleController.java",
+  "vars": [
+   "classScheduleId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/classes/{classScheduleId}/registrations",
+  "handler": "ClassScheduleController.register",
+  "file": "com/example/fitlink/schedule/controller/ClassScheduleController.java",
+  "vars": [
+   "classScheduleId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/classes/{classScheduleId}/registrations/{clientProfileId}",
+  "handler": "ClassScheduleController.cancel",
+  "file": "com/example/fitlink/schedule/controller/ClassScheduleController.java",
+  "vars": [
+   "classScheduleId",
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/classes/{classScheduleId}/registrations/{clientProfileId}/attend",
+  "handler": "ClassScheduleController.markAttended",
+  "file": "com/example/fitlink/schedule/controller/ClassScheduleController.java",
+  "vars": [
+   "classScheduleId",
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/classes/{classScheduleId}/slots",
+  "handler": "ClassScheduleController.updateSlots",
+  "file": "com/example/fitlink/schedule/controller/ClassScheduleController.java",
+  "vars": [
+   "classScheduleId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "totalSlots"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/{gymId}/classes/completed",
+  "handler": "ClassScheduleController.listCompleted",
+  "file": "com/example/fitlink/schedule/controller/ClassScheduleController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/gyms/{gymId}/classes/{classScheduleId}/assign-coach",
+  "handler": "ClassScheduleController.assignCoach",
+  "file": "com/example/fitlink/schedule/controller/ClassScheduleController.java",
+  "vars": [
+   "gymId",
+   "classScheduleId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/gyms/{gymId}/classes/{classScheduleId}/deactivate",
+  "handler": "ClassScheduleController.deactivate",
+  "file": "com/example/fitlink/schedule/controller/ClassScheduleController.java",
+  "vars": [
+   "gymId",
+   "classScheduleId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/gyms/{gymId}/classes/{classScheduleId}/complete",
+  "handler": "ClassScheduleController.markCompleted",
+  "file": "com/example/fitlink/schedule/controller/ClassScheduleController.java",
+  "vars": [
+   "gymId",
+   "classScheduleId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/gyms/{gymId}/classes/{classScheduleId}/external-registrations",
+  "handler": "ClassScheduleController.addExternalAttendee",
+  "file": "com/example/fitlink/schedule/controller/ClassScheduleController.java",
+  "vars": [
+   "gymId",
+   "classScheduleId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/gyms/{gymId}/classes/{classScheduleId}/external-registrations/{registrationId}",
+  "handler": "ClassScheduleController.updateExternalAttendee",
+  "file": "com/example/fitlink/schedule/controller/ClassScheduleController.java",
+  "vars": [
+   "gymId",
+   "classScheduleId",
+   "registrationId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/gyms/{gymId}/classes/{classScheduleId}/external-registrations/{registrationId}/cancel",
+  "handler": "ClassScheduleController.cancelExternalAttendee",
+  "file": "com/example/fitlink/schedule/controller/ClassScheduleController.java",
+  "vars": [
+   "gymId",
+   "classScheduleId",
+   "registrationId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/classes/{classScheduleId}/registrations",
+  "handler": "ClassScheduleController.listRegistrants",
+  "file": "com/example/fitlink/schedule/controller/ClassScheduleController.java",
+  "vars": [
+   "classScheduleId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/classes",
+  "handler": "ClassScheduleController.listForCoach",
+  "file": "com/example/fitlink/schedule/controller/ClassScheduleController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/class-registrations",
+  "handler": "ClassScheduleController.getClientRegistrations",
+  "file": "com/example/fitlink/schedule/controller/ClassScheduleController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/classes/no-coach-cancellations",
+  "handler": "ClassNoCoachAdminController.queue",
+  "file": "com/example/fitlink/schedule/controller/ClassNoCoachAdminController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/classes/no-coach-cancellations/registrations/{registrationId}/refund",
+  "handler": "ClassNoCoachAdminController.refundOne",
+  "file": "com/example/fitlink/schedule/controller/ClassNoCoachAdminController.java",
+  "vars": [
+   "registrationId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": true
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/classes/no-coach-cancellations/{classScheduleId}/refund-all",
+  "handler": "ClassNoCoachAdminController.refundAll",
+  "file": "com/example/fitlink/schedule/controller/ClassNoCoachAdminController.java",
+  "vars": [
+   "classScheduleId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/class-registrations",
+  "handler": "AdminClassRegistrationController.list",
+  "file": "com/example/fitlink/schedule/controller/AdminClassRegistrationController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "status",
+   "q",
+   "page",
+   "size"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/class-registrations/{registrationId}",
+  "handler": "AdminClassRegistrationController.detail",
+  "file": "com/example/fitlink/schedule/controller/AdminClassRegistrationController.java",
+  "vars": [
+   "registrationId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/class-registrations/{registrationId}/status",
+  "handler": "AdminClassRegistrationController.setStatus",
+  "file": "com/example/fitlink/schedule/controller/AdminClassRegistrationController.java",
+  "vars": [
+   "registrationId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": true
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/class-registrations/{registrationId}/refund",
+  "handler": "AdminClassRegistrationController.refund",
+  "file": "com/example/fitlink/schedule/controller/AdminClassRegistrationController.java",
+  "vars": [
+   "registrationId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/reviews/pending",
+  "handler": "ReviewModerationController.listPending",
+  "file": "com/example/fitlink/rating/controller/ReviewModerationController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/reviews/{reviewType}/{id}/approve",
+  "handler": "ReviewModerationController.approve",
+  "file": "com/example/fitlink/rating/controller/ReviewModerationController.java",
+  "vars": [
+   "reviewType",
+   "id"
+  ],
+  "unguarded": [
+   "reviewType",
+   "id"
+  ],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/reviews/{reviewType}/{id}/reject",
+  "handler": "ReviewModerationController.reject",
+  "file": "com/example/fitlink/rating/controller/ReviewModerationController.java",
+  "vars": [
+   "reviewType",
+   "id"
+  ],
+  "unguarded": [
+   "reviewType",
+   "id"
+  ],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/client-packages/{clientPackageId}/rating",
+  "handler": "PackageRatingController.submit",
+  "file": "com/example/fitlink/rating/controller/PackageRatingController.java",
+  "vars": [
+   "clientPackageId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/package-ratings",
+  "handler": "PackageRatingController.listForCoach",
+  "file": "com/example/fitlink/rating/controller/PackageRatingController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/bookings/{bookingId}/rating",
+  "handler": "CoachRatingController.submit",
+  "file": "com/example/fitlink/rating/controller/CoachRatingController.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/ratings",
+  "handler": "CoachRatingController.listForCoach",
+  "file": "com/example/fitlink/rating/controller/CoachRatingController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/review-eligibility",
+  "handler": "CoachRatingController.reviewEligibility",
+  "file": "com/example/fitlink/rating/controller/CoachRatingController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "coachProfileId",
+   "gymId"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/class-registrations/{classRegistrationId}/rating",
+  "handler": "GymRatingController.submit",
+  "file": "com/example/fitlink/rating/controller/GymRatingController.java",
+  "vars": [
+   "classRegistrationId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/client-memberships/{clientMembershipId}/rating",
+  "handler": "GymRatingController.submitForMembership",
+  "file": "com/example/fitlink/rating/controller/GymRatingController.java",
+  "vars": [
+   "clientMembershipId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/{gymId}/ratings",
+  "handler": "GymRatingController.listForGym",
+  "file": "com/example/fitlink/rating/controller/GymRatingController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/my-ratings",
+  "handler": "MyRatingsController.myRatings",
+  "file": "com/example/fitlink/rating/controller/MyRatingsController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/coaches/{coachProfileId}/inquiries",
+  "handler": "CoachInquiryController.send",
+  "file": "com/example/fitlink/inquiry/controller/CoachInquiryController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/inquiries",
+  "handler": "CoachInquiryController.listForCoach",
+  "file": "com/example/fitlink/inquiry/controller/CoachInquiryController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/inquiries",
+  "handler": "CoachInquiryController.listForClient",
+  "file": "com/example/fitlink/inquiry/controller/CoachInquiryController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/inquiries/{inquiryId}/respond",
+  "handler": "CoachInquiryController.respond",
+  "file": "com/example/fitlink/inquiry/controller/CoachInquiryController.java",
+  "vars": [
+   "inquiryId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/auth/account-status",
+  "handler": "AccountStatusController.status",
+  "file": "com/example/fitlink/auth/web/AccountStatusController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/auth/me",
+  "handler": "SessionController.me",
+  "file": "com/example/fitlink/auth/web/SessionController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": true
+ },
+ {
+  "method": "POST",
+  "path": "/api/auth/logout",
+  "handler": "SessionController.logout",
+  "file": "com/example/fitlink/auth/web/SessionController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": true
+ },
+ {
+  "method": "POST",
+  "path": "/api/auth/logout-all",
+  "handler": "SessionController.logoutEverywhere",
+  "file": "com/example/fitlink/auth/web/SessionController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/auth/sessions",
+  "handler": "SessionController.sessions",
+  "file": "com/example/fitlink/auth/web/SessionController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/penalty/charges",
+  "handler": "PenaltyController.listCharges",
+  "file": "com/example/fitlink/penalty/controller/PenaltyController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/clients/{clientProfileId}/penalty/pay",
+  "handler": "PenaltyController.payOff",
+  "file": "com/example/fitlink/penalty/controller/PenaltyController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/clients/{clientProfileId}/penalty/redeem",
+  "handler": "PenaltyController.redeem",
+  "file": "com/example/fitlink/penalty/controller/PenaltyController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "ANY",
+  "path": "/api/clients/{clientProfileId}/penalty/api/gyms/{gymId}/penalty",
+  "handler": "PenaltyController.listCharges",
+  "file": "com/example/fitlink/penalty/controller/PenaltyController.java",
+  "vars": [
+   "clientProfileId",
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/penalty/charges",
+  "handler": "PenaltyController.listCharges",
+  "file": "com/example/fitlink/penalty/controller/PenaltyController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/penalty/balance",
+  "handler": "PenaltyController.getBalance",
+  "file": "com/example/fitlink/penalty/controller/PenaltyController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/penalty/compensation",
+  "handler": "PenaltyController.listCompensation",
+  "file": "com/example/fitlink/penalty/controller/PenaltyController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/clients/{clientProfileId}/penalty/pay",
+  "handler": "PenaltyController.payOff",
+  "file": "com/example/fitlink/penalty/controller/PenaltyController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/clients/{clientProfileId}/penalty/redeem",
+  "handler": "PenaltyController.redeem",
+  "file": "com/example/fitlink/penalty/controller/PenaltyController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "ANY",
+  "path": "/api/clients/{clientProfileId}/penalty/api/coaches/{coachProfileId}/penalty",
+  "handler": "PenaltyController.listCharges",
+  "file": "com/example/fitlink/penalty/controller/PenaltyController.java",
+  "vars": [
+   "clientProfileId",
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/penalty/charges",
+  "handler": "PenaltyController.listCharges",
+  "file": "com/example/fitlink/penalty/controller/PenaltyController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/penalty/balance",
+  "handler": "PenaltyController.getBalance",
+  "file": "com/example/fitlink/penalty/controller/PenaltyController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/penalty/compensation",
+  "handler": "PenaltyController.listCompensation",
+  "file": "com/example/fitlink/penalty/controller/PenaltyController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/clients/{clientProfileId}/penalty/pay",
+  "handler": "PenaltyController.payOff",
+  "file": "com/example/fitlink/penalty/controller/PenaltyController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/clients/{clientProfileId}/penalty/redeem",
+  "handler": "PenaltyController.redeem",
+  "file": "com/example/fitlink/penalty/controller/PenaltyController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/penalty-charges/{chargeId}/appeals",
+  "handler": "PenaltyAppealServiceImpl.submit",
+  "file": "com/example/fitlink/penalty/service/PenaltyAppealServiceImpl.java",
+  "vars": [
+   "chargeId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/penalty-charges/{chargeId}/appeals",
+  "handler": "PenaltyAppealServiceImpl.listForCharge",
+  "file": "com/example/fitlink/penalty/service/PenaltyAppealServiceImpl.java",
+  "vars": [
+   "chargeId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/penalty-appeals",
+  "handler": "PenaltyAppealServiceImpl.listPending",
+  "file": "com/example/fitlink/penalty/service/PenaltyAppealServiceImpl.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/penalty-appeals/{appealId}/respond",
+  "handler": "PenaltyAppealServiceImpl.respond",
+  "file": "com/example/fitlink/penalty/service/PenaltyAppealServiceImpl.java",
+  "vars": [
+   "appealId"
+  ],
+  "unguarded": [
+   "appealId"
+  ],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/coaches/{coachProfileId}/availability",
+  "handler": "AvailabilityController.createSlot",
+  "file": "com/example/fitlink/booking/controller/AvailabilityController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/availability",
+  "handler": "AvailabilityController.listOpenSlots",
+  "file": "com/example/fitlink/booking/controller/AvailabilityController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/availability/all",
+  "handler": "AvailabilityController.listUpcomingSlots",
+  "file": "com/example/fitlink/booking/controller/AvailabilityController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/coaches/{coachProfileId}/availability/{slotId}",
+  "handler": "AvailabilityController.updateSlot",
+  "file": "com/example/fitlink/booking/controller/AvailabilityController.java",
+  "vars": [
+   "coachProfileId",
+   "slotId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/coaches/{coachProfileId}/availability/{slotId}",
+  "handler": "AvailabilityController.cancelSlot",
+  "file": "com/example/fitlink/booking/controller/AvailabilityController.java",
+  "vars": [
+   "coachProfileId",
+   "slotId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/bookings",
+  "handler": "AdminBookingController.list",
+  "file": "com/example/fitlink/booking/controller/AdminBookingController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "status",
+   "q",
+   "page",
+   "size"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/bookings/{bookingId}",
+  "handler": "AdminBookingController.detail",
+  "file": "com/example/fitlink/booking/controller/AdminBookingController.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/bookings/{bookingId}/status",
+  "handler": "AdminBookingController.setStatus",
+  "file": "com/example/fitlink/booking/controller/AdminBookingController.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": true
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/bookings/{bookingId}/refund",
+  "handler": "AdminBookingController.refund",
+  "file": "com/example/fitlink/booking/controller/AdminBookingController.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": true
+ },
+ {
+  "method": "POST",
+  "path": "/api/coaches/{coachProfileId}/external-bookings",
+  "handler": "ExternalBookingController.create",
+  "file": "com/example/fitlink/booking/controller/ExternalBookingController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/coaches/{coachProfileId}/external-bookings/{bookingId}",
+  "handler": "ExternalBookingController.update",
+  "file": "com/example/fitlink/booking/controller/ExternalBookingController.java",
+  "vars": [
+   "coachProfileId",
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/bookings",
+  "handler": "BookingController.createBooking",
+  "file": "com/example/fitlink/booking/controller/BookingController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/bookings/{bookingId}/calendar-event",
+  "handler": "BookingController.attachCalendarEvent",
+  "file": "com/example/fitlink/booking/controller/BookingController.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/bookings/{bookingId}",
+  "handler": "BookingController.getById",
+  "file": "com/example/fitlink/booking/controller/BookingController.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/bookings/client/{clientProfileId}",
+  "handler": "BookingController.listForClient",
+  "file": "com/example/fitlink/booking/controller/BookingController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "page",
+   "size"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/bookings/coach/{coachProfileId}",
+  "handler": "BookingController.listForCoach",
+  "file": "com/example/fitlink/booking/controller/BookingController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "page",
+   "size"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/bookings/{bookingId}/cancel",
+  "handler": "BookingController.cancel",
+  "file": "com/example/fitlink/booking/controller/BookingController.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/bookings/{bookingId}/coach-cancel",
+  "handler": "BookingController.coachCancel",
+  "file": "com/example/fitlink/booking/controller/BookingController.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "coachProfileId"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/bookings/{bookingId}/complete",
+  "handler": "BookingController.complete",
+  "file": "com/example/fitlink/booking/controller/BookingController.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/bookings/{bookingId}/session-note",
+  "handler": "BookingController.saveSessionNote",
+  "file": "com/example/fitlink/booking/controller/BookingController.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "coachProfileId"
+  ],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/bookings/{bookingId}/session-note",
+  "handler": "BookingController.getSessionNote",
+  "file": "com/example/fitlink/booking/controller/BookingController.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "coachProfileId"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/bookings/gym/{gymId}/pending-assignments",
+  "handler": "BookingController.listPendingAssignments",
+  "file": "com/example/fitlink/booking/controller/BookingController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": true
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/bookings/{bookingId}/confirm-assignment",
+  "handler": "BookingController.confirmAssignment",
+  "file": "com/example/fitlink/booking/controller/BookingController.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": true
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/bookings/{bookingId}/reassign-coach",
+  "handler": "BookingController.reassignCoach",
+  "file": "com/example/fitlink/booking/controller/BookingController.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/finance/transactions",
+  "handler": "AdminFinanceController.transactions",
+  "file": "com/example/fitlink/payment/controller/AdminFinanceController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "type",
+   "source",
+   "status",
+   "clientProfileId",
+   "coachProfileId",
+   "gymId",
+   "sourceId",
+   "q",
+   "page",
+   "size"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/finance/sources/{source}/{sourceId}",
+  "handler": "AdminFinanceController.forSource",
+  "file": "com/example/fitlink/payment/controller/AdminFinanceController.java",
+  "vars": [
+   "source",
+   "sourceId"
+  ],
+  "unguarded": [
+   "source",
+   "sourceId"
+  ],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/finance/summary",
+  "handler": "AdminFinanceController.summary",
+  "file": "com/example/fitlink/payment/controller/AdminFinanceController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/finance/packages",
+  "handler": "AdminFinanceController.packages",
+  "file": "com/example/fitlink/payment/controller/AdminFinanceController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "q",
+   "page",
+   "size"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/finance/memberships",
+  "handler": "AdminFinanceController.memberships",
+  "file": "com/example/fitlink/payment/controller/AdminFinanceController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "q",
+   "page",
+   "size"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/payments/booking/{bookingId}",
+  "handler": "PaymentController.getByBookingId",
+  "file": "com/example/fitlink/payment/controller/PaymentController.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/bookings/{bookingId}/health-notes",
+  "handler": "BookingHealthNotesController.listForBooking",
+  "file": "com/example/fitlink/health/controller/BookingHealthNotesController.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/clients/{clientProfileId}/health/metrics",
+  "handler": "HealthController.logMetric",
+  "file": "com/example/fitlink/health/controller/HealthController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/health/metrics",
+  "handler": "HealthController.getProgressSeries",
+  "file": "com/example/fitlink/health/controller/HealthController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/clients/{clientProfileId}/health/notes",
+  "handler": "HealthController.addNote",
+  "file": "com/example/fitlink/health/controller/HealthController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/health/notes",
+  "handler": "HealthController.listNotes",
+  "file": "com/example/fitlink/health/controller/HealthController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/health-metrics/{healthMetricId}/annotations",
+  "handler": "HealthMetricAnnotationServiceImpl.addAnnotation",
+  "file": "com/example/fitlink/health/service/HealthMetricAnnotationServiceImpl.java",
+  "vars": [
+   "healthMetricId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/health-metrics/{healthMetricId}/annotations",
+  "handler": "HealthMetricAnnotationServiceImpl.listForMetric",
+  "file": "com/example/fitlink/health/service/HealthMetricAnnotationServiceImpl.java",
+  "vars": [
+   "healthMetricId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/credit",
+  "handler": "PlatformAccountController.credit",
+  "file": "com/example/fitlink/platform/controller/PlatformAccountController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "ANY",
+  "path": "/api/admin/documents/api/admin/documents",
+  "handler": "AdminDocumentReview.list",
+  "file": "com/example/fitlink/admin/document/AdminDocumentReview.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "status"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/documents",
+  "handler": "AdminDocumentReview.list",
+  "file": "com/example/fitlink/admin/document/AdminDocumentReview.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "status"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/documents/certification/{certId}",
+  "handler": "AdminDocumentReview.getCert",
+  "file": "com/example/fitlink/admin/document/AdminDocumentReview.java",
+  "vars": [
+   "certId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/documents/health-note/{noteId}",
+  "handler": "AdminDocumentReview.getNote",
+  "file": "com/example/fitlink/admin/document/AdminDocumentReview.java",
+  "vars": [
+   "noteId"
+  ],
+  "unguarded": [
+   "noteId"
+  ],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/documents/certification/{certId}/review",
+  "handler": "AdminDocumentReview.reviewCert",
+  "file": "com/example/fitlink/admin/document/AdminDocumentReview.java",
+  "vars": [
+   "certId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/documents/health-note/{noteId}/review",
+  "handler": "AdminDocumentReview.reviewNote",
+  "file": "com/example/fitlink/admin/document/AdminDocumentReview.java",
+  "vars": [
+   "noteId"
+  ],
+  "unguarded": [
+   "noteId"
+  ],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/users",
+  "handler": "AdminApprovalController.listAllUsers",
+  "file": "com/example/fitlink/admin/controller/AdminApprovalController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/users/{userId}/status",
+  "handler": "AdminApprovalController.setUserStatus",
+  "file": "com/example/fitlink/admin/controller/AdminApprovalController.java",
+  "vars": [
+   "userId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/users/{userId}/suspend",
+  "handler": "AdminApprovalController.suspendUser",
+  "file": "com/example/fitlink/admin/controller/AdminApprovalController.java",
+  "vars": [
+   "userId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/coaches/pending",
+  "handler": "AdminApprovalController.listPendingCoaches",
+  "file": "com/example/fitlink/admin/controller/AdminApprovalController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/coaches/{coachProfileId}/national-id",
+  "handler": "AdminApprovalController.coachNationalId",
+  "file": "com/example/fitlink/admin/controller/AdminApprovalController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": true
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/coaches/{coachProfileId}/approve",
+  "handler": "AdminApprovalController.approveCoach",
+  "file": "com/example/fitlink/admin/controller/AdminApprovalController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/coaches/{coachProfileId}/reject",
+  "handler": "AdminApprovalController.rejectCoach",
+  "file": "com/example/fitlink/admin/controller/AdminApprovalController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/coaches/{coachProfileId}/gym-revenue-share",
+  "handler": "AdminApprovalController.setGymRevenueShare",
+  "file": "com/example/fitlink/admin/controller/AdminApprovalController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/gyms/pending",
+  "handler": "AdminApprovalController.listPendingGyms",
+  "file": "com/example/fitlink/admin/controller/AdminApprovalController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/gyms/{gymId}/approve",
+  "handler": "AdminApprovalController.approveGym",
+  "file": "com/example/fitlink/admin/controller/AdminApprovalController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/gyms/{gymId}/reject",
+  "handler": "AdminApprovalController.rejectGym",
+  "file": "com/example/fitlink/admin/controller/AdminApprovalController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/disputes",
+  "handler": "DisputeController.raise",
+  "file": "com/example/fitlink/admin/controller/DisputeController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/disputes/{disputeId}/resolve",
+  "handler": "DisputeController.resolve",
+  "file": "com/example/fitlink/admin/controller/DisputeController.java",
+  "vars": [
+   "disputeId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/disputes/open",
+  "handler": "DisputeController.listOpen",
+  "file": "com/example/fitlink/admin/controller/DisputeController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/users/{userId}/disputes",
+  "handler": "DisputeController.listForUser",
+  "file": "com/example/fitlink/admin/controller/DisputeController.java",
+  "vars": [
+   "userId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/disputes/booking/{bookingId}",
+  "handler": "DisputeController.getByBooking",
+  "file": "com/example/fitlink/admin/controller/DisputeController.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/disputes/{disputeId}/redeem",
+  "handler": "DisputeController.redeem",
+  "file": "com/example/fitlink/admin/controller/DisputeController.java",
+  "vars": [
+   "disputeId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/class-registrations/{classRegId}/dispute",
+  "handler": "DisputeController.raiseClassDispute",
+  "file": "com/example/fitlink/admin/controller/DisputeController.java",
+  "vars": [
+   "classRegId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/class-registrations/{classRegId}/dispute",
+  "handler": "DisputeController.getByClassReg",
+  "file": "com/example/fitlink/admin/controller/DisputeController.java",
+  "vars": [
+   "classRegId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/client-packages/{clientPackageId}/dispute",
+  "handler": "DisputeController.raisePackageDispute",
+  "file": "com/example/fitlink/admin/controller/DisputeController.java",
+  "vars": [
+   "clientPackageId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/client-packages/{clientPackageId}/dispute",
+  "handler": "DisputeController.getByClientPackage",
+  "file": "com/example/fitlink/admin/controller/DisputeController.java",
+  "vars": [
+   "clientPackageId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/client-memberships/{clientMembershipId}/dispute",
+  "handler": "DisputeController.raiseMembershipDispute",
+  "file": "com/example/fitlink/admin/controller/DisputeController.java",
+  "vars": [
+   "clientMembershipId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/client-memberships/{clientMembershipId}/dispute",
+  "handler": "DisputeController.getByClientMembership",
+  "file": "com/example/fitlink/admin/controller/DisputeController.java",
+  "vars": [
+   "clientMembershipId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/payments/webhook",
+  "handler": "PaymentWebhookController.receive",
+  "file": "com/example/fitlink/provider/payment/PaymentWebhookController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "*/*",
+  "handler": "PaymentWebhookController.receive",
+  "file": "com/example/fitlink/provider/payment/PaymentWebhookController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "ANY",
+  "path": "/api/auth/api/auth",
+  "handler": "PasswordReset.forgotPassword",
+  "file": "com/example/fitlink/user/reset/PasswordReset.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/auth/forgot-password",
+  "handler": "PasswordReset.forgotPassword",
+  "file": "com/example/fitlink/user/reset/PasswordReset.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/auth/reset-password",
+  "handler": "PasswordReset.resetPassword",
+  "file": "com/example/fitlink/user/reset/PasswordReset.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}",
+  "handler": "ClientController.getClientDetail",
+  "file": "com/example/fitlink/user/controller/ClientController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/search",
+  "handler": "ClientController.search",
+  "file": "com/example/fitlink/user/controller/ClientController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "search",
+   "gender"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}",
+  "handler": "CoachController.getById",
+  "file": "com/example/fitlink/user/controller/CoachController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/user/{userId}",
+  "handler": "CoachController.getByUserId",
+  "file": "com/example/fitlink/user/controller/CoachController.java",
+  "vars": [
+   "userId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/search",
+  "handler": "CoachController.search",
+  "file": "com/example/fitlink/user/controller/CoachController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "search",
+   "city",
+   "specialtyId",
+   "onlineOnly",
+   "minRating",
+   "availableOnly",
+   "latitude",
+   "longitude",
+   "radiusKm",
+   "sort"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/recommended",
+  "handler": "CoachController.recommend",
+  "file": "com/example/fitlink/user/controller/CoachController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "clientProfileId",
+   "minRating",
+   "availableOnly",
+   "search",
+   "city",
+   "specialtyId",
+   "onlineOnly",
+   "packageType",
+   "packageValue",
+   "packageMinPrice",
+   "packageMaxPrice",
+   "latitude",
+   "longitude",
+   "radiusKm",
+   "sort"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/coaches/{coachProfileId}/specialties",
+  "handler": "CoachController.updateSpecialties",
+  "file": "com/example/fitlink/user/controller/CoachController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/coaches/{coachProfileId}/profile",
+  "handler": "CoachController.updateProfile",
+  "file": "com/example/fitlink/user/controller/CoachController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/coaches/{coachProfileId}/location",
+  "handler": "CoachController.updateLocation",
+  "file": "com/example/fitlink/user/controller/CoachController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/coaches/{coachProfileId}/acknowledge-rejection",
+  "handler": "CoachController.acknowledgeRejection",
+  "file": "com/example/fitlink/user/controller/CoachController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/auth/register/client",
+  "handler": "AuthController.?",
+  "file": "com/example/fitlink/user/controller/AuthController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "ANY",
+  "path": "/api/auth/api/auth",
+  "handler": "AuthController.automatically",
+  "file": "com/example/fitlink/user/controller/AuthController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/auth/register/client",
+  "handler": "AuthController.registerClient",
+  "file": "com/example/fitlink/user/controller/AuthController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/auth/register/coach",
+  "handler": "AuthController.registerCoach",
+  "file": "com/example/fitlink/user/controller/AuthController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/auth/google",
+  "handler": "AuthController.googleSignIn",
+  "file": "com/example/fitlink/user/controller/AuthController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/auth/google/session",
+  "handler": "AuthController.googleSession",
+  "file": "com/example/fitlink/user/controller/AuthController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/auth/google/link",
+  "handler": "AuthController.linkGoogle",
+  "file": "com/example/fitlink/user/controller/AuthController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/auth/login/password",
+  "handler": "AuthController.loginWithPassword",
+  "file": "com/example/fitlink/user/controller/AuthController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/auth/admin/admins",
+  "handler": "AuthController.createAdmin",
+  "file": "com/example/fitlink/user/controller/AuthController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/users/{userId}",
+  "handler": "UserController.getUser",
+  "file": "com/example/fitlink/user/controller/UserController.java",
+  "vars": [
+   "userId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/users/{userId}/client-profile",
+  "handler": "UserController.getClientProfile",
+  "file": "com/example/fitlink/user/controller/UserController.java",
+  "vars": [
+   "userId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/users/{userId}/profile",
+  "handler": "UserController.updateBasicProfile",
+  "file": "com/example/fitlink/user/controller/UserController.java",
+  "vars": [
+   "userId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/users/{userId}/client-profile",
+  "handler": "UserController.updateClientProfile",
+  "file": "com/example/fitlink/user/controller/UserController.java",
+  "vars": [
+   "userId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/users/{userId}/client-profile/fitness-goals",
+  "handler": "UserController.updateClientFitnessGoals",
+  "file": "com/example/fitlink/user/controller/UserController.java",
+  "vars": [
+   "userId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/cancellation-status",
+  "handler": "CoachCancellationStatusServiceImpl.getStatus",
+  "file": "com/example/fitlink/user/service/CoachCancellationStatusServiceImpl.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/coaches/flagged",
+  "handler": "CoachCancellationStatusServiceImpl.listFlagged",
+  "file": "com/example/fitlink/user/service/CoachCancellationStatusServiceImpl.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/explore/leaderboards",
+  "handler": "LeaderboardController.leaderboards",
+  "file": "com/example/fitlink/leaderboard/controller/LeaderboardController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "ANY",
+  "path": "/api/admin/loyalty-perks/api/admin/loyalty-perks",
+  "handler": "LoyaltyPerkServiceImpl.create",
+  "file": "com/example/fitlink/loyalty/service/LoyaltyPerkServiceImpl.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/loyalty-perks",
+  "handler": "LoyaltyPerkServiceImpl.create",
+  "file": "com/example/fitlink/loyalty/service/LoyaltyPerkServiceImpl.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/loyalty-perks",
+  "handler": "LoyaltyPerkServiceImpl.listAll",
+  "file": "com/example/fitlink/loyalty/service/LoyaltyPerkServiceImpl.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/loyalty-perks/{perkId}/toggle",
+  "handler": "LoyaltyPerkServiceImpl.toggleActive",
+  "file": "com/example/fitlink/loyalty/service/LoyaltyPerkServiceImpl.java",
+  "vars": [
+   "perkId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/loyalty-perks/api/loyalty-perks",
+  "handler": "LoyaltyPerkServiceImpl.listActive",
+  "file": "com/example/fitlink/loyalty/service/LoyaltyPerkServiceImpl.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/loyalty-perks/api/loyalty-perks/{perkId}/redeem",
+  "handler": "LoyaltyPerkServiceImpl.redeem",
+  "file": "com/example/fitlink/loyalty/service/LoyaltyPerkServiceImpl.java",
+  "vars": [
+   "perkId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "clientProfileId"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/loyalty-perks/api/clients/{clientProfileId}/loyalty-redemptions",
+  "handler": "LoyaltyPerkServiceImpl.listRedemptionsForClient",
+  "file": "com/example/fitlink/loyalty/service/LoyaltyPerkServiceImpl.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/loyalty-perks/api/coaches/{coachProfileId}/loyalty-perks/analytics",
+  "handler": "LoyaltyPerkServiceImpl.analyticsForCoach",
+  "file": "com/example/fitlink/loyalty/service/LoyaltyPerkServiceImpl.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/loyalty-perks/api/gyms/{gymId}/loyalty-perks/analytics",
+  "handler": "LoyaltyPerkServiceImpl.analyticsForGym",
+  "file": "com/example/fitlink/loyalty/service/LoyaltyPerkServiceImpl.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/users/{userId}/qr",
+  "handler": "QrHolderController.mine",
+  "file": "com/example/fitlink/qr/controller/QrHolderController.java",
+  "vars": [
+   "userId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/users/{userId}/memberships/{membershipId}/entry-pass",
+  "handler": "QrHolderController.entryPass",
+  "file": "com/example/fitlink/qr/controller/QrHolderController.java",
+  "vars": [
+   "userId",
+   "membershipId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": true
+ },
+ {
+  "method": "POST",
+  "path": "/api/users/{userId}/packages/{clientPackageId}/pass",
+  "handler": "QrHolderController.packagePass",
+  "file": "com/example/fitlink/qr/controller/QrHolderController.java",
+  "vars": [
+   "userId",
+   "clientPackageId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/users/{userId}/qr/{publicId}/image",
+  "handler": "QrHolderController.image",
+  "file": "com/example/fitlink/qr/controller/QrHolderController.java",
+  "vars": [
+   "userId",
+   "publicId"
+  ],
+  "unguarded": [
+   "publicId"
+  ],
+  "reqparams": [
+   "size"
+  ],
+  "body": false,
+  "principal": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/payouts",
+  "handler": "QrPayoutAdminController.queue",
+  "file": "com/example/fitlink/qr/controller/QrPayoutAdminController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/payouts/payments/{paymentId}/send",
+  "handler": "QrPayoutAdminController.sendPayment",
+  "file": "com/example/fitlink/qr/controller/QrPayoutAdminController.java",
+  "vars": [
+   "paymentId"
+  ],
+  "unguarded": [
+   "paymentId"
+  ],
+  "reqparams": [
+   "share"
+  ],
+  "body": true,
+  "principal": true
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/payouts/memberships/{membershipId}/send",
+  "handler": "QrPayoutAdminController.sendMembership",
+  "file": "com/example/fitlink/qr/controller/QrPayoutAdminController.java",
+  "vars": [
+   "membershipId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": true
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/payouts/payments/{paymentId}/hold",
+  "handler": "QrPayoutAdminController.holdPayment",
+  "file": "com/example/fitlink/qr/controller/QrPayoutAdminController.java",
+  "vars": [
+   "paymentId"
+  ],
+  "unguarded": [
+   "paymentId"
+  ],
+  "reqparams": [
+   "share"
+  ],
+  "body": true,
+  "principal": true
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/payouts/payments/{paymentId}/release-hold",
+  "handler": "QrPayoutAdminController.releasePayment",
+  "file": "com/example/fitlink/qr/controller/QrPayoutAdminController.java",
+  "vars": [
+   "paymentId"
+  ],
+  "unguarded": [
+   "paymentId"
+  ],
+  "reqparams": [
+   "share"
+  ],
+  "body": true,
+  "principal": true
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/payouts/memberships/{membershipId}/hold",
+  "handler": "QrPayoutAdminController.holdMembership",
+  "file": "com/example/fitlink/qr/controller/QrPayoutAdminController.java",
+  "vars": [
+   "membershipId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": true
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/payouts/memberships/{membershipId}/release-hold",
+  "handler": "QrPayoutAdminController.releaseMembership",
+  "file": "com/example/fitlink/qr/controller/QrPayoutAdminController.java",
+  "vars": [
+   "membershipId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": true
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/payouts/payments/{paymentId}/send-to-client",
+  "handler": "QrPayoutAdminController.sendPaymentToClient",
+  "file": "com/example/fitlink/qr/controller/QrPayoutAdminController.java",
+  "vars": [
+   "paymentId"
+  ],
+  "unguarded": [
+   "paymentId"
+  ],
+  "reqparams": [],
+  "body": true,
+  "principal": true
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/payouts/memberships/{membershipId}/send-to-client",
+  "handler": "QrPayoutAdminController.sendMembershipToClient",
+  "file": "com/example/fitlink/qr/controller/QrPayoutAdminController.java",
+  "vars": [
+   "membershipId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/payouts/events",
+  "handler": "QrPayoutAdminController.events",
+  "file": "com/example/fitlink/qr/controller/QrPayoutAdminController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "action",
+   "source",
+   "override",
+   "paymentId",
+   "membershipId",
+   "state",
+   "page",
+   "size"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/payouts/waiting",
+  "handler": "QrPayoutPartyController.waitingForCoach",
+  "file": "com/example/fitlink/qr/controller/QrPayoutPartyController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/{gymId}/payouts/waiting",
+  "handler": "QrPayoutPartyController.waitingForGym",
+  "file": "com/example/fitlink/qr/controller/QrPayoutPartyController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/qr/stats",
+  "handler": "QrAdminController.stats",
+  "file": "com/example/fitlink/qr/controller/QrAdminController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/qr",
+  "handler": "QrAdminController.list",
+  "file": "com/example/fitlink/qr/controller/QrAdminController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "status",
+   "liveOnly",
+   "limit"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/qr/{publicId}",
+  "handler": "QrAdminController.detail",
+  "file": "com/example/fitlink/qr/controller/QrAdminController.java",
+  "vars": [
+   "publicId"
+  ],
+  "unguarded": [
+   "publicId"
+  ],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/qr/alerts",
+  "handler": "QrAdminController.alerts",
+  "file": "com/example/fitlink/qr/controller/QrAdminController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "limit"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/qr/{publicId}/revoke",
+  "handler": "QrAdminController.revoke",
+  "file": "com/example/fitlink/qr/controller/QrAdminController.java",
+  "vars": [
+   "publicId"
+  ],
+  "unguarded": [
+   "publicId"
+  ],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/qr/{publicId}/regenerate",
+  "handler": "QrAdminController.regenerate",
+  "file": "com/example/fitlink/qr/controller/QrAdminController.java",
+  "vars": [
+   "publicId"
+  ],
+  "unguarded": [
+   "publicId"
+  ],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/qr/verify",
+  "handler": "QrVerificationController.verify",
+  "file": "com/example/fitlink/qr/controller/QrVerificationController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/session-types",
+  "handler": "SessionTypeController.list",
+  "file": "com/example/fitlink/sessiontype/controller/SessionTypeController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "category"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/session-types",
+  "handler": "SessionTypeController.create",
+  "file": "com/example/fitlink/sessiontype/controller/SessionTypeController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/pricing",
+  "handler": "SessionTypeController.getCoachPricing",
+  "file": "com/example/fitlink/sessiontype/controller/SessionTypeController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/coaches/{coachProfileId}/pricing",
+  "handler": "SessionTypeController.setCoachPricing",
+  "file": "com/example/fitlink/sessiontype/controller/SessionTypeController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/{gymId}/pricing",
+  "handler": "SessionTypeController.getGymPricing",
+  "file": "com/example/fitlink/sessiontype/controller/SessionTypeController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/gyms/{gymId}/pricing",
+  "handler": "SessionTypeController.setGymPricing",
+  "file": "com/example/fitlink/sessiontype/controller/SessionTypeController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/users/{userId}/notifications",
+  "handler": "NotificationController.list",
+  "file": "com/example/fitlink/common/notification/NotificationController.java",
+  "vars": [
+   "userId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "page",
+   "size"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/users/{userId}/notifications/unread-count",
+  "handler": "NotificationController.unreadCount",
+  "file": "com/example/fitlink/common/notification/NotificationController.java",
+  "vars": [
+   "userId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/users/{userId}/notifications/read",
+  "handler": "NotificationController.markAllRead",
+  "file": "com/example/fitlink/common/notification/NotificationController.java",
+  "vars": [
+   "userId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/users/{userId}/notifications/{notificationId}",
+  "handler": "NotificationController.clearOne",
+  "file": "com/example/fitlink/common/notification/NotificationController.java",
+  "vars": [
+   "userId",
+   "notificationId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/users/{userId}/notifications",
+  "handler": "NotificationController.clearAll",
+  "file": "com/example/fitlink/common/notification/NotificationController.java",
+  "vars": [
+   "userId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/events/stream",
+  "handler": "LiveEventsController.stream",
+  "file": "com/example/fitlink/common/realtime/LiveEventsController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/hero-slides",
+  "handler": "HeroSlideController.list",
+  "file": "com/example/fitlink/common/hero/HeroSlideController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/hero-slides/{slot}",
+  "handler": "HeroSlideController.update",
+  "file": "com/example/fitlink/common/hero/HeroSlideController.java",
+  "vars": [
+   "slot"
+  ],
+  "unguarded": [
+   "slot"
+  ],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/specialties",
+  "handler": "SpecialtyController.listActive",
+  "file": "com/example/fitlink/specialty/controller/SpecialtyController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/specialties",
+  "handler": "SpecialtyController.listAll",
+  "file": "com/example/fitlink/specialty/controller/SpecialtyController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/specialties",
+  "handler": "SpecialtyController.create",
+  "file": "com/example/fitlink/specialty/controller/SpecialtyController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/specialties/{specialtyId}",
+  "handler": "SpecialtyController.update",
+  "file": "com/example/fitlink/specialty/controller/SpecialtyController.java",
+  "vars": [
+   "specialtyId"
+  ],
+  "unguarded": [
+   "specialtyId"
+  ],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "ANY",
+  "path": "/api/coaches/{coachProfileId}/portfolio/api/coaches/{coachProfileId}/portfolio",
+  "handler": "CoachPortfolioServiceImpl.list",
+  "file": "com/example/fitlink/portfolio/service/CoachPortfolioServiceImpl.java",
+  "vars": [
+   "coachProfileId",
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/portfolio",
+  "handler": "CoachPortfolioServiceImpl.list",
+  "file": "com/example/fitlink/portfolio/service/CoachPortfolioServiceImpl.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/coaches/{coachProfileId}/portfolio",
+  "handler": "CoachPortfolioServiceImpl.add",
+  "file": "com/example/fitlink/portfolio/service/CoachPortfolioServiceImpl.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/coaches/{coachProfileId}/portfolio/{photoId}",
+  "handler": "CoachPortfolioServiceImpl.delete",
+  "file": "com/example/fitlink/portfolio/service/CoachPortfolioServiceImpl.java",
+  "vars": [
+   "coachProfileId",
+   "photoId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/{gymId}/tour",
+  "handler": "GymTourController.get",
+  "file": "com/example/fitlink/gym/controller/GymTourController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/gyms/{gymId}/tour",
+  "handler": "AdminGymTourController.get",
+  "file": "com/example/fitlink/gym/controller/AdminGymTourController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/admin/gyms/{gymId}/tour",
+  "handler": "AdminGymTourController.delete",
+  "file": "com/example/fitlink/gym/controller/AdminGymTourController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/gyms/{gymId}/tour/publish",
+  "handler": "AdminGymTourController.publish",
+  "file": "com/example/fitlink/gym/controller/AdminGymTourController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/gyms/{gymId}/tour/unpublish",
+  "handler": "AdminGymTourController.unpublish",
+  "file": "com/example/fitlink/gym/controller/AdminGymTourController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/admin/gyms/{gymId}/tour/start",
+  "handler": "AdminGymTourController.setStart",
+  "file": "com/example/fitlink/gym/controller/AdminGymTourController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/gyms/{gymId}/tour/areas",
+  "handler": "AdminGymTourController.addArea",
+  "file": "com/example/fitlink/gym/controller/AdminGymTourController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/gyms/{gymId}/tour/areas/{areaId}",
+  "handler": "AdminGymTourController.updateArea",
+  "file": "com/example/fitlink/gym/controller/AdminGymTourController.java",
+  "vars": [
+   "gymId",
+   "areaId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/admin/gyms/{gymId}/tour/areas/{areaId}",
+  "handler": "AdminGymTourController.deleteArea",
+  "file": "com/example/fitlink/gym/controller/AdminGymTourController.java",
+  "vars": [
+   "gymId",
+   "areaId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/gyms/{gymId}/tour/areas/{areaId}/links",
+  "handler": "AdminGymTourController.addLink",
+  "file": "com/example/fitlink/gym/controller/AdminGymTourController.java",
+  "vars": [
+   "gymId",
+   "areaId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/admin/gyms/{gymId}/tour/areas/{areaId}/links/{linkId}",
+  "handler": "AdminGymTourController.updateLink",
+  "file": "com/example/fitlink/gym/controller/AdminGymTourController.java",
+  "vars": [
+   "gymId",
+   "areaId",
+   "linkId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/admin/gyms/{gymId}/tour/areas/{areaId}/links/{linkId}",
+  "handler": "AdminGymTourController.deleteLink",
+  "file": "com/example/fitlink/gym/controller/AdminGymTourController.java",
+  "vars": [
+   "gymId",
+   "areaId",
+   "linkId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/{gymId}/coaches",
+  "handler": "GymController.listAffiliatedCoaches",
+  "file": "com/example/fitlink/gym/controller/GymController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/gyms/{gymId}/coaches/{coachProfileId}/remove",
+  "handler": "GymController.removeCoach",
+  "file": "com/example/fitlink/gym/controller/GymController.java",
+  "vars": [
+   "gymId",
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/gyms/{gymId}/coaches/{coachProfileId}/session-share",
+  "handler": "GymController.setCoachSessionShare",
+  "file": "com/example/fitlink/gym/controller/GymController.java",
+  "vars": [
+   "gymId",
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/gyms/register",
+  "handler": "GymController.registerGym",
+  "file": "com/example/fitlink/gym/controller/GymController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/{gymId}",
+  "handler": "GymController.getGym",
+  "file": "com/example/fitlink/gym/controller/GymController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/manager/{userId}",
+  "handler": "GymController.getByManagerUserId",
+  "file": "com/example/fitlink/gym/controller/GymController.java",
+  "vars": [
+   "userId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/search",
+  "handler": "GymController.search",
+  "file": "com/example/fitlink/gym/controller/GymController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "search",
+   "city",
+   "classTypeId",
+   "latitude",
+   "longitude",
+   "radiusKm",
+   "sort"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/directory",
+  "handler": "GymController.directory",
+  "file": "com/example/fitlink/gym/controller/GymController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "search"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/gyms/{gymId}",
+  "handler": "GymController.updateGym",
+  "file": "com/example/fitlink/gym/controller/GymController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/gyms/{gymId}/location",
+  "handler": "GymController.updateLocation",
+  "file": "com/example/fitlink/gym/controller/GymController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/gyms/{gymId}/acknowledge-rejection",
+  "handler": "GymController.acknowledgeRejection",
+  "file": "com/example/fitlink/gym/controller/GymController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/gyms/{gymId}/positions",
+  "handler": "GymPositionController.createPosition",
+  "file": "com/example/fitlink/gym/controller/GymPositionController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/{gymId}/positions",
+  "handler": "GymPositionController.listForGym",
+  "file": "com/example/fitlink/gym/controller/GymPositionController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/positions/open",
+  "handler": "GymPositionController.searchOpenPositions",
+  "file": "com/example/fitlink/gym/controller/GymPositionController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "city",
+   "specialtyId",
+   "minGymRating"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/positions/{positionId}/close",
+  "handler": "GymPositionController.closePosition",
+  "file": "com/example/fitlink/gym/controller/GymPositionController.java",
+  "vars": [
+   "positionId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/positions/{positionId}/applications",
+  "handler": "CoachApplicationController.apply",
+  "file": "com/example/fitlink/gym/controller/CoachApplicationController.java",
+  "vars": [
+   "positionId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "coachProfileId"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/applications/{applicationId}/review",
+  "handler": "CoachApplicationController.review",
+  "file": "com/example/fitlink/gym/controller/CoachApplicationController.java",
+  "vars": [
+   "applicationId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/positions/{positionId}/applications",
+  "handler": "CoachApplicationController.listForPosition",
+  "file": "com/example/fitlink/gym/controller/CoachApplicationController.java",
+  "vars": [
+   "positionId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/applications",
+  "handler": "CoachApplicationController.listForCoach",
+  "file": "com/example/fitlink/gym/controller/CoachApplicationController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/fitness/{provider}/connect",
+  "handler": "FitnessConnectionController.startConnect",
+  "file": "com/example/fitlink/fitness/controller/FitnessConnectionController.java",
+  "vars": [
+   "provider"
+  ],
+  "unguarded": [
+   "provider"
+  ],
+  "reqparams": [
+   "userId"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/fitness/{provider}/callback",
+  "handler": "FitnessConnectionController.callback",
+  "file": "com/example/fitlink/fitness/controller/FitnessConnectionController.java",
+  "vars": [
+   "provider"
+  ],
+  "unguarded": [
+   "provider"
+  ],
+  "reqparams": [
+   "code",
+   "state",
+   "error"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/fitness/{provider}/complete",
+  "handler": "FitnessConnectionController.complete",
+  "file": "com/example/fitlink/fitness/controller/FitnessConnectionController.java",
+  "vars": [
+   "provider"
+  ],
+  "unguarded": [
+   "provider"
+  ],
+  "reqparams": [
+   "userId"
+  ],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/fitness/connections",
+  "handler": "FitnessConnectionController.listConnections",
+  "file": "com/example/fitlink/fitness/controller/FitnessConnectionController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "userId"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/fitness/{provider}",
+  "handler": "FitnessConnectionController.disconnect",
+  "file": "com/example/fitlink/fitness/controller/FitnessConnectionController.java",
+  "vars": [
+   "provider"
+  ],
+  "unguarded": [
+   "provider"
+  ],
+  "reqparams": [
+   "userId"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/fitness/strava/sync",
+  "handler": "FitnessConnectionController.sync",
+  "file": "com/example/fitlink/fitness/controller/FitnessConnectionController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "userId"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/fitness/health",
+  "handler": "MyHealthController.mine",
+  "file": "com/example/fitlink/fitness/controller/MyHealthController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/fitness/health/sharing",
+  "handler": "MyHealthController.sharing",
+  "file": "com/example/fitlink/fitness/controller/MyHealthController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/fitness/whoop/sync",
+  "handler": "MyHealthController.sync",
+  "file": "com/example/fitlink/fitness/controller/MyHealthController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/health/wearable",
+  "handler": "MyHealthController.forCoach",
+  "file": "com/example/fitlink/fitness/controller/MyHealthController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/fitness/strava/webhook",
+  "handler": "StravaWebhookController.verify",
+  "file": "com/example/fitlink/fitness/controller/StravaWebhookController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "mode",
+   "token",
+   "challenge"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/fitness/strava/webhook",
+  "handler": "StravaWebhookController.receive",
+  "file": "com/example/fitlink/fitness/controller/StravaWebhookController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/fitness/whoop/mock/revoke",
+  "handler": "MockWhoopController.revoke",
+  "file": "com/example/fitlink/fitness/controller/MockWhoopController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/fitness/whoop/mock/expire",
+  "handler": "MockWhoopController.expire",
+  "file": "com/example/fitlink/fitness/controller/MockWhoopController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/fitness/whoop/mock/fail",
+  "handler": "MockWhoopController.fail",
+  "file": "com/example/fitlink/fitness/controller/MockWhoopController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "kind"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/fitness/whoop/mock/empty",
+  "handler": "MockWhoopController.empty",
+  "file": "com/example/fitlink/fitness/controller/MockWhoopController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "on"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/fitness/whoop/mock/workouts",
+  "handler": "MockWhoopController.addWorkout",
+  "file": "com/example/fitlink/fitness/controller/MockWhoopController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/fitness/whoop/mock/workouts/{workoutId}",
+  "handler": "MockWhoopController.deleteWorkout",
+  "file": "com/example/fitlink/fitness/controller/MockWhoopController.java",
+  "vars": [
+   "workoutId"
+  ],
+  "unguarded": [
+   "workoutId"
+  ],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/fitness/whoop/webhook",
+  "handler": "WhoopWebhookController.receive",
+  "file": "com/example/fitlink/fitness/controller/WhoopWebhookController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/fitness/runs",
+  "handler": "RunController.list",
+  "file": "com/example/fitlink/fitness/controller/RunController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "userId",
+   "range",
+   "page",
+   "size"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/fitness/runs/stats",
+  "handler": "RunController.stats",
+  "file": "com/example/fitlink/fitness/controller/RunController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "userId",
+   "range"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/fitness/runs/weekly",
+  "handler": "RunController.weekly",
+  "file": "com/example/fitlink/fitness/controller/RunController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "userId",
+   "weeks"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/fitness/runs/monthly",
+  "handler": "RunController.monthly",
+  "file": "com/example/fitlink/fitness/controller/RunController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "userId",
+   "months"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/fitness/runs/{runId}",
+  "handler": "RunController.get",
+  "file": "com/example/fitlink/fitness/controller/RunController.java",
+  "vars": [
+   "runId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "userId"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/fitness/strava/mock/activities",
+  "handler": "MockStravaController.activities",
+  "file": "com/example/fitlink/fitness/controller/MockStravaController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/fitness/strava/mock/activities",
+  "handler": "MockStravaController.create",
+  "file": "com/example/fitlink/fitness/controller/MockStravaController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/fitness/strava/mock/activities/{activityId}",
+  "handler": "MockStravaController.update",
+  "file": "com/example/fitlink/fitness/controller/MockStravaController.java",
+  "vars": [
+   "activityId"
+  ],
+  "unguarded": [
+   "activityId"
+  ],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/fitness/strava/mock/activities/{activityId}",
+  "handler": "MockStravaController.delete",
+  "file": "com/example/fitlink/fitness/controller/MockStravaController.java",
+  "vars": [
+   "activityId"
+  ],
+  "unguarded": [
+   "activityId"
+  ],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/fitness/strava/mock/revoke",
+  "handler": "MockStravaController.revoke",
+  "file": "com/example/fitlink/fitness/controller/MockStravaController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/working-hours",
+  "handler": "WorkingHoursController.get",
+  "file": "com/example/fitlink/workinghours/controller/WorkingHoursController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/coaches/{coachProfileId}/working-hours",
+  "handler": "WorkingHoursController.set",
+  "file": "com/example/fitlink/workinghours/controller/WorkingHoursController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/auth/suspension-appeals",
+  "handler": "AppealController.submit",
+  "file": "com/example/fitlink/appeal/controller/AppealController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/auth/suspension-appeals",
+  "handler": "AppealController.mine",
+  "file": "com/example/fitlink/appeal/controller/AppealController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/appeals",
+  "handler": "AppealController.listPending",
+  "file": "com/example/fitlink/appeal/controller/AppealController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/appeals/{appealId}/respond",
+  "handler": "AppealController.respond",
+  "file": "com/example/fitlink/appeal/controller/AppealController.java",
+  "vars": [
+   "appealId"
+  ],
+  "unguarded": [
+   "appealId"
+  ],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/diet/plans",
+  "handler": "ClientDietPlanController.listPlans",
+  "file": "com/example/fitlink/nutrition/controller/ClientDietPlanController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/diet/days/{planDate}",
+  "handler": "ClientDietPlanController.getDay",
+  "file": "com/example/fitlink/nutrition/controller/ClientDietPlanController.java",
+  "vars": [
+   "clientProfileId",
+   "planDate"
+  ],
+  "unguarded": [
+   "planDate"
+  ],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/clients/{clientProfileId}/diet/plans/{planId}/complete",
+  "handler": "ClientDietPlanController.markCompleted",
+  "file": "com/example/fitlink/nutrition/controller/ClientDietPlanController.java",
+  "vars": [
+   "clientProfileId",
+   "planId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/diet/requests",
+  "handler": "ClientDietPlanController.listRequests",
+  "file": "com/example/fitlink/nutrition/controller/ClientDietPlanController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/clients/{clientProfileId}/diet/requests",
+  "handler": "ClientDietPlanController.requestCoachPlan",
+  "file": "com/example/fitlink/nutrition/controller/ClientDietPlanController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/clients/{clientProfileId}/diet/requests/{requestId}",
+  "handler": "ClientDietPlanController.cancelRequest",
+  "file": "com/example/fitlink/nutrition/controller/ClientDietPlanController.java",
+  "vars": [
+   "clientProfileId",
+   "requestId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/diet/requests",
+  "handler": "CoachDietPlanController.listRequests",
+  "file": "com/example/fitlink/nutrition/controller/CoachDietPlanController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "pendingOnly"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/diet/plans",
+  "handler": "CoachDietPlanController.listPlans",
+  "file": "com/example/fitlink/nutrition/controller/CoachDietPlanController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "clientProfileId"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/coaches/{coachProfileId}/diet/plans",
+  "handler": "CoachDietPlanController.savePlan",
+  "file": "com/example/fitlink/nutrition/controller/CoachDietPlanController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/coaches/{coachProfileId}/diet/requests/{requestId}/decline",
+  "handler": "CoachDietPlanController.decline",
+  "file": "com/example/fitlink/nutrition/controller/CoachDietPlanController.java",
+  "vars": [
+   "coachProfileId",
+   "requestId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/grocery/requests",
+  "handler": "CoachGroceryListController.listRequests",
+  "file": "com/example/fitlink/nutrition/controller/CoachGroceryListController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "pendingOnly"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/grocery/lists",
+  "handler": "CoachGroceryListController.listLists",
+  "file": "com/example/fitlink/nutrition/controller/CoachGroceryListController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "clientProfileId"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/coaches/{coachProfileId}/grocery/lists",
+  "handler": "CoachGroceryListController.saveList",
+  "file": "com/example/fitlink/nutrition/controller/CoachGroceryListController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/coaches/{coachProfileId}/grocery/requests/{requestId}/decline",
+  "handler": "CoachGroceryListController.decline",
+  "file": "com/example/fitlink/nutrition/controller/CoachGroceryListController.java",
+  "vars": [
+   "coachProfileId",
+   "requestId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/grocery-templates",
+  "handler": "GroceryTemplateController.list",
+  "file": "com/example/fitlink/nutrition/controller/GroceryTemplateController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/coaches/{coachProfileId}/grocery-templates",
+  "handler": "GroceryTemplateController.create",
+  "file": "com/example/fitlink/nutrition/controller/GroceryTemplateController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/coaches/{coachProfileId}/grocery-templates/{templateId}",
+  "handler": "GroceryTemplateController.update",
+  "file": "com/example/fitlink/nutrition/controller/GroceryTemplateController.java",
+  "vars": [
+   "coachProfileId",
+   "templateId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/coaches/{coachProfileId}/grocery-templates/{templateId}",
+  "handler": "GroceryTemplateController.delete",
+  "file": "com/example/fitlink/nutrition/controller/GroceryTemplateController.java",
+  "vars": [
+   "coachProfileId",
+   "templateId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/grocery/lists",
+  "handler": "ClientGroceryListController.listLists",
+  "file": "com/example/fitlink/nutrition/controller/ClientGroceryListController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/grocery/days/{listDate}",
+  "handler": "ClientGroceryListController.getDay",
+  "file": "com/example/fitlink/nutrition/controller/ClientGroceryListController.java",
+  "vars": [
+   "clientProfileId",
+   "listDate"
+  ],
+  "unguarded": [
+   "listDate"
+  ],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/clients/{clientProfileId}/grocery/lists/{listId}/items/{itemId}/purchased",
+  "handler": "ClientGroceryListController.setItemPurchased",
+  "file": "com/example/fitlink/nutrition/controller/ClientGroceryListController.java",
+  "vars": [
+   "clientProfileId",
+   "listId",
+   "itemId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/clients/{clientProfileId}/grocery/lists/{listId}/complete",
+  "handler": "ClientGroceryListController.markCompleted",
+  "file": "com/example/fitlink/nutrition/controller/ClientGroceryListController.java",
+  "vars": [
+   "clientProfileId",
+   "listId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/grocery/requests",
+  "handler": "ClientGroceryListController.listRequests",
+  "file": "com/example/fitlink/nutrition/controller/ClientGroceryListController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/clients/{clientProfileId}/grocery/requests",
+  "handler": "ClientGroceryListController.requestCoachList",
+  "file": "com/example/fitlink/nutrition/controller/ClientGroceryListController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/clients/{clientProfileId}/grocery/requests/{requestId}",
+  "handler": "ClientGroceryListController.cancelRequest",
+  "file": "com/example/fitlink/nutrition/controller/ClientGroceryListController.java",
+  "vars": [
+   "clientProfileId",
+   "requestId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/diet-templates",
+  "handler": "DietTemplateController.list",
+  "file": "com/example/fitlink/nutrition/controller/DietTemplateController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/coaches/{coachProfileId}/diet-templates",
+  "handler": "DietTemplateController.create",
+  "file": "com/example/fitlink/nutrition/controller/DietTemplateController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/coaches/{coachProfileId}/diet-templates/{templateId}",
+  "handler": "DietTemplateController.update",
+  "file": "com/example/fitlink/nutrition/controller/DietTemplateController.java",
+  "vars": [
+   "coachProfileId",
+   "templateId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/coaches/{coachProfileId}/diet-templates/{templateId}",
+  "handler": "DietTemplateController.delete",
+  "file": "com/example/fitlink/nutrition/controller/DietTemplateController.java",
+  "vars": [
+   "coachProfileId",
+   "templateId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/gyms/{gymId}/classes/{classScheduleId}/issues",
+  "handler": "ClassIssueReportController.raise",
+  "file": "com/example/fitlink/classissue/controller/ClassIssueReportController.java",
+  "vars": [
+   "gymId",
+   "classScheduleId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/{gymId}/class-issues",
+  "handler": "ClassIssueReportController.listForGym",
+  "file": "com/example/fitlink/classissue/controller/ClassIssueReportController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/class-issues/open",
+  "handler": "ClassIssueReportController.listOpen",
+  "file": "com/example/fitlink/classissue/controller/ClassIssueReportController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/class-issues/{issueId}/resolve",
+  "handler": "ClassIssueReportController.resolve",
+  "file": "com/example/fitlink/classissue/controller/ClassIssueReportController.java",
+  "vars": [
+   "issueId"
+  ],
+  "unguarded": [
+   "issueId"
+  ],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/workout-plan-requests/sessions",
+  "handler": "WorkoutPlanRequestController.listRequestableSessions",
+  "file": "com/example/fitlink/workout/controller/WorkoutPlanRequestController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/workout-plan-requests",
+  "handler": "WorkoutPlanRequestController.listForClient",
+  "file": "com/example/fitlink/workout/controller/WorkoutPlanRequestController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/clients/{clientProfileId}/workout-plan-requests/bookings/{bookingId}",
+  "handler": "WorkoutPlanRequestController.request",
+  "file": "com/example/fitlink/workout/controller/WorkoutPlanRequestController.java",
+  "vars": [
+   "clientProfileId",
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/clients/{clientProfileId}/workout-plan-requests/{requestId}",
+  "handler": "WorkoutPlanRequestController.cancel",
+  "file": "com/example/fitlink/workout/controller/WorkoutPlanRequestController.java",
+  "vars": [
+   "clientProfileId",
+   "requestId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/workout-plan-requests",
+  "handler": "WorkoutPlanRequestController.listPendingForCoach",
+  "file": "com/example/fitlink/workout/controller/WorkoutPlanRequestController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/coaches/{coachProfileId}/bookings/{bookingId}/workout-plan",
+  "handler": "WorkoutPlanController.assignOrUpdatePlan",
+  "file": "com/example/fitlink/workout/controller/WorkoutPlanController.java",
+  "vars": [
+   "coachProfileId",
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/bookings/{bookingId}/workout-plan",
+  "handler": "WorkoutPlanController.getPlanForBooking",
+  "file": "com/example/fitlink/workout/controller/WorkoutPlanController.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/coaches/{coachProfileId}/workout-templates",
+  "handler": "WorkoutTemplateController.createTemplate",
+  "file": "com/example/fitlink/workout/controller/WorkoutTemplateController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/workout-templates",
+  "handler": "WorkoutTemplateController.listForCoach",
+  "file": "com/example/fitlink/workout/controller/WorkoutTemplateController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/coaches/{coachProfileId}/workout-templates/{templateId}",
+  "handler": "WorkoutTemplateController.deleteTemplate",
+  "file": "com/example/fitlink/workout/controller/WorkoutTemplateController.java",
+  "vars": [
+   "coachProfileId",
+   "templateId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/coaches/{coachProfileId}/bookings/{bookingId}/workout-plan/apply-template",
+  "handler": "WorkoutTemplateController.applyTemplateToBooking",
+  "file": "com/example/fitlink/workout/controller/WorkoutTemplateController.java",
+  "vars": [
+   "coachProfileId",
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/clients/{clientProfileId}/bookings/{bookingId}/workout-log",
+  "handler": "WorkoutLogServiceImpl.submitLog",
+  "file": "com/example/fitlink/workout/service/WorkoutLogServiceImpl.java",
+  "vars": [
+   "clientProfileId",
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/bookings/{bookingId}/workout-log",
+  "handler": "WorkoutLogServiceImpl.getLogForBooking",
+  "file": "com/example/fitlink/workout/service/WorkoutLogServiceImpl.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/gyms/{gymId}/invitations",
+  "handler": "GymInvitationController.send",
+  "file": "com/example/fitlink/invitation/controller/GymInvitationController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/{gymId}/invitations",
+  "handler": "GymInvitationController.listForGym",
+  "file": "com/example/fitlink/invitation/controller/GymInvitationController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/invitations",
+  "handler": "GymInvitationController.listForCoach",
+  "file": "com/example/fitlink/invitation/controller/GymInvitationController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/invitations/{invitationId}/respond",
+  "handler": "GymInvitationController.respond",
+  "file": "com/example/fitlink/invitation/controller/GymInvitationController.java",
+  "vars": [
+   "invitationId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/client-packages/{clientPackageId}/conversation",
+  "handler": "PackageConversationController.open",
+  "file": "com/example/fitlink/messaging/controller/PackageConversationController.java",
+  "vars": [
+   "clientPackageId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/conversations",
+  "handler": "PackageConversationController.inbox",
+  "file": "com/example/fitlink/messaging/controller/PackageConversationController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "page",
+   "size"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/conversations/{conversationId}",
+  "handler": "PackageConversationController.get",
+  "file": "com/example/fitlink/messaging/controller/PackageConversationController.java",
+  "vars": [
+   "conversationId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/conversations/{conversationId}/messages",
+  "handler": "PackageConversationController.messages",
+  "file": "com/example/fitlink/messaging/controller/PackageConversationController.java",
+  "vars": [
+   "conversationId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "before",
+   "size"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/conversations/{conversationId}/messages",
+  "handler": "PackageConversationController.send",
+  "file": "com/example/fitlink/messaging/controller/PackageConversationController.java",
+  "vars": [
+   "conversationId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/conversations/{conversationId}/read",
+  "handler": "PackageConversationController.markRead",
+  "file": "com/example/fitlink/messaging/controller/PackageConversationController.java",
+  "vars": [
+   "conversationId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "ANY",
+  "path": "/api/coaches/{coachProfileId}/certifications/api/coaches/{coachProfileId}/certifications",
+  "handler": "CoachCertificationService.list",
+  "file": "com/example/fitlink/certification/service/CoachCertificationService.java",
+  "vars": [
+   "coachProfileId",
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "approvedOnly"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/certifications",
+  "handler": "CoachCertificationService.list",
+  "file": "com/example/fitlink/certification/service/CoachCertificationService.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "approvedOnly"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/coaches/{coachProfileId}/certifications",
+  "handler": "CoachCertificationService.add",
+  "file": "com/example/fitlink/certification/service/CoachCertificationService.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/coaches/{coachProfileId}/certifications/{certId}",
+  "handler": "CoachCertificationService.delete",
+  "file": "com/example/fitlink/certification/service/CoachCertificationService.java",
+  "vars": [
+   "coachProfileId",
+   "certId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/nutrition-eligibility",
+  "handler": "NutritionEligibility.status",
+  "file": "com/example/fitlink/certification/service/NutritionEligibility.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/banners/home",
+  "handler": "BannerController.home",
+  "file": "com/example/fitlink/banner/controller/BannerController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "lang"
+  ],
+  "body": false,
+  "principal": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/banners",
+  "handler": "AdminBannerController.list",
+  "file": "com/example/fitlink/banner/controller/AdminBannerController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "audience",
+   "language"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/banners",
+  "handler": "AdminBannerController.create",
+  "file": "com/example/fitlink/banner/controller/AdminBannerController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/banners/{bannerId}",
+  "handler": "AdminBannerController.update",
+  "file": "com/example/fitlink/banner/controller/AdminBannerController.java",
+  "vars": [
+   "bannerId"
+  ],
+  "unguarded": [
+   "bannerId"
+  ],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/banners/{bannerId}/status",
+  "handler": "AdminBannerController.setStatus",
+  "file": "com/example/fitlink/banner/controller/AdminBannerController.java",
+  "vars": [
+   "bannerId"
+  ],
+  "unguarded": [
+   "bannerId"
+  ],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/banners/reorder",
+  "handler": "AdminBannerController.reorder",
+  "file": "com/example/fitlink/banner/controller/AdminBannerController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/admin/banners/{bannerId}",
+  "handler": "AdminBannerController.delete",
+  "file": "com/example/fitlink/banner/controller/AdminBannerController.java",
+  "vars": [
+   "bannerId"
+  ],
+  "unguarded": [
+   "bannerId"
+  ],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/banners/targets",
+  "handler": "AdminBannerController.targets",
+  "file": "com/example/fitlink/banner/controller/AdminBannerController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "destinationType",
+   "q"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/gyms/{gymId}/membership-tiers",
+  "handler": "MembershipTierController.create",
+  "file": "com/example/fitlink/membership/controller/MembershipTierController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/{gymId}/membership-tiers",
+  "handler": "MembershipTierController.listForGym",
+  "file": "com/example/fitlink/membership/controller/MembershipTierController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/membership-tiers/{membershipTierId}/deactivate",
+  "handler": "MembershipTierController.deactivate",
+  "file": "com/example/fitlink/membership/controller/MembershipTierController.java",
+  "vars": [
+   "membershipTierId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/membership-tiers/{membershipTierId}",
+  "handler": "MembershipTierController.delete",
+  "file": "com/example/fitlink/membership/controller/MembershipTierController.java",
+  "vars": [
+   "membershipTierId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/membership-tiers/{membershipTierId}/activate",
+  "handler": "MembershipTierController.activate",
+  "file": "com/example/fitlink/membership/controller/MembershipTierController.java",
+  "vars": [
+   "membershipTierId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/client-memberships/purchase",
+  "handler": "ClientMembershipController.purchase",
+  "file": "com/example/fitlink/membership/controller/ClientMembershipController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/memberships",
+  "handler": "ClientMembershipController.listForClient",
+  "file": "com/example/fitlink/membership/controller/ClientMembershipController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/{gymId}/membership-purchases",
+  "handler": "ClientMembershipController.listForGym",
+  "file": "com/example/fitlink/membership/controller/ClientMembershipController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/promo-codes/validate",
+  "handler": "PromoRedemptionController.validate",
+  "file": "com/example/fitlink/promo/controller/PromoRedemptionController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/promo-codes/{promoCodeId}/usage",
+  "handler": "PromoRedemptionController.getUsageStats",
+  "file": "com/example/fitlink/promo/controller/PromoRedemptionController.java",
+  "vars": [
+   "promoCodeId"
+  ],
+  "unguarded": [
+   "promoCodeId"
+  ],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/promo-codes/usage",
+  "handler": "PromoRedemptionController.getAllUsageStats",
+  "file": "com/example/fitlink/promo/controller/PromoRedemptionController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/promo-codes",
+  "handler": "PromoCodeController.create",
+  "file": "com/example/fitlink/promo/controller/PromoCodeController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/promo-codes",
+  "handler": "PromoCodeController.listAll",
+  "file": "com/example/fitlink/promo/controller/PromoCodeController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/promo-codes/{promoCodeId}/toggle",
+  "handler": "PromoCodeController.toggleActive",
+  "file": "com/example/fitlink/promo/controller/PromoCodeController.java",
+  "vars": [
+   "promoCodeId"
+  ],
+  "unguarded": [
+   "promoCodeId"
+  ],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/promo-codes/{promoCodeId}/max-per-client",
+  "handler": "PromoCodeController.updateMaxPerClient",
+  "file": "com/example/fitlink/promo/controller/PromoCodeController.java",
+  "vars": [
+   "promoCodeId"
+  ],
+  "unguarded": [
+   "promoCodeId"
+  ],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/promo-codes/audience-options",
+  "handler": "PromoCodeController.searchAudience",
+  "file": "com/example/fitlink/promo/controller/PromoCodeController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [
+   "type",
+   "q"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/bookings/{bookingId}/reschedule-requests",
+  "handler": "RescheduleServiceImpl.propose",
+  "file": "com/example/fitlink/reschedule/service/RescheduleServiceImpl.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/bookings/{bookingId}/reschedule-requests",
+  "handler": "RescheduleServiceImpl.listForBooking",
+  "file": "com/example/fitlink/reschedule/service/RescheduleServiceImpl.java",
+  "vars": [
+   "bookingId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/reschedule-requests/{requestId}/approve",
+  "handler": "RescheduleServiceImpl.approve",
+  "file": "com/example/fitlink/reschedule/service/RescheduleServiceImpl.java",
+  "vars": [
+   "requestId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "approverProfileId",
+   "approverRole"
+  ],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/reschedule-requests/{requestId}/reject",
+  "handler": "RescheduleServiceImpl.reject",
+  "file": "com/example/fitlink/reschedule/service/RescheduleServiceImpl.java",
+  "vars": [
+   "requestId"
+  ],
+  "unguarded": [],
+  "reqparams": [
+   "approverProfileId",
+   "approverRole"
+  ],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/package-visits/pending",
+  "handler": "PackageVisitController.pending",
+  "file": "com/example/fitlink/pkg/controller/PackageVisitController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/coaches/{coachProfileId}/package-visits/{visitId}/complete",
+  "handler": "PackageVisitController.complete",
+  "file": "com/example/fitlink/pkg/controller/PackageVisitController.java",
+  "vars": [
+   "coachProfileId",
+   "visitId"
+  ],
+  "unguarded": [
+   "visitId"
+  ],
+  "reqparams": [],
+  "body": false,
+  "principal": true
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/coaches/{coachProfileId}/package-visits/{visitId}/cancel",
+  "handler": "PackageVisitController.cancel",
+  "file": "com/example/fitlink/pkg/controller/PackageVisitController.java",
+  "vars": [
+   "coachProfileId",
+   "visitId"
+  ],
+  "unguarded": [
+   "visitId"
+  ],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/packages/{clientPackageId}/usage",
+  "handler": "PackageVisitController.usage",
+  "file": "com/example/fitlink/pkg/controller/PackageVisitController.java",
+  "vars": [
+   "clientProfileId",
+   "clientPackageId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/package-cancellations/pending",
+  "handler": "PackageCancellationController.listPending",
+  "file": "com/example/fitlink/pkg/controller/PackageCancellationController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/package-cancellations/{decisionId}/decide",
+  "handler": "PackageCancellationController.decide",
+  "file": "com/example/fitlink/pkg/controller/PackageCancellationController.java",
+  "vars": [
+   "decisionId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/client-packages/purchase",
+  "handler": "ClientPackageController.purchase",
+  "file": "com/example/fitlink/pkg/controller/ClientPackageController.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/clients/{clientProfileId}/packages",
+  "handler": "ClientPackageController.list",
+  "file": "com/example/fitlink/pkg/controller/ClientPackageController.java",
+  "vars": [
+   "clientProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/package-clients",
+  "handler": "ClientPackageController.listForCoach",
+  "file": "com/example/fitlink/pkg/controller/ClientPackageController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/{gymId}/package-assignments/pending",
+  "handler": "ClientPackageController.listPendingAssignments",
+  "file": "com/example/fitlink/pkg/controller/ClientPackageController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/client-packages/{clientPackageId}/assign-coach",
+  "handler": "ClientPackageController.assignCoach",
+  "file": "com/example/fitlink/pkg/controller/ClientPackageController.java",
+  "vars": [
+   "clientPackageId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/coaches/{coachProfileId}/packages",
+  "handler": "CoachPackageController.create",
+  "file": "com/example/fitlink/pkg/controller/CoachPackageController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/coaches/{coachProfileId}/packages",
+  "handler": "CoachPackageController.list",
+  "file": "com/example/fitlink/pkg/controller/CoachPackageController.java",
+  "vars": [
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/packages/{packageId}/deactivate",
+  "handler": "CoachPackageController.deactivate",
+  "file": "com/example/fitlink/pkg/controller/CoachPackageController.java",
+  "vars": [
+   "packageId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/packages/{packageId}",
+  "handler": "CoachPackageController.delete",
+  "file": "com/example/fitlink/pkg/controller/CoachPackageController.java",
+  "vars": [
+   "packageId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/packages/{packageId}/reactivate",
+  "handler": "CoachPackageController.reactivate",
+  "file": "com/example/fitlink/pkg/controller/CoachPackageController.java",
+  "vars": [
+   "packageId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/gyms/{gymId}/coaches/{coachProfileId}/packages",
+  "handler": "CoachPackageController.createForGymCoach",
+  "file": "com/example/fitlink/pkg/controller/CoachPackageController.java",
+  "vars": [
+   "gymId",
+   "coachProfileId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/gyms/{gymId}/coach-packages",
+  "handler": "CoachPackageController.listGymUsePackages",
+  "file": "com/example/fitlink/pkg/controller/CoachPackageController.java",
+  "vars": [
+   "gymId"
+  ],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/session-count-options",
+  "handler": "SessionCountOptionServiceImpl.listActive",
+  "file": "com/example/fitlink/pkg/service/SessionCountOptionServiceImpl.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/admin/session-count-options",
+  "handler": "SessionCountOptionServiceImpl.listAll",
+  "file": "com/example/fitlink/pkg/service/SessionCountOptionServiceImpl.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": false,
+  "principal": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/admin/session-count-options",
+  "handler": "SessionCountOptionServiceImpl.create",
+  "file": "com/example/fitlink/pkg/service/SessionCountOptionServiceImpl.java",
+  "vars": [],
+  "unguarded": [],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/api/admin/session-count-options/{id}",
+  "handler": "SessionCountOptionServiceImpl.update",
+  "file": "com/example/fitlink/pkg/service/SessionCountOptionServiceImpl.java",
+  "vars": [
+   "id"
+  ],
+  "unguarded": [
+   "id"
+  ],
+  "reqparams": [],
+  "body": true,
+  "principal": false
+ }
+]

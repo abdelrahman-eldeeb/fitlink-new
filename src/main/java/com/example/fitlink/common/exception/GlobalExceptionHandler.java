@@ -185,6 +185,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleUnreadableBody(
             org.springframework.http.converter.HttpMessageNotReadableException ex) {
+        // A body cut off at the size ceiling surfaces here when Jackson was the
+        // one reading it (SA-06) — too large, not malformed.
+        if (com.example.fitlink.common.web.RequestSizeLimitFilter.causedByOversize(ex)) {
+            return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                    .body(ErrorResponse.of(413, "PAYLOAD_TOO_LARGE", "Request body is too large."));
+        }
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(ErrorResponse.of(400, "BAD_REQUEST",
                         "The request body could not be read. Check that it is valid JSON "

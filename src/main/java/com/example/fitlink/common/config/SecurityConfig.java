@@ -100,6 +100,13 @@ public class SecurityConfig {
             "/api/auth/register/**",
             "/api/auth/login/**",
             "/api/auth/google",
+            // Google sign-in's second steps, which the signed-out app calls
+            // and which were left off this list, so sign-in could never finish
+            // (security audit 2026-10-22, SA-07). Each verifies the Google ID
+            // token against Google's keys and this client id; /link also
+            // checks the account password, under the login limiter.
+            "/api/auth/google/session",
+            "/api/auth/google/link",
             "/api/auth/forgot-password",
             "/api/auth/reset-password",
             // Gym sign-up. The only write outside /api/auth that an anonymous

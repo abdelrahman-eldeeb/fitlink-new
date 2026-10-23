@@ -48,6 +48,12 @@ public class AuthServiceImpl implements AuthService {
     private final FileStorageService             fileStorageService;
     private final com.example.fitlink.common.crypto.TokenCipher tokenCipher;
 
+    /** A BCrypt hash of nothing anyone knows, compared against when the email
+     *  is unknown. Cost 10, the encoder's default, so both paths take as long. */
+    private static final String TIMING_DECOY_HASH =
+            new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder()
+                    .encode(java.util.UUID.randomUUID().toString());
+
     // ── Client ─────────────────────────────────────────────────────────────────
 
     @Override
@@ -245,8 +251,14 @@ public class AuthServiceImpl implements AuthService {
 @Override
     @Transactional(readOnly = true)
     public UserResponse loginWithPassword(String email, String password) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new ConflictException("Incorrect email or password."));
+        User user = userRepository.findByEmail(email).orElse(null);
+        if (user == null) {
+            // Spend the BCrypt time an existing account would, so the answer
+            // does not come back faster for an address nobody registered
+            // (security audit 2026-10-22, SA-15).
+            passwordEncoder.matches(password == null ? "" : password, TIMING_DECOY_HASH);
+            throw new ConflictException("Incorrect email or password.");
+        }
         if (user.getPasswordHash() == null
                 || !passwordEncoder.matches(password, user.getPasswordHash())) {
             throw new ConflictException("Incorrect email or password.");
@@ -257,9 +269,15 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public UserResponse createAdmin(UserDtos.CreateAdminRequest request) {
+        if (request.email() == null || request.email().isBlank()) {
+            throw new ConflictException("An email address is required.");
+        }
         if (userRepository.existsByEmail(request.email())) {
             throw new ConflictException("An account with this email already exists.");
         }
+        // The most powerful account there is had no password rule at all
+        // (security audit 2026-10-22, SA-13).
+        RegistrationValidator.requireStrongPassword(request.password());
         User user = userRepository.save(User.builder()
                 .email(request.email())
                 .fullName(request.fullName())

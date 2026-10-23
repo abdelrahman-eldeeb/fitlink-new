@@ -181,4 +181,30 @@ class PasswordResetExposureTest {
             assertThat(unknown.resetToken()).isNull();
         }
     }
+
+    @Test
+    @DisplayName("SA-14: the table holds only a hash of the reset token, and the raw token still resets")
+    void storesOnlyAHash() {
+        deliveryConfigured(false);
+        exposeToken(true);
+        var saved = org.mockito.ArgumentCaptor.forClass(PasswordResetToken.class);
+        when(tokenRepository.save(saved.capture())).thenAnswer(inv -> inv.getArgument(0));
+
+        String raw = service.requestReset(KNOWN).resetToken();
+        String stored = saved.getValue().getToken();
+        assertThat(stored).isNotEqualTo(raw).hasSize(64).matches("[0-9a-f]{64}");
+
+        PasswordResetToken row = saved.getValue();
+        row.setExpiresAt(java.time.LocalDateTime.now().plusMinutes(30));
+        when(tokenRepository.findByTokenAndUsedFalse(stored)).thenReturn(Optional.of(row));
+        when(passwordEncoder.encode(any())).thenReturn("hashed");
+        service.resetPassword(raw, "New-Passw0rd!");
+        verify(authSessionService).revokeAllForUser(anyLong(), any());
+
+        // The stored value itself is not a working token.
+        when(tokenRepository.findByTokenAndUsedFalse(org.mockito.ArgumentMatchers.argThat(v -> !v.equals(stored))))
+                .thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.resetPassword(stored, "New-Passw0rd!"))
+                .isInstanceOf(com.example.fitlink.common.exception.ConflictException.class);
+    }
 }

@@ -1,0 +1,7 @@
+SA-01 login after 6 reset requests by a stranger -> 200
+SA-02 class with foreign coach -> 409 | own coach -> 201 | foreign coach reads a registrant's profile -> n/a (class refused)
+SA-05 invite with B's position -> 404 | own position -> 200
+SA-07 anonymous /google/session -> 409 | /google/link -> 409
+SA-06 chunked 11 MB anonymous body -> 413
+SA-03 reassign to foreign coach -> 409 | own coach -> 200
+SA-04 assign to foreign coach -> 409 | own coach -> 200 | re-assign after assignment -> 409 | package now with coach 2 (foreign=3) | foreign coach reads the client's health notes -> 404

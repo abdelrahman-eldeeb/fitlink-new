@@ -1,0 +1,22 @@
+[
+ {
+  "RuleID": "generic-api-key",
+  "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+  "StartLine": 39,
+  "EndLine": 39,
+  "StartColumn": 4,
+  "EndColumn": 38,
+  "Match": "TOKEN_PURCHASE: 'REDACTED ",
+  "Secret": "REDACTED",
+  "File": "src/pages/admin/Finance.tsx",
+  "SymlinkFile": "",
+  "Commit": "",
+  "Entropy": 3.6901164,
+  "Author": "",
+  "Email": "",
+  "Date": "",
+  "Message": "",
+  "Tags": [],
+  "Fingerprint": "src/pages/admin/Finance.tsx:generic-api-key:39"
+ }
+]

@@ -1,0 +1,138 @@
+[
+ {
+  "id": "SA-09",
+  "severity": "critical",
+  "title": "Card sales recorded as paid with no charge (known B2/FL-02)",
+  "location": "src/main/java/com/example/fitlink/booking/service/BookingServiceImpl.java",
+  "evidence": "code",
+  "status": "fixed-fail-closed; Paymob integration open"
+ },
+ {
+  "id": "SA-04",
+  "severity": "high",
+  "title": "Gym re-assigns any client package to any coach in the system",
+  "location": "src/main/java/com/example/fitlink/pkg/service/ClientPackageServiceImpl.java",
+  "evidence": "reproduced",
+  "status": "fixed-verified"
+ },
+ {
+  "id": "SA-10",
+  "severity": "high",
+  "title": "Spring Boot 3.4.1 stack with published advisories",
+  "location": "pom.xml",
+  "evidence": "code",
+  "status": "fixed (3.5.16) - see verification-report"
+ },
+ {
+  "id": "SA-02",
+  "severity": "medium",
+  "title": "Gym creates a class taught by any coach",
+  "location": "src/main/java/com/example/fitlink/schedule/service/ClassScheduleServiceImpl.java",
+  "evidence": "reproduced",
+  "status": "fixed-verified"
+ },
+ {
+  "id": "SA-03",
+  "severity": "medium",
+  "title": "Gym moves a booking onto any coach's calendar",
+  "location": "src/main/java/com/example/fitlink/booking/service/BookingServiceImpl.java",
+  "evidence": "reproduced",
+  "status": "fixed-verified"
+ },
+ {
+  "id": "SA-01",
+  "severity": "medium",
+  "title": "forgot-password locks the account owner out of sign-in",
+  "location": "src/main/java/com/example/fitlink/user/reset/PasswordReset.java",
+  "evidence": "reproduced",
+  "status": "fixed-verified"
+ },
+ {
+  "id": "SA-06",
+  "severity": "medium",
+  "title": "Chunked bodies skip the request size cap",
+  "location": "src/main/java/com/example/fitlink/common/web/RequestSizeLimitFilter.java",
+  "evidence": "reproduced",
+  "status": "fixed-verified"
+ },
+ {
+  "id": "SA-08",
+  "severity": "medium",
+  "title": "Unvalidated gym map link rendered as an href",
+  "location": "src/main/java/com/example/fitlink/gym/service/GymServiceImpl.java",
+  "evidence": "partial",
+  "status": "fixed (backend + frontend)"
+ },
+ {
+  "id": "SA-11",
+  "severity": "medium",
+  "title": "iOS project synced to load code from a dev host",
+  "location": "frontend:ios/App/App/capacitor.config.json",
+  "evidence": "code",
+  "status": "guard added; manual step"
+ },
+ {
+  "id": "SA-05",
+  "severity": "low",
+  "title": "Invitation accepts another gym's position",
+  "location": "src/main/java/com/example/fitlink/invitation/service/GymInvitationService.java",
+  "evidence": "reproduced",
+  "status": "fixed-verified"
+ },
+ {
+  "id": "SA-13",
+  "severity": "low",
+  "title": "Admin creation has no password policy",
+  "location": "src/main/java/com/example/fitlink/user/service/AuthServiceImpl.java",
+  "evidence": "code",
+  "status": "fixed"
+ },
+ {
+  "id": "SA-14",
+  "severity": "low",
+  "title": "Password reset tokens stored in plaintext",
+  "location": "src/main/java/com/example/fitlink/user/reset/PasswordReset.java",
+  "evidence": "code",
+  "status": "fixed-unit-tested"
+ },
+ {
+  "id": "SA-15",
+  "severity": "low",
+  "title": "Login timing reveals registered emails",
+  "location": "src/main/java/com/example/fitlink/user/service/AuthServiceImpl.java",
+  "evidence": "code",
+  "status": "fixed"
+ },
+ {
+  "id": "SA-12",
+  "severity": "low",
+  "title": "Dev DB password in git history still in use",
+  "location": "src/main/resources/application.properties",
+  "evidence": "code",
+  "status": "manual: rotate local password"
+ },
+ {
+  "id": "SA-07",
+  "severity": "low",
+  "title": "Google sign-in second steps not public (functional)",
+  "location": "src/main/java/com/example/fitlink/common/config/SecurityConfig.java",
+  "evidence": "reproduced",
+  "status": "fixed-verified"
+ },
+ {
+  "id": "SA-16",
+  "severity": "info",
+  "title": "Bearer token in localStorage",
+  "location": "frontend:src/api/client.ts",
+  "evidence": "code",
+  "status": "accepted / recommendation"
+ },
+ {
+  "id": "SA-17",
+  "severity": "info",
+  "title": "Lockout and proxy-address rate-limit design notes",
+  "location": "src/main/java/com/example/fitlink/auth/service/LoginRateLimiter.java",
+  "evidence": "code",
+  "status": "recommendation"
+ }
+]

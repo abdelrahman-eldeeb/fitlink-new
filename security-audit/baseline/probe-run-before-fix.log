@@ -1,0 +1,16 @@
+SA-01 login after 6 reset requests by a stranger -> 429
+SA-02 class with foreign coach -> 201 | own coach -> 201 | foreign coach reads a registrant's profile -> 200
+SA-05 invite with B's position -> 200 | own position -> 200
+SA-07 anonymous /google/session -> 401 | /google/link -> 401
+SA-06 chunked 11 MB anonymous body -> 409
+SA-03 reassign to foreign coach -> 200 | own coach -> 404
+SA-04 assign to foreign coach -> 200 | own coach -> 404 | re-assign after assignment -> 404 | package now with coach 3 (foreign=3) | foreign coach reads the client's health notes -> 200
+[ERROR] Tests run: 7, Failures: 7, Errors: 0, Skipped: 0, Time elapsed: 17.69 s <<< FAILURE! -- in com.example.fitlink.it.security.SecurityAudit20261022ProbeIT
+[ERROR] com.example.fitlink.it.security.SecurityAudit20261022ProbeIT.forgotPasswordDoesNotLockOutLogin -- Time elapsed: 1.027 s <<< FAILURE!
+[ERROR] com.example.fitlink.it.security.SecurityAudit20261022ProbeIT.classCannotNameAForeignCoach -- Time elapsed: 0.647 s <<< FAILURE!
+[ERROR] com.example.fitlink.it.security.SecurityAudit20261022ProbeIT.invitationCannotUseAnotherGymsPosition -- Time elapsed: 0.273 s <<< FAILURE!
+[ERROR] com.example.fitlink.it.security.SecurityAudit20261022ProbeIT.googleSessionReachableAnonymously -- Time elapsed: 0.168 s <<< FAILURE!
+[ERROR] com.example.fitlink.it.security.SecurityAudit20261022ProbeIT.chunkedBodyCannotSkipTheSizeCap -- Time elapsed: 0.291 s <<< FAILURE!
+[ERROR] com.example.fitlink.it.security.SecurityAudit20261022ProbeIT.bookingCannotBeReassignedToAForeignCoach -- Time elapsed: 0.391 s <<< FAILURE!
+[ERROR] com.example.fitlink.it.security.SecurityAudit20261022ProbeIT.packageCannotBeHandedToAForeignCoach -- Time elapsed: 0.341 s <<< FAILURE!
+[ERROR] Tests run: 7, Failures: 7, Errors: 0, Skipped: 0

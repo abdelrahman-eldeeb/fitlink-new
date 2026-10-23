@@ -30,11 +30,13 @@ import java.io.IOException;
  *
  * <h2>Content-Length, and what it is worth</h2>
  * This reads the declared length and refuses early, which handles the ordinary
- * case: a client that sends a huge body announces it. A chunked request declares
- * nothing, and this cannot stop one — the honest answer for that is a limit at
- * the proxy, which Railway can apply and which sees the bytes before the
- * application does. This is defence in depth beneath that, not a replacement
- * for it.
+ * case: a client that sends a huge body announces it. A chunked request
+ * declares nothing, and until 2026-10-22 that was the way past this filter: an
+ * anonymous 11 MB chunked sign-up was read and parsed in full (security audit,
+ * SA-06). Such a request now gets a body that stops at the same ceiling —
+ * reading past it throws {@link RequestTooLargeException}, answered 413 here
+ * or by GlobalExceptionHandler, whichever layer was reading. A limit at the
+ * proxy is still worth having, since it sees the bytes first.
  *
  * <p>Deliberately generous. It exists to stop the absurd, not to police
  * ordinary requests: a 5 MB certificate becomes about 6.7 MB of base64 plus
@@ -58,6 +60,85 @@ public class RequestSizeLimitFilter extends OncePerRequestFilter {
                     "{\"message\":\"Request body is too large.\"}");
             return;
         }
-        chain.doFilter(request, response);
+        if (declared >= 0) {
+            chain.doFilter(request, response);
+            return;
+        }
+        try {
+            chain.doFilter(new BoundedRequest(request, maxBytes), response);
+        } catch (IOException | ServletException e) {
+            if (!causedByOversize(e)) throw e;
+            if (!response.isCommitted()) {
+                response.resetBuffer();
+                response.setStatus(HttpStatus.PAYLOAD_TOO_LARGE.value());
+                response.setContentType("application/json");
+                response.getWriter().write("{\"message\":\"Request body is too large.\"}");
+            }
+        }
+    }
+
+    /** Whether {@code t} is, or was caused by, a body read past the ceiling. */
+    public static boolean causedByOversize(Throwable t) {
+        for (Throwable c = t; c != null; c = c.getCause()) {
+            if (c instanceof RequestTooLargeException) return true;
+        }
+        return false;
+    }
+
+    /** Thrown by the body of a request that did not declare its length, the
+     *  moment more than the ceiling has been read from it. */
+    public static class RequestTooLargeException extends IOException {
+        public RequestTooLargeException() {
+            super("Request body is too large.");
+        }
+    }
+
+    /** The request with its body cut off at {@code max} bytes. */
+    private static final class BoundedRequest extends jakarta.servlet.http.HttpServletRequestWrapper {
+        private final long max;
+        private jakarta.servlet.ServletInputStream bounded;
+        private java.io.BufferedReader reader;
+
+        BoundedRequest(HttpServletRequest request, long max) {
+            super(request);
+            this.max = max;
+        }
+
+        @Override
+        public jakarta.servlet.ServletInputStream getInputStream() throws IOException {
+            if (bounded == null) {
+                jakarta.servlet.ServletInputStream in = super.getInputStream();
+                bounded = new jakarta.servlet.ServletInputStream() {
+                    private long read;
+
+                    private int count(int n) throws IOException {
+                        if (n > 0 && (read += n) > max) throw new RequestTooLargeException();
+                        return n;
+                    }
+
+                    @Override public int read() throws IOException {
+                        int b = in.read();
+                        if (b >= 0) count(1);
+                        return b;
+                    }
+                    @Override public int read(byte[] b, int off, int len) throws IOException {
+                        return count(in.read(b, off, len));
+                    }
+                    @Override public boolean isFinished() { return in.isFinished(); }
+                    @Override public boolean isReady() { return in.isReady(); }
+                    @Override public void setReadListener(jakarta.servlet.ReadListener l) { in.setReadListener(l); }
+                };
+            }
+            return bounded;
+        }
+
+        @Override
+        public java.io.BufferedReader getReader() throws IOException {
+            if (reader == null) {
+                String encoding = getCharacterEncoding() == null ? "UTF-8" : getCharacterEncoding();
+                reader = new java.io.BufferedReader(new java.io.InputStreamReader(getInputStream(), encoding));
+            }
+            return reader;
+        }
     }
 }

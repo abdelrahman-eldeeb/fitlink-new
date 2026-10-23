@@ -15,6 +15,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class PenaltyController {
 
+    private final com.example.fitlink.payment.service.CardPaymentGate cardPaymentGate;
     private final PenaltyService penaltyService;
 
     @GetMapping("/charges")
@@ -27,6 +28,8 @@ public class PenaltyController {
     public ResponseEntity<PenaltyBalanceResponse> payOff(
             @PathVariable Long clientProfileId, @Valid @RequestBody PayPenaltyRequest request) {
         request.requireVisa();
+        // SA-09: the reference is the caller's word until a gateway checks it.
+        cardPaymentGate.requireAvailable();
         return ResponseEntity.ok(penaltyService.payOff(clientProfileId, request.paymobTransactionId()));
     }
 
@@ -44,6 +47,7 @@ public class PenaltyController {
 @RequiredArgsConstructor
 class GymPenaltyController {
 
+    private final com.example.fitlink.payment.service.CardPaymentGate cardPaymentGate;
     private final PenaltyService penaltyService;
 
     @GetMapping("/charges")
@@ -68,6 +72,8 @@ class GymPenaltyController {
     public ResponseEntity<PenaltyBalanceResponse> payOff(
             @PathVariable Long gymId, @Valid @RequestBody PayPenaltyRequest request) {
         request.requireVisa();
+        // SA-09: the reference is the caller's word until a gateway checks it.
+        cardPaymentGate.requireAvailable();
         return ResponseEntity.ok(penaltyService.payOffGym(gymId, request.paymobTransactionId()));
     }
 
@@ -83,6 +89,7 @@ class GymPenaltyController {
 @RequiredArgsConstructor
 class CoachPenaltyController {
 
+    private final com.example.fitlink.payment.service.CardPaymentGate cardPaymentGate;
     private final PenaltyService penaltyService;
 
     @GetMapping("/charges")
@@ -107,6 +114,8 @@ class CoachPenaltyController {
     public ResponseEntity<PenaltyBalanceResponse> payOff(
             @PathVariable Long coachProfileId, @Valid @RequestBody PayPenaltyRequest request) {
         request.requireVisa();
+        // SA-09: the reference is the caller's word until a gateway checks it.
+        cardPaymentGate.requireAvailable();
         return ResponseEntity.ok(penaltyService.payOffCoach(coachProfileId, request.paymobTransactionId()));
     }
 

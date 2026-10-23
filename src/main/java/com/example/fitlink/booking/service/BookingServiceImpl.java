@@ -51,6 +51,7 @@ public class BookingServiceImpl implements BookingService {
     /** US-58b — strikes at which a coach is auto-flagged for admin review. */
     static final int STRIKE_THRESHOLD = 3;
 
+    private final com.example.fitlink.payment.service.CardPaymentGate cardPaymentGate;
     private final BookingRepository           bookingRepository;
     private final com.example.fitlink.token.service.ClientRefunds clientRefunds;
     private final com.example.fitlink.token.service.TokenCheckout tokenCheckout;
@@ -258,6 +259,8 @@ public class BookingServiceImpl implements BookingService {
         // ── git Booking entity uses field name "slot", not "availabilitySlot" ──
         BookingPaymentMethod method =
                 resolvePaymentMethod(request, clientPackage, clientMembership);
+        // SA-09: no card sale without a gateway to charge it.
+        if (method == BookingPaymentMethod.VISA) cardPaymentGate.requireAvailable();
 
         // A slot's delivery mode decides what can be booked into it. An
         // in-person slot is a room and a time; it can't host an online session,
@@ -391,6 +394,14 @@ public class BookingServiceImpl implements BookingService {
         }
         CoachProfile newCoach = coachProfileRepository.findById(newCoachProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + newCoachProfileId));
+        // Only to another coach of the same gym (security audit 2026-10-22,
+        // SA-03): any coach with an open slot at that hour was accepted, so a
+        // gym could put a client, and their money, on a stranger's calendar.
+        var gym = booking.getCoach().getAffiliatedGym();
+        if (gym == null || newCoach.getAffiliatedGym() == null
+                || !newCoach.getAffiliatedGym().getId().equals(gym.getId())) {
+            throw new ConflictException("You can only assign one of your own coaches.");
+        }
         ApprovalGate.requireSellable(newCoach);
 
         AvailabilitySlot oldSlot = booking.getAvailabilitySlot();

@@ -32,6 +32,15 @@ public class RegistrationValidator {
     private static final Pattern PASSWORD_PATTERN =
             Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z\\d]).{9,}$");
 
+    /** The signup password rule on its own, for accounts made without the
+     *  rest of a signup — an administrator creating another (SA-13). */
+    public static void requireStrongPassword(String password) {
+        if (password == null || !PASSWORD_PATTERN.matcher(password).matches())
+            throw new ConflictException(
+                    "Password must be at least 9 characters and include uppercase, " +
+                    "lowercase, a number, and a special character.");
+    }
+
     /** Signup with a password — every pre-existing caller. */
     public void validate(String email, String password,
                          String phone, LocalDate dob, String gender) {

@@ -1,0 +1,22 @@
+[
+ {
+  "RuleID": "generic-api-key",
+  "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+  "StartLine": 40,
+  "EndLine": 40,
+  "StartColumn": 27,
+  "EndColumn": 72,
+  "Match": "password: REDACTED",
+  "Secret": "REDACTED",
+  "File": "baseline/probe-run-before-fix.log",
+  "SymlinkFile": "",
+  "Commit": "",
+  "Entropy": 3.6943858,
+  "Author": "",
+  "Email": "",
+  "Date": "",
+  "Message": "",
+  "Tags": [],
+  "Fingerprint": "baseline/probe-run-before-fix.log:generic-api-key:40"
+ }
+]
