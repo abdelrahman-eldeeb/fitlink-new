@@ -12,6 +12,7 @@ import { useToast } from '../../components/Toast'
 import { adminApi } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import type { GymResponse } from '../../types'
+import { safeExternalUrl } from '../../lib/safeUrl'
 
 type ModalMode = { type: 'reject'; gymId: number } | null
 
@@ -105,9 +106,9 @@ export function AdminGyms() {
                     <p className="text-xs text-ink-500">
                       {[g.area, g.city, g.governorate].filter(Boolean).join(', ')}
                     </p>
-                    {g.googleMapsUrl && (
+                    {safeExternalUrl(g.googleMapsUrl) && (
                       <a
-                        href={g.googleMapsUrl}
+                        href={safeExternalUrl(g.googleMapsUrl) ?? undefined}
                         target="_blank"
                         rel="noreferrer"
                         className="text-xs text-brand font-medium"

@@ -32,6 +32,7 @@ import { isUnpaidFeeError } from '../../lib/blockingErrors'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 import { TokenCheckoutSummary } from '../../components/TokenCheckoutSummary'
 import { tokenShortfall, type TokenShortfall } from '../../lib/tokenErrors'
+import { safeExternalUrl } from '../../lib/safeUrl'
 import type {
   ClassScheduleResponse, GymResponse, GymRatingResponse, MembershipTierResponse,
   CoachProfileResponse, CoachPackageResponse, CoachRatingResponse, PackageRatingResponse,
@@ -435,8 +436,8 @@ export function ClientGymDetail() {
                 )}
                 <InfoRow label={t('auth.field.city')}        value={gym.city} />
                 <InfoRow label={t('auth.field.governorate')} value={t(`governorate.${gym.governorate}`, { defaultValue: gym.governorate })} />
-                {gym.googleMapsUrl && (
-                  <a href={gym.googleMapsUrl} target="_blank" rel="noreferrer"
+                {safeExternalUrl(gym.googleMapsUrl) && (
+                  <a href={safeExternalUrl(gym.googleMapsUrl) ?? undefined} target="_blank" rel="noreferrer"
                     className="text-sm font-semibold text-brand inline-flex items-center gap-1.5 pt-2">
                     <MapPin className="w-4 h-4" /> {t('gym.detail.viewOnMaps')}
                   </a>

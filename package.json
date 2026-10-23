@@ -12,6 +12,8 @@
     "call-surface": "node tools/extract-call-surface.mjs ../IdeaProjects/fitlink/src/test/resources/frontend-call-surface.json",
     "cap:sync": "cap sync ios",
     "ios:build": "npm run build:ios && cap sync ios",
+    "ios:release": "CAP_SERVER_URL= npm run ios:build && node scripts/check-ios-release.mjs",
+    "ios:check-release": "node scripts/check-ios-release.mjs",
     "ios:open": "cap open ios",
     "ios:publish": "tsc && vite build --mode ios --outDir dist-remote --emptyOutDir && wrangler deploy",
     "ios:serve": "vite preview --mode ios --outDir dist-remote --host 127.0.0.1 --port 4180 --strictPort"

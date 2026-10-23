@@ -13,6 +13,7 @@ import { gymsApi } from '../../api/gyms'
 import { ApiError } from '../../api/client'
 import { unavailableMessage } from '../../lib/unavailable'
 import type { GymResponse } from '../../types'
+import { safeExternalUrl } from '../../lib/safeUrl'
 
 function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
   if (!value) return null
@@ -111,10 +112,10 @@ export function CoachGymDetail() {
           <InfoRow label={t('auth.field.governorate')}  value={t(`governorate.${gym.governorate}`, { defaultValue: gym.governorate })} />
         </Card>
 
-        {gym.googleMapsUrl && (
+        {safeExternalUrl(gym.googleMapsUrl) && (
           <Card>
             <p className="font-semibold text-ink-900 mb-2">{t('gym.detail.location')}</p>
-            <a href={gym.googleMapsUrl} target="_blank" rel="noreferrer"
+            <a href={safeExternalUrl(gym.googleMapsUrl) ?? undefined} target="_blank" rel="noreferrer"
               className="text-sm font-semibold text-brand inline-flex items-center gap-1.5">
               <MapPin className="w-4 h-4" /> {t('gym.detail.viewOnMaps')}
             </a>
